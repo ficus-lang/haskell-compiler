@@ -31,6 +31,24 @@ try {
   storage.reason = "this browser keeps no storage for the page: " + String(e && e.message || e);
 }
 
+// a draft written at a flush (below) that the store did not get: the page went away before its IndexedDB write committed
+const DRAFT = "ficus-playground-draft";
+let draft = null, draftUsed = null;
+try { draft = JSON.parse(localStorage.getItem(DRAFT) || "null"); } catch (e) {}
+if (draft && draft.project && store) {
+  const ps = stored ? stored.projects : [], i = ps.findIndex((p) => p.id === draft.project.id);
+  draftUsed = false;
+  if (i < 0 || ps[i].updated < draft.project.updated) {
+    const r = await store.save(draft.project, null, []);
+    draftUsed = r.ok;
+    if (r.ok) {
+      if (i < 0) ps.push(draft.project); else ps[i] = draft.project;
+      stored = { projects: ps, last: draft.project.id };
+    }
+  }
+  try { localStorage.removeItem(DRAFT); } catch (e) {}
+}
+
 // a share link opens as a new project; the fragment is then dropped, so a reload shows the saved work, not a second copy
 const shared = await decode(location.hash);
 if (shared) history.replaceState(null, "", location.pathname + location.search);
@@ -42,7 +60,7 @@ const app = Elm.Main.init({
 const send = (m) => app.ports.fromJs.send(m);
 const frame = () => document.getElementById("output");
 const pg = (window.pg = { times: { glue: t0, elm: performance.now() }, output: "", outputs: 0, results: [], errors: [], manifest,
-                          storage, store, saves: 0, saveErrors: [], persist: null, lastZip: null });
+                          storage, store, draftUsed, saves: 0, saveErrors: [], log: [], persist: null, lastZip: null });
 
 let backend = null;
 async function start(id) {
@@ -67,9 +85,17 @@ async function askPersist() {
   if (persistAsked || !navigator.storage || !navigator.storage.persist) return;
   persistAsked = true;
   let granted = false;
-  try { granted = (await navigator.storage.persisted()) || (await navigator.storage.persist()); } catch (e) {}
-  pg.persist = granted;
-  send({ kind: "storage", persisted: granted });
+  try {
+    granted = await navigator.storage.persisted();
+    if (!granted) {
+      // Firefox asks the user (a door-hanger prompt) and answers only then; Chrome decides at once (site engagement)
+      pg.persist = "asking";
+      send({ kind: "storage", state: "asking" });
+      granted = await navigator.storage.persist();
+    }
+  } catch (e) {}
+  pg.persist = granted ? "persistent" : "best-effort";
+  send({ kind: "storage", state: pg.persist });
 }
 
 let elmJson = null;
@@ -95,15 +121,24 @@ const handlers = {
     send({ kind: "shared", url });
   },
   backend(m) { start(m.id); },
+  draft(m) { latest = m.project; if (!saved.has(m.project.id)) saved.set(m.project.id, JSON.stringify(m.project.modules)); },
   async save(m) {
+    latest = m.project;
     if (!store) { send({ kind: "saved", ok: false, error: noStore.error() }); return; }
     const r = await store.save(m.project, m.snapshot, m.drop);
-    if (r.ok) { pg.saves++; pg.lastSave = { at: Date.now(), project: m.project.id, snapshot: !!m.snapshot }; askPersist(); }
+    if (r.ok) {
+      saved.set(m.project.id, JSON.stringify(m.project.modules));
+      try { const d = JSON.parse(localStorage.getItem(DRAFT) || "null"); if (d && d.project.id === m.project.id && d.project.updated <= m.project.updated) localStorage.removeItem(DRAFT); } catch (e) {}
+      pg.saves++; pg.lastSave = { at: Date.now(), project: m.project.id, snapshot: !!m.snapshot }; askPersist(); }
     else pg.saveErrors.push(r.error);
     send({ kind: "saved", ...r });
   },
   async setLast(m) { if (store) await store.setLast(m.id); },
-  async deleteProject(m) { if (store) await store.deleteProject(m.id); },
+  async deleteProject(m) {
+    if (latest && latest.id === m.id) latest = null;   // no draft brings it back
+    try { const d = JSON.parse(localStorage.getItem(DRAFT) || "null"); if (d && d.project.id === m.id) localStorage.removeItem(DRAFT); } catch (e) {}
+    if (store) await store.deleteProject(m.id);
+  },
   async listHistory(m) { send({ kind: "history", id: m.id, items: store ? await store.history(m.id).catch(() => []) : [] }); },
   async loadSnapshot(m) {
     const s = store && (await store.snapshot(m.id, m.at).catch(() => null));
@@ -118,6 +153,7 @@ const handlers = {
 };
 
 app.ports.toJs.subscribe((m) => {
+  pg.log.push(m.kind + (m.id ? " " + m.id : m.project ? " " + m.project.id : "")); if (pg.log.length > 40) pg.log.shift();
   const h = handlers[m.kind];
   if (h) Promise.resolve(h(m)).catch((e) => console.error("playground:", m.kind, e));
 });
@@ -136,8 +172,22 @@ document.addEventListener("keydown", (e) => {
 });
 
 // a save before the page goes away or into the background (Elm answers with a save port message at once)
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") send({ kind: "flush" }); });
-window.addEventListener("pagehide", () => send({ kind: "flush" }));
+// The IndexedDB write that Elm asks for may not commit before the page goes away, and Elm's port may deliver it a tick
+// late; so the last draft not yet saved also goes to localStorage at once (read back at the next load, above).
+let latest = null;
+const saved = new Map();   // project id -> JSON of the modules last saved
+const flush = () => {
+  const ed = document.querySelector("fic-editor");
+  if (latest && ed && ed.dataset.project === latest.id) {
+    const modules = latest.modules.map((md) => (md.path === ed.dataset.path ? { ...md, source: ed.text } : md));
+    if (JSON.stringify(modules) !== saved.get(latest.id)) {
+      try { localStorage.setItem(DRAFT, JSON.stringify({ project: { ...latest, modules, updated: Date.now() } })); pg.drafts = (pg.drafts || 0) + 1; } catch (e) {}
+    }
+  }
+  send({ kind: "flush" });
+};
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
+window.addEventListener("pagehide", flush);
 
 async function openPicked(files) {
   try { send({ kind: "opened", ...(await openFiles(files)) }); }

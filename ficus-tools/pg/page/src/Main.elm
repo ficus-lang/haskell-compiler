@@ -6,16 +6,19 @@ This module owns the state; the glue only carries it out. Ports:
 
 To the glue: {kind:"compile", main, files:{path:text}} | {kind:"share", project} | {kind:"backend", id}
 | {kind:"save", project, snapshot:{at,bytes,label}|null, drop:[at]} | {kind:"setLast", id} | {kind:"deleteProject", id}
-| {kind:"listHistory", id} | {kind:"loadSnapshot", id, at} | {kind:"dropSnapshots", id, drop:[at]} | {kind:"download", project}.
+| {kind:"listHistory", id} | {kind:"loadSnapshot", id, at} | {kind:"dropSnapshots", id, drop:[at]} | {kind:"download", project}
+| {kind:"draft", project} (when the project or the tab in the editor changes; see "Saving").
 
 From the glue: {kind:"progress", loaded, total} | {kind:"ready", ms, backend} | {kind:"failed", message}
 | {kind:"result", ok, ms, totalMs, report, text} | {kind:"shared", url} | {kind:"runtime", message} | {kind:"console", text}
 | {kind:"compileKey"} | {kind:"load", name, modules} (a share link pasted into the open page) | {kind:"flush"} (the page is
-being hidden: save now) | {kind:"saved", ok, error, full} | {kind:"storage", persisted} | {kind:"history", id, items}
+being hidden: save now) | {kind:"saved", ok, error, full} | {kind:"storage", state} (state "asking", "persistent" or "best-effort") | {kind:"history", id, items}
 | {kind:"snapshot", id, at, modules} | {kind:"opened", name, modules} | {kind:"openFailed", message}.
 
 Saving: an edit schedules a save 1 s later (a later edit moves it); a structural change (new project, module, rename,
-restore) saves at once; the glue asks for a save when the page is hidden. A save writes the project and, when its modules
+restore) saves at once; the glue asks for a save when the page is hidden. Elm's outgoing port delivers one message a
+tick, too late for a page being closed, so the glue also writes a draft to localStorage then: the last project it heard
+of (a save or a draft) with the editor's text (data-project, data-path on <fic-editor> say whose). A save writes the project and, when its modules
 changed since the last snapshot, a snapshot (History decides which of the 20 to keep).
 
 -}
@@ -77,7 +80,7 @@ type Outcome
 type alias Storage =
     { available : Bool
     , problem : Maybe String
-    , persisted : Maybe Bool
+    , persist : String -- "", "asking", "persistent" or "best-effort": navigator.storage.persist()
     , savedAt : Maybe Int
     }
 
@@ -257,12 +260,12 @@ init raw =
 
                     else
                         Just flags.storage.reason
-                , persisted =
+                , persist =
                     if flags.storage.persisted then
-                        Just True
+                        "persistent"
 
                     else
-                        Nothing
+                        ""
                 , savedAt = Nothing
                 }
             }
@@ -274,7 +277,7 @@ init raw =
 
         ( Nothing, Just p ) ->
             ( { m0 | notice = Just ("Restored your work from " ++ Clock.hhmm flags.tz p.updated ++ ".") }
-            , Cmd.batch [ listHistory p.id, send "setLast" [ ( "id", E.string p.id ) ] ]
+            , Cmd.batch [ listHistory p.id, send "setLast" [ ( "id", E.string p.id ) ], send "draft" [ ( "project", Project.encode p ) ] ]
             )
 
         ( Nothing, Nothing ) ->
@@ -286,9 +289,20 @@ init raw =
                     openNew "Untitled" [ helloModule ] m0
 
 
+{-| Newest first; ties by id, so the order does not depend on which project is current (the menu's options keep their
+places when the current project changes).
+-}
 newestFirst : List Project -> List Project
 newestFirst =
-    List.sortBy (\p -> negate p.updated)
+    List.sortWith
+        (\a b ->
+            case compare b.updated a.updated of
+                EQ ->
+                    compare a.id b.id
+
+                o ->
+                    o
+        )
 
 
 
@@ -435,7 +449,16 @@ switchTo target m0 =
                         , snapDirty = False
                     }
             )
-        |> andThen (\m -> ( m, Cmd.batch [ listHistory target.id, send "setLast" [ ( "id", E.string target.id ) ] ] ))
+        |> andThen
+            (\m ->
+                ( m
+                , Cmd.batch
+                    [ listHistory target.id
+                    , send "setLast" [ ( "id", E.string target.id ) ]
+                    , send "draft" [ ( "project", Project.encode target ) ]
+                    ]
+                )
+            )
 
 
 {-| A new project (an example, an opened file, a share link), never over the user's work.
@@ -498,8 +521,12 @@ update msg m =
                 ( m, Cmd.none )
 
             else
+                let
+                    p =
+                        Project.setActiveSource s m.project
+                in
                 ( { m
-                    | project = Project.setActiveSource s m.project
+                    | project = p
                     , shareUrl = Nothing
                     , dirty = True
                     , snapDirty = True
@@ -613,7 +640,11 @@ update msg m =
                 ( m, Cmd.none )
 
             else
-                ( { m | project = Project.setActive path m.project, docId = m.docId + 1, dirty = True }, Cmd.none )
+                let
+                    p =
+                        Project.setActive path m.project
+                in
+                ( { m | project = p, docId = m.docId + 1, dirty = True }, send "draft" [ ( "project", Project.encode p ) ] )
 
         StartAddModule ->
             ( { m | dialog = AddingModule "" Nothing }, Cmd.none )
@@ -819,7 +850,7 @@ fromGlue kind v m =
                 s =
                     m.storage
             in
-            ( { m | storage = { s | persisted = get "persisted" D.bool |> Result.toMaybe } }, Cmd.none )
+            ( { m | storage = { s | persist = get "state" D.string |> Result.withDefault s.persist } }, Cmd.none )
 
         "history" ->
             if get "id" D.string == Ok m.project.id then
@@ -927,6 +958,8 @@ view m =
                 [ tabsView m
                 , node "fic-editor"
                     [ id "editor"
+                    , A.attribute "data-project" m.project.id
+                    , A.attribute "data-path" (Project.activeModule m.project).path
                     , A.property "doc" (E.object [ ( "id", E.int m.docId ), ( "text", E.string (Project.activeModule m.project).source ) ])
                     , A.property "goto" (gotoValue m.goto)
                     , on "edit" (D.map Edited (D.at [ "detail", "text" ] D.string))
@@ -988,9 +1021,10 @@ projectBar : Model -> Html Msg
 projectBar m =
     div [ class "projbar" ]
         ([ label [] [ text "Project " ]
-         , select [ id "project", onInput PickProject ]
+         , Keyed.node "select"
+            [ id "project", onInput PickProject, value m.project.id ]
             (List.map
-                (\p -> option [ value p.id, selected (p.id == m.project.id) ] [ text p.name ])
+                (\p -> ( p.id, option [ value p.id, selected (p.id == m.project.id) ] [ text p.name ] ))
                 (newestFirst (m.project :: m.others))
             )
          , button [ id "new-project", onClick NewProject ] [ text "New" ]
@@ -1038,17 +1072,18 @@ dialogView m =
         NoDialog ->
             []
 
-        Renaming s ->
+        Renaming _ ->
             [ span [ class "dialog" ]
-                [ input [ id "rename-input", value s, onInput RenameInput, enter RenameDone, A.autofocus True ] []
+                [ -- not `value s`: Elm setting the value while the user types can drop keys; the attribute is the start text
+                  input [ id "rename-input", A.attribute "value" m.project.name, onInput RenameInput, enter RenameDone, A.autofocus True ] []
                 , button [ id "rename-ok", onClick RenameDone ] [ text "OK" ]
                 , button [ onClick CloseDialog ] [ text "Cancel" ]
                 ]
             ]
 
-        AddingModule s err ->
+        AddingModule _ err ->
             [ span [ class "dialog" ]
-                [ input [ id "new-module", value s, A.placeholder "Util.elm or Util.fic", onInput AddModuleInput, enter AddModuleDone, A.autofocus True ] []
+                [ input [ id "new-module", A.placeholder "Util.elm or Util.fic", onInput AddModuleInput, enter AddModuleDone, A.autofocus True ] []
                 , button [ id "add-module-ok", onClick AddModuleDone ] [ text "Add" ]
                 , button [ onClick CloseDialog ] [ text "Cancel" ]
                 , case err of
@@ -1210,14 +1245,17 @@ storageText : Model -> String
 storageText m =
     let
         kind =
-            case m.storage.persisted of
-                Just True ->
+            case m.storage.persist of
+                "persistent" ->
                     "persistent storage"
 
-                Just False ->
+                "best-effort" ->
                     "best-effort storage (the browser may clear it)"
 
-                Nothing ->
+                "asking" ->
+                    "asked the browser to keep it"
+
+                _ ->
                     "browser storage"
     in
     if not m.storage.available then
