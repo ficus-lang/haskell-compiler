@@ -43,6 +43,7 @@ import qualified AST.Source as Src
 import qualified AST.Optimized as Opt
 import qualified AST.Prim.Module as Module
 import qualified AST.Prim.Name as N
+import qualified Canonicalize.Environment.PreludeBits as PreludeBits
 import qualified Canonicalize.Environment.PreludeVector as PreludeVector
 import qualified Canonicalize.Mode as Mode
 import qualified Compile
@@ -347,11 +348,12 @@ sortOverlaySource foreigns path name source =
           return source
 
 
--- Ficus T1a-2: the overlay's Concurrent module (Ficus.Mono.Concurrent)
-isConcOverlay :: FilePath -> Module.Name -> IO Bool
-isConcOverlay path name =
+-- Ficus: the overlay modules that may hold what only a kernel package may: Concurrent (T1a-2, an effect module,
+-- Ficus.Mono.Concurrent) and Bits (BITOPS, its `infix` declarations)
+isKernelOverlay :: FilePath -> Module.Name -> IO Bool
+isKernelOverlay path name =
   do  inOverlay <- isOverlayPath path
-      return (inOverlay && Module.toChars name == "Concurrent")
+      return (inOverlay && Module.toChars name `elem` ["Concurrent", "Bits"])
 
 
 -- | Ficus: a module of the overlay directory (Flags.getExtraSrcDir: elm-stuff/ficus-overlay or ficus-overlay-js)
@@ -365,9 +367,10 @@ crawlFile :: Env -> Cell.Cell StatusDict -> DocsNeed -> Module.Name -> AbsoluteE
 crawlFile env@(Env _ _ _ projectType _ buildID _ foreigns) mvar docsNeed expectedName (AbsoluteElm path) time lastChange =
   do  source0 <- File.readUtf8 path
       source <- sortOverlaySource foreigns path expectedName source0
-      -- Ficus T1a-2: the overlay's `Concurrent` is an effect module of the core library: parsed as a module of a kernel package
-      concOverlay <- isConcOverlay path expectedName
-      result <- parseFor path (if concOverlay then Parse.Package Pkg.kernel else projectType) source
+      -- Ficus T1a-2: the overlay's `Concurrent` is an effect module of the core library: parsed as a module of a kernel package;
+      -- (BITOPS) the overlay's `Bits` too, for its `infix` declarations
+      kernelOverlay <- isKernelOverlay path expectedName
+      result <- parseFor path (if kernelOverlay then Parse.Package Pkg.kernel else projectType) source
       case result of
         Left err ->
           return $ SBadSyntax path time source err
@@ -845,7 +848,8 @@ parseFor path projectType source =
   do  fic <- isFicCode path
       result <- ElmStrict.parse (isFicPath path) (ElmStrict.isElmModule fic) projectType source
       -- Ficcus (PRELUDE-1): the soft prelude import of the built-in `Vector` in a `.fic` module (Canonicalize.Environment.PreludeVector)
-      return $ if isFicPath path then fmap (PreludeVector.addSoftImport source) result else result
+      -- (BITOPS) and the one of the bitwise operators (Canonicalize.Environment.PreludeBits)
+      return $ if isFicPath path then fmap (PreludeBits.addSoftImport source . PreludeVector.addSoftImport source) result else result
 
 
 compile :: File.Writer R.PROJECT -> Env -> DocsNeed -> Details.Local -> B.ByteString -> Map.Map Module.Name I.Interface -> Src.Module -> IO Result

@@ -35,6 +35,7 @@ module Ficus.Mono.Sized
 
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
+import qualified AST.BitOps as BitOps
 
 import Ficus.Mono.Class (Class(..))
 import Ficus.Mono.Ir (UnionShape(..))
@@ -187,7 +188,9 @@ operatorOp cid =
 -- | the operation of a well known member (`add`, ..., `fromInt`; `eq` is the structural one)
 memberOp :: String -> Maybe String
 memberOp member =
-  if member `elem` ["add", "sub", "mul", "pow", "neg", "abs", "fromInt", "fromFloat", "compare", "eq", "div", "idiv", "mod", "rem"] then Just member else Nothing
+  if member `elem` ["add", "sub", "mul", "pow", "neg", "abs", "fromInt", "fromFloat", "compare", "eq", "div", "idiv", "mod", "rem"]
+     || BitOps.isMember member     -- BITOPS: the sized integers have the attached functions of the bitwise operators
+  then Just member else Nothing
 
 
 -- | the C text of the call of a kernel (the arguments are atoms); Nothing: not a sized kernel.  Order is LT 0, EQ 1, GT 2.

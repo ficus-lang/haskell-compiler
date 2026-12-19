@@ -1,0 +1,95 @@
+module Members exposing (main)
+
+{-| BITOPS: a type with its own attached functions; generic functions (written and inferred) at it, Int and sized types. -}
+
+import Int8 exposing (Int8)
+import Word16
+import Word8
+
+type BitSet
+    = BitSet Int
+    where
+        and : BitSet -> BitSet -> BitSet
+        and (BitSet a) (BitSet b) =
+            BitSet (a &&& b)
+
+        or : BitSet -> BitSet -> BitSet
+        or (BitSet a) (BitSet b) =
+            BitSet (a ||| b)
+
+        xor : BitSet -> BitSet -> BitSet
+        xor (BitSet a) (BitSet b) =
+            BitSet (a ^^^ b)
+
+        shiftLeftBy : Int -> BitSet -> BitSet
+        shiftLeftBy n (BitSet a) =
+            BitSet (a <<< n &&& 255)
+
+        shiftRightBy : Int -> BitSet -> BitSet
+        shiftRightBy n (BitSet a) =
+            BitSet (a >>> n)
+
+
+members : BitSet -> String
+members (BitSet bits) =
+    String.join "," (List.map String.fromInt (List.filter (\i -> bits >>> i &&& 1 == 1) (List.range 0 7)))
+
+
+mixAll : a -> a -> a
+    where
+        a has and : a -> a -> a
+        a has or : a -> a -> a
+        a has xor : a -> a -> a
+        a has shiftLeftBy : Int -> a -> a
+        a has shiftRightBy : Int -> a -> a
+mixAll p q =
+    ((p &&& q) ||| (p ^^^ q) <<< 2) >>> 1
+
+
+inferred p q =
+    p &&& q ||| p >>> 1
+
+
+setA : BitSet
+setA =
+    BitSet 85
+
+
+setB : BitSet
+setB =
+    BitSet 15
+
+
+small : Int8
+small =
+    Int8.fromInt -100
+
+
+
+lines : List String
+lines =
+    [ Debug.log "set and" (members (setA &&& setB))
+    , Debug.log "set or" (members (setA ||| setB))
+    , Debug.log "set xor" (members (setA ^^^ setB))
+    , Debug.log "set shl" (members (setA <<< 1))
+    , Debug.log "set shr" (members (setA >>> 2))
+    , Debug.log "set fold" (members (List.foldl (|||) (BitSet 0) [ setA, setB ]))
+    , Debug.log "mix set" (members (mixAll setA setB))
+    , Debug.log "mix int" (String.fromInt (mixAll 1234567 7654321))
+    , Debug.log "mix word8" (Word8.toString (mixAll (Word8.fromInt 201) (Word8.fromInt 119)))
+    , Debug.log "mix int8" (Int8.toString (mixAll (Int8.fromInt -77) (Int8.fromInt 119)))
+    , Debug.log "inferred int" (String.fromInt (inferred 100 6))
+    , Debug.log "inferred word16" (Word16.toString (inferred (Word16.fromInt 65535) (Word16.fromInt 6)))
+    , Debug.log "int8 shl 8" (Int8.toString (small <<< 8))
+    , Debug.log "int8 shl 9" (Int8.toString (small <<< 9))
+    , Debug.log "module functions" (Int8.toString (Int8.and small (Int8.shiftLeftBy 1 small)))
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( List.foldl (\s _ -> Debug.log "r" s) "" lines |> always (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

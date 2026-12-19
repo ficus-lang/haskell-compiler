@@ -264,6 +264,64 @@ shiftLeftBy 64 1: 1
 
 `Bitwise64` does not exist in Elm. A module `Bitwise64` of your own wins over it (see 3.6).
 
+### 4.5.1 The bit operators `&&&` `|||` `^^^` `<<<` `>>>` (`.fic` files only)
+
+`.fic` modules have five bit operators, without an import. A `.elm` module does not have them (Elm's `I do not recognize the
+(&&&) operator`), and a module `Bits` of your project or of a package takes their place (its names are imported as usual;
+the operators are then unknown).
+
+| Written | Means | Level and grouping |
+| --- | --- | --- |
+| `x <<< n` | `shiftLeftBy n x` | `infix left 8` |
+| `x >>> n` | `shiftRightBy n x` | `infix left 8` |
+| `x &&& y` | `and x y` | `infix right 7` |
+| `x ^^^ y` | `xor x y` | `infix right 6` |
+| `x \|\|\| y` | `or x y` | `infix right 5` |
+
+Note the argument order: the value is on the left of a shift, but it is the **second** argument of `shiftLeftBy` and
+`shiftRightBy`, as everywhere in Elm.
+
+**Grouping.** Shifts bind tightest, then and, then xor, then or, as in C and Haskell, and all of them bind tighter than the
+comparisons: `x &&& mask == 0` is `(x &&& mask) == 0`, and `hi <<< 32 ||| lo` is `(hi <<< 32) ||| lo`. Unlike C, shifts and
+`&&&` bind tighter than `+` and `-`, and shifts tighter than `*`: `x <<< 2 + 1` is `(x <<< 2) + 1`. `a ^^^ b * c` and
+`a ||| b + c` do the arithmetic first. Mixing an operator with the arithmetic operator of its own level (`&&&` with `*`, `/`
+or `//`; `^^^` with `+` or `-`; a shift with `^`) is Elm's error "You cannot mix (*) and (&&&) without parentheses".
+
+**Types.** The operators work on every type that has the attached functions of the table, as `+` does with `add` (chapter 2):
+`Int` (64 bit; `>>>` keeps the sign), `Int8`, `Int16` and `Int32` (`>>>` keeps the sign), `Word8` to `Word64` (`>>>` brings
+in zeros), and your own types that define them. A shift count is taken modulo the width of the type: `1 <<< 64` is `1` for an
+`Int`, and `n <<< 8` is `n` for an `Int8`. `complement` and `shiftRightZfBy` stay ordinary functions.
+
+<!-- guide: d-bitops/Main.fic -->
+```elm
+pack : Int -> Int -> Int
+pack hi lo =
+    hi <<< 32 ||| lo
+```
+
+<!-- guide-out: d-bitops -->
+```text
+low: "52"
+pack: "21474836487"
+xor: "6"
+1 <<< 40: "1099511627776"
+-8 >>> 1: "-4"
+1 <<< 64: "1"
+Int8 -100 <<< 8: "-100"
+```
+
+**JavaScript.** An `Int` result is the same as in C and WebAssembly as long as the values stay within plus or minus 2^53, as
+for all `Int` arithmetic in JavaScript output; the operators compute on the 64 bit pattern, not with JavaScript's 32 bit
+operators. `Word64` is exact on every target.
+
+**`Float` has no bit operators:**
+
+<!-- guide-out: d-bitops-float err -->
+```text
+The (&&&) operator needs a type that has an attached `and` function, and `Float`
+does not have one.
+```
+
 ## 4.6 The library decisions L0 to L48
 
 Elm's behaviour is kept unless a row says otherwise. "Kept" means a known Elm quirk that packages depend on.

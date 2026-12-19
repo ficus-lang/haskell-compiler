@@ -224,6 +224,7 @@ executable ficus
         AST.Optimized
         AST.Members
         AST.WellKnown
+        AST.BitOps
         AST.Derive
         AST.Extern
         AST.KernelDebug
@@ -264,6 +265,7 @@ executable ficus
         Canonicalize.Environment.Dups
         Canonicalize.Environment.BuiltinList
         Canonicalize.Environment.PreludeVector
+        Canonicalize.Environment.PreludeBits
         Canonicalize.RangeSugar
         Canonicalize.Environment.Foreign
         Canonicalize.Environment.Local

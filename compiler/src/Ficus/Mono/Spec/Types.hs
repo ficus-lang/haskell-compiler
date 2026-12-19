@@ -72,6 +72,7 @@ shapeType shape t =
     WK.ToString -> TyFun t (TyCon "elm/core:String.String" [])
     WK.Step -> TyFun t (TyCon "elm/core:Maybe.Maybe" [t])
     WK.Enumerate -> TyCon "elm/core:List.List" [t]
+    WK.Shift -> TyFun (TyCon "elm/core:Basics.Int" []) (TyFun t t)
 
 
 patClass :: SEnv -> Can.Pattern -> SM Class

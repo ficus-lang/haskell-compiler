@@ -1,0 +1,10 @@
+module Sizes exposing (r)
+
+
+import Int16 exposing (Int16)
+import Int8 exposing (Int8)
+
+
+r : Int8 -> Int16 -> Int8
+r a b =
+    a &&& b

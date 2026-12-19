@@ -1,0 +1,5 @@
+module MixIdivAnd exposing (r)
+
+
+r a b c =
+    a // b &&& c

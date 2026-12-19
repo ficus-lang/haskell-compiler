@@ -74,6 +74,26 @@ type Int32
         rem a _ =
             a
 
+        and : Int32 -> Int32 -> Int32
+        and a _ =
+            a
+
+        or : Int32 -> Int32 -> Int32
+        or a _ =
+            a
+
+        xor : Int32 -> Int32 -> Int32
+        xor a _ =
+            a
+
+        shiftLeftBy : Int -> Int32 -> Int32
+        shiftLeftBy _ a =
+            a
+
+        shiftRightBy : Int -> Int32 -> Int32
+        shiftRightBy _ a =
+            a
+
 
 -- KERNEL FUNCTIONS (types only)
 
