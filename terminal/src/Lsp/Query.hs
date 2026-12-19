@@ -1,6 +1,8 @@
 module Lsp.Query
   ( Place(..)
   , spotAt
+  , mapLine
+  , mapRange
   , column
   , docComment
   , hoverText
@@ -22,6 +24,7 @@ data Place =
   Place
     { _file :: FilePath
     , _range :: Range
+    , _docRow :: Int                    -- the row that the doc comment is above
     , _text :: [Char]
     }
 
@@ -42,9 +45,33 @@ column text line units =
   go found 0 1
 
 
+-- | the line (from 0) of `to` that is this line of `from`: lines above the first difference keep their number, lines below the
+-- last one move with the text. Nothing: an edited line.
+mapLine :: [Char] -> [Char] -> Int -> Maybe Int
+mapLine from to line =
+  if from == to then Just line else
+  let
+    old = List.lines from
+    new = List.lines to
+    same a b = length (takeWhile id (zipWith (==) a b))
+    above = same old new
+    below = min (same (reverse old) (reverse new)) (min (length old) (length new) - above)
+  in
+  if line < above then Just line
+  else if line >= length old - below then Just (line + length new - length old)
+  else Nothing
+
+
+mapRange :: [Char] -> [Char] -> Range -> Maybe Range
+mapRange from to (Range sr sc er ec) =
+  do  first <- mapLine from to (sr - 1)
+      final <- mapLine from to (er - 1)
+      return (Range (first + 1) sc (final + 1) ec)
+
+
 -- | the smallest spot that holds the position (line from 0, offset in UTF-16 from 0)
 spotAt :: Index -> Int -> Int -> Maybe (Spot [Char])
-spotAt (Index _ source _ found) line units =
+spotAt (Index _ source _ found _ _) line units =
   let
     row = line + 1
     col = column source line units
@@ -58,7 +85,7 @@ spotAt (Index _ source _ found) line units =
     [] -> Nothing
 
 
-definitionRange :: [Char] -> [([Char], Range)] -> Maybe Range
+definitionRange :: [Char] -> [([Char], (Range, Int))] -> Maybe (Range, Int)
 definitionRange name found =
   lookup name found
 
@@ -77,7 +104,7 @@ upToEnd name above =
   case above of
     [] -> Nothing
     l : rest
-      | List.isSuffixOf "-}" (trimRight l) -> fromStart [] (l : rest)
+      | List.isSuffixOf "-}" (trimRight l) -> comment (reverse (List.intercalate "\n" (reverse (l : rest))))
       | isAnnotation name l -> upToEnd name rest
       | otherwise -> Nothing
 
@@ -93,45 +120,24 @@ isAnnotation name l =
         _ -> False
 
 
--- | from the last line of a comment back to the line that opens it
-fromStart :: [[Char]] -> [[Char]] -> Maybe [Char]
-fromStart taken above =
-  case above of
+-- | the doc comment that ends the text, which is given reversed: comments nest, so the marks are counted back to its opening
+comment :: [Char] -> Maybe [Char]
+comment reversed =
+  case opening 0 [] (dropWhile Char.isSpace reversed) of
+    Just ('{' : '-' : '|' : inside) -> Just (trim (take (length inside - 2) inside))
+    _ -> Nothing
+
+
+opening :: Int -> [Char] -> [Char] -> Maybe [Char]
+opening depth taken reversed =
+  case reversed of
+    '}' : '-' : rest -> opening (depth + 1) ('-' : '}' : taken) rest
+    '-' : '{' : rest ->
+      if depth <= 1
+        then Just ('{' : '-' : taken)
+        else opening (depth - 1) ('{' : '-' : taken) rest
+    c : rest -> opening depth (c : taken) rest
     [] -> Nothing
-    l : rest ->
-      case breakOn "{-" l of
-        Just (_, opened) ->
-          case List.stripPrefix "{-|" opened of
-            Just first -> Just (tidy (first : taken))
-            Nothing -> Nothing
-        Nothing -> fromStart (l : taken) rest
-
-
-breakOn :: [Char] -> [Char] -> Maybe ([Char], [Char])
-breakOn mark s =
-  if mark `List.isPrefixOf` s
-    then Just ([], s)
-    else
-      case s of
-        [] -> Nothing
-        c : rest -> fmap (\(before, after) -> (c : before, after)) (breakOn mark rest)
-
-
--- | the lines of a comment without its closing mark and the blank lines at both ends
-tidy :: [[Char]] -> [Char]
-tidy ls =
-  let
-    closed =
-      case reverse ls of
-        final : rest -> reverse (dropEnd final : rest)
-        [] -> []
-    dropEnd l =
-      let t = trimRight l in
-      take (length t - 2) t
-    body = dropWhile blank (reverse (dropWhile blank (reverse closed)))
-    blank = all (== ' ')
-  in
-  trim (List.intercalate "\n" body)
 
 
 trim :: [Char] -> [Char]
@@ -144,12 +150,13 @@ trimRight s =
   reverse (dropWhile Char.isSpace (reverse s))
 
 
+
 -- | the Markdown of a hover
-hoverText :: Bool -> [Char] -> Maybe [Char] -> Maybe [Char] -> [Char]
+hoverText :: Maybe [Char] -> [Char] -> Maybe [Char] -> Maybe [Char] -> [Char]
 hoverText stale label tipe doc =
   "```elm\n" ++ maybe label id tipe' ++ "\n```"
   ++ maybe "" ("\n\n" ++) doc
-  ++ (if stale then "\n\n_stale: the file changed since the last successful check_" else "")
+  ++ maybe "" (\why -> "\n\n_stale: " ++ why ++ "_") stale
   where
     -- a local or a variable has its type without the name
     tipe' =

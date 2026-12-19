@@ -1,5 +1,5 @@
 #!/bin/sh
-# build.sh (PG-2): the playground as one static folder, OUT (default page/dist), that a website can copy as it is.
+# build.sh (PG-2, PG-2b): the playground as one static folder, OUT (default page/dist), that a website can copy as it is.
 #   WASM=.../ficus.Oz.wasm BUNDLE=.../bundle [OUT=DIR] [ELMFIC=compiler] sh ficus-tools/pg/page/build.sh
 # WASM and BUNDLE (home-prebuilt.tar, app.tar) are what ficus-tools/pg/build.sh writes to $S/pg; STACK (default 4 MB) is the
 # WASM build's linker stack size (PG-2 note: a program that imports Vector needs 2.05 MB).
@@ -25,6 +25,8 @@ cp "$PAGE"/vendor/* "$OUT/vendor/"
 cp "$PAGE"/examples/* "$OUT/examples/"
 cp "$WASM" "$OUT/ficus.wasm"
 cp "$BUNDLE/home-prebuilt.tar" "$OUT/bundle/"
+# the elm.json of the playground's project, the one a downloaded .zip carries (PG-2b)
+tar -xOf "$BUNDLE/app.tar" elm.json > "$OUT/bundle/elm.json"
 # the project with the overlays compiled (prebuild_project.mjs: Chrome's Worker cannot type-check Vector's overlay); node needs
 # a big stack for that one compile
 $CAP timeout 600 sh -c "ulimit -s 65536 && node --stack-size=60000 '$PAGE/prebuild_project.mjs' --wasm '$WASM' --stack ${STACK:-4194304} \

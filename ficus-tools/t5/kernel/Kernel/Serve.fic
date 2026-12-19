@@ -1,12 +1,14 @@
 module Kernel.Serve exposing
     ( Server, Method(..), Request, Response, Content(..), Range(..)
-    , listen, portOf, next, respond, close, fileSize, byteRange
+    , listen, portOf, next, respond, close, fileSize, byteRange, allowPosts
+    , nextWithin, park, resume
     )
 
 {-| The HTTP server of `reactor` (by hand; WIN-D4b2, docs/notes/WIN-D4B.md). The C side is t5_serve.c; its head says what is certain about a
 Request, above all about its path: it is decoded, but `..`, `//`, backslashes, drives and hidden files are still for the caller to refuse.
 
 One server per program, one request at a time: `next` waits for a request and `respond` answers it. Sockets are only served inside these calls.
+PG-3b: `park` puts the request aside (its answer comes later, after `resume`), `nextWithin` waits for a request at most so long.
 
 -}
 
@@ -26,9 +28,11 @@ type Server
 type Method
     = Get
     | Head
+    | Post
 
 
-{-| The path begins with `/`, is decoded once and has no query.
+{-| The path begins with `/`, is decoded once and has no query. Origin, Authorization and a body come only after `allowPosts`
+(PG-3); the body is that of a POST, valid UTF-8.
 -}
 type alias Request =
     { method : Method
@@ -36,6 +40,9 @@ type alias Request =
     , ifModifiedSince : Maybe String
     , range : Maybe String
     , host : Maybe String
+    , origin : Maybe String
+    , authorization : Maybe String
+    , body : String
     }
 
 
@@ -79,10 +86,13 @@ next _ =
 request : String -> Request
 request text =
     case String.split "\u{0000}" text of
-        [ method, path, since, range, host ] ->
+        method :: path :: since :: range :: host :: origin :: authorization :: body ->
             { method =
                 if method == "HEAD" then
                     Head
+
+                else if method == "POST" then
+                    Post
 
                 else
                     Get
@@ -90,10 +100,13 @@ request text =
             , ifModifiedSince = header since
             , range = header range
             , host = header host
+            , origin = header origin
+            , authorization = header authorization
+            , body = String.join "\u{0000}" body
             }
 
         _ ->
-            { method = Get, path = "/", ifModifiedSince = Nothing, range = Nothing, host = Nothing }
+            { method = Get, path = "/", ifModifiedSince = Nothing, range = Nothing, host = Nothing, origin = Nothing, authorization = Nothing, body = "" }
 
 
 header : String -> Maybe String
@@ -103,6 +116,35 @@ header text =
 
     else
         Nothing
+
+
+{-| PG-3b: as `next`, but Nothing after so many milliseconds without a request.
+-}
+nextWithin : Server -> Int -> IO (Maybe Request)
+nextWithin _ ms =
+    T5.IO.map
+        (\text ->
+            if text == "" then
+                Nothing
+
+            else
+                Just (request text)
+        )
+        (Kernel.IO.call (nextWithinRaw (max 0 ms)))
+
+
+{-| PG-3b: the request of the last `next` waits aside, unanswered, while the server takes others; the number is for `resume`.
+-}
+park : Server -> IO Int
+park _ =
+    Kernel.IO.call parkRaw
+
+
+{-| PG-3b: the parked request with this number is the one that `respond` answers. No other request may wait for an answer then.
+-}
+resume : Server -> Int -> IO ()
+resume _ number =
+    Kernel.IO.call (resumeRaw number)
 
 
 {-| When it fails (no such file, a line end in a header), the request still waits: give another answer. A client that is gone is no failure.
@@ -133,6 +175,13 @@ respond _ { status, headers, content } =
 close : Server -> IO ()
 close _ =
     Kernel.IO.call (Task.mapError never closeRaw)
+
+
+{-| PG-3: the next `listen` takes POST too, with a body of at most so many bytes (0: POST is 405, as for `reactor`).
+-}
+allowPosts : Int -> IO ()
+allowPosts most =
+    Kernel.IO.call (Task.mapError never (postsRaw most))
 
 
 {-| Of a regular file; a failure for anything else.
@@ -227,4 +276,8 @@ extern task "t5_serve_answer" answerRaw : Int -> String -> Bytes -> Task String 
 extern task "t5_serve_answer_file" answerFileRaw : Int -> String -> String -> Int -> Int -> Task String ()
 extern task "t5_serve_file_size" fileSizeRaw : String -> Task String Int
 extern task "t5_serve_close" closeRaw : Task Never ()
+extern task "t5_serve_posts" postsRaw : Int -> Task Never ()
+extern task "t5_serve_next_within" nextWithinRaw : Int -> Task String String
+extern task "t5_serve_park" parkRaw : Task String Int
+extern task "t5_serve_resume" resumeRaw : Int -> Task String ()
 extern "t5_io_from_vector" fromVector : Vector Word8 -> Bytes

@@ -39,9 +39,9 @@ def build(a, work):
 
 
 class Server:
-    def __init__(self, cmd, d, env, address="localhost", port=0):
+    def __init__(self, cmd, d, env, address="localhost", port=0, extra=()):
         self.err = open(os.path.join(d, "..", "stderr.txt"), "ab+"); self.err.seek(0, 2); self.mark = self.err.tell()
-        self.p = subprocess.Popen(CAP + cmd + [address, str(port)], cwd=d, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=self.err)
+        self.p = subprocess.Popen(CAP + cmd + [address, str(port)] + list(extra), cwd=d, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=self.err)
         line = self.p.stdout.readline().decode(errors="replace").strip()
         self.port = int(line[5:]) if line.startswith("port ") else None
         if self.port is None: self.p.wait()
@@ -318,6 +318,54 @@ def cases(say, start, d, linux):
     v = start(port=port); say(v.port == port, "the same port again at once", v.said()); v.stop()
 
 
+def posts(say, start, linux):
+    """PG-3: POST after allowPosts (bodies of at most 1000 bytes): what Ficus gets, and what C refuses"""
+    v = start(extra=["posts"])
+    P = b"POST /echo HTTP/1.1\r\n" + HOST
+    def post(body, *headers, length=True):
+        return parse(v.ask(P + b"".join(h + b"\r\n" for h in headers) + (b"Content-Length: %d\r\n" % len(body) if length else b"") + b"\r\n" + body))
+    body = "héllo, wörld λ".encode()
+    r = post(body, b"Origin: http://127.0.0.1:1", b"Authorization: Bearer abc")
+    say(r[0] == 200 and r[2] == b"POST\nhttp://127.0.0.1:1\nBearer abc\n%d\n" % len(body.decode()) + body, "posts: a body, Origin, Authorization", r)
+    r = post(b"")
+    say(r[0] == 200 and r[2] == b"POST\n-\n-\n0\n", "posts: an empty body", r)
+    r = post(b"x" * 1000)
+    say(r[0] == 200 and r[2].endswith(b"\n1000\n" + b"x" * 1000), "posts: 1000 bytes, the most", r[:2])
+    for name, data, want in [
+        ("no Content-Length", P + b"\r\nabc", 411), ("1001 bytes", P + b"Content-Length: 1001\r\n\r\n" + b"x" * 1001, 413),
+        ("a huge length", P + b"Content-Length: 99999999999999999999999999\r\n\r\n", 413), ("chunked", P + b"Transfer-Encoding: chunked\r\nContent-Length: 3\r\n\r\nabc", 400),
+        ("a length that is no number", P + b"Content-Length: 3a\r\n\r\nabc", 400), ("a negative length", P + b"Content-Length: -1\r\n\r\n", 400),
+        ("an empty length", P + b"Content-Length:\r\n\r\n", 400), ("two lengths", P + b"Content-Length: 3\r\nContent-Length: 3\r\n\r\nabc", 400),
+        ("two Origins", P + b"Origin: a\r\nOrigin: b\r\nContent-Length: 0\r\n\r\n", 400), ("NUL in the body", P + b"Content-Length: 3\r\n\r\na\x00b", 400),
+        ("bad UTF-8 in the body", P + b"Content-Length: 3\r\n\r\na\xffb", 400), ("half a letter at the end", P + b"Content-Length: 2\r\n\r\na\xc3", 400),
+        ("an Origin that is not ASCII", P + b"Origin: \xc3\xa9\r\nContent-Length: 0\r\n\r\n", 400), ("PUT", b"PUT /echo HTTP/1.1\r\n" + HOST + b"Content-Length: 0\r\n\r\n", 405)]:
+        r = parse(v.ask(data))
+        say(r[0] == want and full(r) == want and (want != 405 or r[1].get("allow") == "GET, HEAD, POST"), "posts: %s is %d" % (name, want), r)
+    r = parse(v.ask(P + b"Content-Length: 3\r\n\r\nabcdef"))
+    say(r[0] == 200 and r[2] == b"POST\n-\n-\n3\nabc", "posts: bytes after the body are not the body", r)
+    r = parse(v.ask(b"GET /echo HTTP/1.1\r\n" + HOST + b"Origin: o\r\nContent-Length: 3\r\n\r\nabc"))
+    say(r[0] == 200 and r[2] == b"GET\no\n-\n0\n", "posts: GET with a body: no body for Ficus", r)
+    # the body in pieces, slowly but within the time; cut at every byte; too slow
+    with v.connect() as s:
+        s.sendall(P + b"Content-Length: 40\r\n\r\n")
+        for i in range(4): time.sleep(0.2); s.sendall(b"0123456789")
+        r = parse(rest(s))
+    say(r[0] == 200 and r[2].endswith(b"\n40\n" + b"0123456789" * 4), "posts: a body in four pieces", r)
+    whole = P + b"Content-Length: 12\r\n\r\nhello world!"
+    for cut in range(len(whole) - 12, len(whole)):
+        with v.connect() as s: s.sendall(whole[:cut])
+    with v.connect() as s:
+        s.sendall(whole[:-5]); time.sleep(HEAD + 1.0); r = parse(rest(s))
+    say(r[0] == 408, "posts: a body that does not come is 408", r)
+    for i in range(30):
+        with v.connect() as s: s.sendall(whole[:len(whole) - 12 + random.randrange(12)]); reset(s)
+    r = post(b"still here")
+    say(r[0] == 200 and r[2].endswith(b"still here"), "posts: still served after cut bodies and resets", r)
+    code, out = v.stop()
+    said = v.said()
+    say(code == 0 and "ERROR" not in said and "runtime error" not in said, "posts: ends cleanly, nothing from the sanitizers", said[-1500:])
+
+
 def addresses(say, start, linux):
     """localhost and ::1, a port in use, addresses that are none"""
     def reached(v, host):
@@ -369,12 +417,12 @@ def main():
         if system == "linux": os.mkfifo(os.path.join(d, "pipe")); open(os.path.join(d, "secret"), "w").close(); os.chmod(os.path.join(d, "secret"), 0); shutil.copy(cmd[0], os.path.join(d, "main")); cmd = [os.path.join(d, "main")]
         env = dict(os.environ, ASAN_OPTIONS="detect_leaks=1:abort_on_error=0", UBSAN_OPTIONS="print_stacktrace=1", WINEDEBUG="-all", WINEPREFIX=os.environ.get("WINEPREFIX") or os.path.join(work, "prefix"))
         running = []
-        def start(address="localhost", port=0): v = Server(cmd, d, env, address, port); running.append(v); return v
+        def start(address="localhost", port=0, extra=()): v = Server(cmd, d, env, address, port, extra); running.append(v); return v
         def say(good, what, more=""):
             results.append(bool(good))
             if not good: print("FAIL t5serve %s: %s\n    %s" % (system, what, str(more)[:1500]), flush=True)
         t = time.time()
-        for part in (lambda: cases(say, start, d, system == "linux"), lambda: addresses(say, start, system == "linux")):
+        for part in (lambda: cases(say, start, d, system == "linux"), lambda: posts(say, start, system == "linux"), lambda: addresses(say, start, system == "linux")):
             try: part()
             except Exception as e:
                 import traceback

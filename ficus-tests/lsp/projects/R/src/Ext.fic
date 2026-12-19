@@ -1,0 +1,23 @@
+module Ext exposing (..)
+
+import Vector exposing (Vector)
+import Word8 exposing (Word8)
+
+
+type Box
+    = Box Int
+    where
+        {-| The width. -}
+        width : Box -> Int
+        width (Box w) =
+            w
+
+
+bytes : Vector Word8
+bytes =
+    Vector.fromList [ 1, 2 ]
+
+
+total : Box -> Int
+total box =
+    Vector.foldl (\b acc -> acc + Word8.toInt b) (Box.width box) bytes

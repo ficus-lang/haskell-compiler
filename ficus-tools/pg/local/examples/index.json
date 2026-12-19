@@ -1,0 +1,5 @@
+[
+ {"id": "counter", "title": "Counter (Elm)", "file": "counter.elm", "expect": "0"},
+ {"id": "vector", "title": "Vector and sized ints (Ficus .fic)", "file": "vector.fic", "expect": "vector: 1, 2, 3, 250"},
+ {"id": "type-error", "title": "A type error", "file": "type-error.elm", "expect": "TYPE MISMATCH"}
+]

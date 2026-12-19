@@ -5,7 +5,8 @@
 //           text what the compiler said otherwise; ms the compiler's own time, totalMs with the round trip.
 // "worker": the WASM compiler in compile_worker.mjs (this slice). "local": a compiler server on this machine (PG-3 builds it):
 // POST {url}/compile with the request as JSON and the header Authorization: Bearer {token}, answer = the result as JSON;
-// GET {url}/health answers 200 when it is up. url and token come from the page's query (?local=URL&token=T).
+// GET {url}/health answers 200 when it is up. url and token come from the page's query (?local=URL&token=T), or under
+// `ficus playground` from the page's own address (glue.mjs).
 
 export const BACKENDS = [
   { id: "worker", title: "in this browser (WASM)" },
@@ -63,9 +64,13 @@ class LocalBackend {
   async compile(req) {
     const t = performance.now();
     try {
+      // PG-3's server takes the modules as a list of paths below src/
+      const modules = Object.entries(req.files).map(([path, source]) => ({ path: path.replace(/^src\//, ""), source }));
       const r = await fetch(this.url + "/compile", {
-        method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + this.token }, body: JSON.stringify(req),
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + this.token },
+        body: JSON.stringify({ main: req.main, modules }),
       });
+      if (r.status !== 200) throw new Error("the server answered " + r.status);
       const d = await r.json();
       return { ...d, totalMs: performance.now() - t };
     } catch (e) {
