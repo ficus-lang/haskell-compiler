@@ -1,0 +1,34 @@
+module Main exposing (main)
+
+
+type Unique
+    = Unique Float
+
+
+sameValues : Float -> ( Bool, Bool, Bool )
+sameValues zero =
+    let
+        unique =
+            Unique (zero / zero)
+
+        record =
+            { x = zero / zero }
+
+        list =
+            [ zero / zero ]
+    in
+    ( unique == unique, record == record, list == list )
+
+
+report : () -> ()
+report _ =
+    Debug.log "same value" (sameValues 0) |> always ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
