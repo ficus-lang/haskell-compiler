@@ -360,8 +360,21 @@ static void *fic_alloc_large(size_t bytes) {
 }
 #endif
 
+/* WASM-SIZE-1 (docs/notes/WASM-SIZE.md): the inlined allocator is half the code of a WebAssembly page. A page build (FIC_PAGE,
+   set by ficus for a release reactor; single-threaded) keeps only the pop of a free list inline and calls the whole allocator when
+   the list is empty; with --small (FIC_SMALL too) the allocator is one function. Native and WASI command builds define neither and
+   get the allocator inlined as before. */
+#if defined(FIC_PAGE) && !defined(FIC_SMALL) && !defined(FIC_NO_POOL) && !defined(FIC_STATS) && !defined(FIC_DROP_ALL)
+#  define FIC_ALLOC_SPLIT 1
+#endif
 #ifndef FIC_MT
+#if defined(FIC_SMALL)
+static FIC_UNUSED FIC_NOINLINE void *fic_alloc(size_t bytes, uint16_t tag, uint16_t nptr) {
+#elif defined(FIC_ALLOC_SPLIT)
+static FIC_UNUSED FIC_NOINLINE void *fic_alloc_refill(size_t bytes, uint16_t tag, uint16_t nptr) {
+#else
 static inline FIC_ALWAYS_INLINE void *fic_alloc(size_t bytes, uint16_t tag, uint16_t nptr) {
+#endif
   fic_hdr *h;
   if (nptr > 255) abort();
 #ifndef FIC_NO_POOL
@@ -395,6 +408,21 @@ static inline FIC_ALWAYS_INLINE void *fic_alloc(size_t bytes, uint16_t tag, uint
 #endif
   return h;
 }
+#ifdef FIC_ALLOC_SPLIT
+static inline FIC_ALWAYS_INLINE void *fic_alloc(size_t bytes, uint16_t tag, uint16_t nptr) {
+  size_t c = (bytes + 7) >> 3;
+  if (nptr > 255) abort();
+  if (c < 2) c = 2;
+  if (c <= FIC_MAX_CLASS && fic_free_list[c] != NULL) {
+    fic_hdr *h = (fic_hdr *)fic_free_list[c];
+    fic_free_list[c] = *(void **)h;
+    h->cls = (uint8_t)c; h->rc = 1; h->tag = tag; h->nptr = (uint8_t)nptr;
+    fic_live_objects++; fic_total_allocs++;
+    return h;
+  }
+  return fic_alloc_refill(bytes, tag, nptr);
+}
+#endif
 #else
 #include "fic_mt_alloc.h"
 #endif

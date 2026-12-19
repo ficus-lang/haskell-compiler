@@ -128,6 +128,7 @@ data Flags =
     , _domRecover :: Maybe Bool  -- COMPAT-3: `--dom-recover=on|off` (Ficus.JsDomPatch: default off for JavaScript, on for WASM)
     , _offline :: Bool           -- REG-R1: `--offline`: no server, git packages from the cache only
     , _locked :: Bool            -- REG-R1: `--locked`: ficus.lock must not change
+    , _small :: Bool             -- WASM-SIZE-1: `--small`: the smallest WebAssembly page (WasmSize); other outputs ignore it
     }
 
 
@@ -170,7 +171,7 @@ run paths flags =
 
 
 runFor :: [FilePath] -> Flags -> IO ()
-runFor paths flags1@(Flags debug _ maybeOutput1 report _ _ _ ccFlag target1 idFlag _ _ _) =
+runFor paths flags1@(Flags debug _ maybeOutput1 report _ _ _ ccFlag target1 idFlag _ _ _ _) =
   do  style <- getStyle report
       -- WEB-html: the output of a page (--output=NAME.html --target=wasm) and of `make` without --output (WebHtml.defaultOutput)
       maybeRoot <- R.findRoot
@@ -279,7 +280,7 @@ debugCProblem cOut =
 
 
 runHelp :: R.Root -> [FilePath] -> Reporting.Style -> Maybe GuiApp.Plan -> Flags -> IO (Either Exit.Make (Maybe FilePath))
-runHelp root paths style gui flags@(Flags _ _ maybeOutput _ _ _ _ _ _ _ _ _ _) =
+runHelp root paths style gui flags@(Flags _ _ maybeOutput _ _ _ _ _ _ _ _ _ _ _) =
   -- Ficus (G43): the setting and the stuff directory of a build that may use a core package are decided before the root is locked
   do  let elmJsonPath = R.elm_json root   -- FFI-a2: elm.json or ficus.json
       setting <- CorePackages.readSetting elmJsonPath
@@ -296,7 +297,7 @@ runHelp root paths style gui flags@(Flags _ _ maybeOutput _ _ _ _ _ _ _ _ _ _) =
 
 -- | the result: the executable to build in a second run (resolveOutput), if any
 runLocked :: R.Root -> [FilePath] -> Reporting.Style -> Maybe GuiApp.Plan -> Flags -> IO (Either Exit.Make (Maybe FilePath))
-runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rcFlag noRcFlag ccFlag targetFlag _ domRecover offlineFlag lockedFlag) =
+runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rcFlag noRcFlag ccFlag targetFlag _ domRecover offlineFlag lockedFlag small) =
   let wasm0 = targetFlag == Just Wasm.TargetWasm in
   let rcMode = not noRcFlag && (rcFlag || rcDefault) in
   R.withRootLock root $ \writer stuff ->
@@ -594,7 +595,7 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                           case maybeExe of
                                             Nothing -> return ()
                                             Just (exe, shown) ->
-                                              do  let compileExe | wasm = Wasm.compile domRecover debug mainName
+                                              do  let compileExe | wasm = Wasm.compile domRecover debug small (Reporting.note style) mainName
                                                                  | windows = Win64.compile ccFlag debug
                                                                  | otherwise = Native.compile ccFlag debug
                                                       linkedApp html = if windows then nativeApp html ++ ".exe" else nativeApp html
