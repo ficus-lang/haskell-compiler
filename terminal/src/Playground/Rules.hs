@@ -463,12 +463,14 @@ thin now times =
 cheapest :: Int -> [Int] -> Int
 cheapest now times =
   let
-    costs = zipWith3 (\p c n -> (cost p c n, c)) times (drop 1 times) (drop 2 times)
-    cost p c n = fromIntegral (n - p) / fromIntegral (max 1 (now - c)) :: Double
+    -- the cost (next - previous) / (now - it), as a fraction of whole seconds: compared by cross-multiplying (below 10^17 for
+    -- ten years), so that both compilers compare integers
+    costs = zipWith3 (\p c n -> ((div (n - p) 1000 + 1, div (max 0 (now - c)) 1000 + 1), c)) times (drop 1 times) (drop 2 times)
+    cheaper (a, b) (x, y) = a * y < x * b
   in
   case costs of
     [] -> case times of { _ : second : _ -> second; first : _ -> first; [] -> 0 }
-    first : others -> snd (List.foldl' (\best x -> if fst x < fst best then x else best) first others)
+    first : others -> snd (List.foldl' (\best x -> if cheaper (fst x) (fst best) then x else best) first others)
 
 
 

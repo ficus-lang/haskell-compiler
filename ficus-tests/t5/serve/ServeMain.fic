@@ -1,6 +1,7 @@
 module ServeMain exposing (main)
 
 -- The program of serve.py (WIN-D4b2): Kernel.Serve with a few answers that the tests can tell apart. `ServeMain ADDRESS PORT`.
+-- PG-3: `ServeMain ADDRESS PORT posts`: POST is taken too (bodies of at most 1000 bytes); /echo shows everything of a request.
 
 import Kernel.ByteString
 import Kernel.IO
@@ -15,15 +16,23 @@ main =
             (\arguments ->
                 case arguments of
                     [ address, number ] ->
-                        T5.IO.chain (Kernel.Serve.listen address (Maybe.withDefault -1 (String.toInt number)))
-                            (\server ->
-                                T5.IO.chain (say ("port " ++ String.fromInt (Kernel.Serve.portOf server)))
-                                    (\_ -> loop server)
-                            )
+                        begin address number
+
+                    [ address, number, "posts" ] ->
+                        T5.IO.chain (Kernel.Serve.allowPosts 1000) (\_ -> begin address number)
 
                     _ ->
                         say "usage: ServeMain ADDRESS PORT"
             )
+        )
+
+
+begin : String -> String -> IO ()
+begin address number =
+    T5.IO.chain (Kernel.Serve.listen address (Maybe.withDefault -1 (String.toInt number)))
+        (\server ->
+            T5.IO.chain (say ("port " ++ String.fromInt (Kernel.Serve.portOf server)))
+                (\_ -> loop server)
         )
 
 
@@ -61,7 +70,28 @@ answer server request =
         path =
             request.path
     in
-    if path == "/big" then
+    if path == "/echo" then
+        Kernel.Serve.respond server
+            (plain 200
+                (String.join "\n"
+                    [ case request.method of
+                        Post ->
+                            "POST"
+
+                        Head ->
+                            "HEAD"
+
+                        Get ->
+                            "GET"
+                    , Maybe.withDefault "-" request.origin
+                    , Maybe.withDefault "-" request.authorization
+                    , String.fromInt (String.length request.body)
+                    , request.body
+                    ]
+                )
+            )
+
+    else if path == "/big" then
         Kernel.Serve.respond server (plain 200 (String.repeat 300000 "0123456789"))
 
     else if path == "/empty" then

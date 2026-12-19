@@ -7,6 +7,8 @@
 // Ctrl+Enter in the editor (output changes); --warm compiles by Ctrl+Enter (median); a click on the program's button inside the
 // frame; a share link opened in a new tab (same source, same extension, same output); the local backend (a stub: the page says
 // there is no server) and back to the worker. Screenshots to DIR/BROWSER-NAME.png.
+// PG-3: --local, against `ficus playground` (URL its address): the compiler is that server, so the WASM times and the switch of
+// backends are left out (the only backend is checked instead).
 // Prints one JSON line per browser and exits 1 when a check failed.
 import fs from "node:fs";
 import path from "node:path";
@@ -15,6 +17,7 @@ import puppeteer from "puppeteer-core";
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf(k); return i < 0 ? d : a[i + 1]; };
 const base = opt("--url"), shots = opt("--shots"), warmN = +opt("--warm", 5);
 const browsers = opt("--browsers", "chrome,firefox").split(",");
+const local = a.includes("--local");
 const exe = { chrome: "/usr/bin/google-chrome", firefox: "/usr/bin/firefox" };
 const examples = JSON.parse(fs.readFileSync(new URL("../examples/index.json", import.meta.url)));
 const sourceOf = (e) => fs.readFileSync(new URL("../examples/" + e.file, import.meta.url), "utf8");
@@ -134,6 +137,10 @@ async function one(name) {
       check("share-round-trip", same && ext === "fic" && r.ok && r.output.includes("vector: 1, 2, 3, 250"), JSON.stringify({ same, ext, ok: r.ok }));
       await p2.close();
     }
+    if (local) {
+      const bs = await page.evaluate(() => [...document.querySelectorAll("#backend option")].map((o) => o.value).join(","));
+      check("local-backend-only", bs === "local", bs);
+    } else
     // the second backend: the local server is a stub (PG-3), so the page says so; then back to the worker, which compiles again
     {
       await page.select("#backend", "local");

@@ -180,7 +180,7 @@ homeDirectory : IO String
 homeDirectory =
     T5.IO.map (Maybe.withDefault ".")
         (Kernel.IO.lookupEnv
-            (if Kernel.IO.onWindows then
+            (if Kernel.IO.os == "mingw32" then
                 "USERPROFILE"
 
              else
