@@ -464,7 +464,7 @@ child args =
           if null needed
             then return ()
             else
-              do  built <- E.try (Make.run needed (Make.Flags False False (Just Make.DevNull) Nothing Nothing False False Nothing Nothing Nothing Nothing))
+              do  built <- E.try (Make.run needed (Make.Flags False False (Just Make.DevNull) Nothing Nothing False False Nothing Nothing Nothing Nothing False False))
                   case built of
                     Right () -> return ()
                     Left code -> const (return ()) (code :: Exit.ExitCode)
