@@ -1,18 +1,25 @@
 module Generic exposing (all, both)
 
+-- every constraint is split over two lines, and the module has no operator
+
 
 both : a -> a -> a
     where
-        a has and : a -> a -> a
+        a has and
+            : a -> a -> a
 both p q =
     and p q
 
 
 all : a -> a -> a
     where
-        a has or : a -> a -> a
-        a has xor : a -> a -> a
-        a has shiftLeftBy : Int -> a -> a
-        a has shiftRightBy : Int -> a -> a
+        a has or
+            : a -> a -> a
+        a has xor
+            : a -> a -> a
+        a has shiftLeftBy
+            : Int -> a -> a
+        a has shiftRightBy
+            : Int -> a -> a
 all p q =
     shiftRightBy 1 (shiftLeftBy 40 (or p (xor p q)))

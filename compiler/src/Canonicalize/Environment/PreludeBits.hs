@@ -15,7 +15,7 @@ module Canonicalize.Environment.PreludeBits
 -- only to a `.fic` module whose text has one of the operators, and createInitialEnv applies it last (addOperators).  A
 -- module `Bits` of the project or of a package wins: it cannot declare operators, so nothing is added from it.
 --
--- A module that has an operator, or a `where` line for one of the attached functions behind them, also imports
+-- A module that has an operator, or a `where` constraint for one of the attached functions behind them, also imports
 -- `FicOverlayBits` (nothing exposed): the functions that are those of `Int` in a build to JavaScript.
 -- `.elm` modules never get either (they follow Elm 0.19.3).
 
@@ -26,7 +26,9 @@ import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 
 import qualified AST.BitOps as BitOps
+import qualified AST.Constraints as Constraints
 import qualified AST.Prim.Module as Module
+import qualified AST.Prim.Name as N
 import qualified AST.Prim.Operator as Op
 import qualified AST.Source as Src
 import qualified Canonicalize.Environment as Env
@@ -49,11 +51,11 @@ operatorTexts =
   [ "&&&", "|||", "^^^", "<<<", ">>>" ]
 
 
--- | the soft imports are added when the source text has an operator (or a `where` line of one of the members) and the
--- module is not one of the two itself
+-- | the soft imports are added when the source text has an operator (or the module has a `where` constraint on one of
+-- the members) and the module is not one of the two itself
 addSoftImport :: B.ByteString -> Src.Module -> Src.Module
 addSoftImport source modul@(Src.Module name exports docs imports values unions aliases binops effects) =
-  if isOwnModule name || not (hasOperator || hasMemberLine)
+  if isOwnModule name || not (hasOperator || any hasConstraint values)
   then modul
   else Src.Module name exports docs (imports ++ soft) values unions aliases binops effects
   where
@@ -61,7 +63,11 @@ addSoftImport source modul@(Src.Module name exports docs imports values unions a
     isOwnModule Nothing = False
     has text = BC.pack text `B.isInfixOf` source
     hasOperator = any has operatorTexts
-    hasMemberLine = any (\m -> has ("has " ++ m ++ " ") || has ("has " ++ m ++ ":")) BitOps.memberNames
+    hasConstraint (A.At _ (Src.Value _ args _ _)) = any isBitsParameter args
+    -- the hidden parameter of a constraint (AST.Constraints), however the source lays out its line
+    isBitsParameter (A.At _ (Src.PAlias (A.At _ (Src.PVar var)) _)) =
+      maybe False (BitOps.isMember . N.toChars . snd) (Constraints.splitMarker var)
+    isBitsParameter _ = False
     soft =
       (if hasOperator then [ softImport bitsModule ] else []) ++ [ softImport intModule ]
 
