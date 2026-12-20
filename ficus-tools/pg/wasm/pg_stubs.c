@@ -5,8 +5,8 @@
      signals (sigaction ...)                                     do nothing: nothing ever arrives
      users (getpwuid)                                            none: the home is $HOME (Kernel.IO's fallback)
      file locks (flock)                                          always granted: one program per in-memory file system
-   and takes the place of three kernel files:
-     t5_http.c (libcurl: install, fetch, publish)   t5_serve.c (sockets: reactor, playground, with t5_playground.c)   t5_zlib.c (zlib: the gzip page of --target=wasm)
+   and takes the place of these kernel files:
+     t5_http.c (libcurl: install, fetch, publish)   t5_serve.c (sockets: reactor, playground, with t5_playground.c)   t5_zlib.c (zlib: the gzip page of --target=wasm)   t5_lsp.c (standard input of `ficus lsp`)
    whose functions stop the program with a message (fic_ffi_crash), except t5_http_fetch: no connection. */
 #include <errno.h>
 #include <stddef.h>
@@ -119,3 +119,9 @@ fic_ffi_vec t5_gzip(const uint8_t *a, size_t n) { (void)a; (void)n; OUT("gzip (t
 
 /* t5_assets.c (reactor's pages, about 300 KB) is left out with reactor */
 fic_ffi_vec t5_asset(int64_t which) { (void)which; OUT("reactor (its pages)"); fic_ffi_vec v; memset(&v, 0, sizeof v); return v; }
+/* t5_lsp.c (L5) is left out with the other servers: `ficus lsp` stops with a message */
+int t5_lsp_wait(int64_t ms, int64_t *ok) { (void)ms; (void)ok; OUT("lsp"); return 1; }
+int t5_lsp_line(fic_ffi_bytes_t *ok) { (void)ok; OUT("lsp"); return 1; }
+int t5_lsp_read(int64_t want, fic_ffi_bytes_t *ok) { (void)want; (void)ok; OUT("lsp"); return 1; }
+int t5_lsp_write(const uint8_t *data, size_t len) { (void)data; (void)len; OUT("lsp"); return 1; }
+int t5_lsp_sleep(int64_t ms) { (void)ms; OUT("lsp"); return 1; }
