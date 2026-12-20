@@ -159,7 +159,7 @@ async function one(name) {
       if (name === "chrome") await system(p, scheme);
       await p.setRequestInterception(true);
       const held = [];
-      p.on("request", (r) => (/codemirror\.js|page\.js|glue\.mjs/.test(r.url()) ? held.push(r) : r.continue()));
+      p.on("request", (r) => (/(codemirror|page)(-[0-9a-f]+)?\.js|glue(-[0-9a-f]+)?\.mjs/.test(r.url()) ? held.push(r) : r.continue()));
       const going = p.goto(base, { waitUntil: "load" }).catch(() => null);
       await until(p, () => !!document.querySelector(".boot") && document.styleSheets.length > 0, null);
       await sleep(500);
