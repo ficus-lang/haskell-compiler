@@ -22,6 +22,8 @@
 @runner  = runtime effects-e2 effects-e3
 @prog    = goldens examples ex-dropall ex-rcsan fbip rcfaults rcfaults-big e1p-identity rcgate-san stringdiff sized-fuzz jsc
 @safe    = examples ex-dropall ex-rcsan fbip stringdiff typed lib-rcsan rcgate-san
+# INTEG-25: a project module may have the name of an overlay module (ficus-tests/bits and BITOPS' Bits), so every overlay file takes these
+@overlay = examples ex-dropall ex-rcsan iterbid itereid
 
 # no step: documentation and files no harness reads
 # GUIDE-gate: the guide's examples and the blocks of docs/guide (a block names its example; guide-io blocks name io cases)
@@ -63,7 +65,8 @@ runtime/fic_wasm_unpack.js : webhtml effects-e2 effects-e3 site
 runtime/fic_host_task.h runtime/fic_host_call.js : hostrx wasm-ports wasmyield webhtml io effects-e2 effects-e3 site
 compiler/src/Ficus/Mono/HostApi.hs : @shared
 # GUI-R3b, R3c: the wrappers (written only to a project that imports them) and the "allow" check of --output=NAME.gui
-overlay/Ficus/Host/** compiler/src/Ficus/Mono/HostServices.hs : guiapp wasm-ports hostrx io webhtml
+overlay/Ficus/Host/** : guiapp wasm-ports hostrx io webhtml @overlay
+compiler/src/Ficus/Mono/HostServices.hs : guiapp wasm-ports hostrx io webhtml
 compiler/src/Ficus/Mono/GuiAllow.hs : guiapp gui-cmd
 runtime/fic_host*.h runtime/fic_host_rx.c terminal/src/HostReactor.hs : hostrx t1c4r win site     # R4a: the GUI host's native reactor (no program's C reads them)
 runtime/fic_transport_*.js : @jsrt wasm-ports wasmyield webhtml webhttp webfile guir5 site     # GUI-R5: the shim's transports
@@ -83,7 +86,8 @@ terminal/src/Win64.hs : win guiapp gui-cmd webhtml dx0 winself
 ficus-tests/win/** : win guiapp gui-cmd webhtml dx0
 
 # TEST-1: `ficus test` and its runner's sources
-terminal/src/FicusTest.hs terminal/src/FicusTest/** overlay/test/** : test1 dx0 t5
+terminal/src/FicusTest.hs terminal/src/FicusTest/** : test1 dx0 t5
+overlay/test/** : test1 dx0 t5 @overlay
 # WIN-D3: the rules of ficus on Windows, and the system part of `run` and `test`, which ficus-tools/t5/kernel has by hand
 terminal/src/WinHost.hs terminal/src/CommandIO.hs : dx0 test1 win guiapp webhtml t5 winself
 terminal/src/FfiProject.hs : test1 dx0 ffi guide t5 win winself     # FFI-test: make and test both go through it
@@ -106,6 +110,17 @@ compiler/src/Ficus/Mono/Sized.hs compiler/src/Ficus/Mono/Overlay.hs overlay/** :
 compiler/src/Ficus/Mono/** terminal/src/Wasm.hs terminal/src/WasmReactor.hs : @c site
 # WASM-SIZE-1: a page's flags, wasm-opt and the compacted shim (also the steps that run page modules)
 terminal/src/WasmSize.hs : wasmsize wasm-ports wasmyield dom webhtml webhttp webfile guir5 compat t5 site
+# INTEG-25: rules that must stand above the generic compiler/** ... terminal/** line, else they never match
+terminal/src/GuiApp.hs terminal/src/HostReactor.hs ficus-tests/guiapp/** : guiapp gui-cmd webhtml dx0     # R4b: HostReactor.compile, the native .gui
+terminal/src/GuiCmd.hs ficus-tests/guicmd/** : gui-cmd     # G1: ficus gui run / gui pack
+terminal/src/Publish.hs terminal/src/PublishGuard.hs terminal/src/PublishGit.hs ficus-tests/t5/publishcmds.py : publishcmds     # PUB-0: publish, the parts that need no upload
+# REG-R1: git installs with ficus.lock (docs/notes/REGISTRY.md); gitpkgcmds.py is also a part of e1smoke (step fixedpoint) and of winsmoke (step winself)
+builder/src/Ficus/TreeHash.hs builder/src/Ficus/GitSource.hs builder/src/Ficus/Lock.hs builder/src/Ficus/GitProblem.hs builder/src/Ficus/GitPackages.hs builder/src/Ficus/GitPolicy.hs terminal/src/GitCommands.hs terminal/src/Install.hs ficus-tests/t5/gitpkgcmds.py : gitpkgcmds t5 fixedpoint winself
+# WIN-D4c: ExecHost is a child process on Windows (ficus-tools/t5/kernel/Terminal/ExecHost.fic), Diff gives the registry lock back; wingui.py is a part of winsmoke
+terminal/src/ExecHost.hs terminal/src/Diff.hs : gui-cmd t5 winself
+# WIN-D4b1: repl in the self-hosted compiler: ReplInput (Haskeline.IO; plain twin), ReplEval (a child process), t5_repl.c; replcmds.py and the pseudo-terminal test are parts of e1smoke (step fixedpoint)
+terminal/src/Repl.hs terminal/src/ReplEval.hs terminal/src/ReplInput.hs terminal/src/SelfMain.hs terminal/src/Commands.hs ficus-tools/t5/kernel/t5_repl.c ficus-tools/t5/kernel/Terminal/ReplInput.fic ficus-tests/repl/** : t5 fixedpoint winself
+
 # elm.cabal and cabal.*: no step of their own (the build job rebuilds), but a runner smoke; with a changed .hs file the union applies
 elm.cabal cabal.* : @runner
 compiler/** builder/** terminal/** reactor/** worker/** core-packages/** : * -eco-native -fixedpoint -pgwasm -site -winself -playground -help     # the front end: eco-js, not eco-native
@@ -140,17 +155,8 @@ ficus-tests/deadlock/** : deadlock
 ficus-tools/dom/** : dom webhtml wasmyield compat pkgfix webhttp webfile guir5 compat2 compat3
 ficus-tests/webhtml/** : webhtml
 ficus-tests/wasmsize/** : wasmsize
-terminal/src/GuiApp.hs terminal/src/HostReactor.hs ficus-tests/guiapp/** : guiapp gui-cmd webhtml dx0     # R4b: HostReactor.compile, the native .gui
-terminal/src/GuiCmd.hs ficus-tests/guicmd/** : gui-cmd     # G1: ficus gui run / gui pack
-terminal/src/Publish.hs terminal/src/PublishGuard.hs terminal/src/PublishGit.hs ficus-tests/t5/publishcmds.py : publishcmds     # PUB-0: publish, the parts that need no upload
-# REG-R1: git installs with ficus.lock (docs/notes/REGISTRY.md); gitpkgcmds.py is also a part of e1smoke (step fixedpoint) and of winsmoke (step winself)
-builder/src/Ficus/TreeHash.hs builder/src/Ficus/GitSource.hs builder/src/Ficus/Lock.hs builder/src/Ficus/GitProblem.hs builder/src/Ficus/GitPackages.hs builder/src/Ficus/GitPolicy.hs terminal/src/GitCommands.hs terminal/src/Install.hs ficus-tests/t5/gitpkgcmds.py : gitpkgcmds t5 fixedpoint winself
 ficus-tests/r1rev/** : gitpkgcmds     # REG-R1b: the review's probe
-# WIN-D4c: ExecHost is a child process on Windows (ficus-tools/t5/kernel/Terminal/ExecHost.fic), Diff gives the registry lock back; wingui.py is a part of winsmoke
-terminal/src/ExecHost.hs terminal/src/Diff.hs : gui-cmd t5 winself
 ficus-tests/t5/wingui.py ficus-tests/t5/winsmoke.py ficus-tests/t5/pkgcmds.py : winself
-# WIN-D4b1: repl in the self-hosted compiler: ReplInput (Haskeline.IO; plain twin), ReplEval (a child process), t5_repl.c; replcmds.py and the pseudo-terminal test are parts of e1smoke (step fixedpoint)
-terminal/src/Repl.hs terminal/src/ReplEval.hs terminal/src/ReplInput.hs terminal/src/SelfMain.hs terminal/src/Commands.hs ficus-tools/t5/kernel/t5_repl.c ficus-tools/t5/kernel/Terminal/ReplInput.fic ficus-tests/repl/** : t5 fixedpoint winself
 ficus-tests/wasmports/** : wasm-ports wasmyield
 ficus-tests/webhttp/** : webhttp webfile     # webfile uses its server.mjs
 ficus-tests/webfile/** : webfile
