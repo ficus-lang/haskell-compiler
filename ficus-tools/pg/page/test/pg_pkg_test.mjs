@@ -224,6 +224,23 @@ async function localRun(name, check, b) {
     await page.close();
     await stopServer(srv);
 
+    // a folder of the user's without a project file: the page makes none
+    const bare = path.join(work, "bare-" + name);
+    fs.mkdirSync(path.join(bare, "src"), { recursive: true });
+    fs.writeFileSync(path.join(bare, "src", "Main.elm"), USES("Html.Attributes"));
+    srv = await startServer(bare, env);
+    page = await b.newPage();
+    await page.setViewport({ width: 1280, height: 760 });
+    await page.goto(srv.url, { waitUntil: "load" });
+    await ready(page);
+    const none = await compile(page);
+    await openPackages(page);
+    await sleep(1500);
+    check("no-project-file-made", !none.ok && !fs.existsSync(path.join(bare, "elm.json")) && !!(await page.$("#pkg-file-error")),
+      fs.readdirSync(bare).join() + " " + none.text);
+    await page.close();
+    await stopServer(srv);
+
     // while a compile runs (the child waits until the 30 s limit)
     srv = await startServer(folder, { ...env, FICUS_PLAYGROUND_CHILD_WAIT: "1", FICUS_PLAYGROUND_TIMEOUT_MS: "30000" });
     page = await b.newPage();

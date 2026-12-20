@@ -49,8 +49,11 @@ export class Disk {
     return this.queue;
   }
 
-  // the project file, when its text is not what the disk has
+  // the project file, when its text is not what the disk has. A folder without one gets none from a page that has no text for it.
+  none(text) { return text === "" && !this.known.has(this.configName); }
+
   saveConfig(text) {
+    if (this.none(text)) return this.queue;
     this.queue = this.queue.then(() => this.putBusy(this.configName, text)).catch((e) => this.onError(String(e && e.message || e)));
     return this.queue;
   }
@@ -99,7 +102,8 @@ export class Disk {
   // text of a save on its way, else what the page and the disk last agreed on; the server takes a text it has already as saved.
   closing(modules, config) {
     let room = 60000, sent = 0;
-    for (const { path, source } of config === undefined ? modules : [...modules, { path: this.configName, source: config }]) {
+    const file = config === undefined || this.none(config) ? [] : [{ path: this.configName, source: config }];
+    for (const { path, source } of [...modules, ...file]) {
       if (this.changed.has(path) || this.known.get(path) === source || this.sending.get(path) === source) continue;
       const body = { path, source }, base = this.sending.has(path) ? this.sending.get(path) : this.known.get(path);
       if (base !== undefined) body.base = base;
