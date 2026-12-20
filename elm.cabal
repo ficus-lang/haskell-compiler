@@ -125,10 +125,14 @@ executable ficus
         Playground.Dirs
         Playground.Host
         Playground.Rules
+        Lsp.Buffer
         Lsp.Checks
+        Lsp.Command
         Lsp.Hints
+        Lsp.Host
         Lsp.Index
         Lsp.Indexer
+        Lsp.Offline
         Lsp.Query
         Lsp.Recovery
         Lsp.Rules

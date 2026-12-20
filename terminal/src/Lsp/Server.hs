@@ -8,8 +8,10 @@ module Lsp.Server
 -- L1 (docs/notes/LSP-D.md): `ficus lsp`. Lsp.Rules decides, Lsp.Transport frames; here are the files and the child. A project is
 -- checked in a child of this program (the hidden command `__lsp-check ROOT FILE...`), as `make --report=json --output=/dev/null`
 -- checks it: a crash of the compiler costs one check, not the server.
+--
+-- L5 (docs/notes/L5.md): no threads. One loop waits for a message, or for 20 ms while checks run, and then polls the checks
+-- (Lsp.Checks over Lsp.Host). So this module is translated for the self-hosted compiler; Lsp.Transport and Lsp.Host have twins.
 
-import qualified Control.Concurrent as Concurrent
 import qualified Control.Exception as E
 import Control.Monad (filterM)
 import qualified Data.List as List
@@ -23,9 +25,12 @@ import System.FilePath ((</>))
 import qualified System.FilePath as FP
 import qualified System.IO as IO
 
+import qualified Lsp.Buffer as Buffer
 import qualified Lsp.Checks as Checks
+import qualified Lsp.Host as Host
 import qualified Lsp.Index as Index
 import qualified Lsp.Indexer as Indexer
+import qualified Lsp.Offline as Offline
 import qualified Lsp.Query as Query
 import qualified Lsp.Rules as Rules
 import qualified Lsp.Walk as Walk
@@ -48,76 +53,82 @@ newtype Flags =
     }
 
 
--- | what the loop waits for: a message of the client, or the end of a check
-data Event
-  = Frame Transport.Frame
-  | Checked FilePath Int FilePath [FilePath] Checks.Outcome     -- root, number, trigger, files
+-- | a check that runs: the file that was opened or saved, the files, the child
+data Check =
+  Check FilePath [FilePath] Checks.Running
 
 
 data Server =
   Server
     { _state :: Rules.State
-    , _running :: Map.Map FilePath (Int, Checks.Running)        -- by root: the newest check
-    , _count :: Int
+    , _running :: Map.Map FilePath Check                       -- by root
     , _waiting :: [Rules.Id]                                    -- `ficus/sync` requests
+    , _stop :: Maybe Exit.ExitCode
     }
 
 
 run :: () -> Flags -> IO ()
 run () _ =
   do  Transport.setup
-      events <- Concurrent.newChan
-      _ <- Concurrent.forkIO (reader events)
-      loop events (Server Rules.initial Map.empty 0 [])
+      loop (Server Rules.initial Map.empty [] Nothing)
 
 
-reader :: Concurrent.Chan Event -> IO ()
-reader events =
+loop :: Server -> IO ()
+loop server =
+  do  ready <- Transport.waitInput (if Map.null (_running server) then -1 else 20)
+      handled <-
+        if ready
+          then
+            do  frame <- readFrame
+                -- one bad message or file must not end the server
+                guarded server (handle server frame)
+          else return server
+      case _stop handled of
+        Just code ->
+          stop handled code
+
+        Nothing ->
+          do  ticked <- tick handled (Map.toList (_running handled))
+              loop ticked
+
+
+readFrame :: IO Transport.Frame
+readFrame =
   do  result <- E.try Transport.readFrame
       case result of
+        Right frame ->
+          return frame
+
         Left problem ->
           do  IO.hPutStrLn IO.stderr ("ficus lsp: " ++ show (problem :: E.SomeException))
-              Concurrent.writeChan events (Frame Transport.End)
-
-        Right frame ->
-          do  Concurrent.writeChan events (Frame frame)
-              case frame of
-                Transport.End -> return ()
-                _ -> reader events
+              return Transport.End
 
 
-loop :: Concurrent.Chan Event -> Server -> IO ()
-loop events server =
-  do  event <- Concurrent.readChan events
-      -- one bad message or file must not end the server
-      result <- E.try (handle events server event)
+guarded :: Server -> IO Server -> IO Server
+guarded server action =
+  do  result <- E.try action
       case result of
         Right next ->
-          loop events next
+          return next
 
         Left problem ->
-          case E.fromException problem of
-            Just code ->
-              E.throwIO (code :: Exit.ExitCode)
-
-            Nothing ->
-              do  let why = "ficus lsp: " ++ show (problem :: E.SomeException)
-                  IO.hPutStrLn IO.stderr why
-                  Transport.writeMessage (Rules.logMessage 1 why)
-                  loop events server
+          do  let why = "ficus lsp: " ++ show (problem :: E.SomeException)
+              IO.hPutStrLn IO.stderr why
+              Transport.writeMessage (Rules.logMessage 1 why)
+              return server
 
 
-handle :: Concurrent.Chan Event -> Server -> Event -> IO Server
-handle events server event =
-  case event of
-    Frame Transport.End ->
-      stop server (Exit.ExitFailure 1)
+handle :: Server -> Transport.Frame -> IO Server
+handle server frame =
+  case frame of
+    Transport.End ->
+      return server { _stop = Just (Exit.ExitFailure 1) }
 
-    Frame (Transport.BadFrame why) ->
+    Transport.BadFrame why ->
       do  Transport.writeMessage (Rules.parseErrorReply why)
           return server
 
-    Frame (Transport.Body bytes) ->
+    Transport.Body bytes ->
       do  parsed <- Rules.parseMessage bytes
           case parsed of
             Nothing ->
@@ -130,24 +141,35 @@ handle events server event =
                       Rules.DidOpen uri _ -> findPlace uri
                       _ -> return Nothing
                   let (state, actions) = Rules.step (_state server) place message
-                  perform events server { _state = state } actions
+                  perform server { _state = state } actions
 
-    Checked root number trigger files outcome ->
-      case Map.lookup root (_running server) of
-        Just (newest, _) | newest == number ->
-          do  state <- finished (_state server) root trigger files outcome
-              idle server { _state = state, _running = Map.delete root (_running server) }
 
-        _ ->
-          return server
+-- | the checks that ended give their diagnostics; then the waiting `ficus/sync` requests are answered if none runs
+tick :: Server -> [(FilePath, Check)] -> IO Server
+tick server checks =
+  case checks of
+    [] ->
+      idle server
+
+    (root, Check trigger files running) : rest ->
+      do  polled <- E.try (Checks.poll running)
+          let outcome = either (Just . Checks.failed) id polled
+          case outcome of
+            Nothing ->
+              tick server rest
+
+            Just ended ->
+              do  let without = server { _running = Map.delete root (_running server) }
+                  next <- guarded without $
+                    do  state <- finished (_state without) root trigger files ended
+                        return without { _state = state }
+                  tick next rest
 
 
 -- | ends the children that run, then the server
-stop :: Server -> Exit.ExitCode -> IO a
+stop :: Server -> Exit.ExitCode -> IO ()
 stop server code =
-  do  let running = map snd (Map.elems (_running server))
-      mapM_ Checks.cancel running
-      mapM_ (Concurrent.readMVar . Checks._done) running
+  do  mapM_ (\(Check _ _ running) -> Checks.cancel running) (Map.elems (_running server))
       Exit.exitWith code
 
 
@@ -161,22 +183,30 @@ idle server =
     else return server
 
 
-perform :: Concurrent.Chan Event -> Server -> [Rules.Action] -> IO Server
-perform events server actions =
+-- | the actions in order; after Stop none
+perform :: Server -> [Rules.Action] -> IO Server
+perform server actions =
   case actions of
     [] ->
       return server
 
     action : rest ->
-      do  let state = _state server
-          next <-
-            case action of
+      do  next <- performOne server action
+          case _stop next of
+            Just _ -> return next
+            Nothing -> perform next rest
+
+
+performOne :: Server -> Rules.Action -> IO Server
+performOne server action =
+  do  let state = _state server
+      case action of
               Rules.Send value ->
                 do  Transport.writeMessage value
                     return server
 
               Rules.Stop clean ->
-                stop server (if clean then Exit.ExitSuccess else Exit.ExitFailure 1)
+                return server { _stop = Just (if clean then Exit.ExitSuccess else Exit.ExitFailure 1) }
 
               Rules.Symbols ident uri open ->
                 do  let path = maybe "" id (Rules.uriToPath uri)
@@ -186,8 +216,15 @@ perform events server actions =
                     Transport.writeMessage value
                     return server { _state = newState }
 
+              Rules.Rehint uri old text ->
+                do  let fic = maybe False (\path -> FP.takeExtension path == ".fic") (Rules.uriToPath uri)
+                    names <- Buffer.annotated fic text
+                    let (newState, notifications) = Rules.rehinted state uri old names
+                    mapM_ Transport.writeMessage notifications
+                    return server { _state = newState }
+
               Rules.Check root trigger files ->
-                check events server root trigger files
+                check server root trigger files
 
               Rules.Answer ident ask uri line character ->
                 do  value <- answer state ident ask uri line character
@@ -210,8 +247,6 @@ perform events server actions =
 
               Rules.WhenIdle ident ->
                 idle server { _waiting = ident : _waiting server }
-
-          perform events next rest
 
 
 forgetFile :: Server -> [Char] -> IO Server
@@ -267,25 +302,29 @@ readSource path =
 -- CHECK
 
 
--- | starts a check; the one of this project that still runs is cancelled
-check :: Concurrent.Chan Event -> Server -> FilePath -> FilePath -> [FilePath] -> IO Server
-check events server root trigger files =
+-- | starts a check; the one of this project that still runs is cancelled (ended at once)
+check :: Server -> FilePath -> FilePath -> [FilePath] -> IO Server
+check server root trigger files =
   do  existing <- filterM Dir.doesFileExist files
       distinct <- fmap List.nub (mapM canonicalize existing)
       if null distinct
         then return server
         else
-          do  let previous = fmap snd (Map.lookup root (_running server))
-              case previous of
-                Just running ->
+          do  case Map.lookup root (_running server) of
+                Just (Check _ _ running) ->
                   do  Checks.cancel running
                       Transport.writeMessage (Rules.logMessage 3 ("ficus lsp: cancelled the older check of " ++ root))
                 Nothing ->
                   return ()
-              let number = _count server + 1
-              running <- Checks.start previous root distinct (Rules.checkSeconds (_state server))
-                           (Concurrent.writeChan events . Checked root number trigger distinct)
-              return server { _running = Map.insert root (number, running) (_running server), _count = number }
+              let without = server { _running = Map.delete root (_running server) }
+              started <- E.try (Checks.start root distinct (Rules.checkSeconds (_state server)))
+              case started of
+                Right running ->
+                  return without { _running = Map.insert root (Check trigger distinct running) (_running without) }
+
+                Left problem ->
+                  do  state <- finished (_state without) root trigger distinct (Checks.failed problem)
+                      return without { _state = state }
 
 
 finished :: Rules.State -> FilePath -> FilePath -> [FilePath] -> Checks.Outcome -> IO Rules.State
@@ -295,7 +334,8 @@ finished state root trigger files outcome =
       return state
 
     Checks.Finished reports recovered indexes ms failure ->
-      do  made <- mapM (locate root trigger) reports
+      do  advised <- Offline.advise root reports
+          made <- mapM (locate root trigger) advised
           -- L4: the problems of a file that was recovered replace those of `make`
           again <- mapM (locate root trigger) recovered
           let redone = [ path | (path, _, _) <- again ]
@@ -453,33 +493,29 @@ child :: [String] -> IO ()
 child args =
   case args of
     root : indexDir : files@(_ : _) ->
-      do  Dir.setCurrentDirectory root
-          -- tests: wait, so that the test can kill this process
-          fault <- Env.lookupEnv "FICUS_LSP_CHILD_WAIT"
-          case fault of
-            Just "1" -> waitForever
-            _ -> return ()
-          -- L4: the imports of a file that does not parse are built first, so that its good declarations can be checked
-          needed <- Indexer.brokenImports files
-          if null needed
-            then return ()
-            else
-              do  built <- E.try (Make.run needed (Make.Flags False False (Just Make.DevNull) Nothing Nothing False False Nothing Nothing Nothing Nothing False False))
-                  case built of
-                    Right () -> return ()
-                    Left code -> const (return ()) (code :: Exit.ExitCode)
-          -- `make` ends the process with an exit code on a failure: the index is written first for what did check
-          result <- E.try (Make.run files (Make.Flags False False (Just Make.DevNull) (Just Make.Json) Nothing False False Nothing Nothing Nothing Nothing False False))
-          Indexer.write indexDir files
-          case result of
-            Right () -> return ()
-            Left code -> E.throwIO (code :: Exit.ExitCode)
+      Dir.withCurrentDirectory root $
+        do  -- tests: wait, so that the test can kill this process
+            fault <- Env.lookupEnv "FICUS_LSP_CHILD_WAIT"
+            case fault of
+              Just "1" -> Host.waitForever
+              _ -> return ()
+            -- L4: the imports of a file that does not parse are built first, so that its good declarations can be checked
+            needed <- Indexer.brokenImports files
+            ficus <- Offline.prepare
+            if null needed
+              then return ()
+              else
+                do  built <- E.try (Make.run needed (Make.Flags False False (Just Make.DevNull) Nothing Nothing False False Nothing Nothing Nothing Nothing ficus ficus))
+                    case built of
+                      Right () -> return ()
+                      Left problem -> const (return ()) (problem :: E.SomeException)
+            -- `make` ends the process with an exit code on a failure: the index is written first for what did check
+            result <- E.try (Make.run files (Make.Flags False False (Just Make.DevNull) (Just Make.Json) Nothing False False Nothing Nothing Nothing Nothing ficus ficus))
+            Indexer.write indexDir files
+            case result of
+              Right () -> return ()
+              Left problem -> E.throwIO (problem :: E.SomeException)
 
     _ ->
       do  IO.hPutStrLn IO.stderr "__lsp-check: this hidden command of lsp takes a project directory, a directory for indexes and source files"
           Exit.exitWith (Exit.ExitFailure 2)
-
-
-waitForever :: IO ()
-waitForever =
-  Concurrent.threadDelay (600 * 1000 * 1000)

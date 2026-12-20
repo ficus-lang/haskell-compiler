@@ -2,20 +2,23 @@
 module Lsp.Transport
   ( Frame(..)
   , setup
+  , waitInput
   , readFrame
   , writeMessage
   )
   where
 
 -- L1 (docs/notes/LSP-D.md): the framing of the Language Server Protocol over standard input and output: header lines that end with
--- CR LF, one of them `Content-Length: N`, an empty line, N bytes. The self-hosted compiler gets a twin of this module (L5).
+-- CR LF, one of them `Content-Length: N`, an empty line, N bytes. The self-hosted compiler has a hand-written twin (L5),
+-- ficus-tools/t5/kernel/Terminal/Lsp/Transport.fic over t5_lsp.c.
 
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Builder as B
 import qualified Data.ByteString.Char8 as BC
 import qualified Data.ByteString.Lazy as LBS
+import qualified Control.Exception as E
 import qualified Data.Char as Char
-import System.IO (hFlush, hIsEOF, hSetBinaryMode, stdin, stdout)
+import System.IO (hFlush, hIsEOF, hSetBinaryMode, hWaitForInput, stdin, stdout)
 
 import qualified Json.Encode as E
 
@@ -30,6 +33,14 @@ setup :: IO ()
 setup =
   do  hSetBinaryMode stdin True
       hSetBinaryMode stdout True
+
+
+-- | L5: is there input (or its end) within so many milliseconds (negative: wait as long as it takes)? The server polls its checks
+-- meanwhile; there are no threads.
+waitInput :: Int -> IO Bool
+waitInput ms =
+  do  ready <- E.try (hWaitForInput stdin ms)
+      return (either (\problem -> const True (problem :: E.IOException)) id ready)
 
 
 maxBody :: Int
