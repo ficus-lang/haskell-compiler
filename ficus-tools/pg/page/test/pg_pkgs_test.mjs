@@ -170,6 +170,14 @@ async function run(name, check, b, url, info) {
   await setEditor(page, starter);
   r = await compile(page);
   check("starter-again", !r.ok, r.text);   // Main still imports Point2d
+  // recorded, not checked (PG-5b note, limits): a Vector program after an Add has its overlay type-checked again
+  await page.select("#examples", "vector");
+  await until(page, () => /Vector/.test(document.querySelector("fic-editor").text), null, 20000);
+  r = await compile(page);
+  info.vector = r.ok ? "ok" : r.text.slice(0, 200);
+  said = await add(page, "elm/random");
+  r = await compile(page);
+  info.vectorAfterAdd = said + " / " + (r.ok ? "ok" : r.text.slice(0, 200));
   await sleep(1300);
   await page.close();
 }
