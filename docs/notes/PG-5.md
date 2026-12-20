@@ -48,4 +48,4 @@ The online page runs the older WASM compiler of the test dist; PG-5 changes no c
 
 Screenshots (`PG-5/`): `picker-local-light.png`, `picker-local-dark.png`, `picker-online-light.png`, `picker-online-dark.png`.
 
-Gate steps proposed (not added): `pkg_client.py` beside PG-3's `playground` step.
+Proposed, not added: a `playground` gate step running `help_check.py` and `pkg_client.py` (gates.sh has none).
