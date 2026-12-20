@@ -43,13 +43,16 @@ def main():
     progs = []
     if not a.progs:
         suite = os.path.join(TESTS, "runall", "suite.json")
-        base = os.path.join(TESTS, "runall", "elm")
         seen = set()
         for t in json.load(open(suite))["tests"]:
-            fic = os.path.normpath(os.path.join(base, t["elm"]["dir"], t["fic"]))
+            if not t.get("fic"):
+                continue
+            fic = os.path.normpath(os.path.join(TESTS, "runall", t["fic"]))     # relative to runall/, as in run_all.py
             if fic not in seen:
                 seen.add(fic)
-                d = os.path.join(base, t["elm"]["dir"])
+                d = os.path.dirname(fic)
+                while not os.path.exists(os.path.join(d, "elm.json")) and d != "/":
+                    d = os.path.dirname(d)
                 progs.append((t["name"], d, os.path.relpath(fic, d)))
     for p in a.progs:
         d, m = p.split(":", 1)
@@ -63,6 +66,10 @@ def main():
         d = os.path.join(work, name)
         shutil.rmtree(d, ignore_errors=True)
         shutil.copytree(src, d, ignore=shutil.ignore_patterns("elm-stuff", "*.js", "*.c"))
+        ej = os.path.join(d, "elm.json")     # as run_all.py: an application's elm-version must be the compiler's (0.19.3)
+        if os.path.exists(ej):
+            txt = open(ej, encoding="utf-8").read()
+            open(ej, "w", encoding="utf-8").write(re.sub(r'("elm-version"\s*:\s*")[^"]*(")', r"\g<1>0.19.3\g<2>", txt))
         row = {"name": name}
         for mode in ("on", "off"):
             e = dict(env)
