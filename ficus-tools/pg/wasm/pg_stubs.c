@@ -5,8 +5,8 @@
      signals (sigaction ...)                                     do nothing: nothing ever arrives
      users (getpwuid)                                            none: the home is $HOME (Kernel.IO's fallback)
      file locks (flock)                                          always granted: one program per in-memory file system
-   and takes the place of three kernel files:
-     t5_http.c (libcurl: install, fetch, publish)   t5_serve.c (sockets: reactor)   t5_zlib.c (zlib: the gzip page of --target=wasm)
+   and takes the place of these kernel files:
+     t5_http.c (libcurl: install, fetch, publish)   t5_serve.c (sockets: reactor, playground, with t5_playground.c)   t5_zlib.c (zlib: the gzip page of --target=wasm)   t5_lsp.c (standard input of `ficus lsp`)
    whose functions stop the program with a message (fic_ffi_crash), except t5_http_fetch: no connection. */
 #include <errno.h>
 #include <stddef.h>
@@ -100,7 +100,28 @@ int t5_serve_answer_file(int64_t s, const char *h, size_t n, const char *p, size
 }
 int t5_serve_file_size(const char *p, size_t m, int64_t *ok, fic_str *err) { (void)p; (void)m; (void)ok; (void)err; OUT("reactor"); return 1; }
 int t5_serve_close(void) { return 0; }
+/* PG-3: `ficus playground` (t5_playground.c and the POST, park and resume part of t5_serve.c) is left out as reactor is */
+int t5_serve_posts(int64_t most) { (void)most; OUT("playground (sockets)"); return 1; }
+int t5_serve_next_within(int64_t ms, fic_str *ok, fic_str *err) { (void)ms; (void)ok; (void)err; OUT("playground"); return 1; }
+int t5_serve_park(int64_t *ok, fic_str *err) { (void)ok; (void)err; OUT("playground"); return 1; }
+int t5_serve_resume(int64_t number, fic_str *err) { (void)number; (void)err; OUT("playground"); return 1; }
+int t5_pg_start(const char *exe, size_t e, const char *args, size_t m, const char *cwd, size_t c, const char *out, size_t o,
+                const char *er, size_t r, int64_t *ok, fic_str *err) {
+  (void)exe; (void)e; (void)args; (void)m; (void)cwd; (void)c; (void)out; (void)o; (void)er; (void)r; (void)ok; (void)err; OUT("playground"); return 1;
+}
+int t5_pg_poll(int64_t child, int64_t *ok) { (void)child; (void)ok; OUT("playground"); return 1; }
+int t5_pg_kill(int64_t child) { (void)child; OUT("playground"); return 1; }
+int t5_pg_limit(int64_t mb) { (void)mb; OUT("playground"); return 1; }
+int t5_pg_token(fic_str *ok) { (void)ok; OUT("playground"); return 1; }
+int t5_pg_open(const char *p, size_t n, int64_t *ok) { (void)p; (void)n; (void)ok; OUT("playground"); return 1; }
+int t5_pg_link(const char *p, size_t n, int64_t *ok) { (void)p; (void)n; (void)ok; OUT("playground"); return 1; }
 fic_ffi_vec t5_gzip(const uint8_t *a, size_t n) { (void)a; (void)n; OUT("gzip (the page of --target=wasm)"); fic_ffi_vec v; memset(&v, 0, sizeof v); return v; }
 
 /* t5_assets.c (reactor's pages, about 300 KB) is left out with reactor */
 fic_ffi_vec t5_asset(int64_t which) { (void)which; OUT("reactor (its pages)"); fic_ffi_vec v; memset(&v, 0, sizeof v); return v; }
+/* t5_lsp.c (L5) is left out with the other servers: `ficus lsp` stops with a message */
+int t5_lsp_wait(int64_t ms, int64_t *ok) { (void)ms; (void)ok; OUT("lsp"); return 1; }
+int t5_lsp_line(fic_ffi_bytes_t *ok) { (void)ok; OUT("lsp"); return 1; }
+int t5_lsp_read(int64_t want, fic_ffi_bytes_t *ok) { (void)want; (void)ok; OUT("lsp"); return 1; }
+int t5_lsp_write(const uint8_t *data, size_t len) { (void)data; (void)len; OUT("lsp"); return 1; }
+int t5_lsp_sleep(int64_t ms) { (void)ms; OUT("lsp"); return 1; }
