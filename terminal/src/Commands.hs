@@ -143,6 +143,7 @@ make =
         |-- flag "dom-recover" Make.domRecoverParser "Ficus: --dom-recover=on makes a browser program's virtual DOM survive DOM changes made outside it (browser extensions such as translators and password managers): the children on a patch's way are checked, and rendered again when they differ. On by default for WebAssembly, off for JavaScript (where it costs about 30% of a DOM-heavy frame; WebAssembly about 9%)."
         |-- onOff "offline" "Ficus: ask no server; packages from git come from the cache only."
         |-- onOff "locked" "Ficus: refuse to change ficus.lock (for CI): every package from git must be in it already."
+        |-- onOff "small" "Ficus: build a smaller, slower WebAssembly page (x.mjs, x.html with --target=wasm, x.gui with --target=wasm): clang -Oz and the whole allocator out of line. Other outputs do not change. With or without it, a page is also run through binaryen's wasm-opt when there is one, FICUS_WASM_OPT or else wasm-opt on PATH."
   in
   Terminal.command "make" Uncommon details example (zeroOrMore elmFile) makeFlags Make.run
 

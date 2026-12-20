@@ -505,12 +505,12 @@ child args =
             if null needed
               then return ()
               else
-                do  built <- E.try (Make.run needed (Make.Flags False False (Just Make.DevNull) Nothing Nothing False False Nothing Nothing Nothing Nothing ficus ficus))
+                do  built <- E.try (Make.run needed (Make.Flags False False (Just Make.DevNull) Nothing Nothing False False Nothing Nothing Nothing Nothing ficus ficus False))
                     case built of
                       Right () -> return ()
                       Left problem -> const (return ()) (problem :: E.SomeException)
             -- `make` ends the process with an exit code on a failure: the index is written first for what did check
-            result <- E.try (Make.run files (Make.Flags False False (Just Make.DevNull) (Just Make.Json) Nothing False False Nothing Nothing Nothing Nothing ficus ficus))
+            result <- E.try (Make.run files (Make.Flags False False (Just Make.DevNull) (Just Make.Json) Nothing False False Nothing Nothing Nothing Nothing ficus ficus False))
             Indexer.write indexDir files
             case result of
               Right () -> return ()

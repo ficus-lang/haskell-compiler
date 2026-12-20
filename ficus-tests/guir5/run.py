@@ -22,6 +22,7 @@ GUI-R4f2: ficus-tests/guir5/ipc_yield.py (the IPC page answers the host's "y" wi
   python3 ficus-tests/guir5/run.py --elm BIN [--elm-home DIR] [-j N] [--only A,B]
 """
 import argparse, concurrent.futures, json, os, shutil, subprocess, sys, tempfile
+import shimtext
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -64,10 +65,11 @@ def run_case(name, elm, home, work):
         return False, "FAIL %s: make failed\n%s" % (name, (out + err)[-600:])
     mjs = read(os.path.join(d, "out", "x.mjs"))
     wasm_t = read(os.path.join(RUNTIME, "fic_transport_wasm.js")).replace("__FIC_WASM_FILE__", "x.wasm")
-    if mjs.count(wasm_t) != 1:
+    ipc = shimtext.swap(mjs, wasm_t, read(os.path.join(RUNTIME, "fic_transport_ipc.js")))
+    if ipc is None:
         return False, "FAIL %s: x.mjs does not hold the WASM transport's text once" % name
     with open(os.path.join(d, "out", "ipc.mjs"), "w", encoding="utf-8") as f:
-        f.write(mjs.replace(wasm_t, read(os.path.join(RUNTIME, "fic_transport_ipc.js"))))
+        f.write(ipc)
     node = CAP + ["node", "--max-old-space-size=2048", DRIVE]
     res = {}
     for mode, mod in (("wasm", "out/x.mjs"), ("ipc", "out/ipc.mjs"), ("ipcasync", "out/ipc.mjs"), ("ipcpost", "out/ipc.mjs")):

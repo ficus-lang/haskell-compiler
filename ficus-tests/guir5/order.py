@@ -7,6 +7,7 @@ sends run nested) must give Elm's timed port outputs (bin/elm0193's build under 
 needs the WASM clock's exact nanoseconds (fic_transport_wasm.js and ipc_host.mjs: Date.now() * 1e6 as a double read 9).
 The control of a case with an echo subscriber, ipcasync with IPC_NO_OUTYIELD=1 (port values batched as before R4g), must differ."""
 import json, os, shutil
+import shimtext
 
 CASES = ["GuiLong", "RxDue", "GuiPorts", "RxTiming"]
 
@@ -48,11 +49,12 @@ def run_cases(elm, home, work, repo, sh, cap):
             continue
         with open(os.path.join(d, "out", "x.mjs"), encoding="utf-8") as f:
             mjs = f.read()
-        if mjs.count(wasm_t) != 1:
+        ipc = shimtext.swap(mjs, wasm_t, ipc_t)
+        if ipc is None:
             res.append((False, "FAIL order %s: x.mjs does not hold the WASM transport's text once (a binary older than runtime/?)" % name))
             continue
         with open(os.path.join(d, "out", "ipc.mjs"), "w", encoding="utf-8") as f:
-            f.write(mjs.replace(wasm_t, ipc_t))
+            f.write(ipc)
         bad, got = [], {}
         runs = [("wasm", "out/x.mjs", {}), ("ipc", "out/ipc.mjs", {}), ("ipcasync", "out/ipc.mjs", {})]
         if js.get("echo"):

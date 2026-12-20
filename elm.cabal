@@ -147,6 +147,7 @@ executable ficus
         FfiProject
         Wasm
         WasmReactor
+        WasmSize
         HostReactor
         NativeHarden
         NullDevice
