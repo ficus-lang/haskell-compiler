@@ -1,0 +1,105 @@
+module Main exposing (main)
+
+-- H22-1: Bitwise (Elm's 32 bit operations, decision L6) and Bitwise64, against the compiled program (ficus-tests/cte/run.py).
+
+import Bitwise
+import Bitwise64
+
+
+big : Int
+big =
+    81985529216486895
+
+
+neg : Int
+neg =
+    -81985529216486895
+
+
+operands : List Int
+operands =
+    [ 0, 1, -1, 2147483647, -2147483648, 2147483648, 4294967295, 4294967296, big, neg ]
+
+
+and32 : List Int
+and32 =
+    [ Bitwise.and big neg, Bitwise.and 4294967295 -1, Bitwise.and 2147483648 2147483648, Bitwise.and -1 -1 ]
+
+
+or32 : List Int
+or32 =
+    [ Bitwise.or big neg, Bitwise.or 2147483648 1, Bitwise.or 0 0, Bitwise.or 4294967296 5 ]
+
+
+xor32 : List Int
+xor32 =
+    [ Bitwise.xor big neg, Bitwise.xor -1 2147483647, Bitwise.xor 4294967295 0 ]
+
+
+complement32 : List Int
+complement32 =
+    [ Bitwise.complement 0, Bitwise.complement big, Bitwise.complement 2147483647, Bitwise.complement 4294967296 ]
+
+
+shl32 : List Int
+shl32 =
+    [ Bitwise.shiftLeftBy 1 1, Bitwise.shiftLeftBy 31 1, Bitwise.shiftLeftBy 32 1, Bitwise.shiftLeftBy 33 3, Bitwise.shiftLeftBy -1 1, Bitwise.shiftLeftBy 4 big ]
+
+
+shr32 : List Int
+shr32 =
+    [ Bitwise.shiftRightBy 1 -8, Bitwise.shiftRightBy 31 -1, Bitwise.shiftRightBy 32 -8, Bitwise.shiftRightBy 3 big, Bitwise.shiftRightBy 4 neg, Bitwise.shiftRightBy 0 2147483648 ]
+
+
+shrz32 : List Int
+shrz32 =
+    [ Bitwise.shiftRightZfBy 0 -1, Bitwise.shiftRightZfBy 1 -1, Bitwise.shiftRightZfBy 28 -1, Bitwise.shiftRightZfBy 33 -8, Bitwise.shiftRightZfBy 4 neg ]
+
+
+and64 : List Int
+and64 =
+    [ Bitwise64.and big neg, Bitwise64.and -1 big, Bitwise64.and 4294967296 4294967296 ]
+
+
+or64 : List Int
+or64 =
+    [ Bitwise64.or big neg, Bitwise64.or 4294967296 1, Bitwise64.or 0 0 ]
+
+
+xor64 : List Int
+xor64 =
+    [ Bitwise64.xor big neg, Bitwise64.xor -1 big ]
+
+
+complement64 : List Int
+complement64 =
+    [ Bitwise64.complement 0, Bitwise64.complement big, Bitwise64.complement -1 ]
+
+
+shl64 : List Int
+shl64 =
+    [ Bitwise64.shiftLeftBy 63 1, Bitwise64.shiftLeftBy 64 3, Bitwise64.shiftLeftBy 65 3, Bitwise64.shiftLeftBy 12 big, Bitwise64.shiftLeftBy -1 1 ]
+
+
+shr64 : List Int
+shr64 =
+    [ Bitwise64.shiftRightBy 63 -1, Bitwise64.shiftRightBy 1 -9223372036854775807, Bitwise64.shiftRightBy 64 -8, Bitwise64.shiftRightBy 7 big, Bitwise64.shiftRightBy 9 neg ]
+
+
+shrz64 : List Int
+shrz64 =
+    [ Bitwise64.shiftRightZfBy 1 -1, Bitwise64.shiftRightZfBy 60 -1, Bitwise64.shiftRightZfBy 63 -1, Bitwise64.shiftRightZfBy 0 -1, Bitwise64.shiftRightZfBy 64 -8, Bitwise64.shiftRightZfBy 9 neg ]
+
+
+table : List ( Int, Int, Int )
+table =
+    List.map (\x -> ( Bitwise.and x 255, Bitwise64.xor x big, Bitwise.shiftRightZfBy 1 x )) operands
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( (), Cmd.none )
+        , update = \_ _ -> ( (), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

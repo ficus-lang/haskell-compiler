@@ -1,0 +1,60 @@
+module Main exposing (main)
+
+-- H22-1: the cell and build budgets, made small (the ENV line is the environment of the compile).
+-- ENV FICUS_CTE_CELLS=1000 FICUS_CTE_TOTAL=45000
+-- STUCK bigList the cell budget of a value
+-- STUCK late the step budget of the build
+
+
+build : Int -> List Int -> List Int
+build n acc =
+    if n == 0 then
+        acc
+
+    else
+        build (n - 1) (n :: acc)
+
+
+small : List Int
+small =
+    build 10 []
+
+
+bigList : List Int
+bigList =
+    build 2000 []
+
+
+spend : Int
+spend =
+    let
+        go n acc =
+            if n == 0 then
+                acc
+
+            else
+                go (n - 1) (acc + n)
+    in
+    go 2000 0
+
+
+late : Int
+late =
+    let
+        go n acc =
+            if n == 0 then
+                acc
+
+            else
+                go (n - 1) (acc + n)
+    in
+    go 2000 1
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( (), Cmd.none )
+        , update = \_ _ -> ( (), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

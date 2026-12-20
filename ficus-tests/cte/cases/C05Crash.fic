@@ -1,0 +1,31 @@
+module Main exposing (main)
+
+-- H22-1: values that crash at run time are stuck (the program is compiled, not run: its initialisation stops).
+-- NORUN
+-- STUCK todo Debug.todo
+-- STUCK funEq ==
+-- STUCK afterTodo which is stuck
+
+
+todo : Int
+todo =
+    Debug.todo "never at compile time"
+
+
+afterTodo : Int
+afterTodo =
+    todo + 1
+
+
+funEq : Bool
+funEq =
+    (\x -> x + 1) == (\x -> x + 1)
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( (), Cmd.none )
+        , update = \_ _ -> ( (), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

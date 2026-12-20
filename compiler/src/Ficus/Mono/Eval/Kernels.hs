@@ -25,7 +25,7 @@ module Ficus.Mono.Eval.Kernels
 --     custom types that have no `eq` of their own (and no Float, function, or elm/core container such as Dict, whose `==`
 --     is not structural); comparison at Int, Char and tuples and lists of them.
 --
--- Not in the table, so stuck (each comes with its slice): every Float kernel (`toFloat`, `round`, `truncate` and the rest,
+-- Not in the table, so stuck (each comes with its slice): `mulRound53` (elm/random's own, which no test can reach), every Float kernel (`toFloat`, `round`, `truncate` and the rest,
 -- H22-3: the T5 subset has no conversion from Double to Int yet), Float32, String, List (except `::`), Vector and Debug
 -- kernels (H22-3), Debug.todo and Debug.log, externs, effects, Lazy and anything else.
 
@@ -62,7 +62,7 @@ kernelTable =
 
 basicsNames :: [String]
 basicsNames =
-  [ "add", "sub", "mul", "mulRound53", "idiv", "pow", "negate", "modBy", "remainderBy"
+  [ "add", "sub", "mul", "idiv", "pow", "negate", "modBy", "remainderBy"
   , "gt", "ge", "lt", "le", "compare", "eq", "neq", "and", "or", "not", "xor" ]
 
 
@@ -152,6 +152,8 @@ basics ctx op key args =
     ("or", [VBool a, VBool b]) -> Right (VBool (a || b))
     ("eq", [a, b]) -> equality ctx key False a b
     ("neq", [a, b]) -> equality ctx key True a b
+    -- Int only: the specializer gives them the empty key
+    _ | op `elem` ["idiv", "modBy", "remainderBy"] -> intOp op args
     _ ->
       case numberOfKey key of
         NumFloat -> Left ("the Float kernel elm/core:Basics." ++ op ++ " (H22-3)")
@@ -159,11 +161,12 @@ basics ctx op key args =
         NumChar -> ordering op args
         NumOther t | op `elem` ["lt", "le", "gt", "ge", "compare"], comparable t -> ordering op args
         NumOther t -> Left ("elm/core:Basics." ++ op ++ " at " ++ mtypeText t ++ " is not in the table")
-        NumNone ->
-          if op `elem` ["toFloat", "round", "floor", "ceiling", "truncate", "sqrt", "log", "logBase", "sin", "cos", "tan", "asin", "acos"
-                       , "atan", "atan2", "isNaN", "isInfinite", "e", "pi", "fdiv"]
-            then Left ("the Float kernel elm/core:Basics." ++ op ++ " (H22-3)")
-            else notInTable ("elm/core:Basics." ++ op)
+        NumNone
+          | op == "append" -> Left "the String and List kernel elm/core:Basics.append (H22-3)"
+          | op `elem` ["toFloat", "round", "floor", "ceiling", "truncate", "sqrt", "log", "logBase", "sin", "cos", "tan", "asin", "acos"
+                      , "atan", "atan2", "isNaN", "isInfinite", "e", "pi", "fdiv"] ->
+              Left ("the Float kernel elm/core:Basics." ++ op ++ " (H22-3)")
+          | otherwise -> notInTable ("elm/core:Basics." ++ op)
 
 
 intOp :: String -> [Value] -> Either String Value
@@ -172,7 +175,6 @@ intOp op args =
     ("add", [VInt a, VInt b]) -> Right (VInt (a + b))
     ("sub", [VInt a, VInt b]) -> Right (VInt (a - b))
     ("mul", [VInt a, VInt b]) -> Right (VInt (a * b))
-    ("mulRound53", [VInt a, VInt b]) -> VInt <$> roundTo53 (a * b)
     ("negate", [VInt a]) -> Right (VInt (negate a))
     ("idiv", [VInt a, VInt b])
       | b == 0 -> Left "division by zero (//)"
@@ -207,22 +209,6 @@ powBits b0 e0 = go b0 e0 1
       | e == 0 = r
       | e .&. 1 == 1 = go (b * b) (lsr e 1) (r * b)
       | otherwise = go (b * b) (lsr e 1) r
-
-
--- | FIC_MUL53: the wrapped product converted to a double and back (round to nearest, ties to even). The runtime's operands
--- are below 2^60; a product from 2^62 on is stuck (the conversion back could leave the range of int64_t).
-roundTo53 :: Int -> Either String Int
-roundTo53 p
-  | p >= 4611686018427387904 || p <= negate 4611686018427387904 = Left "mulRound53 out of its range"
-  | p < 0 = negate <$> roundTo53 (negate p)
-  | p < 9007199254740992 = Right p
-  | otherwise =
-      let s = bitLength p - 53
-          q = shiftR p s
-          r = p - shiftL q s
-          half = shiftL 1 (s - 1)
-          q' = if r > half || (r == half && odd q) then q + 1 else q
-      in Right (shiftL q' s)
 
 
 -- | lt le gt ge compare on Int, Char and tuples and lists of them

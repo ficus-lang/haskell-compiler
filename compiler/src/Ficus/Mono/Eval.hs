@@ -208,7 +208,7 @@ evalT cx env e =
         MRecord fs ->
           do  vs <- mapM (\(k, fe) -> (\v -> (k, v)) <$> evalE cx env fe) fs
               cells cx 1
-              done (VRecord (List.sortOn fst vs))
+              done (VRecord (List.sortOn (\(k, _) -> (length k, k)) vs))
         MTuple xs ->
           do  vs <- evalAll cx env xs
               cells cx 1
@@ -287,7 +287,7 @@ kernel cx name key args =
     Left why -> stuck why
     Right v ->
       do  modify' (\st -> st { stKernels = Set.insert name (stKernels st) })
-          if isCell v then cells cx 1 else return ()
+          if name == "elm/core:List.cons" || isCell v then cells cx 1 else return ()
           return v
 
 
