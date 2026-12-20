@@ -5,6 +5,7 @@ module GitCommands
   ( Args(..)
   , Flags(..)
   , install
+  , installYes
   , prepareMake
   )
   where
@@ -24,6 +25,7 @@ import qualified Ficus.GitProblem as P
 import qualified Ficus.Lock as Lock
 import qualified Install
 import qualified Reporting
+import qualified Reporting.Doc as D
 import qualified Reporting.Exit as Exit
 import qualified Reporting.Task as Task
 import qualified Root as R
@@ -58,12 +60,30 @@ install args (Flags update offline) =
   do  maybeRoot <- R.findRoot
       ficus <- maybe (return False) GitPackages.isFicusProject maybeRoot
       case (maybeRoot, ficus, args) of
-        (Just root, True, Install pkg) -> ficusInstall root pkg Nothing update offline
-        (Just root, True, InstallVersion pkg vsn) -> ficusInstall root pkg (Just vsn) update offline
+        (Just root, True, Install pkg) -> ficusInstall Reporting.ask root pkg Nothing update offline
+        (Just root, True, InstallVersion pkg vsn) -> ficusInstall Reporting.ask root pkg (Just vsn) update offline
         (_, _, InstallVersion _ _) -> refuse "give a version to `install`"
         _ | update || offline -> refuse "use --update or --offline"
         (_, _, Install pkg) -> Install.run (Install.Install pkg) ()
         (_, _, NoArgs) -> Install.run Install.NoArgs ()
+
+
+-- | PG-6b: the playground's Add: `install AUTHOR/NAME` with its question answered yes. A Ficus project first gets the packages of
+-- its lock into the cache, as `make` does (the solver reads them there).
+installYes :: Pkg.Name -> IO ()
+installYes pkg =
+  do  maybeRoot <- R.findRoot
+      ficus <- maybe (return False) GitPackages.isFicusProject maybeRoot
+      case maybeRoot of
+        Just root | ficus ->
+          do  stuff <- R.getStuff root
+              prepared <- GitPackages.prepare root stuff False False
+              case prepared of
+                Left problem -> Reporting.attempt Exit.installToReport (return (Left (Exit.InstallGit problem)))
+                Right () -> ficusInstall (\_ -> return True) root pkg Nothing False False
+
+        _ ->
+          Install.run (Install.InstallYes pkg) ()
 
 
 refuse :: String -> IO ()
@@ -74,8 +94,8 @@ refuse what =
 type Task = Task.Task Exit.Install
 
 
-ficusInstall :: R.Root -> Pkg.Name -> Maybe V.Version -> Bool -> Bool -> IO ()
-ficusInstall root pkg given update offline =
+ficusInstall :: (D.Doc -> IO Bool) -> R.Root -> Pkg.Name -> Maybe V.Version -> Bool -> Bool -> IO ()
+ficusInstall ask root pkg given update offline =
   Reporting.attempt Exit.installToReport $ Task.run $
     do  Task.io (Flags.setOffline offline)
         Solver.Env cache manager connection elmRegistry <- Task.eio Exit.InstallBadRegistry Solver.initEnv
@@ -87,8 +107,8 @@ ficusInstall root pkg given update offline =
         if fromElm then
               case (given, oldOutline) of
                 (Just _, _) -> Task.throw (Exit.InstallGit (P.ElmPackageVersion pkg))
-                (Nothing, Outline.App outline) -> Install.attemptChanges root Reporting.ask env oldOutline V.toChars =<< Install.makeAppPlan env pkg outline
-                (Nothing, Outline.Pkg outline) -> Install.attemptChanges root Reporting.ask env oldOutline Con.toChars =<< Install.makePkgPlan env pkg outline
+                (Nothing, Outline.App outline) -> Install.attemptChanges root ask env oldOutline V.toChars =<< Install.makeAppPlan env pkg outline
+                (Nothing, Outline.Pkg outline) -> Install.attemptChanges root ask env oldOutline Con.toChars =<< Install.makePkgPlan env pkg outline
           else case oldOutline of
             Outline.Pkg _ ->
               Task.throw (Exit.InstallGit (P.GitIntoPackage pkg))
@@ -108,13 +128,13 @@ ficusInstall root pkg given update offline =
                           let newOutline = Outline.App outline
                                 { Outline._app_deps_direct = swap direct, Outline._app_deps_indirect = swap indirect
                                 , Outline._app_test_direct = swap testDirect, Outline._app_test_indirect = swap testIndirect }
-                          Install.attemptChanges root Reporting.ask gitEnv oldOutline V.toChars
+                          Install.attemptChanges root ask gitEnv oldOutline V.toChars
                             (Install.Changes (Map.singleton pkg (Install.Change old vsn)) newOutline)
                           recordIfThere root pkg vsn entry
 
                     Nothing ->
                       do  changes <- Install.makeAppPlan gitEnv pkg outline
-                          Install.attemptChanges root Reporting.ask gitEnv oldOutline V.toChars changes
+                          Install.attemptChanges root ask gitEnv oldOutline V.toChars changes
                           recordIfThere root pkg vsn entry
 
 

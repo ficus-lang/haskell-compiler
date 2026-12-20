@@ -42,7 +42,7 @@ async function compileWasm(url, total) {
   return { m, decoder };
 }
 
-async function init({ wasm, wasmBytes, home, project, base, index: indexUrl }) {
+async function init({ wasm, wasmBytes, home, project, base, index: indexUrl, indexBuild }) {
   index = indexUrl;
   const t0 = performance.now();
   const [{ m, decoder }, homeTar, projTar] = await Promise.all([compileWasm(wasm, wasmBytes), fetchBytes(home), fetchBytes(project)]);
@@ -51,7 +51,7 @@ async function init({ wasm, wasmBytes, home, project, base, index: indexUrl }) {
   fs.untar(homeTar, "/elm-home");
   fs.untar(projTar, "/");
   for (const f of ["/src/Main.elm", "/src/Main.fic"]) remove(f);   // the page writes its own Main
-  packages = new PackageStore({ fs, base, indexUrl, caches: self.caches });
+  packages = new PackageStore({ fs, base, indexUrl, indexBuild, caches: self.caches });
   mod = m;
   postMessage({ type: "ready", ms: performance.now() - t0, fetchMs: t1 - t0, unpackMs: performance.now() - t1, decoder });
 }

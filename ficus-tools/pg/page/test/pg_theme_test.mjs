@@ -118,7 +118,7 @@ async function one(name) {
     } else if (!local) {
       const h = await b.newPage();
       await h.setViewport({ width: 1280, height: 760 });
-      await h.goto(new URL("examples/index.json", base).href);
+      await h.goto(new URL("entry.js", base).href);
       await h.evaluate((u) => { document.documentElement.innerHTML = `<body style="margin:0"><iframe src="${u}" style="border:0;width:1280px;height:760px;color-scheme:light"></iframe></body>`; }, base);
       let f = null;
       for (let i = 0; i < 100 && !f; i++) { await sleep(100); f = h.frames().find((x) => x !== h.mainFrame() && x.url().startsWith(base)); }

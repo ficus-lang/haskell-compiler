@@ -1,10 +1,10 @@
 // pkgstore.mjs (PG-5b): the package bundles of the online page, fetched and unpacked into the compiler's in-memory file system
 // (pg_wasi.mjs MemFS, ELM_HOME /elm-home) when a project's elm.json needs them; nothing is fetched before that. Used by
 // compile_worker.mjs and, with other get/caches, by the node test (ficus-tests/pg/pkgs/wasm_make.mjs).
-//   const s = new PackageStore({fs, base, indexUrl, get, caches})
+//   const s = new PackageStore({fs, base, indexUrl, indexBuild, get, caches})
 //   await s.ensure(elmJsonText) -> {ok: true, fetched: [names]} | {ok: false, text}
 // base {name: version}: what home-prebuilt.tar already holds. indexUrl: pkg/index.json (pg_pkgs.py); bundle files are relative
-// to it and carry their hash in the query, so a cached one is never stale. get(url) -> Uint8Array (default: fetch). caches: the
+// to it and carry their hash (PG-6b: in the name too), so a cached one is never stale. get(url) -> Uint8Array (default: fetch). caches: the
 // browser's CacheStorage, when there is one. All that a project needs is fetched before any of it is unpacked, so a failed fetch
 // leaves the file system as it was.
 export const CACHE = "ficus-playground-packages";
@@ -39,8 +39,8 @@ export function dependencies(text) {
 }
 
 export class PackageStore {
-  constructor({ fs, base, indexUrl, get: getter, caches }) {
-    this.fs = fs; this.base = base || {}; this.indexUrl = indexUrl; this.get = getter || get; this.caches = caches || null;
+  constructor({ fs, base, indexUrl, indexBuild, get: getter, caches }) {
+    this.fs = fs; this.base = base || {}; this.indexUrl = indexUrl; this.indexBuild = indexBuild || null; this.get = getter || get; this.caches = caches || null;
     this.loaded = new Set(); this.index = null;
   }
 
@@ -62,6 +62,8 @@ export class PackageStore {
     const index = await this.cached(this.indexUrl, async (b) => {
       const j = JSON.parse(new TextDecoder().decode(b));
       if (j.format !== 1) throw new Error("this page reads format 1, the file has " + j.format);
+      // PG-6b: pkg/index.json keeps its name from build to build: take only the one this page was built with
+      if (this.indexBuild && j.build !== this.indexBuild) throw new Error("it is the list of another build of the page: reload the page");
       return j;
     });
     this.index = index;

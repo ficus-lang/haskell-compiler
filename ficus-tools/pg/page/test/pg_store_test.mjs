@@ -338,7 +338,7 @@ async function one(name) {
       const listed = execFileSync("python3", ["-I", "-c", "import sys,zipfile; print('\\n'.join(sorted(zipfile.ZipFile(sys.argv[1]).namelist())))", zipPath]).toString().trim().split("\n");
       const want = ["elm.json", ...multi.modules.map((m) => "src/" + m.path)].sort();
       const same = JSON.stringify(listed) === JSON.stringify(want) && multi.modules.every((m) => fs.readFileSync(path.join(out, "src", m.path), "utf8") === m.source);
-      const elmJson = fs.readFileSync(path.join(out, "elm.json"), "utf8") === (await page.evaluate(async () => (await fetch("bundle/elm.json")).text()));
+      const elmJson = fs.readFileSync(path.join(out, "elm.json"), "utf8") === (await page.evaluate(async () => (await fetch(pg.manifest.config)).text()));
       let build = "";
       try {
         build = execFileSync(CAP[0], [...CAP.slice(1), elmfic, "make", "src/Main.elm", "--output=main.js"], { cwd: out, env: { ...process.env, TMPDIR: work } }).toString();

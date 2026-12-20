@@ -104,8 +104,8 @@ async function run(name, check, b, url, info) {
   info.decoder = await page.evaluate(() => pg.ready.decoder);
   info.times = await page.evaluate(() => ({ readyMs: pg.times.readyMs, fetchMs: pg.ready.fetchMs, unpackMs: pg.ready.unpackMs }));
   check("decoder", info.decoder === (native ? "native" : "bundled"), [info.decoder, native]);
-  check("decoder-only-when-needed", asked.includes("/vendor/brotli-decode.mjs") === !native, asked);
-  check("br-served", asked.includes("/ficus.wasm.br") && !asked.includes("/ficus.wasm") && !asked.includes("/bundle/project.tar"), asked);
+  check("decoder-only-when-needed", asked.some((p) => /^\/vendor\/brotli-decode-[0-9a-f]+\.mjs$/.test(p)) === !native, asked);
+  check("br-served", asked.some((p) => /^\/ficus-[0-9a-f]+\.wasm\.br$/.test(p)) && !asked.some((p) => p.endsWith(".wasm")) && !asked.some((p) => p.startsWith("/bundle/project")), asked);
 
   // (b): Vector in a fresh page, after an Add, after project switches
   await page.select("#examples", "vector");

@@ -25,6 +25,7 @@ import qualified Elm.Details as Details
 import qualified Elm.Package as Pkg
 import qualified Elm.Outline as Outline
 import qualified Elm.Version as V
+import qualified Ficus.GitPackages as GitPackages
 import qualified Reporting
 import qualified Reporting.Exit as Exit
 import qualified Reporting.Task as Task
@@ -56,7 +57,12 @@ attempt pkg =
 
         Just root ->
           Task.run $
-            do  env <- Task.eio Exit.InstallBadRegistry $ Solver.initEnv
+            do  -- PG-6b: in a Ficus project the packages of ficus.lock go into the cache, as `make` does, and into the solver's registry
+                stuff <- Task.io $ R.getStuff root
+                Task.eio Exit.InstallGit $ GitPackages.prepare root stuff False False
+                Solver.Env cache manager connection elmRegistry <- Task.eio Exit.InstallBadRegistry $ Solver.initEnv
+                registry <- Task.io $ GitPackages.addLocked root elmRegistry
+                let env = Solver.Env cache manager connection registry
                 oldOutline <- Task.eio Exit.InstallBadOutline $ Outline.read root
                 case oldOutline of
                   Outline.App outline ->

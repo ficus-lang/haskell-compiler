@@ -6,8 +6,8 @@
 # PG-6: the compiler is served as ficus.wasm.br (brotli -q 11; js/unbrotli.mjs in the Worker). PG-2's prebuilt project.tar is
 # gone: since STACK-1 the Worker compiles the Vector overlay itself, so the project is bundle/app.tar.
 # The page (src/*.elm) is compiled by ELMFIC (default the workspace's bin/elmficHead) with --optimize, then minified with
-# esbuild when there is one. The editor is the committed vendor/codemirror.js (editor/build_editor.sh). Writes OUT/manifest.json
-# (what the worker loads) and OUT/sizes.txt (raw, gzip -9, brotli -q 11 of every file). Serve: python3 ../web/pg_serve.py OUT.
+# esbuild when there is one. The editor is the committed vendor/codemirror.js (editor/build_editor.sh). PG-6b: the files get content-hashed names
+# (../pg_hash.py), which OUT/entry.js lists. Writes OUT/sizes.txt (raw, gzip -9, brotli -q 11 of every file). Serve: python3 ../web/pg_serve.py OUT.
 set -e
 PAGE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$PAGE/../../.." && pwd)
@@ -28,21 +28,13 @@ cp "$PAGE"/examples/* "$OUT/examples/"
 $CAP timeout 900 brotli -q 11 -c "$WASM" > "$OUT/ficus.wasm.br"
 cp "$BUNDLE/home-prebuilt.tar" "$OUT/bundle/"
 # PG-5b: one bundle per package, fetched when a project needs it (js/pkgstore.mjs)
-PACKAGES=
-if [ -f "$BUNDLE/pkg/index.json" ]; then
-  cp -r "$BUNDLE/pkg" "$OUT/bundle/"
-  PACKAGES=" \"packages\": \"bundle/pkg/index.json?h=$(sha256sum "$BUNDLE/pkg/index.json" | cut -c1-16)\",
- \"base\": $(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["base"]))' "$BUNDLE/pkg/index.json"),"
-fi
+[ ! -f "$BUNDLE/pkg/index.json" ] || cp -r "$BUNDLE/pkg" "$OUT/bundle/"
 # the elm.json of the playground's project, the one a downloaded .zip carries (PG-2b)
 tar -xOf "$BUNDLE/app.tar" elm.json > "$OUT/bundle/elm.json"
 cp "$BUNDLE/app.tar" "$OUT/bundle/"
 COMMIT=$(git -C "$ROOT" rev-parse --short=8 HEAD 2>/dev/null || echo unknown)
-cat > "$OUT/manifest.json" <<JSON
-{"wasm": "ficus.wasm.br", "wasmBytes": $(stat -c %s "$OUT/ficus.wasm.br"), "wasmRawBytes": $(stat -c %s "$WASM"),
- "wasmSha256": "$(sha256sum "$OUT/ficus.wasm.br" | cut -c1-16)",
- "home": "bundle/home-prebuilt.tar", "project": "bundle/app.tar",$PACKAGES "commit": "$COMMIT", "built": "$(date -u +%Y-%m-%dT%H:%MZ)"}
-JSON
+# PG-6b: hashed names, and entry.js with them in place of PG-2's manifest.json
+$CAP timeout 600 python3 "$PAGE/../pg_hash.py" "$OUT" --wasm-bytes "$(stat -c %s "$WASM")" --commit "$COMMIT"
 cd "$OUT"
 find . -type f ! -name sizes.txt | sort | while read -r f; do
   printf "%-32s raw %9d gzip9 %9d brotli11 %9d\n" "$f" "$(stat -c %s "$f")" "$(gzip -9c "$f" | wc -c)" "$(brotli -q 11 -c "$f" | wc -c)"
