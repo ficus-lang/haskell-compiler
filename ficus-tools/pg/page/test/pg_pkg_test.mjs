@@ -1,5 +1,5 @@
 // pg_pkg_test.mjs (PG-5): the package picker and the project-file tab in headless Chrome and Firefox.
-//   node pg_pkg_test.mjs --url http://127.0.0.1:PORT/ [--shots DIR] [--browsers chrome,firefox]     the online page (pg_serve.py DIST)
+//   node pg_pkg_test.mjs --url http://127.0.0.1:PORT/ [--shots DIR] [--browsers chrome,firefox,webkit]     the online page (pg_serve.py DIST)
 //   node pg_pkg_test.mjs --local --ficus BIN --work DIR --home PKGHOME [--shots DIR] [--browsers ...]
 // Local: starts `BIN playground` itself, with the package list from a web server of this script (FICUS_PLAYGROUND_INDEX_URL) and a
 // copy of PKGHOME per browser; the network otherwise as the caller says (none). Checks search, Add, Remove, the errors, both
@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import http from "node:http";
 import { spawn } from "node:child_process";
-import puppeteer from "puppeteer-core";
+import { startBrowser } from "./browsers.mjs";   // PG-7: chrome, firefox, webkit
 
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf(k); return i < 0 ? d : a[i + 1]; };
 const local = a.includes("--local"), ficus = opt("--ficus"), work = opt("--work"), pkgHome = opt("--home"), shots = opt("--shots", null);
@@ -323,7 +323,7 @@ async function onlineRun(name, check, b) {
 async function one(name) {
   const res = { browser: name, checks: {} };
   const check = (k, ok, info) => { res.checks[k] = ok ? "ok" : "FAIL" + (info !== undefined ? ": " + String(info).slice(0, 900) : ""); };
-  const b = await puppeteer.launch({ browser: name, executablePath: exe[name], headless: true,
+  const b = await startBrowser(name, { headless: true,
     args: name === "chrome" ? ["--no-first-run", "--no-default-browser-check"] : [] });
   try {
     res.version = await b.version();

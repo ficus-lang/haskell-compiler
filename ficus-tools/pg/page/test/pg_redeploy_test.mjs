@@ -1,5 +1,5 @@
 // pg_redeploy_test.mjs (PG-6b): two builds of the online page, served one after the other from the same address.
-//   node pg_redeploy_test.mjs --a DIR --b DIR [--browsers chrome,firefox]     B: another build (redeploy_b.py)
+//   node pg_redeploy_test.mjs --a DIR --b DIR [--browsers chrome,firefox,webkit]     B: another build (redeploy_b.py)
 // The server sends entry.js, index.html and bundle/pkg/index.json with no-cache and every other file as immutable, as the notes
 // ask of a host; in the "careless" part it lets entry.js and index.html be cached for an hour. Checks: pages opened on A go on
 // as A after B replaced it: they compile; an Add that needs a file of A that is gone is refused, says the page was updated and
@@ -10,7 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import http from "node:http";
-import puppeteer from "puppeteer-core";
+import { startBrowser } from "./browsers.mjs";   // PG-7: chrome, firefox, webkit
 
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf(k); return i < 0 ? d : a[i + 1]; };
 const dirs = { A: path.resolve(opt("--a")), B: path.resolve(opt("--b")) };
@@ -211,7 +211,7 @@ async function run(check, b, url, info) {
 async function one(name, url) {
   const res = { browser: name, checks: {}, info: {} };
   const check = (k, ok, info) => { res.checks[k] = ok ? "ok" : "FAIL" + (info !== undefined ? ": " + JSON.stringify(info).slice(0, 900) : ""); };
-  const b = await puppeteer.launch({ browser: name, executablePath: exe[name], headless: true,
+  const b = await startBrowser(name, { headless: true,
     args: name === "chrome" ? ["--no-first-run", "--no-default-browser-check"] : [] });
   try {
     res.version = await b.version();

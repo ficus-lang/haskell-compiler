@@ -8,7 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import http from "node:http";
-import puppeteer from "puppeteer-core";
+import { startBrowser } from "./browsers.mjs";   // PG-7: chrome, firefox, webkit
 
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf(k); return i < 0 ? d : a[i + 1]; };
 const dist = path.resolve(opt("--dist")), shots = opt("--shots", null), forced = a.includes("--bundled-decoder");
@@ -186,7 +186,7 @@ async function run(name, check, b, url, info) {
 async function one(name, url) {
   const res = { browser: name, checks: {}, info: {} };
   const check = (k, ok, info) => { res.checks[k] = ok ? "ok" : "FAIL" + (info !== undefined ? ": " + JSON.stringify(info).slice(0, 900) : ""); };
-  const b = await puppeteer.launch({ browser: name, executablePath: exe[name], headless: true,
+  const b = await startBrowser(name, { headless: true,
     args: name === "chrome" ? ["--no-first-run", "--no-default-browser-check"] : [] });
   try {
     res.version = await b.version();

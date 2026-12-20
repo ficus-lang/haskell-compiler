@@ -1,5 +1,5 @@
 // pg_pkgs_test.mjs (PG-5b): the package bundles of the online page in headless Chrome and Firefox.
-//   node pg_pkgs_test.mjs --dist DIR [--shots DIR] [--browsers chrome,firefox]     DIR: page/dist built with a pg_pkgs.py bundle
+//   node pg_pkgs_test.mjs --dist DIR [--shots DIR] [--browsers chrome,firefox,webkit]     DIR: page/dist built with a pg_pkgs.py bundle
 // Serves DIR itself (no HTTP caching), so it can count the requests for package bundles and make them fail. Checks: none at
 // page start; search, Add elm-geometry, compile and run a program that uses it; after a reload the project compiles and the
 // packages are added again from the browser's cache with no request; a failed fetch is shown and leaves the project file as it
@@ -7,7 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import http from "node:http";
-import puppeteer from "puppeteer-core";
+import { startBrowser } from "./browsers.mjs";   // PG-7: chrome, firefox, webkit
 
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf(k); return i < 0 ? d : a[i + 1]; };
 const dist = path.resolve(opt("--dist")), shots = opt("--shots", null);
@@ -185,7 +185,7 @@ async function run(name, check, b, url, info) {
 async function one(name, url) {
   const res = { browser: name, checks: {}, info: {} };
   const check = (k, ok, info) => { res.checks[k] = ok ? "ok" : "FAIL" + (info !== undefined ? ": " + JSON.stringify(info).slice(0, 900) : ""); };
-  const b = await puppeteer.launch({ browser: name, executablePath: exe[name], headless: true,
+  const b = await startBrowser(name, { headless: true,
     args: name === "chrome" ? ["--no-first-run", "--no-default-browser-check"] : [] });
   try {
     res.version = await b.version();
