@@ -12,7 +12,8 @@ HASH = 12
 # a relative module name in quotes: import, import(), new URL(.., import.meta.url)
 SPECIFIER = re.compile(r"""(["'])(\.\.?/[A-Za-z0-9_./-]+\.mjs)\1""")
 INDEX = "bundle/pkg/index.json"
-KEEP = {"index.html", "entry.js"}
+# PG-7b: the icons too, so that index.html still names nothing of a build; a host must not serve them as immutable
+KEEP = {"index.html", "entry.js", "ficus-icon-32.png", "ficus-icon-180.png"}
 TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "page", "entry.js")
 
 

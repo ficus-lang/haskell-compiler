@@ -21,7 +21,7 @@ ESB=$PAGE/editor/node_modules/.bin/esbuild; [ -x "$ESB" ] || ESB=$(command -v es
 if [ -n "$ESB" ]; then $CAP timeout 300 "$ESB" "$OUT/page.raw.js" --minify --target=es2020 --log-level=warning --outfile="$OUT/page.js"
 else cp "$OUT/page.raw.js" "$OUT/page.js"; fi
 rm -f "$OUT/page.raw.js" "$OUT/elm.log"
-cp "$PAGE/index.html" "$PAGE/style.css" "$PAGE/packages.json" "$OUT/"
+cp "$PAGE/index.html" "$PAGE/style.css" "$PAGE/packages.json" "$PAGE"/ficus-icon-*.png "$OUT/"
 cp "$PAGE"/js/*.mjs "$PAGE/../web/pg_wasi.mjs" "$OUT/js/"
 cp "$PAGE"/vendor/* "$OUT/vendor/"
 cp "$PAGE"/examples/* "$OUT/examples/"
