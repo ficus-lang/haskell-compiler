@@ -7,6 +7,7 @@ module Ficus.Mono.Eval
   , Outcome(..)
   , evalValues
   , cteStatsLines
+  , outcomeLines
   , cteStatsHook
   )
   where
@@ -56,9 +57,10 @@ data Budgets =
     }
 
 
--- | the proposal of docs/H22-DESIGN.md section 2.2 (10^7, 10^8, 4 M) and a depth for the C stack of the translated compiler
+-- | H22-2, decided (from H22-1's measurements): 10^6 steps a value, 10^7 a build, 10^6 cells, a depth of 2000 (the C stack of the
+-- translated compiler)
 defaultBudgets :: Budgets
-defaultBudgets = Budgets 10000000 100000000 4000000 2000
+defaultBudgets = Budgets 1000000 10000000 1000000 2000
 
 
 budgetsFromEnv :: IO Budgets
@@ -494,7 +496,13 @@ evalValues budgets prog =
 cteStatsLines :: Budgets -> MProgram -> [String]
 cteStatsLines budgets prog =
   let (outs, used) = evalValues budgets prog
-      line o =
+  in outcomeLines budgets outs used
+
+
+-- | the same lines from outcomes already computed (H22-2: Ficus.Mono.Cte evaluates once)
+outcomeLines :: Budgets -> [Outcome] -> Set.Set String -> [String]
+outcomeLines budgets outs used =
+  let line o =
         case oResult o of
           Right v -> "value " ++ mdName (oDef o) ++ " " ++ show (oSteps o) ++ " = " ++ render v
           Left why -> "stuck " ++ mdName (oDef o) ++ " " ++ show (oSteps o) ++ ": " ++ why

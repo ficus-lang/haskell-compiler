@@ -364,6 +364,7 @@ executable ficus
         Ficus.Mono.Hoist
         Ficus.Mono.Erase
         Ficus.Mono.Eval
+        Ficus.Mono.Cte
         Ficus.Mono.Eval.Value
         Ficus.Mono.Eval.Kernels
         Ficus.Mono.HoistCheck
@@ -470,6 +471,7 @@ executable ficus
         Ficus.Mono.CGen.Structs
         Ficus.Mono.CGen.Values
         Ficus.Mono.CGen.VectorHelpers
+        Ficus.Mono.CGen.StaticData
         Ficus.Mono.CGen.Compare
         Ficus.Mono.CGen.JsonEq
         Ficus.Mono.CGen.Pattern
