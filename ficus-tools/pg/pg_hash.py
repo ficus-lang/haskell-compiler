@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """pg_hash.py DIR --wasm-bytes N --commit C (PG-6b): DIR is the online page as page/build.sh assembles it; every file the page
 loads is renamed to a name with the hash of its contents, and the names that refer to it are rewritten. Left with their names:
-index.html (which now only loads entry.js), entry.js (written here from page/entry.js: the names, as `manifest`),
-bundle/pkg/index.json (the package bundles; its `build` is in the manifest, so a page never takes another build's list) and the
-licence texts. So a page is made of one build's files only, and all but those three may be cached for ever.
-docs/notes/PG-6b.md."""
+index.html (which now only loads entry.js), entry.js (written here from page/entry.js: the names, as `manifest`) and the
+licence texts. So a page is made of one build's files only, and all but those two may be cached for ever. PG-7: the package
+list bundle/pkg/index.json becomes bundle/pkg/index-BUILD.json, BUILD its `build` id (the hash of its bundles), named in the
+manifest; so an open page reads its own build's list after a redeploy while the host keeps the earlier build's files.
+docs/notes/PG-6b.md, PG-7.md."""
 import argparse, hashlib, json, os, posixpath, re, sys, time
 
 HASH = 12
 # a relative module name in quotes: import, import(), new URL(.., import.meta.url)
 SPECIFIER = re.compile(r"""(["'])(\.\.?/[A-Za-z0-9_./-]+\.mjs)\1""")
 INDEX = "bundle/pkg/index.json"
-KEEP = {"index.html", "entry.js", INDEX}
+KEEP = {"index.html", "entry.js"}
 TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "page", "entry.js")
 
 
@@ -99,8 +100,11 @@ def main():
         for bundle in index["bundles"].values():
             bundle["file"] = posixpath.relpath(t.rename("bundle/pkg/" + bundle["file"]), "bundle/pkg")
         index["build"] = digest(compact(index["bundles"]))
-        t.write(INDEX, compact(index))
-        manifest["packages"] = INDEX + "?h=" + digest(t.read(INDEX))
+        named = posixpath.join(posixpath.dirname(INDEX), "index-%s.json" % index["build"])   # PG-7
+        t.write(named, compact(index))
+        os.remove(t.path(INDEX))
+        t.names[INDEX] = named
+        manifest["packages"] = named
         manifest["packagesBuild"] = index["build"]
         manifest["base"] = index["base"]
 

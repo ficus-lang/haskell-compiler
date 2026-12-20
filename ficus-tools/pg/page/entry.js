@@ -1,6 +1,6 @@
-// entry.js (PG-6b): with index.html and bundle/pkg/index.json, the only files of the online page whose names stay from build to
-// build. It names every other file by a name that has the hash of its contents, so a page is made of one build's files only.
-// Hosts: serve these three with Cache-Control: no-cache; every other file may be cached for ever. ficus-tools/pg/pg_hash.py
+// entry.js (PG-6b): with index.html, the only file of the online page whose name stays from build to build (PG-7: the package
+// list too has its build's name now). It names every other file by a name that has the hash of its contents, so a page is made of one build's files only.
+// Hosts: serve these two with Cache-Control: no-cache; every other file may be cached for ever. ficus-tools/pg/pg_hash.py
 // writes this file from page/entry.js: the manifest, and before this the script for the theme, which index.html has in the sources.
 /*THEME*/
 (function () {

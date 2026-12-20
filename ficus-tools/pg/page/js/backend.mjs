@@ -35,7 +35,9 @@ class WorkerBackend {
       this.worker.onerror = (e) => reject(new Error(e.message || "the worker did not start"));
       const abs = (u) => new URL(u, location.href).href;   // the worker resolves against its own URL (js/)
       this.worker.postMessage({ type: "init", wasm: abs(m.wasm), wasmBytes: m.wasmBytes, home: abs(m.home), project: abs(m.project),
-                                base: m.base, index: m.packages ? abs(m.packages) : null, indexBuild: m.packagesBuild });
+                                base: m.base, index: m.packages ? abs(m.packages) : null, indexBuild: m.packagesBuild,
+                                // PG-7, tests only: ?pgtest-decoder=bundled acts as if the browser had no DecompressionStream("brotli")
+                                bundledDecoder: new URLSearchParams(location.search).get("pgtest-decoder") === "bundled" });
     });
   }
 

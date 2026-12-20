@@ -115,7 +115,7 @@ async function run(name, check, b, url, info) {
   info.addMs = Date.now() - t;
   check("add", said === "Added ianmackenzie/elm-geometry.", said);
   info.added = asked.slice();
-  check("add-fetched", asked.includes("index.json") && asked.some((p) => p.startsWith("ianmackenzie/elm-geometry-3.11.0")) && !asked.some((p) => p.startsWith("elm/http")), asked);
+  check("add-fetched", asked.some((p) => /^index(-[0-9a-f]+)?\.json$/.test(p)) && asked.some((p) => p.startsWith("ianmackenzie/elm-geometry-3.11.0")) && !asked.some((p) => p.startsWith("elm/http")), asked);
   check("cached", (await cacheKeys(page)) === asked.length, [await cacheKeys(page), asked.length]);
   if (shots) await page.screenshot({ path: path.join(shots, "pkgs-" + name + "-added.png") });
   let n = asked.length;

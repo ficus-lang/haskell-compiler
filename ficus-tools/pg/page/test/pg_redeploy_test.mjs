@@ -5,7 +5,8 @@
 // as A after B replaced it: they compile; an Add that needs a file of A that is gone is refused, says the page was updated and
 // leaves elm.json as it was, whether the page had read the package list before or not; none of B's hashed files reaches them.
 // A reload gives B. With an old entry.js in the browser's cache the page is A or B, never both, and reloads itself when A's
-// files are gone. Prints one JSON line per browser; exit 1 on a failure.
+// files are gone. PG-7: the package list is bundle/pkg/index-BUILD.json; while the host serves both builds' files (B's first),
+// pages opened on A go on fully: search, Add, compile, with A's files only. Prints one JSON line per browser; exit 1 on a failure.
 import fs from "node:fs";
 import path from "node:path";
 import http from "node:http";
@@ -21,7 +22,8 @@ const manifestOf = (d) => JSON.parse(/var manifest = (\{.*\});\n/.exec(fs.readFi
 const filesOf = (d) => new Set(fs.readdirSync(d, { recursive: true }).map((f) => "/" + f.split(path.sep).join("/")));
 const builds = { A: manifestOf(dirs.A).build, B: manifestOf(dirs.B).build };
 const files = { A: filesOf(dirs.A), B: filesOf(dirs.B) };
-const SHORT = new Set(["/entry.js", "/index.html", "/bundle/pkg/index.json"]);
+const SHORT = new Set(["/entry.js", "/index.html"]);
+const isIndex = (p) => /^\/bundle\/pkg\/index-[0-9a-f]+\.json$/.test(p);
 const hashedName = (p) => /-[0-9a-f]{12}\.[A-Za-z.]+$/.test(p);
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json",
@@ -32,11 +34,13 @@ function serve() {
     const s = http.createServer((q, r) => {
       let p = decodeURIComponent(new URL(q.url, "http://x").pathname);
       if (p === "/") p = "/index.html";
-      const file = path.join(dirs[now], p);
-      const there = file.startsWith(dirs[now] + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile();
+      // now "AB": the host has both builds' files, B's where both have one (entry.js, index.html)
+      const inside = (d) => { const f = path.join(dirs[d], p); return f.startsWith(dirs[d] + path.sep) && fs.existsSync(f) && fs.statSync(f).isFile() ? f : null; };
+      const file = now === "AB" ? inside("B") || inside("A") : inside(now);
+      const there = !!file;
       log.push({ p, status: there ? 200 : 404 });
       if (!there) { r.writeHead(404, { "Cache-Control": "no-store" }); r.end(); return; }
-      const keep = !SHORT.has(p) ? "max-age=31536000, immutable" : careless && p !== "/bundle/pkg/index.json" ? "max-age=3600" : "no-cache";
+      const keep = !SHORT.has(p) ? "max-age=31536000, immutable" : careless ? "max-age=3600" : "no-cache";
       r.writeHead(200, { "Content-Type": TYPES[path.extname(file)] || "application/octet-stream", "Cache-Control": keep });
       fs.createReadStream(file).pipe(r);
     });
@@ -107,11 +111,31 @@ async function run(check, b, url, info) {
   // elm/json is in the start project already (indirect), so this Add fetches no bundle and no index
   said = await add(two.page, "elm/json");
   check("listed-add-before", said === "Added elm/json.", said);
-  check("listed-no-index", log.filter((x) => x.p === "/bundle/pkg/index.json").length === 1, log.map((x) => x.p));
+  check("listed-no-index", log.filter((x) => isIndex(x.p)).length === 1, log.map((x) => x.p));
   check("A-only", strays(0, "A").length === 0, strays(0, "A"));
 
-  now = "B";
+  // PG-7: the host keeps A's files beside B's. Pages opened on A go on as A: search, Add (A's list and bundles), compile
+  const kept = await open(b, url), keptFresh = await open(b, url);
+  for (const [name, o] of [["kept", kept], ["kept-fresh", keptFresh]]) check(name + "-starts-A", (await ready(o.page)).ok);
+  said = await add(kept.page, "elm/random");
+  check("kept-add-before", said === "Added elm/random.", said);
+  now = "AB";
   let from = log.length;
+  for (const [name, o] of [["kept", kept], ["kept-fresh", keptFresh]]) {
+    said = await add(o.page, "ianmackenzie/elm-units");
+    check(name + "-adds-after", said === "Added ianmackenzie/elm-units.", said);
+    const r = await compile(o.page);
+    check(name + "-compiles-after", r.ok, r.text);
+    check(name + "-is-A", (await buildOf(o.page)) === builds.A);
+  }
+  check("kept-index-A", served(from).some((x) => isIndex(x.p) && files.A.has(x.p)) && !served(from).some((x) => isIndex(x.p) && !files.A.has(x.p)), served(from).map((x) => x.p));
+  check("kept-no-B-file", strays(from, "A").length === 0, strays(from, "A"));
+  info.keptRequests = log.slice(from).map((x) => x.status + " " + x.p);
+  await kept.context.close();
+  await keptFresh.context.close();
+
+  now = "B";
+  from = log.length;
   for (const [name, o] of [["read", one], ["listed", two]]) {
     await o.page.bringToFront();
     const before = await elmJson(o.page);
@@ -134,8 +158,8 @@ async function run(check, b, url, info) {
   let c = await compile(fresh.page);
   check("fresh-compiles-after", c.ok, c.text);
 
-  // the list it had and A's module are enough to go as far as the index, which is B's by now and is not taken
-  check("listed-index-refused", /the list of another build of the page/.test(info.listedSaid), info.listedSaid);
+  // the list it had and A's module are enough to go as far as the index, which is gone (PG-7: it has A's build in its name)
+  check("listed-index-missing", log.slice(from).some((x) => isIndex(x.p) && x.status === 404 && files.A.has(x.p)), info.listedSaid);
 
   check("no-B-file-to-A", strays(from, "A").length === 0, strays(from, "A"));
   info.oldPageRequests = log.slice(from).map((x) => x.status + " " + x.p);

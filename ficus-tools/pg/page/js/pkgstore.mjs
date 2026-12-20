@@ -3,7 +3,7 @@
 // compile_worker.mjs and, with other get/caches, by the node test (ficus-tests/pg/pkgs/wasm_make.mjs).
 //   const s = new PackageStore({fs, base, indexUrl, indexBuild, get, caches})
 //   await s.ensure(elmJsonText) -> {ok: true, fetched: [names]} | {ok: false, text}
-// base {name: version}: what home-prebuilt.tar already holds. indexUrl: pkg/index.json (pg_pkgs.py); bundle files are relative
+// base {name: version}: what home-prebuilt.tar already holds. indexUrl: pkg/index.json (pg_pkgs.py; PG-7: index-BUILD.json online); bundle files are relative
 // to it and carry their hash (PG-6b: in the name too), so a cached one is never stale. get(url) -> Uint8Array (default: fetch). caches: the
 // browser's CacheStorage, when there is one. All that a project needs is fetched before any of it is unpacked, so a failed fetch
 // leaves the file system as it was.
@@ -62,7 +62,7 @@ export class PackageStore {
     const index = await this.cached(this.indexUrl, async (b) => {
       const j = JSON.parse(new TextDecoder().decode(b));
       if (j.format !== 1) throw new Error("this page reads format 1, the file has " + j.format);
-      // PG-6b: pkg/index.json keeps its name from build to build: take only the one this page was built with
+      // PG-6b: take only the list this page was built with (PG-7: named pkg/index-BUILD.json, so another is a 404 now)
       if (this.indexBuild && j.build !== this.indexBuild) throw new Error("it is the list of another build of the page: reload the page");
       return j;
     });

@@ -2,7 +2,7 @@
 // long as the worker: the package home (home-prebuilt.tar at /elm-home) and the project (app.tar at /: elm.json, src/) are
 // unpacked once, and elm-stuff stays between compiles, so the second and later compiles are warm. Each compile is a fresh
 // instance of the one compiled module (the compiler is a WASI command: _start runs once per instance).
-//   in  {type:"init", wasm, wasmBytes, home, project}
+//   in  {type:"init", wasm, wasmBytes, home, project, base, index, indexBuild, bundledDecoder}   (PG-7: bundledDecoder, tests only)
 //         out {type:"progress", loaded, total} ..., then {type:"ready", ms, fetchMs, unpackMs, decoder} or {type:"failed", message}
 //         (PG-6: wasm is a .br file, unbrotli.mjs; loaded and total count its bytes)
 //   in  {type:"packages", id, config}   PG-5b: load the package bundles the elm.json `config` needs (pkgstore.mjs)
@@ -22,7 +22,7 @@ async function fetchBytes(url) {
   return new Uint8Array(await r.arrayBuffer());
 }
 
-async function compileWasm(url, total) {
+async function compileWasm(url, total, bundledDecoder) {
   const r = await fetch(url);
   if (!r.ok) throw new Error(url + ": HTTP " + r.status);
   total = total || +r.headers.get("content-length") || 0;
@@ -35,17 +35,17 @@ async function compileWasm(url, total) {
       c.enqueue(chunk);
     },
   }));
-  const { body, decoder } = await unbrotli(counted);
+  const { body, decoder } = await unbrotli(counted, bundledDecoder ? { native: false } : {});
   const resp = new Response(body, { headers: { "Content-Type": "application/wasm" } });
   const m = WebAssembly.compileStreaming ? await WebAssembly.compileStreaming(resp) : await WebAssembly.compile(await resp.arrayBuffer());
   postMessage({ type: "progress", loaded: total || loaded, total: total || loaded });
   return { m, decoder };
 }
 
-async function init({ wasm, wasmBytes, home, project, base, index: indexUrl, indexBuild }) {
+async function init({ wasm, wasmBytes, home, project, base, index: indexUrl, indexBuild, bundledDecoder }) {
   index = indexUrl;
   const t0 = performance.now();
-  const [{ m, decoder }, homeTar, projTar] = await Promise.all([compileWasm(wasm, wasmBytes), fetchBytes(home), fetchBytes(project)]);
+  const [{ m, decoder }, homeTar, projTar] = await Promise.all([compileWasm(wasm, wasmBytes, bundledDecoder), fetchBytes(home), fetchBytes(project)]);
   const t1 = performance.now();
   fs = new MemFS();
   fs.untar(homeTar, "/elm-home");

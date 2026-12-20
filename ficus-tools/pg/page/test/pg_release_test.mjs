@@ -1,5 +1,6 @@
 // pg_release_test.mjs (PG-6): the release page in headless Chrome and Firefox.
-//   node pg_release_test.mjs --dist DIR [--shots DIR] [--browsers chrome,firefox]     DIR: page/dist or pg_dist.sh's folder
+//   node pg_release_test.mjs --dist DIR [--shots DIR] [--browsers chrome,firefox,webkit] [--bundled-decoder]     DIR: page/dist or pg_dist.sh's folder
+// PG-7: --bundled-decoder opens the page with ?pgtest-decoder=bundled, so the bundled decoder runs where the browser has brotli.
 // Serves DIR itself (no HTTP caching). Checks: the compiler arrives as ficus.wasm.br and is decompressed by the browser or by
 // the bundled decoder (loaded only then), also when the server sends it with Content-Encoding; a Vector program compiles and
 // runs in a fresh page, after an Add, after project switches; an elm.json with another minor or patch version of a curated
@@ -10,7 +11,7 @@ import http from "node:http";
 import puppeteer from "puppeteer-core";
 
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf(k); return i < 0 ? d : a[i + 1]; };
-const dist = path.resolve(opt("--dist")), shots = opt("--shots", null);
+const dist = path.resolve(opt("--dist")), shots = opt("--shots", null), forced = a.includes("--bundled-decoder");
 const browsers = opt("--browsers", "chrome,firefox").split(",");
 const exe = { chrome: "/usr/bin/google-chrome", firefox: "/usr/bin/firefox" };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -103,8 +104,9 @@ async function run(name, check, b, url, info) {
   info.nativeBrotli = native;
   info.decoder = await page.evaluate(() => pg.ready.decoder);
   info.times = await page.evaluate(() => ({ readyMs: pg.times.readyMs, fetchMs: pg.ready.fetchMs, unpackMs: pg.ready.unpackMs }));
-  check("decoder", info.decoder === (native ? "native" : "bundled"), [info.decoder, native]);
-  check("decoder-only-when-needed", asked.some((p) => /^\/vendor\/brotli-decode-[0-9a-f]+\.mjs$/.test(p)) === !native, asked);
+  info.forced = forced;
+  check("decoder", info.decoder === (native && !forced ? "native" : "bundled"), [info.decoder, native, forced]);
+  check("decoder-only-when-needed", asked.some((p) => /^\/vendor\/brotli-decode-[0-9a-f]+\.mjs$/.test(p)) === (!native || forced), asked);
   check("br-served", asked.some((p) => /^\/ficus-[0-9a-f]+\.wasm\.br$/.test(p)) && !asked.some((p) => p.endsWith(".wasm")) && !asked.some((p) => p.startsWith("/bundle/project")), asked);
 
   // (b): Vector in a fresh page, after an Add, after project switches
@@ -197,7 +199,7 @@ async function one(name, url) {
   return res;
 }
 
-const { s, url } = await serve();
+const served = await serve(), s = served.s, url = served.url + (forced ? "?pgtest-decoder=bundled" : "");
 let failed = 0;
 for (const n of browsers) {
   const r = await one(n, url);

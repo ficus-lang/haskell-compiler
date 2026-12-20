@@ -4,8 +4,8 @@
 # From a clean worktree: stage 1 (stage1.sh, unless STAGE1), the WASM compiler (build_wasm.sh, unless WASM; -Oz, SMALL=0: -O2), the
 # package bundles (pg_pkgs.py), the page (page/build.sh) into OUT (default <workspace>/results/pg6b/dist, not committed), and
 # OUT/dist-manifest.json: each file's size and SHA-256, the commit, the compiler's version, the tools and this command.
-# PG-6b: the files have content-hashed names (pg_hash.py). Hosting: index.html, entry.js and bundle/pkg/index.json with
-# Cache-Control: no-cache; every other file may be max-age=31536000, immutable.
+# PG-6b: the files have content-hashed names (pg_hash.py). Hosting: index.html and entry.js with Cache-Control: no-cache; every
+# other file may be max-age=31536000, immutable. PG-7: keeping the earlier build's files lets open pages go on fully.
 # Heavy steps run under systemd-run inside those scripts; run it so that nothing else heavy runs beside it.
 set -e
 P=$(cd "$(dirname "$0")" && pwd)
