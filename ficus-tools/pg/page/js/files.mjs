@@ -13,8 +13,8 @@ export function zipName(project) {
   return (project.name.normalize("NFKD").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "project") + ".zip";
 }
 
-export async function projectZip(project, elmJson) {
-  const files = [{ name: "elm.json", data: enc.encode(elmJson) }];
+export async function projectZip(project, projectFile, fileName = "elm.json") {
+  const files = [{ name: fileName, data: enc.encode(projectFile) }];
   for (const m of [...project.modules].sort((a, b) => a.path.localeCompare(b.path))) files.push({ name: "src/" + m.path, data: enc.encode(m.source) });
   return zip(files, { date: new Date(project.updated || Date.now()) });
 }
@@ -48,16 +48,23 @@ export function modulesOfZip(entries) {
     .sort((a, b) => a.path.localeCompare(b.path));
 }
 
+// PG-5: the text of the zip's elm.json (the one that modulesOfZip goes by), or null
+export function configOfZip(entries) {
+  const found = entries.filter((e) => e.name === "elm.json" || e.name.endsWith("/elm.json")).sort((a, b) => a.name.length - b.name.length)[0];
+  return found ? text(found.name, found.data) : null;
+}
+
 // {name, modules} of the files picked in an <input type=file>
 export async function openFiles(fileList) {
   const files = [...fileList];
   if (!files.length) throw new Error("no file");
   const modules = [];
-  let name = null;
+  let name = null, config = null;
   for (const f of files) {
     const data = new Uint8Array(await f.arrayBuffer());
     if (/\.zip$/i.test(f.name)) {
-      const ms = modulesOfZip(await unzip(data));
+      const entries = await unzip(data), ms = modulesOfZip(entries);
+      config = config || configOfZip(entries);
       if (!ms.length) throw new Error(f.name + " holds no .elm or .fic module");
       modules.push(...ms);
       name = name || f.name.replace(/\.zip$/i, "");
@@ -68,5 +75,5 @@ export async function openFiles(fileList) {
   }
   const seen = new Set();
   for (const m of modules) { if (seen.has(m.path)) throw new Error("two files are called " + m.path); seen.add(m.path); }
-  return { name, modules };
+  return { name, modules, ...(config ? { config } : {}) };
 }

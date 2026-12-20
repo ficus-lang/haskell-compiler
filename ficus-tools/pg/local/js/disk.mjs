@@ -6,6 +6,9 @@
 // something else the server refuses (409), and the page is told (onChanged) instead of writing over it. Files changed outside the
 // page are found by polling `list` (every 2 s, and when the window gets the focus).
 // PG-3b: when the page goes away (pagehide) the text not yet saved goes at once, in requests that outlive the page (closing).
+// PG-5: the project file (elm.json, or ficus.json) is one more file kept in step (saveConfig), never deleted by the page.
+const isConfig = (path) => path === "elm.json" || path === "ficus.json";
+
 export class Disk {
   constructor(base, token, onChanged, onError) {
     this.base = base.replace(/\/$/, ""); this.token = token;
@@ -17,6 +20,7 @@ export class Disk {
     this.busy = 0;
     this.sending = new Map();  // path -> the text of a save on its way
     this.lastSent = "";
+    this.configName = "elm.json";
     this.log = [];             // for the test
   }
 
@@ -34,8 +38,9 @@ export class Disk {
     const { status, d } = await this.api("project");
     if (status !== 200 || !d) throw new Error("the playground server answered " + status);
     this.known.clear(); this.stats.clear(); this.changed.clear(); this.lastSent = "";
-    for (const m of d.modules) { this.known.set(m.path, m.source); this.stats.set(m.path, m.size + "/" + m.mtime); }
-    return { dir: d.dir, modules: d.modules.map((m) => ({ path: m.path, source: m.source })) };
+    for (const m of d.config ? [...d.modules, d.config] : d.modules) { this.known.set(m.path, m.source); this.stats.set(m.path, m.size + "/" + m.mtime); }
+    if (d.config) this.configName = d.config.path;
+    return { dir: d.dir, modules: d.modules.map((m) => ({ path: m.path, source: m.source })), config: d.config ? d.config.source : null };
   }
 
   // after a save of the project: write what changed, delete what went; one sync at a time
@@ -44,23 +49,45 @@ export class Disk {
     return this.queue;
   }
 
+  // the project file, when its text is not what the disk has. A folder without one gets none from a page that has no text for it.
+  none(text) { return text === "" && !this.known.has(this.configName); }
+
+  saveConfig(text) {
+    if (this.none(text)) return this.queue;
+    this.queue = this.queue.then(() => this.putBusy(this.configName, text)).catch((e) => this.onError(String(e && e.message || e)));
+    return this.queue;
+  }
+
+  async putBusy(path, source) {
+    this.busy++;
+    try { await this.put(path, source); } finally { this.busy--; }
+  }
+
+  async put(path, source) {
+    if (this.changed.has(path) || this.known.get(path) === source) return;
+    const body = { path, source };
+    if (this.known.has(path)) body.base = this.known.get(path);
+    this.sending.set(path, source);
+    const { status, d } = await this.api("save", body).finally(() => this.sending.delete(path));
+    this.log.push("save " + path + " " + status);
+    if (status === 200) { this.known.set(path, source); this.stats.set(path, d.size + "/" + d.mtime); }
+    else if (status === 409 && d && d.busy) this.onError("saving " + path + ": " + d.error);
+    else if (status === 409) this.mark(path);
+    else this.onError("saving " + path + ": " + (d && d.error || status));
+  }
+
+  // the server wrote the project file itself (a package added or removed): the page and the disk agree on this text
+  agree(config) {
+    this.known.set(config.path, config.source); this.stats.set(config.path, config.size + "/" + config.mtime);
+  }
+
   async syncNow(modules) {
     this.busy++;
     try {
       const now = new Map(modules.map((m) => [m.path, m.source]));
-      for (const [path, source] of now) {
-        if (this.changed.has(path) || this.known.get(path) === source) continue;
-        const body = { path, source };
-        if (this.known.has(path)) body.base = this.known.get(path);
-        this.sending.set(path, source);
-        const { status, d } = await this.api("save", body).finally(() => this.sending.delete(path));
-        this.log.push("save " + path + " " + status);
-        if (status === 200) { this.known.set(path, source); this.stats.set(path, d.size + "/" + d.mtime); }
-        else if (status === 409) this.mark(path);
-        else this.onError("saving " + path + ": " + (d && d.error || status));
-      }
+      for (const [path, source] of now) await this.put(path, source);
       for (const path of [...this.known.keys()]) {
-        if (now.has(path) || this.changed.has(path)) continue;
+        if (now.has(path) || this.changed.has(path) || isConfig(path)) continue;
         const { status, d } = await this.api("delete", { path, base: this.known.get(path) });
         this.log.push("delete " + path + " " + status);
         if (status === 200) { this.known.delete(path); this.stats.delete(path); }
@@ -73,9 +100,10 @@ export class Disk {
   // PG-3b: the page is hidden or goes away. Each module whose text the disk does not have yet is saved with fetch keepalive: the browser sends
   // it even when the page is gone (at most 64 KB of bodies in all; a larger module waits for the next start). Its base is the
   // text of a save on its way, else what the page and the disk last agreed on; the server takes a text it has already as saved.
-  closing(modules) {
+  closing(modules, config) {
     let room = 60000, sent = 0;
-    for (const { path, source } of modules) {
+    const file = config === undefined || this.none(config) ? [] : [{ path: this.configName, source: config }];
+    for (const { path, source } of [...modules, ...file]) {
       if (this.changed.has(path) || this.known.get(path) === source || this.sending.get(path) === source) continue;
       const body = { path, source }, base = this.sending.has(path) ? this.sending.get(path) : this.known.get(path);
       if (base !== undefined) body.base = base;
@@ -113,7 +141,7 @@ export class Disk {
       const { status, d } = await this.api("list");
       if (status !== 200 || !d) return;
       const seen = new Set();
-      for (const m of d.modules) {
+      for (const m of d.config ? [...d.modules, d.config] : d.modules) {
         seen.add(m.path);
         const stat = m.size + "/" + m.mtime;
         if (this.stats.get(m.path) === stat || this.changed.has(m.path)) continue;
@@ -128,10 +156,11 @@ export class Disk {
   }
 
   // the user keeps the page's text: what is on disk now becomes the base, and the next sync writes over it
-  async keep(modules) {
+  async keep(modules, config) {
     const { status, d } = await this.api("project");
     if (status !== 200 || !d) return;
-    const disk = new Map(d.modules.map((m) => [m.path, m])), page = new Set(modules.map((m) => m.path));
+    const disk = new Map((d.config ? [...d.modules, d.config] : d.modules).map((m) => [m.path, m]));
+    const page = new Set([...modules.map((m) => m.path), this.configName]);
     for (const path of this.changed) {
       const m = disk.get(path);
       if (m && page.has(path)) { this.known.set(path, m.source); this.stats.set(path, m.size + "/" + m.mtime); }
@@ -139,6 +168,7 @@ export class Disk {
       else { this.known.delete(path); this.stats.delete(path); }
     }
     this.changed.clear(); this.lastSent = "";
+    if (config !== null && config !== undefined) await this.saveConfig(config);
     await this.sync(modules);
   }
 }

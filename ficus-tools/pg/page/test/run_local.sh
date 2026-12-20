@@ -19,6 +19,13 @@ i=0; until grep -q "http://127" "$R/server.txt" 2>/dev/null || [ $i -gt 120 ]; d
 URL=$(grep -o "http://127[^ ]*" "$R/server.txt" | head -1)
 rc=0
 $CAP timeout 1200 node "$T/pg_page_test.mjs" --url "$URL" --local --shots "$R/shots" --browsers "$BROWSERS" || rc=1
+# PG-4: themes and the two-tab guard, on a folder of its own
+kill $SERVER 2>/dev/null || true
+$CAP timeout 1800 "$FICUS" playground "$R/theme" --no-browser > "$R/server2.txt" 2>&1 &
+SERVER=$!
+i=0; until grep -q "http://127" "$R/server2.txt" 2>/dev/null || [ $i -gt 120 ]; do sleep 0.5; i=$((i+1)); done
+$CAP timeout 1200 node "$T/pg_theme_test.mjs" --url "$(grep -o "http://127[^ ]*" "$R/server2.txt" | head -1)" --local --folder "$R/theme" \
+  --shots "$R/theme-shots" --browsers "$BROWSERS" || rc=1
 kill $SERVER 2>/dev/null || true
 $CAP timeout 1200 node "$T/pg_local_test.mjs" --ficus "$FICUS" --work "$R" --shots "$R/shots" --browsers "$BROWSERS" || rc=1
 exit $rc

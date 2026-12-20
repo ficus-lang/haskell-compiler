@@ -1,16 +1,21 @@
 // entry.js (PG-2): CodeMirror 6 as the custom element <fic-editor>, bundled by build_editor.sh into ../vendor/codemirror.js.
 // The Elm page uses it as a plain node:
 //   property "doc"  {id, text}                              replaces the text when id differs from the last one seen
+//   property "locked" bool                                  read-only (PG-4: the project is edited in another tab)
 //   property "goto" {id, line, column, endLine, endColumn}  selects that region (1-based) and focuses the editor
 //   event "edit"    detail.text                             after every change of the text
 //   event "compile"                                          Ctrl+Enter (Cmd+Enter on a Mac)
+// PG-4: light or dark follows data-theme on <html>, changed with a "fic-theme" event on the document (index.html).
 // Elm sets a property on every render with a fresh object, so the ids keep a render from undoing the user's edits.
-import { EditorState } from "@codemirror/state";
+import { EditorState, Compartment } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, highlightSpecialChars } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-import { StreamLanguage, syntaxHighlighting, defaultHighlightStyle, bracketMatching, indentUnit } from "@codemirror/language";
+import { StreamLanguage, bracketMatching, indentUnit } from "@codemirror/language";
 import { searchKeymap, highlightSelectionMatches } from "@codemirror/search";
 import { elm } from "@codemirror/legacy-modes/mode/elm";
+import { themeFor } from "./themes.js";
+
+const isDark = () => document.documentElement.dataset.theme === "dark";
 
 class FicEditor extends HTMLElement {
   constructor() {
@@ -18,10 +23,17 @@ class FicEditor extends HTMLElement {
     this._docId = null;
     this._gotoId = null;
     this._pending = "";
+    this._locked = false;
+    this._theme = new Compartment();
+    this._readOnly = new Compartment();
+    this._onTheme = () => this.view && this.view.dispatch({ effects: this._theme.reconfigure(themeFor(isDark())) });
   }
 
+  static readOnly(on) { return [EditorState.readOnly.of(on), EditorView.editable.of(!on)]; }
+
   connectedCallback() {
-    if (this.view) return;
+    document.addEventListener("fic-theme", this._onTheme);
+    if (this.view) { this._onTheme(); return; }
     const send = (name, detail) => this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true }));
     this.view = new EditorView({
       parent: this,
@@ -30,7 +42,7 @@ class FicEditor extends HTMLElement {
         extensions: [
           lineNumbers(), highlightActiveLineGutter(), highlightSpecialChars(), history(), drawSelection(),
           bracketMatching(), highlightActiveLine(), highlightSelectionMatches(),
-          StreamLanguage.define(elm), syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+          StreamLanguage.define(elm), this._theme.of(themeFor(isDark())), this._readOnly.of(FicEditor.readOnly(this._locked)),
           indentUnit.of("    "), EditorState.tabSize.of(4),
           keymap.of([{ key: "Mod-Enter", run: () => { send("compile", {}); return true; } },
                      ...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
@@ -39,6 +51,14 @@ class FicEditor extends HTMLElement {
         ],
       }),
     });
+  }
+
+  disconnectedCallback() { document.removeEventListener("fic-theme", this._onTheme); }
+
+  set locked(v) {
+    if (!!v === this._locked) return;
+    this._locked = !!v;
+    if (this.view) this.view.dispatch({ effects: this._readOnly.reconfigure(FicEditor.readOnly(this._locked)) });
   }
 
   get text() { return this.view ? this.view.state.doc.toString() : this._pending; }

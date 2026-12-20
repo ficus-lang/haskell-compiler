@@ -56,8 +56,12 @@ function remove(path) {
 async function compile({ id, main, files }) {
   for (const p of written) remove("/" + p);
   remove("/main.js");
-  written = Object.keys(files);
-  for (const [p, text] of Object.entries(files)) fs.writeFile("/" + p, enc.encode(text));
+  written = Object.keys(files).filter((p) => p !== "elm.json");
+  for (const [p, text] of Object.entries(files)) {
+    // PG-5: elm.json is written only when it changed (its time says whether elm-stuff is still good), and never removed
+    if (p === "elm.json") { const old = fs.readFile("/elm.json"); if (old && dec.decode(old) === text) continue; }
+    fs.writeFile("/" + p, enc.encode(text));
+  }
   const w = new Wasi({ fs, args: ["ficus", "make", main, "--output=main.js", "--report=json"], env: { ELM_HOME: "/elm-home", HOME: "/", PATH: "/" } });
   const inst = await WebAssembly.instantiate(mod, { wasi_snapshot_preview1: w.imports });
   const t = performance.now();

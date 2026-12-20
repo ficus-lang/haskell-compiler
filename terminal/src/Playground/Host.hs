@@ -2,6 +2,7 @@
 module Playground.Host
   ( Request(..)
   , Reply(..)
+  , Kind(..)
   , Spec(..)
   , Outcome(..)
   , serve
@@ -19,9 +20,11 @@ module Playground.Host
 -- has a twin by hand, ficus-tools/t5/kernel/Terminal/Playground/Host.fic over Kernel.Serve (t5_serve.c with POST) and t5_playground.c.
 -- Playground.Rules decides every answer; Playground does the files and the compiles.
 --
--- The server listens on 127.0.0.1 alone and answers one request at a time, except that a compile's child runs while the others are
--- answered (PG-3b). At most one child runs: a newer compile kills the one that runs (its request is answered Cancelled) before it
--- writes the build folder. GET and HEAD, and POST with a body of at most 8 MB (else 413); another method is 405.
+-- The server listens on 127.0.0.1 alone and answers one request at a time, except that children run while the others are answered
+-- (PG-3b). Of each kind at most one runs (Kind, PG-5): a newer compile kills the compile that runs (its request is answered
+-- Cancelled) before it writes the build folder; a package change is refused while a compile or a change runs, and a compile while a
+-- change runs; fetching the package list is refused only while it is being fetched. GET and HEAD, and POST with a body of at most
+-- 8 MB (else 413); another method is 405.
 
 import qualified Control.Concurrent as Concurrent
 import Control.Concurrent.MVar (MVar, newMVar, withMVar)
@@ -70,11 +73,19 @@ data Request =
   Request String String (Maybe String) (Maybe String) (Maybe String) BS.ByteString
 
 
--- | What the handler makes of a request: an answer now, or a child. Child: the IO prepares it (after the child that ran was killed;
--- Left: an answer instead), and the function answers when it ended, with the milliseconds it took.
+-- | What the handler makes of a request: an answer now, or a child. Child: its kind, the answer when it may not run now, the IO that
+-- prepares it (after a compile that ran was killed; Left: an answer instead), and the function that answers when it ended, with the
+-- milliseconds it took.
 data Reply
   = Now Serve.Response
-  | Child (IO (Either Serve.Response Spec)) (Int -> Outcome -> IO Serve.Response)
+  | Child Kind Serve.Response (IO (Either Serve.Response Spec)) (Int -> Outcome -> IO Serve.Response)
+
+
+data Kind
+  = Compiling
+  | Changing
+  | Fetching
+  deriving (Eq)
 
 
 -- | The program, its arguments, its folder, the files of its output and errors, and the time limit in milliseconds.
@@ -91,12 +102,12 @@ bodyMost =
 -- SERVE
 
 
--- | Listen on 127.0.0.1 and the port (0: a free one), call `ready` with the port, answer every request (the handler gets the port too),
--- one at a time, while a child may run. Returns only when it cannot listen.
-serve :: Int -> (Int -> IO ()) -> (Int -> Request -> IO Reply) -> IO Serve.Failure
+-- | Listen on 127.0.0.1 and the port (0: a free one), call `ready` with the port, answer every request (the handler gets the port and
+-- whether a package change runs), one at a time, while children may run. Returns only when it cannot listen.
+serve :: Int -> (Int -> IO ()) -> (Int -> Bool -> Request -> IO Reply) -> IO Serve.Failure
 serve port ready handler =
   do  lock <- newMVar ()
-      jobs <- newIORef (0, Nothing)
+      jobs <- newIORef (0, [])
       known <- Concurrent.newEmptyMVar
       box <- Concurrent.newEmptyMVar
       let hook info = do
@@ -118,67 +129,91 @@ serve port ready handler =
         Right actual ->
           do  Concurrent.putMVar known actual
               ready actual
-              forever (Concurrent.threadDelay 1000000000) `E.finally` withMVar lock (\_ -> stop jobs)
+              forever (Concurrent.threadDelay 1000000000) `E.finally` withMVar lock (\_ -> stopAll jobs)
 
 
--- | The number of the last child, and the child that runs (with its number).
-type Jobs = IORef (Int, Maybe (Int, Proc.ProcessHandle))
+-- | The number of the last child, and the children that run (number, kind, process).
+type Jobs = IORef (Int, [(Int, Kind, Proc.ProcessHandle)])
+
+
+running :: Jobs -> Kind -> IO Bool
+running jobs kind =
+  do  (_, current) <- readIORef jobs
+      return (any (\(_, k, _) -> k == kind) current)
+
+
+blocked :: Jobs -> Kind -> IO Bool
+blocked jobs kind =
+  do  compiling <- running jobs Compiling
+      changing <- running jobs Changing
+      fetching <- running jobs Fetching
+      return $ case kind of
+        Compiling -> changing
+        Changing -> compiling || changing
+        Fetching -> fetching
 
 
 -- | A request under the lock; a child is waited for outside it, and its answer is made under it again: when a newer compile took
 -- its place meanwhile, the answer is Cancelled.
-one :: MVar () -> Jobs -> (Request -> IO Reply) -> Request -> IO Serve.Response
+one :: MVar () -> Jobs -> (Bool -> Request -> IO Reply) -> Request -> IO Serve.Response
 one lock jobs handler rq =
   do  step <- withMVar lock $ \_ ->
-        do  reply <- handler rq
+        do  changing <- running jobs Changing
+            reply <- handler changing rq
             case reply of
               Now response ->
                 return (Left response)
 
-              Child prepare finish ->
-                do  stop jobs
-                    prepared <- prepare
-                    case prepared of
-                      Left response ->
-                        return (Left response)
+              Child kind busy prepare finish ->
+                do  refuse <- blocked jobs kind
+                    if refuse
+                      then return (Left busy)
+                      else
+                        do  stop jobs kind
+                            prepared <- prepare
+                            case prepared of
+                              Left response ->
+                                return (Left response)
 
-                      Right spec ->
-                        do  began <- nowMillis
-                            process <- start spec
-                            (n, _) <- readIORef jobs
-                            writeIORef jobs (n + 1, Just (n + 1, process))
-                            return (Right (n + 1, process, spec, began, finish))
+                              Right spec ->
+                                do  began <- nowMillis
+                                    process <- start spec
+                                    (n, current) <- readIORef jobs
+                                    writeIORef jobs (n + 1, (n + 1, kind, process) : current)
+                                    return (Right (n + 1, process, spec, began, finish))
       case step of
         Left response ->
           return response
 
         Right (n, process, Spec _ _ _ _ _ ms, began, finish) ->
-          do  outcome <- waitLimited process ms `E.onException` withMVar lock (\_ -> stop jobs)
+          do  outcome <- waitLimited process ms `E.onException` withMVar lock (\_ -> stopAll jobs)
               ended <- nowMillis
               withMVar lock $ \_ ->
                 do  (last_, current) <- readIORef jobs
-                    case current of
-                      Just (m, _) | m == n ->
-                        do  writeIORef jobs (last_, Nothing)
+                    if any (\(m, _, _) -> m == n) current
+                      then
+                        do  writeIORef jobs (last_, filter (\(m, _, _) -> m /= n) current)
                             finish (ended - began) outcome
-
-                      _ ->
+                      else
                         finish (ended - began) Cancelled
 
 
--- | Kills the child that runs, and waits for it.
-stop :: Jobs -> IO ()
-stop jobs =
+-- | Kills the child of this kind that runs, and waits for it.
+stop :: Jobs -> Kind -> IO ()
+stop jobs kind =
   do  (n, current) <- readIORef jobs
-      case current of
-        Nothing ->
+      writeIORef jobs (n, filter (\(_, k, _) -> k /= kind) current)
+      mapM_ (\(_, k, process) -> if k == kind then end process else return ()) current
+  where
+    end process =
+      do  kill process
+          _ <- Proc.waitForProcess process
           return ()
 
-        Just (_, process) ->
-          do  writeIORef jobs (n, Nothing)
-              kill process
-              _ <- Proc.waitForProcess process
-              return ()
+
+stopAll :: Jobs -> IO ()
+stopAll jobs =
+  mapM_ (stop jobs) [ Compiling, Changing, Fetching ]
 
 
 failureOf :: E.SomeException -> Serve.Failure
@@ -205,7 +240,8 @@ site handler =
               send (Serve.Response 400 [("Content-Type", plain)] (Serve.Bytes "400 Bad Request\n"))
 
             Just path ->
-              do  body <- if method == POST then Snap.readRequestBody (fromIntegral bodyMost) else return LBS.empty
+              do  Snap.extendTimeout 600     -- PG-5: a package download may take longer than Snap's 60 s
+                  body <- if method == POST then Snap.readRequestBody (fromIntegral bodyMost) else return LBS.empty
                   let name = if method == POST then "POST" else if method == HEAD then "HEAD" else "GET"
                   response <- liftIO $ handler $
                     Request name path (header "Host") (header "Origin") (header "Authorization") (LBS.toStrict body)

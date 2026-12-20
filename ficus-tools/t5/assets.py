@@ -15,7 +15,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 REACTOR = os.path.join(ROOT, "reactor")
 FILES = ["assets/favicon.ico", "elm.js", "assets/styles.css", "assets/source-code-pro.ttf", "assets/source-sans-pro.ttf"]
 PLAYGROUND_DIR = os.path.join(HERE, "..", "pg", "local")
-PLAYGROUND = ['index.html', 'style.css', 'page.js', 'vendor/codemirror.js', 'js/glue.mjs', 'js/backend.mjs', 'js/run.mjs', 'js/share.mjs', 'js/store.mjs', 'js/files.mjs', 'js/zip.mjs', 'js/disk.mjs', 'examples/index.json', 'examples/counter.elm', 'examples/vector.fic', 'examples/type-error.elm']
+PLAYGROUND = ['index.html', 'style.css', 'page.js', 'vendor/codemirror.js', 'js/glue.mjs', 'js/backend.mjs', 'js/run.mjs', 'js/share.mjs', 'js/store.mjs', 'js/files.mjs', 'js/zip.mjs', 'js/disk.mjs', 'examples/index.json', 'examples/counter.elm', 'examples/vector.fic', 'examples/type-error.elm', 'js/guard.mjs']
 
 
 def build_elm_js(compiler, work):

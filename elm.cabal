@@ -124,7 +124,9 @@ executable ficus
         Playground.Assets
         Playground.Dirs
         Playground.Host
+        Playground.Packages
         Playground.Rules
+        Playground.Work
         Lsp.Buffer
         Lsp.Checks
         Lsp.Command
@@ -140,6 +142,7 @@ executable ficus
         Lsp.Transport
         Lsp.Walk
         Install
+        Uninstall
         Make
         Native
         NativeFfi

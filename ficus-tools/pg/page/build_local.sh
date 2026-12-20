@@ -17,7 +17,7 @@ ESB=$PAGE/editor/node_modules/.bin/esbuild; [ -x "$ESB" ] || ESB=$(command -v es
 rm -rf "$OUT"; mkdir -p "$OUT/js" "$OUT/vendor" "$OUT/examples"
 $CAP timeout 300 "$ESB" "$TMP/page.raw.js" --minify --target=es2020 --log-level=warning --outfile="$OUT/page.js"
 cp "$PAGE/index.html" "$PAGE/style.css" "$OUT/"
-for f in glue backend run share store files zip disk; do cp "$PAGE/js/$f.mjs" "$OUT/js/"; done
+for f in glue backend run share store files zip disk guard; do cp "$PAGE/js/$f.mjs" "$OUT/js/"; done
 cp "$PAGE/vendor/codemirror.js" "$OUT/vendor/"
 cp "$PAGE"/examples/index.json "$PAGE"/examples/counter.elm "$PAGE"/examples/vector.fic "$PAGE"/examples/type-error.elm "$OUT/examples/"
 rm -rf "$TMP"

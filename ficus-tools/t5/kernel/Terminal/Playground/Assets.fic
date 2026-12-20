@@ -44,6 +44,7 @@ table =
     , ( "examples/counter.elm", 18 )
     , ( "examples/vector.fic", 19 )
     , ( "examples/type-error.elm", 20 )
+    , ( "js/guard.mjs", 21 )
     ]
 
 

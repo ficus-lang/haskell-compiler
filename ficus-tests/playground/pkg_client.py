@@ -1,0 +1,303 @@
+#!/usr/bin/env python3
+"""PG-5: the server checks of the package picker and the theme of `ficus playground`.
+
+  pkg_client.py --ficus BIN [--home DIR]     (BIN: a name in bin/ or a path)
+
+Each server runs with --no-browser on a fresh folder under TMPDIR, with FICUS_HOME a fresh copy of elm-home-difftest/0.19.3 (or
+--home) and no network: the package list comes from a web server of this script (FICUS_PLAYGROUND_INDEX_URL). Checks: the token,
+Origin and Authorization on the four new endpoints; the list is fetched once, kept, refreshed, and kept when a refresh fails;
+add and remove (with the pruning of indirect packages); a failure leaves the project file byte for byte; while a compile or a
+change runs the others are refused; a ficus.json folder; the theme across a restart.
+Prints ok/FAIL lines and `playground-packages: N checks, M failed`; exit 1 on a failure."""
+import argparse, http.server, json, os, shutil, sys, tempfile, threading, time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pg_client as pg
+from pg_client import Server, check, compile_children
+
+LIST = [{"name": n, "summary": s, "license": "BSD-3-Clause", "version": v} for n, s, v in [
+    ("elm/random", "Generate random numbers and values", "1.0.0"),
+    ("elm/regex", "Work with regular expressions", "1.0.0"),
+    ("elm/http", "Make HTTP requests", "2.0.0"),
+    ("nobody/nothing", "No such package \"quoted\" é", "1.0.0")]]
+
+
+class Index(http.server.ThreadingHTTPServer):
+    """the package list at /search.json; `body` is what it answers, `hits` how often it was asked"""
+    def __init__(self):
+        self.body, self.hits = json.dumps(LIST).encode(), 0
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(h):
+                self.hits += 1
+                h.send_response(200)
+                h.send_header("Content-Type", "application/json")
+                h.send_header("Content-Length", str(len(self.body)))
+                h.end_headers()
+                h.wfile.write(self.body)
+
+            def log_message(h, *a):
+                pass
+
+        super().__init__(("127.0.0.1", 0), Handler)
+        self.url = "http://127.0.0.1:%d/search.json" % self.server_address[1]
+        threading.Thread(target=self.serve_forever, daemon=True).start()
+
+
+def read(path):
+    with open(path, "rb") as f:
+        return f.read()
+
+
+def deps(text):
+    return json.loads(text)["dependencies"]
+
+
+def endpoints(s):
+    for name in ("packages", "package-add", "package-remove", "theme"):
+        body = {"name": "elm/random", "theme": "dark"}
+        codes = [s.api(name, body, auth=None)[0], s.api(name, body, auth="Bearer " + "0" * 32)[0],
+                 s.api(name, body, origin="http://evil.example")[0], s.api(name, body, origin=None)[0],
+                 s.raw("POST", "/" + "0" * 32 + "/api/" + name, {"Origin": "http://127.0.0.1:%d" % s.port, "Authorization": "Bearer " + s.token}, "{}")[0],
+                 s.get("api/" + name)[0]]
+        check("token: %s refuses a missing or wrong token and Origin, and GET" % name, codes == [403, 403, 403, 403, 403, 405], codes)
+
+
+def listing(s, index, home):
+    st, d, raw = s.api("packages", {})
+    check("list: fetched", st == 200 and d["ok"] and d["packages"] == LIST and d["error"] is None and d["fetchedAt"] and index.hits == 1, raw[:600])
+    check("list: cached under the ficus home", read(os.path.join(home, "playground", "elm-search.json")) == index.body)
+    st, d, raw = s.api("packages", {})
+    check("list: the second time from the cache", d["ok"] and index.hits == 1 and 0 <= d["now"] - d["fetchedAt"] < 60000, (index.hits, raw[:200]))
+    st, d, raw = s.api("packages", {"refresh": True})
+    check("list: Refresh fetches again", d["ok"] and index.hits == 2, (index.hits, raw[:200]))
+    good = index.body
+    index.body = b"<html>not a list</html>"
+    st, d, raw = s.api("packages", {"refresh": True})
+    check("list: an answer that is no list keeps the cache and says so", d["ok"] and d["packages"] == LIST and "not a package list" in d["error"], raw[:600])
+    index.body = good
+
+
+def changes(s, folder):
+    elm = os.path.join(folder, "elm.json")
+    before = read(elm)
+    st, d, raw = s.api("package-add", {"name": "elm/random"})
+    check("add: elm/random", st == 200 and d["ok"] and "elm/random" in deps(read(elm))["direct"] and d["config"]["source"].encode() == read(elm)
+          and d["config"]["path"] == "elm.json", raw[:800])
+    hist = os.path.join(folder, ".playground-history", "elm.json")
+    check("add: the old elm.json is in the history", os.path.isdir(hist) and any(read(os.path.join(hist, f)) == before for f in os.listdir(hist)))
+    st, d, raw = s.api("package-add", {"name": "elm/random"})
+    check("add: again says it is installed", d["ok"] and "already installed" in d["text"], raw[:600])
+    now = read(elm)
+    st, d, raw = s.api("package-add", {"name": "nobody/nothing"})
+    check("add: an unknown package is an error and elm.json stays", st == 200 and d["ok"] is False and "UNKNOWN PACKAGE" in d["text"] and read(elm) == now, raw[:800])
+    for bad in ("--help", "elm", "a/b/c", "../x", "elm/ran dom", "-a/b", ".a/b"):
+        st, d, raw = s.api("package-add", {"name": bad})
+        check("add: %r is 400" % bad, st == 400 and read(elm) == now, raw[:300])
+    st, d, raw = s.api("package-add", {})
+    check("add: no name is 400", st == 400, raw[:300])
+
+    st, d, raw = s.api("package-add", {"name": "elm/http"})
+    check("add: elm/http brings elm/bytes and elm/file", d["ok"] and {"elm/bytes", "elm/file"} <= set(deps(read(elm))["indirect"]), raw[:800])
+    st, d, raw = s.api("package-remove", {"name": "elm/http"})
+    after = deps(read(elm))
+    check("remove: elm/http goes, and what only it needed", d["ok"] and "elm/http" not in after["direct"]
+          and not {"elm/bytes", "elm/file", "elm/http"} & set(after["indirect"]) and "elm/json" in after["indirect"], (after, raw[:600]))
+    st, d, raw = s.api("package-remove", {"name": "elm/html"})
+    after = deps(read(elm))
+    check("remove: a package that another needs becomes indirect", d["ok"] and "elm/html" not in after["direct"] and after["indirect"].get("elm/html") == "1.0.0", (after, raw[:600]))
+    st, d, raw = s.api("package-remove", {"name": "elm/browser"})
+    after = deps(read(elm))
+    check("remove: the last user goes, its indirect packages too (elm/json stays: every application has it)",
+          d["ok"] and after == {"direct": {"elm/core": "1.0.5", "elm/random": "1.0.0"}, "indirect": {"elm/json": "1.1.3", "elm/time": "1.0.0"}}, (after, raw[:600]))
+    now = read(elm)
+    st, d, raw = s.api("package-remove", {"name": "elm/core"})
+    check("remove: elm/core is refused", d["ok"] is False and "every project needs it" in d["text"] and read(elm) == now, raw[:600])
+    st, d, raw = s.api("package-remove", {"name": "elm/url"})
+    check("remove: a package that is not a direct dependency is refused", d["ok"] is False and "not a direct dependency" in d["text"] and read(elm) == now, raw[:600])
+    st, d, raw = s.api("save", {"path": "Main.elm", "source": "module Main exposing (main)\n\nimport Html exposing (text)\nimport Random\n\n\nmain =\n    text \"x\"\n",
+                                "base": read(os.path.join(folder, "src", "Main.elm")).decode()})
+    s.api("package-add", {"name": "elm/html"})
+    st, d, raw = s.api("compile", {"main": "src/Main.elm", "modules": [{"path": "Main.elm", "source": read(os.path.join(folder, "src", "Main.elm")).decode()}]})
+    check("compile: a program that imports the added package", st == 200 and d["ok"], raw[:800])
+
+
+# written by hand: not as `ficus install` would write it
+ODD = b"""{"type":"application","source-directories":["src"],"elm-version":"0.19.3",
+  "dependencies":{"direct":{"elm/html":"1.0.0","elm/core":"1.0.5","elm/browser":"1.0.2"},
+  "indirect":{"elm/json":"1.1.3","elm/time":"1.0.0","elm/url":"1.0.0","elm/virtual-dom":"1.0.3"}},
+  "test-dependencies":{"direct":{},"indirect":{}}}
+"""
+
+
+def failing(cmd, work, env, home):
+    """a package that does not build: install writes elm.json, fails, and the server puts the old bytes back"""
+    broken = os.path.join(work, "home-broken")
+    shutil.copytree(home, broken, symlinks=True)
+    src = os.path.join(broken, "0.19.3", "packages", "elm", "random", "1.0.0")
+    with open(os.path.join(src, "src", "Random.elm"), "a") as f:
+        f.write("\nbroken = (\n")
+    for name in ("artifacts.dat", "artifacts-ficus.dat"):
+        if os.path.exists(os.path.join(src, name)):
+            os.remove(os.path.join(src, name))
+    folder = os.path.join(work, "pg-odd")
+    os.makedirs(os.path.join(folder, "src"))
+    with open(os.path.join(folder, "elm.json"), "wb") as f:
+        f.write(ODD)
+    s = Server(cmd, folder, dict(env, FICUS_HOME=broken))
+    try:
+        st, d, raw = s.api("package-add", {"name": "elm/random"})
+        check("failure: a package that does not build is an error", st == 200 and d["ok"] is False and d["text"], raw[:800])
+        check("failure: elm.json is byte for byte as before", read(os.path.join(folder, "elm.json")) == ODD, read(os.path.join(folder, "elm.json")))
+    finally:
+        s.stop()
+
+
+def busy(cmd, work, env):
+    """a child waits (FICUS_PLAYGROUND_CHILD_WAIT) until the 8 s limit: a compile and a package change refuse each other"""
+    folder = os.path.join(work, "pg-busy2")
+    build = os.path.join(folder, ".playground-build")
+    s = Server(cmd, folder, dict(env, FICUS_PLAYGROUND_CHILD_WAIT="1", FICUS_PLAYGROUND_TIMEOUT_MS="8000"))
+    results = {}
+
+    def in_thread(key, name, obj):
+        def go():
+            results[key] = s.api(name, obj)
+        th = threading.Thread(target=go, daemon=True)
+        th.start()
+        return th
+
+    try:
+        elm = os.path.join(folder, "elm.json")
+        before = read(elm)
+        main_src = read(os.path.join(folder, "src", "Main.elm")).decode()
+        compiling = {"main": "src/Main.elm", "modules": [{"path": "Main.elm", "source": main_src}]}
+        first = in_thread("compile", "compile", compiling)
+        time.sleep(1.0)
+        for verb in ("package-add", "package-remove"):
+            st, d, raw = s.api(verb, {"name": "elm/browser"})
+            check("busy: %s is refused while a compile runs" % verb, st == 409 and d["busy"] and "compile" in d["error"] and "compile" not in results, (st, raw))
+        check("busy: the compile's child goes on, and elm.json is as it was", len(compile_children(build)) == 1 and read(elm) == before, compile_children(build))
+        first.join(20)
+        adding = in_thread("add", "package-add", {"name": "elm/random"})
+        time.sleep(1.0)
+        check("busy: the change's child runs", "add" not in results, results.get("add"))
+        st, d, raw = s.api("compile", compiling)
+        check("busy: a compile while a change runs is refused", st == 200 and d["ok"] is False and d["cancelled"] and "added or removed" in d["text"] and "add" not in results, raw)
+        st, d, raw = s.api("package-remove", {"name": "elm/browser"})
+        check("busy: a second change is refused", st == 409 and d["busy"], (st, raw))
+        st, d, raw = s.api("save", {"path": "elm.json", "source": before.decode() + "\n", "base": before.decode()})
+        check("busy: a save of elm.json is refused while a change runs", st == 409 and d["busy"] and read(elm) == before, (st, raw))
+        st, d, raw = s.api("save", {"path": "Main.elm", "source": main_src + "\n", "base": main_src})
+        check("busy: a module is saved while a change runs", st == 200 and "add" not in results, (st, raw))
+        adding.join(20)
+        r = results.get("add")
+        check("busy: the change that took too long is an error and elm.json stays", r and r[0] == 200 and r[1]["ok"] is False and "took longer" in r[1]["text"]
+              and read(elm) == before, r and r[2][:400])
+    finally:
+        s.stop()
+
+
+def ficus_json(cmd, work, env):
+    folder = os.path.join(work, "pg-fic")
+    os.makedirs(os.path.join(folder, "src"))
+    fic = os.path.join(folder, "ficus.json")
+    with open(fic, "wb") as f:
+        f.write(ODD)
+    s = Server(cmd, folder, env)
+    try:
+        st, d, raw = s.api("project", {})
+        check("ficus.json: the project file of the folder", st == 200 and d["config"]["path"] == "ficus.json" and d["config"]["source"].encode() == ODD, raw[:600])
+        st, d, raw = s.api("package-add", {"name": "elm/random"})
+        check("ficus.json: add writes it", d["ok"] and "elm/random" in deps(read(fic))["direct"] and not os.path.exists(os.path.join(folder, "elm.json")), raw[:800])
+        st, d, raw = s.api("save", {"path": "elm.json", "source": "{}"})
+        check("ficus.json: no elm.json is made beside it", st == 403 and not os.path.exists(os.path.join(folder, "elm.json")), raw)
+        st, d, raw = s.api("list", {})
+        check("ficus.json: list gives its time", d["config"]["path"] == "ficus.json" and d["config"]["mtime"], raw[:400])
+    finally:
+        s.stop()
+
+
+def theme(cmd, work, env, home):
+    folder = os.path.join(work, "pg-theme")
+    settings = os.path.join(home, "playground", "settings.json")
+
+    def shown(s):
+        st, h, body = s.get("")
+        return body.split(b"<html", 1)[1].split(b">", 1)[0]
+
+    s = Server(cmd, folder, env)
+    try:
+        check("theme: system at first", b'data-server-theme="system"' in shown(s), shown(s))
+        st, d, raw = s.api("theme", {"theme": "dark"})
+        check("theme: stored under the ficus home", st == 200 and json.loads(read(settings)) == {"theme": "dark"}, raw)
+        check("theme: the page carries it", b'data-server-theme="dark"' in shown(s), shown(s))
+    finally:
+        s.stop()
+    s = Server(cmd, folder, env)
+    try:
+        check("theme: kept over a restart", b'data-server-theme="dark"' in shown(s), shown(s))
+        st, d, raw = s.api("theme", {"theme": "\"><script>"})
+        check("theme: anything else is system", st == 200 and b'data-server-theme="system"' in shown(s) and json.loads(read(settings)) == {"theme": "system"}, shown(s))
+        st, d, raw = s.api("theme", {})
+        check("theme: no theme is 400", st == 400, raw)
+    finally:
+        s.stop()
+
+
+def run(cmd, work, env, home):
+    index = Index()
+    env = dict(env, FICUS_PLAYGROUND_INDEX_URL=index.url)
+    folder = os.path.join(work, "pg")
+    s = Server(cmd, folder, env)
+    try:
+        check("start: prints the URL", s.url is not None, "".join(s.lines))
+        if s.url is None:
+            return
+        endpoints(s)
+        listing(s, index, home)
+        changes(s, folder)
+    finally:
+        s.stop()
+    # with the web server gone: the cache answers, and a refresh says why it failed
+    index.shutdown()
+    index.server_close()
+    s = Server(cmd, os.path.join(work, "pg-off"), env)
+    try:
+        st, d, raw = s.api("packages", {})
+        check("offline: the list from the cache", d["ok"] and d["packages"] == LIST and d["error"] is None, raw[:400])
+        st, d, raw = s.api("packages", {"refresh": True})
+        check("offline: Refresh fails, the list stays", d["ok"] and d["packages"] == LIST and "could not fetch" in d["error"], raw[:600])
+        os.remove(os.path.join(home, "playground", "elm-search.json"))
+        st, d, raw = s.api("packages", {})
+        check("offline: with no cache, an error and no list", st == 200 and d["ok"] is False and d["packages"] == [] and "could not fetch" in d["error"], raw[:600])
+    finally:
+        s.stop()
+    failing(cmd, work, env, home)
+    busy(cmd, work, env)
+    ficus_json(cmd, work, env)
+    theme(cmd, work, env, home)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--ficus", required=True)
+    ap.add_argument("--home", default=None)
+    a = ap.parse_args()
+    exe = a.ficus if os.sep in a.ficus else os.path.join(pg.W, "bin", a.ficus)
+    cmd = [os.path.abspath(exe)]
+    work = tempfile.mkdtemp(prefix="pg5client.", dir=os.environ.get("TMPDIR"))
+    home = os.path.join(work, "home")
+    shutil.copytree(a.home or os.path.join(pg.W, "elm-home-difftest", "0.19.3"), home, symlinks=True)
+    env = dict(os.environ, FICUS_HOME=home, https_proxy="http://127.0.0.1:9", http_proxy="http://127.0.0.1:9", no_proxy="127.0.0.1,localhost")
+    env.pop("ELM_HOME", None)
+    try:
+        run(cmd, work, env, home)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    print("playground-packages: %d checks, %d failed" % (pg.checks, pg.failed))
+    sys.exit(1 if pg.failed else 0)
+
+
+if __name__ == "__main__":
+    main()
