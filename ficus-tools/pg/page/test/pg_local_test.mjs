@@ -1,4 +1,4 @@
-// pg_local_test.mjs (PG-3): the page of `ficus playground` in headless Chrome and Firefox (PG-7: and WebKit, browsers.mjs), against the real server and folder.
+// pg_local_test.mjs (PG-3): the page of `ficus playground` in headless Chrome and Firefox, against the real server and folder.
 //   node pg_local_test.mjs --ficus BIN --work DIR [--browsers chrome,firefox] [--shots DIR]
 // Starts `BIN playground DIR/pg-BROWSER --no-browser` per browser (FICUS_HOME and the network as the caller's environment says) and
 // checks: the folder's Main.elm is in the editor and compiles on this computer; an edit reaches the disk about 1 s later (and a
