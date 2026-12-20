@@ -32,6 +32,7 @@ import qualified Root as R
 data Args
   = NoArgs
   | Install Pkg.Name
+  | InstallYes Pkg.Name     -- PG-5: the playground's Add: the same, its question answered with yes
 
 
 run :: Args -> () -> IO ()
@@ -49,17 +50,25 @@ run args () =
                     return (Left (Exit.InstallNoArgs elmHome))
 
               Install pkg ->
-                Task.run $
-                  do  env <- Task.eio Exit.InstallBadRegistry $ Solver.initEnv
-                      oldOutline <- Task.eio Exit.InstallBadOutline $ Outline.read root
-                      case oldOutline of
-                        Outline.App outline ->
-                          do  changes <- makeAppPlan env pkg outline
-                              attemptChanges root env oldOutline V.toChars changes
+                install root Reporting.ask pkg
 
-                        Outline.Pkg outline ->
-                          do  changes <- makePkgPlan env pkg outline
-                              attemptChanges root env oldOutline C.toChars changes
+              InstallYes pkg ->
+                install root (\_ -> return True) pkg
+
+
+install :: R.Root -> (D.Doc -> IO Bool) -> Pkg.Name -> IO (Either Exit.Install ())
+install root ask pkg =
+  Task.run $
+    do  env <- Task.eio Exit.InstallBadRegistry $ Solver.initEnv
+        oldOutline <- Task.eio Exit.InstallBadOutline $ Outline.read root
+        case oldOutline of
+          Outline.App outline ->
+            do  changes <- makeAppPlan env pkg outline
+                attemptChanges root ask env oldOutline V.toChars changes
+
+          Outline.Pkg outline ->
+            do  changes <- makePkgPlan env pkg outline
+                attemptChanges root ask env oldOutline C.toChars changes
 
 
 
@@ -76,14 +85,14 @@ data Changes vsn
 type Task = Task.Task Exit.Install
 
 
-attemptChanges :: R.Root -> Solver.Env -> Outline.Outline -> (a -> String) -> Changes a -> Task ()
-attemptChanges root env oldOutline toChars changes =
+attemptChanges :: R.Root -> (D.Doc -> IO Bool) -> Solver.Env -> Outline.Outline -> (a -> String) -> Changes a -> Task ()
+attemptChanges root ask env oldOutline toChars changes =
   case changes of
     AlreadyInstalled ->
       Task.io $ putStrLn "It is already installed!"
 
     PromoteIndirect newOutline ->
-      attemptChangesHelp root env oldOutline newOutline $
+      attemptChangesHelp root ask env oldOutline newOutline $
         D.vcat
          [ D.fillSep
             ["I","found","it","in","your","elm.json","file,"
@@ -96,7 +105,7 @@ attemptChanges root env oldOutline toChars changes =
          ]
 
     PromoteTest newOutline ->
-      attemptChangesHelp root env oldOutline newOutline $
+      attemptChangesHelp root ask env oldOutline newOutline $
         D.vcat
          [ D.fillSep
             ["I","found","it","in","your","elm.json","file,"
@@ -113,7 +122,7 @@ attemptChanges root env oldOutline toChars changes =
         widths = Map.foldrWithKey (widen toChars) (Widths 0 0 0) changeDict
         changeDocs = Map.foldrWithKey (addChange toChars widths) (Docs [] [] []) changeDict
       in
-      attemptChangesHelp root env oldOutline newOutline $ D.vcat $
+      attemptChangesHelp root ask env oldOutline newOutline $ D.vcat $
         [ "Here is my plan:"
         , viewChangeDocs changeDocs
         , ""
@@ -121,11 +130,11 @@ attemptChanges root env oldOutline toChars changes =
         ]
 
 
-attemptChangesHelp :: R.Root -> Solver.Env -> Outline.Outline -> Outline.Outline -> D.Doc -> Task ()
-attemptChangesHelp root env oldOutline newOutline question =
+attemptChangesHelp :: R.Root -> (D.Doc -> IO Bool) -> Solver.Env -> Outline.Outline -> Outline.Outline -> D.Doc -> Task ()
+attemptChangesHelp root ask env oldOutline newOutline question =
   Task.eio Exit.InstallBadDetails $
   R.withRootLock root $ \writer stuff ->
-  do  approved <- Reporting.ask question
+  do  approved <- ask question
       if approved
         then
           do  Outline.write writer root newOutline

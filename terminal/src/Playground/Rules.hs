@@ -35,6 +35,9 @@ module Playground.Rules
   , memoryMb
   , toInt
   , sameSecret
+  , decodeWith
+  , text_
+  , splitOn
   )
   where
 
@@ -67,6 +70,7 @@ import qualified Playground.Host as Host
 data Route
   = Answer Serve.Response
   | Asset String          -- a file of the page, below the token
+  | Page                  -- index.html, with the stored theme (PG-5)
   | Manifest
   | DiskElmJson           -- bundle/elm.json: the project's elm.json, for Download
   | Health
@@ -80,6 +84,10 @@ data Api
   | ApiSave
   | ApiDelete
   | ApiCompile
+  | ApiPackages           -- PG-5
+  | ApiPackageAdd
+  | ApiPackageRemove
+  | ApiTheme
 
 
 route :: String -> Int -> Host.Request -> Route
@@ -109,10 +117,15 @@ route token port (Host.Request method path host origin authorization body) =
         "api/save" -> Call ApiSave body
         "api/delete" -> Call ApiDelete body
         "api/compile" -> Call ApiCompile body
+        "api/packages" -> Call ApiPackages body
+        "api/package-add" -> Call ApiPackageAdd body
+        "api/package-remove" -> Call ApiPackageRemove body
+        "api/theme" -> Call ApiTheme body
         _ -> Answer (refusal (if List.isPrefixOf "api/" rest then 404 else 405) "POST goes to api/ only\n")
   else
     case rest of
-      "" -> Asset "index.html"
+      "" -> Page
+      "index.html" -> Page
       "manifest.json" -> Manifest
       "bundle/elm.json" -> DiskElmJson
       "api/health" -> Health
@@ -364,15 +377,15 @@ decodeCompile =
 -- WHAT CAN BE WRITTEN
 
 
--- | A module below DIR/src, or DIR/elm.json. Nothing else is ever written.
+-- | A module below DIR/src, or the project file DIR/elm.json or DIR/ficus.json. Nothing else of the project is ever written.
 data Target
   = Module String
-  | ElmJson
+  | ProjectFile String
 
 
 target :: String -> Maybe Target
 target path =
-  if path == "elm.json" then Just ElmJson
+  if path == "elm.json" || path == "ficus.json" then Just (ProjectFile path)
   else if isModulePath path then Just (Module path)
   else Nothing
 
@@ -424,7 +437,7 @@ historyName :: Target -> String
 historyName t =
   case t of
     Module path -> map (\c -> if c == '/' then '.' else c) path
-    ElmJson -> "elm.json"
+    ProjectFile name -> name
 
 
 snapshotName :: Int -> String
