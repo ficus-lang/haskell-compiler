@@ -3,13 +3,15 @@
 // unpacked once, and elm-stuff stays between compiles, so the second and later compiles are warm. Each compile is a fresh
 // instance of the one compiled module (the compiler is a WASI command: _start runs once per instance).
 //   in  {type:"init", wasm, wasmBytes, home, project}
-//         out {type:"progress", loaded, total} ..., then {type:"ready", ms, fetchMs, unpackMs} or {type:"failed", message}
+//         out {type:"progress", loaded, total} ..., then {type:"ready", ms, fetchMs, unpackMs, decoder} or {type:"failed", message}
+//         (PG-6: wasm is a .br file, unbrotli.mjs; loaded and total count its bytes)
 //   in  {type:"packages", id, config}   PG-5b: load the package bundles the elm.json `config` needs (pkgstore.mjs)
 //         out {type:"result", id, ok, text}
 //   in  {type:"compile", id, main, files: {path: text}}   (loads the bundles of files["elm.json"] first)
 //         out {type:"result", id, ok, ms, js, report, text}   (report: the parsed --report=json object, or null)
 import { MemFS, Wasi } from "./pg_wasi.mjs";
 import { PackageStore } from "./pkgstore.mjs";
+import { unbrotli } from "./unbrotli.mjs";
 
 let mod = null, fs = null, written = [], packages = null, index = null;
 const enc = new TextEncoder(), dec = new TextDecoder();
@@ -27,22 +29,23 @@ async function compileWasm(url, total) {
   let loaded = 0, last = 0;
   const counted = r.body.pipeThrough(new TransformStream({
     transform(chunk, c) {
-      loaded += chunk.length;
+      loaded = total ? Math.min(total, loaded + chunk.length) : loaded + chunk.length;   // a server may decompress
       const now = performance.now();
       if (now - last > 100) { last = now; postMessage({ type: "progress", loaded, total }); }
       c.enqueue(chunk);
     },
   }));
-  const resp = new Response(counted, { headers: { "Content-Type": "application/wasm" } });
+  const { body, decoder } = await unbrotli(counted);
+  const resp = new Response(body, { headers: { "Content-Type": "application/wasm" } });
   const m = WebAssembly.compileStreaming ? await WebAssembly.compileStreaming(resp) : await WebAssembly.compile(await resp.arrayBuffer());
   postMessage({ type: "progress", loaded: total || loaded, total: total || loaded });
-  return m;
+  return { m, decoder };
 }
 
 async function init({ wasm, wasmBytes, home, project, base, index: indexUrl }) {
   index = indexUrl;
   const t0 = performance.now();
-  const [m, homeTar, projTar] = await Promise.all([compileWasm(wasm, wasmBytes), fetchBytes(home), fetchBytes(project)]);
+  const [{ m, decoder }, homeTar, projTar] = await Promise.all([compileWasm(wasm, wasmBytes), fetchBytes(home), fetchBytes(project)]);
   const t1 = performance.now();
   fs = new MemFS();
   fs.untar(homeTar, "/elm-home");
@@ -50,7 +53,7 @@ async function init({ wasm, wasmBytes, home, project, base, index: indexUrl }) {
   for (const f of ["/src/Main.elm", "/src/Main.fic"]) remove(f);   // the page writes its own Main
   packages = new PackageStore({ fs, base, indexUrl, caches: self.caches });
   mod = m;
-  postMessage({ type: "ready", ms: performance.now() - t0, fetchMs: t1 - t0, unpackMs: performance.now() - t1 });
+  postMessage({ type: "ready", ms: performance.now() - t0, fetchMs: t1 - t0, unpackMs: performance.now() - t1, decoder });
 }
 
 function remove(path) {

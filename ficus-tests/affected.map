@@ -15,7 +15,7 @@
 # SITE-GATE: site (the website to WebAssembly) goes with runtime/, the C back end (which writes the WASM) and Wasm.hs
 # INTEG-23: pgwasm (PG-1) reuses fixedpoint's stage 1, so it is left out wherever fixedpoint is: full runs only
 # INTEG-24: playground and help (PG-3) are left out of the broad rules too; their own files take them (rules below)
-@c       = * -fixedpoint -pgwasm -site -winself -playground -help -jsid -jsc-identity -elmdiff -types -wasm-bench -goldens -eco-js -eco-native
+@c       = * -fixedpoint -pgwasm -pgpkgs -site -winself -playground -help -jsid -jsc-identity -elmdiff -types -wasm-bench -goldens -eco-js -eco-native
 @jsrt    = attach jsc jsc-resolve io t1a dx0 effects-e2 effects-e3 dom webmisc jsvec-ports jsvec-bench jsfeat
 @js      = @jsrt @jsonly elmmode listamb lettime
 @shared  = @c @jsrt jsid jsc-identity elmmode listamb
@@ -41,10 +41,13 @@ ficus-tests/t5/serve.py ficus-tests/t5/serve/** : t5serve
 terminal/src/Lsp/** ficus-tests/lsp/** : lsp     # L1, L2: `ficus lsp` (Main only; the self-hosted compiler has no lsp)
 terminal/src/Develop.hs terminal/src/Develop/** : t5 t5serve dx0 fixedpoint
 # PG-3: `ficus playground` (server, page) and `ficus help`; Playground is translated, so also the translator's steps
-terminal/src/Playground.hs terminal/src/Playground/** ficus-tools/pg/local/** : playground t5 t5serve
+terminal/src/Playground.hs terminal/src/Playground/** : playground t5 t5serve
+# PG-6: the online playground (build scripts, page, package bundles): step pgpkgs builds the WASM compiler and every bundle
+ficus-tools/pg/local/** : playground t5 t5serve pgpkgs
+ficus-tools/pg/** ficus-tests/pg/** : pgwasm pgpkgs
 ficus-tests/playground/help_check.py : help
 # the command list and its routing: the front end's set, help kept
-terminal/src/Commands.hs terminal/src/Main.hs : * -eco-native -fixedpoint -pgwasm -site -winself -playground
+terminal/src/Commands.hs terminal/src/Main.hs : * -eco-native -fixedpoint -pgwasm -pgpkgs -site -winself -playground
 ficus-tests/playground/** : playground
 ficus-tools/t5/** ficus-tests/t5/** : t5 t5serve fixedpoint winself     # GATES-R4c: fixedpoint is in no other rule's `*`: a small change to the compiler leaves it to the post job
 # packing the testers' build: no harness reads these
@@ -102,8 +105,8 @@ compiler/src/Generate/JavaScript.hs compiler/src/Generate/JavaScript/** compiler
 # them); Embed Facts Class Ir ManagerOrder (builder, Type.Dump, the IR everything shares) keep `*`.
 compiler/src/Ficus/Mono/Spec*.hs compiler/src/Ficus/Mono/Spec/** compiler/src/Ficus/Mono/Erase*.hs compiler/src/Ficus/Mono/Lift*.hs : @c eco-native site
 compiler/src/Ficus/Mono/Known*.hs compiler/src/Ficus/Mono/CGen*.hs compiler/src/Ficus/Mono/CGen/** : @c eco-native site
-compiler/src/Ficus/Mono/Embed.hs compiler/src/Ficus/Mono/Facts.hs compiler/src/Ficus/Mono/Class.hs : * -fixedpoint -pgwasm -site -winself -playground -help
-compiler/src/Ficus/Mono/Ir.hs compiler/src/Ficus/Mono/ManagerOrder.hs : * -fixedpoint -pgwasm -site -winself -playground -help
+compiler/src/Ficus/Mono/Embed.hs compiler/src/Ficus/Mono/Facts.hs compiler/src/Ficus/Mono/Class.hs : * -fixedpoint -pgwasm -pgpkgs -site -winself -playground -help
+compiler/src/Ficus/Mono/Ir.hs compiler/src/Ficus/Mono/ManagerOrder.hs : * -fixedpoint -pgwasm -pgpkgs -site -winself -playground -help
 compiler/src/Ficus/Mono/Io.hs compiler/src/Ficus/Mono/FileSystem.hs compiler/src/Ficus/Mono/Concurrent.hs compiler/src/Ficus/Mono/Lazy.hs : @shared
 overlay/Iter.fic overlay/Step.elm compiler/src/Ficus/IterOverlay.hs : iter goldens @shared     # ITER-a
 compiler/src/Ficus/Mono/Sized.hs compiler/src/Ficus/Mono/Overlay.hs overlay/** : @shared
@@ -123,7 +126,7 @@ terminal/src/Repl.hs terminal/src/ReplEval.hs terminal/src/ReplInput.hs terminal
 
 # elm.cabal and cabal.*: no step of their own (the build job rebuilds), but a runner smoke; with a changed .hs file the union applies
 elm.cabal cabal.* : @runner
-compiler/** builder/** terminal/** reactor/** worker/** core-packages/** : * -eco-native -fixedpoint -pgwasm -site -winself -playground -help     # the front end: eco-js, not eco-native
+compiler/** builder/** terminal/** reactor/** worker/** core-packages/** : * -eco-native -fixedpoint -pgwasm -pgpkgs -site -winself -playground -help     # the front end: eco-js, not eco-native
 
 ficus-tests/site/** : site
 

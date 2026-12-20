@@ -238,7 +238,14 @@ const handlers = {
     if (r.ok) run(frame(), r.js);
     pg.results.push({ main: m.main, files: Object.keys(m.files), ok: r.ok, ms: r.ms, totalMs: r.totalMs, jsBytes: r.js ? r.js.length : 0,
                       text: r.ok ? "" : String(r.text || "").slice(0, 2000), at: performance.now() });
-    send({ kind: "result", ok: r.ok, ms: r.ms, totalMs: r.totalMs, report: r.report, text: r.text || "" });
+    // PG-6: the online page refuses other versions than its own; when they are only minor ones it offers to switch
+    let offer = [];
+    if (!r.ok && !r.report && !disk && b.packages) {
+      try { offer = (await import("./versions.mjs")).versionOffer(m.config, await thePackageList()); }
+      catch (e) { console.error("playground: versions:", e); }
+      if (b !== backend) return;
+    }
+    send({ kind: "result", ok: r.ok, ms: r.ms, totalMs: r.totalMs, report: r.report, text: r.text || "", offer });
   },
   async share(m) {
     const project = { ...m.project };
@@ -267,7 +274,10 @@ const handlers = {
     let r;
     try {
       if (disk) r = await localEdit(m);
-      else {
+      else if (m.op === "switch") {
+        r = (await import("./versions.mjs")).switchVersions(m.config, await thePackageList());
+        if (r.ok && backend.packages) { const f = await backend.packages(r.config); if (!f.ok) r = { ok: false, text: f.text }; }
+      } else {
         const { addPackage, removePackage } = await import("./packages.mjs");
         r = (m.op === "add" ? addPackage : removePackage)(m.config, m.name, await thePackageList());
         // PG-5b: Add fetches the bundles first, so a failed fetch leaves the project as it was

@@ -6,7 +6,7 @@ This module owns the state; the glue only carries it out. Ports:
 
 PG-5: the package picker (Packages.elm). The project file (elm.json, or ficus.json of a folder) is a tab beside the modules;
 online it is each project's `config`, under `ficus playground` it is the folder's one. To the glue: {kind:"catalog", refresh}
-| {kind:"packageEdit", op:"add"|"remove", name, id, config}. From the glue: {kind:"catalog", ...} and {kind:"packageDone", op,
+| {kind:"packageEdit", op:"add"|"remove"|"switch", name, id, config}. From the glue: {kind:"catalog", ...} and {kind:"packageDone", op,
 name, ok, text, config}.
 
 To the glue: {kind:"compile", main, files:{path:text}, config} | {kind:"share", project} | {kind:"backend", id}
@@ -94,6 +94,12 @@ type Outcome
     | Crashed String
 
 
+{-| PG-6: a curated version the project could switch to, instead of the one its elm.json names.
+-}
+type alias Offer =
+    { name : String, from : String, to : String }
+
+
 type alias Storage =
     { available : Bool
     , problem : Maybe String
@@ -149,6 +155,7 @@ type alias Model =
     , folderConfig : Maybe String -- the folder's project file (under `ficus playground`)
     , configName : String
     , packages : Packages.Model
+    , offer : List Offer -- PG-6
     }
 
 
@@ -189,6 +196,7 @@ type Msg
     | PkgQuery String
     | PkgAdd String
     | PkgRemove String
+    | PkgSwitch
     | PkgRefresh
 
 
@@ -318,6 +326,7 @@ init raw =
             , folderConfig = Maybe.map (\_ -> defaultConfig) flags.disk
             , configName = D.decodeValue (D.field "configName" D.string) raw |> Result.withDefault "elm.json"
             , packages = Packages.init
+            , offer = []
             }
     in
     case ( flags.shared, lastOne ) of
@@ -884,6 +893,9 @@ update msg m =
         PkgAdd name ->
             editPackages "add" "Adding " name m
 
+        PkgSwitch ->
+            editPackages "switch" "Switching to the curated versions" "" m
+
         PkgRemove name ->
             editPackages "remove" "Removing " name m
 
@@ -930,8 +942,17 @@ packageDone v m =
         packages =
             m.packages
 
+        switched =
+            field "op" == "switch"
+
         message =
-            if ok then
+            if not ok then
+                field "text"
+
+            else if switched then
+                "Switched to the curated versions."
+
+            else
                 (if field "op" == "add" then
                     "Added "
 
@@ -940,9 +961,6 @@ packageDone v m =
                 )
                     ++ field "name"
                     ++ "."
-
-            else
-                field "text"
 
         done =
             { m | packages = { packages | busy = Nothing, message = Just { ok = ok, text = message } } }
@@ -955,7 +973,14 @@ packageDone v m =
             next =
                 setConfig (field "config") done
         in
-        changed False { next | docId = next.docId + 1 }
+        changed False { next | docId = next.docId + 1, offer = [] }
+            |> andThen
+                (if switched then
+                    compile
+
+                 else
+                    \m1 -> ( m1, Cmd.none )
+                )
 
     else
         ( done, Cmd.none )
@@ -1015,7 +1040,13 @@ fromGlue kind v m =
                                 Crashed (get "text" D.string |> Result.withDefault "the compiler stopped without a report")
 
                 next =
-                    { m | compiling = False, outcome = outcome, runtime = Nothing, console = [] }
+                    { m
+                        | compiling = False
+                        , outcome = outcome
+                        , runtime = Nothing
+                        , console = []
+                        , offer = get "offer" (D.list offerDecoder) |> Result.withDefault []
+                    }
             in
             if m.queued then
                 compile next
@@ -1570,6 +1601,27 @@ gotoValue g =
             E.null
 
 
+offerDecoder : D.Decoder Offer
+offerDecoder =
+    D.map3 Offer (D.field "name" D.string) (D.field "from" D.string) (D.field "to" D.string)
+
+
+offerView : Model -> List (Html Msg)
+offerView m =
+    if List.isEmpty m.offer then
+        []
+
+    else
+        [ div [ id "version-offer", class "version-offer" ]
+            [ div [] [ text "This page has other minor or patch versions of these packages:" ]
+            , pre [ class "crash" ]
+                [ text (String.join "\n" (List.map (\o -> o.name ++ " " ++ o.from ++ " \u{2192} " ++ o.to) m.offer)) ]
+            , button [ id "version-switch", onClick PkgSwitch, A.disabled (m.locked || m.packages.busy /= Nothing) ]
+                [ text "Switch to the curated versions" ]
+            ]
+        ]
+
+
 problemsView : Model -> Html Msg
 problemsView m =
     case m.outcome of
@@ -1585,7 +1637,7 @@ problemsView m =
                 )
 
         Crashed s ->
-            div [ id "problems", class "problems" ] [ pre [ class "crash" ] [ text s ] ]
+            div [ id "problems", class "problems" ] (pre [ class "crash" ] [ text s ] :: offerView m)
 
         _ ->
             text ""

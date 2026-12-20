@@ -20,7 +20,7 @@
 GL_DIR=${CLAUDE_CODE_TMPDIR:-/tmp}
 GL_RW=$GL_DIR/ficcus-gates.lock
 GL_D=$GL_DIR/ficcus-gates.d
-GL_HEAVY=" ${GATES_HEAVY:-elmdiff typed lib-rcsan ex-rcsan rcgate-san stringdiff suite types fixedpoint winself} "
+GL_HEAVY=" ${GATES_HEAVY:-elmdiff typed lib-rcsan ex-rcsan rcgate-san stringdiff suite types fixedpoint winself pgpkgs} "
 GL_SLOTS=${GATES_SLOTS:-4}
 GL_MINFREE=${GATES_MINFREE_GB:-8}
 GL_CUR=; GL_T0=; GL_SAMPLER=; GL_OUTER=

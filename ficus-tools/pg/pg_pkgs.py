@@ -2,9 +2,9 @@
 """pg_pkgs.py --wasm FICUS.WASM --work DIR --out BUNDLE [--stack BYTES] -- PG-5b: the package bundles of the online playground.
 
 The curated set is page/packages.json (pg_pkglist.py). FICUS.WASM builds the artifacts (pg_pkgbuild.mjs, under node) and its
-stamp is in them, so it must be the compiler the page serves, linked with a deep stack: the same objects with
-build_wasm.sh LINK_ONLY=1 STACK=67108864. (The page's 4 MB traps on the first build of hecrj/html-parser, mdgriffith/elm-ui,
-rtfeldman/elm-css and stil4m/elm-syntax; the page itself only reads artifacts.) Writes BUNDLE, which page/build.sh takes as BUNDLE=:
+stamp is in them, so it must be the compiler the page serves. PG-6: the page's own build, its 4 MB stack and node's default V8
+stack (since STACK-1; before it four packages needed a second build linked with 64 MB). Writes BUNDLE, which page/build.sh
+takes as BUNDLE=:
   home-prebuilt.tar          the ELM_HOME the page unpacks at its start: the packages of the project it starts with (sources and
                              artifacts) and a registry.dat of the whole curated set
   app.tar                    that project (elm.json at the curated versions, src/Main.elm: the counter)
@@ -48,7 +48,7 @@ def main():
     ap.add_argument("--wasm", required=True)
     ap.add_argument("--work", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--stack", type=int, default=67108864)    # FICUS.WASM's, to report the depth used
+    ap.add_argument("--stack", type=int, default=4194304)     # FICUS.WASM's, to report the depth used
     a = ap.parse_args()
     work, out = os.path.abspath(a.work), os.path.abspath(a.out)
     rel = pg_pkgsrc.releases()
@@ -59,11 +59,9 @@ def main():
     jobs = [{"name": n, "version": rel[n]["version"], "elmjson": pg_pkgsrc.application(rel, [n])} for n in pg_pkgsrc.closure(rel, rel)]
     with open(os.path.join(work, "jobs.json"), "w") as f:
         json.dump(jobs, f)
-    # node and the wasm both need a deep stack for the biggest packages' first build
-    cmd = "ulimit -s 65536; exec node --stack-size=60000 \"$@\""
     log = os.path.join(work, "build.jsonl")
     with open(log, "w") as f:
-        p = subprocess.run(CAP + ["timeout", "3600", "sh", "-c", cmd, "sh", os.path.join(HERE, "pg_pkgbuild.mjs"), "--wasm",
+        p = subprocess.run(CAP + ["timeout", "3600", "node", os.path.join(HERE, "pg_pkgbuild.mjs"), "--wasm",
                                   os.path.abspath(a.wasm), "--home", home, "--jobs", os.path.join(work, "jobs.json"), "--out", built,
                                   "--stack", str(a.stack)], stdout=f, stderr=subprocess.PIPE, text=True, errors="replace")
     results = []
