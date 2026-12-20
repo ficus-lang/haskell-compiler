@@ -46,6 +46,7 @@ terminal/src/Playground.hs terminal/src/Playground/** : playground t5 t5serve
 ficus-tools/pg/local/** : playground t5 t5serve pgpkgs
 ficus-tools/pg/** ficus-tests/pg/** : pgwasm pgpkgs
 ficus-tests/playground/help_check.py : help
+ficus-tools/pg/page/test/pg_pkg_test.mjs : playground
 # the command list and its routing: the front end's set, help kept
 terminal/src/Commands.hs terminal/src/Main.hs : * -eco-native -fixedpoint -pgwasm -pgpkgs -site -winself -playground
 ficus-tests/playground/** : playground
