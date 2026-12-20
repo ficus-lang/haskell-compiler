@@ -40,7 +40,7 @@ the plain refusal. Both are browser-tested.
     bundle/ home-prebuilt.tar app.tar elm.json  pkg/index.json  pkg/<author>/<name>-<version>.tgz
 
 149 files, 7,217,093 bytes, plus dist-manifest.json (hashes, commit, tools, command). The 115 `.tgz` are 3,151,272 of it.
-A first visit without the decoder or with it is about 2.7 MB at most, if the host gzips text files.
+A first visit, decoder included, is about 2.7 MB if the host gzips text files.
 
 **Gate.** Step `pgpkgs` (affected.map: `ficus-tools/pg/**`, `ficus-tests/pg/**`) reuses the stage 1 and WASM that `pgwasm` or
 `fixedpoint` left: 59 s then, about 13 minutes from nothing (estimate from the parts). PG-5b's job `pgpkgs`: 517 s with its
