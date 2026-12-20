@@ -68,6 +68,7 @@ import qualified Ficus.Mono.Twin as Twin
 import qualified Ficus.Mono.Unbox as Unbox
 import qualified Ficus.Mono.RcCheck as RcCheck
 import qualified Ficus.Mono.ReprCheck as ReprCheck
+import qualified Ficus.Mono.Eval as Cte
 import qualified Ficus.Mono.Erase as Erase
 import qualified Ficus.Mono.Hoist as Hoist
 import qualified Ficus.Mono.LiftConst as LiftConst
@@ -398,6 +399,8 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                         -- DESTRUCT-poly: every local variable is used at the class it is bound at (Ficus.Mono.ReprCheck)
                         Just (Right program) | errs@(_ : _) <- ReprCheck.reprCheck program -> failWith errs
                         Just (Right program) -> do
+                          -- H22-1: the compile time evaluator, a dry run: with FICUS_CTE_STATS=1 every top level value or its stuck reason on stderr
+                          Task.io (Cte.cteStatsHook program)
                           -- GUI-R3c: a .gui app asks only for services that "allow" lists (Ficus.Mono.GuiAllow; the program is specialised, so
                           -- it has the clones that main reaches, dependencies too)
                           case guiApp of

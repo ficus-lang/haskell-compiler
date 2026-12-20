@@ -363,6 +363,9 @@ executable ficus
         Ficus.Mono.Free
         Ficus.Mono.Hoist
         Ficus.Mono.Erase
+        Ficus.Mono.Eval
+        Ficus.Mono.Eval.Value
+        Ficus.Mono.Eval.Kernels
         Ficus.Mono.HoistCheck
         Ficus.Mono.Tail
         Ficus.Mono.RangeGuard
