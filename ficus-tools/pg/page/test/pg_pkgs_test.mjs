@@ -1,4 +1,4 @@
-// pg_pkgs_test.mjs (PG-5b): the package bundles of the online page in headless Chrome and Firefox.
+// pg_pkgs_test.mjs (PG-5b): the package bundles of the online page in headless Chrome and Firefox (PG-7: and WebKit, browsers.mjs).
 //   node pg_pkgs_test.mjs --dist DIR [--shots DIR] [--browsers chrome,firefox,webkit]     DIR: page/dist built with a pg_pkgs.py bundle
 // Serves DIR itself (no HTTP caching), so it can count the requests for package bundles and make them fail. Checks: none at
 // page start; search, Add elm-geometry, compile and run a program that uses it; after a reload the project compiles and the

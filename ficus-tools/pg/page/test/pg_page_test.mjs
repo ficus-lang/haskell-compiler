@@ -1,4 +1,4 @@
-// pg_page_test.mjs (PG-2): the playground in headless Chrome and Firefox (the system browsers, driven by puppeteer-core:
+// pg_page_test.mjs (PG-2): the playground in headless Chrome and Firefox (PG-7: and WebKit, browsers.mjs) (the system browsers, driven by puppeteer-core:
 // CDP for Chrome, WebDriver BiDi for Firefox). Needs the page served (../../web/pg_serve.py DIST RESULT PORT); at the end it
 // POSTs the summary to /result, which stops that server.
 //   node pg_page_test.mjs --url http://127.0.0.1:PORT/ --shots DIR [--browsers chrome,firefox,webkit] [--warm 5]

@@ -21,6 +21,8 @@ export async function startBrowser(name, opts = {}) {
   }
   // the libraries are checked at the start anyway; Playwright's own check knows only Ubuntu's package names
   process.env.PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = "1";
+  // a screenshot does not wait for the fonts, as in Puppeteer (the theme test takes one while the page's scripts are held)
+  process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
   const { webkit } = await import("playwright-core");
   const temp = opts.userDataDir ? null : fs.mkdtempSync(path.join(os.tmpdir(), "pw-webkit-"));
   const o = { ...opts, userDataDir: opts.userDataDir || temp };
@@ -70,6 +72,14 @@ class WkBrowser {
   }
 }
 
+function wkHandle(h) {
+  return wrap(h, () => new Proxy(h, { get(t, k) {
+    if (k === "uploadFile") return (...files) => t.setInputFiles(files);
+    if (k === "evaluate") return (fn, ...a) => call(t, fn, a);
+    const v = t[k]; return typeof v === "function" ? v.bind(t) : v;
+  } }));
+}
+
 function wkFrame(f) {
   return wrap(f, () => new Proxy(f, { get(t, k) {
     if (k === "evaluate") return (fn, ...a) => call(t, fn, a);
@@ -84,6 +94,7 @@ function wkPage(page, opts) {
     const onRequest = [];
     const own = {
       evaluate: (fn, ...a) => call(page, fn, a),
+      $: async (sel) => wkHandle(await page.$(sel)),
       $eval: (sel, fn, ...a) => a.length <= 1 ? page.$eval(sel, fn, a[0])
         : page.$eval(sel, (e, p) => (0, eval)("(" + p.f + ")")(e, ...p.a), { f: fn.toString(), a }),
       select: (sel, ...values) => page.selectOption(sel, values),

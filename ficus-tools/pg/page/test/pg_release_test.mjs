@@ -1,4 +1,4 @@
-// pg_release_test.mjs (PG-6): the release page in headless Chrome and Firefox.
+// pg_release_test.mjs (PG-6): the release page in headless Chrome and Firefox (PG-7: and WebKit, browsers.mjs).
 //   node pg_release_test.mjs --dist DIR [--shots DIR] [--browsers chrome,firefox,webkit] [--bundled-decoder]     DIR: page/dist or pg_dist.sh's folder
 // PG-7: --bundled-decoder opens the page with ?pgtest-decoder=bundled, so the bundled decoder runs where the browser has brotli.
 // Serves DIR itself (no HTTP caching). Checks: the compiler arrives as ficus.wasm.br and is decompressed by the browser or by

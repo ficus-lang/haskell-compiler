@@ -1,4 +1,4 @@
-// pg_theme_test.mjs (PG-4): the theme setting and the two-tab guard in headless Chrome and Firefox, for the online page or
+// pg_theme_test.mjs (PG-4): the theme setting and the two-tab guard in headless Chrome and Firefox (PG-7: and WebKit, browsers.mjs), for the online page or
 // (--local) `ficus playground`.
 //   node pg_theme_test.mjs --url URL [--local --folder DIR] --shots DIR [--browsers chrome,firefox,webkit]
 // Theme: System follows prefers-color-scheme, also while the page is open (Chrome: CDP emulation; Firefox, which has none over

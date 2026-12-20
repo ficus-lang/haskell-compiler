@@ -1,4 +1,4 @@
-// pg_pkg_test.mjs (PG-5): the package picker and the project-file tab in headless Chrome and Firefox.
+// pg_pkg_test.mjs (PG-5): the package picker and the project-file tab in headless Chrome and Firefox (PG-7: and WebKit, browsers.mjs).
 //   node pg_pkg_test.mjs --url http://127.0.0.1:PORT/ [--shots DIR] [--browsers chrome,firefox,webkit]     the online page (pg_serve.py DIST)
 //   node pg_pkg_test.mjs --local --ficus BIN --work DIR --home PKGHOME [--shots DIR] [--browsers ...]
 // Local: starts `BIN playground` itself, with the package list from a web server of this script (FICUS_PLAYGROUND_INDEX_URL) and a

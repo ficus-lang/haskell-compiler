@@ -1,4 +1,4 @@
-// pg_store_test.mjs (PG-2b): saving work in the playground, in headless Chrome and Firefox (system browsers, puppeteer-core).
+// pg_store_test.mjs (PG-2b): saving work in the playground, in headless Chrome and Firefox (PG-7: and WebKit, browsers.mjs) (system browsers, puppeteer-core).
 // Needs the page served (../../web/pg_serve.py DIST RESULT PORT; this test does not stop it: pg_page_test.mjs does).
 //   node pg_store_test.mjs --url http://127.0.0.1:PORT/ --work DIR --elmfic BIN [--browsers chrome,firefox,webkit]
 // Per browser, with a profile in DIR/profile-NAME (so the store survives a restart):
