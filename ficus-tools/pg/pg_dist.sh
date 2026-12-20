@@ -2,14 +2,16 @@
 # pg_dist.sh (PG-6): the online playground as one pinned folder that a static host serves as it is (docs/notes/PG-6.md).
 #   S=/scratch FICUS=/abs/compiler-of-this-commit [OUT=DIR] [SMALL=0] [STAGE1=dir] [WASM=ficus.Oz.wasm] sh ficus-tools/pg/pg_dist.sh
 # From a clean worktree: stage 1 (stage1.sh, unless STAGE1), the WASM compiler (build_wasm.sh, unless WASM; -Oz, SMALL=0: -O2), the
-# package bundles (pg_pkgs.py), the page (page/build.sh) into OUT (default <workspace>/results/pg6/dist, not committed), and
+# package bundles (pg_pkgs.py), the page (page/build.sh) into OUT (default <workspace>/results/pg6b/dist, not committed), and
 # OUT/dist-manifest.json: each file's size and SHA-256, the commit, the compiler's version, the tools and this command.
+# PG-6b: the files have content-hashed names (pg_hash.py). Hosting: index.html, entry.js and bundle/pkg/index.json with
+# Cache-Control: no-cache; every other file may be max-age=31536000, immutable.
 # Heavy steps run under systemd-run inside those scripts; run it so that nothing else heavy runs beside it.
 set -e
 P=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$P/../.." && pwd)
 S=${S:?set S to a scratch directory}
-OUT=${OUT:-$(dirname "$ROOT")/results/pg6/dist}
+OUT=${OUT:-$(dirname "$ROOT")/results/pg6b/dist}
 ELMFIC=${ELMFIC:-$ROOT/../bin/elmficHead}
 CAP="systemd-run --user --scope -q -p MemoryMax=10G -p MemorySwapMax=0 --"
 export ELMFIC
