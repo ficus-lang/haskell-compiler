@@ -95,19 +95,24 @@ async function open(b, url) {
 
 async function run(check, b, url, info) {
   now = "A"; careless = false; log = [];
-  // "read": it has read the package list before the redeploy; "unread": it has not
-  const one = await open(b, url), two = await open(b, url);
-  for (const [name, o] of [["read", one], ["unread", two]]) {
+  // "read": it has added a package before the redeploy, so it has the package list and the bundle index; "listed": it has
+  // opened the picker (the list) and no more; "fresh": neither
+  const one = await open(b, url), two = await open(b, url), fresh = await open(b, url);
+  for (const [name, o] of [["read", one], ["listed", two], ["fresh", fresh]]) {
     const r = await ready(o.page);
     check(name + "-starts-A", r.ok && (await buildOf(o.page)) === builds.A, r.text);
   }
   let said = await add(one.page, "mdgriffith/elm-ui");
   check("add-before", said === "Added mdgriffith/elm-ui.", said);
+  await two.page.bringToFront();
+  await two.page.click("#packages");
+  await two.page.waitForSelector("#pkg-results li", { timeout: 60000 });
+  await two.page.click("#packages-close");
   check("A-only", strays(0, "A").length === 0, strays(0, "A"));
 
   now = "B";
   let from = log.length;
-  for (const [name, o] of [["read", one], ["unread", two]]) {
+  for (const [name, o] of [["read", one], ["listed", two]]) {
     await o.page.bringToFront();
     const before = await elmJson(o.page);
     let r = await compile(o.page);
@@ -119,6 +124,16 @@ async function run(check, b, url, info) {
     r = await compile(o.page);
     check(name + "-still-compiles", r.ok, r.text);
   }
+  // the picker's list is gone: it says why, and the page still compiles
+  await fresh.page.bringToFront();
+  await fresh.page.click("#packages");
+  await fresh.page.waitForSelector("#pkg-list-error", { timeout: 60000 }).catch(() => null);
+  const why = await fresh.page.evaluate(() => (document.getElementById("pkg-list-error") || {}).innerText || "");
+  check("fresh-list-refused", UPDATED.test(why), why);
+  await fresh.page.click("#packages-close");
+  let c = await compile(fresh.page);
+  check("fresh-compiles-after", c.ok, c.text);
+
   check("no-B-file-to-A", strays(from, "A").length === 0, strays(from, "A"));
   info.oldPageRequests = log.slice(from).map((x) => x.status + " " + x.p);
 
@@ -135,6 +150,7 @@ async function run(check, b, url, info) {
   check("B-only", strays(from, "B").length === 0, strays(from, "B"));
   await one.context.close();
   await two.context.close();
+  await fresh.context.close();
 
   // a careless host: the browser may keep entry.js and index.html of A
   now = "A"; careless = true;

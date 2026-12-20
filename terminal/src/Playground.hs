@@ -728,7 +728,7 @@ keepLock :: Project -> FilePath -> IO ()
 keepLock project build =
   do  let lock = _dir project </> "ficus.lock"
       there <- Dir.doesFileExist lock
-      kept <- if there then fmap (BS.append "+") (BS.readFile lock) else return "-"
+      kept <- if there then fmap (\bytes -> BS.concat [ "+", bytes ]) (BS.readFile lock) else return "-"
       BS.writeFile (build </> "lock-base") kept
 
 
