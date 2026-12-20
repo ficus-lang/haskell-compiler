@@ -3,16 +3,17 @@
 # terminal/src/Wasm.hs (wasmFlags, linkFlags, stripFlags for a command) and the kernels of ficus-tools/t5/kernel that WASI can
 # have (t5_io.c, t5_text.c, t5_repl.c unchanged, with wasm/include and wasm/pg_stubs.c); t5_http.c, t5_serve.c, t5_zlib.c and
 # t5_assets.c are left out (pg_stubs.c).
-#   STAGE1=$S/stage1 OUT=$S/wasm [SMALL=1] [OPT=FLAGS] [STACK=BYTES] [LINK_ONLY=1] sh ficus-tools/pg/build_wasm.sh
-# PG-6: the flags of a page build (WASM-SIZE-1, terminal/src/WasmSize.hs): -O2 -DFIC_PAGE, with SMALL=1 -Oz -DFIC_PAGE
-# -DFIC_SMALL (its --small); names stripped; wasm-opt -Oz without its memory packing pass.
+#   STAGE1=$S/stage1 OUT=$S/wasm [SMALL=0] [OPT=FLAGS] [STACK=BYTES] [LINK_ONLY=1] sh ficus-tools/pg/build_wasm.sh
+# PG-6: the flags of a page build (WASM-SIZE-1, terminal/src/WasmSize.hs), by default those of its --small: -Oz -DFIC_PAGE
+# -DFIC_SMALL (with SMALL=0: -O2 -DFIC_PAGE, which also needs more of the engine's stack: rtfeldman/elm-css overflows node's
+# default; docs/notes/PG-6.md); names stripped; wasm-opt -Oz without its memory packing pass.
 # PG-1: STACK, the linker stack size (default 8 MB); LINK_ONLY=1 links the objects OUT has again (a stack size probe), no wasm-opt.
 # Writes OUT/ficus.wasm, OUT/ficus.Oz.wasm (after wasm-opt, when emsdk's wasm-opt is there) and OUT/sizes.txt.
 set -e
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 STAGE1=${STAGE1:?}; OUT=${OUT:?}
 SDK=${WASI_SDK_PATH:-/opt/wasi-sdk}
-if [ -n "$SMALL" ]; then OPT=${OPT:--Oz -fno-jump-tables -DFIC_PAGE -DFIC_SMALL}; else OPT=${OPT:--O2 -fno-jump-tables -DFIC_PAGE}; fi
+if [ "${SMALL:-1}" != 0 ]; then OPT=${OPT:--Oz -fno-jump-tables -DFIC_PAGE -DFIC_SMALL}; else OPT=${OPT:--O2 -fno-jump-tables -DFIC_PAGE}; fi
 STACK=${STACK:-8388608}
 CAP="systemd-run --user --scope -q -p MemoryMax=10G -p MemorySwapMax=0 --"
 mkdir -p "$OUT"
