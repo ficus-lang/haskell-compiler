@@ -39,3 +39,4 @@ redeploy 36/0, PG-5b 21/0, picker 16/0, store 13/0, theme 29/0 Chrome and 28/0 t
 their names in dist/, so index.html names nothing of a build; do not serve them as immutable. Built elmficPG7B and -self.
 `local/style.css` now has PG-7's snapshot-button rule.
 `pg_local_test.mjs` has no WebKit.
+Unlocked run at 4cbed149, check against job pg7b: picker-local `in-project` failed in Chrome, Firefox and WebKit with both compilers (6; probably a reused work folder); theme `light-after-reload-under-dark` failed once (Firefox, self-hosted).
