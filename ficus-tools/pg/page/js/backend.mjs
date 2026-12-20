@@ -1,5 +1,6 @@
 // backend.mjs (PG-2): the one compile interface of the playground and its two backends.
 //   const b = makeBackend(id, options); await b.init(onProgress) -> {ms}; await b.compile(request) -> result
+//   await b.packages(elmJsonText) -> {ok, text}   PG-5b, the worker only: load the package bundles that elm.json needs
 //   request {main: "src/Main.elm", files: {"src/Main.elm": text}}
 //   result  {ok, ms, totalMs, js, report, text}: js the compiled program when ok; report the --report=json object or null;
 //           text what the compiler said otherwise; ms the compiler's own time, totalMs with the round trip.
@@ -33,19 +34,31 @@ class WorkerBackend {
       };
       this.worker.onerror = (e) => reject(new Error(e.message || "the worker did not start"));
       const abs = (u) => new URL(u, location.href).href;   // the worker resolves against its own URL (js/)
-      this.worker.postMessage({ type: "init", wasm: abs(m.wasm), wasmBytes: m.wasmBytes, home: abs(m.home), project: abs(m.project) });
+      this.worker.postMessage({ type: "init", wasm: abs(m.wasm), wasmBytes: m.wasmBytes, home: abs(m.home), project: abs(m.project),
+                                base: m.base, index: m.packages ? abs(m.packages) : null });
     });
   }
 
   compile(req) {
-    const id = this.next++, t = performance.now();
+    const t = performance.now();
+    return this.ask({ type: "compile", main: req.main, files: req.files }).then((d) => ({ ...d, totalMs: performance.now() - t }));
+  }
+
+  packages(config) { return this.ask({ type: "packages", config }); }
+
+  ask(message) {
+    const id = this.next++;
     return new Promise((resolve) => {
-      this.waiting.set(id, (d) => resolve({ ...d, totalMs: performance.now() - t }));
-      this.worker.postMessage({ type: "compile", id, main: req.main, files: req.files });
+      this.waiting.set(id, resolve);
+      this.worker.postMessage({ ...message, id });
     });
   }
 
-  stop() { if (this.worker) this.worker.terminate(); }
+  stop() {
+    if (this.worker) this.worker.terminate();
+    for (const f of this.waiting.values()) f({ ok: false, ms: 0, js: null, report: null, text: "the compiler was stopped" });
+    this.waiting.clear();
+  }
 }
 
 class LocalBackend {

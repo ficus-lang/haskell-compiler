@@ -270,6 +270,11 @@ const handlers = {
       else {
         const { addPackage, removePackage } = await import("./packages.mjs");
         r = (m.op === "add" ? addPackage : removePackage)(m.config, m.name, await thePackageList());
+        // PG-5b: Add fetches the bundles first, so a failed fetch leaves the project as it was
+        if (r.ok && m.op === "add" && backend.packages) {
+          const f = await backend.packages(r.config);
+          if (!f.ok) r = { ok: false, text: f.text };
+        }
       }
     } catch (e) { r = { ok: false, text: String(e && e.message || e) }; }
     send({ kind: "packageDone", op: m.op, name: m.name, id: m.id, ok: r.ok, text: r.text || "", config: r.config || "" });

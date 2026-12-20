@@ -4,11 +4,14 @@
 // instance of the one compiled module (the compiler is a WASI command: _start runs once per instance).
 //   in  {type:"init", wasm, wasmBytes, home, project}
 //         out {type:"progress", loaded, total} ..., then {type:"ready", ms, fetchMs, unpackMs} or {type:"failed", message}
-//   in  {type:"compile", id, main, files: {path: text}}
+//   in  {type:"packages", id, config}   PG-5b: load the package bundles the elm.json `config` needs (pkgstore.mjs)
+//         out {type:"result", id, ok, text}
+//   in  {type:"compile", id, main, files: {path: text}}   (loads the bundles of files["elm.json"] first)
 //         out {type:"result", id, ok, ms, js, report, text}   (report: the parsed --report=json object, or null)
 import { MemFS, Wasi } from "./pg_wasi.mjs";
+import { PackageStore } from "./pkgstore.mjs";
 
-let mod = null, fs = null, written = [];
+let mod = null, fs = null, written = [], packages = null, index = null;
 const enc = new TextEncoder(), dec = new TextDecoder();
 
 async function fetchBytes(url) {
@@ -36,7 +39,8 @@ async function compileWasm(url, total) {
   return m;
 }
 
-async function init({ wasm, wasmBytes, home, project }) {
+async function init({ wasm, wasmBytes, home, project, base, index: indexUrl }) {
+  index = indexUrl;
   const t0 = performance.now();
   const [m, homeTar, projTar] = await Promise.all([compileWasm(wasm, wasmBytes), fetchBytes(home), fetchBytes(project)]);
   const t1 = performance.now();
@@ -44,6 +48,7 @@ async function init({ wasm, wasmBytes, home, project }) {
   fs.untar(homeTar, "/elm-home");
   fs.untar(projTar, "/");
   for (const f of ["/src/Main.elm", "/src/Main.fic"]) remove(f);   // the page writes its own Main
+  packages = new PackageStore({ fs, base, indexUrl, caches: self.caches });
   mod = m;
   postMessage({ type: "ready", ms: performance.now() - t0, fetchMs: t1 - t0, unpackMs: performance.now() - t1 });
 }
@@ -53,7 +58,16 @@ function remove(path) {
   if (w && w[0] && w[2]) w[0].dir.delete(w[1]);
 }
 
+async function ensure(config) {
+  if (!packages) return { ok: false, text: "the compiler is not loaded" };
+  return index ? packages.ensure(config) : { ok: true };
+}
+
 async function compile({ id, main, files }) {
+  if (files["elm.json"] !== undefined) {
+    const p = await ensure(files["elm.json"]);
+    if (!p.ok) { postMessage({ type: "result", id, ok: false, ms: 0, js: null, report: null, text: p.text }); return; }
+  }
   for (const p of written) remove("/" + p);
   remove("/main.js");
   written = Object.keys(files).filter((p) => p !== "elm.json");
@@ -84,6 +98,7 @@ onmessage = (e) => {
     try {
       if (msg.type === "init") await init(msg);
       else if (msg.type === "compile") await compile(msg);
+      else if (msg.type === "packages") { const p = await ensure(msg.config); postMessage({ type: "result", id: msg.id, ok: p.ok, text: p.text || "" }); }
     } catch (err) {
       postMessage(msg.type === "init" ? { type: "failed", message: String(err && err.message || err) }
                                       : { type: "result", id: msg.id, ok: false, ms: 0, js: null, report: null, text: String(err && err.stack || err) });
