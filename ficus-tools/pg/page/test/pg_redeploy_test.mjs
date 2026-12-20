@@ -96,7 +96,7 @@ async function open(b, url) {
 async function run(check, b, url, info) {
   now = "A"; careless = false; log = [];
   // "read": it has added a package before the redeploy, so it has the package list and the bundle index; "listed": it has
-  // opened the picker (the list) and no more; "fresh": neither
+  // added one that needs no bundle (the list and the module that edits elm.json, but no bundle index); "fresh": neither
   const one = await open(b, url), two = await open(b, url), fresh = await open(b, url);
   for (const [name, o] of [["read", one], ["listed", two], ["fresh", fresh]]) {
     const r = await ready(o.page);
@@ -104,10 +104,10 @@ async function run(check, b, url, info) {
   }
   let said = await add(one.page, "mdgriffith/elm-ui");
   check("add-before", said === "Added mdgriffith/elm-ui.", said);
-  await two.page.bringToFront();
-  await two.page.click("#packages");
-  await two.page.waitForSelector("#pkg-results li", { timeout: 60000 });
-  await two.page.click("#packages-close");
+  // elm/json is in the start project already (indirect), so this Add fetches no bundle and no index
+  said = await add(two.page, "elm/json");
+  check("listed-add-before", said === "Added elm/json.", said);
+  check("listed-no-index", log.filter((x) => x.p === "/bundle/pkg/index.json").length === 1, log.map((x) => x.p));
   check("A-only", strays(0, "A").length === 0, strays(0, "A"));
 
   now = "B";
@@ -133,6 +133,9 @@ async function run(check, b, url, info) {
   await fresh.page.click("#packages-close");
   let c = await compile(fresh.page);
   check("fresh-compiles-after", c.ok, c.text);
+
+  // the list it had and A's module are enough to go as far as the index, which is B's by now and is not taken
+  check("listed-index-refused", /the list of another build of the page/.test(info.listedSaid), info.listedSaid);
 
   check("no-B-file-to-A", strays(from, "A").length === 0, strays(from, "A"));
   info.oldPageRequests = log.slice(from).map((x) => x.status + " " + x.p);
