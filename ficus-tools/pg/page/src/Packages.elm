@@ -169,7 +169,8 @@ results handlers frozen here m =
         Loaded c ->
             let
                 words =
-                    String.words (String.toLower m.query)
+                    -- Elm's words "" is [ "" ], which every package would match
+                    String.words (String.toLower m.query) |> List.filter (\w -> w /= "")
 
                 matches e =
                     let
