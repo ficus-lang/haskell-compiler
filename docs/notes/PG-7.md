@@ -37,5 +37,5 @@ redeploy 36/0, PG-5b 21/0, picker 16/0, store 13/0, theme 29/0 Chrome and 28/0 t
 
 **PG-7b (20 Dec).** Favicons (32, apple-touch 180; website 19d6d58), online and local; the local server sends image/png. They keep
 their names in dist/, so index.html names nothing of a build; do not serve them as immutable. Built elmficPG7B and -self.
-Open: `local/style.css` lacks PG-7's snapshot-button fix (WebKit dark contrast fails there; rerun build_local.sh).
+`local/style.css` now has PG-7's snapshot-button rule.
 `pg_local_test.mjs` has no WebKit.
