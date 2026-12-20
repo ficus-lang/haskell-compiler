@@ -222,7 +222,7 @@ data Em =
 -- original initialiser was kept. Returns the checks of each static value.
 staticSection :: Info -> [MDef] -> Map.Map CloneId SV -> CG (Map.Map CloneId Check)
 staticSection info clones statics =
-  if Map.null statics then return Map.empty else
+  if Map.null statics && not (any isVerifyCopy clones) then return Map.empty else
   do  emit ("/* H22-2: " ++ show (Map.size statics) ++ " static values (Ficus.Mono.CGen.StaticData) */")
       (em, checks) <- go (Em Map.empty 0 [] Set.empty (closureClones info clones)) [ d | d <- clones, Map.member (mdClone d) statics ] []
       emit ("/* H22-2: " ++ show (emNext em) ++ " static objects */")

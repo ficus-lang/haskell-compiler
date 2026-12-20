@@ -1,0 +1,299 @@
+module Main exposing (main)
+
+-- H22-2: residuals and static data (ficus-tests/cte/static.py): every shape a residual can have, and values that stay as they were.
+-- STATIC numbers
+-- STATIC shapes
+-- STATIC nested
+-- STATIC people
+-- STATIC texts
+-- STATIC chars
+-- STATIC units
+-- STATIC flags
+-- STATIC colors
+-- STATIC maybes
+-- STATIC results
+-- STATIC twice
+-- STATIC shared
+-- STATIC empty
+-- STATIC emptyRecord
+-- STATIC bounds
+-- STATIC words
+-- STATIC maxWord
+-- WORD64 maxWord
+-- STATIC floats
+-- STATIC long
+-- STATIC add5
+-- STATIC greet
+-- STATIC greetRec
+-- STATIC composed
+-- STATIC table
+-- STATIC app
+-- STATIC tree
+-- STATIC deep
+-- KEPT small not worth it
+-- STATICS 25
+-- PROBE add5_1 add5 1
+-- PROBE greet_Bob greet "Bob"
+-- PROBE greetRec_Ann greetRec.run "Ann"
+-- PROBE composed_3 composed 3
+-- PROBE table_10 List.map (\( n, f ) -> ( n, f 10 )) table
+-- PROBE app_4 app.step app.init 4
+-- PROBE eqs ( shared == [ [ 1, 2 ], [ 1, 2 ], [ 1, 2 ] ], tree == fromList [ 5, 3, 8, 1, 4, 7, 9 ] Leaf, floats == floats )
+-- PROBE sums ( List.sum long, List.length numbers, List.map (\p -> p.age) people )
+
+import Word8 exposing (Word8)
+import Word64 exposing (Word64)
+
+
+type Shape
+    = Circle Int
+    | Rect Int Int
+    | Labelled String Shape
+    | Nil
+
+
+type Color
+    = Red
+    | Green
+    | Blue
+
+
+type Tree
+    = Leaf
+    | Node Tree Int Tree
+
+
+range : Int -> Int -> List Int
+range a b =
+    if a > b then
+        []
+
+    else
+        a :: range (a + 1) b
+
+
+insert : Int -> Tree -> Tree
+insert x t =
+    case t of
+        Leaf ->
+            Node Leaf x Leaf
+
+        Node l v r ->
+            if x < v then
+                Node (insert x l) v r
+
+            else
+                Node l v (insert x r)
+
+
+fromList : List Int -> Tree -> Tree
+fromList xs t =
+    case xs of
+        [] ->
+            t
+
+        y :: ys ->
+            fromList ys (insert y t)
+
+
+numbers : List Int
+numbers =
+    range 1 12
+
+
+shapes : List Shape
+shapes =
+    [ Circle (List.length numbers), Rect 2 3, Labelled "box" (Rect 4 5), Nil, Labelled "ünï" Nil ]
+
+
+nested : ( Int, ( String, List ( Int, Bool ) ), { a : Int, b : ( Char, Int ) } )
+nested =
+    ( 1, ( "two", [ ( 3, True ), ( 4, False ) ] ), { a = 5, b = ( 'x', 6 ) } )
+
+
+people : List { name : String, age : Int, tags : List String }
+people =
+    [ { name = "Ada", age = 36, tags = [ "math" ] }, { name = "Alan", age = 41, tags = [] } ]
+
+
+texts : List String
+texts =
+    [ "", "a", "with \"quotes\" and \\ and \n newline", "😀 emoji", "tab\there" ]
+
+
+chars : List Char
+chars =
+    [ 'a', 'é', '😀', '\n', Char.fromCode 66 ]
+
+
+units : ( (), List (), { u : () } )
+units =
+    ( (), [ (), () ], { u = () } )
+
+
+flags : List Bool
+flags =
+    List.map (\x -> x > 2) [ 1, 2, 3, 4 ]
+
+
+colors : List ( Color, Int )
+colors =
+    [ ( Red, 1 ), ( Green, 2 ), ( Blue, 3 ) ]
+
+
+maybes : List (Maybe ( Int, String ))
+maybes =
+    [ Just ( 1, "one" ), Nothing, Just ( 2, "two" ) ]
+
+
+results : List (Result String Int)
+results =
+    [ Ok 1, Err "bad", Ok (List.sum numbers) ]
+
+
+twice : ( List Int, List Int )
+twice =
+    ( numbers, numbers )
+
+
+shared : List (List Int)
+shared =
+    [ [ 1, 2 ], [ 1, 2 ], [ 1, 2 ] ]
+
+
+empty : List Int
+empty =
+    List.filter (\x -> x > 100) numbers
+
+
+emptyRecord : ( {}, Int )
+emptyRecord =
+    ( {}, 7 )
+
+
+bounds : ( Int, Int, Int )
+bounds =
+    ( -9223372036854775807 - 1, 9223372036854775807, 0 )
+
+
+words : ( List Word8, Int )
+words =
+    ( [ 0, 255, 128 ], 3 )
+
+
+maxWord : List Word64
+maxWord =
+    [ Word64.complement 0, 1 ]
+
+
+floats : List ( Float, Float )
+floats =
+    [ ( 1.5, 0.25 ), ( 1.5, 0.25 ), ( 1.0e-300, 6.02e23 ) ]
+
+
+-- a loop (tail calls): no depth
+rangeAcc : Int -> Int -> List Int -> List Int
+rangeAcc a b acc =
+    if b < a then
+        acc
+
+    else
+        rangeAcc a (b - 1) (b :: acc)
+
+
+long : List Int
+long =
+    rangeAcc 1 3000 []
+
+
+adder : Int -> Int -> Int
+adder k n =
+    k + n
+
+
+add5 : Int -> Int
+add5 =
+    adder 5
+
+
+greeter : String -> { punct : String, times : Int } -> (String -> String)
+greeter hello opts =
+    \name -> String.repeat opts.times hello ++ " " ++ name ++ opts.punct
+
+
+greet : String -> String
+greet =
+    greeter "Hi" { punct = "!", times = 2 }
+
+
+greetRec : { run : String -> String, label : String }
+greetRec =
+    { run = greeter "Yo" { punct = "?", times = 1 }, label = "yo" }
+
+
+compose : (b -> c) -> (a -> b) -> (a -> c)
+compose f g =
+    \x -> f (g x)
+
+
+composed : Int -> Int
+composed =
+    compose (compose add5 (adder 10)) (\x -> x * 2)
+
+
+table : List ( String, Int -> Int )
+table =
+    [ ( "inc", adder 1 ), ( "dec", adder -1 ), ( "add5", add5 ) ]
+
+
+app : { init : Int, step : Int -> Int -> Int, name : String }
+app =
+    { init = 0, step = adder, name = "app" }
+
+
+tree : Tree
+tree =
+    fromList [ 5, 3, 8, 1, 4, 7, 9 ] Leaf
+
+
+deep : List (List (List Int))
+deep =
+    [ [ [ 1 ], [] ], [], [ [ 2, 3 ] ] ]
+
+
+small : Int
+small =
+    3
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                let
+                    _ =
+                        Debug.log "add5 1" (add5 1)
+
+                    _ =
+                        Debug.log "greet" (greet "Bob")
+
+                    _ =
+                        Debug.log "greetRec" (greetRec.run "Ann")
+
+                    _ =
+                        Debug.log "composed 3" (composed 3)
+
+                    _ =
+                        Debug.log "table" (List.map (\( n, f ) -> ( n, f 10 )) table)
+
+                    _ =
+                        Debug.log "app" (app.step app.init 4)
+
+                    _ =
+                        Debug.log "eq" ( shared == [ [ 1, 2 ], [ 1, 2 ], [ 1, 2 ] ], tree == fromList [ 5, 3, 8, 1, 4, 7, 9 ] Leaf, floats == floats )
+                in
+                ( (), Cmd.none )
+        , update = \_ _ -> ( (), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

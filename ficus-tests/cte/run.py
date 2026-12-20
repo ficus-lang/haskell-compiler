@@ -13,7 +13,7 @@ Comment lines of a case:
   -- STUCK name text     the value is stuck and the reason contains the text (every other value of a case must evaluate)
   -- NORUN               compile and check only (the program crashes at its start on purpose)
   -- ENV K=V ...         the environment of the compiles
-  -- WORD64 name         the value is a Word64: its text is compared as the unsigned number
+  -- WORD64 name         the value is a Word64 or holds them: every negative number of its text is compared as the unsigned number
 
   python3 ficus-tests/cte/run.py --elm BIN [--elm-home DIR] [--only C01Int,consts] [--keep] [--work DIR] [--time]
 --time: also the compile time of each program with and without FICUS_CTE_STATS=1 (best of 3), the steps reported per value."""
@@ -185,8 +185,8 @@ class Prog:
         for n, (_, text) in sorted(values.items()):
             if n not in got:
                 self.bad.append("%s: not printed by the probe" % n)
-            elif n in self.word64 and re.fullmatch(r"-?[0-9]+", text) and int(got[n]) == int(text) % 2 ** 64:
-                self.compared += 1       # a Word64: the evaluator's text is the int64_t, the program's the unsigned number
+            elif n in self.word64 and re.sub(r"-[0-9]+", lambda m: str(int(m.group(0)) % 2 ** 64), text) == got[n]:
+                self.compared += 1       # a Word64 (H22-2: also inside a structure): the evaluator's text is the int64_t, the program's the unsigned number
             elif "<float>" in text:
                 self.unverified += 1
             elif re.fullmatch(r"(?:[A-Z][A-Za-z0-9_]* )+\(?" + re.escape(text) + r"\)?", got[n]):

@@ -299,7 +299,7 @@ sumLoop =
             else
                 go (n - 1) (acc + n)
     in
-    go 100000 0
+    go 50000 0
 
 
 countdown : List Int
