@@ -238,7 +238,7 @@ staticSection info clones statics =
             Nothing -> go em rest acc
             Just sv ->
               do  (em', txt, ck, _) <- initOf info em (mdResult d) sv
-                  emit ("static " ++ classType (mdResult d) ++ " " ++ globalName d ++ " = " ++ txt ++ ";")
+                  emit ("static FIC_UNUSED " ++ classType (mdResult d) ++ " " ++ globalName d ++ " = " ++ txt ++ ";")
                   go em' rest ((mdClone d, ck) : acc)
 
 
