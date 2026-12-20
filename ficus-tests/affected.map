@@ -43,6 +43,7 @@ terminal/src/Develop.hs terminal/src/Develop/** : t5 t5serve dx0 fixedpoint
 # PG-3: `ficus playground` (server, page) and `ficus help`; Playground is translated, so also the translator's steps
 terminal/src/Playground.hs terminal/src/Playground/** ficus-tools/pg/local/** : playground t5 t5serve
 ficus-tests/playground/help_check.py : help
+ficus-tools/pg/page/test/pg_pkg_test.mjs : playground
 # the command list and its routing: the front end's set, help kept
 terminal/src/Commands.hs terminal/src/Main.hs : * -eco-native -fixedpoint -pgwasm -site -winself -playground
 ficus-tests/playground/** : playground

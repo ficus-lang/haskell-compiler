@@ -336,11 +336,13 @@ async function one(name) {
   return res;
 }
 
-let failed = 0;
+let failed = 0, total = 0;
 for (const n of browsers) {
   const r = await one(n);
   console.log(JSON.stringify(r));
+  total += Object.values(r.checks).length;
   failed += Object.values(r.checks).filter((v) => v !== "ok").length;
 }
+console.log("picker: " + total + " checks, " + failed + " failed");
 if (!local && base) await fetch(new URL("result", base), { method: "POST", body: "[]" }).catch(() => {});
 process.exit(failed ? 1 : 0);
