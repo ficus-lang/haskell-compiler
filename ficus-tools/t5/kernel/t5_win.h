@@ -48,6 +48,7 @@ int t5_win_start(char **argv, const char *cwd, const int fds[3], void **process)
 int64_t t5_win_reap(void *process);                                                  /* waits; the exit code */
 void t5_win_kill(void *process);
 void t5_win_ctlc(int ignore);
+unsigned long long t5_win_ctlc_ended(void);                                           /* GetTickCount64 at the end of the last such child; 0: none */
 /* the program with `text` as its input; what it writes, with \n at the line ends. 0 and *code, or an errno value */
 int t5_win_run(char **argv, const char *text, size_t n, char *out[2], size_t size[2], int64_t *code);
 

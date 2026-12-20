@@ -35,7 +35,7 @@ import qualified AST.Source as Src
 import qualified AST.Prim.Module as Module
 import qualified AST.Prim.Name as N
 import qualified AST.Prim.TypeName as T
-import qualified Elm.Version as V
+import qualified Ficus.Dist as Dist
 import qualified Parse.Expression as PE
 import qualified Parse.Declaration as PD
 import qualified Parse.Module as PM
@@ -80,17 +80,19 @@ run () flags =
 -- WELCOME
 
 
+-- WIN-FIX1: Ficus and its own version (Ficus.Dist), 80 columns as Elm's; no link (Elm's page is about Elm's repl, and the guide in
+-- docs/guide has no section on the repl yet)
 printWelcomeMessage :: IO ()
 printWelcomeMessage =
   let
-    vsn = V.toChars V.compiler
-    title = "Elm" <+> D.fromChars vsn
-    dashes = replicate (70 - length vsn) '-'
+    vsn = Dist.ficusVersion
+    title = "Ficus" <+> D.fromChars vsn
+    dashes = replicate (68 - length vsn) '-'
   in
   D.toAnsi IO.stdout $
     D.vcat
       [ D.black "----" <+> D.dullcyan title <+> D.black (D.fromChars dashes)
-      , D.black $ D.fromChars $ "Say :help for help and :exit to exit! More at " <> D.makeLink "repl"
+      , D.black $ D.fromChars "Say :help for help and :exit to exit!"
       , D.black "--------------------------------------------------------------------------------"
       , D.empty
       ]

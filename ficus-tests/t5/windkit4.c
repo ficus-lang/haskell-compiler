@@ -12,6 +12,7 @@
  *   port|ADDRESS              a port taken on ADDRESS by this program: `ficus reactor --port=thatport` ends with expected\reactor-port.code
  *                             and says expected\reactor-port.err (PORT and PORT1 there are that port and the next)
  *   ctrlc|NAME                wincon.exe runs `ficus reactor` and presses Ctrl+C after "Go to": the code it prints is expected\NAME.code
+ *   host|..., cache4|...      WIN-FIX1: windkitfix1.c (and the console cases' mode there)
  * Every program writes in work\N only (N: the first number that is free). Nothing here needs a network beyond this computer. */
 #define WIN32_LEAN_AND_MEAN
 #include <winsock2.h>
@@ -21,6 +22,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
+#include <sddl.h>
 
 static FILE *results;
 static int passed, failed, port;
@@ -338,6 +340,8 @@ static void ctrlc_case(char **f) {
   say(said && strtoul(said, NULL, 16) == (unsigned long)expected_code(f[1]), text, said ? said : "");
 }
 
+#include "windkitfix1.c"
+
 int wmain(void) {
   WSADATA wsa;
   char line[8192];
@@ -358,6 +362,7 @@ int wmain(void) {
   cases = _wfopen(path2(kit, "cases.txt"), L"rb");
   if (results == NULL || cases == NULL) { puts("kit4: no results.txt or cases.txt"); return 2; }
   fprintf(results, "work folder: work\\%d\r\n", i);
+  console_mode();
   while (fgets(line, sizeof line, cases)) {
     char *f[64];
     int n = 0;
@@ -372,6 +377,8 @@ int wmain(void) {
     else if (!strcmp(f[0], "stop")) stop_case();
     else if (!strcmp(f[0], "port")) port_case(f);
     else if (!strcmp(f[0], "ctrlc")) ctrlc_case(f);
+    else if (!strcmp(f[0], "host") && n >= 4) host_case(f);
+    else if (!strcmp(f[0], "cache4")) cache4_case(f);
   }
   stop_case();
   fprintf(results, "---- %d passed, %d failed\r\n", passed, failed);

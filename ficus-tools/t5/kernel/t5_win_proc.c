@@ -293,7 +293,14 @@ void t5_win_kill(void *process) { TerminateProcess(process, 1); }
 
 /* a function and not NULL: that setting would be inherited by the child, which is the one to end */
 static BOOL WINAPI swallow(DWORD event) { return event == CTRL_C_EVENT || event == CTRL_BREAK_EVENT; }
-void t5_win_ctlc(int ignore) { SetConsoleCtrlHandler(swallow, ignore != 0); }
+static volatile ULONGLONG ctlc_ended;
+void t5_win_ctlc(int ignore) {
+  SetConsoleCtrlHandler(swallow, ignore != 0);
+  if (!ignore) ctlc_ended = GetTickCount64();
+}
+/* WIN-FIX1: when the last child of delegate_ctlc ended (GetTickCount64; 0: none yet). A Ctrl+C for it can come later than its end:
+   conhost sends it to the programs of the console one after the other (t5_repl_winctl.h) */
+unsigned long long t5_win_ctlc_ended(void) { return ctlc_ended; }
 
 typedef struct { HANDLE from; char *p; size_t n, room; } capture;
 

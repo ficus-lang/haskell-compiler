@@ -37,6 +37,7 @@ import qualified System.FilePath as FP
 import qualified AST.Prim.Module as Module
 import qualified Develop.Generate.Help as Help
 import qualified Develop.Generate.Index as Index
+import qualified Develop.LoopbackHost as LoopbackHost
 import qualified Develop.Serve as Serve
 import qualified Develop.StaticFiles as StaticFiles
 import qualified String as S
@@ -51,7 +52,8 @@ import qualified String as S
 answer :: Bool -> Bool -> (FilePath -> IO Serve.Response) -> Serve.Request -> IO Serve.Response
 answer onWindows checkHost compile (Serve.Request path host ifModifiedSince range) =
   if checkHost && not (hostAllowed host) then
-    return (text 421 "Misdirected Request: this server answers to the names localhost, 127.0.0.1 and [::1] only.\n")
+    return (text 421 ("Misdirected Request: this server answers to the names localhost, 127.0.0.1 and [::1] only.\n"
+                      ++ "The request named: " ++ maybe "(no Host)" LoopbackHost.shown host ++ "\n"))
   else
     case safePath onWindows path of
       Nothing ->
@@ -137,7 +139,8 @@ devices =
 -- HOST
 
 
--- | The Host of a request to a server on loopback: localhost, 127.0.0.1 or [::1], with or without a port. None at all is allowed (HTTP/1.0;
+-- | The Host of a request to a server on loopback: localhost, 127.0.0.1 or [::1] (any form of ::1: Develop.LoopbackHost), with or
+-- without a port. None at all is allowed (HTTP/1.0;
 -- the server refuses HTTP/1.1 without one).
 hostAllowed :: Maybe String -> Bool
 hostAllowed maybeHost =
@@ -149,7 +152,18 @@ hostAllowed maybeHost =
       let
         lower = map Char.toLower host
       in
-      any (\name -> lower == name || withPort name lower) ["localhost", "127.0.0.1", "[::1]"]
+      case lower of
+        '[' : rest ->
+          -- WIN-FIX1: ::1 in every form (Develop.LoopbackHost), then nothing or a port
+          case break (== ']') rest of
+            (literal, ']' : after) ->
+              LoopbackHost.isLoopbackLiteral literal && (null after || withPort "" after)
+
+            _ ->
+              False
+
+        _ ->
+          any (\name -> lower == name || withPort name lower) ["localhost", "127.0.0.1"]
 
 
 withPort :: String -> String -> Bool

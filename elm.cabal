@@ -180,6 +180,7 @@ executable ficus
         -- from terminal/
         Develop.Generate.Help
         Develop.Generate.Index
+        Develop.LoopbackHost
         Develop.Rules
         Develop.Serve
         Develop.StaticFiles

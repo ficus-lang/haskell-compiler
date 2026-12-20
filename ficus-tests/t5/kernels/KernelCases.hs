@@ -6,6 +6,7 @@ import qualified KernelBytes as Bytes
 import qualified KernelCodes as Codes
 import qualified KernelLazy as Lazy
 import qualified KernelLibrary as Library
+import qualified KernelLoopback as Loopback
 import qualified KernelNames as Names
 import qualified KernelParser as Parser
 import qualified KernelPatterns as Patterns
@@ -34,4 +35,5 @@ cases =
         , map ("ByteString " ++) Bytes.byteStringLines, map ("Builder " ++) Bytes.builderLines, map ("Literals " ++) Bytes.literalLines
         , map ("Encode " ++) Bytes.encodeLines, map ("Decode " ++) decoded, map ("Decode " ++) garbage
         , map ("Chomp " ++) chomps, map ("Cursor " ++) Parser.cursorLines, map ("Parser " ++) parsed, map ("Text " ++) texts, map ("Pure " ++) pures, map ("Unify " ++) Unify.unifyLines, map ("Library " ++) Library.libraryLines, map ("Lazy " ++) lazies, map ("Codes " ++) codes
+        , map ("Loopback " ++) Loopback.loopbackLines
         ])
