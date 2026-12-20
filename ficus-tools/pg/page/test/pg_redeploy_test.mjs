@@ -77,6 +77,7 @@ async function add(page, name) {
   await until(page, () => !document.getElementById("pkg-busy") && !!document.getElementById("pkg-message"));
   const said = await page.$eval("#pkg-message", (e) => e.innerText);
   await page.click("#packages-close");
+  await until(page, () => !document.getElementById("packages-panel"), null, 10000);   // drawn on the next frame
   return said;
 }
 async function elmJson(page) {
