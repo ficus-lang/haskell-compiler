@@ -132,7 +132,7 @@ async function one(name) {
     await until(page, () => document.getElementById("disk-banner"), null, 10000).catch(() => null);
     await page.reload({ waitUntil: "load" });
     await until(page, () => window.pg && pg.times.ready, null, 120000);
-    const tabs = await page.evaluate(() => [...document.querySelectorAll(".tab-name")].map((t) => t.dataset.path).join(","));
+    const tabs = await page.evaluate(() => [...document.querySelectorAll(".tab:not(.tab-file) .tab-name")].map((t) => t.dataset.path).join(","));
     check("reload-shows-folder", tabs === "Extra.elm,Main.elm" && (await editorText(page)) === outside, tabs);
     check("extra-file-kept", read(path.join(src, "Extra.elm")) !== null);
     res.disk_log = await page.evaluate(() => pg.disk.log.slice(-6));

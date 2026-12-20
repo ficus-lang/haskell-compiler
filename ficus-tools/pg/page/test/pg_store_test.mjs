@@ -54,7 +54,7 @@ const saves = (page) => page.evaluate(() => pg.saves);
 async function savedAfter(page, n) { await until(page, (k) => pg.saves > k, n, 10000); return page.evaluate(() => pg.lastSave); }
 const text = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s); return e ? e.innerText : null; }, sel);
 const projects = (page) => page.evaluate(() => [...document.querySelectorAll("#project option")].map((o) => ({ id: o.value, name: o.textContent, on: o.selected })));
-const tabs = (page) => page.evaluate(() => [...document.querySelectorAll(".tab")].map((t) => ({ path: t.querySelector(".tab-name").dataset.path, on: t.classList.contains("active") })));
+const tabs = (page) => page.evaluate(() => [...document.querySelectorAll(".tab:not(.tab-file)")].map((t) => ({ path: t.querySelector(".tab-name").dataset.path, on: t.classList.contains("active") })));
 const project = (page) => page.evaluate(async () => {
   const all = await pg.store.loadAll(), id = document.getElementById("project").value;
   return all.projects.find((p) => p.id === id);

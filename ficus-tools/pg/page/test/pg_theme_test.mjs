@@ -100,7 +100,13 @@ async function one(name) {
   try {
     res.version = await b.version();
     let page = await open(b, "light");
-    const is = async (k, want, p = page) => { await sleep(150); const got = await theme(p); check(k, got === want, got); };
+    // PG-5: under `ficus playground` the choice is in the server's settings file, not in localStorage (the last field), and both
+    // browsers' runs share that file: start from System
+    const is = async (k, want, p = page) => { await sleep(150); const got = await theme(p), w = local ? want.replace(/\|(dark|light)$/, "|") : want; check(k, got === w, got); };
+    if (local && (await page.evaluate(() => window.ficTheme.choice())) !== "system") {
+      await page.select("#theme", "system"); await sleep(400);
+      await page.reload({ waitUntil: "load" }); await ready(page);
+    }
     await compiled(page);
     await is("default-system-light", `light|system|${LIGHT}|`);
     await page.screenshot({ path: path.join(shots, name + "-light.png") });
@@ -146,7 +152,8 @@ async function one(name) {
 
     // first paint: the app's scripts held back, what is on the screen is the head's theme and the stylesheet
     const firstPaint = async (k, choice, scheme, want) => {
-      await page.evaluate((c) => window.ficTheme.set(c), choice);
+      if (local) { await page.bringToFront(); await page.select("#theme", choice); await sleep(500); }
+      else await page.evaluate((c) => window.ficTheme.set(c), choice);
       const p = await b.newPage();
       await p.setViewport({ width: 1280, height: 760 });
       if (name === "chrome") await system(p, scheme);
