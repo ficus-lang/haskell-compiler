@@ -4,7 +4,12 @@ port module Main exposing (main)
 (vendor/codemirror.js); the compiler, the output frame, the store (IndexedDB), share links and files belong to js/glue.mjs.
 This module owns the state; the glue only carries it out. Ports:
 
-To the glue: {kind:"compile", main, files:{path:text}} | {kind:"share", project} | {kind:"backend", id}
+PG-5: the package picker (Packages.elm). The project file (elm.json, or ficus.json of a folder) is a tab beside the modules;
+online it is each project's `config`, under `ficus playground` it is the folder's one. To the glue: {kind:"catalog", refresh}
+| {kind:"packageEdit", op:"add"|"remove", name, id, config}. From the glue: {kind:"catalog", ...} and {kind:"packageDone", op,
+name, ok, text, config}.
+
+To the glue: {kind:"compile", main, files:{path:text}, config} | {kind:"share", project} | {kind:"backend", id}
 | {kind:"save", project, snapshot:{at,bytes,label}|null, drop:[at]} | {kind:"setLast", id} | {kind:"deleteProject", id}
 | {kind:"listHistory", id} | {kind:"loadSnapshot", id, at} | {kind:"dropSnapshots", id, drop:[at]} | {kind:"download", project}
 | {kind:"draft", project} (when the project or the tab in the editor changes; see "Saving") | {kind:"theme", choice}
@@ -41,6 +46,7 @@ import Html.Events exposing (on, onClick, onInput)
 import Html.Keyed as Keyed
 import Json.Decode as D
 import Json.Encode as E
+import Packages
 import Process
 import Project exposing (Module, Project)
 import Report
@@ -70,7 +76,7 @@ type alias Flags =
     , tz : Int
     , storage : { available : Bool, reason : String, persisted : Bool }
     , stored : Maybe Stored
-    , shared : Maybe { name : String, modules : List Module }
+    , shared : Maybe { name : String, modules : List Module, config : String }
     , disk : Maybe { id : String, dir : String }
     }
 
@@ -139,6 +145,10 @@ type alias Model =
     , diskChanged : List String
     , theme : String
     , locked : Bool
+    , defaultConfig : String
+    , folderConfig : Maybe String -- the folder's project file (under `ficus playground`)
+    , configName : String
+    , packages : Packages.Model
     }
 
 
@@ -175,6 +185,11 @@ type Msg
     | DiskKeep
     | PickTheme String
     | EditHere
+    | TogglePackages
+    | PkgQuery String
+    | PkgAdd String
+    | PkgRemove String
+    | PkgRefresh
 
 
 main : Program D.Value Model Msg
@@ -210,14 +225,17 @@ flagsDecoder =
         (D.oneOf [ D.field "disk" (D.nullable (D.map2 (\i d -> { id = i, dir = d }) (D.field "id" D.string) (D.field "dir" D.string))), D.succeed Nothing ])
 
 
-sharedDecoder : D.Decoder { name : String, modules : List Module }
+sharedDecoder : D.Decoder { name : String, modules : List Module, config : String }
 sharedDecoder =
-    D.map2 (\n ms -> { name = n, modules = ms }) (D.field "name" D.string) (D.field "modules" Project.modulesDecoder)
+    D.map3 (\n ms c -> { name = n, modules = ms, config = c })
+        (D.field "name" D.string)
+        (D.field "modules" Project.modulesDecoder)
+        (D.oneOf [ D.field "config" D.string, D.succeed "" ])
 
 
 noProject : Project
 noProject =
-    { id = "", name = "", modules = [], active = "", created = 0, updated = 0 }
+    { id = "", name = "", modules = [], active = "", created = 0, updated = 0, config = "" }
 
 
 init : D.Value -> ( Model, Cmd Msg )
@@ -246,6 +264,9 @@ init raw =
 
                 Nothing ->
                     List.head projects
+
+        defaultConfig =
+            D.decodeValue (D.field "config" D.string) raw |> Result.withDefault ""
 
         m0 =
             { examples = flags.examples
@@ -293,11 +314,15 @@ init raw =
             , diskChanged = []
             , theme = D.decodeValue (D.field "theme" D.string) raw |> Result.withDefault "system"
             , locked = False
+            , defaultConfig = defaultConfig
+            , folderConfig = Maybe.map (\_ -> defaultConfig) flags.disk
+            , configName = D.decodeValue (D.field "configName" D.string) raw |> Result.withDefault "elm.json"
+            , packages = Packages.init
             }
     in
     case ( flags.shared, lastOne ) of
         ( Just s, _ ) ->
-            openNew s.name s.modules m0
+            openNew s.name s.modules s.config m0
                 |> andThen (\m1 -> ( { m1 | notice = Just "Opened the shared program as a new project." }, Cmd.none ))
 
         ( Nothing, Just p ) ->
@@ -308,10 +333,10 @@ init raw =
         ( Nothing, Nothing ) ->
             case flags.examples of
                 e :: _ ->
-                    openNew e.title [ { path = "Main." ++ e.ext, source = e.source } ] m0
+                    openNew e.title [ { path = "Main." ++ e.ext, source = e.source } ] "" m0
 
                 [] ->
-                    openNew "Untitled" [ helloModule ] m0
+                    openNew "Untitled" [ helloModule ] "" m0
 
 
 {-| Newest first; ties by id, so the order does not depend on which project is current (the menu's options keep their
@@ -344,6 +369,62 @@ listHistory pid =
     send "listHistory" [ ( "id", E.string pid ) ]
 
 
+{-| The text of the project file: the folder's, or the project's own.
+-}
+configText : Model -> String
+configText m =
+    case m.folderConfig of
+        Just t ->
+            t
+
+        Nothing ->
+            if m.project.config == "" then
+                m.defaultConfig
+
+            else
+                m.project.config
+
+
+setConfig : String -> Model -> Model
+setConfig s m =
+    case m.folderConfig of
+        Just _ ->
+            { m | folderConfig = Just s }
+
+        Nothing ->
+            let
+                p =
+                    m.project
+            in
+            { m
+                | project =
+                    { p
+                        | config =
+                            if s == m.defaultConfig then
+                                ""
+
+                            else
+                                s
+                    }
+            }
+
+
+showsFile : Model -> Bool
+showsFile m =
+    m.project.active == m.configName
+
+
+{-| What the editor shows: a module, or the project file.
+-}
+shown : Model -> Module
+shown m =
+    if showsFile m then
+        { path = m.configName, source = configText m }
+
+    else
+        Project.activeModule m.project
+
+
 entryFile : Model -> String
 entryFile m =
     Project.entry m.project |> Maybe.map Project.srcPath |> Maybe.withDefault "src/Main.elm"
@@ -361,6 +442,7 @@ compile m =
                 , send "compile"
                     [ ( "main", E.string (entryFile m) )
                     , ( "files", E.object (List.map (\( p, s ) -> ( p, E.string s )) (Project.files m.project)) )
+                    , ( "config", E.string (configText m) )
                     ]
                 )
 
@@ -402,6 +484,7 @@ write label m =
     ( { m | project = p, history = history, dirty = False, snapDirty = False }
     , send "save"
         [ ( "project", Project.encode p )
+        , ( "config", Maybe.map E.string m.folderConfig |> Maybe.withDefault E.null )
         , ( "snapshot"
           , case snapshot of
                 Just s ->
@@ -498,8 +581,8 @@ switchTo target m0 =
 
 {-| A new project (an example, an opened file, a share link), never over the user's work.
 -}
-openNew : String -> List Module -> Model -> ( Model, Cmd Msg )
-openNew name modules m =
+openNew : String -> List Module -> String -> Model -> ( Model, Cmd Msg )
+openNew name modules config m =
     let
         ( pid, m1 ) =
             freshId m
@@ -507,7 +590,7 @@ openNew name modules m =
         p =
             Project.new { id = pid, name = uniqueName name m1, modules = modules, now = m.now }
     in
-    switchTo p m1 |> andThen (changed True)
+    switchTo { p | config = config } m1 |> andThen (changed True)
 
 
 uniqueName : String -> Model -> String
@@ -552,19 +635,21 @@ update msg m =
             ( { m | now = Time.posixToMillis t }, Cmd.none )
 
         Edited s ->
-            if m.locked || s == (Project.activeModule m.project).source then
+            if m.locked || s == (shown m).source then
                 ( m, Cmd.none )
 
             else
                 let
-                    p =
-                        Project.setActiveSource s m.project
+                    edited =
+                        if showsFile m then
+                            setConfig s m
+
+                        else
+                            { m | project = Project.setActiveSource s m.project, snapDirty = True }
                 in
-                ( { m
-                    | project = p
-                    , shareUrl = Nothing
+                ( { edited
+                    | shareUrl = Nothing
                     , dirty = True
-                    , snapDirty = True
                     , editSeq = m.editSeq + 1
                   }
                 , Process.sleep 1000 |> Task.perform (\_ -> AutosaveDue (m.editSeq + 1))
@@ -583,7 +668,7 @@ update msg m =
         PickExample i ->
             case List.filter (\e -> e.id == i) m.examples of
                 e :: _ ->
-                    openNew e.title [ { path = "Main." ++ e.ext, source = e.source } ] { m | examplesKey = m.examplesKey + 1 }
+                    openNew e.title [ { path = "Main." ++ e.ext, source = e.source } ] "" { m | examplesKey = m.examplesKey + 1 }
 
                 [] ->
                     ( m, Cmd.none )
@@ -626,7 +711,7 @@ update msg m =
                     ( m, Cmd.none )
 
         NewProject ->
-            openNew "Untitled" [ helloModule ] m
+            openNew "Untitled" [ helloModule ] "" m
 
         StartRename ->
             ( { m | dialog = Renaming m.project.name }, Cmd.none )
@@ -676,8 +761,15 @@ update msg m =
 
             else
                 let
+                    p0 =
+                        m.project
+
                     p =
-                        Project.setActive path m.project
+                        if path == m.configName then
+                            { p0 | active = path }
+
+                        else
+                            Project.setActive path p0
                 in
                 ( { m | project = p, docId = m.docId + 1, dirty = not m.locked }, send "draft" [ ( "project", Project.encode p ) ] )
 
@@ -701,13 +793,17 @@ update msg m =
                     ( m, Cmd.none )
 
         ToggleHistory ->
+            let
+                packages =
+                    m.packages
+            in
             case m.historyView of
                 Just _ ->
                     ( { m | historyView = Nothing }, Cmd.none )
 
                 Nothing ->
                     -- save first, so the newest snapshot is the text in the editor
-                    saveIfDirty { m | historyView = Just { preview = Nothing } }
+                    saveIfDirty { m | historyView = Just { preview = Nothing }, packages = { packages | open = False } }
                         |> andThen (\m2 -> ( m2, listHistory m2.project.id ))
 
         ViewSnapshot at ->
@@ -744,7 +840,7 @@ update msg m =
                     ( m, Cmd.none )
 
         Download ->
-            saveIfDirty m |> andThen (\m2 -> ( m2, send "download" [ ( "project", Project.encode m2.project ) ] ))
+            saveIfDirty m |> andThen (\m2 -> ( m2, send "download" [ ( "project", Project.encode m2.project ), ( "config", E.string (configText m2) ) ] ))
 
         DismissNotice ->
             ( { m | notice = Nothing }, Cmd.none )
@@ -761,6 +857,39 @@ update msg m =
         EditHere ->
             ( m, send "editHere" [ ( "id", E.string m.project.id ) ] )
 
+        TogglePackages ->
+            let
+                packages =
+                    m.packages
+
+                open =
+                    not packages.open
+
+                next =
+                    { m | packages = { packages | open = open, message = Nothing }, historyView = Nothing }
+            in
+            if open && packages.catalog == Packages.init.catalog then
+                ( { next | packages = Packages.loading next.packages }, send "catalog" [ ( "refresh", E.bool False ) ] )
+
+            else
+                ( next, Cmd.none )
+
+        PkgQuery q ->
+            let
+                packages =
+                    m.packages
+            in
+            ( { m | packages = { packages | query = q } }, Cmd.none )
+
+        PkgAdd name ->
+            editPackages "add" "Adding " name m
+
+        PkgRemove name ->
+            editPackages "remove" "Removing " name m
+
+        PkgRefresh ->
+            ( m, send "catalog" [ ( "refresh", E.bool True ) ] )
+
         FromJs v ->
             case D.decodeValue (D.field "kind" D.string) v of
                 Ok kind ->
@@ -768,6 +897,68 @@ update msg m =
 
                 Err _ ->
                     ( m, Cmd.none )
+
+
+editPackages : String -> String -> String -> Model -> ( Model, Cmd Msg )
+editPackages op doing name m0 =
+    if m0.locked || m0.packages.busy /= Nothing then
+        ( m0, Cmd.none )
+
+    else
+        saveIfDirty m0
+            |> andThen
+                (\m ->
+                    let
+                        packages =
+                            m.packages
+                    in
+                    ( { m | packages = { packages | busy = Just (doing ++ name ++ "…"), message = Nothing } }
+                    , send "packageEdit" [ ( "op", E.string op ), ( "name", E.string name ), ( "id", E.string m.project.id ), ( "config", E.string (configText m) ) ]
+                    )
+                )
+
+
+packageDone : D.Value -> Model -> ( Model, Cmd Msg )
+packageDone v m =
+    let
+        field name =
+            D.decodeValue (D.field name D.string) v |> Result.withDefault ""
+
+        ok =
+            D.decodeValue (D.field "ok" D.bool) v == Ok True
+
+        packages =
+            m.packages
+
+        message =
+            if ok then
+                (if field "op" == "add" then
+                    "Added "
+
+                 else
+                    "Removed "
+                )
+                    ++ field "name"
+                    ++ "."
+
+            else
+                field "text"
+
+        done =
+            { m | packages = { packages | busy = Nothing, message = Just { ok = ok, text = message } } }
+
+        applies =
+            done.folderConfig /= Nothing || done.project.id == field "id"
+    in
+    if ok && field "config" /= "" && applies then
+        let
+            next =
+                setConfig (field "config") done
+        in
+        changed False { next | docId = next.docId + 1 }
+
+    else
+        ( done, Cmd.none )
 
 
 deleteProject : Model -> ( Model, Cmd Msg )
@@ -785,7 +976,7 @@ deleteProject m =
             switchTo next m1
 
         [] ->
-            openNew "Untitled" [ helloModule ] m1
+            openNew "Untitled" [ helloModule ] "" m1
     )
         |> andThen (\m2 -> ( { m2 | notice = Just ("Deleted the project " ++ gone.name ++ ".") }, send "deleteProject" [ ( "id", E.string gone.id ) ] ))
 
@@ -847,7 +1038,7 @@ fromGlue kind v m =
         "load" ->
             case D.decodeValue sharedDecoder v of
                 Ok s ->
-                    openNew s.name s.modules m |> andThen (\m2 -> ( { m2 | notice = Just "Opened the shared program as a new project." }, Cmd.none ))
+                    openNew s.name s.modules s.config m |> andThen (\m2 -> ( { m2 | notice = Just "Opened the shared program as a new project." }, Cmd.none ))
 
                 Err _ ->
                     ( m, Cmd.none )
@@ -855,7 +1046,7 @@ fromGlue kind v m =
         "opened" ->
             case D.decodeValue sharedDecoder v of
                 Ok s ->
-                    openNew s.name s.modules m
+                    openNew s.name s.modules s.config m
                         |> andThen (\m2 -> ( { m2 | notice = Just ("Opened " ++ s.name ++ " as a new project (" ++ plural (List.length s.modules) "module" ++ ").") }, Cmd.none ))
 
                 Err _ ->
@@ -928,7 +1119,22 @@ fromGlue kind v m =
         "diskChanged" ->
             ( { m | diskChanged = get "paths" (D.list D.string) |> Result.withDefault [] }, Cmd.none )
 
+        "catalog" ->
+            ( { m | packages = Packages.catalog v m.packages }, Cmd.none )
+
+        "packageDone" ->
+            packageDone v m
+
         "diskModules" ->
+            let
+                loaded =
+                    case get "config" D.string of
+                        Ok c ->
+                            { m | folderConfig = Just c, docId = m.docId + 1 }
+
+                        Err _ ->
+                            m
+            in
             case ( get "modules" Project.modulesDecoder, m.disk ) of
                 ( Ok modules, Just d ) ->
                     if m.project.id == d.id then
@@ -937,23 +1143,23 @@ fromGlue kind v m =
                                 m.project
 
                             active =
-                                if List.any (\md -> md.path == p0.active) modules then
+                                if p0.active == m.configName || List.any (\md -> md.path == p0.active) modules then
                                     p0.active
 
                                 else
                                     (Project.new { id = p0.id, name = p0.name, modules = modules, now = m.now }).active
                         in
                         changed True
-                            { m
+                            { loaded
                                 | project = { p0 | modules = modules, active = active }
                                 , diskChanged = []
-                                , docId = m.docId + 1
+                                , docId = loaded.docId + 1
                                 , notice = Just "Loaded the files from disk."
                             }
                             |> andThen compile
 
                     else
-                        ( { m | diskChanged = [] }, Cmd.none )
+                        ( { loaded | diskChanged = [] }, Cmd.none )
 
                 _ ->
                     ( m, Cmd.none )
@@ -966,7 +1172,12 @@ fromGlue kind v m =
                 ( { m | locked = True, dirty = False, snapDirty = False, dialog = NoDialog, diskChanged = [] }, Cmd.none )
 
             else
-                takeOver m.locked (get "project" Project.decoder |> Result.toMaybe) { m | locked = False }
+                case get "config" D.string of
+                    Ok c ->
+                        takeOver m.locked (get "project" Project.decoder |> Result.toMaybe) { m | locked = False, folderConfig = Just c, docId = m.docId + 1 }
+
+                    Err _ ->
+                        takeOver m.locked (get "project" Project.decoder |> Result.toMaybe) { m | locked = False }
 
         "snapshot" ->
             case ( get "id" D.string, get "at" D.int, get "modules" Project.modulesDecoder ) of
@@ -991,7 +1202,7 @@ takeOver : Bool -> Maybe Project -> Model -> ( Model, Cmd Msg )
 takeOver wasLocked stored m =
     case stored of
         Just p ->
-            if not m.dirty && (p.updated > m.project.updated || (wasLocked && p.modules /= m.project.modules)) then
+            if not m.dirty && (p.updated > m.project.updated || (wasLocked && (p.modules /= m.project.modules || p.config /= m.project.config))) then
                 compile
                     { m
                         | project = p
@@ -1079,10 +1290,10 @@ view m =
                 , node "fic-editor"
                     [ id "editor"
                     , A.attribute "data-project" m.project.id
-                    , A.attribute "data-path" (Project.activeModule m.project).path
-                    , A.property "doc" (E.object [ ( "id", E.int m.docId ), ( "text", E.string (Project.activeModule m.project).source ) ])
+                    , A.attribute "data-path" (shown m).path
+                    , A.property "doc" (E.object [ ( "id", E.int m.docId ), ( "text", E.string (shown m).source ) ])
                     , A.property "goto" (gotoValue m.goto)
-                    , A.property "locked" (E.bool m.locked)
+                    , A.property "locked" (E.bool (m.locked || (showsFile m && m.packages.busy /= Nothing)))
                     , on "edit" (D.map Edited (D.at [ "detail", "text" ] D.string))
                     , on "compile" (D.succeed CompileNow)
                     ]
@@ -1090,12 +1301,13 @@ view m =
                 ]
             , div [ class "right" ]
                 [ historyView m
+                , packagesView m
                 , iframe
                     [ id "output"
                     , A.attribute "sandbox" "allow-scripts"
                     , A.title "program output"
                     , A.style "display"
-                        (if showsOutput m && m.historyView == Nothing then
+                        (if showsOutput m && not (covered m) then
                             "block"
 
                          else
@@ -1103,7 +1315,7 @@ view m =
                         )
                     ]
                     []
-                , if m.historyView == Nothing then
+                , if not (covered m) then
                     problemsView m
 
                   else
@@ -1113,6 +1325,24 @@ view m =
             ]
         , div [ class "status" ] [ span [ id "status" ] [ text (status m) ], span [ class "spacer" ] [], span [ id "storage" ] [ text (storageText m) ] ]
         ]
+
+
+{-| The history or the package picker is where the output and the errors are.
+-}
+covered : Model -> Bool
+covered m =
+    m.historyView /= Nothing || m.packages.open
+
+
+packagesView : Model -> Html Msg
+packagesView m =
+    if m.packages.open then
+        Packages.view { close = TogglePackages, query = PkgQuery, add = PkgAdd, remove = PkgRemove, refresh = PkgRefresh }
+            { local = m.disk /= Nothing, locked = m.locked, fileName = m.configName, file = configText m }
+            m.packages
+
+    else
+        text ""
 
 
 bannerView : Model -> Html Msg
@@ -1167,6 +1397,7 @@ projectBar m =
          , button [ id "rename-project", A.disabled m.locked, onClick StartRename ] [ text "Rename" ]
          , button [ id "delete-project", A.disabled m.locked, onClick AskDeleteProject ] [ text "Delete" ]
          , button [ id "history", onClick ToggleHistory, A.classList [ ( "on", m.historyView /= Nothing ) ] ] [ text "History" ]
+         , button [ id "packages", onClick TogglePackages, A.classList [ ( "on", m.packages.open ) ] ] [ text "Packages" ]
          , button [ id "download", onClick Download, A.title "The project as a .zip (elm.json and src/)" ] [ text "Download" ]
          , label [ class "open", A.title "A project .zip, or .elm and .fic files, as a new project" ]
             [ text "Open…"
@@ -1254,7 +1485,9 @@ tabsView m =
                     )
             )
             m.project.modules
-            ++ [ button [ id "add-module", class "tab-add", A.disabled m.locked, onClick StartAddModule, A.title "Add a module (.elm or .fic)" ] [ text "+" ] ]
+            ++ [ span [ A.classList [ ( "tab", True ), ( "tab-file", True ), ( "active", showsFile m ) ] ]
+                    [ button [ class "tab-name", A.attribute "data-path" m.configName, onClick (PickTab m.configName), A.title "The project file: its packages" ] [ text m.configName ] ]
+               , button [ id "add-module", class "tab-add", A.disabled m.locked, onClick StartAddModule, A.title "Add a module (.elm or .fic)" ] [ text "+" ] ]
         )
 
 

@@ -44,6 +44,7 @@ type alias Project =
     , active : String
     , created : Int
     , updated : Int
+    , config : String -- PG-5: the project's elm.json; "" for the playground's own
     }
 
 
@@ -71,7 +72,7 @@ new r =
         active =
             List.filter isEntry modules ++ modules |> List.head |> Maybe.map .path |> Maybe.withDefault "Main.elm"
     in
-    { id = r.id, name = r.name, modules = modules, active = active, created = r.now, updated = r.now }
+    { id = r.id, name = r.name, modules = modules, active = active, created = r.now, updated = r.now, config = "" }
 
 
 isEntry : Module -> Bool
@@ -287,15 +288,17 @@ encode p =
         , ( "active", E.string p.active )
         , ( "created", E.int p.created )
         , ( "updated", E.int p.updated )
+        , ( "config", E.string p.config )
         ]
 
 
 decoder : D.Decoder Project
 decoder =
-    D.map6 Project
+    D.map7 Project
         (D.field "id" D.string)
         (D.field "name" D.string)
         (D.field "modules" modulesDecoder)
         (D.field "active" D.string)
         (D.field "created" D.int)
         (D.field "updated" D.int)
+        (D.oneOf [ D.field "config" D.string, D.succeed "" ])

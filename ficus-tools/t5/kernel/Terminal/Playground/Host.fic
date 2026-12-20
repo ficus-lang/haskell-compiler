@@ -1,12 +1,12 @@
-module Terminal.Playground.Host exposing (Outcome(..), Reply(..), Request(..), Spec(..), fileInfo, homeDirectory, isSymlink, limitChild, nowMillis, openBrowser, serve, token)
+module Terminal.Playground.Host exposing (Kind(..), Outcome(..), Reply(..), Request(..), Spec(..), fileInfo, homeDirectory, isSymlink, limitChild, nowMillis, openBrowser, serve, token)
 
 -- terminal/src/Playground/Host.hs (kernel, by hand; PG-3, docs/notes/PG-3.md): what `playground` needs from the system. The server is
 -- Kernel.Serve (t5_serve.c, with POST after allowPosts), on 127.0.0.1 alone; the rest is t5_playground.c. Playground.Rules
 -- (translated) decides every answer.
 --
--- PG-3b: no threads. One loop waits for a request, or for 20 ms while a compiling child runs, and then looks at the child: the
--- compile's request is parked meanwhile (Kernel.Serve.park), and answered (resume) when the child ended, was killed at the time
--- limit, or was killed for a newer compile (Cancelled). At most one child runs.
+-- PG-3b: no threads. One loop waits for a request, or for 20 ms while children run, and then looks at them: a child's request is
+-- parked meanwhile (Kernel.Serve.park), and answered (resume) when the child ended, was killed at the time limit, or (a compile)
+-- was killed for a newer one (Cancelled). Of each kind at most one child runs (PG-5: see Host.hs).
 
 import Kernel.ByteString exposing (ByteString)
 import Kernel.IO
@@ -22,12 +22,18 @@ type Request
     = Request String String (Maybe String) (Maybe String) (Maybe String) ByteString
 
 
-{-| An answer now, or a child: the IO prepares it (after the child that ran was killed; Err: an answer instead), and the function
-answers when it ended, with the milliseconds it took.
+{-| An answer now, or a child: its kind, the answer when it may not run now, the IO that prepares it (after a compile that ran was
+killed; Err: an answer instead), and the function that answers when it ended, with the milliseconds it took.
 -}
 type Reply
     = Now Response
-    | Child (IO (Result Response Spec)) (Int -> Outcome -> IO Response)
+    | Child Kind Response (IO (Result Response Spec)) (Int -> Outcome -> IO Response)
+
+
+type Kind
+    = Compiling
+    | Changing
+    | Fetching
 
 
 {-| The program, its arguments, its folder, the files of its output and errors, and the time limit in milliseconds.
@@ -42,10 +48,11 @@ type Outcome
     | Cancelled
 
 
-{-| The child that runs: its number for t5_pg_poll and t5_pg_kill, the parked request, when it began, the limit, the answer.
+{-| A child that runs: its number for t5_pg_poll and t5_pg_kill, its kind, the parked request, when it began, the limit, the answer.
 -}
 type alias Job =
     { child : Int
+    , kind : Kind
     , parked : Int
     , began : Int
     , limit : Int
@@ -58,10 +65,10 @@ bodyMost =
     8 * 1024 * 1024
 
 
-{-| Listen on 127.0.0.1 and the port (0: a free one), call `ready` with the port, answer every request (the handler gets the port too),
-while a child may run. Returns only when it cannot listen.
+{-| Listen on 127.0.0.1 and the port (0: a free one), call `ready` with the port, answer every request (the handler gets the port and
+whether a package change runs), while children may run. Returns only when it cannot listen.
 -}
-serve : Int -> (Int -> IO ()) -> (Int -> Request -> IO Reply) -> IO Failure
+serve : Int -> (Int -> IO ()) -> (Int -> Bool -> Request -> IO Reply) -> IO Failure
 serve number ready handler =
     T5.IO.chain (Kernel.Serve.allowPosts bodyMost) <|
         \_ ->
@@ -79,97 +86,139 @@ serve number ready handler =
 
                         Ok server ->
                             T5.IO.chain (ready (Kernel.Serve.portOf server)) <|
-                                \_ -> loop server (handler (Kernel.Serve.portOf server)) Nothing
+                                \_ -> loop server (handler (Kernel.Serve.portOf server)) []
 
 
-loop : Kernel.Serve.Server -> (Request -> IO Reply) -> Maybe Job -> IO Failure
-loop server handler job =
-    T5.IO.chain (waitFor server job) <|
+loop : Kernel.Serve.Server -> (Bool -> Request -> IO Reply) -> List Job -> IO Failure
+loop server handler jobs =
+    T5.IO.chain (waitFor server jobs) <|
         \got ->
             case got of
                 Nothing ->
-                    T5.IO.chain (tick server job) (loop server handler)
+                    T5.IO.chain (tick server jobs) (loop server handler)
 
                 Just request ->
-                    T5.IO.chain (one server handler job request) (loop server handler)
+                    T5.IO.chain (one server handler jobs request) (loop server handler)
 
 
-waitFor : Kernel.Serve.Server -> Maybe Job -> IO (Maybe Kernel.Serve.Request)
-waitFor server job =
-    case job of
-        Nothing ->
+waitFor : Kernel.Serve.Server -> List Job -> IO (Maybe Kernel.Serve.Request)
+waitFor server jobs =
+    case jobs of
+        [] ->
             T5.IO.map Just (Kernel.Serve.next server)
 
-        Just _ ->
+        _ ->
             Kernel.Serve.nextWithin server 20
 
 
-one : Kernel.Serve.Server -> (Request -> IO Reply) -> Maybe Job -> Kernel.Serve.Request -> IO (Maybe Job)
-one server handler job request =
-    T5.IO.chain (T5.IO.catchAny (handler (toRequest request)) (\e -> T5.IO.map Now (failed e))) <|
+runs : Kind -> List Job -> Bool
+runs kind jobs =
+    List.any (\j -> j.kind == kind) jobs
+
+
+blocked : Kind -> List Job -> Bool
+blocked kind jobs =
+    case kind of
+        Compiling ->
+            runs Changing jobs
+
+        Changing ->
+            runs Compiling jobs || runs Changing jobs
+
+        Fetching ->
+            runs Fetching jobs
+
+
+one : Kernel.Serve.Server -> (Bool -> Request -> IO Reply) -> List Job -> Kernel.Serve.Request -> IO (List Job)
+one server handler jobs request =
+    T5.IO.chain (T5.IO.catchAny (handler (runs Changing jobs) (toRequest request)) (\e -> T5.IO.map Now (failed e))) <|
         \reply ->
             case reply of
                 Now response ->
-                    T5.IO.chain (send server response) (\_ -> T5.IO.ok job)
+                    T5.IO.chain (send server response) (\_ -> T5.IO.ok jobs)
 
-                Child prepare finish ->
-                    T5.IO.chain (Kernel.Serve.park server) <|
-                        \parked ->
-                            T5.IO.chain (cancel server job) <|
-                                \_ ->
-                                    T5.IO.chain (T5.IO.catchAny prepare (\e -> T5.IO.map Err (failed e))) <|
-                                        \prepared ->
-                                            case prepared of
-                                                Err response ->
-                                                    answerParked server parked response
+                Child kind busy prepare finish ->
+                    if blocked kind jobs then
+                        T5.IO.chain (send server busy) (\_ -> T5.IO.ok jobs)
 
-                                                Ok spec ->
-                                                    T5.IO.catchAny (startChild spec parked finish)
-                                                        (\e -> T5.IO.chain (failed e) (answerParked server parked))
+                    else
+                        T5.IO.chain (Kernel.Serve.park server) <|
+                            \parked ->
+                                T5.IO.chain (cancel server kind jobs) <|
+                                    \_ ->
+                                        let
+                                            others =
+                                                List.filter (\j -> j.kind /= kind) jobs
+                                        in
+                                        T5.IO.chain (T5.IO.catchAny prepare (\e -> T5.IO.map Err (failed e))) <|
+                                            \prepared ->
+                                                case prepared of
+                                                    Err response ->
+                                                        T5.IO.map (\_ -> others) (answerParked server parked response)
+
+                                                    Ok spec ->
+                                                        T5.IO.catchAny (T5.IO.map (\job -> job :: others) (startChild spec kind parked finish))
+                                                            (\e -> T5.IO.chain (failed e) (\response -> T5.IO.map (\_ -> others) (answerParked server parked response)))
 
 
-startChild : Spec -> Int -> (Int -> Outcome -> IO Response) -> IO (Maybe Job)
-startChild (Spec exe args cwd outFile errFile ms) parked finish =
+startChild : Spec -> Kind -> Int -> (Int -> Outcome -> IO Response) -> IO Job
+startChild (Spec exe args cwd outFile errFile ms) kind parked finish =
     T5.IO.chain nowMillis <|
         \began ->
-            T5.IO.map (\child -> Just { child = child, parked = parked, began = began, limit = ms, finish = finish })
+            T5.IO.map (\child -> { child = child, kind = kind, parked = parked, began = began, limit = ms, finish = finish })
                 (Kernel.IO.call (startRaw exe (String.concat (List.map (\a -> a ++ "\u{0000}") args)) cwd outFile errFile))
 
 
-{-| No request came for a while: has the child ended, or is its time up?
+{-| No request came for a while: has a child ended, or is its time up? The jobs that stay.
 -}
-tick : Kernel.Serve.Server -> Maybe Job -> IO (Maybe Job)
-tick server job =
-    case job of
-        Nothing ->
-            T5.IO.ok Nothing
+tick : Kernel.Serve.Server -> List Job -> IO (List Job)
+tick server jobs =
+    case jobs of
+        [] ->
+            T5.IO.ok []
 
-        Just j ->
-            T5.IO.chain (Kernel.IO.call (Task.mapError never (pollRaw j.child))) <|
-                \code ->
-                    T5.IO.chain nowMillis <|
-                        \now ->
-                            if code /= running then
-                                end server j (Exited code) now
-
-                            else if now - j.began >= j.limit then
-                                T5.IO.chain (kill j) (\_ -> end server j TimedOut now)
+        j :: rest ->
+            T5.IO.chain (look server j) <|
+                \done ->
+                    T5.IO.map
+                        (\others ->
+                            if done then
+                                others
 
                             else
-                                T5.IO.ok job
+                                j :: others
+                        )
+                        (tick server rest)
 
 
-{-| The child that runs is killed for a newer compile, and its request answered.
+look : Kernel.Serve.Server -> Job -> IO Bool
+look server j =
+    T5.IO.chain (Kernel.IO.call (Task.mapError never (pollRaw j.child))) <|
+        \code ->
+            T5.IO.chain nowMillis <|
+                \now ->
+                    if code /= running then
+                        T5.IO.map (\_ -> True) (end server j (Exited code) now)
+
+                    else if now - j.began >= j.limit then
+                        T5.IO.chain (kill j) (\_ -> T5.IO.map (\_ -> True) (end server j TimedOut now))
+
+                    else
+                        T5.IO.ok False
+
+
+{-| The child of this kind that runs is killed for a newer one, and its request answered (only a compile gets here: the others
+are refused).
 -}
-cancel : Kernel.Serve.Server -> Maybe Job -> IO ()
-cancel server job =
-    case job of
-        Nothing ->
+cancel : Kernel.Serve.Server -> Kind -> List Job -> IO ()
+cancel server kind jobs =
+    case List.filter (\j -> j.kind == kind) jobs of
+        [] ->
             T5.IO.ok ()
 
-        Just j ->
+        j :: _ ->
             T5.IO.chain (kill j) <|
-                \_ -> T5.IO.chain nowMillis (\now -> T5.IO.map (\_ -> ()) (end server j Cancelled now))
+                \_ -> T5.IO.chain nowMillis (\now -> end server j Cancelled now)
 
 
 kill : Job -> IO ()
@@ -177,15 +226,14 @@ kill j =
     Kernel.IO.call (Task.mapError never (killRaw j.child))
 
 
-end : Kernel.Serve.Server -> Job -> Outcome -> Int -> IO (Maybe Job)
+end : Kernel.Serve.Server -> Job -> Outcome -> Int -> IO ()
 end server j outcome now =
     T5.IO.chain (T5.IO.catchAny (j.finish (now - j.began) outcome) failed) (answerParked server j.parked)
 
 
-answerParked : Kernel.Serve.Server -> Int -> Response -> IO (Maybe Job)
+answerParked : Kernel.Serve.Server -> Int -> Response -> IO ()
 answerParked server parked response =
-    T5.IO.map (\_ -> Nothing)
-        (T5.IO.catchAny (T5.IO.chain (Kernel.Serve.resume server parked) (\_ -> send server response)) (\_ -> T5.IO.ok ()))
+    T5.IO.catchAny (T5.IO.chain (Kernel.Serve.resume server parked) (\_ -> send server response)) (\_ -> T5.IO.ok ())
 
 
 send : Kernel.Serve.Server -> Response -> IO ()

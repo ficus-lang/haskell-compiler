@@ -34,9 +34,9 @@ for (const [theme, sel] of [["light", ":root"], ["dark", ':root[data-theme="dark
   }
   const p = PALETTES[theme];
   for (const k of ["text", "meta", "keyword", "atom", "number", "string", "special", "definition", "local", "type", "class", "comment", "invalid"])
-    for (const bg of ["background", "activeLine", "selection"]) all.push({ r: ratio(p[k], p[bg]), what: "editor " + k + " on " + bg, soft: bg === "selection" });
+    for (const bg of ["background", "activeLine", "selection"]) all.push({ r: ratio(p[k], p[bg]), what: "editor " + k + " on " + bg, selected: bg === "selection" });
   for (const bg of ["gutter", "activeGutter"]) all.push({ r: ratio(p.gutterText, p[bg]), what: "editor gutterText on " + bg });
-  const hard = all.filter((x) => !x.soft).sort((a, b) => a.r - b.r), sel_ = all.filter((x) => x.soft).sort((a, b) => a.r - b.r);
+  const hard = all.sort((a, b) => a.r - b.r), sel_ = all.filter((x) => x.selected);   // PG-5: selected text too
   const bad = hard.filter((x) => x.r < 4.5);
   failed += bad.length;
   for (const x of bad) console.log("FAIL " + theme + ": " + x.what + " " + x.r.toFixed(2));
