@@ -311,7 +311,7 @@ structuralType ctx seen t =
 substParams :: [MType] -> MType -> MType
 substParams targs t =
   case t of
-    TyCon ('#' : digits) [] | Just i <- readIndex digits, i < length targs -> targs !! i
+    TyCon n [] | Just digits <- List.stripPrefix "#" n, Just i <- readIndex digits, i < length targs -> targs !! i
     TyCon n xs -> TyCon n (map (substParams targs) xs)
     TyFun a b -> TyFun (substParams targs a) (substParams targs b)
     TyRecord fs -> TyRecord [ (k, substParams targs x) | (k, x) <- fs ]

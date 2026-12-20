@@ -84,53 +84,19 @@ render v =
 renderArg :: Value -> String
 renderArg v =
   let s = render v
-  in case s of
-       c : _ | c `elem` "{([<\"" -> s
-       _ | ' ' `notElem` s -> s
-       _ -> "(" ++ s ++ ")"
+  in if take 1 s `elem` ["{", "(", "[", "<", "\""] || ' ' `notElem` s then s else "(" ++ s ++ ")"
 
 
 unqualified :: String -> String
 unqualified name =
-  case break (== '.') name of
-    (a, []) -> a
-    (_, _ : rest) -> unqualified rest
+  reverse (takeWhile (/= '.') (reverse name))
 
 
--- | a Float only where the text is certain without JavaScript's shortest digits: integral values below 2^53, NaN and the
--- infinities (H22-3 brings the rest, through the runtime's own algorithm)
+-- | a Float only where the text is certain without JavaScript's shortest digits: NaN (H22-3 brings the rest, through the
+-- runtime's own algorithm; the T5 subset compares no Double, R17)
 renderFloat :: Double -> String
-renderFloat d
-  | isNaN d = "NaN"
-  | isInfinite d = if d > 0 then "Infinity" else "-Infinity"
-  | otherwise =
-      case integralBelow53 d of
-        Just n -> show n
-        Nothing -> "<float>"
-
-
-integralBelow53 :: Double -> Maybe Int
-integralBelow53 d =
-  let lim = 9007199254740992 :: Int
-      n = intOfDouble d
-  in if d > negate 9.007199254740992e15 && d < 9.007199254740992e15 && fromIntegral n == d && abs n < lim then Just n else Nothing
-
-
--- | the integer part of a Double inside (-2^53, 2^53), by halving (the T5 subset has no conversion from Double to Int)
-intOfDouble :: Double -> Int
-intOfDouble d =
-  if d < 0 then negate (intOfPositive (negate d)) else intOfPositive d
-
-
-intOfPositive :: Double -> Int
-intOfPositive d = go d 4503599627370496 0
-  where
-    -- the bits from 2^52 down: d < 2^53 here
-    go :: Double -> Int -> Int -> Int
-    go rest bit acc
-      | bit == 0 = acc
-      | rest >= fromIntegral bit = go (rest - fromIntegral bit) (div bit 2) (acc + bit)
-      | otherwise = go rest (div bit 2) acc
+renderFloat d =
+  if isNaN d then "NaN" else "<float>"
 
 
 -- the escapes of Elm's addSlashes
