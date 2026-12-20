@@ -74,6 +74,26 @@ type Word64
         rem a _ =
             a
 
+        and : Word64 -> Word64 -> Word64
+        and a _ =
+            a
+
+        or : Word64 -> Word64 -> Word64
+        or a _ =
+            a
+
+        xor : Word64 -> Word64 -> Word64
+        xor a _ =
+            a
+
+        shiftLeftBy : Int -> Word64 -> Word64
+        shiftLeftBy _ a =
+            a
+
+        shiftRightBy : Int -> Word64 -> Word64
+        shiftRightBy _ a =
+            a
+
 
 -- KERNEL FUNCTIONS (types only)
 

@@ -32,6 +32,7 @@ import qualified Elm.Package as Pkg
 import qualified Elm.Outline as Outline
 import qualified Elm.Version as V
 import qualified File
+import qualified Ficus.Flags as Flags
 import qualified Http
 import qualified Json.Decode as D
 import qualified Reporting.Exit as Exit
@@ -372,11 +373,15 @@ initEnv :: IO (Either Exit.RegistryProblem Env)
 initEnv =
   do  mvar  <- Fork.fork_ Http.getManager
       cache <- R.getPackageCache
+      offline <- Flags.getOffline     -- REG-R1: `--offline` asks no server
       R.withRegistryLock cache $ \writer ->
         do  maybeRegistry <- Registry.read cache
             manager       <- Fork.await mvar
 
             case maybeRegistry of
+              _ | offline ->
+                return $ Right $ Env cache manager Offline (maybe (Registry.Registry 0 Map.empty) id maybeRegistry)
+
               Nothing ->
                 do  eitherRegistry <- Registry.fetch writer manager cache
                     case eitherRegistry of

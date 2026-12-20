@@ -31,6 +31,7 @@ import qualified System.Process as Proc
 
 import Terminal (Parser(..))
 import qualified WasmReactor
+import qualified WasmSize
 import qualified WasmYield
 import qualified WasmYieldO9
 
@@ -196,7 +197,8 @@ wasmFlags sysroot debug =
 
 linkFlags :: [String]
 linkFlags =
-  [ "-Wl,--stack-first", "-Wl,-z,stack-size=" ++ show stackSize, "-Wl,--max-memory=4294967296" ]
+  [ "--no-wasm-opt"     -- WASM-SIZE-1: clang would run a wasm-opt it finds on PATH by itself; a page's run is ours (WasmSize)
+  , "-Wl,--stack-first", "-Wl,-z,stack-size=" ++ show stackSize, "-Wl,--max-memory=4294967296" ]
 
 
 -- | WEB-size: what the link drops from a release module. wasi-libc and compiler-rt are shipped with DWARF, which wasm-ld copies
@@ -212,8 +214,9 @@ stripFlags debug reactor
 -- | compile and link `cFile` into the WASI command `out`; `objects` and `extra` as in Native.compile. Left = the report
 -- W2: an `out` NAME.mjs is a reactor: the unit of WasmReactor.glueText beside the C, linked to NAME.wasm with -mexec-model=reactor,
 -- and the shim written to NAME.mjs (`moduleName`: the main module, for `Elm.<Module>.init`)
-compile :: Maybe Bool -> Bool -> String -> FilePath -> FilePath -> [FilePath] -> [String] -> IO (Either String ())
-compile domRecover debug moduleName cFile out objects extra =
+-- WASM-SIZE-1: a release reactor is built for size (WasmSize; `small`: --small; `say`: a line beside a successful build)
+compile :: Maybe Bool -> Bool -> Bool -> (String -> IO ()) -> String -> FilePath -> FilePath -> [FilePath] -> [String] -> IO (Either String ())
+compile domRecover debug small say moduleName cFile out objects extra =
   do  found <- findSdk
       case found of
         Left problem -> return (Left problem)
@@ -221,7 +224,7 @@ compile domRecover debug moduleName cFile out objects extra =
           | WasmReactor.isReactorOutput out ->
               do  let glue = FP.replaceExtension cFile "reactor.c"
                       wasmOut = WasmReactor.wasmPathFor out
-                      args = wasmFlags sysroot debug ++ ["-mexec-model=reactor"] ++ linkFlags ++ stripFlags debug True ++ [glue] ++ objects ++ ["-o", wasmOut] ++ extra ++ ["-lm"]
+                      args = wasmFlags sysroot debug ++ WasmSize.pageFlags debug small ++ ["-mexec-model=reactor"] ++ linkFlags ++ stripFlags debug True ++ [glue] ++ objects ++ ["-o", wasmOut] ++ extra ++ ["-lm"]
                   loop <- WasmReactor.hasLoop cFile
                   writeFile glue (WasmReactor.glueText cFile loop)
                   -- WASM-yield: the drain of the program's scheduler stops on a budget (WasmYield; the C file is the reactor's own)
@@ -229,9 +232,15 @@ compile domRecover debug moduleName cFile out objects extra =
                   patched <- either (return . Left) (\t -> Right <$> BS.writeFile cFile (BS.pack t)) (WasmYield.patchProgram (BS.unpack program) >>= WasmYieldO9.patchConc)
                   Dir.createDirectoryIfMissing True (FP.takeDirectory out)
                   built <- either (return . Left) (const (runClang clang args "@@ WASM COMPILE FAILED" ("so there is no " ++ wasmOut ++ "."))) patched
-                  case built of
+                  optimized <- case built of
+                                 Right () | not debug -> WasmSize.optimize say wasmOut
+                                 _ -> return built
+                  case optimized of
                     Left problem -> return (Left problem)
-                    Right () -> Right <$> writeFile out (WasmReactor.shimText domRecover program wasmOut moduleName)
+                    Right () ->
+                      do  writeFile out (WasmReactor.shimText domRecover program wasmOut moduleName)
+                          if debug then return () else WasmSize.compactShimFile out
+                          return (Right ())
           | otherwise ->
               do  let args = wasmFlags sysroot debug ++ linkFlags ++ stripFlags debug False ++ [cFile] ++ objects ++ ["-o", out] ++ extra ++ ["-lm"]
                   Dir.createDirectoryIfMissing True (FP.takeDirectory out)

@@ -2,6 +2,12 @@
 module Install
   ( Args(..)
   , run
+  -- REG-R1: for GitCommands (a Ficus project)
+  , Changes(..)
+  , Change(..)
+  , attemptChanges
+  , makeAppPlan
+  , makePkgPlan
   )
   where
 

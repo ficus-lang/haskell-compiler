@@ -21,6 +21,7 @@ import Control.Monad.State.Strict (gets, modify')
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified AST.BitOps as BitOps
 import qualified AST.Canonical as Can
 import qualified AST.Constraints as Constraints
 import qualified AST.IterMembers as IterMembers
@@ -187,6 +188,8 @@ builtinMember st member =
                       c <- requestClone (CKey did Nothing (Key [])) src
                       return (Right (RClone c arity (arity == 0)))
                 Nothing -> return (Left ("`" ++ did ++ "` has no definition"))
+        -- (BITOPS) `and`, `or`, `xor` and the shifts of `Int`: the kernels of `Bitwise64`
+        _ | BitOps.isMember member, st == TyCon "elm/core:Basics.Int" [] -> kernel ("elm/core:Bitwise64." ++ member) (Key [])
         "div" -> kernel (basics "fdiv") (Key [])
         "idiv" -> kernel (basics "idiv") (Key [])
         "mod" -> kernel (basics "modBy") (Key [])

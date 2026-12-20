@@ -51,6 +51,7 @@ import qualified Compile
 import qualified Deps.Registry as Registry
 import qualified Deps.Solver as Solver
 import qualified Deps.Website as Website
+import qualified Ficus.GitPackages as GitPackages
 import qualified Elm.Constraint as Con
 import qualified Elm.Docs as Docs
 import qualified Elm.Interface as I
@@ -265,8 +266,9 @@ initEnv key root stuff =
                 Left problem ->
                   return $ Left $ Exit.DetailsCannotGetRegistry problem
 
-                Right (Solver.Env cache manager connection registry) ->
-                  return $ Right (Env key stuff cache manager connection registry, outline)
+                Right (Solver.Env cache manager connection registry0) ->
+                  do  registry <- GitPackages.addLocked root registry0     -- REG-R1: the git packages of ficus.lock
+                      return $ Right (Env key stuff cache manager connection registry, outline)
 
 
 
@@ -916,6 +918,12 @@ toDocs result =
 
 downloadPackage :: R.PackageCache -> Http.Manager -> Pkg.Name -> V.Version -> IO (Either Exit.PackageProblem ())
 downloadPackage cache manager pkg vsn =
+  do  offline <- Flags.getOffline     -- REG-R1b: `--offline` asks no server, here as in the solver
+      if offline then return (Left Exit.PP_Offline) else downloadFromSite cache manager pkg vsn
+
+
+downloadFromSite :: R.PackageCache -> Http.Manager -> Pkg.Name -> V.Version -> IO (Either Exit.PackageProblem ())
+downloadFromSite cache manager pkg vsn =
   let
     url = Website.metadata pkg vsn "endpoint.json"
   in

@@ -12,13 +12,18 @@
 @jsonly  = jsid jsc-identity elmdiff
 # GATES-R4b: suite compiles with the binary under test, so C changes take it; goldens (Elm only) and eco-js (front end) they do not;
 # eco-native (22 min) only for the passes named below and runtime/
-@c       = * -fixedpoint -winself -jsid -jsc-identity -elmdiff -types -wasm-bench -goldens -eco-js -eco-native
+# SITE-GATE: site (the website to WebAssembly) goes with runtime/, the C back end (which writes the WASM) and Wasm.hs
+# INTEG-23: pgwasm (PG-1) reuses fixedpoint's stage 1, so it is left out wherever fixedpoint is: full runs only
+# INTEG-24: playground and help (PG-3) are left out of the broad rules too; their own files take them (rules below)
+@c       = * -fixedpoint -pgwasm -site -winself -playground -help -jsid -jsc-identity -elmdiff -types -wasm-bench -goldens -eco-js -eco-native
 @jsrt    = attach jsc jsc-resolve io t1a dx0 effects-e2 effects-e3 dom webmisc jsvec-ports jsvec-bench jsfeat
 @js      = @jsrt @jsonly elmmode listamb lettime
 @shared  = @c @jsrt jsid jsc-identity elmmode listamb
 @runner  = runtime effects-e2 effects-e3
 @prog    = goldens examples ex-dropall ex-rcsan fbip rcfaults rcfaults-big e1p-identity rcgate-san stringdiff sized-fuzz jsc
 @safe    = examples ex-dropall ex-rcsan fbip stringdiff typed lib-rcsan rcgate-san
+# INTEG-25: a project module may have the name of an overlay module (ficus-tests/bits and BITOPS' Bits), so every overlay file takes these
+@overlay = examples ex-dropall ex-rcsan iterbid itereid
 
 # no step: documentation and files no harness reads
 # GUIDE-gate: the guide's examples and the blocks of docs/guide (a block names its example; guide-io blocks name io cases)
@@ -33,37 +38,45 @@ bench/gourdon/** : -
 ficus-tests/t5/serve.py ficus-tests/t5/serve/** : t5serve
 # WIN-D4b3: reactor in both compilers: the rules (Develop.Rules), Snap (Develop.Serve; the twins are in ficus-tools/t5/kernel), the index;
 # reactorcmds.py is a part of e1smoke (step fixedpoint), which also compares the Haskell reactor with Elm's
+terminal/src/Lsp/** ficus-tests/lsp/** : lsp     # L1, L2: `ficus lsp` (Main only; the self-hosted compiler has no lsp)
 terminal/src/Develop.hs terminal/src/Develop/** : t5 t5serve dx0 fixedpoint
+# PG-3: `ficus playground` (server, page) and `ficus help`; Playground is translated, so also the translator's steps
+terminal/src/Playground.hs terminal/src/Playground/** ficus-tools/pg/local/** : playground t5 t5serve
+ficus-tests/playground/help_check.py : help
+# the command list and its routing: the front end's set, help kept
+terminal/src/Commands.hs terminal/src/Main.hs : * -eco-native -fixedpoint -pgwasm -site -winself -playground
+ficus-tests/playground/** : playground
 ficus-tools/t5/** ficus-tests/t5/** : t5 t5serve fixedpoint winself     # GATES-R4c: fixedpoint is in no other rule's `*`: a small change to the compiler leaves it to the post job
 # packing the testers' build: no harness reads these
 scripts/dist*.sh scripts/Containerfile.static : -
 
 # WEB-http: elm/http's core package, binding and shim side (also the C steps that read every program's runtime, and the reactor's)
 core-packages/elm/http/** : webhttp webfile compat typed
-runtime/fic_http.h runtime/fic_wasm_http.* : webhttp webfile wasm-ports wasmyield effects-e2 effects-e3
+runtime/fic_http.h runtime/fic_wasm_http.* : webhttp webfile wasm-ports wasmyield effects-e2 effects-e3 site
 # WEB-file: elm/file's core package, values and bindings, the shim's part (elm/http's core package sends a File's handle: webhttp too)
 core-packages/elm/file/** : webfile webhttp compat typed
-runtime/fic_file.h runtime/fic_wasm_file.* : webfile webhttp wasm-ports wasmyield dom effects-e2 effects-e3
+runtime/fic_file.h runtime/fic_wasm_file.* : webfile webhttp wasm-ports wasmyield dom effects-e2 effects-e3 site
 compiler/src/Ficus/Mono/WebFile.hs : webfile webhttp @c
 compiler/src/Ficus/Mono/WebHttp.hs : webhttp @c
 # WEB-size2: the embedded page's unpacking of its .wasm
-runtime/fic_wasm_unpack.js : webhtml effects-e2 effects-e3
+runtime/fic_wasm_unpack.js : webhtml effects-e2 effects-e3 site
 # the runtime: every C step (a .js file: the JavaScript steps); always effects-e2/e3
 # GUI-R3a: Ficus.Host (its overlay module and Ficus.Mono.HostApi take the lines below: @shared, @c)
-runtime/fic_host_task.h runtime/fic_host_call.js : hostrx wasm-ports wasmyield webhtml io effects-e2 effects-e3
+runtime/fic_host_task.h runtime/fic_host_call.js : hostrx wasm-ports wasmyield webhtml io effects-e2 effects-e3 site
 compiler/src/Ficus/Mono/HostApi.hs : @shared
 # GUI-R3b, R3c: the wrappers (written only to a project that imports them) and the "allow" check of --output=NAME.gui
-overlay/Ficus/Host/** compiler/src/Ficus/Mono/HostServices.hs : guiapp wasm-ports hostrx io webhtml
+overlay/Ficus/Host/** : guiapp wasm-ports hostrx io webhtml @overlay
+compiler/src/Ficus/Mono/HostServices.hs : guiapp wasm-ports hostrx io webhtml
 compiler/src/Ficus/Mono/GuiAllow.hs : guiapp gui-cmd
-runtime/fic_host*.h runtime/fic_host_rx.c terminal/src/HostReactor.hs : hostrx t1c4r win     # R4a: the GUI host's native reactor (no program's C reads them)
-runtime/fic_transport_*.js : @jsrt wasm-ports wasmyield webhtml webhttp webfile guir5     # GUI-R5: the shim's transports
-runtime/fic_wasm_dom*.js : @jsrt wasm-ports wasmyield webhtml webhttp webfile guir5 guiapp compat compat3     # COMPAT-3: the DOM layer (guards, outside changes)
-runtime/fic_wasm_*.js : @jsrt wasm-ports wasmyield webhtml webhttp webfile guir5     # the reactor's shim and DOM glue (WASM-yield)
-runtime/fic_lazy.js : lazy1 @jsrt     # LAZY-1b: the JavaScript cells
-runtime/*.js : @jsrt
-runtime/test* runtime/gen_* runtime/fdlibm_diff* : runtime effects-e2 effects-e3
-runtime/fic_ffi.h : @c eco-native guide     # FFI-GUIDE: the guide's shims are compiled against it
-runtime/** : @c eco-native
+runtime/fic_host*.h runtime/fic_host_rx.c terminal/src/HostReactor.hs : hostrx t1c4r win site     # R4a: the GUI host's native reactor (no program's C reads them)
+runtime/fic_transport_*.js : @jsrt wasm-ports wasmyield webhtml webhttp webfile guir5 site     # GUI-R5: the shim's transports
+runtime/fic_wasm_dom*.js : @jsrt wasm-ports wasmyield webhtml webhttp webfile guir5 guiapp compat compat3 site     # COMPAT-3: the DOM layer (guards, outside changes)
+runtime/fic_wasm_*.js : @jsrt wasm-ports wasmyield webhtml webhttp webfile guir5 site     # the reactor's shim and DOM glue (WASM-yield)
+runtime/fic_lazy.js : lazy1 @jsrt site     # LAZY-1b: the JavaScript cells
+runtime/*.js : @jsrt site
+runtime/test* runtime/gen_* runtime/fdlibm_diff* : runtime effects-e2 effects-e3 site
+runtime/fic_ffi.h : @c eco-native guide site     # FFI-GUIDE: the guide's shims are compiled against it
+runtime/** : @c eco-native site
 
 # a core package read by one step only (VENDOR-la); the table itself (builder/) takes every step
 core-packages/elm-explorations/linear-algebra/** : corepkg-la
@@ -73,7 +86,8 @@ terminal/src/Win64.hs : win guiapp gui-cmd webhtml dx0 winself
 ficus-tests/win/** : win guiapp gui-cmd webhtml dx0
 
 # TEST-1: `ficus test` and its runner's sources
-terminal/src/FicusTest.hs terminal/src/FicusTest/** overlay/test/** : test1 dx0 t5
+terminal/src/FicusTest.hs terminal/src/FicusTest/** : test1 dx0 t5
+overlay/test/** : test1 dx0 t5 @overlay
 # WIN-D3: the rules of ficus on Windows, and the system part of `run` and `test`, which ficus-tools/t5/kernel has by hand
 terminal/src/WinHost.hs terminal/src/CommandIO.hs : dx0 test1 win guiapp webhtml t5 winself
 terminal/src/FfiProject.hs : test1 dx0 ffi guide t5 win winself     # FFI-test: make and test both go through it
@@ -86,17 +100,32 @@ compiler/src/Generate/JavaScript.hs compiler/src/Generate/JavaScript/** compiler
 # only by a front-end path (the `*` line below). Mono modules and overlay texts that C and JavaScript both read (Io FileSystem
 # Concurrent Sized Overlay, overlay/**) take the C and JavaScript steps but not elmdiff, types, suite (Elm-only programs never read
 # them); Embed Facts Class Ir ManagerOrder (builder, Type.Dump, the IR everything shares) keep `*`.
-compiler/src/Ficus/Mono/Spec*.hs compiler/src/Ficus/Mono/Spec/** compiler/src/Ficus/Mono/Erase*.hs compiler/src/Ficus/Mono/Lift*.hs : @c eco-native
-compiler/src/Ficus/Mono/Known*.hs compiler/src/Ficus/Mono/CGen*.hs compiler/src/Ficus/Mono/CGen/** : @c eco-native
-compiler/src/Ficus/Mono/Embed.hs compiler/src/Ficus/Mono/Facts.hs compiler/src/Ficus/Mono/Class.hs : * -fixedpoint -winself
-compiler/src/Ficus/Mono/Ir.hs compiler/src/Ficus/Mono/ManagerOrder.hs : * -fixedpoint -winself
+compiler/src/Ficus/Mono/Spec*.hs compiler/src/Ficus/Mono/Spec/** compiler/src/Ficus/Mono/Erase*.hs compiler/src/Ficus/Mono/Lift*.hs : @c eco-native site
+compiler/src/Ficus/Mono/Known*.hs compiler/src/Ficus/Mono/CGen*.hs compiler/src/Ficus/Mono/CGen/** : @c eco-native site
+compiler/src/Ficus/Mono/Embed.hs compiler/src/Ficus/Mono/Facts.hs compiler/src/Ficus/Mono/Class.hs : * -fixedpoint -pgwasm -site -winself -playground -help
+compiler/src/Ficus/Mono/Ir.hs compiler/src/Ficus/Mono/ManagerOrder.hs : * -fixedpoint -pgwasm -site -winself -playground -help
 compiler/src/Ficus/Mono/Io.hs compiler/src/Ficus/Mono/FileSystem.hs compiler/src/Ficus/Mono/Concurrent.hs compiler/src/Ficus/Mono/Lazy.hs : @shared
 overlay/Iter.fic overlay/Step.elm compiler/src/Ficus/IterOverlay.hs : iter goldens @shared     # ITER-a
 compiler/src/Ficus/Mono/Sized.hs compiler/src/Ficus/Mono/Overlay.hs overlay/** : @shared
-compiler/src/Ficus/Mono/** terminal/src/Wasm.hs terminal/src/WasmReactor.hs : @c
+compiler/src/Ficus/Mono/** terminal/src/Wasm.hs terminal/src/WasmReactor.hs : @c site
+# WASM-SIZE-1: a page's flags, wasm-opt and the compacted shim (also the steps that run page modules)
+terminal/src/WasmSize.hs : wasmsize wasm-ports wasmyield dom webhtml webhttp webfile guir5 compat t5 site
+# INTEG-25: rules that must stand above the generic compiler/** ... terminal/** line, else they never match
+terminal/src/GuiApp.hs terminal/src/HostReactor.hs ficus-tests/guiapp/** : guiapp gui-cmd webhtml dx0     # R4b: HostReactor.compile, the native .gui
+terminal/src/GuiCmd.hs ficus-tests/guicmd/** : gui-cmd     # G1: ficus gui run / gui pack
+terminal/src/Publish.hs terminal/src/PublishGuard.hs terminal/src/PublishGit.hs ficus-tests/t5/publishcmds.py : publishcmds     # PUB-0: publish, the parts that need no upload
+# REG-R1: git installs with ficus.lock (docs/notes/REGISTRY.md); gitpkgcmds.py is also a part of e1smoke (step fixedpoint) and of winsmoke (step winself)
+builder/src/Ficus/TreeHash.hs builder/src/Ficus/GitSource.hs builder/src/Ficus/Lock.hs builder/src/Ficus/GitProblem.hs builder/src/Ficus/GitPackages.hs builder/src/Ficus/GitPolicy.hs terminal/src/GitCommands.hs terminal/src/Install.hs ficus-tests/t5/gitpkgcmds.py : gitpkgcmds t5 fixedpoint winself
+# WIN-D4c: ExecHost is a child process on Windows (ficus-tools/t5/kernel/Terminal/ExecHost.fic), Diff gives the registry lock back; wingui.py is a part of winsmoke
+terminal/src/ExecHost.hs terminal/src/Diff.hs : gui-cmd t5 winself
+# WIN-D4b1: repl in the self-hosted compiler: ReplInput (Haskeline.IO; plain twin), ReplEval (a child process), t5_repl.c; replcmds.py and the pseudo-terminal test are parts of e1smoke (step fixedpoint)
+terminal/src/Repl.hs terminal/src/ReplEval.hs terminal/src/ReplInput.hs terminal/src/SelfMain.hs terminal/src/Commands.hs ficus-tools/t5/kernel/t5_repl.c ficus-tools/t5/kernel/Terminal/ReplInput.fic ficus-tests/repl/** : t5 fixedpoint winself
+
 # elm.cabal and cabal.*: no step of their own (the build job rebuilds), but a runner smoke; with a changed .hs file the union applies
 elm.cabal cabal.* : @runner
-compiler/** builder/** terminal/** reactor/** worker/** core-packages/** : * -eco-native -fixedpoint -winself     # the front end: eco-js, not eco-native
+compiler/** builder/** terminal/** reactor/** worker/** core-packages/** : * -eco-native -fixedpoint -pgwasm -site -winself -playground -help     # the front end: eco-js, not eco-native
+
+ficus-tests/site/** : site
 
 # the acceptance suite of targets/
 targets/** : suite
@@ -125,14 +154,9 @@ ficus-tests/compat/** : compat
 ficus-tests/deadlock/** : deadlock
 ficus-tools/dom/** : dom webhtml wasmyield compat pkgfix webhttp webfile guir5 compat2 compat3
 ficus-tests/webhtml/** : webhtml
-terminal/src/GuiApp.hs terminal/src/HostReactor.hs ficus-tests/guiapp/** : guiapp gui-cmd webhtml dx0     # R4b: HostReactor.compile, the native .gui
-terminal/src/GuiCmd.hs ficus-tests/guicmd/** : gui-cmd     # G1: ficus gui run / gui pack
-terminal/src/Publish.hs terminal/src/PublishGuard.hs terminal/src/PublishGit.hs ficus-tests/t5/publishcmds.py : publishcmds     # PUB-0: publish, the parts that need no upload
-# WIN-D4c: ExecHost is a child process on Windows (ficus-tools/t5/kernel/Terminal/ExecHost.fic), Diff gives the registry lock back; wingui.py is a part of winsmoke
-terminal/src/ExecHost.hs terminal/src/Diff.hs : gui-cmd t5 winself
+ficus-tests/wasmsize/** : wasmsize
+ficus-tests/r1rev/** : gitpkgcmds     # REG-R1b: the review's probe
 ficus-tests/t5/wingui.py ficus-tests/t5/winsmoke.py ficus-tests/t5/pkgcmds.py : winself
-# WIN-D4b1: repl in the self-hosted compiler: ReplInput (Haskeline.IO; plain twin), ReplEval (a child process), t5_repl.c; replcmds.py and the pseudo-terminal test are parts of e1smoke (step fixedpoint)
-terminal/src/Repl.hs terminal/src/ReplEval.hs terminal/src/ReplInput.hs terminal/src/SelfMain.hs terminal/src/Commands.hs ficus-tools/t5/kernel/t5_repl.c ficus-tools/t5/kernel/Terminal/ReplInput.fic ficus-tests/repl/** : t5 fixedpoint winself
 ficus-tests/wasmports/** : wasm-ports wasmyield
 ficus-tests/webhttp/** : webhttp webfile     # webfile uses its server.mjs
 ficus-tests/webfile/** : webfile
@@ -165,6 +189,7 @@ ficus-tests/closuren/** : closure-n
 ficus-tests/dbg1/** : dbg1
 ficus-tests/test1/** : test1
 ficus-tests/lazy1/** : lazy1 t1c2
+ficus-tests/bitops/** : bitops     # BITOPS
 ficus-tests/lazyrc/** : rcfaults
 ficus-tests/iter/** : iter k4 goldens     # k4/run.py imports iter/run.py
 ficus-tests/iterfuse/** : iterfuse goldens     # ITER-b

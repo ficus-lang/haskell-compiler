@@ -1,0 +1,18 @@
+{
+ "main.wasm": {
+  "raw": 2325385,
+  "gzip": 376427
+ },
+ "bounce.wasm": {
+  "raw": 512772,
+  "gzip": 122170
+ },
+ "main.wasm --small": {
+  "raw": 1443556,
+  "gzip": 290097
+ },
+ "bounce.wasm --small": {
+  "raw": 335321,
+  "gzip": 96812
+ }
+}

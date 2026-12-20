@@ -126,12 +126,17 @@ executable ficus
         Playground.Host
         Playground.Packages
         Playground.Rules
+        Lsp.Buffer
         Playground.Work
         Lsp.Checks
+        Lsp.Command
         Lsp.Hints
+        Lsp.Host
         Lsp.Index
         Lsp.Indexer
+        Lsp.Offline
         Lsp.Query
+        Lsp.Recovery
         Lsp.Rules
         Lsp.Server
         Lsp.Transport
@@ -145,6 +150,7 @@ executable ficus
         FfiProject
         Wasm
         WasmReactor
+        WasmSize
         HostReactor
         NativeHarden
         NullDevice
@@ -161,6 +167,7 @@ executable ficus
         Publish
         PublishGit
         PublishGuard
+        GitCommands
         Repl
         ReplEval
         ReplInput
@@ -240,6 +247,7 @@ executable ficus
         AST.Optimized
         AST.Members
         AST.WellKnown
+        AST.BitOps
         AST.Derive
         AST.Extern
         AST.KernelDebug
@@ -280,6 +288,7 @@ executable ficus
         Canonicalize.Environment.Dups
         Canonicalize.Environment.BuiltinList
         Canonicalize.Environment.PreludeVector
+        Canonicalize.Environment.PreludeBits
         Canonicalize.RangeSugar
         Canonicalize.Environment.Foreign
         Canonicalize.Environment.Local
@@ -435,6 +444,7 @@ executable ficus
         Ficus.Mono.Spec.Expr
         Ficus.Mono.Spec.Phases
         Ficus.Mono.Spec.WorkerWindow
+        Ficus.Mono.Spec.WorkerPick
         Ficus.Mono.Spec.ElmOrder
         Ficus.Mono.Spec.Main
         Ficus.Mono.Embed
@@ -442,6 +452,12 @@ executable ficus
         Ficus.BuildInfo
         Ficus.Dist
         Ficus.FsProblem
+        Ficus.TreeHash
+        Ficus.GitSource
+        Ficus.Lock
+        Ficus.GitPolicy
+        Ficus.GitProblem
+        Ficus.GitPackages
         Ficus.JsonMode
         Ficus.Mono.Overlay
         Ficus.Mono.CRuntime
@@ -470,6 +486,7 @@ executable ficus
         Ficus.Mono.CGen.Expr
         Ficus.Mono.CGen.Functions
         Ficus.Mono.CGen.Entry
+        Ficus.Mono.CGen.ReplayStub
         Ficus.Mono.CGen.Program
         Ficus.TypesFile
         Generate.C
@@ -500,6 +517,7 @@ executable ficus
         Parse.RangeSugar
         Parse.Keyword_TH
         Parse.Module
+        Parse.Recover
         Parse.Number
         Parse.NumberUnderscore
         Parse.Pattern
@@ -543,6 +561,8 @@ executable ficus
         Type.Occurs
         Type.Dump
         Type.Readout
+        Type.Slice
+        Type.Spine
         Type.Recorder
         Type.Recorder.Key
         Type.Solve

@@ -8,7 +8,8 @@ index.html) and loaded in jsdom by ficus-tools/dom/drive.mjs (mode page); then
     ficus-tests/jsid-expect.txt (compat/NAME);
   - page: the project with .fic files, `make` (the embedded WASM page): the same trace as Elm's page;
   - native: the .fic project, `make --output=out/prog`: it builds; a worker prints Elm's console lines, a static view prints Elm's
-    DOM; a browser program is built only (no page natively).
+    DOM; a browser program is built only (no page natively); COMPAT-FIX1: one marked "gui" (elm/file: no native executable) is
+    built as a native .gui app, linked with a stub gui-native directory (as the guiapp step does).
 Cases with a module in `deny` must give Elm's MODULE NOT FOUND report in a .fic project (C1: Parser.Advanced of elm/parser 1.0.0).
 The programs are copies (RP5 added elm-ui-form: examples/app/Form.elm of mdgriffith/elm-ui with its src/ modules; markdown:
 examples/src/ElmUi.elm and SimpleHtml.elm of dillonkearns/elm-markdown with its src/ modules; visualization-bar:
@@ -31,9 +32,14 @@ import jsid_diff      # noqa: E402
 # compiled test programs run with a memory cap (systemd-run --user --scope, when there is one)
 CAP = ["systemd-run", "--user", "--scope", "--quiet", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"] if shutil.which("systemd-run") else []
 
-# name: (kind, entry directory)
+# name: (kind, entry directory[, entry module (default Main)[, "gui"]])
 CASES = {"parser100": ("worker", "src"), "dotsrc": ("worker", "."), "workerinit": ("worker", "src"), "polysort": ("worker", "src"),
-         "static": ("static", "src"), "staticeq": ("static", "src"), "wrapsandbox": ("browser", "src"), "wrapelement": ("browser", "src"), "wrapapp": ("browser", "src")}
+         "static": ("static", "src"), "staticeq": ("static", "src"), "wrapsandbox": ("browser", "src"), "wrapelement": ("browser", "src"), "wrapapp": ("browser", "src"),
+         # COMPAT-FIX1 (results/compat-measure/findings): elm/file's decoder without commands (a sandbox, an element with Cmd.none),
+         # a property whose value is not a string (elm/virtual-dom 1.0.2), flags {}, a root module named as an overlay module, a
+         # root outside the source directories, a Program value besides main's
+         "filesandbox": ("browser", "src", "Main", "gui"), "fileelement": ("browser", "src", "Main", "gui"), "propbool": ("static", "src"),
+         "emptyflags": ("browser", "src"), "clockroot": ("static", "src", "Clock"), "outsideroot": ("static", ".", "Demo"), "twomain": ("browser", "src")}
 
 # programs that build to the WASM page and natively: (kind, project directory below programs/NAME, entry), or
 # (kind, project directory, entry, programs/ directory, script file or None) when several share a directory or the script differs
@@ -71,7 +77,42 @@ def console(trace):
     return [o[2] for o in json.loads(trace)["outs"] if o[1] == "console" and not o[2].startswith("Compiled in DEV mode")]
 
 
-def case(name, kind, tree, sub, entry, script, elm, home, work):
+# COMPAT-FIX1: a stub gui-native directory for the native .gui builds (ficus-tests/guiapp/run.py, R4b): its main only packs
+STUB_GUI = r"""
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#include "fic_host.h"
+void *stub_program[] = { (void *)fic_rx_start, (void *)fic_rx_tick, (void *)fic_rx_send, (void *)fic_rx_event_send, (void *)fic_rx_stop };
+int main(int argc, char **argv) {
+  FILE *o;
+  if (argc != 7 || strcmp(argv[1], "pack") || strcmp(argv[3], "-o")) return 64;
+  o = fopen(argv[4], "wb");
+  if (o == NULL) return 73;
+  fputs(argv[6], o);
+  fclose(o);
+  return chmod(argv[4], 0755) ? 74 : 0;
+}
+"""
+
+
+def gui_ficus(elm, work):
+    """a copy of the compiler under test with a stub share/ficus/gui-native beside it, made once"""
+    pre = os.path.join(work, "gui prefix")
+    exe, nd = os.path.join(pre, "bin", "ficus"), os.path.join(pre, "share", "ficus", "gui-native")
+    if not os.path.exists(exe):
+        os.makedirs(os.path.dirname(exe)); os.makedirs(nd)
+        shutil.copy(elm, exe)
+        shutil.copy(os.path.join(REPO, "runtime", "fic_host.h"), nd)
+        with open(os.path.join(work, "stub.c"), "w") as f: f.write(STUB_GUI)
+        for c in (["gcc", "-std=c99", "-fPIE", "-D_DEFAULT_SOURCE", "-I" + nd, "-c", os.path.join(work, "stub.c"), "-o", os.path.join(work, "stub.o")],
+                  ["ar", "rcs", os.path.join(nd, "libficgui.a"), os.path.join(work, "stub.o")]):
+            subprocess.run(c, check=True, capture_output=True)
+        with open(os.path.join(nd, "link.txt"), "w") as f: f.write("{dir}/libficgui.a -lm\n")
+    return exe
+
+
+def case(name, kind, tree, sub, entry, script, elm, home, work, native="exe"):
     w = os.path.join(work, name)
     env = dict(os.environ, ELM_HOME=home, FICUS_HOME=home)
     de, dj, df = (os.path.join(w, k) for k in ("elm", "js", "fic"))
@@ -96,7 +137,10 @@ def case(name, kind, tree, sub, entry, script, elm, home, work):
     else:
         rc, got, err = drive("index.html", script, df)
         if rc != 0 or got != exp: bad.append("page: exit %d, TRACE DIFFERS\n--- ficus\n%s--- elm\n%s%s" % (rc, got[:2000], exp[:2000], err[-600:]))
-    rc, out, err = sh([elm, "make", entry + ".fic", "--output=out/prog"], df, env)
+    if native == "gui":
+        rc, out, err = sh([gui_ficus(elm, work), "make", entry + ".fic", "--output=out/prog.gui"], df, env)
+    else:
+        rc, out, err = sh([elm, "make", entry + ".fic", "--output=out/prog"], df, env)
     if rc != 0: bad.append("native: make failed: " + (out + err)[-1500:])
     elif kind != "browser":
         rc, out, err = sh(CAP + [os.path.join(df, "out", "prog")], df, timeout=60)
@@ -135,20 +179,22 @@ def main():
             return os.path.join(h, os.path.basename(src.rstrip("/")))
         home = a.elm_home or private(os.path.join(WS, "elm-home-difftest", "0.19.3"), "home")
         jobs = []
-        for n, (kind, sub) in CASES.items():
+        for n, spec in CASES.items():
+            kind, sub = spec[:2]
+            mod = spec[2] if len(spec) > 2 else "Main"
             d = os.path.join(HERE, "cases", n)
             if not os.path.isdir(d): continue
             s = os.path.join(d, "script.json")
-            jobs.append((n, kind, d, ".", "Main" if sub == "." else sub + "/Main", s if os.path.exists(s) else None, home))
+            jobs.append((n, kind, d, ".", mod if sub == "." else sub + "/" + mod, s if os.path.exists(s) else None, home, spec[3] if len(spec) > 3 else "exe"))
         for n, spec in PROGRAMS.items():
             kind, sub, entry = spec[:3]
             pdir, sname = spec[3:] if len(spec) == 5 else (n, "script.json")
             d = os.path.join(HERE, "programs", pdir)
-            jobs.append((n, kind, d, sub, entry, os.path.join(d, sname) if sname else None, home))
+            jobs.append((n, kind, d, sub, entry, os.path.join(d, sname) if sname else None, home, "exe"))
         failed = total = 0
-        for n, kind, tree, sub, entry, script, h in jobs:
+        for n, kind, tree, sub, entry, script, h, native in jobs:
             if want and n not in want: continue
-            bad = case(n, kind, tree, sub, entry, script, elm, h, work)
+            bad = case(n, kind, tree, sub, entry, script, elm, h, work, native)
             total += 1; failed += 1 if bad else 0
             print(("FAIL %s: %s" % (n, "\n  ".join(bad))) if bad else "ok   %s" % n, flush=True)
         print("compat: %d cases, %d failed" % (total, failed))

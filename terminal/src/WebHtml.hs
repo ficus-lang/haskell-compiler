@@ -45,6 +45,7 @@ import qualified Elm.ModuleName as ModuleName
 import qualified Ficus.Dist as Dist
 import Gzip (gzip)
 import qualified WasmReactor
+import WasmSize (compactShim)
 
 
 -- | WEB-html: does `make` without --output give a WASM page when it can (False: Elm's JavaScript page, as before WEB-html)?
@@ -172,22 +173,6 @@ writeNativePage domRecover html moduleName program =
         <> "try {\n"
         <> "  globalThis.app = await init({ node: document.getElementById(\"elm\"), onTrace: window.__ficusTrace });\n"     -- GUI-R5d
         <> "}\n"
-
-
--- | WEB-size: the shim as the embedded page carries it, without comment lines, blank lines and indentation. The code lines and
--- their breaks stay, so JavaScript's semicolon insertion is unchanged. The text is left as it is when a code line could open
--- something that spans lines: an odd number of backticks, an unclosed block comment, or a final backslash. NAME.mjs keeps all.
-compactShim :: BS.ByteString -> BS.ByteString
-compactShim text
-  | any mayContinue code = text
-  | otherwise = BS8.unlines code
-  where
-    code = filter isCode (map (BS8.dropWhile (\c -> c == ' ' || c == '\t')) (BS8.lines text))
-    isCode line = not (BS.null line || "//" `BS.isPrefixOf` line)
-    mayContinue line =
-      odd (BS8.count '`' line)
-      || ("/*" `BS.isInfixOf` line && not ("*/" `BS.isInfixOf` line))
-      || "\\" `BS.isSuffixOf` line
 
 
 -- | Elm's page (Generate.Html.sandwich) around a module script

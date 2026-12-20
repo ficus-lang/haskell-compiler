@@ -34,6 +34,7 @@ def one(cmd, label, env):
     check(label + ": --help exits 0", rc == 0, (rc, err))
     names = re.findall(r"^\s+\S+ (\S+)\s+--help$", overview, re.M)
     check(label + ": --help lists commands, playground among them", len(names) >= 8 and "playground" in names, names)
+    check(label + ": --help lists lsp (L5: the self-hosted compiler too)", "lsp" in names, names)
     rc2, out2, _ = go("help")
     check(label + ": help is --help", rc2 == 0 and out2 == overview, (rc2, out2[:300]))
     for name in names:

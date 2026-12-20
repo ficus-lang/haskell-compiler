@@ -71,7 +71,7 @@ mapRange from to (Range sr sc er ec) =
 
 -- | the smallest spot that holds the position (line from 0, offset in UTF-16 from 0)
 spotAt :: Index -> Int -> Int -> Maybe (Spot [Char])
-spotAt (Index _ source _ found _) line units =
+spotAt (Index _ source _ found _ _) line units =
   let
     row = line + 1
     col = column source line units

@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 """L1, L2 (docs/notes/L1.md, L2.md): a scripted client of `ficus lsp`.
 
-  lsp_client.py --elm BIN [--elm-home DIR] [--keep]      (BIN: a name in bin/ or a path)
+  lsp_client.py --elm BIN [--elm-home DIR] [--keep] [--answers OUT] [--same-as FILE]      (BIN: a name in bin/ or a path)
+  lsp_client.py --elm ficus.exe --wine --quick      L5: Windows under wine: initialize, a diagnostic, a hover
 
 Works on copies of projects/A (plain Elm) and projects/B (.elm and .fic, the ELMEXT-1 projects) in a new directory under TMPDIR, with a
 fresh copy of elm-home-difftest/0.19.3 as FICUS_HOME.  Diagnostics are compared with `make --report=json` of the same build, the regions
 mapped here to UTF-16 positions.  Prints ok/FAIL lines and `lsp: N checks, M failed`; exit 1 on a failure.
+
+L5: every answer the checks look at (replies, the diagnostics of each `ficus/sync`, single messages) is kept in order; --answers
+writes them as JSON (the scratch directory as <WORK>, times as N ms), --same-as compares them with such a file (one more check), so
+the Haskell and the self-hosted server can be compared.
 """
 import argparse, json, os, queue, re, shutil, signal, subprocess, sys, tempfile, threading, time, urllib.parse
 
@@ -13,6 +18,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 W = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))     # the workspace
 
 checks = failed = 0
+ANSWERS = []            # L5: what the checks saw, in order
+WINE = False            # L5: the server is ficus.exe under wine: its paths are Z:\...
 
 
 def check(name, ok, detail=""):
@@ -26,14 +33,15 @@ def check(name, ok, detail=""):
 
 
 def uri(path):
-    return "file://" + urllib.parse.quote(path)
+    return ("file:///Z:" if WINE else "file://") + urllib.parse.quote(path)
 
 
 class Server:
-    def __init__(self, exe, env, cwd):
-        self.p = subprocess.Popen([exe, "lsp", "--stdio"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+    def __init__(self, exe, env, cwd, wrap=()):
+        self.p = subprocess.Popen(list(wrap) + (["wine"] if WINE else []) + [exe, "lsp", "--stdio"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=subprocess.PIPE, env=env, cwd=cwd)
         self.inbox = queue.Queue()
+        self.pending = []               # messages that came before the reply that request() waited for
         self.texts = queue.Queue()
         self.logs = []                  # window/logMessage texts, in order
         self.ident = 0
@@ -75,8 +83,23 @@ class Server:
 
     def request(self, method, params):
         self.ident += 1
-        self.raw(self.frame({"jsonrpc": "2.0", "id": self.ident, "method": method, "params": params}))
-        return self.receive()
+        ident = self.ident
+        self.raw(self.frame({"jsonrpc": "2.0", "id": ident, "method": method, "params": params}))
+        while True:
+            m = self.incoming(120)
+            if m is None or (m.get("id") == ident and "method" not in m):
+                ANSWERS.append({method: m})
+                return m
+            self.pending.append(m)
+
+    def incoming(self, timeout):
+        try:
+            return self.inbox.get(timeout=timeout)
+        except queue.Empty:
+            return None
+
+    def get(self, timeout):
+        return self.pending.pop(0) if self.pending else self.incoming(timeout)
 
     def logged(self, needle):
         return [m for m in self.logs if needle in m]
@@ -89,10 +112,9 @@ class Server:
             return None
 
     def receive(self, timeout=120):
-        try:
-            return self.inbox.get(timeout=timeout)
-        except queue.Empty:
-            return None
+        m = self.get(timeout)
+        ANSWERS.append({"receive": m})
+        return m
 
     def diagnostics(self):
         """the notifications until no check runs, {uri: list}: `ficus/sync` is answered then"""
@@ -101,10 +123,11 @@ class Server:
         self.raw(self.frame({"jsonrpc": "2.0", "id": marker, "method": "ficus/sync", "params": {}}))
         found = {}
         while True:
-            m = self.receive()
+            m = self.get(120)
             if m is None:
-                return {"?": "no answer"}
-            if m.get("id") == marker:
+                found = {"?": "no answer"}
+            if m is None or m.get("id") == marker:
+                ANSWERS.append({"diagnostics": found})
                 return found
             if m.get("method") == "textDocument/publishDiagnostics":
                 found[m["params"]["uri"]] = m["params"]["diagnostics"]
@@ -377,7 +400,10 @@ def mixed(exe, env, root):
     check("symbols: a file that is not open is read; a record alias", r and names(r.get("result", [])) == [("P", 23, []), ("size", 13, [])], r)
     write(other, "module Other exposing (..)\n\nf = (\n")
     r = s.symbols(other)
-    check("symbols: a module that does not parse has none", r and r.get("result") == [], r)
+    check("symbols: a broken declaration is listed", r and names(r.get("result", [])) == [("f", 13, [])], r)
+    write(other, "module Other exposing (\n\nf = 1\n")
+    r = s.symbols(other)
+    check("symbols: a module with a broken header has none", r and r.get("result") == [], r)
     os.remove(other)
 
     s.notify("textDocument/didClose", {"textDocument": {"uri": uri(shapes)}})
@@ -548,8 +574,18 @@ def answers(exe, env, root, label, mixed_project):
     write(counter, good.replace("count + delta", "count + delta )"))
     s.save(counter)
     s.diagnostics()
+    check(label + ": nothing to say inside the broken declaration",
+          s.query("hover", counter, "count + delta", offset=8)["result"] is None)
+    r = s.query("hover", counter, "wrap w =")["result"]
+    check(label + ": a declaration beside it is not stale", r is not None and r["stale"] is False, r)
+    write(counter, good)
+    s.save(counter)
+    s.diagnostics()
+    write(counter, good.replace("module Counter exposing (", "module Counter exposing ((", 1))
+    s.save(counter)
+    s.diagnostics()
     r = s.query("hover", counter, "count + delta", offset=8)["result"]
-    check(label + ": after a syntax error the answer is stale", r is not None and r["stale"] is True
+    check(label + ": after a header error the answer is stale", r is not None and r["stale"] is True
           and r["contents"]["value"] == fence("delta : Int") + "\n\n_stale: the file changed since the last successful check_", r)
     r = s.goto(counter, "count + delta", offset=8)
     check(label + ": a stale definition", r is not None and r["stale"] is True, r)
@@ -764,7 +800,10 @@ def symbol_cache(exe, env, root):
     check("symbols: of the open buffer, not yet saved", [n[0] for n in names(now)] == [n[0] for n in names(good)] + ["added"], names(now))
     s.change(main, read(main) + "\nbroken = (\n")
     kept = s.symbols(main)["result"]
-    check("symbols: a buffer that does not parse keeps the last good ones", kept == now, names(kept))
+    check("symbols: a broken declaration keeps its entry", [n[0] for n in names(kept)][-1] == "broken"
+          and names(kept)[:-1] == names(good), names(kept))
+    s.change(main, read(main).replace("module Main exposing (main)", "module Main exposing (main"))
+    check("symbols: a broken header keeps the last good ones", s.symbols(main)["result"] == kept, names(s.symbols(main)["result"]))
     s.stop()
 
 
@@ -828,9 +867,40 @@ def missing(exe, env, root):
         check("hints: an action for " + d["message"].split("`")[1], found and len(found) == 1
               and found[0]["title"] == "Add type annotation", found)
         edits += found[0]["edit"]["changes"][uri(main)] if found else []
+    check("hints: each range is the whole name", all(
+        d["range"]["start"]["character"] == 0 and d["range"]["end"]["line"] == d["range"]["start"]["line"]
+        and d["range"]["end"]["character"] == len(d["message"].split("`")[1]) for d in hints), hints)
     check("hints: no action on another line", s.actions(main, 2) == [])
+    # L5: hints and actions of the buffer, before a save
+    def line_of(text, start):
+        return text.split("\n").index(start)
+
+    def inserted_at(found):
+        return found[0]["edit"]["changes"][uri(main)][0]["range"]["start"]["line"] if found and len(found) == 1 else None
+
     s.change(main, "\n" + UNANNOTATED)
-    check("hints: no action on an unsaved buffer", s.actions(main, 8) == [])
+    found = s.actions(main, 8)
+    check("hints: an action on a line that moved in the buffer", inserted_at(found) == 8, found)
+    s.change(main, UNANNOTATED.replace("    n * 2", "    n * 3"))
+    check("hints: no action for a definition that was edited", s.actions(main, 7) == [])
+    s.change(main, UNANNOTATED)
+    s.diagnostics()
+    typed = UNANNOTATED.replace("double n =", "double : Int -> Int\ndouble n =")
+    s.change(main, typed)
+    got = s.diagnostics()
+    shown = got.get(uri(main), [])
+    check("hints: the annotation in the buffer takes its hint away before a save",
+          sorted(d["message"].split("`")[1] for d in shown) == ["area", "main", "pairUp", "shout"], got)
+    shout = [d for d in shown if "`shout`" in d["message"]]
+    check("hints: the others are on their lines of the buffer", shout and shout[0]["range"]["start"]["line"] == line_of(typed, "shout who ="),
+          shout)
+    check("hints: no action for the annotated definition", s.actions(main, line_of(typed, "double n =")) == [])
+    found = s.actions(main, line_of(typed, "shout who ="))
+    check("hints: an action below the typed annotation", inserted_at(found) == line_of(typed, "shout who ="), found)
+    s.change(main, UNANNOTATED)
+    got = s.diagnostics()
+    check("hints: back when the annotation is taken away",
+          sorted(d["message"].split("`")[1] for d in got.get(uri(main), [])) == ["area", "double", "main", "pairUp", "shout"], got)
     annotated = apply_edits(UNANNOTATED, edits)
     write(main, annotated)
     s.change(main, annotated)
@@ -854,11 +924,189 @@ def missing(exe, env, root):
     s.stop()
 
 
+BEFORE_RECOVERY = """module Main exposing (main)
+
+import Counter
+import Html exposing (text)
+
+
+type Shape
+    = Square Int
+    | Round Int
+
+
+{-| Doc of area. -}
+area : Shape -> Int
+area shape =
+    case shape of
+        Square side ->
+            side * side
+
+        Round r ->
+            r * r
+
+
+double : Int -> Int
+double n =
+    n * 2
+
+
+label : Int -> String
+label n =
+    Counter.describe n
+
+
+total : Int
+total =
+    double (area (Square 2))
+
+
+main =
+    text (label total)
+"""
+
+
+def titles(got, path):
+    """(title, line from 0) of the errors of a file"""
+    return sorted((d["message"].split("\n")[0], d["range"]["start"]["line"]) for d in got.get(uri(path), []) if d["severity"] == 1)
+
+
+def line_of(text, needle):
+    return text[:text.index(needle)].count("\n")
+
+
+def error_lines(got, path):
+    return sorted(d["range"]["start"]["line"] for d in got.get(uri(path), []) if d["severity"] == 1)
+
+
+def good_below(s, main, label):
+    """hover and definition in the declarations below the broken ones"""
+    got = s.query("hover", main, "text (label total)", offset=6)["result"]
+    check(label + ": hover below, not stale", got and got["contents"]["value"].startswith("```elm\nlabel : Int -> String")
+          and got["stale"] is False, got)
+    got = target(s.goto(main, "text (label total)", offset=12))
+    check(label + ": definition below", got is not None and got[1] == line_of(read(main), "total =\n"), got)
+
+
+def recovery(exe, env, root):
+    """L4: a module with declarations that do not parse"""
+    main = os.path.join(root, "src", "Main.elm")
+    one = BEFORE_RECOVERY.replace("    n * 2\n", "    n * )\n")
+    two = one.replace("            side * side\n", "            side * )\n")
+    three = two.replace("    Counter.describe n\n", "    Counter.describe n )\n")
+    at_ = lambda text, needle: line_of(text, needle)
+    broken = {1: [at_(one, "n * )")], 2: [at_(two, "side * )"), at_(two, "n * )")],
+              3: [at_(three, "side * )"), at_(three, "n * )"), at_(three, "describe n )")]}
+
+    write(main, one)          # the first check of a fresh project: nothing is built yet
+    s = Server(exe, env, "/")
+    s.initialize()
+    s.open(main)
+    got = s.diagnostics()
+    for count, text in ((1, one), (2, two), (3, three)):
+        if count > 1:
+            write(main, text)
+            s.change(main, text)
+            s.save(main)
+            got = s.diagnostics()
+        label = "recovery %d broken" % count
+        check(label + ": one error for each, no other", error_lines(got, main) == broken[count], titles(got, main))
+        if count == 1:
+            want = make_report(exe, env, root, [main])
+            check(label + ": the message is that of make", want and nonempty(got) == want, (got, want))
+        if count < 3:
+            good_below(s, main, label)
+        hover = s.hover(main, "double (area", 0)
+        check(label + ": hover on a broken name shows its annotation", hover is not None
+              and hover.startswith("```elm\ndouble : Int -> Int"), hover)
+    check("recovery: the partial index is logged", s.logged("partial index of"), s.logs)
+    names_ = [n[0] for n in names(s.symbols(main)["result"])]
+    check("recovery: symbols list every declaration", all(n in names_ for n in ("Shape", "area", "double", "label", "total", "main")), names_)
+
+    typed = one.replace("total =\n    double (area (Square 2))", "total =\n    double \"x\"")
+    write(main, typed)
+    s.change(main, typed)
+    s.save(main)
+    got = s.diagnostics()
+    check("recovery: the type errors of the good declarations too",
+          error_lines(got, main) == sorted([at_(typed, "n * )"), at_(typed, "double \"x\"") ]), titles(got, main))
+    got = s.hover(main, "text (label total)", offset=6)
+    check("recovery: hover beside a type error", got is not None and got.startswith("```elm\nlabel : "), got)
+
+    bad_type = BEFORE_RECOVERY.replace("    | Round Int\n", "    | Round (\n")
+    write(main, bad_type)
+    s.change(main, bad_type)
+    s.save(main)
+    got = s.diagnostics()
+    check("recovery: a broken type that good code uses: one error", len(error_lines(got, main)) == 1, titles(got, main))
+    good_below(s, main, "recovery: broken type")
+    got = s.hover(main, "double (area", offset=8)
+    check("recovery: hover a user of the broken type", got is not None and got.startswith("```elm\narea : Shape -> Int"), got)
+
+    write(main, BEFORE_RECOVERY)
+    s.change(main, BEFORE_RECOVERY)
+    s.save(main)
+    got = s.diagnostics()
+    check("recovery: the fix clears all", not nonempty(got), got)
+    header = BEFORE_RECOVERY.replace("module Main exposing (main)", "module Main exposing (main")
+    write(main, header)
+    s.change(main, header)
+    s.save(main)
+    got = s.diagnostics()
+    want = make_report(exe, env, root, [main])
+    check("recovery: a broken header: the one error of make", want and nonempty(got) == want, (got, want))
+    got = s.query("hover", main, "text (label total)", offset=6)["result"]
+    check("recovery: a broken header: the last good index, stale", got and got["stale"] is True, got)
+    s.stop()
+
+
+FIC_BROKEN = """module Shapes exposing (Shape(..), summary)
+
+
+type Shape
+    = Square Int
+    where
+        area : Shape -> Int
+        area (Square side) =
+            side * )
+
+
+type alias Pair =
+    { a : Int }
+
+
+first : Pair -> Int
+first p =
+    p.a
+
+
+summary : Int -> String
+summary extra =
+    String.fromInt (first { a = extra } + Shape.area (Square 1))
+"""
+
+
+def recovery_fic(exe, env, root):
+    shapes = os.path.join(root, "src", "Shapes.fic")
+    write(shapes, FIC_BROKEN)
+    s = Server(exe, env, "/")
+    s.initialize()
+    s.open(shapes)
+    got = s.diagnostics()
+    check("recovery .fic: a broken `where` block: one error", error_lines(got, shapes) == [line_of(FIC_BROKEN, "side * )")],
+          titles(got, shapes))
+    got = s.hover(shapes, "first { a")
+    check("recovery .fic: hover below", got is not None and got.startswith("```elm\nfirst : Pair -> Int"), got)
+    got = target(s.goto(shapes, "first { a"))
+    check("recovery .fic: definition", got is not None and got[1] == line_of(FIC_BROKEN, "first p ="), got)
+    s.stop()
+
+
 LARGE = os.path.join(W, "corpus", "apps", "elm-spa-example-master")
 
 
 def large(exe, env, work):
-    """L2: a larger project; also the times of a hover and a definition (median of 20)"""
+    """L2: a larger project; also the times of a hover, a definition and a check (median of 20)"""
     root = os.path.join(work, "spa")
     shutil.copytree(LARGE, root, ignore=shutil.ignore_patterns("elm-stuff", "tests", "assets"))
     manifest = os.path.join(root, "elm.json")
@@ -882,7 +1130,122 @@ def large(exe, env, work):
             times.append(time.monotonic() - begin)
         times.sort()
         print("time large %s: median of 20 %.1f ms (%s)" % (method, (times[9] + times[10]) * 500, "answered" if r.get("result") else "null"))
+
+    good = read(main)
+    for label, text in (("whole", good + "\n\nextra =\n    1\n"), ("one broken declaration", good + "\n\nextra =\n    )\n")):
+        times = []
+        for _ in range(20):
+            write(main, text)
+            s.change(main, text)
+            begin = time.monotonic()
+            s.save(main)
+            got = s.diagnostics()
+            times.append(time.monotonic() - begin)
+        times.sort()
+        print("time large check, %s: median of 20 %.0f ms" % (label, (times[9] + times[10]) * 500))
+    check("large: one broken declaration, one error", len(error_lines(got, main)) == 1, titles(got, main))
+    got = s.hover(main, needle, offset=5)
+    check("large: hover in a partial index", got is not None and got.startswith("```elm\ninit : "), got)
     s.stop()
+
+
+def offline(exe, env, work, copy):
+    """L6: a package that is not in the cache: one diagnostic on the project file, no network, ficus.lock unchanged"""
+    wrap = ["unshare", "-rn"] if shutil.which("unshare") and subprocess.run(["unshare", "-rn", "true"]).returncode == 0 else []
+    closed_proxy = {} if wrap else {name: "http://127.0.0.1:9" for name in ("http_proxy", "https_proxy", "HTTPS_PROXY")}
+    empty = os.path.join(work, "empty-home")
+    partial = os.path.join(work, "partial-home")
+    os.makedirs(empty)
+    shutil.copytree(os.path.join(env["FICUS_HOME"], "0.19.3"), os.path.join(partial, "0.19.3"))
+    shutil.rmtree(os.path.join(partial, "0.19.3", "packages", "elm", "html"))
+    lock = '{\n    "lock-version": 1,\n    "packages": {}\n}\n'
+    for label, home, outline in (("empty cache", empty, "elm.json"), ("one package gone", partial, "elm.json"),
+                                 ("empty cache, ficus.json", empty, "ficus.json")):
+        root = copy("A", "OFF" + str(len(os.listdir(work))))
+        if outline == "ficus.json":
+            os.rename(os.path.join(root, "elm.json"), os.path.join(root, outline))
+            write(os.path.join(root, "ficus.lock"), lock)
+        src = os.path.join(root, "src")
+        main, counter = os.path.join(src, "Main.elm"), os.path.join(src, "Counter.elm")
+        s = Server(exe, dict(env, FICUS_HOME=home, **closed_proxy), "/", wrap)
+        s.initialize()
+        s.open(main)
+        s.open(counter)
+        got = nonempty(s.diagnostics())
+        found = got.get(uri(os.path.join(root, outline)), [])
+        check("offline, %s: one diagnostic, on %s" % (label, outline), list(got) == [uri(os.path.join(root, outline))]
+              and len(found) == 1 and found[0]["code"] == "PACKAGE NOT IN THE CACHE" and "ficus install" in found[0]["message"], got)
+        if outline == "ficus.json":
+            check("offline: ficus.lock is unchanged", read(os.path.join(root, "ficus.lock")) == lock)
+        s.stop()
+
+    # the last good index is kept when a later check finds the package gone
+    root = copy("A", "OFFK")
+    main = os.path.join(root, "src", "Main.elm")
+    s = Server(exe, dict(env, FICUS_HOME=partial, **closed_proxy), "/", wrap)
+    shutil.copytree(os.path.join(env["FICUS_HOME"], "0.19.3", "packages", "elm", "html"),
+                    os.path.join(partial, "0.19.3", "packages", "elm", "html"))
+    s.initialize()
+    s.open(main)
+    good = s.diagnostics()
+    before = s.hover(main, "Counter.step 1", offset=8)
+    shutil.rmtree(os.path.join(partial, "0.19.3", "packages", "elm", "html"))
+    shutil.rmtree(os.path.join(root, "elm-stuff"), ignore_errors=True)
+    s.save(main)
+    got = nonempty(s.diagnostics())
+    after = s.hover(main, "Counter.step 1", offset=8)
+    check("offline: the last good index still answers", not nonempty(good) and list(got) == [uri(os.path.join(root, "elm.json"))]
+          and before is not None and after is not None and after.startswith(before), (good, got, before, after))
+    s.stop()
+
+
+def wine_quick(exe, env, root):
+    """L5: ficus.exe under wine (the Windows twin: pipes, the child check, its timeout poll)"""
+    main = os.path.join(root, "src", "Main.elm")
+    good = read(main)
+    bad = good.replace("-- broken = Counter.step", "broken = Counter.step")
+    s = Server(exe, env, root)
+    r = s.initialize()
+    caps = (r or {}).get("result", {}).get("capabilities", {})
+    check("wine: initialize answers with the capabilities", caps.get("hoverProvider") is True, r)
+    s.notify("initialized", {})
+    write(main, bad)
+    s.open(main)
+    got = s.diagnostics()
+    found = [d for d in got.get(uri(main), []) if d["severity"] == 1]
+    check("wine: a type error is a diagnostic on its line", len(found) == 1 and found[0]["code"] == "TYPE MISMATCH"
+          and found[0]["range"]["start"]["line"] == bad.split("\n").index("broken = Counter.step \"one\" 0"), got)
+    write(main, good)
+    s.change(main, good)
+    s.save(main)
+    got = s.diagnostics()
+    check("wine: fixed, the error is gone", got == {uri(main): []}, got)
+    hover = s.hover(main, "Counter.step 1", offset=8)
+    check("wine: hover of an imported name", hover is not None and "step : Int -> Int -> Int" in hover, hover)
+    answer, code = s.stop()
+    check("wine: shutdown and exit", code == 0, (answer, code))
+
+
+def normalized(work, home):
+    """the answers as JSON text without what differs from run to run"""
+    text = json.dumps(ANSWERS, indent=1, ensure_ascii=False, sort_keys=True)
+    for path, name in ((home, "<HOME>"), (work, "<WORK>")):
+        text = text.replace(urllib.parse.quote(path), name).replace(path, name)
+    return re.sub(r"\b\d+ ms\b", "N ms", text)
+
+
+def same_as(a, work, home):
+    text = normalized(work, home)
+    if a.answers:
+        with open(a.answers, "w", encoding="utf-8") as f:
+            f.write(text)
+    if a.same_as:
+        mine, theirs = json.loads(text), json.load(open(a.same_as, encoding="utf-8"))
+        first = next((i for i, (x, y) in enumerate(zip(mine, theirs)) if x != y), None)
+        check("answers: the same as %s (%d answers)" % (os.path.basename(a.same_as), len(mine)),
+              first is None and len(mine) == len(theirs),
+              "lengths %d, %d" % (len(mine), len(theirs)) if first is None else
+              "answer %d:\n     %s\n     %s" % (first, json.dumps(mine[first])[:900], json.dumps(theirs[first])[:900]))
 
 
 def main():
@@ -891,6 +1254,10 @@ def main():
     ap.add_argument("--elm-home", help="a package home to use (default: a fresh copy of elm-home-difftest/0.19.3)")
     ap.add_argument("--keep", action="store_true")
     ap.add_argument("--l2r", action="store_true", help="only the L2-R review cases (projects/R)")
+    ap.add_argument("--answers", help="L5: write the answers the checks saw to this JSON file")
+    ap.add_argument("--same-as", help="L5: compare the answers with this file of --answers (one more check)")
+    ap.add_argument("--wine", action="store_true", help="L5: BIN is ficus.exe, run by wine")
+    ap.add_argument("--quick", action="store_true", help="L5: only the wine smoke test")
     a = ap.parse_args()
     exe = os.path.abspath(a.elm) if os.path.exists(a.elm) else os.path.join(W, "bin", a.elm)
 
@@ -901,6 +1268,10 @@ def main():
             home = os.path.join(work, "home")
             shutil.copytree(os.path.join(W, "elm-home-difftest", "0.19.3"), os.path.join(home, "0.19.3"))
         env = dict(os.environ, FICUS_HOME=os.path.abspath(home))
+        if a.wine:
+            global WINE
+            WINE = True
+            env["WINEDEBUG"] = "-all"
         for name in ("ELM_HOME", "FICUS_LSP_CHILD_WAIT"):
             env.pop(name, None)
 
@@ -909,6 +1280,10 @@ def main():
             shutil.copytree(os.path.join(HERE, "projects", source), target)
             return target
 
+        if a.quick:
+            wine_quick(exe, env, copy("A", "W"))
+            print("lsp: %d checks, %d failed" % (checks, failed))
+            sys.exit(1 if failed else 0)
         l2r(exe, env, copy("R", "R"))
         if a.l2r:
             print("lsp: %d checks, %d failed" % (checks, failed))
@@ -921,6 +1296,8 @@ def main():
         missing(exe, env, copy("A", "T6"))
         framing(exe, env, work)
         ids(exe, env)
+        recovery(exe, env, copy("A", "RC"))
+        recovery_fic(exe, env, copy("B", "RF"))
         answers(exe, env, copy("A", "A4"), "Elm", False)
         answers(exe, env, copy("B", "B4"), "mixed", True)
         large(exe, env, work)
@@ -931,6 +1308,8 @@ def main():
         mixed(exe, env, copy("B", "B2"))
         project_errors(exe, env, copy("A", "A2"))
         killed(exe, env, copy("B", "B3"))
+        offline(exe, env, work, copy)
+        same_as(a, work, home)
     finally:
         if a.keep:
             print("kept " + work)

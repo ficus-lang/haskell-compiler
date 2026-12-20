@@ -58,6 +58,7 @@ data Index =
     , _defs :: [([Char], (Range, Int))]  -- the definitions of the module: name, its region, the row its doc is above
     , _spots :: [Spot [Char]]
     , _missing :: [([Char], Range, Maybe [Char])]   -- L2b: definitions without annotation, and the annotation to add
+    , _partial :: Bool                   -- L4: made without the declarations that do not parse or check
     }
 
 
@@ -66,13 +67,20 @@ data Index =
 
 
 encode :: Index -> B.Builder
-encode (Index path source defs spots missing) =
+encode (Index path source defs spots missing partial) =
   eString path <> eString source <> E.list32 eDef defs <> E.list32 eSpot spots <> E.list32 eMissing missing
+    <> E.u8 (if partial then 1 else 0)
 
 
 decoder :: D.Decoder Index
 decoder =
-  D.map5 Index dString dString (D.list32 dDef) (D.list32 dSpot) (D.list32 dMissing)
+  do  path <- dString
+      source <- dString
+      defs <- D.list32 dDef
+      spots <- D.list32 dSpot
+      missing <- D.list32 dMissing
+      partial <- D.u8
+      return (Index path source defs spots missing (partial == 1))
 
 
 eString :: [Char] -> B.Builder

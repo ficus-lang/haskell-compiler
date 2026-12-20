@@ -29,7 +29,10 @@ def int_module(T, bits, signed):
     ms = [("zero", T, "", "0"), ("add", f"{T} -> {T} -> {T}", "a _", "a"), ("sub", f"{T} -> {T} -> {T}", "a _", "a"), ("mul", f"{T} -> {T} -> {T}", "a _", "a"),
           ("pow", f"{T} -> {T} -> {T}", "a _", "a"), ("neg", f"{T} -> {T}", "a", "a"), ("abs", f"{T} -> {T}", "a", "a"),
           ("fromInt", f"Int -> {T}", "_", f"Fic{T}Builtin"), ("compare", f"{T} -> {T} -> Order", "_ _", "EQ"),
-          ("idiv", f"{T} -> {T} -> {T}", "a _", "a"), ("mod", f"{T} -> {T} -> {T}", "a _", "a"), ("rem", f"{T} -> {T} -> {T}", "a _", "a")]
+          ("idiv", f"{T} -> {T} -> {T}", "a _", "a"), ("mod", f"{T} -> {T} -> {T}", "a _", "a"), ("rem", f"{T} -> {T} -> {T}", "a _", "a"),
+          # BITOPS: the attached functions behind `&&&`, `|||`, `^^^`, `<<<`, `>>>` (the module functions of the same names stay)
+          ("and", f"{T} -> {T} -> {T}", "a _", "a"), ("or", f"{T} -> {T} -> {T}", "a _", "a"), ("xor", f"{T} -> {T} -> {T}", "a _", "a"),
+          ("shiftLeftBy", f"Int -> {T} -> {T}", "_ a", "a"), ("shiftRightBy", f"Int -> {T} -> {T}", "_ a", "a")]
     maxv = "fromInt -1" if (T == "Word64") else f"fromInt {hi}"
     minv = f"fromInt {lo}"
     if T == "Word64":

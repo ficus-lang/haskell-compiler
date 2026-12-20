@@ -1,0 +1,5 @@
+module StringOr exposing (r)
+
+
+r =
+    "a" ||| "b"

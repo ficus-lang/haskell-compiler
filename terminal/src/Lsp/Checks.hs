@@ -1,150 +1,138 @@
 module Lsp.Checks
   ( Outcome(..)
-  , Running(..)
+  , Running
   , start
+  , poll
   , cancel
+  , failed
   )
   where
 
--- L2b (docs/notes/L2b.md): the checks that run. Each is a thread that runs the child (`__lsp-check`), ends it when it takes too long
--- or is cancelled, and hands the outcome to the server's loop. A check that replaces one waits until that one's child is gone.
+-- L2b (docs/notes/L2b.md): the checks that run. Each is a child (`__lsp-check`) that is ended when it takes too long or is
+-- cancelled. L5 (docs/notes/L5.md): no threads; Lsp.Server polls the running checks between messages (Lsp.Host is the system),
+-- so this module is translated for the self-hosted compiler.
 
-import qualified Control.Concurrent as Concurrent
-import Control.Concurrent.MVar (MVar, newEmptyMVar, putMVar, readMVar)
 import qualified Control.Exception as E
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.UTF8 as BU
-import Data.IORef (IORef, newIORef, readIORef, writeIORef)
-import GHC.Clock (getMonotonicTime)
+import qualified Data.List as List
 import qualified System.Directory as Dir
 import qualified System.Environment as Env
-import qualified System.Exit as Exit
 import qualified System.IO as IO
-import qualified System.Process as Proc
 
 import qualified File
+import qualified Lsp.Host as Host
 import qualified Lsp.Index as Index
 import qualified Lsp.Rules as Rules
-import qualified NullDevice
 
 
 data Outcome
   = Cancelled
-  -- | the problems of the files, the indexes, the milliseconds it took and, for a child that failed, how
-  | Finished [Rules.FileReport] [Index.Index] Int (Maybe [Char])
+  -- | the problems of the files, those of the files that L4 recovered, the indexes, the milliseconds it took and, for a child
+  -- that failed, how
+  | Finished [Rules.FileReport] [Rules.FileReport] [Index.Index] Int (Maybe [Char])
 
 
+-- | the child, when it began, its time limit in milliseconds, its output, its errors, the directory of its indexes
 data Running =
-  Running
-    { _cancelled :: IORef Bool
-    , _done :: MVar ()                  -- filled when the child is gone and the outcome was handed over
-    }
+  Running Host.Child Int Int FilePath FilePath FilePath
+
+
+-- | `start root files seconds`: the child runs in ROOT; its standard input and output are not the protocol's
+start :: FilePath -> [FilePath] -> Int -> IO Running
+start root files seconds =
+  do  exe <- Env.getExecutablePath
+      directory <- Dir.getTemporaryDirectory
+      (out, handle) <- IO.openBinaryTempFile directory "lsp-check.txt"
+      IO.hClose handle
+      let err = out ++ ".err"
+      let indexDir = out ++ ".idx.d"
+      Dir.createDirectoryIfMissing True indexDir
+      began <- Host.nowMillis
+      child <- E.onException (Host.spawn exe ("__lsp-check" : root : indexDir : files) root out err) (clean out err indexDir)
+      return (Running child began (seconds * 1000) out err indexDir)
+
+
+-- | Nothing while the child runs; when it ended, or its time is up (then it is ended), the outcome
+poll :: Running -> IO (Maybe Outcome)
+poll running@(Running child began limit _ _ _) =
+  do  exited <- Host.poll child
+      now <- Host.nowMillis
+      case exited of
+        Just code ->
+          fmap Just (E.finally (collect running code (now - began)) (cleanUp running))
+
+        Nothing ->
+          if now - began > limit
+            then
+              do  Host.kill child
+                  cleanUp running
+                  let how = "did not finish within " ++ show (div limit 1000) ++ " s and was ended"
+                  return (Just (Finished (Rules.timeoutReport how) [] [] (now - began) (Just how)))
+            else return Nothing
 
 
 cancel :: Running -> IO ()
-cancel (Running cancelled _) =
-  writeIORef cancelled True
+cancel running@(Running child _ _ _ _ _) =
+  do  Host.kill child
+      cleanUp running
 
 
--- | `start previous root files seconds deliver`
-start :: Maybe Running -> FilePath -> [FilePath] -> Int -> (Outcome -> IO ()) -> IO Running
-start previous root files seconds deliver =
-  do  cancelled <- newIORef False
-      done <- newEmptyMVar
-      let body =
-            do  maybe (return ()) (readMVar . _done) previous
-                result <- E.try (runChild cancelled root files seconds)
-                deliver $
-                  case result of
-                    Right outcome -> outcome
-                    Left problem ->
-                      let how = "failed: " ++ show (problem :: E.SomeException)
-                      in Finished (Rules.crashReport how "") [] 0 (Just how)
-      _ <- Concurrent.forkIO (E.finally body (putMVar done ()))
-      return (Running cancelled done)
+-- | a check that could not be started or looked at
+failed :: E.SomeException -> Outcome
+failed problem =
+  let how = "failed: " ++ show problem in
+  Finished (Rules.crashReport how "") [] [] 0 (Just how)
 
 
-data End
-  = Exited Exit.ExitCode
-  | TimedOut
-  | Stopped
-
-
--- | polls, so that a cancel or the timeout can end the child
-await :: IORef Bool -> Double -> Proc.ProcessHandle -> IO End
-await cancelled deadline process =
-  do  exited <- Proc.getProcessExitCode process
-      case exited of
-        Just code ->
-          return (Exited code)
-
-        Nothing ->
-          do  stop <- readIORef cancelled
-              now <- getMonotonicTime
-              if stop || now > deadline
-                then
-                  do  Proc.terminateProcess process
-                      _ <- Proc.waitForProcess process
-                      return (if stop then Stopped else TimedOut)
-                else
-                  do  Concurrent.threadDelay 10000
-                      await cancelled deadline process
-
-
-runChild :: IORef Bool -> FilePath -> [FilePath] -> Int -> IO Outcome
-runChild cancelled root files seconds =
-  do  skip <- readIORef cancelled
-      if skip
-        then return Cancelled
+collect :: Running -> Int -> Int -> IO Outcome
+collect (Running _ _ _ out err indexDir) code ms =
+  do  -- `make --report=json` writes its report to one of the two
+      first <- BS.readFile out
+      second <- BS.readFile err
+      let output = BS.concat [first, second]
+      report <- Rules.parseReport output
+      indexes <- readIndexes indexDir
+      recovered <- readRecovered indexDir
+      if code == 0
+        then return (Finished [] [] indexes ms Nothing)
         else
-          do  exe <- Env.getExecutablePath
-              directory <- Dir.getTemporaryDirectory
-              (out, outHandle) <- IO.openBinaryTempFile directory "lsp-check.txt"
-              let indexDir = out ++ ".idx.d"
-              E.finally
-                (do  -- the child's standard input and output are not the protocol's
-                     Dir.createDirectoryIfMissing True indexDir
-                     nothing <- IO.openBinaryFile NullDevice.path IO.ReadMode
-                     let process = (Proc.proc exe ("__lsp-check" : root : indexDir : files))
-                                     { Proc.std_in = Proc.UseHandle nothing
-                                     , Proc.std_out = Proc.UseHandle outHandle
-                                     , Proc.std_err = Proc.UseHandle outHandle
-                                     }
-                     begin <- getMonotonicTime
-                     end <- Proc.withCreateProcess process $ \_ _ _ handle_ ->
-                              await cancelled (begin + fromIntegral seconds) handle_
-                     now <- getMonotonicTime
-                     let ms = round ((now - begin) * 1000)
-                     case end of
-                       Stopped ->
-                         return Cancelled
+          case report of
+            Just reports ->
+              return (Finished reports recovered indexes ms Nothing)
 
-                       TimedOut ->
-                         do  let how = "did not finish within " ++ show seconds ++ " s and was ended"
-                             return (Finished (Rules.timeoutReport how) [] ms (Just how))
+            Nothing ->
+              let how = if code < 0 then "was ended by signal " ++ show (negate code) else "ended with exit code " ++ show code
+              in return (Finished (Rules.crashReport how (BU.toString output)) recovered indexes ms (Just how))
 
-                       Exited code ->
-                         do  output <- BS.readFile out
-                             report <- Rules.parseReport output
-                             indexes <- readIndexes indexDir
-                             case (code, report) of
-                               (Exit.ExitSuccess, _) ->
-                                 return (Finished [] indexes ms Nothing)
 
-                               (_, Just reports) ->
-                                 return (Finished reports indexes ms Nothing)
+cleanUp :: Running -> IO ()
+cleanUp (Running _ _ _ out err indexDir) =
+  clean out err indexDir
 
-                               (Exit.ExitFailure n, Nothing) ->
-                                 let how = if n < 0 then "was ended by signal " ++ show (negate n) else "ended with exit code " ++ show n
-                                 in return (Finished (Rules.crashReport how (BU.toString output)) indexes ms (Just how)))
-                (do  IO.hClose outHandle
-                     Dir.removeFile out
-                     Dir.removeDirectoryRecursive indexDir)
+
+clean :: FilePath -> FilePath -> FilePath -> IO ()
+clean out err indexDir =
+  do  quietly (Dir.removeFile out)
+      quietly (Dir.removeFile err)
+      quietly (Dir.removeDirectoryRecursive indexDir)
+
+
+quietly :: IO () -> IO ()
+quietly action =
+  E.catch action (\problem -> const (return ()) (problem :: E.IOException))
 
 
 -- | an index that cannot be read (a killed child) is skipped
 readIndexes :: FilePath -> IO [Index.Index]
 readIndexes dir =
   do  names <- Dir.listDirectory dir
-      found <- mapM (\name -> File.readBytes Index.decoder (dir ++ "/" ++ name)) names
+      found <- mapM (\name -> File.readBytes Index.decoder (dir ++ "/" ++ name)) (filter (List.isSuffixOf ".idx") (List.sort names))
       return [ index | Just index <- found ]
+
+
+readRecovered :: FilePath -> IO [Rules.FileReport]
+readRecovered dir =
+  do  names <- Dir.listDirectory dir
+      found <- mapM (\name -> Rules.parseReport =<< BS.readFile (dir ++ "/" ++ name)) (filter (List.isSuffixOf ".rec") (List.sort names))
+      return (concat [ reports | Just reports <- found ])

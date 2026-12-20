@@ -15,6 +15,7 @@ import Commands (bump, diff, gui, init, install, intro, make, outro, playground,
 import qualified GuiCmd
 import qualified Playground
 import qualified Lsp.Server as Server
+import Lsp.Command (lsp)
 import qualified Publish
 import qualified Run
 
@@ -57,24 +58,6 @@ commands progArgs =
     , publish
     , lsp
     ]
-
-
--- LSP (not in Commands: the translated compiler has no language server until L5)
-
-
-lsp :: Terminal.Command
-lsp =
-  let
-    details =
-      "The `lsp` command is the language server of Ficus, for editors: it speaks the Language Server Protocol on standard\
-      \ input and output. It reports the errors of a project when a file is opened or saved, and the declarations of a file."
-
-    example =
-      reflow "An editor starts it: ficus lsp"
-  in
-  Terminal.command "lsp" Uncommon details example noArgs
-    (flags Server.Flags |-- onOff "stdio" "Standard input and output; this is the only transport.")
-    Server.run
 
 
 -- PUBLISH

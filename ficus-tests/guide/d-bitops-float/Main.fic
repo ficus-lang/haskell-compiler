@@ -1,0 +1,15 @@
+module Main exposing (main)
+
+
+mask : Float
+mask =
+    1.5 &&& 2.5
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log "mask" mask |> always (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

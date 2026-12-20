@@ -74,6 +74,26 @@ type Word32
         rem a _ =
             a
 
+        and : Word32 -> Word32 -> Word32
+        and a _ =
+            a
+
+        or : Word32 -> Word32 -> Word32
+        or a _ =
+            a
+
+        xor : Word32 -> Word32 -> Word32
+        xor a _ =
+            a
+
+        shiftLeftBy : Int -> Word32 -> Word32
+        shiftLeftBy _ a =
+            a
+
+        shiftRightBy : Int -> Word32 -> Word32
+        shiftRightBy _ a =
+            a
+
 
 -- KERNEL FUNCTIONS (types only)
 

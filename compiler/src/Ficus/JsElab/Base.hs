@@ -29,6 +29,7 @@ module Ficus.JsElab.Base
 import Control.Monad.State.Strict (State, get, put, modify')
 import qualified Data.Map as Map
 import qualified Data.Set as Set
+import qualified AST.BitOps as BitOps
 import qualified AST.Canonical as Can
 import qualified AST.Prim.Name as N
 import qualified Elm.ModuleName as ModuleName
@@ -161,7 +162,7 @@ varExpr env _ home name =
 
 varMembers :: [(R.Kind, [String])]
 varMembers =
-  [ (R.KNumber, ["add", "sub", "mul", "pow", "neg", "abs", "compare", "eq", "zero", "fromInt"])
+  [ (R.KNumber, ["add", "sub", "mul", "pow", "neg", "abs", "compare", "eq", "zero", "fromInt"] ++ BitOps.memberNames)     -- BITOPS: an `Int` literal
   , (R.KComparable, ["compare", "eq"]), (R.KCompAppend, ["compare", "eq", "append"]), (R.KAppendable, ["append", "eq"]) ]
 
 

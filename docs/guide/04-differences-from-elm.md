@@ -264,6 +264,64 @@ shiftLeftBy 64 1: 1
 
 `Bitwise64` does not exist in Elm. A module `Bitwise64` of your own wins over it (see 3.6).
 
+### 4.5.1 The bit operators `&&&` `|||` `^^^` `<<<` `>>>` (`.fic` files only)
+
+`.fic` modules have five bit operators, without an import. A `.elm` module does not have them (Elm's `I do not recognize the
+(&&&) operator`), and a module `Bits` of your project or of a package takes their place (its names are imported as usual;
+the operators are then unknown).
+
+| Written | Means | Level and grouping |
+| --- | --- | --- |
+| `x <<< n` | `shiftLeftBy n x` | `infix left 8` |
+| `x >>> n` | `shiftRightBy n x` | `infix left 8` |
+| `x &&& y` | `and x y` | `infix right 7` |
+| `x ^^^ y` | `xor x y` | `infix right 6` |
+| `x \|\|\| y` | `or x y` | `infix right 5` |
+
+Note the argument order: the value is on the left of a shift, but it is the **second** argument of `shiftLeftBy` and
+`shiftRightBy`, as everywhere in Elm.
+
+**Grouping.** Shifts bind tightest, then and, then xor, then or, as in C and Haskell, and all of them bind tighter than the
+comparisons: `x &&& mask == 0` is `(x &&& mask) == 0`, and `hi <<< 32 ||| lo` is `(hi <<< 32) ||| lo`. Unlike C, shifts and
+`&&&` bind tighter than `+` and `-`, and shifts tighter than `*`: `x <<< 2 + 1` is `(x <<< 2) + 1`. `a ^^^ b * c` and
+`a ||| b + c` do the arithmetic first. Mixing an operator with the arithmetic operator of its own level (`&&&` with `*`, `/`
+or `//`; `^^^` with `+` or `-`; a shift with `^`) is Elm's error "You cannot mix (*) and (&&&) without parentheses".
+
+**Types.** The operators work on every type that has the attached functions of the table, as `+` does with `add` (chapter 2):
+`Int` (64 bit; `>>>` keeps the sign), `Int8`, `Int16` and `Int32` (`>>>` keeps the sign), `Word8` to `Word64` (`>>>` brings
+in zeros), and your own types that define them. A shift count is taken modulo the width of the type: `1 <<< 64` is `1` for an
+`Int`, and `n <<< 8` is `n` for an `Int8`. `complement` and `shiftRightZfBy` stay ordinary functions.
+
+<!-- guide: d-bitops/Main.fic -->
+```elm
+pack : Int -> Int -> Int
+pack hi lo =
+    hi <<< 32 ||| lo
+```
+
+<!-- guide-out: d-bitops -->
+```text
+low: "52"
+pack: "21474836487"
+xor: "6"
+1 <<< 40: "1099511627776"
+-8 >>> 1: "-4"
+1 <<< 64: "1"
+Int8 -100 <<< 8: "-100"
+```
+
+**JavaScript.** An `Int` result is the same as in C and WebAssembly as long as the values stay within plus or minus 2^53, as
+for all `Int` arithmetic in JavaScript output; the operators compute on the 64 bit pattern, not with JavaScript's 32 bit
+operators. `Word64` is exact on every target.
+
+**`Float` has no bit operators:**
+
+<!-- guide-out: d-bitops-float err -->
+```text
+The (&&&) operator needs a type that has an attached `and` function, and `Float`
+does not have one.
+```
+
 ## 4.6 The library decisions L0 to L48
 
 Elm's behaviour is kept unless a row says otherwise. "Kept" means a known Elm quirk that packages depend on.
@@ -436,6 +494,67 @@ same nan list: False
 
   Elm 0.19.3 prints `same nan list: True`. Both differences come from the same cause; a value that is not polymorphic, or that is
   used at one type, behaves as in Elm.
+- **`==` on a record or a custom type value that holds NaN (C and WebAssembly).** Elm's `==` first asks whether both sides are
+  the same JavaScript object, so a value compares equal to itself even when a field is NaN. Ficus compares the fields, and
+  `NaN /= NaN`, so the same value compares unequal to itself. A list compares as in Elm here. This is a silent difference in
+  the result, with no error.
+
+<!-- guide: x-nan-identity/Main.fic -->
+```elm
+        unique =
+            Unique (zero / zero)
+
+        record =
+            { x = zero / zero }
+
+        list =
+            [ zero / zero ]
+    in
+    ( unique == unique, record == record, list == list )
+```
+
+<!-- guide-out: x-nan-identity -->
+```text
+same value: (False,False,True)
+```
+
+  Elm 0.19.3 prints:
+
+<!-- guide-out: x-nan-identity elm -->
+```text
+same value: (True,True,True)
+```
+
+- **A `case` or an `if` that chooses the program on the way to `main` (C and WebAssembly, for now).** `main` may reach
+  `Browser.sandbox`, `element`, `document` or `application` through function calls and `let`s, but not through a `case` or an
+  `if` that picks one of several. With `app config = case config of Nothing -> Browser.sandbox {..}; Just s -> Browser.sandbox {..}`
+  and `main = app (Just "configured")`, Elm 0.19.3's page shows `configured`; `ficus make` stops with:
+
+```text
+-- FICUS: the program cannot be compiled to C yet ------------------------------
+
+`main` reaches `Browser.sandbox` through `CaseMain.app` in a way that is not supported: main must reach it through function calls and `let`s only (no `if` or `case`
+choosing it), as in
+```
+
+  Move the `case` into the program's functions (`init`, `view`, `update`), or into the record that `main` gives to one
+  `Browser.sandbox`. JavaScript output (`--output=x.js` or `x.html` without `--target=wasm`) builds such a program as Elm does.
+- **Flags of type `Json.Value` must be given (WebAssembly pages).** A browser program whose flags are `Json.Value` (also
+  `Maybe Json.Value`) does not start when the page gives no flags: Elm passes JavaScript's `undefined` into the value, which a
+  Ficus `Json.Value` cannot hold. For `main : Program Json.Decode.Value () ()` started without flags, Elm 0.19.3's page shows
+  the view (`started`, and with `Maybe Json.Value` the flags are `Just undefined`); the Ficus page throws from its `init`:
+
+```text
+Error: Problem with the flags given to your Elm program on initialization.
+
+Problem with the given value:
+
+undefined
+
+Expecting a value: no flags were given, and Ficus does not pass JavaScript's undefined into a Json.Value
+```
+
+  Give the flags when the page starts the program. Other flag types behave as in Elm (`{}` and `()` take any value).
 - Cases that Elm 0.19.3 accepts and Ficus rejects: a recursive group that Elm's generalization bug lets through
   (one package, `mdgriffith/elm-markup 3.0.1`, in 581 packages scanned).
 
@@ -445,6 +564,9 @@ same nan list: False
 - Http and File are refused on native C. A WASM command needs the browser host for Http and File.
 - `derive` is refused on JavaScript output. `Vector` works on JavaScript.
 - `elm-explorations/markdown` is JavaScript only.
+- On C and WebAssembly (4.8): a `case` or `if` that chooses the program on the way to `main` is refused; `==` on a record or
+  custom type value holding NaN is `False` even for the same value (Elm: `True`); a WebAssembly page must give flags of type
+  `Json.Value`.
 - Known rejects: one package, `mdgriffith/elm-markup 3.0.1` (4.8).
 - `ficus test` is a first version: it runs the tests of a project as a native executable, or on WebAssembly with `--target=wasm` (see `ficus test --help`).
 - The C foreign function interface (`extern`) is in chapter 7; it is new and open to change.
@@ -472,6 +594,7 @@ Each row of the table is an open Elm issue; everything else in a JavaScript file
 | #2039 | `"</script>"` in a string ends the script of the HTML page | `</script` and `<!--` are written `<\/script`, `<\!--` in the page; the strings are the same |
 | #2357 | several programs in one file each have the ports of all of them | each has the ports its own `main` reaches |
 | #2149 | a link with `target="_self"` reloads a `Browser.application` instead of calling `onUrlRequest` | it calls `onUrlRequest`, as a link without a target (also in WebAssembly pages) |
+| #2032, #2060, #2144, #2245 | setting a property that the DOM refuses (`type` of a `textarea`, `className` of an SVG element: they have getters only), or an attribute whose name the DOM refuses (`""`, `"a b"`), throws in the view (a `TypeError` or a `DOMException`) and the program stops | the property is set as its attribute instead (`class`, `for`, else its own name) and a refused attribute name is skipped; also in WebAssembly pages. Only a program that reaches a property or attribute setter is written differently: every `Browser` program does, through Elm's own code; a static `Html` page that sets none does not |
 
 Two more are in how Elm draws `Html.Keyed` and `Html.Lazy` nodes (`Svg.Keyed` and `Svg.Lazy` too). Ficus draws the view in both
 cases, in JavaScript and in WebAssembly. In JavaScript only a program that uses such nodes is written differently, by one
