@@ -11,7 +11,8 @@ module Uninstall
 -- constraints: first every package at the version it has (so nothing moves), else the remaining direct dependencies exactly,
 -- within the next minor, the next major, and free. Of the solution only what the remaining direct dependencies and test
 -- dependencies reach is kept: direct, then indirect (reached from direct), test-direct, and test-indirect. So a package that
--- another one needs moves to "indirect", and packages that only the removed one needed go.
+-- another one needs moves to "indirect", and packages that only the removed one needed go. elm/json stays in every application,
+-- needed or not: Outline.read refuses one without it.
 
 import qualified Data.Map as Map
 import qualified System.Exit as Exit
@@ -113,7 +114,7 @@ removeFromApp root env@(Solver.Env cache _ connection registry) oldOutline pkg o
             Solver.Ok solution ->
               let
                 versions = Map.map detailsVersion solution
-                reachDirect = closure solution (Map.keys keptDirect) Map.empty
+                reachDirect = closure solution (Pkg.json : Map.keys keptDirect) Map.empty
                 reachTest = closure solution (Map.keys testDirect) Map.empty
                 newDirect = Map.intersection versions keptDirect
                 newTestDirect = Map.difference (Map.intersection versions testDirect) newDirect

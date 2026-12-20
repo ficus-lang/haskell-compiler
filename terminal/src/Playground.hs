@@ -591,10 +591,10 @@ writeIfChanged path bytes =
 -- PACKAGES (PG-5)
 
 
--- | A download may take longer than a compile.
+-- | A download may take longer than a compile: 180 s, unless FICUS_PLAYGROUND_TIMEOUT_MS (for the tests) says otherwise.
 changeLimitMs :: Project -> Int
 changeLimitMs project =
-  max 180000 (_limitMs project)
+  if _limitMs project == 60000 then 180000 else _limitMs project
 
 
 settingsPath :: Project -> FilePath

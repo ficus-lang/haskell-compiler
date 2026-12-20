@@ -45,7 +45,8 @@ export function addPackage(text, name, list) {
   return written(p);
 }
 
-// Remove: the direct dependency goes; what nothing else needs goes with it. When the list does not say what a remaining package
+// Remove: the direct dependency goes; what nothing else needs goes with it (but elm/json stays: the compiler wants it in every
+// application). When the list does not say what a remaining package
 // needs, nothing is pruned (the removed one becomes indirect): an elm.json with more than it needs still builds.
 export function removePackage(text, name, list) {
   const p = read(text);
@@ -66,7 +67,7 @@ export function removePackage(text, name, list) {
     }
     return seen;
   };
-  const fromDirect = reach(Object.keys(p.direct)), fromTest = reach(Object.keys(p.test));
+  const fromDirect = reach([...Object.keys(p.direct), ...("elm/json" in all ? ["elm/json"] : [])]), fromTest = reach(Object.keys(p.test));
   if (!known) { p.indirect[name] = all[name]; return written(p); }
   const indirect = {}, testIndirect = {};
   for (const x of fromDirect) if (!(x in p.direct) && !(x in p.test) && x in all) indirect[x] = all[x];
