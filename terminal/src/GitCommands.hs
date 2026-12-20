@@ -87,8 +87,8 @@ ficusInstall root pkg given update offline =
         if fromElm then
               case (given, oldOutline) of
                 (Just _, _) -> Task.throw (Exit.InstallGit (P.ElmPackageVersion pkg))
-                (Nothing, Outline.App outline) -> Install.attemptChanges root env oldOutline V.toChars =<< Install.makeAppPlan env pkg outline
-                (Nothing, Outline.Pkg outline) -> Install.attemptChanges root env oldOutline Con.toChars =<< Install.makePkgPlan env pkg outline
+                (Nothing, Outline.App outline) -> Install.attemptChanges root Reporting.ask env oldOutline V.toChars =<< Install.makeAppPlan env pkg outline
+                (Nothing, Outline.Pkg outline) -> Install.attemptChanges root Reporting.ask env oldOutline Con.toChars =<< Install.makePkgPlan env pkg outline
           else case oldOutline of
             Outline.Pkg _ ->
               Task.throw (Exit.InstallGit (P.GitIntoPackage pkg))
@@ -108,13 +108,13 @@ ficusInstall root pkg given update offline =
                           let newOutline = Outline.App outline
                                 { Outline._app_deps_direct = swap direct, Outline._app_deps_indirect = swap indirect
                                 , Outline._app_test_direct = swap testDirect, Outline._app_test_indirect = swap testIndirect }
-                          Install.attemptChanges root gitEnv oldOutline V.toChars
+                          Install.attemptChanges root Reporting.ask gitEnv oldOutline V.toChars
                             (Install.Changes (Map.singleton pkg (Install.Change old vsn)) newOutline)
                           recordIfThere root pkg vsn entry
 
                     Nothing ->
                       do  changes <- Install.makeAppPlan gitEnv pkg outline
-                          Install.attemptChanges root gitEnv oldOutline V.toChars changes
+                          Install.attemptChanges root Reporting.ask gitEnv oldOutline V.toChars changes
                           recordIfThere root pkg vsn entry
 
 
