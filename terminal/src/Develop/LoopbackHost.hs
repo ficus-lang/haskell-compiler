@@ -8,7 +8,7 @@ module Develop.LoopbackHost
 -- writes it [::1], but Windows PowerShell's Invoke-WebRequest (.NET Framework's HttpWebRequest) wrote another form on a real Windows 11
 -- (421 there): whatever a client writes for ::1 is taken, as the 8 groups of 16 bits: [::1], [0:0:0:0:0:0:0:1], leading zeros
 -- ([0000:...:0001]), either case, the last 32 bits as an IPv4 address ([::0.0.0.1]), and a zone after % ([::1%1], RFC 6874's
--- [::1%251]); Develop.Rules lowers the case of the Host before. Any other address is not loopback here, also ::ffff:127.0.0.1 (IPv4 through IPv6) and ::. Translated by t5: plain Haskell.
+-- [::1%251]); Develop.Rules lowers the case of the Host before. Any other address is not loopback here, also ::ffff:127.0.0.1 (IPv4 through IPv6) and ::. Translated by t5: plain Haskell (no do, mapM or Data.Char tests that t5 does not map).
 
 import qualified Data.Char as Char
 import qualified Data.List as List
@@ -31,10 +31,15 @@ validZone zone =
       True
 
     '%' : rest ->
-      not (null rest) && all (\c -> Char.isAscii c && (Char.isAlphaNum c || elem c "._~-%")) rest
+      not (null rest) && all zoneChar rest
 
     _ ->
       False
+
+
+zoneChar :: Char -> Bool
+zoneChar c =
+  (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || isDecimal c || elem c "._~-%"
 
 
 -- | The 8 groups of an IPv6 address in text (RFC 4291 section 2.2), or Nothing
@@ -42,14 +47,23 @@ groups :: String -> Maybe [Int]
 groups text =
   case splitOn "::" text of
     [whole] ->
-      do  parts <- pieces True whole
+      case pieces True whole of
+        Just parts ->
           if length parts == 8 then Just parts else Nothing
 
+        Nothing ->
+          Nothing
+
     [before, after] ->
-      do  front <- if null before then Just [] else pieces False before
-          back <- if null after then Just [] else pieces True after
-          let missing = 8 - length front - length back
+      case (if null before then Just [] else pieces False before, if null after then Just [] else pieces True after) of
+        (Just front, Just back) ->
+          let
+            missing = 8 - length front - length back
+          in
           if missing >= 1 then Just (front ++ replicate missing 0 ++ back) else Nothing
+
+        _ ->
+          Nothing
 
     _ ->
       Nothing
@@ -60,22 +74,45 @@ pieces :: Bool -> String -> Maybe [Int]
 pieces atEnd text =
   let
     parts = splitOn ":" text
-    lastPart = last parts
   in
-  if atEnd && elem '.' lastPart
+  if atEnd && elem '.' (last parts)
     then
-      do  front <- mapM hexGroup (init parts)
-          v4 <- ipv4 lastPart
+      case (allGroups (init parts), ipv4 (last parts)) of
+        (Just front, Just v4) ->
           Just (front ++ v4)
+
+        _ ->
+          Nothing
     else
-      mapM hexGroup parts
+      allGroups parts
+
+
+-- | Every part as a group of 16 bits, or Nothing if one is not
+allGroups :: [String] -> Maybe [Int]
+allGroups parts =
+  case parts of
+    [] ->
+      Just []
+
+    part : others ->
+      case (hexGroup part, allGroups others) of
+        (Just n, Just ns) ->
+          Just (n : ns)
+
+        _ ->
+          Nothing
 
 
 hexGroup :: String -> Maybe Int
 hexGroup part =
-  if not (null part) && length part <= 4 && all Char.isHexDigit part
+  if not (null part) && length part <= 4 && all isHex part
     then Just (List.foldl' (\n c -> n * 16 + Char.digitToInt c) 0 part)
     else Nothing
+
+
+isHex :: Char -> Bool
+isHex c =
+  (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
 
 
 -- | a.b.c.d (each 0 to 255 in decimal, no leading zero: RFC 3986's dec-octet) as two groups of 16 bits
@@ -83,10 +120,12 @@ ipv4 :: String -> Maybe [Int]
 ipv4 text =
   case splitOn "." text of
     [a, b, c, d] ->
-      do  bytes <- mapM byte [a, b, c, d]
-          case bytes of
-            [w, x, y, z] -> Just [w * 256 + x, y * 256 + z]
-            _ -> Nothing
+      case (byte a, byte b, byte c, byte d) of
+        (Just w, Just x, Just y, Just z) ->
+          Just [w * 256 + x, y * 256 + z]
+
+        _ ->
+          Nothing
 
     _ ->
       Nothing
@@ -94,11 +133,19 @@ ipv4 text =
 
 byte :: String -> Maybe Int
 byte part =
-  if not (null part) && length part <= 3 && all Char.isDigit part && (part == "0" || take 1 part /= "0")
+  if not (null part) && length part <= 3 && all isDecimal part && (part == "0" || take 1 part /= "0")
     then
-      let n = List.foldl' (\v c -> v * 10 + Char.digitToInt c) 0 part in
+      let
+        n = List.foldl' (\v c -> v * 10 + Char.digitToInt c) 0 part
+      in
       if n <= 255 then Just n else Nothing
-    else Nothing
+    else
+      Nothing
+
+
+isDecimal :: Char -> Bool
+isDecimal c =
+  c >= '0' && c <= '9'
 
 
 splitOn :: String -> String -> [String]

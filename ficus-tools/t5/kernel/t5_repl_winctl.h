@@ -9,8 +9,8 @@
    So: ctl_begin (from withReader, when the session starts) puts one handler in place for the rest of the program. It takes
    CTRL_C_EVENT always; Ctrl+Break and the closing of the console go on to the default handler, which ends the program. What it
    does with a Ctrl+C:
-   - a Ctrl+C that comes at most CTL_LATE ms after a child of delegate_ctlc ended belongs to that child (it was cancelled by it):
-     nothing more is done;
+   - a Ctrl+C that comes at most CTL_LATE ms after a child that Ctrl+C ended (exit code 0xC000013A, t5_win_reap) belongs to that
+     child: nothing more is done (a child that ended otherwise opens no such time: a Ctrl+C at the prompt just after an answer counts);
    - a Ctrl+C whose read the console itself ended (owed, below) is that read's: nothing more is done;
    - otherwise it is counted (pending), and a read that waits is ended (CancelSynchronousIo: Wine's console and a Ctrl+C sent by
      GenerateConsoleCtrlEvent do not end it). The count is set to 0 when a read begins: a Ctrl+C between two reads is for nothing.
