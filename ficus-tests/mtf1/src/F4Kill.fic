@@ -1,0 +1,143 @@
+module F4Kill exposing (main)
+
+-- MT-F1: kill racing with await. (a) A kill followed by an await from one process: a process that would never end gives Killed, also
+-- when its spawn is not delivered yet. (b) A killer, an awaiter and the end of the process race on three threads: Done with its value or
+-- Killed, and every await of that process gives the same. (c) A waiter that is killed while it waits gives Killed, and the process that it
+-- waited for ends as if nothing had happened.
+
+import Concurrent exposing (Exit(..), Pid)
+import Process
+import Task exposing (Task)
+
+
+loop : Int -> Int -> Int
+loop i acc =
+    if i <= 0 then
+        acc
+
+    else
+        loop (i - 1) (acc + modBy 7 (i * i + acc))
+
+
+{-| a step of about k microseconds -}
+work : Int -> Task x Int
+work k =
+    Task.succeed () |> Task.map (\_ -> loop (k * 300) 0)
+
+
+each : (a -> Task Never b) -> List a -> List b -> Task Never (List b)
+each f xs acc =
+    case xs of
+        [] ->
+            Task.succeed (List.reverse acc)
+
+        x :: rest ->
+            f x |> Task.andThen (\y -> each f rest (y :: acc))
+
+
+{-| the number of rounds that did not hold -}
+rounds : (Int -> Task Never Bool) -> Int -> Int -> Task Never Int
+rounds f i bad =
+    if i == 0 then
+        Task.succeed bad
+
+    else
+        f i
+            |> Task.andThen
+                (\ok ->
+                    rounds f
+                        (i - 1)
+                        (if ok then
+                            bad
+
+                         else
+                            bad + 1
+                        )
+                )
+
+
+forever : Task Never Int
+forever =
+    Process.sleep 1.0e9 |> Task.map (\_ -> 0)
+
+
+a : Int -> Task Never Bool
+a i =
+    Concurrent.spawn forever
+        |> Task.andThen
+            (\p ->
+                work (modBy 3 i * 10)
+                    |> Task.andThen (\_ -> Concurrent.kill p)
+                    |> Task.andThen (\_ -> Concurrent.await p)
+                    |> Task.map (\e -> e == Killed)
+            )
+
+
+b : Int -> Task Never Bool
+b i =
+    Concurrent.spawn (work (modBy 5 i * 5) |> Task.map (\_ -> i))
+        |> Task.andThen
+            (\p ->
+                Concurrent.spawn (work (modBy 4 i * 5) |> Task.andThen (\_ -> Concurrent.kill p))
+                    |> Task.andThen
+                        (\k ->
+                            Concurrent.spawn (Concurrent.await p)
+                                |> Task.andThen
+                                    (\w ->
+                                        work (modBy 3 i * 8)
+                                            |> Task.andThen (\_ -> Concurrent.await p)
+                                            |> Task.andThen
+                                                (\e ->
+                                                    Concurrent.await w
+                                                        |> Task.andThen (\ew -> Concurrent.await k |> Task.map (\_ -> (e == Done i || e == Killed) && ew == Done e))
+                                                )
+                                    )
+                        )
+            )
+
+
+c : Int -> Task Never Bool
+c i =
+    Concurrent.spawn (Process.sleep 1 |> Task.map (\_ -> i))
+        |> Task.andThen
+            (\p ->
+                Concurrent.spawn (Concurrent.await p |> Task.andThen (\_ -> forever))
+                    |> Task.andThen
+                        (\w ->
+                            work (modBy 4 i * 10)
+                                |> Task.andThen (\_ -> Concurrent.kill w)
+                                |> Task.andThen (\_ -> Concurrent.await w)
+                                |> Task.andThen (\ew -> Concurrent.await p |> Task.map (\e -> e == Done i && ew == Killed))
+                        )
+            )
+
+
+round : Int -> Task Never Bool
+round i =
+    a i |> Task.andThen (\x -> b i |> Task.andThen (\y -> c i |> Task.map (\z -> x && y && z)))
+
+
+all : Task Never (List (Exit Never Int))
+all =
+    each (\k -> Concurrent.spawn (rounds round (40 + k) 0)) (List.range 1 8) []
+        |> Task.andThen (\ps -> each Concurrent.await ps [])
+
+
+type Msg
+    = Got (List (Exit Never Int))
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case Debug.log "update" msg of
+        Got _ ->
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got all )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

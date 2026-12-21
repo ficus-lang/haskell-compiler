@@ -1,0 +1,105 @@
+module F2Race exposing (main)
+
+-- MT-F1: await racing with the end of the process. Rounds in which the child and the awaiting process work for nearly the same time, so the
+-- await meets a process whose spawn is not delivered yet, a running one, one that is ending and one that has ended. The exit value
+-- (a list, read by both) must be the child's, at a first and a second await; an awaiter on another thread races for the same process.
+
+import Concurrent exposing (Exit(..), Pid)
+import Task exposing (Task)
+
+
+loop : Int -> Int -> Int
+loop i acc =
+    if i <= 0 then
+        acc
+
+    else
+        loop (i - 1) (acc + modBy 7 (i * i + acc))
+
+
+{-| a step of about k microseconds -}
+work : Int -> Task x Int
+work k =
+    Task.succeed () |> Task.map (\_ -> loop (k * 300) 0)
+
+
+each : (a -> Task Never b) -> List a -> List b -> Task Never (List b)
+each f xs acc =
+    case xs of
+        [] ->
+            Task.succeed (List.reverse acc)
+
+        x :: rest ->
+            f x |> Task.andThen (\y -> each f rest (y :: acc))
+
+
+{-| the number of rounds that did not hold -}
+rounds : (Int -> Task Never Bool) -> Int -> Int -> Task Never Int
+rounds f i bad =
+    if i == 0 then
+        Task.succeed bad
+
+    else
+        f i
+            |> Task.andThen
+                (\ok ->
+                    rounds f
+                        (i - 1)
+                        (if ok then
+                            bad
+
+                         else
+                            bad + 1
+                        )
+                )
+
+
+child : Int -> Task Never (List Int)
+child i =
+    work (modBy 5 i * 4) |> Task.map (\_ -> List.range i (i + 3))
+
+
+awaiter : Pid (Exit Never (List Int)) Never -> Int -> Task Never Bool
+awaiter p i =
+    work (modBy 6 i * 3) |> Task.andThen (\_ -> Concurrent.await p) |> Task.map (\e -> e == Done (List.range i (i + 3)))
+
+
+round : Int -> Task Never Bool
+round i =
+    Concurrent.spawn (child i)
+        |> Task.andThen
+            (\p ->
+                Concurrent.spawn (awaiter p i)
+                    |> Task.andThen
+                        (\w ->
+                            awaiter p (i // 5 + i)
+                                |> Task.andThen (\_ -> Concurrent.await p)
+                                |> Task.andThen (\e -> Concurrent.await w |> Task.map (\ew -> e == Done (List.range i (i + 3)) && ew == Done True))
+                        )
+            )
+
+
+all : Task Never (List (Exit Never Int))
+all =
+    each (\k -> Concurrent.spawn (rounds round (150 + k) 0)) (List.range 1 8) []
+        |> Task.andThen (\ps -> each Concurrent.await ps [])
+
+
+type Msg
+    = Got (List (Exit Never Int))
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case Debug.log "update" msg of
+        Got _ ->
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got all )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }
