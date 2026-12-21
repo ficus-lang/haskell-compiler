@@ -10,6 +10,7 @@ T1c-4 (docs/notes/T1C-4.md). MIT licence, see bench/gourdon/LICENSE.
 import Cli
 import Console
 import Gourdon.Split
+import Sieve.Kept
 import Sieve.Split
 import Task exposing (Task)
 import Word64 exposing (Word64)
@@ -21,11 +22,27 @@ run arguments =
         [ "-s", text ] ->
             count (Sieve.Split.countPrimes 24 16) text
 
+        [ "-k", pages, text ] ->
+            case String.toInt pages of
+                Just size ->
+                    count (Sieve.Kept.countPrimes 24 (8388608 // size) size) text
+
+                Nothing ->
+                    Task.fail "PAGE is a number of bytes"
+
+        [ "-a", alpha, text ] ->
+            case String.toFloat alpha of
+                Just value ->
+                    count (Gourdon.Split.primeCountWith 24 value) text
+
+                Nothing ->
+                    Task.fail "ALPHA is a number"
+
         [ text ] ->
-            count (Gourdon.Split.primeCount 24 16384) text
+            count (Gourdon.Split.primeCount 24) text
 
         _ ->
-            Task.fail "usage: countsplit [-s] LIMIT"
+            Task.fail "usage: countsplit [-s | -k PAGE] [-a ALPHA] LIMIT"
 
 
 count : (Word64 -> Task String Int) -> String -> Task String Int

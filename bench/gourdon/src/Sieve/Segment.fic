@@ -1,8 +1,10 @@
 module Sieve.Segment exposing
-    (Span, countSurvivors, cullPrimeCounted, cullPrimes, sieveSegment, spanAt, survivorIndex)
+    ( Span, countSurvivors, cullPrimeCounted, cullPrimes, firstMultiple, sieveSegment, spanAt
+    , survivorIndex
+    )
 
 {-| Sieving one segment (one or more pages) that starts at byte index `startByte`, so at the value
-`30 * startByte`: copy a pattern that already holds the multiples of 7, 11, 13 and 17, then cull the
+`30 * startByte`: put in the multiples of the primes up to 83 (`Sieve.Presieve`), then cull the
 larger base primes.
 
 Ficus port of the page sieve of Math/NumberTheory/Primes/Sieve/Eratosthenes.hs (and `fillPage` of
@@ -15,6 +17,7 @@ bench/gourdon/LICENSE.
 import Bitwise64
 import Sieve.Cull as Cull
 import Sieve.Pattern as Pattern exposing (Pattern)
+import Sieve.Presieve as Presieve
 import Sieve.Wheel as Wheel
 import Vector exposing (Vector)
 import Word16 exposing (Word16)
@@ -28,9 +31,9 @@ import Word64 exposing (Word64)
 
 {-| The sieve starts each segment with the multiples of these primes already marked.
 -}
-smallPattern : Pattern
+smallPattern : Presieve.Presieve
 smallPattern =
-    Pattern.make [ 7, 11, 13, 17 ]
+    Presieve.make
 
 
 
@@ -231,13 +234,13 @@ sieveSegment primes largeFrom startByte page =
             cullByPages primes split startByte 0 filled
 
         filled =
-            Pattern.fill smallPattern startByte (Vector.length page) page
+            Presieve.fill smallPattern startByte (Vector.length page) page
 
         culled =
             cullPrimes primes split count (spanAt startByte 0 bytes) smallDone
     in
     if startByte == 0 then
-        repairFirstByte culled
+        Presieve.repair culled
 
     else
         culled

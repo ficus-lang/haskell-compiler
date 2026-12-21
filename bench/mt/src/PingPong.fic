@@ -1,0 +1,79 @@
+module PingPong exposing (main)
+
+{-| `pingpong N`: two processes send a number to and fro, N round trips. With 2 workers or more
+they live on different threads (round robin placement), so every message is a wake across threads;
+with FIC_WORKERS=1 or 0 every message is a switch inside one thread. A round trip is 2 messages.
+
+Prints the sum of the numbers received (N * (N + 1) / 2), then the time in ms. MT-MEASURE.
+
+-}
+
+import Cli
+import Clock
+import Concurrent exposing (Address, Exit(..), Mailbox)
+import Console
+import Task exposing (Task)
+
+
+type Ball
+    = Ball Int (Address Ball)
+
+
+{-| Sends every ball back until number 0 comes.
+-}
+pong : Mailbox Ball -> Task Never ()
+pong box =
+    Concurrent.receive box
+        |> Task.andThen
+            (\(Ball n from) ->
+                if n == 0 then
+                    Task.succeed ()
+
+                else
+                    Concurrent.send from (Ball n (Concurrent.self box)) |> Task.andThen (\_ -> pong box)
+            )
+
+
+ping : Address Ball -> Int -> Int -> Mailbox Ball -> Task Never Int
+ping to n sum box =
+    Concurrent.send to (Ball n (Concurrent.self box))
+        |> Task.andThen
+            (\_ ->
+                if n == 0 then
+                    Task.succeed sum
+
+                else
+                    Concurrent.receive box |> Task.andThen (\(Ball k _) -> ping to (n - 1) (sum + k) box)
+            )
+
+
+run : List String -> Task String Int
+run arguments =
+    case List.filterMap String.toInt arguments of
+        [ n ] ->
+            Clock.monotonic
+                |> Task.andThen
+                    (\begun ->
+                        Concurrent.spawnWith pong
+                            |> Task.andThen (\p -> Concurrent.spawnWith (ping (Concurrent.address p) n 0))
+                            |> Task.andThen Concurrent.await
+                            |> Task.andThen (\exit -> Task.map (Tuple.pair exit) Clock.monotonic)
+                            |> Task.andThen
+                                (\( exit, ended ) ->
+                                    case exit of
+                                        Done sum ->
+                                            Console.printLine (String.fromInt sum ++ "\nms " ++ String.fromFloat (ended - begun))
+                                                |> Task.map (\_ -> 0)
+
+                                        _ ->
+                                            Task.fail "ping did not end"
+                                )
+                    )
+
+        _ ->
+            Task.fail "usage: pingpong N"
+
+
+main : Cli.Program
+main =
+    Cli.program identity (Cli.arguments |> Task.andThen run)

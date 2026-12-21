@@ -1,0 +1,83 @@
+module SpawnMany exposing (main)
+
+{-| `spawnmany N`: N processes that each add 1 to their number, in batches of 1000: a batch is
+spawned, then awaited in order, as the main thread of the Haskell program (hs/SpawnMany.hs) does.
+
+Prints the sum of the results (N * (N + 1) / 2), then the time in ms. MT-MEASURE.
+
+-}
+
+import Cli
+import Clock
+import Concurrent exposing (Exit(..), Pid)
+import Console
+import Task exposing (Task)
+
+
+type alias Tiny =
+    Pid (Exit Never Int) Never
+
+
+spawnBatch : Int -> Int -> List Tiny -> Task x (List Tiny)
+spawnBatch from to pids =
+    if from >= to then
+        Task.succeed (List.reverse pids)
+
+    else
+        Concurrent.spawn (Task.succeed from |> Task.map (\i -> i + 1))
+            |> Task.andThen (\pid -> spawnBatch (from + 1) to (pid :: pids))
+
+
+awaitAll : List Tiny -> Int -> Task x Int
+awaitAll pids sum =
+    case pids of
+        [] ->
+            Task.succeed sum
+
+        pid :: rest ->
+            Concurrent.await pid
+                |> Task.andThen
+                    (\exit ->
+                        case exit of
+                            Done k ->
+                                awaitAll rest (sum + k)
+
+                            _ ->
+                                awaitAll rest sum
+                    )
+
+
+batches : Int -> Int -> Int -> Task x Int
+batches from n sum =
+    if from >= n then
+        Task.succeed sum
+
+    else
+        spawnBatch from (min n (from + 1000)) []
+            |> Task.andThen (\pids -> awaitAll pids sum)
+            |> Task.andThen (batches (from + 1000) n)
+
+
+run : List String -> Task String Int
+run arguments =
+    case List.filterMap String.toInt arguments of
+        [ n ] ->
+            Clock.monotonic
+                |> Task.andThen
+                    (\begun ->
+                        batches 0 n 0
+                            |> Task.andThen (\sum -> Task.map (Tuple.pair sum) Clock.monotonic)
+                            |> Task.andThen
+                                (\( sum, ended ) ->
+                                    Console.printLine (String.fromInt sum ++ "\nms " ++ String.fromFloat (ended - begun))
+                                        |> Task.map (\_ -> 0)
+                                )
+                    )
+
+        _ ->
+            Task.fail "usage: spawnmany N"
+
+
+main : Cli.Program
+main =
+    Cli.program identity (Cli.arguments |> Task.andThen run)
