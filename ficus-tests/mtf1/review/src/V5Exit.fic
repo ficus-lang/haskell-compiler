@@ -33,6 +33,15 @@ churn n =
                                     )
                         )
             )
+        |> Task.andThen
+            (\_ ->
+                -- on one thread (FIC_WORKERS=0) the timers run only when nothing is queued
+                if modBy 10 n == 0 then
+                    Process.sleep 1
+
+                else
+                    Task.succeed ()
+            )
         |> Task.andThen (\_ -> churn (n + 1))
 
 

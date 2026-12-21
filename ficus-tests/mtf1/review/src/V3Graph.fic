@@ -14,7 +14,11 @@ type Mail
     = You (Pid (Exit Never Value) Mail)
 
 
-type alias Value =
+type Value
+    = Value Rec
+
+
+type alias Rec =
     { rows : List (List Int)
     , text : String
     , dict : Dict Int String
@@ -39,19 +43,20 @@ body i box =
                                             rows =
                                                 List.map (\r -> List.range r (r + 5)) (List.range i (i + 20))
                                         in
-                                        { rows = rows
-                                        , text = String.dropLeft 3 (String.repeat 4 ("text " ++ String.fromInt i))
-                                        , dict = Dict.fromList (List.map (\k -> ( k, String.fromInt k )) (List.range 0 20))
-                                        , f = \n -> List.map ((+) n) (List.concat rows)
-                                        , other = other
-                                        , me = me
-                                        }
+                                        Value
+                                            { rows = rows
+                                            , text = String.dropLeft 3 (String.repeat 4 ("text " ++ String.fromInt i))
+                                            , dict = Dict.fromList (List.map (\k -> ( k, String.fromInt k )) (List.range 0 20))
+                                            , f = \n -> List.map ((+) n) (List.concat rows)
+                                            , other = other
+                                            , me = me
+                                            }
                                     )
                         )
             )
 
 
-use : Int -> Int -> Value -> Task Never Int
+use : Int -> Int -> Rec -> Task Never Int
 use i k v =
     let
         w =
@@ -92,12 +97,12 @@ reader p i k =
         |> Task.andThen
             (\e ->
                 case e of
-                    Done v ->
+                    Done (Value v) ->
                         Concurrent.await v.me
                             |> Task.andThen
                                 (\e2 ->
                                     case e2 of
-                                        Done v2 ->
+                                        Done (Value v2) ->
                                             use i k { v2 | text = v.text }
 
                                         _ ->
