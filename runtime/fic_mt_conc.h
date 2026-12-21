@@ -5,7 +5,7 @@
  *   - send: the message, for the receiving process's domain (a channel: for the app's, 0, where its manager runs);
  *   - spawn, spawnWith: the body (the closure that holds the arguments), for the new domain; the value `Killed`, kept in the record;
  *   - the end of a process: its exit value, kept in the record, which every `await` (from any domain) reads: marked shared;
- *   - await: the exit value, shared already (above).
+ *   - await: the exit value, shared already (above; fic_mt_await.h).
  * The operation closures of fic_conc.h hold a count of what they carry, because a task may be run more than once. When the closure has
  * one holder at its entry (the frame the scheduler pops right after the call), it cannot run again: its count of the message (or of
  * the body) passes to the receiver, so a value of count 1 is MOVED (stays local; a 64 MB unique Vector arrives with count 1). Otherwise
@@ -60,34 +60,4 @@ static fic_ref fic_mt_conc_shared(fic_ref v) {
 static void fic_mt_conc_born(fic_ref r) {
   r->rc |= FIC_SHARED;
   FIC_MT_CROSSED(r);
-}
-/* T1c-3: a process that awaits c (p: its count, from: its thread), last in the list (c's thread) */
-static void fic_mt_waiter_add(fic_cproc *c, fic_ref p, uint32_t from) {
-  fic_mt_waiter *n = (fic_mt_waiter *)malloc(sizeof *n), **at = &c->waiters;
-  if (n == NULL) abort();
-  n->next = NULL; n->p = p; n->from = from;
-  while (*at != NULL) at = &(*at)->next;
-  *at = n;
-}
-/* the end of c (c's thread): its waiters woken in order, each by its own thread (T1c-3: posted when that is another one; T1c-2: in its
-   own domain). At the teardown (fic_conc_ending, one thread left) they are only let go */
-static void fic_mt_conc_wake_awaiters(fic_cproc *c) {
-  fic_mt_waiter *n = c->waiters;
-  c->waiters = NULL;
-  while (n != NULL) {
-    fic_mt_waiter *next = n->next;
-    if (fic_conc_ending) FIC_RC_DROP(n->p);
-    else if (n->from == fic_mt_self) {
-      FIC_MT_DOM_PUSH_OF(n->p);
-      FIC_RC_DUP(c->exitv); fic_conc_wake(n->p, fic_w_p(c->exitv), 1);
-      FIC_RC_DROP(n->p);
-      FIC_MT_DOM_POP();
-    } else {
-      fic_mt_item *it = fic_mt_item_new(FIC_MI_WAKE);
-      FIC_RC_DUP(c->exitv); it->w = fic_w_p(c->exitv); it->isref = 1; it->p = n->p;
-      fic_mt_post_to(n->from, it);
-    }
-    free(n);
-    n = next;
-  }
 }

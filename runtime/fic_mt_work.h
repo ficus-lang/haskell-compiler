@@ -9,13 +9,16 @@
  * heap, the process being stepped, the drop and walk stacks, the pool) is thread local (Ficus.Mono.MtSched's TLS patch), so each worker
  * runs fic_sched.h's own stepping code on its own queue. An E2 process's id says its thread: id = guid * FIC_MT_HOMES + thread.
  *
- * The rule. Only the thread of a domain touches the domain's local parts: its processes, the mailbox, `waiting`, `state` and the waiter
- * list of its record (the record itself is shared, so any domain may count it). An operation of another thread on them is posted to
- * that thread as an item: a send, a spawn (the process is made by its own thread), a kill, an await (the waiter is put on the list
- * there), the wake of a waiter at an end, a binding result. An item to a worker goes to its inbox (mutex FIFO, condition variable);
- * an item to the loop thread goes through fic_post (fic_loop.h), which wakes the loop's poll. Items from one thread to another arrive
- * in the order they were posted, so a kill then an await of one process from one domain see the kill first. An operation whose
- * target is on the running thread is done at once, as in T1c-2 (FIC_WORKERS=0 does everything at once).
+ * The rule. Only the thread of a domain touches the domain's local parts: its processes, the mailbox and `waiting` of its record, and it
+ * alone writes the record's `state` and exit value (the record itself is shared, so any domain may count it). An operation of another
+ * thread on them is posted to that thread as an item: a send, a spawn (the process is made by its own thread), a kill, the wake of a
+ * waiter, a binding result. The exception is await (MT-F1, fic_mt_await.h): the waiter list is atomic, any thread puts a waiter on it,
+ * and one that finds the list closed reads the exit value. So an await never waits for what else the thread of the process does. An item to
+ * a worker goes to its inbox (mutex FIFO, condition variable); an item to the loop thread goes through fic_post (fic_loop.h), which
+ * wakes the loop's poll. Items arrive in the order they were posted. So a message that a process sent before its end is delivered before
+ * the wake of the receiver's await (a waiter that finds the end by itself posts that wake to its own thread), and an await after a kill
+ * from one domain gives Killed unless the process ended before the kill arrived. An operation whose target is on the running
+ * thread is done at once, as in T1c-2 (FIC_WORKERS=0 does everything at once).
  *
  * A worker's turn: take every item of the inbox (run with fic_sched_working set, so a wake only queues), fire the due timers, then run
  * the queue for at most FIC_MT_BUDGET steps (the budget patch: fic_mt_more) and look at the inbox again. No preemption inside a step.
@@ -50,22 +53,19 @@
 FIC_STATIC_ASSERT(FIC_TAG_PROC == FIC_MT_TAG_PROC, proc_tag_mt);      /* the crossing walk knows the tag (fic_mt_cross.h, M1) */
 #define FIC_MT_HOME_OF_ID(id) ((uint32_t)(((id) >= 0 ? (id) : -(id) - 1) % FIC_MT_HOMES))
 
-enum { FIC_MI_SEND, FIC_MI_SPAWN, FIC_MI_KILL, FIC_MI_AWAIT, FIC_MI_WAKE, FIC_MI_BIND, FIC_MI_RESUME, FIC_MI_CANCEL, FIC_MI_EKILL };
+enum { FIC_MI_SEND, FIC_MI_SPAWN, FIC_MI_KILL, FIC_MI_WAKE, FIC_MI_BIND, FIC_MI_RESUME, FIC_MI_CANCEL, FIC_MI_EKILL };
 
 /* an item: c, p and t are counted references or NULL, w is counted when isref; key is a plain pointer (never counted) */
 typedef struct fic_mt_item {
   struct fic_mt_item *next;
   uint32_t kind, from, seq;
   int isref, ok;
-  fic_ref c;          /* a record (send, spawn, kill, await) */
-  fic_ref p;          /* a process (await, wake, bind, resume, ekill) or the body of a spawn */
+  fic_ref c;          /* a record (send, spawn, kill) */
+  fic_ref p;          /* a process (wake, bind, resume, ekill) or the body of a spawn */
   fic_ref t;          /* the task of a posted binding */
   fic_word w;         /* a message, an exit value, a binding's result */
   void *key;          /* cancel: the waiting process (the proxy table holds its count) */
 } fic_mt_item;
-
-/* a process blocked in await of a record: its thread wakes it (fic_mt_conc_wake_awaiters) */
-typedef struct fic_mt_waiter { struct fic_mt_waiter *next; fic_ref p; uint32_t from; } fic_mt_waiter;
 
 typedef struct {
   fic_mt_thread th;

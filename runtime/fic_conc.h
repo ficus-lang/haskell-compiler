@@ -61,7 +61,7 @@ typedef struct {
 #ifndef FIC_MT
 #else
   uint32_t home;                 /* T1c-3: the thread of its domain (0: the loop thread; fic_mt_work.h) */
-  struct fic_mt_waiter *waiters; /* T1c-3: the processes blocked in await of it, oldest first (fic_mt_conc.h; awaiters stays none) */
+  struct fic_mt_waiter *waiters; /* MT-F1: the processes blocked in await of it, or the closed mark (atomic; fic_mt_await.h; awaiters stays none) */
 #endif
 } fic_cproc;
 
@@ -221,6 +221,7 @@ static fic_mail *fic_conc_pop(fic_cproc *c) {
 #include "fic_mt_rx.h"
 #include "fic_mt_stop.h"
 #include "fic_mt_conc.h"
+#include "fic_mt_await.h"
 #endif
 /* the end of a process (done or killed): the exit value (consumed), the waiters woken in order, the mailbox and the process dropped */
 static void fic_conc_end(fic_cproc *c, uint32_t state, fic_ref exitv) {
@@ -228,12 +229,12 @@ static void fic_conc_end(fic_cproc *c, uint32_t state, fic_ref exitv) {
 #ifndef FIC_MT
   c->state = state; c->waiting = 0;
 #else
+  fic_conc_set(&c->exitv, fic_mt_conc_shared(exitv));          /* T1c-2: every await reads it; MT-F1: so before the state and the closed list */
   __atomic_store_n(&c->state, state, __ATOMIC_RELEASE); c->waiting = 0;   /* T1c-3: the registry's sweep reads it from any thread */
 #endif
 #ifndef FIC_MT
   fic_conc_set(&c->exitv, exitv);
 #else
-  fic_conc_set(&c->exitv, fic_mt_conc_shared(exitv));          /* T1c-2: every await reads it (fic_mt_conc.h) */
 #endif
   fic_conc_drop_mail(c);
   fic_conc_set(&c->wjust, fic_none()); fic_conc_set(&c->wnothing, fic_none());
@@ -243,7 +244,7 @@ static void fic_conc_end(fic_cproc *c, uint32_t state, fic_ref exitv) {
     FIC_RC_DROP(w);
   }
 #else
-  (void)w; fic_mt_conc_wake_awaiters(c);                      /* T1c-2: each in its own domain */
+  (void)w; fic_mt_waiters_close(c);                            /* MT-F1: an await from now on sees the end by itself (fic_mt_await.h) */
 #endif
   c->proc = fic_none();
   FIC_RC_DROP(proc);
