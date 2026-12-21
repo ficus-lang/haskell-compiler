@@ -10,7 +10,7 @@ With --more: tcc, --no-rc and (--wasm) wasm32 under wasmtime too.
 ASan + UBSan + FIC_CHECK with the pass: one output. (No FIC_DROP_ALL there: with worker threads it stops ../mt.fic too, pass off and with
 the compiler before PT-1; see the review note.)
 
-  python3 rev.py --elm BIN --elm-home DIR [--work DIR] [--more] [--wasm] FILE.fic ..
+  python3 rev.py --elm BIN --elm-home DIR [--work DIR] [--env FICUS_X=1] [--more] [--wasm] [--mt FILE.fic] FILE.fic ..
 Exit status 1 when a check fails."""
 import argparse, os, re, shutil, subprocess, sys, tempfile
 
@@ -92,9 +92,10 @@ def threads(a, work, path):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--mt", action="append", default=[])
     ap.add_argument("--elm", required=True); ap.add_argument("--elm-home", required=True); ap.add_argument("--work")
-    ap.add_argument("--more", action="store_true"); ap.add_argument("--wasm", action="store_true"); ap.add_argument("files", nargs="*")
+    ap.add_argument("--env", action="append", default=[]); ap.add_argument("--more", action="store_true"); ap.add_argument("--wasm", action="store_true"); ap.add_argument("files", nargs="*")
     a = ap.parse_args()
     work = a.work or tempfile.mkdtemp(prefix="pt1rev.")
+    R.ENV.update(e.split("=", 1) for e in a.env)      # a switch of the compiler for every build, as FICUS_HOIST_DISPATCH=1
     failed = 0
     for f in a.files:
         shutil.rmtree(os.path.join(work, os.path.basename(f)[:-4] + "-on"), ignore_errors=True)
