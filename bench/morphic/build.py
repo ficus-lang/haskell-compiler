@@ -28,6 +28,8 @@ CASES = {
     "text_stats": (30, None, True, False, None),
     "calc": (200, None, True, False, None),
     "parse_json": (10, None, True, False, None),
+    "calc-adapted": (200, None, True, False, None),
+    "parse_json-adapted": (10, None, True, False, None),
     "words_trie": (10, None, True, False, None),
     "unify": (1, None, True, False, None),
     "lisp": (30, None, True, False, None),
@@ -38,6 +40,8 @@ UPSTREAM_EXPECTED = {"primes_sieve": "primes_10000.txt", "calc": "calc_values.tx
 INPUT_FILES = {"text_stats": ["shakespeare.txt"], "calc": ["calc_exprs.txt"], "parse_json": ["citm_catalog.json"],
                "words_trie": ["udhr.txt", "udhr_queries.txt"], "unify": ["unify_problems.txt"],
                "lisp": ["lisp-interpreter.lisp"]}
+# a second Ficus port of a case, compared with the same Morphic programs
+VARIANT_OF = {"calc-adapted": "calc", "parse_json-adapted": "parse_json"}
 AS_IS = {"text_stats", "lisp"}
 MORPHIC_MODES = ["default", "perceus"]
 
@@ -62,11 +66,12 @@ def main():
 
     for name in (a.only.split(",") if a.only else CASES):
         reps, extra, has_ficus, has_koka, size = CASES[name]
+        base = VARIANT_OF.get(name, name)
         if extra is None:
             extra = b""
-            for part in INPUT_FILES[name]:
+            for part in INPUT_FILES[base]:
                 with open(os.path.join(samples, "sample-input", part), "rb") as f:
-                    extra += f.read() + (b"" if name in AS_IS else b"\n")
+                    extra += f.read() + (b"" if base in AS_IS else b"\n")
         else:
             extra = extra.encode()
         stdin_path = os.path.join(out, name + ".stdin")
@@ -75,7 +80,7 @@ def main():
 
         programs = {}
         for mode in MORPHIC_MODES:
-            programs["morphic-" + mode] = [os.path.join(a.ref, "morphic-build", "bin", name + "-" + mode)]
+            programs["morphic-" + mode] = [os.path.join(a.ref, "morphic-build", "bin", base + "-" + mode)]
         if has_ficus:
             exe = os.path.join(out, name + "-ficus")
             make = run([a.compiler, "make", "src/Main.fic", "--optimize", "--output=" + exe],
@@ -114,8 +119,8 @@ def main():
             os.makedirs(os.path.dirname(expected_path), exist_ok=True)
             with open(expected_path, "wb") as f:
                 f.write(outputs["morphic-default"])
-            if name in UPSTREAM_EXPECTED:
-                with open(os.path.join(samples, "expected-output", UPSTREAM_EXPECTED[name]), "rb") as f:
+            if base in UPSTREAM_EXPECTED:
+                with open(os.path.join(samples, "expected-output", UPSTREAM_EXPECTED[base]), "rb") as f:
                     upstream = f.read()
                     if outputs["morphic-default"] not in (upstream, upstream + b"\n"):
                         bad.append(name + " differs from the paper repository's expected output")

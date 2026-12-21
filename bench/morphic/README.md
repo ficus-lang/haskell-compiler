@@ -16,6 +16,19 @@ The paper times only the profiled function. Every case has `"metric": "kernel"`,
 process time: the Ficus and Koka programs print `kernel_ms T` (all repetitions) on stderr, the Morphic programs write a
 report to `MORPHIC_PROFILE_PATH` (they are built with `--profile`).
 
+## Library adapted for Ficus: calc-adapted, parse_json-adapted
+
+calc and parse_json, the main rows, translate Morphic's parser library directly (`common/src/Parse.fic`). The `-adapted`
+rows are a second Ficus port of the same grammars, with the library `common/src/ParseLoop.fic`; they are labelled
+"library adapted for Ficus" and are not to be quoted without that label. Input, output and the Morphic programs beside
+them are the same. What differs:
+
+- Repetition (`many0Fold`, `many1Fold`, `sep0`, and what uses them) is a loop over one parser. Morphic's library returns,
+  after each item, a new parser for the rest; its compiler turns those closures into direct calls, Ficus allocates them.
+- `guard` tests the result directly instead of through `andThen` with `pure` and `fail`.
+- The recursive grammar rules are constants, tied by `Parse.lazy (\() -> expr)`, and are built once. In the main rows
+  they are functions of `()`, and the bodies of `lazy` build their parsers at every use, as Morphic's sources do.
+
 ## Where the ports differ from the Morphic sources
 
 - primes_sieve: Morphic's lazy `Iter` pipelines are recursive loops.

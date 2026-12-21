@@ -1,0 +1,384 @@
+module Main exposing (main)
+
+{-| Morphic bench_parse_json.mor, library adapted for Ficus (bench/morphic/README.md). Input: repetitions, then a JSON text. The timed kernel parses it; the printed
+number is a hash of the tree, computed afterwards with a state monad.
+-}
+
+import Bitwise64
+import ByteText exposing (Bytes)
+import Cli
+import Kernel
+import ParseLoop as Parse exposing (Parse)
+import Vector exposing (Vector)
+import Word8
+
+
+type Value
+    = Null
+    | Boolean Bool
+    | Number Float
+    | Text Bytes
+    | Array (Vector Value)
+    | Object (Vector ( Bytes, Value ))
+
+
+digit : Parse Int
+digit =
+    Parse.map (Parse.byteRange 48 57) (\x -> Word8.toInt x - 48)
+
+
+hexDigit : Parse Int
+hexDigit =
+    Parse.or (Parse.map (Parse.byteRange 48 57) (\d -> Word8.toInt d - 48))
+        (Parse.or (Parse.map (Parse.byteRange 65 70) (\d -> Word8.toInt d - 65 + 10))
+            (Parse.map (Parse.byteRange 97 102) (\d -> Word8.toInt d - 97 + 10))
+        )
+
+
+int : Parse Int
+int =
+    Parse.skipPre (Parse.notFollowedBy (Parse.byteEq 48))
+        (Parse.many1Fold digit 0 (\accum d -> accum * 10 + d))
+
+
+{-| Morphic's `int_to_float` adds the bits from the lowest up, so it reverses them; kept, for the same work.
+-}
+intToFloat : Int -> Float
+intToFloat n =
+    if n < 0 then
+        -(intToFloatFrom 0.0 -n)
+
+    else
+        intToFloatFrom 0.0 n
+
+
+intToFloatFrom : Float -> Int -> Float
+intToFloatFrom accum n =
+    if n == 0 then
+        accum
+
+    else if Bitwise64.and n 1 == 0 then
+        intToFloatFrom (accum * 2.0) (Bitwise64.shiftRightZfBy 1 n)
+
+    else
+        intToFloatFrom (accum * 2.0 + 1.0) (Bitwise64.shiftRightZfBy 1 n)
+
+
+floatPow : Float -> Int -> Float
+floatPow base exp =
+    if exp == 0 then
+        1.0
+
+    else if exp < 0 then
+        1.0 / floatPow base -exp
+
+    else if Bitwise64.and exp 1 == 0 then
+        floatPow (base * base) (Bitwise64.shiftRightZfBy 1 exp)
+
+    else
+        base * floatPow (base * base) (Bitwise64.shiftRightZfBy 1 exp)
+
+
+fractionalPart : Parse Float
+fractionalPart =
+    Parse.skipPre (Parse.byteEq 46)
+        (Parse.map
+            (Parse.many1Fold digit
+                ( 0.0, 0.1 )
+                (\( accum, place ) d -> ( accum + intToFloat d * place, place / 10.0 ))
+            )
+            Tuple.first
+        )
+
+
+optSign : Parse Int
+optSign =
+    Parse.or (Parse.skipPre (Parse.byteEq 45) (Parse.pure -1))
+        (Parse.or (Parse.skipPre (Parse.byteEq 43) (Parse.pure 1)) (Parse.pure 1))
+
+
+exponentPart : Parse Float
+exponentPart =
+    Parse.skipPre (Parse.or (Parse.byteEq 101) (Parse.byteEq 69))
+        (Parse.andThen optSign
+            (\sign -> Parse.andThen int (\exp -> Parse.pure (floatPow 10.0 (sign * exp))))
+        )
+
+
+optMinus : Parse Float
+optMinus =
+    Parse.or (Parse.skipPre (Parse.byteEq 45) (Parse.pure -1.0)) (Parse.pure 1.0)
+
+
+number : Parse Float
+number =
+    Parse.andThen optMinus
+        (\sign ->
+            Parse.andThen int
+                (\intPart ->
+                    Parse.andThen (Parse.or fractionalPart (Parse.pure 0.0))
+                        (\fracPart ->
+                            Parse.andThen (Parse.or exponentPart (Parse.pure 1.0))
+                                (\expPart -> Parse.pure (sign * (intToFloat intPart + fracPart) * expPart))
+                        )
+                )
+        )
+
+
+space : Parse ()
+space =
+    Parse.skipPost (Parse.pure ())
+        (Parse.or (Parse.byteEq 32) (Parse.or (Parse.byteEq 10) (Parse.or (Parse.byteEq 13) (Parse.byteEq 9))))
+
+
+spaces : Parse ()
+spaces =
+    Parse.skipMany0 space
+
+
+spaced : Parse a -> Parse a
+spaced p =
+    Parse.between spaces spaces p
+
+
+asciiEscape : Parse Int
+asciiEscape =
+    let
+        escape letter code =
+            Parse.skipPre (Parse.byteEq letter) (Parse.pure code)
+    in
+    Parse.skipPre (Parse.byteEq 92)
+        (Parse.or (escape 34 34)
+            (Parse.or (escape 92 92)
+                (Parse.or (escape 47 47)
+                    (Parse.or (escape 98 8)
+                        (Parse.or (escape 102 12)
+                            (Parse.or (escape 110 10) (Parse.or (escape 114 13) (escape 116 9)))
+                        )
+                    )
+                )
+            )
+        )
+
+
+codeUnit : Parse Int
+codeUnit =
+    Parse.skipPre (Parse.byteEq 92)
+        (Parse.skipPre (Parse.byteEq 117)
+            (Parse.andThen hexDigit
+                (\d1 ->
+                    Parse.andThen hexDigit
+                        (\d2 ->
+                            Parse.andThen hexDigit
+                                (\d3 ->
+                                    Parse.andThen hexDigit
+                                        (\d4 -> Parse.pure (d1 * 16 * 16 * 16 + d2 * 16 * 16 + d3 * 16 + d4))
+                                )
+                        )
+                )
+            )
+        )
+
+
+unicodeEscape : Parse Int
+unicodeEscape =
+    Parse.andThen codeUnit
+        (\high ->
+            if 55296 <= high && high < 56320 then
+                Parse.andThen codeUnit
+                    (\low ->
+                        if 56320 <= low && low < 57344 then
+                            Parse.pure (65536 + (high - 55296) * 1024 + (low - 56320))
+
+                        else
+                            Parse.fail
+                    )
+
+            else
+                Parse.pure high
+        )
+
+
+string : Parse Bytes
+string =
+    Parse.between (Parse.byteEq 34)
+        (Parse.byteEq 34)
+        (Parse.many0Fold
+            (Parse.or
+                (Parse.map
+                    (Parse.guard Parse.byte
+                        (\x -> Word8.toInt x >= 20 && not (Word8.toInt x == 34 || Word8.toInt x == 92))
+                    )
+                    (\x -> \s -> Vector.push x s)
+                )
+                (Parse.or (Parse.map asciiEscape (\x -> \s -> Vector.push (Word8.fromInt x) s))
+                    (Parse.map unicodeEscape (\x -> \s -> ByteText.pushUtf8 x s))
+                )
+            )
+            Vector.empty
+            (\s f -> f s)
+        )
+
+
+null : Parse ()
+null =
+    Parse.skipPre (Parse.lit "null") (Parse.pure ())
+
+
+bool : Parse Bool
+bool =
+    Parse.or (Parse.skipPre (Parse.lit "true") (Parse.pure True))
+        (Parse.skipPre (Parse.lit "false") (Parse.pure False))
+
+
+value : Parse Value
+value =
+    Parse.or (Parse.map number Number)
+        (Parse.or (Parse.map string Text)
+            (Parse.or (Parse.map array Array)
+                (Parse.or (Parse.map object Object)
+                    (Parse.or (Parse.map null (\() -> Null)) (Parse.map bool Boolean))
+                )
+            )
+        )
+
+
+array : Parse (Vector Value)
+array =
+    Parse.between (Parse.byteEq 91)
+        (Parse.byteEq 93)
+        (spaced (Parse.sep0 (Parse.lazy (\() -> value)) (spaced (Parse.byteEq 44))))
+
+
+object : Parse (Vector ( Bytes, Value ))
+object =
+    Parse.between (Parse.byteEq 123)
+        (Parse.byteEq 125)
+        (spaced
+            (Parse.sep0
+                (Parse.andThen string
+                    (\k ->
+                        Parse.andThen (spaced (Parse.byteEq 58))
+                            (\_ -> Parse.andThen (Parse.lazy (\() -> value)) (\v -> Parse.pure ( k, v )))
+                    )
+                )
+                (spaced (Parse.byteEq 44))
+            )
+        )
+
+
+
+-- The state monad (`lib/core/state.mor`); `forEach` walks the vector by index where Morphic walks a lazy iterator.
+
+
+type State s r
+    = State (s -> ( s, r ))
+
+
+run : State s r -> s -> ( s, r )
+run (State f) init =
+    f init
+
+
+modify : (s -> s) -> State s ()
+modify f =
+    State (\s -> ( f s, () ))
+
+
+seq : State s a -> State s b -> State s b
+seq first next =
+    State
+        (\s1 ->
+            let
+                ( s2, _ ) =
+                    run first s1
+            in
+            run next s2
+        )
+
+
+forEach : Vector a -> (a -> State s ()) -> State s ()
+forEach items f =
+    State (\init -> ( forFrom 0 items f init, () ))
+
+
+forFrom : Int -> Vector a -> (a -> State s ()) -> s -> s
+forFrom i items f accum =
+    case Vector.get i items of
+        Nothing ->
+            accum
+
+        Just x ->
+            let
+                ( next, _ ) =
+                    run (f x) accum
+            in
+            forFrom (i + 1) items f next
+
+
+hashCombine : Int -> Int -> Int
+hashCombine a b =
+    Bitwise64.xor a (b + 2654435769 + Bitwise64.shiftLeftBy 6 a + Bitwise64.shiftRightZfBy 2 a)
+
+
+updateHash : Int -> State Int ()
+updateHash x =
+    modify (\h -> hashCombine h x)
+
+
+hashBytes : Bytes -> State Int ()
+hashBytes s =
+    seq (updateHash (Vector.length s)) (forEach s (\x -> updateHash (Word8.toInt x)))
+
+
+hashValue : Value -> State Int ()
+hashValue val =
+    case val of
+        Null ->
+            updateHash 0
+
+        Boolean b ->
+            updateHash
+                (if b then
+                    1
+
+                 else
+                    2
+                )
+
+        Number _ ->
+            updateHash 3
+
+        Text s ->
+            seq (updateHash 4) (hashBytes s)
+
+        Array a ->
+            seq (updateHash 5) (seq (updateHash (Vector.length a)) (forEach a hashValue))
+
+        Object o ->
+            seq (updateHash 6)
+                (seq (updateHash (Vector.length o))
+                    (forEach o (\( k, v ) -> seq (hashBytes k) (hashValue v)))
+                )
+
+
+render : Maybe Value -> String
+render parsed =
+    case parsed of
+        Just json ->
+            String.fromInt (Tuple.first (run (hashValue json) 0)) ++ "\n"
+
+        Nothing ->
+            "Invalid JSON\n"
+
+
+main : Cli.Program
+main =
+    Kernel.main_
+        (\input ->
+            let
+                content =
+                    ByteText.fromString (String.concat (List.map (\line -> line ++ "\n") (ByteText.lines input)))
+            in
+            ( \_ -> Parse.parseAll content (spaced value), render )
+        )

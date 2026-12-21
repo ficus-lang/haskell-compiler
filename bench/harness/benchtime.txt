@@ -14,7 +14,7 @@ morphic-rbtree-perceus runs=10   # 3.67 s
 morphic-rbtree-koka runs=10   # 0.43 s
 gourdon-count-1e9 runs=10   # 0 s
 
-[morphic]    # 34 cases, about 9 min
+[morphic]    # 36 cases, about 9 min
 morphic-cfold-ficus runs=10   # 0.06 s
 morphic-cfold-bi runs=10   # 0.13 s
 morphic-cfold-perceus runs=10   # 0.14 s
@@ -44,9 +44,11 @@ morphic-text_stats-ficus runs=10   # 0.29 s
 morphic-text_stats-bi runs=10   # 0.26 s
 morphic-text_stats-perceus runs=10   # 0.31 s
 morphic-calc-ficus runs=10   # 3.27 s
+morphic-calc-adapted-ficus runs=10   # 0.97 s
 morphic-calc-bi runs=10   # 0.14 s
 morphic-calc-perceus runs=10   # 0.53 s
 morphic-parse_json-ficus runs=10   # 2.3 s
+morphic-parse_json-adapted-ficus runs=10   # 0.69 s
 morphic-parse_json-bi runs=10   # 0.09 s
 morphic-parse_json-perceus runs=10   # 0.22 s
 

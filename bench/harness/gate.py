@@ -100,7 +100,7 @@ def build(suite, prog, elm, out):
 def small_case(suite, case, out):
     """(key, case at gate size): equal keys are the same run"""
     prog = program_of(case)
-    c = {k: case[k] for k in ("lang", "threads", "metric") if k in case}
+    c = {k: case[k] for k in ("lang", "threads", "metric", "label") if k in case}
     c["name"] = case["name"]
     if suite == "gourdon":
         mode = next((w for w in case["cmd"][1:] if w.startswith("-")), None)
