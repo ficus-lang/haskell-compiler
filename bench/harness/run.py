@@ -15,6 +15,7 @@ A cases file is a JSON list of objects:
     pool_min             rust: the smallest thread pool to ask for (threads.py)
     metric               "kernel": time the program's kernel, not the process (kernel.py): the median,
                          min, max, spread and noisy status are of it, the wall time is recorded beside it
+    runs, timeout        this case's number of runs and seconds per run, instead of --runs and --timeout
 In cmd, stdin, expect_file and env values "{dir}" is --dir, "{ref}" is --ref and "{threads}" the count.
 
 stdout goes to a file in TMPDIR, which is compared after the run and removed.
@@ -33,6 +34,11 @@ where that is more than --noise (5%) of one core is "noisy". Median, min, max an
 clean runs only; every run is in the JSON ("samples"). /proc/stat counts in ticks (10 ms), so less
 than NOISE_TICKS ticks is never noisy: below 0.4 s the check is coarser than 5%. A program with no
 clean run has status "noisy" and no median; that does not change the exit status.
+
+--no-load-check: the caller has waited for a quiet machine (gate.py, quiet.sh); the noise check of each
+run stays.
+
+--json and --md are written again after every program, so a stopped run keeps its results.
 
 --dry: no load check, one run per program, NO times recorded (RSS and the output check only).
 
@@ -175,8 +181,8 @@ def measure(case, a, meas):
     outpath = meas + ".out"
     res["load_before"] = round(os.getloadavg()[0], 2)
     try:
-        for _ in range(1 if a.dry else a.runs):
-            wall, kib, pct, others, inner = run_once(case, meas, outpath, a.timeout)
+        for _ in range(1 if a.dry else case.get("runs", a.runs)):
+            wall, kib, pct, others, inner = run_once(case, meas, outpath, case.get("timeout", a.timeout))
             out = check_output(case, outpath)
             os.remove(outpath)
             if first is not None and out != first:
@@ -216,7 +222,7 @@ def measure(case, a, meas):
 
 def expand(cases, dirname, ref):
     """one run case per thread count, placeholders filled in"""
-    known = {"name", "cmd", "expect", "expect_file", "stdin", "env", "lang", "threads", "pool_min", "metric"}
+    known = {"name", "cmd", "expect", "expect_file", "stdin", "env", "lang", "threads", "pool_min", "metric", "runs", "timeout"}
     out = []
     for case in cases:
         if set(case) - known:
@@ -259,6 +265,16 @@ def markdown(doc):
     return "\n".join(out) + "\n"
 
 
+def write_results(a, doc):
+    if a.json:
+        with open(a.json, "w") as f:
+            json.dump(doc, f, indent=1)
+            f.write("\n")
+    if a.md:
+        with open(a.md, "w") as f:
+            f.write(markdown(doc))
+
+
 def main():
     argv = sys.argv[1:]
     cmd = []
@@ -277,6 +293,7 @@ def main():
     ap.add_argument("--noise", type=float, default=5.0, help="percent of one core others may use")
     ap.add_argument("--timeout", type=float, default=600, help="seconds, per run")
     ap.add_argument("--dry", action="store_true")
+    ap.add_argument("--no-load-check", action="store_true")
     ap.add_argument("--ficus", default=os.path.join(WORK_ROOT, "bin", "elmficHead"), help="recorded, not run")
     ap.add_argument("--json", help="write the measurements here")
     ap.add_argument("--md", help="write the table here (default: stdout)")
@@ -300,23 +317,18 @@ def main():
             ap.error("--only matches no case")
 
     load = os.getloadavg()[0]
-    if not a.dry and load > a.max_load:
+    if not (a.dry or a.no_load_check) and load > a.max_load:
         print("bench: load %.2f is above %.2f, nothing timed (--dry checks without timing)" % (load, a.max_load),
               file=sys.stderr)
         return 3
 
     with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR") or os.environ.get("CLAUDE_CODE_TMPDIR")) as tmp:
         meas = os.path.join(tmp, "time.txt")
-        doc = {"dry": a.dry, "environment": environment(a.ficus),
-               "programs": [measure(c, a, meas) for c in cases]}
-    if a.json:
-        with open(a.json, "w") as f:
-            json.dump(doc, f, indent=1)
-            f.write("\n")
-    if a.md:
-        with open(a.md, "w") as f:
-            f.write(markdown(doc))
-    else:
+        doc = {"dry": a.dry, "environment": environment(a.ficus), "programs": []}
+        for c in cases:
+            doc["programs"].append(measure(c, a, meas))
+            write_results(a, doc)
+    if not a.md:
         sys.stdout.write(markdown(doc))
     bad = [r for r in doc["programs"] if r["status"] == "failed"]
     for r in bad:
