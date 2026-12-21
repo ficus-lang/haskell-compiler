@@ -73,7 +73,8 @@ int main(void) {
   fic_drop(c);
   fic_dup(a);
   c = push_i(1000, a);
-  CHECK("push on a shared vector copies, with room to grow", c != a && FIC_VECTOR_LEN(c) == 101 && FIC_VECTOR_LEN(a) == 100 && FIC_VECTOR(c)->cap == 200 && fic_n_vcopy == 3);
+  /* RT-PERF1 (3): the copy has capacity n + 1 rounded up to a multiple of 4 (it was 2n) */
+  CHECK("push on a shared vector copies, with room to grow", c != a && FIC_VECTOR_LEN(c) == 101 && FIC_VECTOR_LEN(a) == 100 && FIC_VECTOR(c)->cap == 104 && fic_n_vcopy == 3);
   fic_drop(c);
   FIC_RC_DUP(a);                                            /* slice consumes its vector: keep a */
   c = fic_vector_slice(10, 20, a);

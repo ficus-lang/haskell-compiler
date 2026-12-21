@@ -158,6 +158,11 @@ static fic_ref fic_vector_own(fic_ref v, const char *where) {
 /* the capacity a vector of n elements grows to */
 static inline int64_t fic_vector_grown(int64_t n) { return n < 4 ? 4 : 2 * n; }
 
+/* RT-PERF1: the capacity of the copy that a push onto a SHARED vector of n elements makes: n + 1 rounded up to a multiple of 4. Doubling
+   (fic_vector_grown) gave every level of a persistent use its own block size, and the pool never reuses a block of one size for another
+   (nqueens_functional: peak 805 MB, with this 249). The copy is unique, so the pushes after it still double: linear in all. */
+static inline int64_t fic_vector_shared_cap(int64_t n) { return (n + 4) & ~(int64_t)3; }
+
 /* a unique vector moves into a new one with room for `cap` (the elements are moved: no counts; the old shell is freed) */
 #ifdef FIC_RC
 static fic_ref fic_vector_move(fic_ref v, int64_t cap) {
@@ -282,7 +287,7 @@ static fic_ref fic_vector_push(const void *x, fic_ref v, const char *where) {
   } else {
     fic_vector_shared("push", v, where);
     FIC_STAT(fic_n_copied++);
-    r = fic_vector_copy(v, fic_vector_grown(n));
+    r = fic_vector_copy(v, fic_vector_shared_cap(n));      /* RT-PERF1: not 2n; the copy is unique, its next pushes double */
     fic_drop(v);
   }
 #else
