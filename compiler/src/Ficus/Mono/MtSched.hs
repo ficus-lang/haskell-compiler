@@ -17,7 +17,8 @@ module Ficus.Mono.MtSched
 --     thread (guid * FIC_MT_HOMES + thread);
 --   - fic_sched_enqueue(NULL) runs the queue without adding to it (a worker's turn), for at most fic_mt_left steps (the budget);
 --   - fic_sched_bind_async starts with fic_mt_bind_hook (a binding a worker cannot run is posted to the loop thread; the kill of a
---     process waiting on one cancels it), E2's kill with fic_mt_ekill_hook (a process of another thread is killed by that thread);
+--     process waiting on one cancels it), E2's kill with fic_mt_ekill_hook (a process of another thread is killed by that thread;
+--     MT-F1b: one of this thread gives up what it holds in its own domain);
 --   - a process has a field `posted` (atomic): the claim on its posted binding, taken by the loop thread's start or by the kill
 --     (T1c-4, fic_mt_call.h);
 --   - the end of a step with an empty stack is the end of the process (fic_mt_proc_done: a proxy's result, root and mailbox given up);
@@ -77,7 +78,7 @@ patchSched text =
               t10
       t12 <- replaceOnce
               "  case FIC_BIND_KILL: {\n    fic_proc *q = (fic_proc *)b->a.p;\n"
-              "  case FIC_BIND_KILL: {\n    fic_proc *q = (fic_proc *)b->a.p;\n    if (fic_mt_ekill_hook(p, q)) break;                            /* T1c-3: a process of another thread */\n"
+              "  case FIC_BIND_KILL: {\n    fic_proc *q = (fic_proc *)b->a.p;\n    if (fic_mt_ekill_hook(p, q)) break;                            /* T1c-3: a process of another thread */\n    FIC_MT_DOM_PUSH_OF(b->a.p);                                   /* MT-F1b: what q holds is dropped in the domain of q */\n"
               t11
       t13 <- replaceOnce
               "      if (p->stack == FIC_NONE) return;                            /* done: a failure of a spawned task is silent */\n"
@@ -96,7 +97,12 @@ patchSched text =
               "uint32_t seq; int32_t timer; } fic_proc;\n"
               "uint32_t seq; int32_t timer; int32_t posted; } fic_proc;   /* T1c-4: posted, atomic (fic_mt_call.h) */\n"
               t15
-      return (header ++ t16)
+      -- MT-F1b
+      t17 <- replaceOnce
+              "      FIC_RC_DROP(mbox);\n    }\n    fic_sched_resume(p, "
+              "      FIC_RC_DROP(mbox);\n    }\n    FIC_MT_DOM_POP();                                             /* MT-F1b */\n    fic_sched_resume(p, "
+              t16
+      return (header ++ t17)
   where
     header =
       unlines
