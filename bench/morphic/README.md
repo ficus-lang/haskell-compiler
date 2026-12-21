@@ -20,8 +20,9 @@ report to `MORPHIC_PROFILE_PATH` (they are built with `--profile`).
 
 - primes_sieve: Morphic's lazy `Iter` pipelines are recursive loops.
 - text_stats: Morphic's byte-array strings are `String`; words are split with `String.words`; input is read at once.
-- calc, parse_json: the parser library is `common/src/Parse.fic`, `Array Byte` is `Vector Word8`. Top-level parsers are
-  constants; those in a recursive group are functions of `()`. parse_json walks vectors by index in its state monad
+- calc, parse_json: the parser library is `common/src/Parse.fic`, `Array Byte` is `Vector Word8`. Parsers are
+  constants, recursion goes through `Parse.lazy`. A repetition (`many0Fold` and what uses it) is a loop over one parser;
+  Morphic writes it as a parser that builds the next round's parser, which its compiler turns into direct calls. parse_json walks vectors by index in its state monad
   where Morphic walks a lazy `Iter`.
 - nqueens_functional: `pop` is `get` and `slice` in the program (in place on an unshared vector).
 - words_trie: the key of the trie is the bytes and a position where Morphic has a lazy iterator of nybbles.
