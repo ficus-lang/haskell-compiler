@@ -1,0 +1,122 @@
+module Main exposing (main)
+
+-- H22-1: the Int and Bool kernels of Basics, against what the compiled program prints (ficus-tests/cte/run.py).
+
+
+maxInt : Int
+maxInt =
+    9223372036854775807
+
+
+minInt : Int
+minInt =
+    -9223372036854775807 - 1
+
+
+wrapAdd : Int
+wrapAdd =
+    maxInt + 1
+
+
+wrapSub : Int
+wrapSub =
+    minInt - 1
+
+
+wrapMul : Int
+wrapMul =
+    3037000500 * 3037000500
+
+
+wrapMulNeg : Int
+wrapMulNeg =
+    maxInt * -3
+
+
+negMin : Int
+negMin =
+    negate minInt
+
+
+negLit : Int
+negLit =
+    -(maxInt - 5)
+
+
+divTrunc : List Int
+divTrunc =
+    [ 7 // 2, -7 // 2, 7 // -2, -7 // -2, 0 // 5, maxInt // 3 ]
+
+
+divMinusOne : List Int
+divMinusOne =
+    [ minInt // -1, maxInt // -1, 5 // -1 ]
+
+
+modByAll : List Int
+modByAll =
+    [ modBy 3 7, modBy 3 -7, modBy -3 7, modBy -3 -7, modBy 5 0, modBy 7 minInt, modBy -1 minInt, modBy -1 5, modBy maxInt minInt ]
+
+
+remAll : List Int
+remAll =
+    [ remainderBy 3 7, remainderBy 3 -7, remainderBy -3 7, remainderBy -3 -7, remainderBy -1 minInt, remainderBy 7 minInt ]
+
+
+powAll : List Int
+powAll =
+    [ 2 ^ 10, 2 ^ 62, 2 ^ 63, 2 ^ 64, 3 ^ 40, -3 ^ 3, (-3) ^ 3, 0 ^ 0, 5 ^ 0, 7 ^ 1 ]
+
+
+powNegative : List Int
+powNegative =
+    [ 1 ^ -5, (-1) ^ -5, (-1) ^ -4, 2 ^ -1, 0 ^ -1, (-2) ^ -3 ]
+
+
+orders : List Bool
+orders =
+    [ 1 < 2, 2 < 1, 2 <= 2, 3 <= 2, 3 > 2, 2 > 3, 2 >= 2, 1 >= 2, minInt < maxInt, maxInt > minInt ]
+
+
+compares : List Order
+compares =
+    [ compare 1 2, compare 2 2, compare 3 2, compare minInt maxInt ]
+
+
+equals : List Bool
+equals =
+    [ 1 == 1, 1 == 2, 1 /= 2, 2 /= 2, minInt == maxInt + 1 ]
+
+
+logic : List Bool
+logic =
+    [ True && False, True && True, False || True, False || False, not True, not False, xor True False, xor True True ]
+
+
+shortAnd : Bool
+shortAnd =
+    False && (modBy 0 5 == 0)
+
+
+shortOr : Bool
+shortOr =
+    True || (1 // 0 == 0)
+
+
+maxMin : List Int
+maxMin =
+    [ max 3 9, min 3 9, abs -5, abs minInt, clamp 0 10 15, negate 0 ]
+
+
+mixed : Int
+mixed =
+    (maxInt // 7 * 7 + modBy 7 maxInt) - maxInt
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( (), Cmd.none )
+        , update = \_ _ -> ( (), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

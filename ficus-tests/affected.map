@@ -104,6 +104,10 @@ compiler/src/Generate/JavaScript.hs compiler/src/Generate/JavaScript/** compiler
 # only by a front-end path (the `*` line below). Mono modules and overlay texts that C and JavaScript both read (Io FileSystem
 # Concurrent Sized Overlay, overlay/**) take the C and JavaScript steps but not elmdiff, types, suite (Elm-only programs never read
 # them); Embed Facts Class Ir ManagerOrder (builder, Type.Dump, the IR everything shares) keep `*`.
+# H22-1: the evaluator runs only with FICUS_CTE_STATS=1 (a dry run); t5 because the translated compiler has it
+compiler/src/Ficus/Mono/Eval.hs compiler/src/Ficus/Mono/Eval/** : cte t5 fixedpoint
+# H22-2: residuals and static data change the C of every program that has a top level value (the compiler's own sources too)
+compiler/src/Ficus/Mono/Cte.hs compiler/src/Ficus/Mono/CGen/StaticData.hs : @c fixedpoint eco-native site
 compiler/src/Ficus/Mono/Spec*.hs compiler/src/Ficus/Mono/Spec/** compiler/src/Ficus/Mono/Erase*.hs compiler/src/Ficus/Mono/Lift*.hs : @c eco-native site
 compiler/src/Ficus/Mono/Known*.hs compiler/src/Ficus/Mono/CGen*.hs compiler/src/Ficus/Mono/CGen/** : @c eco-native site
 compiler/src/Ficus/Mono/Embed.hs compiler/src/Ficus/Mono/Facts.hs compiler/src/Ficus/Mono/Class.hs : * -fixedpoint -pgwasm -pgpkgs -site -winself -playground -help
@@ -207,6 +211,7 @@ ficus-tests/rangeguard/** : rangeguard jsfeat     # RANGE-3
 ficus-tests/erase1/** : erase1     # ERASE-1
 ficus-tests/erase1_identity.py : -     # ERASE-1: run by hand against the compiler before it
 ficus-tests/liftconst/** : liftconst     # LIFT-const
+ficus-tests/cte/** : cte     # H22-1
 ficus-tests/liftconst_identity.py : -     # LIFT-const: run by hand against the compiler before it
 ficus-tests/range3r/** : range3r     # the review of RANGE-3
 ficus-tests/compat1/** : compat1     # COMPAT-1

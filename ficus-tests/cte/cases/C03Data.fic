@@ -1,0 +1,429 @@
+module Main exposing (main)
+
+-- H22-1: structures, every kind of pattern, calls, closures, partial and over-application, local functions, equality and
+-- order, Char, against the compiled program (ficus-tests/cte/run.py).
+
+
+type Shape
+    = Circle Int
+    | Rect Int Int
+    | Named String Shape
+    | Dot
+
+
+type Color
+    = Red
+    | Green
+    | Blue
+
+
+type alias Point =
+    { x : Int, y : Int, label : String }
+
+
+type Tree
+    = Leaf
+    | Node Tree Int Tree
+
+
+origin : Point
+origin =
+    { x = 0, y = 0, label = "origin" }
+
+
+moved : Point
+moved =
+    { origin | x = 3, label = "moved" }
+
+
+fieldSum : Int
+fieldSum =
+    moved.x + moved.y + origin.x
+
+
+pair : ( Int, Char )
+pair =
+    ( 42, 'z' )
+
+
+triple : ( Bool, (), String )
+triple =
+    ( True, (), "a \"quoted\"\n\ttext\\" )
+
+
+shapes : List Shape
+shapes =
+    [ Circle 3, Rect 2 -5, Named "box" (Rect 1 1), Dot, Named "n" (Named "m" Dot) ]
+
+
+area : Shape -> Int
+area s =
+    case s of
+        Circle r ->
+            3 * r * r
+
+        Rect w h ->
+            w * h
+
+        Named _ inner ->
+            area inner
+
+        Dot ->
+            0
+
+
+areas : List Int
+areas =
+    List.map area shapes
+
+
+colors : List Color
+colors =
+    [ Red, Green, Blue ]
+
+
+colorCode : Color -> Int
+colorCode c =
+    case c of
+        Red ->
+            1
+
+        Green ->
+            2
+
+        Blue ->
+            3
+
+
+codes : List Int
+codes =
+    List.map colorCode colors
+
+
+describe : List Int -> String
+describe xs =
+    case xs of
+        [] ->
+            "empty"
+
+        [ 1 ] ->
+            "just one"
+
+        1 :: 2 :: _ ->
+            "one two"
+
+        (x :: _) as all ->
+            if x > 100 then
+                "big"
+
+            else if List.length all > 3 then
+                "long"
+
+            else
+                "other"
+
+
+described : List String
+described =
+    List.map describe [ [], [ 1 ], [ 1, 2, 3 ], [ 200 ], [ 5, 6, 7, 8 ], [ 5 ] ]
+
+
+charKind : Char -> Int
+charKind c =
+    case c of
+        'a' ->
+            1
+
+        '\n' ->
+            2
+
+        _ ->
+            3
+
+
+charKinds : List Int
+charKinds =
+    List.map charKind [ 'a', '\n', 'q' ]
+
+
+word : String -> Int
+word s =
+    case s of
+        "one" ->
+            1
+
+        "two" ->
+            2
+
+        _ ->
+            0
+
+
+words : ( Int, Int, Int )
+words =
+    ( word "one", word "two", word "three" )
+
+
+boolCase : List String
+boolCase =
+    List.map
+        (\b ->
+            case b of
+                True ->
+                    "yes"
+
+                False ->
+                    "no"
+        )
+        [ True, False ]
+
+
+recordPattern : Int
+recordPattern =
+    let
+        { x, y } =
+            moved
+    in
+    x * 10 + y
+
+
+tuplePattern : Int
+tuplePattern =
+    let
+        ( a, ( b, c ) ) =
+            ( 1, ( 2, 3 ) )
+    in
+    a * 100 + b * 10 + c
+
+
+insert : Int -> Tree -> Tree
+insert v t =
+    case t of
+        Leaf ->
+            Node Leaf v Leaf
+
+        Node l w r ->
+            if v < w then
+                Node (insert v l) w r
+
+            else
+                Node l w (insert v r)
+
+
+toList : Tree -> List Int
+toList t =
+    case t of
+        Leaf ->
+            []
+
+        Node l v r ->
+            toList l ++ [ v ] ++ toList r
+
+
+tree : Tree
+tree =
+    List.foldl insert Leaf [ 5, 2, 8, 1, 9, 3 ]
+
+
+treeDepth : Int
+treeDepth =
+    let
+        depth t =
+            case t of
+                Leaf ->
+                    0
+
+                Node l _ r ->
+                    1 + max (depth l) (depth r)
+    in
+    depth tree
+
+
+add3 : Int -> Int -> Int -> Int
+add3 a b c =
+    a * 100 + b * 10 + c
+
+
+partial : Int -> Int
+partial =
+    add3 1 2
+
+
+partialResults : List Int
+partialResults =
+    [ partial 3, add3 4 5 6, List.foldl (\f acc -> f acc) 0 [ add3 1 1, add3 2 2 ] ]
+
+
+adder : Int -> (Int -> Int)
+adder n =
+    \m -> n + m
+
+
+overApplied : Int
+overApplied =
+    adder 10 5
+
+
+captured : List Int
+captured =
+    let
+        k =
+            7
+
+        scale x =
+            x * k
+
+        twice f x =
+            f (f x)
+    in
+    [ scale 3, twice scale 2, twice (adder k) 0 ]
+
+
+compose : Int
+compose =
+    (adder 1 >> adder 2 >> (\x -> x * 3)) 4
+
+
+pipes : Int
+pipes =
+    5 |> adder 1 |> (\x -> x * x)
+
+
+sumLoop : Int
+sumLoop =
+    let
+        go n acc =
+            if n == 0 then
+                acc
+
+            else
+                go (n - 1) (acc + n)
+    in
+    go 50000 0
+
+
+countdown : List Int
+countdown =
+    let
+        go n acc =
+            if n <= 0 then
+                acc
+
+            else
+                go (n - 1) (n :: acc)
+    in
+    go 10 []
+
+
+maybes : List (Maybe Int)
+maybes =
+    [ Just 1, Nothing, Just -3, Maybe.map ((+) 1) (Just 4), Maybe.andThen (\x -> if x > 0 then Just x else Nothing) (Just -1) ]
+
+
+results : List (Result String Int)
+results =
+    [ Ok 1, Err "bad", Result.map (\x -> x * 2) (Ok 21) ]
+
+
+nested : Maybe (Maybe ( Int, Shape ))
+nested =
+    Just (Just ( -1, Rect 3 4 ))
+
+
+equalities : List Bool
+equalities =
+    [ origin == origin
+    , origin == moved
+    , Circle 1 == Circle 1
+    , Circle 1 == Rect 1 1
+    , Named "a" Dot == Named "a" Dot
+    , [ 1, 2 ] == [ 1, 2 ]
+    , [ 1, 2 ] == [ 1 ]
+    , ( 1, 'a' ) == ( 1, 'b' )
+    , "abc" == "abc"
+    , "abc" /= "abd"
+    , Just [ Red ] == Just [ Red ]
+    , tree == List.foldl insert Leaf [ 5, 2, 8, 1, 9, 3 ]
+    , 'a' == 'a'
+    ]
+
+
+ordering : List Order
+ordering =
+    [ compare ( 1, 2 ) ( 1, 3 ), compare [ 1, 2 ] [ 1 ], compare [] [ 1 ], compare 'a' 'b', compare ( 'b', 1 ) ( 'a', 9 ), compare [ ( 1, 2 ) ] [ ( 1, 2 ) ] ]
+
+
+orderCase : List Int
+orderCase =
+    List.map
+        (\o ->
+            case o of
+                LT ->
+                    -1
+
+                EQ ->
+                    0
+
+                GT ->
+                    1
+        )
+        ordering
+
+
+chars : List Int
+chars =
+    [ Char.toCode 'A', Char.toCode '\u{1F600}', Char.toCode (Char.fromCode 955) ]
+
+
+fromCodes : List Char
+fromCodes =
+    [ Char.fromCode 65, Char.fromCode -1, Char.fromCode 55296, Char.fromCode 1114112, Char.fromCode 1114111, Char.fromCode 0, Char.fromCode 39, Char.fromCode 92 ]
+
+
+charOrder : List Bool
+charOrder =
+    [ 'a' < 'b', 'z' <= 'a', '\u{1F600}' > 'a' ]
+
+
+specialChars : List Char
+specialChars =
+    [ '\t', '\n', '\u{000D}', '\'', '"', '\\', ' ' ]
+
+
+spaced : List (Maybe Char)
+spaced =
+    [ Just ' ', Just 'x' ]
+
+
+records : List { a : Int, b : List Int }
+records =
+    [ { a = 1, b = [] }, { b = [ 2, 3 ], a = -4 } ]
+
+
+emptyRecord : {}
+emptyRecord =
+    {}
+
+
+unit : ()
+unit =
+    ()
+
+
+ctorFunction : List Shape
+ctorFunction =
+    List.map2 Rect [ 1, 2 ] [ 3, 4 ]
+
+
+fn : Int -> Int
+fn =
+    \x -> x + 1
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( (), Cmd.none )
+        , update = \_ _ -> ( (), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

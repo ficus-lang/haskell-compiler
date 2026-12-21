@@ -63,6 +63,7 @@ import Ficus.Mono.CGen.VectorHelpers (vecDescDef)
 import Ficus.Mono.CGen.Closures (closureClones, closureSection)
 import Ficus.Mono.CGen.Helpers (genHelpers)
 import Ficus.Mono.CGen.Functions (genFunction, genValue)
+import qualified Ficus.Mono.CGen.StaticData as StaticData
 import qualified Ficus.Mono.CGen.ReplayStub as ReplayStub
 import Ficus.Mono.CGen.Entry (workerInit, stepperSection, stepperMain, appStart, hostMain, outPorts, inPorts, hasPorts, workerFlags)
 
@@ -212,14 +213,19 @@ program' info root clones =
       mapM_ emit (map objectDef (allObjects clones))
       emit ""
       let funs = [ d | d <- clones, mdClone d /= root, isFunction d ]
-      let values = [ d | d <- clones, mdClone d /= root, not (isFunction d), Nothing <- [constText info d] ]     -- FIX3: a constant has no global
+      let allValues = [ d | d <- clones, mdClone d /= root, not (isFunction d), Nothing <- [constText info d] ]     -- FIX3: a constant has no global
+      -- H22-2: values whose body is a closed residual are static C data (Ficus.Mono.CGen.StaticData): a global initialised in C, no
+      -- initialiser, no count to drop at the end
+      let statics = StaticData.staticIds info root clones
+          values = [ d | d <- allValues, not (Map.member (mdClone d) statics) ]
       forM_ funs (\d -> emit (signature info d ++ ";"))
-      forM_ values (\d -> emit ("static " ++ classType (mdResult d) ++ " " ++ globalName d ++ ";"))
+      forM_ allValues (\d -> emit ("static " ++ classType (mdResult d) ++ " " ++ globalName d ++ ";"))
       forM_ values (\d -> emit ("static " ++ classType (mdResult d) ++ " " ++ valueName d ++ "(void);"))
       emit ""
       emit helperMark
       emit CaseSwitch.pragmaMark
       closureSection info (closureClones info clones)
+      staticChecks <- StaticData.staticSection info clones statics
       forM_ funs (genFunction info)
       forM_ values (genValue info)
       -- E2 step 7: the decoders of the incoming ports, which fic_main names (helpers are generated here, before it)
@@ -237,6 +243,7 @@ program' info root clones =
       forM_ stickRoots (\n -> emit ("static fic_ref fic_mt_roots[" ++ show n ++ "];        /* T1c-1: the globals' reference paths (fic_mt_cross.h) */"))
       emit "static void fic_init(void) {"
       indented (forM_ values (\d -> emit (globalName d ++ " = " ++ valueName d ++ "();")))
+      indented (StaticData.verifyChecks info clones staticChecks)     -- H22-2: FICUS_CTE_VERIFY=1 (Ficus.Mono.Cte)
       forM_ stickRoots (\n -> indented $
         do  forM_ (zip [0 :: Int ..] globalPaths) (\(i, p) -> emit ("fic_mt_roots[" ++ show i ++ "] = " ++ p ++ ";"))
             emit ("fic_mt_globals(fic_mt_roots, " ++ show n ++ ");"))

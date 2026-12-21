@@ -1,0 +1,138 @@
+module Main exposing (main)
+
+-- H22-1: values the evaluator leaves to the run time, each with its reason (ficus-tests/cte/run.py checks the reason; the
+-- program still runs, and the other values are compared as usual).
+-- STUCK modZero division by zero
+-- STUCK divZero division by zero
+-- STUCK remZero division by zero
+-- STUCK sizedDivZero division by zero
+-- STUCK sizedModZero division by zero
+-- STUCK readsStuck which is stuck
+-- STUCK logged Debug.log
+-- STUCK floatAdd Float
+-- STUCK floatConv Float
+-- STUCK stringKernel H22-3
+-- STUCK appended elm/core:Basics.append
+-- STUCK deep the depth budget
+-- STUCK longLoop the step budget of a value
+-- STUCK floatEq ==
+-- STUCK task an effect
+
+import Task exposing (Task)
+import Word8 exposing (Word8)
+
+
+modZero : Int
+modZero =
+    modBy 0 5
+
+
+divZero : Int
+divZero =
+    5 // 0
+
+
+remZero : Int
+remZero =
+    remainderBy 0 5
+
+
+w5 : Word8
+w5 =
+    5
+
+
+w0 : Word8
+w0 =
+    0
+
+
+sizedDivZero : Word8
+sizedDivZero =
+    w5 // w0
+
+
+sizedModZero : Word8
+sizedModZero =
+    modBy w0 w5
+
+
+readsStuck : Int
+readsStuck =
+    modZero + 1
+
+
+logged : Int
+logged =
+    Debug.log "logged at start" 5
+
+
+floatAdd : Float
+floatAdd =
+    1.5 + 2.25
+
+
+floatConv : Int
+floatConv =
+    round 2.5
+
+
+stringKernel : String
+stringKernel =
+    String.fromInt 42
+
+
+appended : String
+appended =
+    "a" ++ "b"
+
+
+depthOf : Int -> Int
+depthOf n =
+    if n == 0 then
+        0
+
+    else
+        1 + depthOf (n - 1)
+
+
+deep : Int
+deep =
+    depthOf 3000
+
+
+longLoop : Int
+longLoop =
+    let
+        go n acc =
+            if n == 0 then
+                acc
+
+            else
+                go (n - 1) (acc + 1)
+    in
+    go 5000000 0
+
+
+floatEq : Bool
+floatEq =
+    ( 1, 2.5 ) == ( 1, 2.5 )
+
+
+task : Task Never Int
+task =
+    Task.succeed 5
+
+
+fine : Int
+fine =
+    depthOf 100
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( (), Cmd.none )
+        , update = \_ _ -> ( (), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
