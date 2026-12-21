@@ -13,13 +13,13 @@
  {"name": "count-1e16-primecount-master-avx2-nodiv", "cmd": ["{ref}/primes/bin/primecount-master-avx2-nodiv", "10000000000000000", "-t", "{threads}"], "expect": "279238341033925\n", "threads": [1, 8]},
  {"name": "count-1e16-primecount-master-sse42", "cmd": ["{ref}/primes/bin/primecount-master-sse42", "10000000000000000", "-t", "{threads}"], "expect": "279238341033925\n", "threads": [1, 8]},
  {"name": "count-1e16-primecount-master-sse42-nodiv", "cmd": ["{ref}/primes/bin/primecount-master-sse42-nodiv", "10000000000000000", "-t", "{threads}"], "expect": "279238341033925\n", "threads": [1, 8]},
- {"name": "count-1e17-ficus", "cmd": ["{dir}/countsplit", "100000000000000000"], "expect": "2623557157654233\n", "lang": "ficus", "threads": [1, 8]},
- {"name": "count-1e17-primecount-v9.1", "cmd": ["{ref}/primes/bin/primecount-v9.1", "100000000000000000", "-t", "{threads}"], "expect": "2623557157654233\n", "threads": [1, 8]},
+ {"name": "count-1e17-ficus", "cmd": ["{dir}/countsplit", "100000000000000000"], "expect": "2623557157654233\n", "lang": "ficus", "threads": [1, 2, 4, 8, 12, 16]},
+ {"name": "count-1e17-primecount-v9.1", "cmd": ["{ref}/primes/bin/primecount-v9.1", "100000000000000000", "-t", "{threads}"], "expect": "2623557157654233\n", "threads": [1, 2, 4, 8, 12, 16]},
  {"name": "count-1e17-primecount-v9.1-avx2", "cmd": ["{ref}/primes/bin/primecount-v9.1-avx2", "100000000000000000", "-t", "{threads}"], "expect": "2623557157654233\n", "threads": [1, 8]},
  {"name": "count-1e17-primecount-v9.1-avx2-nodiv", "cmd": ["{ref}/primes/bin/primecount-v9.1-avx2-nodiv", "100000000000000000", "-t", "{threads}"], "expect": "2623557157654233\n", "threads": [1, 8]},
  {"name": "count-1e17-primecount-v9.1-sse42", "cmd": ["{ref}/primes/bin/primecount-v9.1-sse42", "100000000000000000", "-t", "{threads}"], "expect": "2623557157654233\n", "threads": [1, 8]},
  {"name": "count-1e17-primecount-v9.1-sse42-nodiv", "cmd": ["{ref}/primes/bin/primecount-v9.1-sse42-nodiv", "100000000000000000", "-t", "{threads}"], "expect": "2623557157654233\n", "threads": [1, 8]},
- {"name": "count-1e17-primecount-master", "cmd": ["{ref}/primes/bin/primecount-master", "100000000000000000", "-t", "{threads}"], "expect": "2623557157654233\n", "threads": [1, 8]},
+ {"name": "count-1e17-primecount-master", "cmd": ["{ref}/primes/bin/primecount-master", "100000000000000000", "-t", "{threads}"], "expect": "2623557157654233\n", "threads": [1, 2, 4, 8, 12, 16]},
  {"name": "count-1e17-primecount-master-avx2", "cmd": ["{ref}/primes/bin/primecount-master-avx2", "100000000000000000", "-t", "{threads}"], "expect": "2623557157654233\n", "threads": [1, 8]},
  {"name": "count-1e17-primecount-master-avx2-nodiv", "cmd": ["{ref}/primes/bin/primecount-master-avx2-nodiv", "100000000000000000", "-t", "{threads}"], "expect": "2623557157654233\n", "threads": [1, 8]},
  {"name": "count-1e17-primecount-master-sse42", "cmd": ["{ref}/primes/bin/primecount-master-sse42", "100000000000000000", "-t", "{threads}"], "expect": "2623557157654233\n", "threads": [1, 8]},
@@ -37,6 +37,6 @@
  {"name": "count-4e18-primecount-master-sse42-nodiv", "cmd": ["{ref}/primes/bin/primecount-master-sse42-nodiv", "4000000000000000000", "-t", "{threads}"], "expect": "95676260903887607\n", "threads": [1, 8]},
  {"name": "pagesieve-1e10-ficus", "cmd": ["{dir}/countsplit", "-s", "10000000000"], "expect": "455052511\n", "lang": "ficus", "threads": [1, 8]},
  {"name": "pagesieve-1e10-primesieve-v13.0", "cmd": ["{ref}/primes/bin/primesieve-v13.0", "10000000000", "-c1", "-q", "-t", "{threads}"], "expect": "455052511\n", "threads": [1, 8]},
- {"name": "pagesieve-1e11-ficus", "cmd": ["{dir}/countsplit", "-s", "100000000000"], "expect": "4118054813\n", "lang": "ficus", "threads": [1, 8]},
- {"name": "pagesieve-1e11-primesieve-v13.0", "cmd": ["{ref}/primes/bin/primesieve-v13.0", "100000000000", "-c1", "-q", "-t", "{threads}"], "expect": "4118054813\n", "threads": [1, 8]}
+ {"name": "pagesieve-1e11-ficus", "cmd": ["{dir}/countsplit", "-s", "100000000000"], "expect": "4118054813\n", "lang": "ficus", "threads": [1, 2, 4, 8, 12, 16]},
+ {"name": "pagesieve-1e11-primesieve-v13.0", "cmd": ["{ref}/primes/bin/primesieve-v13.0", "100000000000", "-c1", "-q", "-t", "{threads}"], "expect": "4118054813\n", "threads": [1, 2, 4, 8, 12, 16]}
 ]

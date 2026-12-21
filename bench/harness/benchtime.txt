@@ -216,3 +216,45 @@ count-4e18-primecount-master-avx2@1 runs=3 timeout=1500   # 130 s
 count-4e18-primecount-master-avx2-nodiv@1 runs=3 timeout=1500   # 155 s
 count-4e18-primecount-master-sse42@1 runs=3 timeout=1500   # 134 s
 count-4e18-primecount-master-sse42-nodiv@1 runs=3 timeout=1500   # 146 s
+
+[scaling]    # 30 cases, about 29 min (1e17 count and 1e11 page sieve at 1, 2, 4, 8, 12 and 16 threads; CPUs 0-7 are the cores, 8-15 their siblings)
+count-1e17-ficus@1 runs=5   # 36.5 s
+count-1e17-ficus@2 runs=5   # 20 s
+count-1e17-ficus@4 runs=5   # 13 s
+count-1e17-ficus@8 runs=5   # 10.2 s
+count-1e17-ficus@12 runs=10   # 9 s
+count-1e17-ficus@16 runs=10   # 8.5 s
+count-1e17-primecount-v9.1@1 runs=10   # 9.4 s
+count-1e17-primecount-v9.1@2 runs=10   # 5 s
+count-1e17-primecount-v9.1@4 runs=10   # 3 s
+count-1e17-primecount-v9.1@8 runs=10   # 2.2 s
+count-1e17-primecount-v9.1@12 runs=10   # 1.9 s
+count-1e17-primecount-v9.1@16 runs=10   # 1.7 s
+count-1e17-primecount-master@1 runs=10   # 9.65 s
+count-1e17-primecount-master@2 runs=10   # 5 s
+count-1e17-primecount-master@4 runs=10   # 2.8 s
+count-1e17-primecount-master@8 runs=10   # 1.65 s
+count-1e17-primecount-master@12 runs=10   # 1.45 s
+count-1e17-primecount-master@16 runs=10   # 1.3 s
+pagesieve-1e11-ficus@1 runs=5   # 37.4 s
+pagesieve-1e11-ficus@2 runs=5   # 20 s
+pagesieve-1e11-ficus@4 runs=5   # 11 s
+pagesieve-1e11-ficus@8 runs=10   # 7.3 s
+pagesieve-1e11-ficus@12 runs=10   # 6 s
+pagesieve-1e11-ficus@16 runs=10   # 5.5 s
+pagesieve-1e11-primesieve-v13.0@1 runs=10   # 8.85 s
+pagesieve-1e11-primesieve-v13.0@2 runs=10   # 4.5 s
+pagesieve-1e11-primesieve-v13.0@4 runs=10   # 2.4 s
+pagesieve-1e11-primesieve-v13.0@8 runs=10   # 1.59 s
+pagesieve-1e11-primesieve-v13.0@12 runs=10   # 1.3 s
+pagesieve-1e11-primesieve-v13.0@16 runs=10   # 1.1 s
+
+[tasks]    # 8 cases, about 5 min (ping-pong 2e6 rounds and 1e6 spawns, Ficus and Haskell at 1 and 8 threads; bench/tasks/README.md)
+tasks-pingpong-ficus@1 runs=10 timeout=120   # 0.6 s
+tasks-pingpong-haskell@1 runs=10 timeout=120   # 0.2 s
+tasks-pingpong-ficus@8 runs=5 timeout=120   # 16 s
+tasks-pingpong-haskell@8 runs=5 timeout=120   # 16 s
+tasks-spawn-ficus@1 runs=10 timeout=120   # 0.5 s
+tasks-spawn-haskell@1 runs=10 timeout=120   # 0.35 s
+tasks-spawn-ficus@8 runs=5 timeout=120   # 12.1 s
+tasks-spawn-haskell@8 runs=10 timeout=120   # 0.85 s

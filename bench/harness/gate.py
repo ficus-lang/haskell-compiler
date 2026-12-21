@@ -21,6 +21,7 @@ WORK = os.path.dirname(REPO)
 CASE_FILES = {"gourdon": os.path.join(HERE, "gourdon.json"),
               "clbg": os.path.join(BENCH, "clbg", "cases.json"),
               "morphic": os.path.join(BENCH, "morphic", "cases.json")}
+TIME_ONLY = {"tasks": os.path.join(BENCH, "tasks", "cases.json")}     # BENCH-MT: timed (benchtime), no gate size
 CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout"]
 # countsplit and countprimes at gate size, by mode option: (argument, output)
 GOURDON_SMALL = {None: ("1000000000", "50847534\n"), "-s": ("100000000", "5761455\n"), "-n": ("1000000", "15485863\n")}
@@ -62,6 +63,22 @@ def is_ficus(suite, case):
 
 def program_of(case):
     return case["cmd"][0].replace("{dir}/", "")
+
+
+def timed_cases():
+    """all_cases() and the cases that are only timed (tasks/cases.json)"""
+    out = all_cases()
+    for suite, path in TIME_ONLY.items():
+        with open(path) as f:
+            out += [(suite, c) for c in json.load(f)]
+    return out
+
+
+def build_task(prog, elm, out):
+    """a tasks program (BENCH-MT): the Ficus one NAME and the Haskell one NAME-hs, by tasks/build.py"""
+    name = prog[:-len("-hs")] if prog.endswith("-hs") else prog
+    capped([sys.executable, "-B", os.path.join(BENCH, "tasks", "build.py"), "--dir", out, "--compiler", elm, "--only", name] +
+           (["--haskell-only"] if prog.endswith("-hs") else ["--ficus-only"]), 3600)
 
 
 def build(suite, prog, elm, out):
@@ -192,7 +209,7 @@ def benchtime(a, out):
         if others:
             print("benchtime: not run (a timing step is submitted as its own job)")
             return 0
-    by_name = {c["name"]: (suite, c) for suite, c in all_cases()}
+    by_name = {c["name"]: (suite, c) for suite, c in timed_cases()}
     job = os.path.basename(a.logs.rstrip("/")) if a.logs else ""
     wanted = a.set or (job[len("benchtime-"):] if job.startswith("benchtime-") else "")
     cases, morphic = [], []
@@ -206,6 +223,8 @@ def benchtime(a, out):
         if suite == "morphic":
             case["metric"] = "kernel"
             morphic.append(name[len("morphic-"):].rsplit("-", 1)[0])
+        elif suite == "tasks":
+            build_task(program_of(case), a.elm, out)
         elif case["cmd"][0].startswith("{dir}/"):
             build(suite, program_of(case), a.elm, out)
         cases.append(case)
