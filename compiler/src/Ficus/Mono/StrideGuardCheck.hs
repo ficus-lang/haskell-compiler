@@ -643,8 +643,10 @@ strideMutate n program =
     wrongCopies c u =
       case (sgCopies u, Map.lookup c byId) of
         ((copy, origin) : _, Just d) ->
-          [ program { mpClones = [ if mdClone x == c then x { mdBody = fmap (redirect origin copy) (mdBody x) } else x | x <- mpClones program ] }
-          , program { mpClones = [ if mdClone x == copy then x { mdBody = Just (MExpr (mdResult x) (MLetVal "_fault" (MExpr CI64 (MLit (LInt 0))) b)) } else x
+          -- (a helper that only another helper calls has no such call in the loop)
+          [ changed c d { mdBody = fmap (redirect o x) (mdBody d) } | (x, o) <- take 1 [ (x, o) | (x, o) <- sgCopies u, o `elem` maybe [] exprRefs (mdBody d) ] ]
+          ++
+          [ program { mpClones = [ if mdClone x == copy then x { mdBody = Just (MExpr (mdResult x) (MLetVal "_fault" (MExpr CI64 (MLit (LInt 0))) b)) } else x
                                  | x <- mpClones program, Just b <- [mdBody x] ] }
           , claimed c u { sgCopies = (copy, mdClone d) : drop 1 (sgCopies u) } ]
           -- the helper itself without its test, under its own name: the copy is then no copy of it
