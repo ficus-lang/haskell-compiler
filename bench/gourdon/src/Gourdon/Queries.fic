@@ -185,7 +185,8 @@ pairLoop numerator primes view i low add acc =
 
 
 {-| A term loop: the sum of `weight * (add + count (limitDivP1 // p))` over the primes with index
-`i` down to `low`.
+`i` down to `low`. The division is a `Word64` one, as in `pairLoop` and the Haskell original: both sides are
+not negative, and an unsigned divide needs no sign or zero tests (GOURDON-GAP).
 -}
 aLoop : Vector Word32 -> View -> Int -> Int -> Int -> Int -> Int -> Int -> Int
 aLoop primes view limitDivP1 weight add i low acc =
@@ -195,7 +196,7 @@ aLoop primes view limitDivP1 weight add i low acc =
     else
         let
             value =
-                limitDivP1 // Tables.primeAt i primes
+                Word64.toInt (Word64.fromInt limitDivP1 // Word64.fromInt (Tables.primeAt i primes))
         in
         aLoop primes
             view
