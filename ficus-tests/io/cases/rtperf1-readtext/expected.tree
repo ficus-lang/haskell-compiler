@@ -1,0 +1,57 @@
+ascii-7 file 644 7 "1234567"
+ascii-8 file 644 8 "12345678"
+ascii-9 file 644 9 "123456789"
+bad-ff-00 file 644 4 hex ff7a7a7a
+bad-ff-01 file 644 5 hex 61ff7a7a7a
+bad-ff-02 file 644 6 hex 6161ff7a7a7a
+bad-ff-03 file 644 7 hex 616161ff7a7a7a
+bad-ff-04 file 644 8 hex 61616161ff7a7a7a
+bad-ff-05 file 644 9 hex 6161616161ff7a7a7a
+bad-ff-06 file 644 10 hex 616161616161ff7a7a7a
+bad-ff-07 file 644 11 hex 61616161616161ff7a7a7a
+bad-ff-08 file 644 12 hex 6161616161616161ff7a7a7a
+bad-ff-09 file 644 13 hex 616161616161616161ff7a7a7a
+bad-ff-10 file 644 14 hex 61616161616161616161ff7a7a7a
+bad-ff-11 file 644 15 hex 6161616161616161616161ff7a7a7a
+bad-ff-12 file 644 16 hex 616161616161616161616161ff7a7a7a
+bad-ff-13 file 644 17 hex 61616161616161616161616161ff7a7a7a
+bad-ff-14 file 644 18 hex 6161616161616161616161616161ff7a7a7a
+bad-ff-15 file 644 19 hex 616161616161616161616161616161ff7a7a7a
+bad-ff-16 file 644 20 hex 61616161616161616161616161616161ff7a7a7a
+cut-00 file 644 2 hex e282
+cut-01 file 644 3 hex 61e282
+cut-02 file 644 4 hex 6161e282
+cut-03 file 644 5 hex 616161e282
+cut-04 file 644 6 hex 61616161e282
+cut-05 file 644 7 hex 6161616161e282
+cut-06 file 644 8 hex 616161616161e282
+cut-07 file 644 9 hex 61616161616161e282
+cut-08 file 644 10 hex 6161616161616161e282
+cut-09 file 644 11 hex 616161616161616161e282
+cut-10 file 644 12 hex 61616161616161616161e282
+cut-11 file 644 13 hex 6161616161616161616161e282
+cut-12 file 644 14 hex 616161616161616161616161e282
+cut-13 file 644 15 hex 61616161616161616161616161e282
+cut-14 file 644 16 hex 6161616161616161616161616161e282
+cut-15 file 644 17 hex 616161616161616161616161616161e282
+cut-16 file 644 18 hex 61616161616161616161616161616161e282
+empty file 644 0 ""
+long-bad file 644 99061 hex 616263646566676861626364656667686162636465666768c3a9e282acf09f98... (99061 bytes)
+long-ok file 644 99000 "abcdefghabcdefghabcdefghé€😀abcdefghabcdefghabcdefghé€😀abcdefghabcdefghabcdefghé€"... (99000 bytes)
+mixed-00 file 644 25 "é€😀zzzzzzzzzzzzzzzz"
+mixed-01 file 644 26 "xé€y😀zzzzzzzzzzzzzzz"
+mixed-02 file 644 27 "xxé€yy😀zzzzzzzzzzzzzz"
+mixed-03 file 644 28 "xxxé€yyy😀zzzzzzzzzzzzz"
+mixed-04 file 644 29 "xxxxé€yyyy😀zzzzzzzzzzzz"
+mixed-05 file 644 25 "xxxxxé€😀zzzzzzzzzzz"
+mixed-06 file 644 26 "xxxxxxé€y😀zzzzzzzzzz"
+mixed-07 file 644 27 "xxxxxxxé€yy😀zzzzzzzzz"
+mixed-08 file 644 28 "xxxxxxxxé€yyy😀zzzzzzzz"
+mixed-09 file 644 29 "xxxxxxxxxé€yyyy😀zzzzzzz"
+mixed-10 file 644 25 "xxxxxxxxxxé€😀zzzzzz"
+mixed-11 file 644 26 "xxxxxxxxxxxé€y😀zzzzz"
+mixed-12 file 644 27 "xxxxxxxxxxxxé€yy😀zzzz"
+mixed-13 file 644 28 "xxxxxxxxxxxxxé€yyy😀zzz"
+mixed-14 file 644 29 "xxxxxxxxxxxxxxé€yyyy😀zz"
+mixed-15 file 644 25 "xxxxxxxxxxxxxxxé€😀z"
+mixed-16 file 644 26 "xxxxxxxxxxxxxxxxé€y😀"

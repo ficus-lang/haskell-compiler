@@ -213,7 +213,7 @@ static void fic_ffia_teardown(void) {
 
 /* ---- completion (any thread) ---- */
 
-typedef struct { fic_ffi_pending pt; int ok, cls; int64_t i; double d; size_t n; unsigned char *bytes; const char *fn; } fic_ffia_msg;
+typedef struct { fic_ffi_pending pt; int ok, cls; int valid; int64_t i; double d; size_t n; unsigned char *bytes; const char *fn; } fic_ffia_msg;   /* valid (RT-PERF1): a String whose bytes are known to be UTF-8 */
 
 static void fic_ffia_msg_free(fic_ffia_msg *m) { free(m->bytes); free(m); }
 
@@ -253,7 +253,7 @@ static void fic_ffia_apply(void *env) {
             m->ok ? "value" : "error", m->ok ? "succeed" : "fail", want == FIC_FFIA_UNIT ? "" : "_", want == FIC_FFIA_UNIT ? "" : fic_ffia_cls_name[want]);
     exit(1);
   }
-  if (want == FIC_FFIA_STRING) sref = fic_ffi_string((const char *)m->bytes, m->n);
+  if (want == FIC_FFIA_STRING) sref = m->valid ? fic_ffi_string_valid((const char *)m->bytes, m->n) : fic_ffi_string((const char *)m->bytes, m->n);
   else if (want == FIC_FFIA_BYTES) sref = fic_ffi_bytes(m->bytes, m->n);
   task = d->done(m->ok, m->i, m->d, sref);
   p = fic_ffia_release((size_t)k, FIC_FFIA_COMPLETED);
@@ -268,7 +268,7 @@ static int fic_ffia_post(fic_ffi_pending pt, int ok, int cls, int64_t i, double 
   static const unsigned char none[1] = { 0 };
   fic_ffia_msg *m = (fic_ffia_msg *)malloc(sizeof *m);
   if (m == NULL) return -1;
-  m->pt = pt; m->ok = ok; m->cls = cls; m->i = i; m->d = d; m->n = n; m->fn = fn; m->bytes = NULL;
+  m->pt = pt; m->ok = ok; m->cls = cls; m->valid = 0; m->i = i; m->d = d; m->n = n; m->fn = fn; m->bytes = NULL;
   if (cls == FIC_FFIA_STRING || cls == FIC_FFIA_BYTES) {
     m->bytes = (unsigned char *)malloc(n == 0 ? 1 : n);
     if (m->bytes == NULL) { free(m); return -1; }

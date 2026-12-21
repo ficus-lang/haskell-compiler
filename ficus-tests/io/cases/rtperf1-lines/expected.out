@@ -1,0 +1,91 @@
+readLine: invalid UTF-8 at byte 0 (EILSEQ)
+readLine: invalid UTF-8 at byte 1 (EILSEQ)
+readLine: invalid UTF-8 at byte 2 (EILSEQ)
+readLine: invalid UTF-8 at byte 3 (EILSEQ)
+readLine: invalid UTF-8 at byte 4 (EILSEQ)
+readLine: invalid UTF-8 at byte 5 (EILSEQ)
+readLine: invalid UTF-8 at byte 6 (EILSEQ)
+readLine: invalid UTF-8 at byte 7 (EILSEQ)
+readLine: invalid UTF-8 at byte 8 (EILSEQ)
+readLine: invalid UTF-8 at byte 9 (EILSEQ)
+readLine: invalid UTF-8 at byte 10 (EILSEQ)
+readLine: invalid UTF-8 at byte 11 (EILSEQ)
+readLine: invalid UTF-8 at byte 12 (EILSEQ)
+readLine: invalid UTF-8 at byte 13 (EILSEQ)
+readLine: invalid UTF-8 at byte 14 (EILSEQ)
+readLine: invalid UTF-8 at byte 15 (EILSEQ)
+readLine: invalid UTF-8 at byte 16 (EILSEQ)
+readLine: invalid UTF-8 at byte 0 (EILSEQ)
+readLine: invalid UTF-8 at byte 1 (EILSEQ)
+readLine: invalid UTF-8 at byte 2 (EILSEQ)
+readLine: invalid UTF-8 at byte 3 (EILSEQ)
+readLine: invalid UTF-8 at byte 4 (EILSEQ)
+readLine: invalid UTF-8 at byte 5 (EILSEQ)
+readLine: invalid UTF-8 at byte 6 (EILSEQ)
+readLine: invalid UTF-8 at byte 7 (EILSEQ)
+readLine: invalid UTF-8 at byte 8 (EILSEQ)
+readLine: invalid UTF-8 at byte 9 (EILSEQ)
+readLine: invalid UTF-8 at byte 10 (EILSEQ)
+readLine: invalid UTF-8 at byte 11 (EILSEQ)
+readLine: invalid UTF-8 at byte 12 (EILSEQ)
+readLine: invalid UTF-8 at byte 13 (EILSEQ)
+readLine: invalid UTF-8 at byte 14 (EILSEQ)
+readLine: invalid UTF-8 at byte 15 (EILSEQ)
+readLine: invalid UTF-8 at byte 16 (EILSEQ)
+readLine: invalid UTF-8 at byte 2 (EILSEQ)
+readLine: invalid UTF-8 at byte 3 (EILSEQ)
+readLine: invalid UTF-8 at byte 4 (EILSEQ)
+readLine: invalid UTF-8 at byte 5 (EILSEQ)
+readLine: invalid UTF-8 at byte 6 (EILSEQ)
+readLine: invalid UTF-8 at byte 7 (EILSEQ)
+readLine: invalid UTF-8 at byte 8 (EILSEQ)
+readLine: invalid UTF-8 at byte 9 (EILSEQ)
+readLine: invalid UTF-8 at byte 10 (EILSEQ)
+readLine: invalid UTF-8 at byte 11 (EILSEQ)
+readLine: invalid UTF-8 at byte 12 (EILSEQ)
+readLine: invalid UTF-8 at byte 13 (EILSEQ)
+readLine: invalid UTF-8 at byte 14 (EILSEQ)
+readLine: invalid UTF-8 at byte 15 (EILSEQ)
+readLine: invalid UTF-8 at byte 16 (EILSEQ)
+readLine: invalid UTF-8 at byte 17 (EILSEQ)
+readLine: invalid UTF-8 at byte 18 (EILSEQ)
+[😀aaaaaaaaaaaaaaaa] 18
+[a😀aaaaaaaaaaaaaaa] 18
+[aa😀aaaaaaaaaaaaaa] 18
+[aaa😀aaaaaaaaaaaaa] 18
+[aaaa😀aaaaaaaaaaaa] 18
+[aaaaa😀aaaaaaaaaaa] 18
+[aaaaaa😀aaaaaaaaaa] 18
+[aaaaaaa😀aaaaaaaaa] 18
+[aaaaaaaa😀aaaaaaaa] 18
+[aaaaaaaaa😀aaaaaaa] 18
+[aaaaaaaaaa😀aaaaaa] 18
+[aaaaaaaaaaa😀aaaaa] 18
+[aaaaaaaaaaaa😀aaaa] 18
+[aaaaaaaaaaaaa😀aaa] 18
+[aaaaaaaaaaaaaa😀aa] 18
+[aaaaaaaaaaaaaaa😀a] 18
+[aaaaaaaaaaaaaaaa😀] 18
+[é€😀zzzzzzzzzzzzzzzz] 20
+[xé€y😀zzzzzzzzzzzzzzz] 21
+[xxé€yy😀zzzzzzzzzzzzzz] 22
+[xxxé€yyy😀zzzzzzzzzzzzz] 23
+[xxxxé€yyyy😀zzzzzzzzzzzz] 24
+[xxxxxé€😀zzzzzzzzzzz] 20
+[xxxxxxé€y😀zzzzzzzzzz] 21
+[xxxxxxxé€yy😀zzzzzzzzz] 22
+[xxxxxxxxé€yyy😀zzzzzzzz] 23
+[xxxxxxxxxé€yyyy😀zzzzzzz] 24
+[xxxxxxxxxxé€😀zzzzzz] 20
+[xxxxxxxxxxxé€y😀zzzzz] 21
+[xxxxxxxxxxxxé€yy😀zzzz] 22
+[xxxxxxxxxxxxxé€yyy😀zzz] 23
+[xxxxxxxxxxxxxxé€yyyy😀zz] 24
+[xxxxxxxxxxxxxxxé€😀z] 20
+[xxxxxxxxxxxxxxxxé€y😀] 21
+readLine: invalid UTF-8 at byte 8 (EILSEQ)
+readLine: invalid UTF-8 at byte 12 (EILSEQ)
+readLine: invalid UTF-8 at byte 16 (EILSEQ)
+readLine: invalid UTF-8 at byte 20 (EILSEQ)
+readLine: invalid UTF-8 at byte 24 (EILSEQ)
+end after 90 lines
