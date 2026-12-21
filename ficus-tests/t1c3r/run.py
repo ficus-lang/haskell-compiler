@@ -272,6 +272,7 @@ def main():
             if bad: line("FAIL", n + " delay points", "\n".join(bad)); tot["fail"] += 1
             else:
                 open(os.path.join(d, "rcd.c"), "w").write(dtext); variants.append(("+delays", os.path.join(d, "rcd.c")))
+                if case.get("only_delays"): del variants[0]     # ficus-tests/mtf1/review/run.py --gate
         finding = None if a.fixed else case["finding"]
         seen = []                                              # a finding case: how its runs went wrong
         clean_all = True
