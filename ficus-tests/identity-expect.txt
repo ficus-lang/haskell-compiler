@@ -22,3 +22,4 @@ e2review/R9Slow.fic * PERF-borrow (Ficus.Mono.BorrowPath): Dict.get borrows what
 * * RUNTIME WIN-C: the Windows sections of the runtime (fic_win_fs.h, fic_win_out.h, fic_win_zone.h, FIC_FS in fic_fs.h; ficus-tests/win/linux_objects.py: identical)
 # RT-PERF1 (perf/rt1) against 921cf155: the only program compared that maps a string with a known function.
 wordfreq * RT-PERF1 (Ficus.Mono.CGen.KnownFn): String.map with a known function is fic_us_map_fn(f29_lambda, s), without the static closure, its code and its entry; the temporaries after it are renumbered, nothing else
+str * RT-PERF1 (Ficus.Mono.CGen.KnownFn): String.map with a known function is fic_us_map_fn(f_lambda, s), without the static closure, its code and its entry; the temporaries after it are renumbered, nothing else

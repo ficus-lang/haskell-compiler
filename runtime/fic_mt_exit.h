@@ -18,6 +18,9 @@
 #  include <poll.h>
 #endif
 #include <pthread.h>
+#if defined(__POPCNT__) && (defined(__x86_64__) || defined(__i386__)) && defined(__GNUC__) && !defined(__TINYC__) && !defined(FIC_NO_POPCNT_CHECK)
+#  include <cpuid.h>                                                /* INTEG-27: fic_rt.h's popcount check (RT-PERF1) reads it after the exit macro */
+#endif
 #ifndef __wasi__                                                    /* an #error there; fic_io.h reads it under the same condition */
 #  include <signal.h>
 #endif
