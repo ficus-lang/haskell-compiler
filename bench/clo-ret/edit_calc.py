@@ -9,11 +9,14 @@ fic_s_ieu) in place of the two cells; a case on such a result reads the slots; e
 parseFrom clones) test `rsig`, call the typed entry and fall back to fic_ap2_own and an unpack of the cells.
 
 --no-typed: the closures get no typed entry, so every unknown call takes the fallback (the convention's worst case).
+--inline: the test and the typed call are inlined into every calling function (one indirect call per site, which the
+branch predictor follows better than one shared by all sites).
 """
 import re, sys
 
 src, dst = sys.argv[1:3]
 typed = "--no-typed" not in sys.argv
+inline = "--inline" in sys.argv
 t = open(src).read()
 
 # layouts: name of the payload struct -> (slots type, tag field, payload from slots, slots from payload, nothing, has a reference)
@@ -267,6 +270,13 @@ def proto(mm):
 
 head = re.sub(r"^static fic_ref (f\d+\w*)\(", proto, head, flags=re.M)
 u = re.sub(r"^static fic_ref (f\d+\w*)\((?=[^\n]*\);$)", proto, u, flags=re.M)
+if inline:
+    HELPERS = HELPERS.replace("static T fic_apr2_own_##L(", "static inline FIC_ALWAYS_INLINE T fic_apr2_own_##L(")
+    for n, m in funcs.items():
+        if "fic_ap2_own(v_f, 2u, fic_w_i(v_i), fic_w_p(v_s)).p;" in m.group(4):
+            T = LAY[P[n]]["T"]
+            assert u.count("static %s %s(" % (T, n)) == 2
+            u = u.replace("static %s %s(" % (T, n), "static inline FIC_ALWAYS_INLINE %s %s(" % (T, n))
 first = FRE.search(u).start()          # after the type definitions and the prototypes
 open(dst, "w").write(head + u[:first] + HELPERS + u[first:])
 sys.stderr.write("parser functions %d, %s\n" % (len(P), stats))
