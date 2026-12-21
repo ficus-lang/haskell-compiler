@@ -64,10 +64,14 @@ spaced p =
     Parse.skipPre spaces (Parse.skipPost p spaces)
 
 
-atomicExpr : Parse Expr
-atomicExpr =
+atomicExpr : () -> Parse Expr
+atomicExpr () =
     Parse.or (Parse.map int Const)
-        (Parse.skipPre (Parse.byteEq 40) (Parse.skipPost (spaced (Parse.lazy (\() -> expr))) (Parse.byteEq 41)))
+        (Parse.lazy
+            (\() ->
+                Parse.skipPre (Parse.byteEq 40) (Parse.skipPost (spaced (expr ())) (Parse.byteEq 41))
+            )
+        )
 
 
 operatorChain : Parse Expr -> Parse (Expr -> Expr -> Expr) -> Parse Expr
@@ -88,9 +92,9 @@ mulOperator =
     Parse.or (Parse.map (Parse.byteEq 42) (\_ -> Mul)) (Parse.map (Parse.byteEq 47) (\_ -> Div))
 
 
-mulExpr : Parse Expr
-mulExpr =
-    operatorChain atomicExpr mulOperator
+mulExpr : () -> Parse Expr
+mulExpr () =
+    operatorChain (atomicExpr ()) mulOperator
 
 
 addOperator : Parse (Expr -> Expr -> Expr)
@@ -98,21 +102,21 @@ addOperator =
     Parse.or (Parse.map (Parse.byteEq 43) (\_ -> Add)) (Parse.map (Parse.byteEq 45) (\_ -> Sub))
 
 
-addExpr : Parse Expr
-addExpr =
-    operatorChain mulExpr addOperator
+addExpr : () -> Parse Expr
+addExpr () =
+    operatorChain (mulExpr ()) addOperator
 
 
-expr : Parse Expr
-expr =
-    spaced addExpr
+expr : () -> Parse Expr
+expr () =
+    spaced (addExpr ())
 
 
 evalExprs : Vector Bytes -> Vector Int
 evalExprs inputs =
     Vector.map
         (\text ->
-            case Parse.parseAll text expr of
+            case Parse.parseAll text (expr ()) of
                 Just e ->
                     eval e
 

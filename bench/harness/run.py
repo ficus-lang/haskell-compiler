@@ -15,6 +15,7 @@ A cases file is a JSON list of objects:
     pool_min             rust: the smallest thread pool to ask for (threads.py)
     metric               "kernel": time the program's kernel, not the process (kernel.py): the median,
                          min, max, spread and noisy status are of it, the wall time is recorded beside it
+    label                a remark for the reader, shown after the name in the table
     runs, timeout        this case's number of runs and seconds per run, instead of --runs and --timeout
 In cmd, stdin, expect_file and env values "{dir}" is --dir, "{ref}" is --ref and "{threads}" the count.
 
@@ -173,8 +174,9 @@ def check_output(case, outpath):
 
 def measure(case, a, meas):
     res = {"name": case["name"], "cmd": case["cmd"], "status": "ok", "runs": 0}
-    if "metric" in case:
-        res["metric"] = case["metric"]
+    for key in ("metric", "label"):
+        if key in case:
+            res[key] = case[key]
     samples, rss, cpu, first = [], [], [], None
     if "threads" in case:
         res["threads"] = case["threads"]
@@ -222,7 +224,7 @@ def measure(case, a, meas):
 
 def expand(cases, dirname, ref):
     """one run case per thread count, placeholders filled in"""
-    known = {"name", "cmd", "expect", "expect_file", "stdin", "env", "lang", "threads", "pool_min", "metric", "runs", "timeout"}
+    known = {"name", "cmd", "expect", "expect_file", "stdin", "env", "lang", "threads", "pool_min", "metric", "label", "runs", "timeout"}
     out = []
     for case in cases:
         if set(case) - known:
@@ -259,7 +261,7 @@ def markdown(doc):
     for r in doc["programs"]:
         mb = "%.1f" % (r["peak_rss_kib"] / 1024) if "peak_rss_kib" in r else "-"
         out.append("| %s | %s | %d | %s | %s | %s | %s | %s | %s | %s | %s | %s | %.2f | %.2f | %s |" % (
-            r["name"], r.get("metric", "wall"), r["runs"], cell(r, "clean_runs", "%d"), cell(r, "others_max_pct", "%.1f"),
+            r["name"] + (" (%s)" % r["label"] if "label" in r else ""), r.get("metric", "wall"), r["runs"], cell(r, "clean_runs", "%d"), cell(r, "others_max_pct", "%.1f"),
             cell(r, "median_ms", "%.1f"), cell(r, "min_ms", "%.1f"), cell(r, "max_ms", "%.1f"), cell(r, "spread_pct", "%.1f"),
             cell(r, "wall_median_ms", "%.1f"), mb, cell(r, "cpu_pct", "%d"), r["load_before"], r["load_after"], r["status"]))
     return "\n".join(out) + "\n"

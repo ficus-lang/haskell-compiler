@@ -16,13 +16,25 @@ The paper times only the profiled function. Every case has `"metric": "kernel"`,
 process time: the Ficus and Koka programs print `kernel_ms T` (all repetitions) on stderr, the Morphic programs write a
 report to `MORPHIC_PROFILE_PATH` (they are built with `--profile`).
 
+## Library adapted for Ficus: calc-adapted, parse_json-adapted
+
+calc and parse_json, the main rows, translate Morphic's parser library directly (`common/src/Parse.fic`). The `-adapted`
+rows are a second Ficus port of the same grammars, with the library `common/src/ParseLoop.fic`; they are labelled
+"library adapted for Ficus" and are not to be quoted without that label. Input, output and the Morphic programs beside
+them are the same. What differs:
+
+- Repetition (`many0Fold`, `many1Fold`, `sep0`, and what uses them) is a loop over one parser. Morphic's library returns,
+  after each item, a new parser for the rest; its compiler turns those closures into direct calls, Ficus allocates them.
+- `guard` tests the result directly instead of through `andThen` with `pure` and `fail`.
+- The recursive grammar rules are constants, tied by `Parse.lazy (\() -> expr)`, and are built once. In the main rows
+  they are functions of `()`, and the bodies of `lazy` build their parsers at every use, as Morphic's sources do.
+
 ## Where the ports differ from the Morphic sources
 
 - primes_sieve: Morphic's lazy `Iter` pipelines are recursive loops.
 - text_stats: Morphic's byte-array strings are `String`; words are split with `String.words`; input is read at once.
-- calc, parse_json: the parser library is `common/src/Parse.fic`, `Array Byte` is `Vector Word8`. Parsers are
-  constants, recursion goes through `Parse.lazy`. A repetition (`many0Fold` and what uses it) is a loop over one parser;
-  Morphic writes it as a parser that builds the next round's parser, which its compiler turns into direct calls. parse_json walks vectors by index in its state monad
+- calc, parse_json: the parser library is `common/src/Parse.fic`, `Array Byte` is `Vector Word8`. Top-level parsers are
+  constants; those in a recursive group are functions of `()`. parse_json walks vectors by index in its state monad
   where Morphic walks a lazy `Iter`.
 - nqueens_functional: `pop` is `get` and `slice` in the program (in place on an unshared vector).
 - words_trie: the key of the trie is the bytes and a position where Morphic has a lazy iterator of nybbles.
