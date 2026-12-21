@@ -1,0 +1,49 @@
+module V4Pending exposing (main)
+
+-- MT-F1 review, claim 6: the wake that a waiter posts to its own thread is the only work in the program. A process ends, the waiter sleeps
+-- until long after that, all else is idle, and then it awaits: first on the loop thread, then on a worker while the loop thread only
+-- waits. An end rule that misses that wake ends the program without the last lines; a lost wake hangs it.
+
+import Concurrent exposing (Exit(..))
+import Process
+import Task exposing (Task)
+import VLib exposing (..)
+
+
+round : Int -> Task Never Bool
+round i =
+    Concurrent.spawn (Task.succeed i)
+        |> Task.andThen
+            (\p ->
+                Process.sleep 2
+                    |> Task.andThen (\_ -> Concurrent.await p)
+                    |> Task.andThen (\a -> Concurrent.await p |> Task.map (\b -> a == Done i && b == a))
+            )
+
+
+type Msg
+    = Loop Int
+    | Worker (Exit Never Int)
+    | Last (Exit Never Int)
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case Debug.log "update" msg of
+        Loop _ ->
+            ( n + 1, Task.perform Worker (Concurrent.spawn (rounds round 60 0) |> Task.andThen Concurrent.await) )
+
+        Worker _ ->
+            ( n + 1, Task.perform Last (Concurrent.spawn (Task.succeed 5) |> Task.andThen (\p -> Process.sleep 5 |> Task.andThen (\_ -> Concurrent.await p))) )
+
+        Last _ ->
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Loop (rounds round 60 0) )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

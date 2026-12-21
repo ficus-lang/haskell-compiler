@@ -1,0 +1,51 @@
+module VLib exposing (each, loop, rounds, work)
+
+-- MT-F1 review: helpers of the cases (ficus-tests/mtf1/review/run.py)
+
+import Task exposing (Task)
+
+
+loop : Int -> Int -> Int
+loop i acc =
+    if i <= 0 then
+        acc
+
+    else
+        loop (i - 1) (acc + modBy 7 (i * i + acc))
+
+
+{-| a step of about k microseconds -}
+work : Int -> Task x Int
+work k =
+    Task.succeed () |> Task.map (\_ -> loop (k * 300) 0)
+
+
+each : (a -> Task Never b) -> List a -> List b -> Task Never (List b)
+each f xs acc =
+    case xs of
+        [] ->
+            Task.succeed (List.reverse acc)
+
+        x :: rest ->
+            f x |> Task.andThen (\y -> each f rest (y :: acc))
+
+
+{-| the number of rounds that did not hold -}
+rounds : (Int -> Task Never Bool) -> Int -> Int -> Task Never Int
+rounds f i bad =
+    if i == 0 then
+        Task.succeed bad
+
+    else
+        f i
+            |> Task.andThen
+                (\ok ->
+                    rounds f
+                        (i - 1)
+                        (if ok then
+                            bad
+
+                         else
+                            bad + 1
+                        )
+                )

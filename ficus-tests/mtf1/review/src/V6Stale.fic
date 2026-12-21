@@ -1,0 +1,117 @@
+module V6Stale exposing (main)
+
+-- MT-F1 review, claims 1 and 4: no wake for a later wait. One process awaits three processes in an order that is not the order of their
+-- ends, with receives, timeouts and sleeps in between: a second or a late wake would give a wrong value to the next wait. Beside it,
+-- waiters are killed at every moment of their wait and new processes are made at once, so the memory of a killed waiter is used again.
+
+import Concurrent exposing (Address, Exit(..), Mailbox)
+import Process
+import Task exposing (Task)
+import VLib exposing (..)
+
+
+type Mail
+    = Num Int
+
+
+child : Address Mail -> Int -> Int -> Task Never (List Int)
+child to us v =
+    work us |> Task.andThen (\_ -> Concurrent.send to (Num v)) |> Task.map (\_ -> [ v, us ])
+
+
+storm : Int -> Task Never ()
+storm i =
+    Concurrent.spawn (work (modBy 6 i * 3) |> Task.map (\_ -> i))
+        |> Task.andThen
+            (\p ->
+                each (\_ -> Concurrent.spawn (Concurrent.await p |> Task.andThen (\_ -> Process.sleep 1.0e9))) (List.range 1 4) []
+                    |> Task.andThen (\ws -> work (modBy 5 i * 2) |> Task.andThen (\_ -> each Concurrent.kill ws []))
+                    |> Task.map (\_ -> ())
+            )
+
+
+round : Mailbox Mail -> Int -> Task Never Bool
+round box i =
+    let
+        me =
+            Concurrent.self box
+
+        ( ta, tb, tc ) =
+            ( modBy 5 i * 4, modBy 7 i * 3, modBy 3 i * 9 )
+    in
+    Concurrent.spawn (child me ta (3 * i))
+        |> Task.andThen
+            (\a ->
+                Concurrent.spawn (child me tb (3 * i + 1))
+                    |> Task.andThen
+                        (\b ->
+                            Concurrent.spawn (child me tc (3 * i + 2))
+                                |> Task.andThen
+                                    (\c ->
+                                        storm i
+                                            |> Task.andThen (\_ -> Concurrent.await b)
+                                            |> Task.andThen
+                                                (\eb ->
+                                                    Concurrent.receive box
+                                                        |> Task.andThen
+                                                            (\(Num m1) ->
+                                                                Concurrent.await a
+                                                                    |> Task.andThen
+                                                                        (\ea ->
+                                                                            Concurrent.receive box
+                                                                                |> Task.andThen
+                                                                                    (\(Num m2) ->
+                                                                                        Concurrent.await c
+                                                                                            |> Task.andThen
+                                                                                                (\ec ->
+                                                                                                    Concurrent.receiveWithin 0 box
+                                                                                                        |> Task.andThen
+                                                                                                            (\m3 ->
+                                                                                                                Concurrent.receiveWithin 0 box
+                                                                                                                    |> Task.map
+                                                                                                                        (\none ->
+                                                                                                                            (eb == Done [ 3 * i + 1, tb ])
+                                                                                                                                && (ea == Done [ 3 * i, ta ])
+                                                                                                                                && (ec == Done [ 3 * i + 2, tc ])
+                                                                                                                                && (none == Nothing)
+                                                                                                                                && (sum m1 m2 m3 == 9 * i + 3)
+                                                                                                                        )
+                                                                                                            )
+                                                                                                )
+                                                                                    )
+                                                                        )
+                                                            )
+                                                )
+                                    )
+                        )
+            )
+
+
+sum : Int -> Int -> Maybe Mail -> Int
+sum a b c =
+    case c of
+        Just (Num n) ->
+            a + b + n
+
+        Nothing ->
+            -1
+
+
+all : Task Never (List (Exit Never Int))
+all =
+    each (\k -> Concurrent.spawnWith (\box -> rounds (round box) (40 + k) 0)) (List.range 1 8) []
+        |> Task.andThen (\ps -> each Concurrent.await ps [])
+
+
+type Msg
+    = Got (List (Exit Never Int))
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got all )
+        , update = \m n -> case Debug.log "update" m of
+            Got _ -> ( n + 1, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
