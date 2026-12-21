@@ -1,6 +1,7 @@
-# PT-1: one range test before a plain tail loop (design and trial, no compiler change)
+# PT-1: one range test before a plain tail loop (design, trial, built)
 
-C of `elmficINTEG27b` (c7768bc0), one thread, scripts in `bench/pt1/`, every count checked.
+Built on `perf/pt1` (6e9c53a6, `elmficPT1`) from c7768bc0 (`elmficINTEG27b`), without the data pointer. `FICUS_NO_STRIDEGUARD=1` turns it
+off. Not merged. **Open: the compiler's own C grows by 2.27%, over the limit of 2%** (section 6).
 
 ## 1. The loops
 
@@ -10,10 +11,10 @@ C of `elmficINTEG27b` (c7768bc0), one thread, scripts in `bench/pt1/`, every cou
 | `countedStride` | | 27% | stride | same, get and set; `byte>>6`, update |
 | `orWords`, `copyWords` | 16% | | 1 | `source+i`, `source+i+1` read; `first+i` written |
 | `sumBlocks` | | 9% | 1 | `b` read, `b+1` written |
-| `compact` | | 7% | 1 | `first+t` read; `found` written (not covered) |
+| `compact` | | 7% | 1 | not covered: `first+t` read, `found` written |
 | `querySelected`, `pairLoop`, `aLoop` | | 15% | 1, -1 | the counter, read |
 | `sumUnset` | | 2% | 1 | `i` read |
-| `countWords` | 3% | | 1 | refused: exit is `64*i >= high` |
+| `countWords` | 3% | | 1 | not covered: exit is `64*i >= high` |
 | `countAt`, both forms | | 36% | no loop | not covered |
 
 Each loop has one exit, `x >= end` (down: `x < low`). Many tests sit in helpers (`markStride`, `markBit`, `update`), which today's pass does
@@ -29,11 +30,9 @@ for the fast loop F:
     && c >= 0 && c <= 2^61 && ((a*(end-1)+c)>>k) < length      (each vector and index)
 
 - **Sign:** `s > 0`, so `x` only grows from `x >= 0`.
-- **`x+s`:** below 2^56 + 2^62, no wrap. The earlier trial (`bench/mt/variants.py`) lacks `s <= 2^62` and is unsafe without it.
+- **`x+s`:** below 2^56 + 2^62, no wrap. `bench/mt/variants.py` lacks `s <= 2^62`: unsafe.
 - **`a*x+c`:** at most 2^62 + 2^61, no wrap.
 - **Shift, last index:** `>>k` is monotone, so every index lies between 0 and that of `end-1`.
-- **`bit` outside 0..7:** harmless, only a number in the bound; a negative one fails the test.
-- **No turns:** either loop returns at once.
 - **Down by 1:** `low >= 0 && x >= low`, first index below the length.
 
 If the test fails, today's loop runs. In both programs it never failed for a loop with work to do (`taken.py`). `model.c` tries every input
@@ -41,57 +40,63 @@ at 7 bits: the condition is safe, and removing any term except `x < end` gives a
 
 ## 3. The data pointer
 
-**It gains nothing; leave it out.** With it gcc emits the same code, and clang executes as many instructions: elements follow the header, at
-the vector plus 40. The earlier "test alone gains nothing" probably comes from `standin.py`: it edits named functions, and `markStride` holds
-no test. With `update` edited: 49.6 to 34.7 G instructions.
+Left out: it gains nothing, because elements follow the header at a fixed distance.
 
-It would be valid only under a HOIST-1 claim: count 1 from entry (atomic test in threaded builds), only `set` or `swap`, no push. A vector
-only read is kept by the caller's reference. Generated loops have no yield or kill point. Without the claim an update may copy: the pointer
-changes, the length does not, so the range rule needs no uniqueness.
+## 4. What was built
 
-## 4. Where it goes
+`StrideGuard` (claims), `StrideGuardCheck` (the proof, from the body alone) and `CGen/StrideGuard` (the condition), after RangeGuard, whose
+loops are left alone. `RcCheck` also runs over F. F calls copies of helpers without the proved test, used nowhere else. `c` is computed
+first, with the wrapping add; the terms that bound `end - 1` and `a*(end-1)+c` come before them. Counted (`--rc`) builds only.
 
-A second claim form in new modules (`StrideGuard`, `StrideGuardCheck`), sharing `fastBody`, `vectorOf`, the condition's place in C and
-`RcCheck`'s pass over F. The proof differs (exit on `x`, no count), so a joint checker would be harder to review. New: F calls copies of
-non-loop helpers without the proved test, like HOIST-1's unique clones; and a loop may call another loop.
-
-The checker derives exit, next `x`, unchanged `end`, `s`, `c`, index form and lengths from the body alone. It allows a test-free helper only
-in F with a proved index.
-
-It must reject: a changed step, `c` or `end`; `>=` made `>`; a test before the exit; a wrong `a`, `k`, offset or vector; `slice` or `push`
-in a turn; a test-free helper called elsewhere. Boundary tests must fail when a needed term is removed.
+`countsplit` (sieve and Gourdon in one program): **20 loops accepted**, 10 helper copies: `markStride` (Cull 2, Kept 1), `countedStride`,
+`cullPrimes` (2), `copyWords` (2), `orWords`, `setRange`, `bWords`, `sumWords` (2), `sumBlocks`, `sumUnset`, `querySelected`, `pairLoop`, `aLoop`,
+`addInto`, `dot`. **30 refused:** exit form 19, vector 5, index 4, end 2.
 
 ## 5. Not covered
 
-- **`countAt`:** its index comes from a division; only number theory puts it in the page. Needs a checked fact in the source, or an unsafe
-  read. `factorAt` of a selected index: the same.
-- **`compact`'s write:** needs a rule "grows by 0 or 1 a turn".
+- **`compact`:** the trial had its read. The test sits in a lifted `let` that captures variables; only helpers without captures are followed.
+  Its write needs a rule "grows by 0 or 1 a turn".
+- **`countAt`, `factorAt`:** the index needs number theory (decided: they stay).
+- `end` equal to `Vector.length v` (`strideZero`, `strideFlip`); `if x < end then loop else exit`; an index `x - 1`.
+- A loop calling an unknown function is refused.
 
-Ceiling with the single reads gone too, 1e16, hand form: 21.75 to 20.50 G cycles.
+## 6. Measurements
 
-## 6. Trials
+gcc, one thread, G instructions / median G cycles (range). Under the exclusive gate lock, but the machine was **not idle: load 2.1 to 4.8**.
+"Trial" is the edited C of the design, run in the same rounds.
 
-gcc: G instructions / median G cycles (range), 5 to 7 rounds:
+| | before | after | trial | cycles |
+|---|---|---|---|---|
+| sieve 1e10 (7 runs) | 49.6 / 9.64 (9.40-10.02) | 29.9 / 7.06 (6.78-7.23) | 32.7 / 7.18 | -27% |
+| sieve 1e11 (5) | 569.4 / 122.6 (117.7-126.1) | 365.9 / 91.8 (89.4-96.8) | | -25% |
+| Gourdon 1e15 (7) | 24.8 / 6.10 (6.00-6.92) | 22.1 / 5.91 (5.82-6.32) | 22.3 / 5.67 | -3% |
+| Gourdon 1e16 (5) | 104.3 / 25.90 (25.74-28.13) | 91.4 / 25.13 (24.42-26.16) | 92.4 / 25.05 | -3% |
+| Gourdon 1e17 (3) | 443.1 / 106.7 (105.9-107.0) | 381.5 / 100.8 (99.6-102.3) | | -5% |
 
-| | sieve 1e10 | Gourdon 1e15 | Gourdon 1e16 |
-|---|---|---|---|
-| today | 49.6 / 9.81 (9.74-10.29) | 24.8 / 6.01 (5.94-6.07) | 104.3 / 25.41 (25.02-25.69) |
-| two culls | 38.3 / 8.26 (8.13-9.03) | 23.4 / 5.80 (5.77-5.97) | 98.7 / 24.71 (24.56-25.01) |
-| **all accepted** | **32.7 / 7.30** (6.96-7.73) | **22.3 / 5.50** (5.47-5.55) | **92.4 / 23.10** (23.03-23.36) |
-| culls by hand | 30.7 / 7.25 (one run) | 21.0 / 5.16 (5.12-5.24) | 87.3 / 21.75 (21.60-22.21) |
+**The sieve gains what the trial promised; Gourdon does not.** The design's trial, on a quieter machine, gave 1e15 -8% and 1e16 -9%. At 1e15 the
+built form is 4% slower than the trial in the same rounds, with fewer instructions; the cause is not known. The 1e16 runs had the highest
+load and overlap; repeat them on an idle machine. With the pass off, output is byte equal to the base compiler's.
 
-Clang, one run, all accepted: sieve 10.80 to 7.97, 1e15 6.31 to 5.27. Text +1.2% (gcc), +1.6% (clang). The hand form's extra gain is neither
-the pointer nor statement order; unexplained.
+Size: C of `countsplit` +2.9%, its gcc text +2.1%.
 
-## 7. RT-PERF1
+The compiler's own C: 78,905,632 to 80,700,333 bytes, **+2.27%**. The pass applied to the compiler's code gives almost none of it (+0.003%, on
+H22-2's sources): it is the new modules themselves. Peak of the C step 7,597 to 7,799 MB, of 8 GB. Nothing was tuned.
 
-The slowdown is not real. Popcount off, 1e15, 7 rounds: 921cf155 29.46 G instructions, 7.37 G cycles; RTPERF1b 29.15 and 7.30. Generated
-code is identical; swapping only the shift functions (part 5) moves the whole 0.31 G, both ways.
+## 7. Tests
 
-## Recommendation
+Gate step `strideguard` (4.6 minutes): exact counters for claims and refusals; a Python model of the condition with every term's boundary on both
+sides, for `a` in {1, 8, 64}, `k` in {0, 6}, up and down; each of the 11 terms left out makes it fail; random programs against the pass off and
+`--no-rc`; gcc, clang, tcc, ASan+UBSan, threads, stack depth; 122 faults in claims, bodies and copies rejected. 40 more random programs and a WASM
+run passed by hand on feb4e975.
 
-Build it, literal steps included, without the pointer: sieve -26% cycles, Gourdon 1e16 -9% (23.1; gate 23.5). Two sessions: build; tests and
-soundness review.
+The first gate run (feb4e975) passed 26 steps; `fixedpoint` and `pgwasm` failed on one expression of the fault generator outside the T5 subset. 6e9c53a6
+fixes it; `strideguard`, `rcfaults`, `fixedpoint` and `pgwasm` were run again and pass. The other steps were not repeated: `countsplit`'s C is
+byte equal between the two.
 
-**To decide:** (1) literal steps too? Yes: most of Gourdon's gain. (2) Test-free helper copies? Yes: `markStride` needs them. (3) `countAt`:
-checked fact, unsafe read, or leave it? (4) The hand form's extra 6%: a separate task?
+## 8. For the reviewer
+
+1. `Reenter.comesBack` and the LENGTH rule: can a vector get shorter in a turn?
+2. Helper copies: the proof of an index seen through nested helpers and bindings.
+3. The condition's order and wrapping (`CGen/StrideGuard.hs`).
+
+**To decide:** accept +2.27%, or make the modules smaller first?

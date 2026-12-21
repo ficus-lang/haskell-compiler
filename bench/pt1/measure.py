@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """measure.py DIR CC ROUNDS CASE NAME... -- user instructions and cycles of DIR/CC-NAME, one thread, the programs in turn in each round
-(so that load hits all of them alike). CASE: s10, g15, g16. Every count is checked. Prints the least instruction count, and the least,
+(so that load hits all of them alike). CASE: s10, s11, g15, g16, g17. Every count is checked. Prints the least instruction count, and the least,
 median and greatest cycles. Run it in ONE scope: systemd-run --user --scope -q -p MemoryMax=10G -p MemorySwapMax=0 -- timeout 3000 .."""
 import os, statistics, subprocess, sys
-CASES = {"s10": (["-s", "10000000000"], "455052511"), "g15": (["1000000000000000"], "29844570422669"),
+CASES = {"s11": (["-s", "100000000000"], "4118054813"), "g17": (["100000000000000000"], "2623557157654233"),
+         "s10": (["-s", "10000000000"], "455052511"), "g15": (["1000000000000000"], "29844570422669"),
          "g16": (["10000000000000000"], "279238341033925")}
 d, cc, rounds, case, names = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4], sys.argv[5:]
 args, want = CASES[case]
