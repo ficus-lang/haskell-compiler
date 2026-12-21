@@ -20,8 +20,9 @@ import Ficus.Mono.Layout
 
 import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, openFunction, declare, fresh, failWith)
 import Ficus.Mono.CGen.CText (functionName, valueName, localName, signature, cloneComment, condText, cString)
-import Ficus.Mono.CGen.Values (allocSitesOn, adaptOwn, unpackDrops, specCode, freeToken, dupVars, dropVars, siteName)
+import Ficus.Mono.CGen.Values (allocSitesOn, adaptOwn, unpackDrops, freeToken, dupVars, dropVars, siteName)
 import Ficus.Mono.CGen.Expr (genExpr, genCase)
+import Ficus.Mono.CGen.SpecTree (specChain)
 import qualified Ficus.Mono.CGen.IfChain as IfChain
 import qualified Ficus.Mono.CGen.RangeGuard as RangeGuard
 import qualified Ficus.Mono.MtMode as MtMode
@@ -119,7 +120,7 @@ genRet info e =
     MDup vs b -> do { dupVars vs; genRet info b }
     MDrop vs b -> do { dropVars vs; genRet info b }
     MUnpack s c bs b -> do { unpackDrops s c bs; genRet info b }
-    MSpec s fcs bs mt b -> do { specCode s fcs bs mt; genRet info b }
+    MSpec s fcs bs mt b -> do { b' <- specChain s fcs bs mt b; genRet info b' }
     MFreeTok t b -> do { freeToken t; genRet info b }
     MLetVal n v b ->
       do  v' <- genExpr info v

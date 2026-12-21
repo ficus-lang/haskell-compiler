@@ -37,11 +37,12 @@ import qualified Ficus.Mono.CaseSwitch as CaseSwitch
 import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, scoped, declare, local, failWith, fresh, isFunction, HKey(..), helper, needObj, needClass, clsOf, ctorsOf)
 import Ficus.Mono.CGen.CText (constText, functionName, globalName, unusedOk, boxedClass, abiClass, wordSel, wordMk, literal, cString, Num'(..), numberOf, isNumLit, condText)
 import Ficus.Mono.CGen.JsonEq (jdEqable)
-import Ficus.Mono.CGen.Values (setWhat, structFields, adapt, adaptOwn, unpackDrops, specCode, freeToken, dupVars, dropVars, dupVars', variable, allocObj, allocObjCold, nullary, nullaryOwned, allocObjAt)
+import Ficus.Mono.CGen.Values (setWhat, structFields, adapt, adaptOwn, unpackDrops, freeToken, dupVars, dropVars, dupVars', variable, allocObj, allocObjCold, nullary, nullaryOwned, allocObjAt)
 import Ficus.Mono.CGen.VectorHelpers (vecTag, UpdateCheck(..), updateCheck, checkedUpdate, vecElem, vecStore, vecHasRefs, vecDesc, sortMode, kernelValue)
 import Ficus.Mono.CGen.Compare (eqExpr, cmpExpr, hashExpr)
 import Ficus.Mono.CGen.Pattern (compilePat)
 import qualified Ficus.Mono.CGen.PatLoad as PatLoad
+import Ficus.Mono.CGen.SpecTree (specChain)
 import Ficus.Mono.CGen.Closures (closureValue)
 import Ficus.Mono.CGen.KnownFn (knownMap)
 import Ficus.Mono.CGen.ClosureChain (chainedApply)
@@ -73,7 +74,7 @@ genExpr info e =
     MDup vs b -> do { dupVars vs; genExpr info b }
     MDrop vs b -> do { dropVars vs; genExpr info b }
     MUnpack s c bs b -> do { unpackDrops s c bs; genExpr info b }
-    MSpec s fcs bs mt b -> scoped (do { specCode s fcs bs mt; genExpr info b })
+    MSpec s fcs bs mt b -> scoped (do { b' <- specChain s fcs bs mt b; genExpr info b' })       -- REUSE-2 2a: with the specializations of its inner cells
     MFreeTok t b -> do { freeToken t; genExpr info b }
     MReuse t x ->
       case mNode x of

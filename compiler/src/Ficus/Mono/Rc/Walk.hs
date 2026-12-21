@@ -26,6 +26,8 @@ import Ficus.Mono.Reuse
 
 import Ficus.Mono.Rc.Base (Env, Live, RS(..), RM, Ctx(..), failRc, fresh, fvOf, fvNames, consumedAfter, closureValue, Use(..), useOf, staticValue, staticFn, isView, isAtom, aliasLetOn, stealOn, lateOn, specOn, reuseOn, leafRange)
 import Ficus.Mono.Rc.Reuse (lateOk, renameLocal, takeCall)
+import Ficus.Mono.Rc.Tree (specTree)
+import Ficus.Mono.ReuseTree (treesOn)
 
 
 
@@ -392,7 +394,7 @@ rcCase ctx env live cls s bs =
                       b' <- rc ctx env' live b
                       return (p, MExpr (mRep b) (MUnpack r sc bound b'))
                 Nothing ->
-                  do  spec <- specBranch self envB p b
+                  do  spec <- if treesOn then treeBranch self envB p b else specBranch self envB p b
                       case spec of
                         Just r -> return r
                         Nothing ->
@@ -441,6 +443,12 @@ rcCase ctx env live cls s bs =
             consumed = ownedVars (cOwn ctx) b
             allConsumed = all (\(_, v, _) -> Set.member v consumed) usedRef
             placed t ce = if reuseOn then objSizeClass (cellFields ce) >>= \k -> placeToken t k b else Nothing
+        _ -> return Nothing
+    -- REUSE-2 2a (Ficus.Mono.Rc.Tree): the same for a pattern that is a tree of cells (inner constructor patterns, literals and
+    -- enumeration constants as tests); a pattern of S4 is a tree of one cell
+    treeBranch self envB p b =
+      case (self, mRep s) of
+        (Just r, CRef) -> specTree rc ctx envB live r p b
         _ -> return Nothing
     -- S6: the scrutinee is an owned variable that some arm of the branch still uses, and the branch consumes pattern variables: they
     -- stay views until the scrutinee dies, and its drop is specialized there (`lateSpec`)

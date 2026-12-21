@@ -67,6 +67,7 @@ def main():
     env = dict(os.environ, FICUS_SELFHOST="1")
     env.pop("FICUS_HOME", None)
     # T5-E2: the C step runs with +RTS -xn -A16m -M8g (non-moving old generation, no copy of the live heap: 7.6 GB; -M6g is a heap overflow)
+    # REUSE-2 2a: -M9g (the step peaked at 7,871 MB with PT-1, of 8 GB)
     # T5-E2: t5 embeds the values of the build (Ficus.BuildInfo) from these two variables, as TH reads them; unset they were "unknown"
     def git(*args):
         return subprocess.run(["git"] + list(args), cwd=ROOT, capture_output=True, text=True).stdout.strip()
@@ -84,7 +85,7 @@ def main():
         kernels.project(d, [out, lib])
     if "c" in run:
         env["ELM_HOME"] = os.path.join(work, "home-bytes") if os.path.isdir(os.path.join(work, "home-bytes")) else kernels.home(work)
-        step("c", [compiler, "make", "src/Terminal/SelfMain.fic", "--output=ficus-e1.c", "+RTS", "-xn", "-A16m", "-M8g", "-RTS"], d, env, 7200)
+        step("c", [compiler, "make", "src/Terminal/SelfMain.fic", "--output=ficus-e1.c", "+RTS", "-xn", "-A16m", "-M9g", "-RTS"], d, env, 7200)
         c = os.path.join(d, "ficus-e1.c")
         size = os.path.getsize(c); lines = sum(1 for _ in open(c, "rb"))
         results["c_file"] = {"bytes": size, "lines": lines}

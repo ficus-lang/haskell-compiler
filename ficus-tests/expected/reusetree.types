@@ -1,0 +1,1449 @@
+-- module Reusetree: problems=0 instances=422 instance-failures=0 defaulted=6
+-- equality-uses: total=14 at-function=0
+module author/project:Reusetree
+type Tree   id: author/project:Reusetree.Tree   params: 0   ctors: 2   layout: normal
+  ctor Leaf   id: author/project:Reusetree.Leaf   tag: 0   arity: 0   fields:    sig: Tree   kinds: 
+  ctor Node   id: author/project:Reusetree.Node   tag: 1   arity: 4   fields: Color ;; Tree ;; Int ;; Tree   sig: Color -> Tree -> Int -> Tree -> Tree   kinds: 
+type Color   id: author/project:Reusetree.Color   params: 0   ctors: 2   layout: enum
+  ctor Red   id: author/project:Reusetree.Red   tag: 0   arity: 0   fields:    sig: Color   kinds: 
+  ctor Black   id: author/project:Reusetree.Black   tag: 1   arity: 0   fields:    sig: Color   kinds: 
+type Shape   id: author/project:Reusetree.Shape   params: 0   ctors: 3   layout: normal
+  ctor Dot   id: author/project:Reusetree.Dot   tag: 0   arity: 1   fields: Int   sig: Int -> Shape   kinds: 
+  ctor Pair   id: author/project:Reusetree.Pair   tag: 1   arity: 2   fields: Shape ;; Shape   sig: Shape -> Shape -> Shape   kinds: 
+  ctor Wide   id: author/project:Reusetree.Wide   tag: 2   arity: 4   fields: Int ;; Int ;; Int ;; Shape   sig: Int -> Int -> Int -> Shape -> Shape   kinds: 
+def swapPairs :: List Int -> List Int    [142:1-142:10]   id: author/project:Reusetree.swapPairs   sig: List Int -> List Int   kinds:    group: author/project:Reusetree.swapPairs rec ann
+  142:11-142:13 PVar xs :: List Int
+  143:5-148:15 Case :: List Int
+    143:10-143:12 VarLocal :: List Int
+    144:9-144:23 PCons :: List Int
+      144:9-144:10 PVar a :: Int
+      144:14-144:23 PCons :: List Int
+        144:14-144:15 PVar b :: Int
+        144:19-144:23 PVar rest :: List Int
+    145:13-145:37 Binop :: List Int   callee: elm/core:List.cons   instance: a := Int   sig#: ddd4c5f2   subst: v0 := Int
+      145:13-145:14 VarLocal :: Int
+      145:18-145:37 Binop :: List Int   callee: elm/core:List.cons   instance: a := Int   sig#: ddd4c5f2   subst: v0 := Int
+        145:18-145:19 VarLocal :: Int
+        145:23-145:37 Call :: List Int
+          145:23-145:32 VarTopLevel :: List Int -> List Int   callee: author/project:Reusetree.swapPairs   use: rec
+          145:33-145:37 VarLocal :: List Int
+    147:9-147:10 PAnything :: List Int
+    148:13-148:15 VarLocal :: List Int
+def dictRound :: Int -> Dict Int Int -> Dict Int Int    [289:1-289:10]   id: author/project:Reusetree.dictRound   sig: Int -> Dict Int Int -> Dict Int Int   kinds:    group: author/project:Reusetree.dictRound rec ann
+  289:11-289:12 PVar n :: Int
+  289:13-289:14 PVar d :: Dict Int Int
+  290:5-294:96 If :: Dict Int Int
+    290:8-290:14 Binop :: Bool   callee: elm/core:Basics.le   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
+      290:8-290:9 VarLocal :: Int
+      290:13-290:14 Int :: Int
+    291:9-291:10 VarLocal :: Dict Int Int
+    294:9-294:94 Call :: Dict Int Int
+      294:9-294:18 VarTopLevel :: Int -> Dict Int Int -> Dict Int Int   callee: author/project:Reusetree.dictRound   use: rec
+      294:20-294:25 Binop :: Int   callee: elm/core:Basics.sub   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        294:20-294:21 VarLocal :: Int
+        294:24-294:25 Int :: Int
+      294:28-294:94 Call :: Dict Int Int
+        294:28-294:39 VarForeign :: Int -> Dict Int Int -> Dict Int Int   callee: elm/core:Dict.remove   instance: comparable := Int, v := Int   sig#: e595110e   subst: v0 := Int, v1 := Int
+        294:41-294:56 Call :: Int
+          294:41-294:46 VarForeign :: Int -> Int -> Int   callee: elm/core:Basics.modBy
+          294:47-294:49 Int :: Int
+          294:51-294:56 Binop :: Int   callee: elm/core:Basics.mul   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+            294:51-294:52 VarLocal :: Int
+            294:55-294:56 Int :: Int
+        294:60-294:94 Call :: Dict Int Int
+          294:60-294:71 VarForeign :: Int -> Int -> Dict Int Int -> Dict Int Int   callee: elm/core:Dict.insert   instance: comparable := Int, v := Int   sig#: 256ddcb4   subst: v0 := Int, v1 := Int
+          294:73-294:88 Call :: Int
+            294:73-294:78 VarForeign :: Int -> Int -> Int   callee: elm/core:Basics.modBy
+            294:79-294:81 Int :: Int
+            294:83-294:88 Binop :: Int   callee: elm/core:Basics.mul   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+              294:83-294:84 VarLocal :: Int
+              294:87-294:88 Int :: Int
+          294:91-294:92 VarLocal :: Int
+          294:93-294:94 VarLocal :: Dict Int Int
+def sumPairs :: List ( Int, Int ) -> List ( Int, Int )    [168:1-168:9]   id: author/project:Reusetree.sumPairs   sig: List ( Int, Int ) -> List ( Int, Int )   kinds:    group: author/project:Reusetree.sumPairs rec ann
+  168:10-168:12 PVar xs :: List ( Int, Int )
+  169:5-174:15 Case :: List ( Int, Int )
+    169:10-169:12 VarLocal :: List ( Int, Int )
+    170:9-170:37 PCons :: List ( Int, Int )
+      170:9-170:17 PPair :: ( Int, Int )
+        170:11-170:12 PVar a :: Int
+        170:14-170:15 PVar b :: Int
+      170:21-170:37 PCons :: List ( Int, Int )
+        170:21-170:29 PPair :: ( Int, Int )
+          170:23-170:24 PVar c :: Int
+          170:26-170:27 PVar d :: Int
+        170:33-170:37 PVar rest :: List ( Int, Int )
+    171:13-171:46 Binop :: List ( Int, Int )   callee: elm/core:List.cons   instance: a := ( Int, Int )   sig#: ddd4c5f2   subst: v0 := ( Int, Int )
+      171:13-171:29 Pair :: ( Int, Int )
+        171:15-171:20 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+          171:15-171:16 VarLocal :: Int
+          171:19-171:20 VarLocal :: Int
+        171:22-171:27 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+          171:22-171:23 VarLocal :: Int
+          171:26-171:27 VarLocal :: Int
+      171:33-171:46 Call :: List ( Int, Int )
+        171:33-171:41 VarTopLevel :: List ( Int, Int ) -> List ( Int, Int )   callee: author/project:Reusetree.sumPairs   use: rec
+        171:42-171:46 VarLocal :: List ( Int, Int )
+    173:9-173:10 PAnything :: List ( Int, Int )
+    174:13-174:15 VarLocal :: List ( Int, Int )
+def balanceR :: Tree -> Tree    [45:1-45:9]   id: author/project:Reusetree.balanceR   sig: Tree -> Tree   kinds:    group: author/project:Reusetree.balanceR nonrec ann
+  45:10-45:11 PVar t :: Tree
+  46:5-54:14 Case :: Tree
+    46:10-46:11 VarLocal :: Tree
+    47:9-47:55 PCtor Node :: Tree
+      47:14-47:19 PCtor Black :: Color
+      47:20-47:21 PVar a :: Tree
+      47:22-47:23 PVar x :: Int
+      47:25-47:54 PCtor Node :: Tree
+        47:30-47:33 PCtor Red :: Color
+        47:35-47:49 PCtor Node :: Tree
+          47:40-47:43 PCtor Red :: Color
+          47:44-47:45 PVar b :: Tree
+          47:46-47:47 PVar y :: Int
+          47:48-47:49 PVar c :: Tree
+        47:51-47:52 PVar z :: Int
+        47:53-47:54 PVar d :: Tree
+    48:13-48:60 Call :: Tree
+      48:13-48:17 VarCtor :: Color -> Tree -> Int -> Tree -> Tree   callee: author/project:Reusetree.Node
+      48:18-48:21 VarCtor :: Color   callee: author/project:Reusetree.Red
+      48:23-48:39 Call :: Tree
+        48:23-48:27 VarCtor :: Color -> Tree -> Int -> Tree -> Tree   callee: author/project:Reusetree.Node
+        48:28-48:33 VarCtor :: Color   callee: author/project:Reusetree.Black
+        48:34-48:35 VarLocal :: Tree
+        48:36-48:37 VarLocal :: Int
+        48:38-48:39 VarLocal :: Tree
+      48:41-48:42 VarLocal :: Int
+      48:44-48:60 Call :: Tree
+        48:44-48:48 VarCtor :: Color -> Tree -> Int -> Tree -> Tree   callee: author/project:Reusetree.Node
+        48:49-48:54 VarCtor :: Color   callee: author/project:Reusetree.Black
+        48:55-48:56 VarLocal :: Tree
+        48:57-48:58 VarLocal :: Int
+        48:59-48:60 VarLocal :: Tree
+    50:9-50:55 PCtor Node :: Tree
+      50:14-50:19 PCtor Black :: Color
+      50:20-50:21 PVar a :: Tree
+      50:22-50:23 PVar x :: Int
+      50:25-50:54 PCtor Node :: Tree
+        50:30-50:33 PCtor Red :: Color
+        50:34-50:35 PVar b :: Tree
+        50:36-50:37 PVar y :: Int
+        50:39-50:53 PCtor Node :: Tree
+          50:44-50:47 PCtor Red :: Color
+          50:48-50:49 PVar c :: Tree
+          50:50-50:51 PVar z :: Int
+          50:52-50:53 PVar d :: Tree
+    51:13-51:60 Call :: Tree
+      51:13-51:17 VarCtor :: Color -> Tree -> Int -> Tree -> Tree   callee: author/project:Reusetree.Node
+      51:18-51:21 VarCtor :: Color   callee: author/project:Reusetree.Red
+      51:23-51:39 Call :: Tree
+        51:23-51:27 VarCtor :: Color -> Tree -> Int -> Tree -> Tree   callee: author/project:Reusetree.Node
+        51:28-51:33 VarCtor :: Color   callee: author/project:Reusetree.Black
+        51:34-51:35 VarLocal :: Tree
+        51:36-51:37 VarLocal :: Int
+        51:38-51:39 VarLocal :: Tree
+      51:41-51:42 VarLocal :: Int
+      51:44-51:60 Call :: Tree
+        51:44-51:48 VarCtor :: Color -> Tree -> Int -> Tree -> Tree   callee: author/project:Reusetree.Node
+        51:49-51:54 VarCtor :: Color   callee: author/project:Reusetree.Black
+        51:55-51:56 VarLocal :: Tree
+        51:57-51:58 VarLocal :: Int
+        51:59-51:60 VarLocal :: Tree
+    53:9-53:10 PAnything :: Tree
+    54:13-54:14 VarLocal :: Tree
+def balanceL :: Tree -> Tree    [32:1-32:9]   id: author/project:Reusetree.balanceL   sig: Tree -> Tree   kinds:    group: author/project:Reusetree.balanceL nonrec ann
+  32:10-32:11 PVar t :: Tree
+  33:5-41:14 Case :: Tree
+    33:10-33:11 VarLocal :: Tree
+    34:9-34:55 PCtor Node :: Tree
+      34:14-34:19 PCtor Black :: Color
+      34:21-34:50 PCtor Node :: Tree
+        34:26-34:29 PCtor Red :: Color
+        34:31-34:45 PCtor Node :: Tree
+          34:36-34:39 PCtor Red :: Color
+          34:40-34:41 PVar a :: Tree
+          34:42-34:43 PVar x :: Int
+          34:44-34:45 PVar b :: Tree
+        34:47-34:48 PVar y :: Int
+        34:49-34:50 PVar c :: Tree
+      34:52-34:53 PVar z :: Int
+      34:54-34:55 PVar d :: Tree
+    35:13-35:60 Call :: Tree
+      35:13-35:17 VarCtor :: Color -> Tree -> Int -> Tree -> Tree   callee: author/project:Reusetree.Node
+      35:18-35:21 VarCtor :: Color   callee: author/project:Reusetree.Red
+      35:23-35:39 Call :: Tree
+        35:23-35:27 VarCtor :: Color -> Tree -> Int -> Tree -> Tree   callee: author/project:Reusetree.Node
+        35:28-35:33 VarCtor :: Color   callee: author/project:Reusetree.Black
+        35:34-35:35 VarLocal :: Tree
+        35:36-35:37 VarLocal :: Int
+        35:38-35:39 VarLocal :: Tree
+      35:41-35:42 VarLocal :: Int
+      35:44-35:60 Call :: Tree
+        35:44-35:48 VarCtor :: Color -> Tree -> Int -> Tree -> Tree   callee: author/project:Reusetree.Node
+        35:49-35:54 VarCtor :: Color   callee: author/project:Reusetree.Black
+        35:55-35:56 VarLocal :: Tree
+        35:57-35:58 VarLocal :: Int
+        35:59-35:60 VarLocal :: Tree
+    37:9-37:55 PCtor Node :: Tree
+      37:14-37:19 PCtor Black :: Color
+      37:21-37:50 PCtor Node :: Tree
+        37:26-37:29 PCtor Red :: Color
+        37:30-37:31 PVar a :: Tree
+        37:32-37:33 PVar x :: Int
+        37:35-37:49 PCtor Node :: Tree
+          37:40-37:43 PCtor Red :: Color
+          37:44-37:45 PVar b :: Tree
+          37:46-37:47 PVar y :: Int
+          37:48-37:49 PVar c :: Tree
+      37:52-37:53 PVar z :: Int
+      37:54-37:55 PVar d :: Tree
+    38:13-38:60 Call :: Tree
+      38:13-38:17 VarCtor :: Color -> Tree -> Int -> Tree -> Tree   callee: author/project:Reusetree.Node
+      38:18-38:21 VarCtor :: Color   callee: author/project:Reusetree.Red
+      38:23-38:39 Call :: Tree
+        38:23-38:27 VarCtor :: Color -> Tree -> Int -> Tree -> Tree   callee: author/project:Reusetree.Node
+        38:28-38:33 VarCtor :: Color   callee: author/project:Reusetree.Black
+        38:34-38:35 VarLocal :: Tree
+        38:36-38:37 VarLocal :: Int
+        38:38-38:39 VarLocal :: Tree
+      38:41-38:42 VarLocal :: Int
+      38:44-38:60 Call :: Tree
+        38:44-38:48 VarCtor :: Color -> Tree -> Int -> Tree -> Tree   callee: author/project:Reusetree.Node
+        38:49-38:54 VarCtor :: Color   callee: author/project:Reusetree.Black
+        38:55-38:56 VarLocal :: Tree
+        38:57-38:58 VarLocal :: Int
+        38:59-38:60 VarLocal :: Tree
+    40:9-40:10 PAnything :: Tree
+    41:13-41:14 VarLocal :: Tree
+def blacken :: Tree -> Tree    [85:1-85:8]   id: author/project:Reusetree.blacken   sig: Tree -> Tree   kinds:    group: author/project:Reusetree.blacken nonrec ann
+  85:9-85:10 PVar t :: Tree
+  86:5-91:14 Case :: Tree
+    86:10-86:11 VarLocal :: Tree
+    87:9-87:23 PCtor Node :: Tree
+      87:14-87:17 PCtor Red :: Color
+      87:18-87:19 PVar l :: Tree
+      87:20-87:21 PVar x :: Int
+      87:22-87:23 PVar r :: Tree
+    88:13-88:29 Call :: Tree
+      88:13-88:17 VarCtor :: Color -> Tree -> Int -> Tree -> Tree   callee: author/project:Reusetree.Node
+      88:18-88:23 VarCtor :: Color   callee: author/project:Reusetree.Black
+      88:24-88:25 VarLocal :: Tree
+      88:26-88:27 VarLocal :: Int
+      88:28-88:29 VarLocal :: Tree
+    90:9-90:10 PAnything :: Tree
+    91:13-91:14 VarLocal :: Tree
+def toList :: Tree -> List Int    [105:1-105:7]   id: author/project:Reusetree.toList   sig: Tree -> List Int   kinds:    group: author/project:Reusetree.toList rec ann
+  105:8-105:9 PVar t :: Tree
+  106:5-111:40 Case :: List Int
+    106:10-106:11 VarLocal :: Tree
+    107:9-107:13 PCtor Leaf :: Tree
+    108:13-108:15 List :: List Int
+    110:9-110:21 PCtor Node :: Tree
+      110:14-110:15 PAnything :: Color
+      110:16-110:17 PVar l :: Tree
+      110:18-110:19 PVar x :: Int
+      110:20-110:21 PVar r :: Tree
+    111:13-111:40 Binop :: List Int   callee: elm/core:Basics.append   instance: appendable := List Int   sig#: 08810ccc   subst: v0 := List Int
+      111:13-111:21 Call :: List Int
+        111:13-111:19 VarTopLevel :: Tree -> List Int   callee: author/project:Reusetree.toList   use: rec
+        111:20-111:21 VarLocal :: Tree
+      111:26-111:39 Binop :: List Int   callee: elm/core:List.cons   instance: a := Int   sig#: ddd4c5f2   subst: v0 := Int
+        111:26-111:27 VarLocal :: Int
+        111:31-111:39 Call :: List Int
+          111:31-111:37 VarTopLevel :: Tree -> List Int   callee: author/project:Reusetree.toList   use: rec
+          111:38-111:39 VarLocal :: Tree
+def squash :: List Int -> List Int    [152:1-152:7]   id: author/project:Reusetree.squash   sig: List Int -> List Int   kinds:    group: author/project:Reusetree.squash rec ann
+  152:8-152:10 PVar xs :: List Int
+  153:5-164:15 Case :: List Int
+    153:10-153:12 VarLocal :: List Int
+    154:9-154:23 PCons :: List Int
+      154:9-154:10 PInt :: Int
+      154:14-154:23 PCons :: List Int
+        154:14-154:15 PInt :: Int
+        154:19-154:23 PVar rest :: List Int
+    155:13-155:30 Call :: List Int
+      155:13-155:19 VarTopLevel :: List Int -> List Int   callee: author/project:Reusetree.squash   use: rec
+      155:21-155:30 Binop :: List Int   callee: elm/core:List.cons   instance: a := Int   sig#: ddd4c5f2   subst: v0 := Int
+        155:21-155:22 Int :: Int
+        155:26-155:30 VarLocal :: List Int
+    157:9-157:23 PCons :: List Int
+      157:9-157:10 PInt :: Int
+      157:14-157:23 PCons :: List Int
+        157:14-157:15 PVar x :: Int
+        157:19-157:23 PVar rest :: List Int
+    158:13-158:35 Binop :: List Int   callee: elm/core:List.cons   instance: a := Int   sig#: ddd4c5f2   subst: v0 := Int
+      158:14-158:19 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        158:14-158:15 VarLocal :: Int
+        158:18-158:19 Int :: Int
+      158:24-158:35 Call :: List Int
+        158:24-158:30 VarTopLevel :: List Int -> List Int   callee: author/project:Reusetree.squash   use: rec
+        158:31-158:35 VarLocal :: List Int
+    160:9-160:18 PCons :: List Int
+      160:9-160:10 PVar x :: Int
+      160:14-160:18 PVar rest :: List Int
+    161:13-161:29 Binop :: List Int   callee: elm/core:List.cons   instance: a := Int   sig#: ddd4c5f2   subst: v0 := Int
+      161:13-161:14 VarLocal :: Int
+      161:18-161:29 Call :: List Int
+        161:18-161:24 VarTopLevel :: List Int -> List Int   callee: author/project:Reusetree.squash   use: rec
+        161:25-161:29 VarLocal :: List Int
+    163:9-163:11 PList :: List Int
+    164:13-164:15 List :: List Int
+def first3 :: ( a, b, c ) -> a    [298:1-298:7]   id: author/project:Reusetree.first3   sig: ( v0, v1, v2 ) -> v0   kinds: v0:any,v1:any,v2:any   group: author/project:Reusetree.first3 nonrec ann
+  298:8-298:19 PTriple :: ( a, b, c )
+    298:10-298:11 PVar a :: a
+    298:13-298:14 PAnything :: b
+    298:16-298:17 PAnything :: c
+  299:5-299:6 VarLocal :: a
+def weigh :: Shape -> Int    [263:1-263:6]   id: author/project:Reusetree.weigh   sig: Shape -> Int   kinds:    group: author/project:Reusetree.weigh rec ann
+  263:7-263:8 PVar s :: Shape
+  264:5-272:44 Case :: Int
+    264:10-264:11 VarLocal :: Shape
+    265:9-265:14 PCtor Dot :: Shape
+      265:13-265:14 PVar n :: Int
+    266:13-266:14 VarLocal :: Int
+    268:9-268:17 PCtor Pair :: Shape
+      268:14-268:15 PVar x :: Shape
+      268:16-268:17 PVar y :: Shape
+    269:13-269:34 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+      269:13-269:20 Call :: Int
+        269:13-269:18 VarTopLevel :: Shape -> Int   callee: author/project:Reusetree.weigh   use: rec
+        269:19-269:20 VarLocal :: Shape
+      269:23-269:34 Binop :: Int   callee: elm/core:Basics.mul   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        269:23-269:24 Int :: Int
+        269:27-269:34 Call :: Int
+          269:27-269:32 VarTopLevel :: Shape -> Int   callee: author/project:Reusetree.weigh   use: rec
+          269:33-269:34 VarLocal :: Shape
+    271:9-271:21 PCtor Wide :: Shape
+      271:14-271:15 PVar a :: Int
+      271:16-271:17 PVar b :: Int
+      271:18-271:19 PVar c :: Int
+      271:20-271:21 PVar g :: Shape
+    272:13-272:44 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+      272:13-272:30 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        272:13-272:22 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+          272:13-272:14 VarLocal :: Int
+          272:17-272:22 Binop :: Int   callee: elm/core:Basics.mul   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+            272:17-272:18 Int :: Int
+            272:21-272:22 VarLocal :: Int
+        272:25-272:30 Binop :: Int   callee: elm/core:Basics.mul   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+          272:25-272:26 Int :: Int
+          272:29-272:30 VarLocal :: Int
+      272:33-272:44 Binop :: Int   callee: elm/core:Basics.mul   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        272:33-272:34 Int :: Int
+        272:37-272:44 Call :: Int
+          272:37-272:42 VarTopLevel :: Shape -> Int   callee: author/project:Reusetree.weigh   use: rec
+          272:43-272:44 VarLocal :: Shape
+def names :: List ( String, Int ) -> List ( String, Int )    [178:1-178:6]   id: author/project:Reusetree.names   sig: List ( String, Int ) -> List ( String, Int )   kinds:    group: author/project:Reusetree.names rec ann
+  178:7-178:9 PVar xs :: List ( String, Int )
+  179:5-187:15 Case :: List ( String, Int )
+    179:10-179:12 VarLocal :: List ( String, Int )
+    180:9-180:25 PCons :: List ( String, Int )
+      180:9-180:17 PPair :: ( String, Int )
+        180:11-180:12 PVar s :: String
+        180:14-180:15 PInt :: Int
+      180:21-180:25 PVar rest :: List ( String, Int )
+    181:13-181:23 Call :: List ( String, Int )
+      181:13-181:18 VarTopLevel :: List ( String, Int ) -> List ( String, Int )   callee: author/project:Reusetree.names   use: rec
+      181:19-181:23 VarLocal :: List ( String, Int )
+    183:9-183:37 PCons :: List ( String, Int )
+      183:9-183:17 PPair :: ( String, Int )
+        183:11-183:12 PVar s :: String
+        183:14-183:15 PVar n :: Int
+      183:21-183:37 PCons :: List ( String, Int )
+        183:21-183:29 PPair :: ( String, Int )
+          183:23-183:24 PVar t :: String
+          183:26-183:27 PVar m :: Int
+        183:33-183:37 PVar rest :: List ( String, Int )
+    184:13-184:44 Binop :: List ( String, Int )   callee: elm/core:List.cons   instance: a := ( String, Int )   sig#: ddd4c5f2   subst: v0 := ( String, Int )
+      184:13-184:30 Pair :: ( String, Int )
+        184:15-184:21 Binop :: String   callee: elm/core:Basics.append   instance: appendable := String   sig#: 08810ccc   subst: v0 := String
+          184:15-184:16 VarLocal :: String
+          184:20-184:21 VarLocal :: String
+        184:23-184:28 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+          184:23-184:24 VarLocal :: Int
+          184:27-184:28 VarLocal :: Int
+      184:34-184:44 Call :: List ( String, Int )
+        184:34-184:39 VarTopLevel :: List ( String, Int ) -> List ( String, Int )   callee: author/project:Reusetree.names   use: rec
+        184:40-184:44 VarLocal :: List ( String, Int )
+    186:9-186:10 PAnything :: List ( String, Int )
+    187:13-187:15 VarLocal :: List ( String, Int )
+def depth :: Tree -> Int    [115:1-115:6]   id: author/project:Reusetree.depth   sig: Tree -> Int   kinds:    group: author/project:Reusetree.depth rec ann
+  115:7-115:8 PVar t :: Tree
+  116:5-121:40 Case :: Int
+    116:10-116:11 VarLocal :: Tree
+    117:9-117:13 PCtor Leaf :: Tree
+    118:13-118:14 Int :: Int
+    120:9-120:21 PCtor Node :: Tree
+      120:14-120:15 PAnything :: Color
+      120:16-120:17 PVar l :: Tree
+      120:18-120:19 PAnything :: Int
+      120:20-120:21 PVar r :: Tree
+    121:13-121:40 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+      121:13-121:14 Int :: Int
+      121:17-121:39 Call :: Int
+        121:17-121:20 VarForeign :: Int -> Int -> Int   callee: elm/core:Basics.max   instance: comparable := Int   sig#: 08810ccc   subst: v0 := Int
+        121:22-121:29 Call :: Int
+          121:22-121:27 VarTopLevel :: Tree -> Int   callee: author/project:Reusetree.depth   use: rec
+          121:28-121:29 VarLocal :: Tree
+        121:32-121:39 Call :: Int
+          121:32-121:37 VarTopLevel :: Tree -> Int   callee: author/project:Reusetree.depth   use: rec
+          121:38-121:39 VarLocal :: Tree
+def twin :: Shape -> Shape    [223:1-223:5]   id: author/project:Reusetree.twin   sig: Shape -> Shape   kinds:    group: author/project:Reusetree.twin nonrec ann
+  223:6-223:7 PVar s :: Shape
+  224:5-229:14 Case :: Shape
+    224:10-224:11 VarLocal :: Shape
+    225:9-225:35 PCtor Pair :: Shape
+      225:15-225:23 PCtor Pair :: Shape
+        225:20-225:21 PVar a :: Shape
+        225:22-225:23 PVar b :: Shape
+      225:26-225:34 PCtor Pair :: Shape
+        225:31-225:32 PVar c :: Shape
+        225:33-225:34 PVar d :: Shape
+    226:13-226:38 Call :: Shape
+      226:13-226:17 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+      226:19-226:27 Call :: Shape
+        226:19-226:23 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+        226:24-226:25 VarLocal :: Shape
+        226:26-226:27 VarLocal :: Shape
+      226:30-226:38 Call :: Shape
+        226:30-226:34 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+        226:35-226:36 VarLocal :: Shape
+        226:37-226:38 VarLocal :: Shape
+    228:9-228:10 PAnything :: Shape
+    229:13-229:14 VarLocal :: Shape
+def turn :: Shape -> Shape    [195:1-195:5]   id: author/project:Reusetree.turn   sig: Shape -> Shape   kinds:    group: author/project:Reusetree.turn rec ann
+  195:6-195:7 PVar s :: Shape
+  196:5-219:24 Case :: Shape
+    196:10-196:11 VarLocal :: Shape
+    197:9-197:30 PCtor Wide :: Shape
+      197:14-197:15 PVar a :: Int
+      197:16-197:17 PVar b :: Int
+      197:18-197:19 PVar c :: Int
+      197:21-197:29 PCtor Pair :: Shape
+        197:26-197:27 PVar x :: Shape
+        197:28-197:29 PVar y :: Shape
+    198:13-198:33 Call :: Shape
+      198:13-198:17 VarCtor :: Int -> Int -> Int -> Shape -> Shape   callee: author/project:Reusetree.Wide
+      198:18-198:19 VarLocal :: Int
+      198:20-198:21 VarLocal :: Int
+      198:22-198:23 VarLocal :: Int
+      198:25-198:33 Call :: Shape
+        198:25-198:29 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+        198:30-198:31 VarLocal :: Shape
+        198:32-198:33 VarLocal :: Shape
+    200:9-200:34 PCtor Wide :: Shape
+      200:14-200:15 PVar a :: Int
+      200:16-200:17 PVar b :: Int
+      200:18-200:19 PVar c :: Int
+      200:21-200:33 PCtor Wide :: Shape
+        200:26-200:27 PVar d :: Int
+        200:28-200:29 PVar e :: Int
+        200:30-200:31 PVar f :: Int
+        200:32-200:33 PVar g :: Shape
+    201:13-201:51 Call :: Shape
+      201:13-201:17 VarCtor :: Int -> Int -> Int -> Shape -> Shape   callee: author/project:Reusetree.Wide
+      201:19-201:24 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        201:19-201:20 VarLocal :: Int
+        201:23-201:24 VarLocal :: Int
+      201:27-201:32 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        201:27-201:28 VarLocal :: Int
+        201:31-201:32 VarLocal :: Int
+      201:35-201:40 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        201:35-201:36 VarLocal :: Int
+        201:39-201:40 VarLocal :: Int
+      201:43-201:51 Call :: Shape
+        201:43-201:47 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+        201:48-201:49 VarLocal :: Shape
+        201:50-201:51 VarLocal :: Shape
+    203:9-203:23 PCtor Pair :: Shape
+      203:15-203:20 PCtor Dot :: Shape
+        203:19-203:20 PInt :: Int
+      203:22-203:23 PVar y :: Shape
+    204:13-204:26 Call :: Shape
+      204:13-204:17 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+      204:18-204:19 VarLocal :: Shape
+      204:21-204:26 Call :: Shape
+        204:21-204:24 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+        204:25-204:26 Int :: Int
+    206:9-206:26 PCtor Pair :: Shape
+      206:15-206:23 PCtor Pair :: Shape
+        206:20-206:21 PAnything :: Shape
+        206:22-206:23 PAnything :: Shape
+      206:25-206:26 PVar y :: Shape
+    207:13-207:35 Call :: Shape
+      207:13-207:17 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+      207:18-207:19 VarLocal :: Shape
+      207:21-207:35 Call :: Shape
+        207:21-207:25 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+        207:27-207:32 Call :: Shape
+          207:27-207:30 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+          207:31-207:32 Int :: Int
+        207:34-207:35 VarLocal :: Shape
+    209:9-209:30 PCtor Pair :: Shape
+      209:15-209:27 PCtor Wide :: Shape
+        209:20-209:21 PAnything :: Int
+        209:22-209:23 PAnything :: Int
+        209:24-209:25 PAnything :: Int
+        209:26-209:27 PAnything :: Shape
+      209:29-209:30 PVar y :: Shape
+    210:13-210:27 Call :: Shape
+      210:13-210:17 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+      210:19-210:24 Call :: Shape
+        210:19-210:22 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+        210:23-210:24 Int :: Int
+      210:26-210:27 VarLocal :: Shape
+    212:9-212:17 PCtor Pair :: Shape
+      212:14-212:15 PVar x :: Shape
+      212:16-212:17 PVar y :: Shape
+    213:13-213:34 Call :: Shape
+      213:13-213:17 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+      213:19-213:25 Call :: Shape
+        213:19-213:23 VarTopLevel :: Shape -> Shape   callee: author/project:Reusetree.turn   use: rec
+        213:24-213:25 VarLocal :: Shape
+      213:28-213:34 Call :: Shape
+        213:28-213:32 VarTopLevel :: Shape -> Shape   callee: author/project:Reusetree.turn   use: rec
+        213:33-213:34 VarLocal :: Shape
+    215:9-215:21 PCtor Wide :: Shape
+      215:14-215:15 PVar a :: Int
+      215:16-215:17 PVar b :: Int
+      215:18-215:19 PVar c :: Int
+      215:20-215:21 PVar g :: Shape
+    216:13-216:31 Call :: Shape
+      216:13-216:17 VarCtor :: Int -> Int -> Int -> Shape -> Shape   callee: author/project:Reusetree.Wide
+      216:18-216:19 VarLocal :: Int
+      216:20-216:21 VarLocal :: Int
+      216:22-216:23 VarLocal :: Int
+      216:25-216:31 Call :: Shape
+        216:25-216:29 VarTopLevel :: Shape -> Shape   callee: author/project:Reusetree.turn   use: rec
+        216:30-216:31 VarLocal :: Shape
+    218:9-218:14 PCtor Dot :: Shape
+      218:13-218:14 PVar n :: Int
+    219:13-219:23 Call :: Shape
+      219:13-219:16 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+      219:18-219:23 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        219:18-219:19 VarLocal :: Int
+        219:22-219:23 Int :: Int
+def reds :: Tree -> Int    [125:1-125:5]   id: author/project:Reusetree.reds   sig: Tree -> Int   kinds:    group: author/project:Reusetree.reds rec ann
+  125:6-125:7 PVar t :: Tree
+  126:5-134:28 Case :: Int
+    126:10-126:11 VarLocal :: Tree
+    127:9-127:13 PCtor Leaf :: Tree
+    128:13-128:14 Int :: Int
+    130:9-130:23 PCtor Node :: Tree
+      130:14-130:17 PCtor Red :: Color
+      130:18-130:19 PVar l :: Tree
+      130:20-130:21 PAnything :: Int
+      130:22-130:23 PVar r :: Tree
+    131:13-131:32 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+      131:13-131:23 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        131:13-131:14 Int :: Int
+        131:17-131:23 Call :: Int
+          131:17-131:21 VarTopLevel :: Tree -> Int   callee: author/project:Reusetree.reds   use: rec
+          131:22-131:23 VarLocal :: Tree
+      131:26-131:32 Call :: Int
+        131:26-131:30 VarTopLevel :: Tree -> Int   callee: author/project:Reusetree.reds   use: rec
+        131:31-131:32 VarLocal :: Tree
+    133:9-133:25 PCtor Node :: Tree
+      133:14-133:19 PCtor Black :: Color
+      133:20-133:21 PVar l :: Tree
+      133:22-133:23 PAnything :: Int
+      133:24-133:25 PVar r :: Tree
+    134:13-134:28 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+      134:13-134:19 Call :: Int
+        134:13-134:17 VarTopLevel :: Tree -> Int   callee: author/project:Reusetree.reds   use: rec
+        134:18-134:19 VarLocal :: Tree
+      134:22-134:28 Call :: Int
+        134:22-134:26 VarTopLevel :: Tree -> Int   callee: author/project:Reusetree.reds   use: rec
+        134:27-134:28 VarLocal :: Tree
+def pick :: Bool -> Shape -> Shape    [249:1-249:5]   id: author/project:Reusetree.pick   sig: Bool -> Shape -> Shape   kinds:    group: author/project:Reusetree.pick nonrec ann
+  249:6-249:10 PVar both :: Bool
+  249:11-249:12 PVar s :: Shape
+  250:5-259:14 Case :: Shape
+    250:10-250:11 VarLocal :: Shape
+    251:9-251:26 PCtor Pair :: Shape
+      251:15-251:23 PCtor Pair :: Shape
+        251:20-251:21 PVar a :: Shape
+        251:22-251:23 PVar b :: Shape
+      251:25-251:26 PVar y :: Shape
+    252:13-256:25 If :: Shape
+      252:16-252:20 VarLocal :: Bool
+      253:17-253:34 Call :: Shape
+        253:17-253:21 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+        253:23-253:31 Call :: Shape
+          253:23-253:27 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+          253:28-253:29 VarLocal :: Shape
+          253:30-253:31 VarLocal :: Shape
+        253:33-253:34 VarLocal :: Shape
+      256:17-256:25 Call :: Shape
+        256:17-256:21 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+        256:22-256:23 VarLocal :: Shape
+        256:24-256:25 VarLocal :: Shape
+    258:9-258:10 PAnything :: Shape
+    259:13-259:14 VarLocal :: Shape
+def nest :: Maybe (Maybe Int) -> Maybe (Maybe Int)    [276:1-276:5]   id: author/project:Reusetree.nest   sig: Maybe (Maybe Int) -> Maybe (Maybe Int)   kinds:    group: author/project:Reusetree.nest nonrec ann
+  276:6-276:7 PVar m :: Maybe (Maybe Int)
+  277:5-285:14 Case :: Maybe (Maybe Int)
+    277:10-277:11 VarLocal :: Maybe (Maybe Int)
+    278:9-278:22 PCtor Just :: Maybe (Maybe Int)
+      278:15-278:21 PCtor Just :: Maybe Int
+        278:20-278:21 PInt :: Int
+    279:13-279:25 Call :: Maybe (Maybe Int)
+      279:13-279:17 VarCtor :: Maybe Int -> Maybe (Maybe Int)   callee: elm/core:Maybe.Just   instance: a := Maybe Int   sig#: c14b2381   subst: v0 := Maybe Int
+      279:18-279:25 VarCtor :: Maybe Int   callee: elm/core:Maybe.Nothing   instance: a := Int   sig#: d83d645a   subst: v0 := Int
+    281:9-281:22 PCtor Just :: Maybe (Maybe Int)
+      281:15-281:21 PCtor Just :: Maybe Int
+        281:20-281:21 PVar n :: Int
+    282:13-282:30 Call :: Maybe (Maybe Int)
+      282:13-282:17 VarCtor :: Maybe Int -> Maybe (Maybe Int)   callee: elm/core:Maybe.Just   instance: a := Maybe Int   sig#: c14b2381   subst: v0 := Maybe Int
+      282:19-282:30 Call :: Maybe Int
+        282:19-282:23 VarCtor :: Int -> Maybe Int   callee: elm/core:Maybe.Just   instance: a := Int   sig#: c14b2381   subst: v0 := Int
+        282:25-282:30 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+          282:25-282:26 VarLocal :: Int
+          282:29-282:30 Int :: Int
+    284:9-284:10 PAnything :: Maybe (Maybe Int)
+    285:13-285:14 VarLocal :: Maybe (Maybe Int)
+def keep :: Shape -> Shape    [233:1-233:5]   id: author/project:Reusetree.keep   sig: Shape -> Shape   kinds:    group: author/project:Reusetree.keep nonrec ann
+  233:6-233:7 PVar s :: Shape
+  234:5-242:14 Case :: Shape
+    234:10-234:11 VarLocal :: Shape
+    235:9-235:33 PCtor Pair :: Shape
+      235:15-235:30 PAlias as p :: Shape
+        235:16-235:24 PCtor Pair :: Shape
+          235:21-235:22 PVar a :: Shape
+          235:23-235:24 PVar b :: Shape
+      235:32-235:33 PVar y :: Shape
+    236:13-236:37 Call :: Shape
+      236:13-236:17 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+      236:18-236:19 VarLocal :: Shape
+      236:21-236:37 Call :: Shape
+        236:21-236:25 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+        236:26-236:27 VarLocal :: Shape
+        236:29-236:37 Call :: Shape
+          236:29-236:33 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+          236:34-236:35 VarLocal :: Shape
+          236:36-236:37 VarLocal :: Shape
+    238:9-238:39 PCtor Pair :: Shape
+      238:15-238:27 PAlias as q :: Shape
+        238:16-238:21 PCtor Dot :: Shape
+          238:20-238:21 PAnything :: Int
+      238:30-238:38 PCtor Pair :: Shape
+        238:35-238:36 PVar a :: Shape
+        238:37-238:38 PVar b :: Shape
+    239:13-239:29 Call :: Shape
+      239:13-239:17 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+      239:18-239:19 VarLocal :: Shape
+      239:21-239:29 Call :: Shape
+        239:21-239:25 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+        239:26-239:27 VarLocal :: Shape
+        239:28-239:29 VarLocal :: Shape
+    241:9-241:10 PAnything :: Shape
+    242:13-242:14 VarLocal :: Shape
+def ins :: Int -> Tree -> Tree    [58:1-58:4]   id: author/project:Reusetree.ins   sig: Int -> Tree -> Tree   kinds:    group: author/project:Reusetree.ins rec ann
+  58:5-58:6 PVar k :: Int
+  58:7-58:8 PVar t :: Tree
+  59:5-81:31 Case :: Tree
+    59:10-59:11 VarLocal :: Tree
+    60:9-60:13 PCtor Leaf :: Tree
+    61:13-61:33 Call :: Tree
+      61:13-61:17 VarCtor :: Color -> Tree -> Int -> Tree -> Tree   callee: author/project:Reusetree.Node
+      61:18-61:21 VarCtor :: Color   callee: author/project:Reusetree.Red
+      61:22-61:26 VarCtor :: Tree   callee: author/project:Reusetree.Leaf
+      61:27-61:28 VarLocal :: Int
+      61:29-61:33 VarCtor :: Tree   callee: author/project:Reusetree.Leaf
+    63:9-63:25 PCtor Node :: Tree
+      63:14-63:19 PCtor Black :: Color
+      63:20-63:21 PVar l :: Tree
+      63:22-63:23 PVar x :: Int
+      63:24-63:25 PVar r :: Tree
+    64:13-71:33 If :: Tree
+      64:16-64:21 Binop :: Bool   callee: elm/core:Basics.lt   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
+        64:16-64:17 VarLocal :: Int
+        64:20-64:21 VarLocal :: Int
+      65:17-65:51 Call :: Tree
+        65:17-65:25 VarTopLevel :: Tree -> Tree   callee: author/project:Reusetree.balanceL   use: gen
+        65:27-65:51 Call :: Tree
+          65:27-65:31 VarCtor :: Color -> Tree -> Int -> Tree -> Tree   callee: author/project:Reusetree.Node
+          65:32-65:37 VarCtor :: Color   callee: author/project:Reusetree.Black
+          65:39-65:46 Call :: Tree
+            65:39-65:42 VarTopLevel :: Int -> Tree -> Tree   callee: author/project:Reusetree.ins   use: rec
+            65:43-65:44 VarLocal :: Int
+            65:45-65:46 VarLocal :: Tree
+          65:48-65:49 VarLocal :: Int
+          65:50-65:51 VarLocal :: Tree
+      67:21-67:26 Binop :: Bool   callee: elm/core:Basics.gt   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
+        67:21-67:22 VarLocal :: Int
+        67:25-67:26 VarLocal :: Int
+      68:17-68:50 Call :: Tree
+        68:17-68:25 VarTopLevel :: Tree -> Tree   callee: author/project:Reusetree.balanceR   use: gen
+        68:27-68:50 Call :: Tree
+          68:27-68:31 VarCtor :: Color -> Tree -> Int -> Tree -> Tree   callee: author/project:Reusetree.Node
+          68:32-68:37 VarCtor :: Color   callee: author/project:Reusetree.Black
+          68:38-68:39 VarLocal :: Tree
+          68:40-68:41 VarLocal :: Int
+          68:43-68:50 Call :: Tree
+            68:43-68:46 VarTopLevel :: Int -> Tree -> Tree   callee: author/project:Reusetree.ins   use: rec
+            68:47-68:48 VarLocal :: Int
+            68:49-68:50 VarLocal :: Tree
+      71:17-71:33 Call :: Tree
+        71:17-71:21 VarCtor :: Color -> Tree -> Int -> Tree -> Tree   callee: author/project:Reusetree.Node
+        71:22-71:27 VarCtor :: Color   callee: author/project:Reusetree.Black
+        71:28-71:29 VarLocal :: Tree
+        71:30-71:31 VarLocal :: Int
+        71:32-71:33 VarLocal :: Tree
+    73:9-73:23 PCtor Node :: Tree
+      73:14-73:17 PCtor Red :: Color
+      73:18-73:19 PVar l :: Tree
+      73:20-73:21 PVar x :: Int
+      73:22-73:23 PVar r :: Tree
+    74:13-81:31 If :: Tree
+      74:16-74:21 Binop :: Bool   callee: elm/core:Basics.lt   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
+        74:16-74:17 VarLocal :: Int
+        74:20-74:21 VarLocal :: Int
+      75:17-75:39 Call :: Tree
+        75:17-75:21 VarCtor :: Color -> Tree -> Int -> Tree -> Tree   callee: author/project:Reusetree.Node
+        75:22-75:25 VarCtor :: Color   callee: author/project:Reusetree.Red
+        75:27-75:34 Call :: Tree
+          75:27-75:30 VarTopLevel :: Int -> Tree -> Tree   callee: author/project:Reusetree.ins   use: rec
+          75:31-75:32 VarLocal :: Int
+          75:33-75:34 VarLocal :: Tree
+        75:36-75:37 VarLocal :: Int
+        75:38-75:39 VarLocal :: Tree
+      77:21-77:26 Binop :: Bool   callee: elm/core:Basics.gt   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
+        77:21-77:22 VarLocal :: Int
+        77:25-77:26 VarLocal :: Int
+      78:17-78:38 Call :: Tree
+        78:17-78:21 VarCtor :: Color -> Tree -> Int -> Tree -> Tree   callee: author/project:Reusetree.Node
+        78:22-78:25 VarCtor :: Color   callee: author/project:Reusetree.Red
+        78:26-78:27 VarLocal :: Tree
+        78:28-78:29 VarLocal :: Int
+        78:31-78:38 Call :: Tree
+          78:31-78:34 VarTopLevel :: Int -> Tree -> Tree   callee: author/project:Reusetree.ins   use: rec
+          78:35-78:36 VarLocal :: Int
+          78:37-78:38 VarLocal :: Tree
+      81:17-81:31 Call :: Tree
+        81:17-81:21 VarCtor :: Color -> Tree -> Int -> Tree -> Tree   callee: author/project:Reusetree.Node
+        81:22-81:25 VarCtor :: Color   callee: author/project:Reusetree.Red
+        81:26-81:27 VarLocal :: Tree
+        81:28-81:29 VarLocal :: Int
+        81:30-81:31 VarLocal :: Tree
+def insert :: Int -> Tree -> Tree    [95:1-95:7]   id: author/project:Reusetree.insert   sig: Int -> Tree -> Tree   kinds:    group: author/project:Reusetree.insert nonrec ann
+  95:8-95:9 PVar k :: Int
+  95:10-95:11 PVar t :: Tree
+  96:5-96:21 Call :: Tree
+    96:5-96:12 VarTopLevel :: Tree -> Tree   callee: author/project:Reusetree.blacken   use: gen
+    96:14-96:21 Call :: Tree
+      96:14-96:17 VarTopLevel :: Int -> Tree -> Tree   callee: author/project:Reusetree.ins   use: gen
+      96:18-96:19 VarLocal :: Int
+      96:20-96:21 VarLocal :: Tree
+def fromList :: List Int -> Tree    [100:1-100:9]   id: author/project:Reusetree.fromList   sig: List Int -> Tree   kinds:    group: author/project:Reusetree.fromList nonrec ann
+  101:5-101:27 Call :: List Int -> Tree
+    101:5-101:15 VarForeign :: (Int -> Tree -> Tree) -> Tree -> List Int -> Tree   callee: elm/core:List.foldl   instance: a := Int, b := Tree   sig#: 8a8782c6   subst: v0 := Int, v1 := Tree
+    101:16-101:22 VarTopLevel :: Int -> Tree -> Tree   callee: author/project:Reusetree.insert   use: gen
+    101:23-101:27 VarCtor :: Tree   callee: author/project:Reusetree.Leaf
+def main :: Program () () ()    [303:1-303:5]   id: author/project:Reusetree.main   sig: Program () () ()   kinds:    group: author/project:Reusetree.main nonrec ann
+  304:5-405:10 Call :: Program () () ()
+    304:5-304:20 VarForeign :: { init : () -> ( (), Cmd () ), update : () -> () -> ( (), Cmd () ), subscriptions : () -> Sub () } -> Program () () ()   callee: elm/core:Platform.worker   instance: flags := (), model := (), msg := ()   sig#: 43ee8ef3   subst: v0 := (), v1 := (), v2 := ()
+    305:9-405:10 Record :: { init : () -> ( (), Cmd () ), update : () -> () -> ( (), Cmd () ), subscriptions : () -> Sub () }
+      306:13-402:37 Lambda :: () -> ( (), Cmd () )
+        306:14-306:15 PAnything :: ()
+        def zeros :: List number    [335:21-335:26]   id: author/project:Reusetree.zeros@335:21   sig: List v0   kinds: v0:number   group: author/project:Reusetree.zeros@335:21 nonrec inferred
+          336:25-336:63 List :: List number
+            336:27-336:28 Int :: number
+            336:30-336:31 Int :: number
+            336:33-336:34 Int :: number
+            336:36-336:37 Int :: number
+            336:39-336:40 Int :: number
+            336:42-336:43 Int :: number
+            336:45-336:46 Int :: number
+            336:48-336:49 Int :: number
+            336:51-336:52 Int :: number
+            336:54-336:55 Int :: number
+            336:57-336:58 Int :: number
+            336:60-336:61 Int :: number
+        def pairs :: List ( Int, Int )    [341:21-341:26]   id: author/project:Reusetree.pairs@341:21   sig: List ( Int, Int )   kinds:    group: author/project:Reusetree.pairs@341:21 nonrec inferred
+          342:25-342:70 Call :: List ( Int, Int )
+            342:25-342:33 VarForeign :: (Int -> ( Int, Int )) -> List Int -> List ( Int, Int )   callee: elm/core:List.map   instance: a := Int, b := ( Int, Int )   sig#: 6a702f63   subst: v0 := Int, v1 := ( Int, Int )
+            342:35-342:53 Lambda :: Int -> ( Int, Int )
+              342:36-342:37 PVar i :: Int
+              342:41-342:53 Pair :: ( Int, Int )
+                342:43-342:44 VarLocal :: Int
+                342:46-342:51 Binop :: Int   callee: elm/core:Basics.mul   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+                  342:46-342:47 VarLocal :: Int
+                  342:50-342:51 VarLocal :: Int
+            342:56-342:70 Call :: List Int
+              342:56-342:66 VarForeign :: Int -> Int -> List Int   callee: elm/core:List.range
+              342:67-342:68 Int :: Int
+              342:69-342:70 Int :: Int
+        def named :: List ( String, number1 )    [347:21-347:26]   id: author/project:Reusetree.named@347:21   sig: List ( String, v0 )   kinds: v0:number   group: author/project:Reusetree.named@347:21 nonrec inferred
+          348:25-348:99 List :: List ( String, number1 )
+            348:27-348:37 Pair :: ( String, number1 )
+              348:29-348:32 Str :: String
+              348:34-348:35 Int :: number1
+            348:39-348:49 Pair :: ( String, number1 )
+              348:41-348:44 Str :: String
+              348:46-348:47 Int :: number1
+            348:51-348:61 Pair :: ( String, number1 )
+              348:53-348:56 Str :: String
+              348:58-348:59 Int :: number1
+            348:63-348:73 Pair :: ( String, number1 )
+              348:65-348:68 Str :: String
+              348:70-348:71 Int :: number1
+            348:75-348:85 Pair :: ( String, number1 )
+              348:77-348:80 Str :: String
+              348:82-348:83 Int :: number1
+            348:87-348:97 Pair :: ( String, number1 )
+              348:89-348:92 Str :: String
+              348:94-348:95 Int :: number1
+        def keys :: List Int    [308:21-308:25]   id: author/project:Reusetree.keys@308:21   sig: List Int   kinds:    group: author/project:Reusetree.keys@308:21 nonrec inferred
+          309:25-309:77 Call :: List Int
+            309:25-309:33 VarForeign :: (Int -> Int) -> List Int -> List Int   callee: elm/core:List.map   instance: a := Int, b := Int   sig#: 6a702f63   subst: v0 := Int, v1 := Int
+            309:35-309:59 Lambda :: Int -> Int
+              309:36-309:37 PVar i :: Int
+              309:41-309:58 Call :: Int
+                309:41-309:46 VarForeign :: Int -> Int -> Int   callee: elm/core:Basics.modBy
+                309:47-309:50 Int :: Int
+                309:52-309:58 Binop :: Int   callee: elm/core:Basics.mul   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+                  309:52-309:53 VarLocal :: Int
+                  309:56-309:58 Int :: Int
+            309:62-309:77 Call :: List Int
+              309:62-309:72 VarForeign :: Int -> Int -> List Int   callee: elm/core:List.range
+              309:73-309:74 Int :: Int
+              309:75-309:77 Int :: Int
+        def base :: List Int    [329:21-329:25]   id: author/project:Reusetree.base@329:21   sig: List Int   kinds:    group: author/project:Reusetree.base@329:21 nonrec inferred
+          330:25-330:39 Call :: List Int
+            330:25-330:35 VarForeign :: Int -> Int -> List Int   callee: elm/core:List.range
+            330:36-330:37 Int :: Int
+            330:38-330:39 Int :: Int
+        def one :: Shape    [371:21-371:24]   id: author/project:Reusetree.one@371:21   sig: Shape   kinds:    group: author/project:Reusetree.one@371:21 nonrec inferred
+          372:25-372:44 Call :: Shape
+            372:25-372:29 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+            372:31-372:36 Call :: Shape
+              372:31-372:34 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+              372:35-372:36 Int :: Int
+            372:39-372:44 Call :: Shape
+              372:39-372:42 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+              372:43-372:44 Int :: Int
+        def t1 :: Tree    [311:21-311:23]   id: author/project:Reusetree.t1@311:21   sig: Tree   kinds:    group: author/project:Reusetree.t1@311:21 nonrec inferred
+          312:25-312:38 Call :: Tree
+            312:25-312:33 VarTopLevel :: List Int -> Tree   callee: author/project:Reusetree.fromList   use: gen
+            312:34-312:38 VarLocal :: List Int   callee: author/project:Reusetree.keys@308:21   use: gen
+        def t2 :: Tree    [314:21-314:23]   id: author/project:Reusetree.t2@314:21   sig: Tree   kinds:    group: author/project:Reusetree.t2@314:21 nonrec inferred
+          315:25-315:39 Call :: Tree
+            315:25-315:31 VarTopLevel :: Int -> Tree -> Tree   callee: author/project:Reusetree.insert   use: gen
+            315:32-315:36 Int :: Int
+            315:37-315:39 VarLocal :: Tree   callee: author/project:Reusetree.t1@311:21   use: gen
+        def t3 :: Tree    [317:21-317:23]   id: author/project:Reusetree.t3@317:21   sig: Tree   kinds:    group: author/project:Reusetree.t3@317:21 nonrec inferred
+          318:25-318:64 Call :: Tree
+            318:25-318:35 VarForeign :: (Int -> Tree -> Tree) -> Tree -> List Int -> Tree   callee: elm/core:List.foldl   instance: a := Int, b := Tree   sig#: 8a8782c6   subst: v0 := Int, v1 := Tree
+            318:36-318:42 VarTopLevel :: Int -> Tree -> Tree   callee: author/project:Reusetree.insert   use: gen
+            318:43-318:45 VarLocal :: Tree   callee: author/project:Reusetree.t1@311:21   use: gen
+            318:46-318:64 List :: List Int
+              318:48-318:49 Int :: Int
+              318:51-318:54 Int :: Int
+              318:56-318:58 Int :: Int
+              318:60-318:62 Int :: Int
+        def s3 :: Shape    [359:21-359:23]   id: author/project:Reusetree.s3@359:21   sig: Shape   kinds:    group: author/project:Reusetree.s3@359:21 nonrec inferred
+          360:25-360:54 Call :: Shape
+            360:25-360:29 VarCtor :: Int -> Int -> Int -> Shape -> Shape   callee: author/project:Reusetree.Wide
+            360:30-360:31 Int :: Int
+            360:32-360:33 Int :: Int
+            360:34-360:35 Int :: Int
+            360:37-360:54 Call :: Shape
+              360:37-360:41 VarCtor :: Int -> Int -> Int -> Shape -> Shape   callee: author/project:Reusetree.Wide
+              360:42-360:43 Int :: Int
+              360:44-360:45 Int :: Int
+              360:46-360:47 Int :: Int
+              360:49-360:54 Call :: Shape
+                360:49-360:52 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                360:53-360:54 Int :: Int
+        def s2 :: Shape    [356:21-356:23]   id: author/project:Reusetree.s2@356:21   sig: Shape   kinds:    group: author/project:Reusetree.s2@356:21 nonrec inferred
+          357:25-357:73 Call :: Shape
+            357:25-357:29 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+            357:31-357:50 Call :: Shape
+              357:31-357:35 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+              357:37-357:42 Call :: Shape
+                357:37-357:40 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                357:41-357:42 Int :: Int
+              357:45-357:50 Call :: Shape
+                357:45-357:48 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                357:49-357:50 Int :: Int
+            357:54-357:73 Call :: Shape
+              357:54-357:58 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+              357:60-357:65 Call :: Shape
+                357:60-357:63 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                357:64-357:65 Int :: Int
+              357:68-357:73 Call :: Shape
+                357:68-357:71 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                357:72-357:73 Int :: Int
+        def s1 :: Shape    [353:21-353:23]   id: author/project:Reusetree.s1@353:21   sig: Shape   kinds:    group: author/project:Reusetree.s1@353:21 nonrec inferred
+          354:25-354:56 Call :: Shape
+            354:25-354:29 VarCtor :: Int -> Int -> Int -> Shape -> Shape   callee: author/project:Reusetree.Wide
+            354:30-354:31 Int :: Int
+            354:32-354:33 Int :: Int
+            354:34-354:35 Int :: Int
+            354:37-354:56 Call :: Shape
+              354:37-354:41 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+              354:43-354:48 Call :: Shape
+                354:43-354:46 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                354:47-354:48 Int :: Int
+              354:51-354:56 Call :: Shape
+                354:51-354:54 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                354:55-354:56 Int :: Int
+        def shapes :: List Shape    [362:21-362:27]   id: author/project:Reusetree.shapes@362:21   sig: List Shape   kinds:    group: author/project:Reusetree.shapes@362:21 nonrec inferred
+          363:25-363:97 List :: List Shape
+            363:27-363:29 VarLocal :: Shape   callee: author/project:Reusetree.s1@353:21   use: gen
+            363:31-363:33 VarLocal :: Shape   callee: author/project:Reusetree.s2@356:21   use: gen
+            363:35-363:37 VarLocal :: Shape   callee: author/project:Reusetree.s3@359:21   use: gen
+            363:39-363:54 Call :: Shape
+              363:39-363:43 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+              363:45-363:50 Call :: Shape
+                363:45-363:48 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                363:49-363:50 Int :: Int
+              363:52-363:54 VarLocal :: Shape   callee: author/project:Reusetree.s1@353:21   use: gen
+            363:56-363:70 Call :: Shape
+              363:56-363:60 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+              363:61-363:63 VarLocal :: Shape   callee: author/project:Reusetree.s3@359:21   use: gen
+              363:65-363:70 Call :: Shape
+                363:65-363:68 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                363:69-363:70 Int :: Int
+            363:73-363:88 Call :: Shape
+              363:73-363:77 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+              363:79-363:84 Call :: Shape
+                363:79-363:82 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                363:83-363:84 Int :: Int
+              363:86-363:88 VarLocal :: Shape   callee: author/project:Reusetree.s2@356:21   use: gen
+            363:90-363:95 Call :: Shape
+              363:90-363:93 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+              363:94-363:95 Int :: Int
+        def m1 :: Maybe (Maybe number2)    [383:21-383:23]   id: author/project:Reusetree.m1@383:21   sig: Maybe (Maybe v0)   kinds: v0:number   group: author/project:Reusetree.m1@383:21 nonrec inferred
+          384:25-384:37 Call :: Maybe (Maybe number2)
+            384:25-384:29 VarCtor :: Maybe number2 -> Maybe (Maybe number2)   callee: elm/core:Maybe.Just   instance: a := Maybe number2   sig#: c14b2381   subst: v0 := Maybe <<author/project:Reusetree.m1@383:21|v0>>
+            384:31-384:37 Call :: Maybe number2
+              384:31-384:35 VarCtor :: number2 -> Maybe number2   callee: elm/core:Maybe.Just   instance: a := number2   sig#: c14b2381   subst: v0 := <<author/project:Reusetree.m1@383:21|v0>>
+              384:36-384:37 Int :: number2
+        def d1 :: Dict Int Int    [389:21-389:23]   id: author/project:Reusetree.d1@389:21   sig: Dict Int Int   kinds:    group: author/project:Reusetree.d1@389:21 nonrec inferred
+          390:25-390:48 Call :: Dict Int Int
+            390:25-390:34 VarTopLevel :: Int -> Dict Int Int -> Dict Int Int   callee: author/project:Reusetree.dictRound   use: gen
+            390:35-390:37 Int :: Int
+            390:38-390:48 VarForeign :: Dict Int Int   callee: elm/core:Dict.empty   instance: k := Int, v := Int   sig#: dd8ed12a   subst: v0 := Int, v1 := Int
+        def d2 :: Dict Int Int    [392:21-392:23]   id: author/project:Reusetree.d2@392:21   sig: Dict Int Int   kinds:    group: author/project:Reusetree.d2@392:21 nonrec inferred
+          393:25-393:60 Call :: Dict Int Int
+            393:25-393:36 VarForeign :: Int -> Dict Int Int -> Dict Int Int   callee: elm/core:Dict.remove   instance: comparable := Int, v := Int   sig#: e595110e   subst: v0 := Int, v1 := Int
+            393:37-393:38 Int :: Int
+            393:40-393:60 Call :: Dict Int Int
+              393:40-393:51 VarForeign :: Int -> Int -> Dict Int Int -> Dict Int Int   callee: elm/core:Dict.insert   instance: comparable := Int, v := Int   sig#: 256ddcb4   subst: v0 := Int, v1 := Int
+              393:52-393:55 Int :: Int
+              393:56-393:57 Int :: Int
+              393:58-393:60 VarLocal :: Dict Int Int   callee: author/project:Reusetree.d1@389:21   use: gen
+        def b5 :: ( List Shape, List Shape, ( Shape, Shape, Shape ) )    [380:21-380:23]   id: author/project:Reusetree.b5@380:21   sig: ( List Shape, List Shape, ( Shape, Shape, Shape ) )   kinds:    group: author/project:Reusetree.b5@380:21 nonrec inferred
+          381:25-381:210 Call :: ( List Shape, List Shape, ( Shape, Shape, Shape ) )
+            381:25-381:34 VarDebug :: String -> ( List Shape, List Shape, ( Shape, Shape, Shape ) ) -> ( List Shape, List Shape, ( Shape, Shape, Shape ) )   callee: elm/core:Debug.log   instance: a := ( List Shape, List Shape, ( Shape, Shape, Shape ) )   sig#: 6ecaa5dd   subst: v0 := ( List Shape, List Shape, ( Shape, Shape, Shape ) )
+            381:35-381:41 Str :: String
+            381:42-381:210 Triple :: ( List Shape, List Shape, ( Shape, Shape, Shape ) )
+              381:44-381:71 Call :: List Shape
+                381:44-381:52 VarForeign :: (Shape -> Shape) -> List Shape -> List Shape   callee: elm/core:List.map   instance: a := Shape, b := Shape   sig#: 6a702f63   subst: v0 := Shape, v1 := Shape
+                381:54-381:63 Call :: Shape -> Shape
+                  381:54-381:58 VarTopLevel :: Bool -> Shape -> Shape   callee: author/project:Reusetree.pick   use: gen
+                  381:59-381:63 VarCtor :: Bool   callee: elm/core:Basics.True
+                381:65-381:71 VarLocal :: List Shape   callee: author/project:Reusetree.shapes@362:21   use: gen
+              381:73-381:101 Call :: List Shape
+                381:73-381:81 VarForeign :: (Shape -> Shape) -> List Shape -> List Shape   callee: elm/core:List.map   instance: a := Shape, b := Shape   sig#: 6a702f63   subst: v0 := Shape, v1 := Shape
+                381:83-381:93 Call :: Shape -> Shape
+                  381:83-381:87 VarTopLevel :: Bool -> Shape -> Shape   callee: author/project:Reusetree.pick   use: gen
+                  381:88-381:93 VarCtor :: Bool   callee: elm/core:Basics.False
+                381:95-381:101 VarLocal :: List Shape   callee: author/project:Reusetree.shapes@362:21   use: gen
+              381:103-381:208 Triple :: ( Shape, Shape, Shape )
+                381:105-381:150 Call :: Shape
+                  381:105-381:109 VarTopLevel :: Bool -> Shape -> Shape   callee: author/project:Reusetree.pick   use: gen
+                  381:110-381:114 VarCtor :: Bool   callee: elm/core:Basics.True
+                  381:116-381:150 Call :: Shape
+                    381:116-381:120 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+                    381:122-381:141 Call :: Shape
+                      381:122-381:126 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+                      381:128-381:133 Call :: Shape
+                        381:128-381:131 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                        381:132-381:133 Int :: Int
+                      381:136-381:141 Call :: Shape
+                        381:136-381:139 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                        381:140-381:141 Int :: Int
+                    381:145-381:150 Call :: Shape
+                      381:145-381:148 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                      381:149-381:150 Int :: Int
+                381:154-381:200 Call :: Shape
+                  381:154-381:158 VarTopLevel :: Bool -> Shape -> Shape   callee: author/project:Reusetree.pick   use: gen
+                  381:159-381:164 VarCtor :: Bool   callee: elm/core:Basics.False
+                  381:166-381:200 Call :: Shape
+                    381:166-381:170 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+                    381:172-381:191 Call :: Shape
+                      381:172-381:176 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+                      381:178-381:183 Call :: Shape
+                        381:178-381:181 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                        381:182-381:183 Int :: Int
+                      381:186-381:191 Call :: Shape
+                        381:186-381:189 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                        381:190-381:191 Int :: Int
+                    381:195-381:200 Call :: Shape
+                      381:195-381:198 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                      381:199-381:200 Int :: Int
+                381:204-381:206 VarLocal :: Shape   callee: author/project:Reusetree.s2@356:21   use: gen
+        def b4 :: ( List ( Int, Int ), List ( Int, Int ), Int )    [395:21-395:23]   id: author/project:Reusetree.b4@395:21   sig: ( List ( Int, Int ), List ( Int, Int ), Int )   kinds:    group: author/project:Reusetree.b4@395:21 nonrec inferred
+          396:25-396:90 Call :: ( List ( Int, Int ), List ( Int, Int ), Int )
+            396:25-396:34 VarDebug :: String -> ( List ( Int, Int ), List ( Int, Int ), Int ) -> ( List ( Int, Int ), List ( Int, Int ), Int )   callee: elm/core:Debug.log   instance: a := ( List ( Int, Int ), List ( Int, Int ), Int )   sig#: 6ecaa5dd   subst: v0 := ( List ( Int, Int ), List ( Int, Int ), Int )
+            396:35-396:41 Str :: String
+            396:42-396:90 Triple :: ( List ( Int, Int ), List ( Int, Int ), Int )
+              396:44-396:58 Call :: List ( Int, Int )
+                396:44-396:55 VarForeign :: Dict Int Int -> List ( Int, Int )   callee: elm/core:Dict.toList   instance: k := Int, v := Int   sig#: 99c914ae   subst: v0 := Int, v1 := Int
+                396:56-396:58 VarLocal :: Dict Int Int   callee: author/project:Reusetree.d1@389:21   use: gen
+              396:60-396:74 Call :: List ( Int, Int )
+                396:60-396:71 VarForeign :: Dict Int Int -> List ( Int, Int )   callee: elm/core:Dict.toList   instance: k := Int, v := Int   sig#: 99c914ae   subst: v0 := Int, v1 := Int
+                396:72-396:74 VarLocal :: Dict Int Int   callee: author/project:Reusetree.d2@392:21   use: gen
+              396:76-396:88 Call :: Int
+                396:76-396:85 VarForeign :: Dict Int Int -> Int   callee: elm/core:Dict.size   instance: k := Int, v := Int   sig#: d0910be5   subst: v0 := Int, v1 := Int
+                396:86-396:88 VarLocal :: Dict Int Int   callee: author/project:Reusetree.d1@389:21   use: gen
+        def b3 :: ( List (Maybe (Maybe Int)), Maybe (Maybe Int), Maybe (Maybe number3) )    [386:21-386:23]   id: author/project:Reusetree.b3@386:21   sig: ( List (Maybe (Maybe Int)), Maybe (Maybe Int), Maybe (Maybe v0) )   kinds: v0:number   group: author/project:Reusetree.b3@386:21 nonrec inferred
+          387:25-387:131 Call :: ( List (Maybe (Maybe Int)), Maybe (Maybe Int), Maybe (Maybe number3) )
+            387:25-387:34 VarDebug :: String -> ( List (Maybe (Maybe Int)), Maybe (Maybe Int), Maybe (Maybe number3) ) -> ( List (Maybe (Maybe Int)), Maybe (Maybe Int), Maybe (Maybe number3) )   callee: elm/core:Debug.log   instance: a := ( List (Maybe (Maybe Int)), Maybe (Maybe Int), Maybe (Maybe number3) )   sig#: 6ecaa5dd   subst: v0 := ( List (Maybe (Maybe Int)), Maybe (Maybe Int), Maybe (Maybe <<author/project:Reusetree.b3@386:21|v0>>) )
+            387:35-387:41 Str :: String
+            387:42-387:131 Triple :: ( List (Maybe (Maybe Int)), Maybe (Maybe Int), Maybe (Maybe number3) )
+              387:44-387:102 Call :: List (Maybe (Maybe Int))
+                387:44-387:52 VarForeign :: (Maybe (Maybe Int) -> Maybe (Maybe Int)) -> List (Maybe (Maybe Int)) -> List (Maybe (Maybe Int))   callee: elm/core:List.map   instance: a := Maybe (Maybe Int), b := Maybe (Maybe Int)   sig#: 6a702f63   subst: v0 := Maybe (Maybe Int), v1 := Maybe (Maybe Int)
+                387:53-387:57 VarTopLevel :: Maybe (Maybe Int) -> Maybe (Maybe Int)   callee: author/project:Reusetree.nest   use: gen
+                387:58-387:102 List :: List (Maybe (Maybe Int))
+                  387:60-387:62 VarLocal :: Maybe (Maybe Int)   callee: author/project:Reusetree.m1@383:21   use: gen   instance: number2 := Int   sig#: 1adc02ae   subst: v0 := Int
+                  387:64-387:76 Call :: Maybe (Maybe Int)
+                    387:64-387:68 VarCtor :: Maybe Int -> Maybe (Maybe Int)   callee: elm/core:Maybe.Just   instance: a := Maybe Int   sig#: c14b2381   subst: v0 := Maybe Int
+                    387:70-387:76 Call :: Maybe Int
+                      387:70-387:74 VarCtor :: Int -> Maybe Int   callee: elm/core:Maybe.Just   instance: a := Int   sig#: c14b2381   subst: v0 := Int
+                      387:75-387:76 Int :: Int
+                  387:79-387:91 Call :: Maybe (Maybe Int)
+                    387:79-387:83 VarCtor :: Maybe Int -> Maybe (Maybe Int)   callee: elm/core:Maybe.Just   instance: a := Maybe Int   sig#: c14b2381   subst: v0 := Maybe Int
+                    387:84-387:91 VarCtor :: Maybe Int   callee: elm/core:Maybe.Nothing   instance: a := Int   sig#: d83d645a   subst: v0 := Int
+                  387:93-387:100 VarCtor :: Maybe (Maybe Int)   callee: elm/core:Maybe.Nothing   instance: a := Maybe Int   sig#: d83d645a   subst: v0 := Maybe Int
+              387:104-387:123 Call :: Maybe (Maybe Int)
+                387:104-387:108 VarTopLevel :: Maybe (Maybe Int) -> Maybe (Maybe Int)   callee: author/project:Reusetree.nest   use: gen
+                387:110-387:123 Call :: Maybe (Maybe Int)
+                  387:110-387:114 VarCtor :: Maybe Int -> Maybe (Maybe Int)   callee: elm/core:Maybe.Just   instance: a := Maybe Int   sig#: c14b2381   subst: v0 := Maybe Int
+                  387:116-387:123 Call :: Maybe Int
+                    387:116-387:120 VarCtor :: Int -> Maybe Int   callee: elm/core:Maybe.Just   instance: a := Int   sig#: c14b2381   subst: v0 := Int
+                    387:121-387:123 Int :: Int
+              387:127-387:129 VarLocal :: Maybe (Maybe number3)   callee: author/project:Reusetree.m1@383:21   use: gen   instance: number2 := number3   sig#: 1adc02ae   subst: v0 := <<author/project:Reusetree.b3@386:21|v0>>
+        def b2 :: ( Shape, Shape, ( Shape, Shape, Shape ) )    [377:21-377:23]   id: author/project:Reusetree.b2@377:21   sig: ( Shape, Shape, ( Shape, Shape, Shape ) )   kinds:    group: author/project:Reusetree.b2@377:21 nonrec inferred
+          378:25-378:135 Call :: ( Shape, Shape, ( Shape, Shape, Shape ) )
+            378:25-378:34 VarDebug :: String -> ( Shape, Shape, ( Shape, Shape, Shape ) ) -> ( Shape, Shape, ( Shape, Shape, Shape ) )   callee: elm/core:Debug.log   instance: a := ( Shape, Shape, ( Shape, Shape, Shape ) )   sig#: 6ecaa5dd   subst: v0 := ( Shape, Shape, ( Shape, Shape, Shape ) )
+            378:35-378:41 Str :: String
+            378:42-378:135 Triple :: ( Shape, Shape, ( Shape, Shape, Shape ) )
+              378:44-378:51 Call :: Shape
+                378:44-378:48 VarTopLevel :: Shape -> Shape   callee: author/project:Reusetree.keep   use: gen
+                378:49-378:51 VarLocal :: Shape   callee: author/project:Reusetree.s2@356:21   use: gen
+              378:53-378:75 Call :: Shape
+                378:53-378:57 VarTopLevel :: Shape -> Shape   callee: author/project:Reusetree.keep   use: gen
+                378:59-378:75 Call :: Shape
+                  378:59-378:63 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+                  378:65-378:70 Call :: Shape
+                    378:65-378:68 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                    378:69-378:70 Int :: Int
+                  378:72-378:75 VarLocal :: Shape   callee: author/project:Reusetree.one@371:21   use: gen
+              378:78-378:133 Triple :: ( Shape, Shape, Shape )
+                378:80-378:120 Call :: Shape
+                  378:80-378:84 VarTopLevel :: Shape -> Shape   callee: author/project:Reusetree.keep   use: gen
+                  378:86-378:120 Call :: Shape
+                    378:86-378:90 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+                    378:92-378:111 Call :: Shape
+                      378:92-378:96 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+                      378:98-378:103 Call :: Shape
+                        378:98-378:101 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                        378:102-378:103 Int :: Int
+                      378:106-378:111 Call :: Shape
+                        378:106-378:109 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                        378:110-378:111 Int :: Int
+                    378:115-378:120 Call :: Shape
+                      378:115-378:118 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                      378:119-378:120 Int :: Int
+                378:124-378:126 VarLocal :: Shape   callee: author/project:Reusetree.s2@356:21   use: gen
+                378:128-378:131 VarLocal :: Shape   callee: author/project:Reusetree.one@371:21   use: gen
+        def b1 :: ( Shape, Shape, ( Shape, Shape, Shape ) )    [374:21-374:23]   id: author/project:Reusetree.b1@374:21   sig: ( Shape, Shape, ( Shape, Shape, Shape ) )   kinds:    group: author/project:Reusetree.b1@374:21 nonrec inferred
+          375:25-375:146 Call :: ( Shape, Shape, ( Shape, Shape, Shape ) )
+            375:25-375:34 VarDebug :: String -> ( Shape, Shape, ( Shape, Shape, Shape ) ) -> ( Shape, Shape, ( Shape, Shape, Shape ) )   callee: elm/core:Debug.log   instance: a := ( Shape, Shape, ( Shape, Shape, Shape ) )   sig#: 6ecaa5dd   subst: v0 := ( Shape, Shape, ( Shape, Shape, Shape ) )
+            375:35-375:41 Str :: String
+            375:42-375:146 Triple :: ( Shape, Shape, ( Shape, Shape, Shape ) )
+              375:44-375:62 Call :: Shape
+                375:44-375:48 VarTopLevel :: Shape -> Shape   callee: author/project:Reusetree.twin   use: gen
+                375:50-375:62 Call :: Shape
+                  375:50-375:54 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+                  375:55-375:58 VarLocal :: Shape   callee: author/project:Reusetree.one@371:21   use: gen
+                  375:59-375:62 VarLocal :: Shape   callee: author/project:Reusetree.one@371:21   use: gen
+              375:65-375:72 Call :: Shape
+                375:65-375:69 VarTopLevel :: Shape -> Shape   callee: author/project:Reusetree.twin   use: gen
+                375:70-375:72 VarLocal :: Shape   callee: author/project:Reusetree.s2@356:21   use: gen
+              375:74-375:144 Triple :: ( Shape, Shape, Shape )
+                375:76-375:79 VarLocal :: Shape   callee: author/project:Reusetree.one@371:21   use: gen
+                375:81-375:83 VarLocal :: Shape   callee: author/project:Reusetree.s2@356:21   use: gen
+                375:85-375:139 Call :: Shape
+                  375:85-375:89 VarTopLevel :: Shape -> Shape   callee: author/project:Reusetree.twin   use: gen
+                  375:91-375:139 Call :: Shape
+                    375:91-375:95 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+                    375:97-375:116 Call :: Shape
+                      375:97-375:101 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+                      375:103-375:108 Call :: Shape
+                        375:103-375:106 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                        375:107-375:108 Int :: Int
+                      375:111-375:116 Call :: Shape
+                        375:111-375:114 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                        375:115-375:116 Int :: Int
+                    375:120-375:139 Call :: Shape
+                      375:120-375:124 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+                      375:126-375:131 Call :: Shape
+                        375:126-375:129 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                        375:130-375:131 Int :: Int
+                      375:134-375:139 Call :: Shape
+                        375:134-375:137 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                        375:138-375:139 Int :: Int
+        def a9 :: ( Shape, Shape, Shape )    [368:21-368:23]   id: author/project:Reusetree.a9@368:21   sig: ( Shape, Shape, Shape )   kinds:    group: author/project:Reusetree.a9@368:21 nonrec inferred
+          369:25-369:184 Call :: ( Shape, Shape, Shape )
+            369:25-369:34 VarDebug :: String -> ( Shape, Shape, Shape ) -> ( Shape, Shape, Shape )   callee: elm/core:Debug.log   instance: a := ( Shape, Shape, Shape )   sig#: 6ecaa5dd   subst: v0 := ( Shape, Shape, Shape )
+            369:35-369:48 Str :: String
+            369:49-369:184 Triple :: ( Shape, Shape, Shape )
+              369:51-369:88 Call :: Shape
+                369:51-369:55 VarTopLevel :: Shape -> Shape   callee: author/project:Reusetree.turn   use: gen
+                369:57-369:88 Call :: Shape
+                  369:57-369:61 VarCtor :: Int -> Int -> Int -> Shape -> Shape   callee: author/project:Reusetree.Wide
+                  369:62-369:63 Int :: Int
+                  369:64-369:65 Int :: Int
+                  369:66-369:67 Int :: Int
+                  369:69-369:88 Call :: Shape
+                    369:69-369:73 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+                    369:75-369:80 Call :: Shape
+                      369:75-369:78 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                      369:79-369:80 Int :: Int
+                    369:83-369:88 Call :: Shape
+                      369:83-369:86 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                      369:87-369:88 Int :: Int
+              369:93-369:133 Call :: Shape
+                369:93-369:97 VarTopLevel :: Shape -> Shape   callee: author/project:Reusetree.turn   use: gen
+                369:99-369:133 Call :: Shape
+                  369:99-369:103 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+                  369:105-369:124 Call :: Shape
+                    369:105-369:109 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Reusetree.Pair
+                    369:111-369:116 Call :: Shape
+                      369:111-369:114 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                      369:115-369:116 Int :: Int
+                    369:119-369:124 Call :: Shape
+                      369:119-369:122 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                      369:123-369:124 Int :: Int
+                  369:128-369:133 Call :: Shape
+                    369:128-369:131 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                    369:132-369:133 Int :: Int
+              369:137-369:178 Call :: Shape
+                369:137-369:141 VarTopLevel :: Shape -> Shape   callee: author/project:Reusetree.turn   use: gen
+                369:143-369:178 Call :: Shape
+                  369:143-369:147 VarTopLevel :: Shape -> Shape   callee: author/project:Reusetree.turn   use: gen
+                  369:149-369:178 Call :: Shape
+                    369:149-369:153 VarCtor :: Int -> Int -> Int -> Shape -> Shape   callee: author/project:Reusetree.Wide
+                    369:154-369:155 Int :: Int
+                    369:156-369:157 Int :: Int
+                    369:158-369:159 Int :: Int
+                    369:161-369:178 Call :: Shape
+                      369:161-369:165 VarCtor :: Int -> Int -> Int -> Shape -> Shape   callee: author/project:Reusetree.Wide
+                      369:166-369:167 Int :: Int
+                      369:168-369:169 Int :: Int
+                      369:170-369:171 Int :: Int
+                      369:173-369:178 Call :: Shape
+                        369:173-369:176 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                        369:177-369:178 Int :: Int
+        def a8 :: ( List Shape, List Int, List Int )    [365:21-365:23]   id: author/project:Reusetree.a8@365:21   sig: ( List Shape, List Int, List Int )   kinds:    group: author/project:Reusetree.a8@365:21 nonrec inferred
+          366:25-366:128 Call :: ( List Shape, List Int, List Int )
+            366:25-366:34 VarDebug :: String -> ( List Shape, List Int, List Int ) -> ( List Shape, List Int, List Int )   callee: elm/core:Debug.log   instance: a := ( List Shape, List Int, List Int )   sig#: 6ecaa5dd   subst: v0 := ( List Shape, List Int, List Int )
+            366:35-366:41 Str :: String
+            366:42-366:128 Triple :: ( List Shape, List Int, List Int )
+              366:44-366:64 Call :: List Shape
+                366:44-366:52 VarForeign :: (Shape -> Shape) -> List Shape -> List Shape   callee: elm/core:List.map   instance: a := Shape, b := Shape   sig#: 6a702f63   subst: v0 := Shape, v1 := Shape
+                366:53-366:57 VarTopLevel :: Shape -> Shape   callee: author/project:Reusetree.turn   use: gen
+                366:58-366:64 VarLocal :: List Shape   callee: author/project:Reusetree.shapes@362:21   use: gen
+              366:66-366:102 Call :: List Int
+                366:66-366:74 VarForeign :: (Shape -> Int) -> List Shape -> List Int   callee: elm/core:List.map   instance: a := Shape, b := Int   sig#: 6a702f63   subst: v0 := Shape, v1 := Int
+                366:75-366:80 VarTopLevel :: Shape -> Int   callee: author/project:Reusetree.weigh   use: gen
+                366:82-366:102 Call :: List Shape
+                  366:82-366:90 VarForeign :: (Shape -> Shape) -> List Shape -> List Shape   callee: elm/core:List.map   instance: a := Shape, b := Shape   sig#: 6a702f63   subst: v0 := Shape, v1 := Shape
+                  366:91-366:95 VarTopLevel :: Shape -> Shape   callee: author/project:Reusetree.turn   use: gen
+                  366:96-366:102 VarLocal :: List Shape   callee: author/project:Reusetree.shapes@362:21   use: gen
+              366:105-366:126 Call :: List Int
+                366:105-366:113 VarForeign :: (Shape -> Int) -> List Shape -> List Int   callee: elm/core:List.map   instance: a := Shape, b := Int   sig#: 6a702f63   subst: v0 := Shape, v1 := Int
+                366:114-366:119 VarTopLevel :: Shape -> Int   callee: author/project:Reusetree.weigh   use: gen
+                366:120-366:126 VarLocal :: List Shape   callee: author/project:Reusetree.shapes@362:21   use: gen
+        def a7 :: ( List ( String, Int ), List ( String, Int ), List ( String, number4 ) )    [350:21-350:23]   id: author/project:Reusetree.a7@350:21   sig: ( List ( String, Int ), List ( String, Int ), List ( String, v0 ) )   kinds: v0:number   group: author/project:Reusetree.a7@350:21 nonrec inferred
+          351:25-351:111 Call :: ( List ( String, Int ), List ( String, Int ), List ( String, number4 ) )
+            351:25-351:34 VarDebug :: String -> ( List ( String, Int ), List ( String, Int ), List ( String, number4 ) ) -> ( List ( String, Int ), List ( String, Int ), List ( String, number4 ) )   callee: elm/core:Debug.log   instance: a := ( List ( String, Int ), List ( String, Int ), List ( String, number4 ) )   sig#: 6ecaa5dd   subst: v0 := ( List ( String, Int ), List ( String, Int ), List ( String, <<author/project:Reusetree.a7@350:21|v0>> ) )
+            351:35-351:42 Str :: String
+            351:43-351:111 Triple :: ( List ( String, Int ), List ( String, Int ), List ( String, number4 ) )
+              351:45-351:89 Call :: List ( String, Int )
+                351:45-351:50 VarTopLevel :: List ( String, Int ) -> List ( String, Int )   callee: author/project:Reusetree.names   use: gen
+                351:51-351:89 List :: List ( String, Int )
+                  351:53-351:63 Pair :: ( String, Int )
+                    351:55-351:58 Str :: String
+                    351:60-351:61 Int :: Int
+                  351:65-351:75 Pair :: ( String, Int )
+                    351:67-351:70 Str :: String
+                    351:72-351:73 Int :: Int
+                  351:77-351:87 Pair :: ( String, Int )
+                    351:79-351:82 Str :: String
+                    351:84-351:85 Int :: Int
+              351:91-351:102 Call :: List ( String, Int )
+                351:91-351:96 VarTopLevel :: List ( String, Int ) -> List ( String, Int )   callee: author/project:Reusetree.names   use: gen
+                351:97-351:102 VarLocal :: List ( String, Int )   callee: author/project:Reusetree.named@347:21   use: gen   instance: number1 := Int   sig#: d73b0ddc   subst: v0 := Int
+              351:104-351:109 VarLocal :: List ( String, number4 )   callee: author/project:Reusetree.named@347:21   use: gen   instance: number1 := number4   sig#: d73b0ddc   subst: v0 := <<author/project:Reusetree.a7@350:21|v0>>
+        def a6 :: ( List ( Int, Int ), List ( Int, Int ), List ( Int, Int ) )    [344:21-344:23]   id: author/project:Reusetree.a6@344:21   sig: ( List ( Int, Int ), List ( Int, Int ), List ( Int, Int ) )   kinds:    group: author/project:Reusetree.a6@344:21 nonrec inferred
+          345:25-345:126 Call :: ( List ( Int, Int ), List ( Int, Int ), List ( Int, Int ) )
+            345:25-345:34 VarDebug :: String -> ( List ( Int, Int ), List ( Int, Int ), List ( Int, Int ) ) -> ( List ( Int, Int ), List ( Int, Int ), List ( Int, Int ) )   callee: elm/core:Debug.log   instance: a := ( List ( Int, Int ), List ( Int, Int ), List ( Int, Int ) )   sig#: 6ecaa5dd   subst: v0 := ( List ( Int, Int ), List ( Int, Int ), List ( Int, Int ) )
+            345:35-345:45 Str :: String
+            345:46-345:126 Triple :: ( List ( Int, Int ), List ( Int, Int ), List ( Int, Int ) )
+              345:48-345:99 Call :: List ( Int, Int )
+                345:48-345:56 VarTopLevel :: List ( Int, Int ) -> List ( Int, Int )   callee: author/project:Reusetree.sumPairs   use: gen
+                345:58-345:99 Call :: List ( Int, Int )
+                  345:58-345:66 VarForeign :: (Int -> ( Int, Int )) -> List Int -> List ( Int, Int )   callee: elm/core:List.map   instance: a := Int, b := ( Int, Int )   sig#: 6a702f63   subst: v0 := Int, v1 := ( Int, Int )
+                  345:68-345:82 Lambda :: Int -> ( Int, Int )
+                    345:69-345:70 PVar i :: Int
+                    345:74-345:82 Pair :: ( Int, Int )
+                      345:76-345:77 VarLocal :: Int
+                      345:79-345:80 Int :: Int
+                  345:85-345:99 Call :: List Int
+                    345:85-345:95 VarForeign :: Int -> Int -> List Int   callee: elm/core:List.range
+                    345:96-345:97 Int :: Int
+                    345:98-345:99 Int :: Int
+              345:103-345:117 Call :: List ( Int, Int )
+                345:103-345:111 VarTopLevel :: List ( Int, Int ) -> List ( Int, Int )   callee: author/project:Reusetree.sumPairs   use: gen
+                345:112-345:117 VarLocal :: List ( Int, Int )   callee: author/project:Reusetree.pairs@341:21   use: gen
+              345:119-345:124 VarLocal :: List ( Int, Int )   callee: author/project:Reusetree.pairs@341:21   use: gen
+        def a5 :: ( List Int, List Int, List number5 )    [338:21-338:23]   id: author/project:Reusetree.a5@338:21   sig: ( List Int, List Int, List v0 )   kinds: v0:number   group: author/project:Reusetree.a5@338:21 nonrec inferred
+          339:25-339:102 Call :: ( List Int, List Int, List number5 )
+            339:25-339:34 VarDebug :: String -> ( List Int, List Int, List number5 ) -> ( List Int, List Int, List number5 )   callee: elm/core:Debug.log   instance: a := ( List Int, List Int, List number5 )   sig#: 6ecaa5dd   subst: v0 := ( List Int, List Int, List <<author/project:Reusetree.a5@338:21|v0>> )
+            339:35-339:43 Str :: String
+            339:44-339:102 Triple :: ( List Int, List Int, List number5 )
+              339:46-339:79 Call :: List Int
+                339:46-339:52 VarTopLevel :: List Int -> List Int   callee: author/project:Reusetree.squash   use: gen
+                339:53-339:79 List :: List Int
+                  339:55-339:56 Int :: Int
+                  339:58-339:59 Int :: Int
+                  339:61-339:62 Int :: Int
+                  339:64-339:65 Int :: Int
+                  339:67-339:68 Int :: Int
+                  339:70-339:71 Int :: Int
+                  339:73-339:74 Int :: Int
+                  339:76-339:77 Int :: Int
+              339:81-339:93 Call :: List Int
+                339:81-339:87 VarTopLevel :: List Int -> List Int   callee: author/project:Reusetree.squash   use: gen
+                339:88-339:93 VarLocal :: List Int   callee: author/project:Reusetree.zeros@335:21   use: gen   instance: number := Int   sig#: db5c9979   subst: v0 := Int
+              339:95-339:100 VarLocal :: List number5   callee: author/project:Reusetree.zeros@335:21   use: gen   instance: number := number5   sig#: db5c9979   subst: v0 := <<author/project:Reusetree.a5@338:21|v0>>
+        def a4 :: ( List Int, List Int, List Int )    [332:21-332:23]   id: author/project:Reusetree.a4@332:21   sig: ( List Int, List Int, List Int )   kinds:    group: author/project:Reusetree.a4@332:21 nonrec inferred
+          333:25-333:99 Call :: ( List Int, List Int, List Int )
+            333:25-333:34 VarDebug :: String -> ( List Int, List Int, List Int ) -> ( List Int, List Int, List Int )   callee: elm/core:Debug.log   instance: a := ( List Int, List Int, List Int )   sig#: 6ecaa5dd   subst: v0 := ( List Int, List Int, List Int )
+            333:35-333:46 Str :: String
+            333:47-333:99 Triple :: ( List Int, List Int, List Int )
+              333:49-333:74 Call :: List Int
+                333:49-333:58 VarTopLevel :: List Int -> List Int   callee: author/project:Reusetree.swapPairs   use: gen
+                333:60-333:74 Call :: List Int
+                  333:60-333:70 VarForeign :: Int -> Int -> List Int   callee: elm/core:List.range
+                  333:71-333:72 Int :: Int
+                  333:73-333:74 Int :: Int
+              333:77-333:91 Call :: List Int
+                333:77-333:86 VarTopLevel :: List Int -> List Int   callee: author/project:Reusetree.swapPairs   use: gen
+                333:87-333:91 VarLocal :: List Int   callee: author/project:Reusetree.base@329:21   use: gen
+              333:93-333:97 VarLocal :: List Int   callee: author/project:Reusetree.base@329:21   use: gen
+        def a3 :: ( ( Int, Int ), ( Int, Int ), ( Int, Int ) )    [326:21-326:23]   id: author/project:Reusetree.a3@326:21   sig: ( ( Int, Int ), ( Int, Int ), ( Int, Int ) )   kinds:    group: author/project:Reusetree.a3@326:21 nonrec inferred
+          327:25-327:119 Call :: ( ( Int, Int ), ( Int, Int ), ( Int, Int ) )
+            327:25-327:34 VarDebug :: String -> ( ( Int, Int ), ( Int, Int ), ( Int, Int ) ) -> ( ( Int, Int ), ( Int, Int ), ( Int, Int ) )   callee: elm/core:Debug.log   instance: a := ( ( Int, Int ), ( Int, Int ), ( Int, Int ) )   sig#: 6ecaa5dd   subst: v0 := ( ( Int, Int ), ( Int, Int ), ( Int, Int ) )
+            327:35-327:47 Str :: String
+            327:48-327:119 Triple :: ( ( Int, Int ), ( Int, Int ), ( Int, Int ) )
+              327:50-327:71 Pair :: ( Int, Int )
+                327:52-327:60 Call :: Int
+                  327:52-327:57 VarTopLevel :: Tree -> Int   callee: author/project:Reusetree.depth   use: gen
+                  327:58-327:60 VarLocal :: Tree   callee: author/project:Reusetree.t1@311:21   use: gen
+                327:62-327:69 Call :: Int
+                  327:62-327:66 VarTopLevel :: Tree -> Int   callee: author/project:Reusetree.reds   use: gen
+                  327:67-327:69 VarLocal :: Tree   callee: author/project:Reusetree.t1@311:21   use: gen
+              327:73-327:94 Pair :: ( Int, Int )
+                327:75-327:83 Call :: Int
+                  327:75-327:80 VarTopLevel :: Tree -> Int   callee: author/project:Reusetree.depth   use: gen
+                  327:81-327:83 VarLocal :: Tree   callee: author/project:Reusetree.t2@314:21   use: gen
+                327:85-327:92 Call :: Int
+                  327:85-327:89 VarTopLevel :: Tree -> Int   callee: author/project:Reusetree.reds   use: gen
+                  327:90-327:92 VarLocal :: Tree   callee: author/project:Reusetree.t2@314:21   use: gen
+              327:96-327:117 Pair :: ( Int, Int )
+                327:98-327:106 Call :: Int
+                  327:98-327:103 VarTopLevel :: Tree -> Int   callee: author/project:Reusetree.depth   use: gen
+                  327:104-327:106 VarLocal :: Tree   callee: author/project:Reusetree.t3@317:21   use: gen
+                327:108-327:115 Call :: Int
+                  327:108-327:112 VarTopLevel :: Tree -> Int   callee: author/project:Reusetree.reds   use: gen
+                  327:113-327:115 VarLocal :: Tree   callee: author/project:Reusetree.t3@317:21   use: gen
+        def a2 :: ( List Int, List Int, List Int )    [323:21-323:23]   id: author/project:Reusetree.a2@323:21   sig: ( List Int, List Int, List Int )   kinds:    group: author/project:Reusetree.a2@323:21 nonrec inferred
+          324:25-324:84 Call :: ( List Int, List Int, List Int )
+            324:25-324:34 VarDebug :: String -> ( List Int, List Int, List Int ) -> ( List Int, List Int, List Int )   callee: elm/core:Debug.log   instance: a := ( List Int, List Int, List Int )   sig#: 6ecaa5dd   subst: v0 := ( List Int, List Int, List Int )
+            324:35-324:48 Str :: String
+            324:49-324:84 Triple :: ( List Int, List Int, List Int )
+              324:51-324:60 Call :: List Int
+                324:51-324:57 VarTopLevel :: Tree -> List Int   callee: author/project:Reusetree.toList   use: gen
+                324:58-324:60 VarLocal :: Tree   callee: author/project:Reusetree.t2@314:21   use: gen
+              324:62-324:71 Call :: List Int
+                324:62-324:68 VarTopLevel :: Tree -> List Int   callee: author/project:Reusetree.toList   use: gen
+                324:69-324:71 VarLocal :: Tree   callee: author/project:Reusetree.t3@317:21   use: gen
+              324:73-324:82 Call :: List Int
+                324:73-324:79 VarTopLevel :: Tree -> List Int   callee: author/project:Reusetree.toList   use: gen
+                324:80-324:82 VarLocal :: Tree   callee: author/project:Reusetree.t1@311:21   use: gen
+        def a1 :: ( List Int, Int, Int )    [320:21-320:23]   id: author/project:Reusetree.a1@320:21   sig: ( List Int, Int, Int )   kinds:    group: author/project:Reusetree.a1@320:21 nonrec inferred
+          321:25-321:174 Call :: ( List Int, Int, Int )
+            321:25-321:34 VarDebug :: String -> ( List Int, Int, Int ) -> ( List Int, Int, Int )   callee: elm/core:Debug.log   instance: a := ( List Int, Int, Int )   sig#: 6ecaa5dd   subst: v0 := ( List Int, Int, Int )
+            321:35-321:48 Str :: String
+            321:49-321:174 Triple :: ( List Int, Int, Int )
+              321:51-321:84 Call :: List Int
+                321:51-321:57 VarTopLevel :: Tree -> List Int   callee: author/project:Reusetree.toList   use: gen
+                321:59-321:84 Call :: Tree
+                  321:59-321:67 VarTopLevel :: List Int -> Tree   callee: author/project:Reusetree.fromList   use: gen
+                  321:69-321:84 Call :: List Int
+                    321:69-321:79 VarForeign :: Int -> Int -> List Int   callee: elm/core:List.range
+                    321:80-321:81 Int :: Int
+                    321:82-321:84 Int :: Int
+              321:88-321:120 Call :: Int
+                321:88-321:93 VarTopLevel :: Tree -> Int   callee: author/project:Reusetree.depth   use: gen
+                321:95-321:120 Call :: Tree
+                  321:95-321:103 VarTopLevel :: List Int -> Tree   callee: author/project:Reusetree.fromList   use: gen
+                  321:105-321:120 Call :: List Int
+                    321:105-321:115 VarForeign :: Int -> Int -> List Int   callee: elm/core:List.range
+                    321:116-321:117 Int :: Int
+                    321:118-321:120 Int :: Int
+              321:124-321:169 Call :: Int
+                321:124-321:128 VarTopLevel :: Tree -> Int   callee: author/project:Reusetree.reds   use: gen
+                321:130-321:169 Call :: Tree
+                  321:130-321:138 VarTopLevel :: List Int -> Tree   callee: author/project:Reusetree.fromList   use: gen
+                  321:140-321:169 Call :: List Int
+                    321:140-321:152 VarForeign :: List Int -> List Int   callee: elm/core:List.reverse   instance: a := Int   sig#: c2fcf511   subst: v0 := Int
+                    321:154-321:169 Call :: List Int
+                      321:154-321:164 VarForeign :: Int -> Int -> List Int   callee: elm/core:List.range
+                      321:165-321:166 Int :: Int
+                      321:167-321:169 Int :: Int
+        398:17-402:37 If :: ( (), Cmd () )
+          398:20-398:297 Binop :: Bool   callee: elm/core:Basics.and
+            398:20-398:35 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := List Int   sig#: 2cdc0786   subst: v0 := List Int
+              398:20-398:29 Call :: List Int
+                398:20-398:26 VarTopLevel :: ( List Int, Int, Int ) -> List Int   callee: author/project:Reusetree.first3   use: gen   instance: a := List Int, b := Int, c := Int   sig#: b06b8466   subst: v0 := List Int, v1 := Int, v2 := Int
+                398:27-398:29 VarLocal :: ( List Int, Int, Int )   callee: author/project:Reusetree.a1@320:21   use: gen
+              398:33-398:35 List :: List Int
+            398:39-398:297 Binop :: Bool   callee: elm/core:Basics.and
+              398:39-398:54 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := List Int   sig#: 2cdc0786   subst: v0 := List Int
+                398:39-398:48 Call :: List Int
+                  398:39-398:45 VarTopLevel :: ( List Int, List Int, List Int ) -> List Int   callee: author/project:Reusetree.first3   use: gen   instance: a := List Int, b := List Int, c := List Int   sig#: b06b8466   subst: v0 := List Int, v1 := List Int, v2 := List Int
+                  398:46-398:48 VarLocal :: ( List Int, List Int, List Int )   callee: author/project:Reusetree.a2@323:21   use: gen
+                398:52-398:54 List :: List Int
+              398:58-398:297 Binop :: Bool   callee: elm/core:Basics.and
+                398:58-398:79 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := ( Int, Int )   sig#: 2cdc0786   subst: v0 := ( Int, Int )
+                  398:58-398:67 Call :: ( Int, Int )
+                    398:58-398:64 VarTopLevel :: ( ( Int, Int ), ( Int, Int ), ( Int, Int ) ) -> ( Int, Int )   callee: author/project:Reusetree.first3   use: gen   instance: a := ( Int, Int ), b := ( Int, Int ), c := ( Int, Int )   sig#: b06b8466   subst: v0 := ( Int, Int ), v1 := ( Int, Int ), v2 := ( Int, Int )
+                    398:65-398:67 VarLocal :: ( ( Int, Int ), ( Int, Int ), ( Int, Int ) )   callee: author/project:Reusetree.a3@326:21   use: gen
+                  398:71-398:79 Pair :: ( Int, Int )
+                    398:73-398:74 Int :: Int
+                    398:76-398:77 Int :: Int
+                398:83-398:297 Binop :: Bool   callee: elm/core:Basics.and
+                  398:83-398:98 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := List Int   sig#: 2cdc0786   subst: v0 := List Int
+                    398:83-398:92 Call :: List Int
+                      398:83-398:89 VarTopLevel :: ( List Int, List Int, List Int ) -> List Int   callee: author/project:Reusetree.first3   use: gen   instance: a := List Int, b := List Int, c := List Int   sig#: b06b8466   subst: v0 := List Int, v1 := List Int, v2 := List Int
+                      398:90-398:92 VarLocal :: ( List Int, List Int, List Int )   callee: author/project:Reusetree.a4@332:21   use: gen
+                    398:96-398:98 List :: List Int
+                  398:102-398:297 Binop :: Bool   callee: elm/core:Basics.and
+                    398:102-398:117 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := List Int   sig#: 2cdc0786   subst: v0 := List Int
+                      398:102-398:111 Call :: List Int
+                        398:102-398:108 VarTopLevel :: ( List Int, List Int, List Int ) -> List Int   <= ( List Int, List Int, List number6 ) -> List Int   callee: author/project:Reusetree.first3   use: gen   instance: a := List Int, b := List Int, c := List Int (defaulted)   sig#: b06b8466   subst: v0 := List Int, v1 := List Int, v2 := List Int
+                        398:109-398:111 VarLocal :: ( List Int, List Int, List Int )   <= ( List Int, List Int, List number6 )   callee: author/project:Reusetree.a5@338:21   use: gen   instance: number5 := Int (defaulted)   sig#: 4db1f661   subst: v0 := Int
+                      398:115-398:117 List :: List Int
+                    398:121-398:297 Binop :: Bool   callee: elm/core:Basics.and
+                      398:121-398:136 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := List ( Int, Int )   sig#: 2cdc0786   subst: v0 := List ( Int, Int )
+                        398:121-398:130 Call :: List ( Int, Int )
+                          398:121-398:127 VarTopLevel :: ( List ( Int, Int ), List ( Int, Int ), List ( Int, Int ) ) -> List ( Int, Int )   callee: author/project:Reusetree.first3   use: gen   instance: a := List ( Int, Int ), b := List ( Int, Int ), c := List ( Int, Int )   sig#: b06b8466   subst: v0 := List ( Int, Int ), v1 := List ( Int, Int ), v2 := List ( Int, Int )
+                          398:128-398:130 VarLocal :: ( List ( Int, Int ), List ( Int, Int ), List ( Int, Int ) )   callee: author/project:Reusetree.a6@344:21   use: gen
+                        398:134-398:136 List :: List ( Int, Int )
+                      398:140-398:297 Binop :: Bool   callee: elm/core:Basics.and
+                        398:140-398:155 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := List ( String, Int )   sig#: 2cdc0786   subst: v0 := List ( String, Int )
+                          398:140-398:149 Call :: List ( String, Int )
+                            398:140-398:146 VarTopLevel :: ( List ( String, Int ), List ( String, Int ), List ( String, Int ) ) -> List ( String, Int )   <= ( List ( String, Int ), List ( String, Int ), List ( String, number7 ) ) -> List ( String, Int )   callee: author/project:Reusetree.first3   use: gen   instance: a := List ( String, Int ), b := List ( String, Int ), c := List ( String, Int ) (defaulted)   sig#: b06b8466   subst: v0 := List ( String, Int ), v1 := List ( String, Int ), v2 := List ( String, Int )
+                            398:147-398:149 VarLocal :: ( List ( String, Int ), List ( String, Int ), List ( String, Int ) )   <= ( List ( String, Int ), List ( String, Int ), List ( String, number7 ) )   callee: author/project:Reusetree.a7@350:21   use: gen   instance: number4 := Int (defaulted)   sig#: 13ebfb2e   subst: v0 := Int
+                          398:153-398:155 List :: List ( String, Int )
+                        398:159-398:297 Binop :: Bool   callee: elm/core:Basics.and
+                          398:159-398:174 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := List Shape   sig#: 2cdc0786   subst: v0 := List Shape
+                            398:159-398:168 Call :: List Shape
+                              398:159-398:165 VarTopLevel :: ( List Shape, List Int, List Int ) -> List Shape   callee: author/project:Reusetree.first3   use: gen   instance: a := List Shape, b := List Int, c := List Int   sig#: b06b8466   subst: v0 := List Shape, v1 := List Int, v2 := List Int
+                              398:166-398:168 VarLocal :: ( List Shape, List Int, List Int )   callee: author/project:Reusetree.a8@365:21   use: gen
+                            398:172-398:174 List :: List Shape
+                          398:178-398:297 Binop :: Bool   callee: elm/core:Basics.and
+                            398:178-398:196 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := Shape   sig#: 2cdc0786   subst: v0 := Shape
+                              398:178-398:187 Call :: Shape
+                                398:178-398:184 VarTopLevel :: ( Shape, Shape, Shape ) -> Shape   callee: author/project:Reusetree.first3   use: gen   instance: a := Shape, b := Shape, c := Shape   sig#: b06b8466   subst: v0 := Shape, v1 := Shape, v2 := Shape
+                                398:185-398:187 VarLocal :: ( Shape, Shape, Shape )   callee: author/project:Reusetree.a9@368:21   use: gen
+                              398:191-398:196 Call :: Shape
+                                398:191-398:194 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                                398:195-398:196 Int :: Int
+                            398:200-398:297 Binop :: Bool   callee: elm/core:Basics.and
+                              398:200-398:218 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := Shape   sig#: 2cdc0786   subst: v0 := Shape
+                                398:200-398:209 Call :: Shape
+                                  398:200-398:206 VarTopLevel :: ( Shape, Shape, ( Shape, Shape, Shape ) ) -> Shape   callee: author/project:Reusetree.first3   use: gen   instance: a := Shape, b := Shape, c := ( Shape, Shape, Shape )   sig#: b06b8466   subst: v0 := Shape, v1 := Shape, v2 := ( Shape, Shape, Shape )
+                                  398:207-398:209 VarLocal :: ( Shape, Shape, ( Shape, Shape, Shape ) )   callee: author/project:Reusetree.b1@374:21   use: gen
+                                398:213-398:218 Call :: Shape
+                                  398:213-398:216 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                                  398:217-398:218 Int :: Int
+                              398:222-398:297 Binop :: Bool   callee: elm/core:Basics.and
+                                398:222-398:240 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := Shape   sig#: 2cdc0786   subst: v0 := Shape
+                                  398:222-398:231 Call :: Shape
+                                    398:222-398:228 VarTopLevel :: ( Shape, Shape, ( Shape, Shape, Shape ) ) -> Shape   callee: author/project:Reusetree.first3   use: gen   instance: a := Shape, b := Shape, c := ( Shape, Shape, Shape )   sig#: b06b8466   subst: v0 := Shape, v1 := Shape, v2 := ( Shape, Shape, Shape )
+                                    398:229-398:231 VarLocal :: ( Shape, Shape, ( Shape, Shape, Shape ) )   callee: author/project:Reusetree.b2@377:21   use: gen
+                                  398:235-398:240 Call :: Shape
+                                    398:235-398:238 VarCtor :: Int -> Shape   callee: author/project:Reusetree.Dot
+                                    398:239-398:240 Int :: Int
+                                398:244-398:297 Binop :: Bool   callee: elm/core:Basics.and
+                                  398:244-398:259 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := List (Maybe (Maybe Int))   sig#: 2cdc0786   subst: v0 := List (Maybe (Maybe Int))
+                                    398:244-398:253 Call :: List (Maybe (Maybe Int))
+                                      398:244-398:250 VarTopLevel :: ( List (Maybe (Maybe Int)), Maybe (Maybe Int), Maybe (Maybe Int) ) -> List (Maybe (Maybe Int))   <= ( List (Maybe (Maybe Int)), Maybe (Maybe Int), Maybe (Maybe number8) ) -> List (Maybe (Maybe Int))   callee: author/project:Reusetree.first3   use: gen   instance: a := List (Maybe (Maybe Int)), b := Maybe (Maybe Int), c := Maybe (Maybe Int) (defaulted)   sig#: b06b8466   subst: v0 := List (Maybe (Maybe Int)), v1 := Maybe (Maybe Int), v2 := Maybe (Maybe Int)
+                                      398:251-398:253 VarLocal :: ( List (Maybe (Maybe Int)), Maybe (Maybe Int), Maybe (Maybe Int) )   <= ( List (Maybe (Maybe Int)), Maybe (Maybe Int), Maybe (Maybe number8) )   callee: author/project:Reusetree.b3@386:21   use: gen   instance: number3 := Int (defaulted)   sig#: c93d8cbe   subst: v0 := Int
+                                    398:257-398:259 List :: List (Maybe (Maybe Int))
+                                  398:263-398:297 Binop :: Bool   callee: elm/core:Basics.and
+                                    398:263-398:278 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := List ( Int, Int )   sig#: 2cdc0786   subst: v0 := List ( Int, Int )
+                                      398:263-398:272 Call :: List ( Int, Int )
+                                        398:263-398:269 VarTopLevel :: ( List ( Int, Int ), List ( Int, Int ), Int ) -> List ( Int, Int )   callee: author/project:Reusetree.first3   use: gen   instance: a := List ( Int, Int ), b := List ( Int, Int ), c := Int   sig#: b06b8466   subst: v0 := List ( Int, Int ), v1 := List ( Int, Int ), v2 := Int
+                                        398:270-398:272 VarLocal :: ( List ( Int, Int ), List ( Int, Int ), Int )   callee: author/project:Reusetree.b4@395:21   use: gen
+                                      398:276-398:278 List :: List ( Int, Int )
+                                    398:282-398:297 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := List Shape   sig#: 2cdc0786   subst: v0 := List Shape
+                                      398:282-398:291 Call :: List Shape
+                                        398:282-398:288 VarTopLevel :: ( List Shape, List Shape, ( Shape, Shape, Shape ) ) -> List Shape   callee: author/project:Reusetree.first3   use: gen   instance: a := List Shape, b := List Shape, c := ( Shape, Shape, Shape )   sig#: b06b8466   subst: v0 := List Shape, v1 := List Shape, v2 := ( Shape, Shape, Shape )
+                                        398:289-398:291 VarLocal :: ( List Shape, List Shape, ( Shape, Shape, Shape ) )   callee: author/project:Reusetree.b5@380:21   use: gen
+                                      398:295-398:297 List :: List Shape
+          399:21-399:37 Pair :: ( (), Cmd () )
+            399:23-399:25 Unit :: ()
+            399:27-399:35 VarForeign :: Cmd ()   callee: elm/core:Platform.Cmd.none   instance: msg := ()   sig#: ac14a2d9   subst: v0 := ()
+          402:21-402:37 Pair :: ( (), Cmd () )
+            402:23-402:25 Unit :: ()
+            402:27-402:35 VarForeign :: Cmd ()   callee: elm/core:Platform.Cmd.none   instance: msg := ()   sig#: ac14a2d9   subst: v0 := ()
+      403:20-403:43 Lambda :: () -> () -> ( (), Cmd () )
+        403:21-403:22 PAnything :: ()
+        403:23-403:24 PVar m :: ()
+        403:28-403:43 Pair :: ( (), Cmd () )
+          403:30-403:31 VarLocal :: ()
+          403:33-403:41 VarForeign :: Cmd ()   callee: elm/core:Platform.Cmd.none   instance: msg := ()   sig#: ac14a2d9   subst: v0 := ()
+      404:27-404:41 Lambda :: () -> Sub ()
+        404:28-404:29 PAnything :: ()
+        404:33-404:41 VarForeign :: Sub ()   callee: elm/core:Platform.Sub.none   instance: msg := ()   sig#: d1f6d82f   subst: v0 := ()
+init: 0   id: author/project:Reusetree.swapPairs   kind: function   reads:    needs:    group: author/project:Reusetree.swapPairs
+init: 1   id: author/project:Reusetree.dictRound   kind: function   reads:    needs:    group: author/project:Reusetree.dictRound
+init: 2   id: author/project:Reusetree.sumPairs   kind: function   reads:    needs:    group: author/project:Reusetree.sumPairs
+init: 3   id: author/project:Reusetree.balanceR   kind: function   reads:    needs: 
+init: 4   id: author/project:Reusetree.balanceL   kind: function   reads:    needs: 
+init: 5   id: author/project:Reusetree.blacken   kind: function   reads:    needs: 
+init: 6   id: author/project:Reusetree.toList   kind: function   reads:    needs:    group: author/project:Reusetree.toList
+init: 7   id: author/project:Reusetree.squash   kind: function   reads:    needs:    group: author/project:Reusetree.squash
+init: 8   id: author/project:Reusetree.first3   kind: function   reads:    needs: 
+init: 9   id: author/project:Reusetree.weigh   kind: function   reads:    needs:    group: author/project:Reusetree.weigh
+init: 10   id: author/project:Reusetree.names   kind: function   reads:    needs:    group: author/project:Reusetree.names
+init: 11   id: author/project:Reusetree.depth   kind: function   reads:    needs:    group: author/project:Reusetree.depth
+init: 12   id: author/project:Reusetree.twin   kind: function   reads:    needs: 
+init: 13   id: author/project:Reusetree.turn   kind: function   reads:    needs:    group: author/project:Reusetree.turn
+init: 14   id: author/project:Reusetree.reds   kind: function   reads:    needs:    group: author/project:Reusetree.reds
+init: 15   id: author/project:Reusetree.pick   kind: function   reads:    needs: 
+init: 16   id: author/project:Reusetree.nest   kind: function   reads:    needs: 
+init: 17   id: author/project:Reusetree.keep   kind: function   reads:    needs: 
+init: 18   id: author/project:Reusetree.ins   kind: function   reads: author/project:Reusetree.balanceR,author/project:Reusetree.balanceL   needs:    group: author/project:Reusetree.ins
+init: 19   id: author/project:Reusetree.insert   kind: function   reads: author/project:Reusetree.blacken,author/project:Reusetree.ins   needs: 
+init: 20   id: author/project:Reusetree.fromList   kind: value   reads: author/project:Reusetree.insert   needs:    init-dep: no
+init: 21   id: author/project:Reusetree.main   kind: value   reads: author/project:Reusetree.swapPairs,author/project:Reusetree.dictRound,author/project:Reusetree.sumPairs,author/project:Reusetree.toList,author/project:Reusetree.squash,author/project:Reusetree.first3,author/project:Reusetree.weigh,author/project:Reusetree.names,author/project:Reusetree.depth,author/project:Reusetree.twin,author/project:Reusetree.turn,author/project:Reusetree.reds,author/project:Reusetree.pick,author/project:Reusetree.nest,author/project:Reusetree.keep,author/project:Reusetree.insert,author/project:Reusetree.fromList   needs: author/project:Reusetree.fromList   init-dep: yes

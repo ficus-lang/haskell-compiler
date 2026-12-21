@@ -1,0 +1,405 @@
+module Reusetree exposing (main)
+
+-- REUSE-2 2a: drop specialization and constructor reuse for patterns with nested constructors, literals and enumeration constants
+-- (Ficus.Mono.ReuseTree). Every function matches such a pattern on a value that is unique at some call and shared at others: the old
+-- value is printed after the new one, so a cell that is reused while something else holds it shows. Output equal to Elm's
+-- (expected/reusetree.out, Elm 0.19.3, node: ficus-tests/golden.py reusetree).
+
+import Dict exposing (Dict)
+
+
+type Color
+    = Red
+    | Black
+
+
+type Tree
+    = Leaf
+    | Node Color Tree Int Tree
+
+
+type Shape
+    = Dot Int
+    | Pair Shape Shape
+    | Wide Int Int Int Shape
+
+
+
+-- three levels of cells, enumeration constants as tests, fall-through to the next arm
+
+
+balanceL : Tree -> Tree
+balanceL t =
+    case t of
+        Node Black (Node Red (Node Red a x b) y c) z d ->
+            Node Red (Node Black a x b) y (Node Black c z d)
+
+        Node Black (Node Red a x (Node Red b y c)) z d ->
+            Node Red (Node Black a x b) y (Node Black c z d)
+
+        _ ->
+            t
+
+
+balanceR : Tree -> Tree
+balanceR t =
+    case t of
+        Node Black a x (Node Red (Node Red b y c) z d) ->
+            Node Red (Node Black a x b) y (Node Black c z d)
+
+        Node Black a x (Node Red b y (Node Red c z d)) ->
+            Node Red (Node Black a x b) y (Node Black c z d)
+
+        _ ->
+            t
+
+
+ins : Int -> Tree -> Tree
+ins k t =
+    case t of
+        Leaf ->
+            Node Red Leaf k Leaf
+
+        Node Black l x r ->
+            if k < x then
+                balanceL (Node Black (ins k l) x r)
+
+            else if k > x then
+                balanceR (Node Black l x (ins k r))
+
+            else
+                Node Black l k r
+
+        Node Red l x r ->
+            if k < x then
+                Node Red (ins k l) x r
+
+            else if k > x then
+                Node Red l x (ins k r)
+
+            else
+                Node Red l k r
+
+
+blacken : Tree -> Tree
+blacken t =
+    case t of
+        Node Red l x r ->
+            Node Black l x r
+
+        _ ->
+            t
+
+
+insert : Int -> Tree -> Tree
+insert k t =
+    blacken (ins k t)
+
+
+fromList : List Int -> Tree
+fromList =
+    List.foldl insert Leaf
+
+
+toList : Tree -> List Int
+toList t =
+    case t of
+        Leaf ->
+            []
+
+        Node _ l x r ->
+            toList l ++ (x :: toList r)
+
+
+depth : Tree -> Int
+depth t =
+    case t of
+        Leaf ->
+            0
+
+        Node _ l _ r ->
+            1 + max (depth l) (depth r)
+
+
+reds : Tree -> Int
+reds t =
+    case t of
+        Leaf ->
+            0
+
+        Node Red l _ r ->
+            1 + reds l + reds r
+
+        Node Black l _ r ->
+            reds l + reds r
+
+
+
+-- lists: two cells of one pattern, literals in a cell
+
+
+swapPairs : List Int -> List Int
+swapPairs xs =
+    case xs of
+        a :: b :: rest ->
+            b :: a :: swapPairs rest
+
+        _ ->
+            xs
+
+
+squash : List Int -> List Int
+squash xs =
+    case xs of
+        0 :: 0 :: rest ->
+            squash (0 :: rest)
+
+        1 :: x :: rest ->
+            (x + 1) :: squash rest
+
+        x :: rest ->
+            x :: squash rest
+
+        [] ->
+            []
+
+
+sumPairs : List ( Int, Int ) -> List ( Int, Int )
+sumPairs xs =
+    case xs of
+        ( a, b ) :: ( c, d ) :: rest ->
+            ( a + c, b + d ) :: sumPairs rest
+
+        _ ->
+            xs
+
+
+names : List ( String, Int ) -> List ( String, Int )
+names xs =
+    case xs of
+        ( s, 0 ) :: rest ->
+            names rest
+
+        ( s, n ) :: ( t, m ) :: rest ->
+            ( s ++ t, n + m ) :: names rest
+
+        _ ->
+            xs
+
+
+
+-- cells of different sizes in one pattern, a cell that only gives its token, a cell that is not opened, aliases
+
+
+turn : Shape -> Shape
+turn s =
+    case s of
+        Wide a b c (Pair x y) ->
+            Wide c b a (Pair y x)
+
+        Wide a b c (Wide d e f g) ->
+            Wide (a + d) (b + e) (c + f) (Pair g g)
+
+        Pair (Dot 0) y ->
+            Pair y (Dot 1)
+
+        Pair (Pair _ _) y ->
+            Pair y (Pair (Dot 7) y)
+
+        Pair (Wide _ _ _ _) y ->
+            Pair (Dot 8) y
+
+        Pair x y ->
+            Pair (turn y) (turn x)
+
+        Wide a b c g ->
+            Wide a b c (turn g)
+
+        Dot n ->
+            Dot (n + 1)
+
+
+twin : Shape -> Shape
+twin s =
+    case s of
+        Pair (Pair a b) (Pair c d) ->
+            Pair (Pair d c) (Pair b a)
+
+        _ ->
+            s
+
+
+keep : Shape -> Shape
+keep s =
+    case s of
+        Pair ((Pair a b) as p) y ->
+            Pair p (Pair b (Pair a y))
+
+        Pair ((Dot _) as q) (Pair a b) ->
+            Pair b (Pair a a)
+
+        _ ->
+            s
+
+
+-- one arm uses both tokens, the other frees the inner one
+
+
+pick : Bool -> Shape -> Shape
+pick both s =
+    case s of
+        Pair (Pair a b) y ->
+            if both then
+                Pair (Pair b a) y
+
+            else
+                Pair a y
+
+        _ ->
+            s
+
+
+weigh : Shape -> Int
+weigh s =
+    case s of
+        Dot n ->
+            n
+
+        Pair x y ->
+            weigh x + 2 * weigh y
+
+        Wide a b c g ->
+            a + 3 * b + 5 * c + 7 * weigh g
+
+
+nest : Maybe (Maybe Int) -> Maybe (Maybe Int)
+nest m =
+    case m of
+        Just (Just 0) ->
+            Just Nothing
+
+        Just (Just n) ->
+            Just (Just (n + 1))
+
+        _ ->
+            m
+
+
+dictRound : Int -> Dict Int Int -> Dict Int Int
+dictRound n d =
+    if n <= 0 then
+        d
+
+    else
+        dictRound (n - 1) (Dict.remove (modBy 13 (n * 5)) (Dict.insert (modBy 17 (n * 7)) n d))
+
+
+first3 : ( a, b, c ) -> a
+first3 ( a, _, _ ) =
+    a
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                let
+                    keys =
+                        List.map (\i -> modBy 101 (i * 37)) (List.range 1 60)
+
+                    t1 =
+                        fromList keys
+
+                    t2 =
+                        insert 1000 t1
+
+                    t3 =
+                        List.foldl insert t1 [ 5, 500, 50, 37 ]
+
+                    a1 =
+                        Debug.log "tree unique" ( toList (fromList (List.range 1 40)), depth (fromList (List.range 1 40)), reds (fromList (List.reverse (List.range 1 40))) )
+
+                    a2 =
+                        Debug.log "tree shared" ( toList t2, toList t3, toList t1 )
+
+                    a3 =
+                        Debug.log "tree shape" ( ( depth t1, reds t1 ), ( depth t2, reds t2 ), ( depth t3, reds t3 ) )
+
+                    base =
+                        List.range 0 9
+
+                    a4 =
+                        Debug.log "swapPairs" ( swapPairs (List.range 1 7), swapPairs base, base )
+
+                    zeros =
+                        [ 0, 0, 0, 1, 5, 0, 0, 2, 1, 1, 1, 0 ]
+
+                    a5 =
+                        Debug.log "squash" ( squash [ 1, 1, 0, 0, 3, 0, 0, 0 ], squash zeros, zeros )
+
+                    pairs =
+                        List.map (\i -> ( i, i * i )) (List.range 1 5)
+
+                    a6 =
+                        Debug.log "sumPairs" ( sumPairs (List.map (\i -> ( i, 1 )) (List.range 1 6)), sumPairs pairs, pairs )
+
+                    named =
+                        [ ( "a", 1 ), ( "b", 2 ), ( "z", 0 ), ( "c", 3 ), ( "d", 4 ), ( "e", 5 ) ]
+
+                    a7 =
+                        Debug.log "names" ( names [ ( "x", 0 ), ( "p", 1 ), ( "q", 2 ) ], names named, named )
+
+                    s1 =
+                        Wide 1 2 3 (Pair (Dot 4) (Dot 5))
+
+                    s2 =
+                        Pair (Pair (Dot 1) (Dot 2)) (Pair (Dot 3) (Dot 4))
+
+                    s3 =
+                        Wide 1 2 3 (Wide 4 5 6 (Dot 9))
+
+                    shapes =
+                        [ s1, s2, s3, Pair (Dot 0) s1, Pair s3 (Dot 2), Pair (Dot 3) s2, Dot 6 ]
+
+                    a8 =
+                        Debug.log "turn" ( List.map turn shapes, List.map weigh (List.map turn shapes), List.map weigh shapes )
+
+                    a9 =
+                        Debug.log "turn unique" ( turn (Wide 1 2 3 (Pair (Dot 4) (Dot 5))), turn (Pair (Pair (Dot 1) (Dot 2)) (Dot 3)), turn (turn (Wide 7 8 9 (Wide 1 1 1 (Dot 2)))) )
+
+                    one =
+                        Pair (Dot 1) (Dot 2)
+
+                    b1 =
+                        Debug.log "twin" ( twin (Pair one one), twin s2, ( one, s2, twin (Pair (Pair (Dot 5) (Dot 6)) (Pair (Dot 7) (Dot 8))) ) )
+
+                    b2 =
+                        Debug.log "keep" ( keep s2, keep (Pair (Dot 1) one), ( keep (Pair (Pair (Dot 5) (Dot 6)) (Dot 7)), s2, one ) )
+
+                    b5 =
+                        Debug.log "pick" ( List.map (pick True) shapes, List.map (pick False) shapes, ( pick True (Pair (Pair (Dot 1) (Dot 2)) (Dot 3)), pick False (Pair (Pair (Dot 1) (Dot 2)) (Dot 3)), s2 ) )
+
+                    m1 =
+                        Just (Just 4)
+
+                    b3 =
+                        Debug.log "nest" ( List.map nest [ m1, Just (Just 0), Just Nothing, Nothing ], nest (Just (Just 41)), m1 )
+
+                    d1 =
+                        dictRound 40 Dict.empty
+
+                    d2 =
+                        Dict.remove 3 (Dict.insert 100 1 d1)
+
+                    b4 =
+                        Debug.log "dict" ( Dict.toList d1, Dict.toList d2, Dict.size d1 )
+                in
+                if first3 a1 == [] && first3 a2 == [] && first3 a3 == ( 0, 0 ) && first3 a4 == [] && first3 a5 == [] && first3 a6 == [] && first3 a7 == [] && first3 a8 == [] && first3 a9 == Dot 0 && first3 b1 == Dot 0 && first3 b2 == Dot 0 && first3 b3 == [] && first3 b4 == [] && first3 b5 == [] then
+                    ( (), Cmd.none )
+
+                else
+                    ( (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
