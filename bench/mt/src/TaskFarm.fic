@@ -1,0 +1,53 @@
+module TaskFarm exposing (inOrder)
+
+{-| `Farm.inOrder` (bench/gourdon) for pieces that are tasks, so that a piece can read the clock.
+The same window, order of spawns and order of merges. MT-MEASURE.
+-}
+
+import Concurrent exposing (Exit(..), Pid)
+import Task exposing (Task)
+
+
+inOrder : Int -> Int -> (Int -> Task Never result) -> (result -> acc -> acc) -> acc -> Task String acc
+inOrder window items work merge acc =
+    fill (min window items) 0 work []
+        |> Task.andThen (\pids -> step (min window items) items work merge pids acc)
+
+
+fill : Int -> Int -> (Int -> Task Never result) -> List (Pid (Exit Never result) Never) -> Task x (List (Pid (Exit Never result) Never))
+fill count i work started =
+    if i >= count then
+        Task.succeed (List.reverse started)
+
+    else
+        piece work i |> Task.andThen (\pid -> fill count (i + 1) work (pid :: started))
+
+
+piece : (Int -> Task Never result) -> Int -> Task x (Pid (Exit Never result) Never)
+piece work i =
+    -- built by the process itself
+    Concurrent.spawn (Task.succeed i |> Task.andThen work)
+
+
+step : Int -> Int -> (Int -> Task Never result) -> (result -> acc -> acc) -> List (Pid (Exit Never result) Never) -> acc -> Task String acc
+step next items work merge pids acc =
+    case pids of
+        [] ->
+            Task.succeed acc
+
+        oldest :: others ->
+            Concurrent.await oldest
+                |> Task.andThen
+                    (\exit ->
+                        case exit of
+                            Done result ->
+                                if next < items then
+                                    piece work next
+                                        |> Task.andThen (\pid -> step (next + 1) items work merge (others ++ [ pid ]) (merge result acc))
+
+                                else
+                                    step next items work merge others (merge result acc)
+
+                            _ ->
+                                Task.fail "a piece of the work ended without a result"
+                    )

@@ -1,0 +1,168 @@
+module PageTrace exposing (main)
+
+{-| `pagetrace g LIMIT` or `pagetrace s LIMIT`: the work of `countsplit` (`g`) or `countsplit -s` (`s`),
+with the start and the end of every piece. The pieces, their order, the window (24) and the placement
+are those of `Farm.inOrder`; each piece also reads the monotonic clock before and after its work.
+
+Output: the count, then `phase NAME MS` lines (begin, ready: the tables are built, merged, end), then
+`piece I START END` for each piece, all in ms of the monotonic clock. MT-MEASURE (docs/notes/MT-MEASURE.md).
+
+-}
+
+import Cli
+import Clock
+import Console
+import TaskFarm
+import Gourdon.Bounds as Bounds
+import Gourdon.Count as Count
+import Gourdon.Page as Page
+import Sieve.Count
+import Sieve.Wheel as Wheel
+import Task exposing (Task)
+import Vector
+import Word64 exposing (Word64)
+
+
+type alias Traced a =
+    { value : a, begun : Float, ended : Float }
+
+
+{-| What a traced farm gives: the merged value and the times of the pieces, last piece first.
+-}
+type alias Run acc =
+    { acc : acc, times : List ( Float, Float ) }
+
+
+traced : (Int -> a) -> Int -> Task Never (Traced a)
+traced work i =
+    Clock.monotonic
+        |> Task.andThen
+            (\begun ->
+                Task.succeed i
+                    |> Task.map work
+                    |> Task.andThen (\value -> Task.map (Traced value begun) Clock.monotonic)
+            )
+
+
+farm : Int -> (Int -> a) -> (a -> acc -> acc) -> acc -> Task String (Run acc)
+farm items work merge acc =
+    TaskFarm.inOrder 24
+        items
+        (traced work)
+        (\t sofar -> { acc = merge t.value sofar.acc, times = ( t.begun, t.ended ) :: sofar.times })
+        { acc = acc, times = [] }
+
+
+gourdon : Word64 -> Task String (List String)
+gourdon limit =
+    Clock.monotonic
+        |> Task.andThen
+            (\begin ->
+                Task.succeed limit
+                    |> Task.map (\l -> Count.prepareFrom (Bounds.makeWithPages 16384 (Bounds.defaultAlpha l) l))
+                    |> Task.andThen
+                        (\( plan, merged ) ->
+                            Clock.monotonic
+                                |> Task.andThen
+                                    (\ready ->
+                                        farm
+                                            ((plan.bounds.sieveBytes + plan.bounds.pageBytes - 1) // plan.bounds.pageBytes)
+                                            (page plan)
+                                            (Count.merge plan.carriers)
+                                            merged
+                                            |> Task.andThen (finish begin ready (Count.sumOfTerms plan))
+                                    )
+                        )
+            )
+
+
+page : Count.Plan -> Int -> Page.Totals
+page plan i =
+    Tuple.first (Page.runPage plan.bounds plan.tables plan.carriers (i * plan.bounds.pageBytes) (Page.newBuffers plan.bounds))
+
+
+sieve : Word64 -> Task String (List String)
+sieve upTo =
+    let
+        high =
+            Wheel.wheelCount upTo
+
+        pages =
+            (high + 8 * Wheel.pageBytes - 1) // (8 * Wheel.pageBytes)
+
+        piece primes i =
+            Sieve.Count.countSegments Sieve.Count.defaultConfig
+                primes
+                0
+                high
+                (i * 16)
+                (min pages ((i + 1) * 16) - 1)
+                (Vector.repeat (Wheel.pageBytes // 8) 0)
+                0
+    in
+    Clock.monotonic
+        |> Task.andThen
+            (\begin ->
+                Task.succeed (Wheel.saturatedValue (max 1 pages * Wheel.pageBytes))
+                    |> Task.map Sieve.Count.primesToSieveBelow
+                    |> Task.andThen
+                        (\primes ->
+                            Clock.monotonic
+                                |> Task.andThen
+                                    (\ready ->
+                                        farm ((pages + 15) // 16) (piece primes) (+) 3
+                                            |> Task.andThen (finish begin ready identity)
+                                    )
+                        )
+            )
+
+
+finish : Float -> Float -> (acc -> Int) -> Run acc -> Task String (List String)
+finish begin ready total farmed =
+    Clock.monotonic
+        |> Task.andThen
+            (\merged ->
+                Task.succeed farmed.acc
+                    |> Task.map total
+                    |> Task.andThen (\n -> Task.map (report begin ready merged farmed.times n) Clock.monotonic)
+            )
+
+
+report : Float -> Float -> Float -> List ( Float, Float ) -> Int -> Float -> List String
+report begin ready merged times n end =
+    [ String.fromInt n
+    , "phase begin " ++ String.fromFloat begin
+    , "phase ready " ++ String.fromFloat ready
+    , "phase merged " ++ String.fromFloat merged
+    , "phase end " ++ String.fromFloat end
+    ]
+        ++ List.indexedMap
+            (\i ( a, b ) -> "piece " ++ String.fromInt i ++ " " ++ String.fromFloat a ++ " " ++ String.fromFloat b)
+            (List.reverse times)
+
+
+run : List String -> Task String Int
+run arguments =
+    case arguments of
+        [ which, text ] ->
+            case Word64.fromString text of
+                Just limit ->
+                    (if which == "s" then
+                        sieve limit
+
+                     else
+                        gourdon limit
+                    )
+                        |> Task.andThen (\lines -> Console.printLine (String.join "\n" lines))
+                        |> Task.map (\_ -> 0)
+
+                Nothing ->
+                    Task.fail "LIMIT is a number"
+
+        _ ->
+            Task.fail "usage: pagetrace g|s LIMIT"
+
+
+main : Cli.Program
+main =
+    Cli.program identity (Cli.arguments |> Task.andThen run)
