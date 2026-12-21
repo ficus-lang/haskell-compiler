@@ -1,0 +1,52 @@
+module Main exposing (main)
+
+import Cli
+import Console
+import Io
+import Task
+
+
+bump : List Int -> List Int
+bump xs =
+    case xs of
+        [] ->
+            []
+
+        x :: rest ->
+            (x + 1) :: bump rest
+
+
+total : List Int -> Int -> Int
+total xs acc =
+    case xs of
+        [] ->
+            acc
+
+        x :: rest ->
+            total rest (acc + x)
+
+
+shared : Int -> List Int -> Int -> Int
+shared n xs acc =
+    if n <= 0 then
+        acc
+
+    else
+        shared (n - 1) xs (acc + total (bump xs) 0)
+
+
+unique : Int -> List Int -> List Int
+unique n xs =
+    if n <= 0 then
+        xs
+
+    else
+        unique (n - 1) (bump xs)
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString
+        (Console.print (String.fromInt (shared 20000 (List.range 1 10000) 0) ++ "\n")
+            |> Task.map (\_ -> 0)
+        )

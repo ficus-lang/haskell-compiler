@@ -1,0 +1,118 @@
+# REUSE-2: constructor reuse for nested patterns and enum literals (design note)
+
+21 Dec 2026, design/reuse2 from c7768bc0, elmficINTEG27b, GCC 16.2 `-O2`. Every figure is a hand edit of generated C
+(`docs/notes/REUSE-2/`): outputs equal, no leak, clean under ASan and UBSan.
+
+## 1. Rule
+
+**Cell tree.** `cellOfPat` returns a tree. An argument of a constructor or `::` pattern may be a variable, a wildcard,
+a literal or enum constant (a test), a nullary constructor, or, at a reference field, another cell pattern. An unused
+alias is ignored; a used one refuses the pattern.
+
+**Specialization** (`MSpecTree`, first node of the arm). The root is as today: an owned variable that dies at the match
+and is not named in the arm. Other dead variables are dropped first (in `removeHelpPrepEQGT` the drop of `dict` makes
+`left` unique). Then, from the root down:
+
+- a cell with count 1 whose parents were all taken: each used reference variable takes over its field's count, unused
+  reference fields are dropped, the cell becomes a token;
+- a cell with a larger count: every used variable in it and below it gets a count, the cell loses one, no tokens in it
+  or below.
+
+**Fall-through.** Pattern tests only read: no count changes and no token exists until an arm has matched completely,
+so a failed arm leaves the state the next one expects.
+
+**Several tokens.** One token per cell, each consumed exactly once on every path (`MReuse` or `MFreeTok`).
+`placeToken` runs once per token, stepping over applications that have one. Among the fitting applications evaluated
+unconditionally it takes the one that keeps most fields; otherwise the tail arms, as today.
+
+**Kept fields** (`MReuse tok keep app`). Field i is kept when argument i is the variable the token's pattern binds at
+field i, or both are the same literal. C: `if (tok) { the other stores } else { allocate; all stores }`; the header is
+written only when the constructor differs. Measured: rbtree 7.68 to 6.77 G instructions.
+
+## 2. Soundness
+
+1. Counts. The reference is S3: a count for each used variable, then a drop of the root. On a unique cell that drop
+   would drop every field and free the cell; a count and a drop of one field make a move; a matched child is the same
+   step one level down. On a shared cell the rule is S3 itself, and the drop cannot free.
+2. A token is unreachable: its count was 1, and its owner was the dead root or a field of a token. Pattern variables
+   are loaded at arm entry, so nothing reads it again.
+3. Kept field: nothing writes a token before its reuse; the variable's count returns to its field.
+
+## 3. Checker and fault tests
+
+RcCheck recomputes the cell tree from the arm's pattern and verifies: the specialization is the arm's first node and
+has that tree; each variable has the field and class of its own cell; each token has its cell's size class and count 0
+at the end of every path; a keep set equals the recomputed one. Under `FIC_CHECK` the C compares each kept field with
+its argument.
+
+Fault tests (`FICUS_RC_MUTATE=nK`): remove an inner specialization; remove one `MFreeTok`; exchange two tokens; add a
+field to a keep set; bind a variable to the wrong cell.
+
+## 4. Owned scrutinee parameter
+
+Proposal: `reuseOwned` on cell trees, on by default, with an off switch. With today's flag no measured program executes more instructions: rbtree -11.6%, rbtree_ck -12.1%; cfold, deriv, both
+nqueens, primes_sieve, binary-trees 0.0%. A loser needs a caller that keeps the argument. Micro test `x :: rest -> (x + 1) :: bump rest`: on a kept list +13.6% instructions (+6%
+cycles); on a unique list -38% (-40%).
+
+## 5. The 16-byte load
+
+Confirmed: the caller of `ins` loads `r0` and `r1` of the returned node in one 16-byte load (37 to 41% of the samples
+of `ins`).
+
+Fix in C99, for any compiler: a pattern load of an 8-byte field is a volatile read,
+`fic_ref v = *(fic_ref volatile *)&cell->r0;`. On today's C (`vol.py`) it equals the flag on
+rbtree. n-body keeps its instruction count exactly (no such load in its loop); the flag costs it 13%. The price: a
+repeated load is not merged (deriv +2.3% instructions, the others 0).
+
+n-body's own stall is another one: record copies in 16-byte pieces meet the field pairs SLP stored. Reading the
+record field by field and storing only changed fields: 2.11 to 1.20 G cycles, SLP on. That is bench request 4.
+
+## 6. Measured
+
+G cycles/G instructions, best of 5 under load: cycles move by up to 10%, instructions do not. rbtree, rbtree_ck:
+10 x 420,000 inserts. Dict: 10^6 inserts; the remove program adds 900,000 removes.
+
+| variant | rbtree | rbtree_ck | Dict insert | Dict remove |
+|---|--:|--:|--:|--:|
+| now | 6.90/17.40 | 17.40/16.74 | 1.72/1.79 | 7.23/7.71 |
+| now, `-fno-tree-slp-vectorize` | 5.72/16.52 | 17.09/15.92 | 1.57/1.76 | 7.23/7.90 |
+| now, volatile loads (D) | 5.65/16.48 | 16.54/15.88 | 1.56/1.75 | 6.98/7.74 |
+| A trees, literals; B owned | 4.05/7.87 | 15.76/8.68 | 1.77/1.79 | 5.53/5.16 |
+| + C kept fields | 3.67/6.77 | 15.39/7.75 | 1.57/1.73 | 5.03/4.64 |
+| + E late specialization per arm | | | | 4.77/4.13 |
+| + F token to `balance`, inlined | | | 0.82/1.20 | 3.60/3.13 |
+| + D | 2.14/5.93 | 14.28/6.94 | 0.72/1.06 | 3.41/3.06 |
+
+With the flag in place of D the last row stays within 7% in cycles. A without B, rbtree: 4.81/10.03. F as a clone with
+a token parameter, no kept fields: insert 0.90/1.59, remove 3.97/4.42. n-body, 5 M steps: now 2.11/5.26; flag
+2.39/5.95; D 2.13/5.26; field-wise 1.20/4.02.
+
+## 7. What Dict needs beyond the rule
+
+With A to C, Dict.insert still makes 19.8 M of its 21.8 M allocations: `insertHelp` takes the node apart and `balance`
+rebuilds it in another function. Two more rules bring it to 1.0 M (remove program: 85.8 M now, 42.1 M, 36.2 M with E,
+3.5 M with F):
+
+- **E.** `removeHelp` names `dict` in one arm, so every arm counts `left` and `right`. Specialize the drop in each arm
+  that does not name `dict`.
+- **F.** A token that an arm would free goes to the call that rebuilds the node: `balance` inlined, or a clone with a
+  token parameter.
+
+## 8. Slices (estimated Haskell lines, new modules)
+
+- 2d (40): volatile pattern loads in CGen, off switch; independent.
+- 2a (700): cell trees, `MSpecTree` in Rc, CGen, RcCheck, fault tests.
+- 2b (80): owned scrutinee by default; count gates change.
+- 2c (300): keep sets, placement by kept fields.
+- 2e (200): late specialization per arm.
+- 2f (400): token to the callee.
+
+## 9. Questions
+
+1. F: inline `balance` (six copies in Dict) or a clone with a token parameter (most of the cycle gain, a third of the
+   instruction gain)?
+2. Owned scrutinee on by default? Measure the self-hosted compiler first (a heavy run)?
+3. Volatile on every 8-byte pattern load, or only where two neighbouring fields are loaded?
+4. Order 2d, 2a with 2b, 2c, 2e, 2f?
+5. `removeHelpPrepEQGT` receives `dict` and its fields; only inlining it removes most of the 27 M counts left in the
+   remove program. Under 2f?

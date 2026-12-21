@@ -1,0 +1,14 @@
+cfold               default  0.231 Gc  0.341 Gi | owned  0.238 Gc  0.341 Gi ( -0.0% i) | volatile  0.240 Gc  0.342 Gi ( +3.9% c) | equal
+deriv               default  0.222 Gc  0.659 Gi | owned  0.226 Gc  0.659 Gi ( +0.0% i) | volatile  0.229 Gc  0.674 Gi ( +3.2% c) | equal
+rbtree              default  7.102 Gc 17.395 Gi | owned  6.071 Gc 15.371 Gi (-11.6% i) | volatile  5.827 Gc 16.480 Gi (-17.9% c) | equal
+rbtree_ck           default 18.655 Gc 16.736 Gi | owned 16.049 Gc 14.707 Gi (-12.1% i) | volatile 17.242 Gc 15.880 Gi ( -7.6% c) | equal
+nqueens_functional  default 42.673 Gc 116.374 Gi | owned 42.434 Gc 116.374 Gi ( -0.0% i) | volatile 42.651 Gc 116.374 Gi ( -0.0% c) | equal
+nqueens_iterative   default 11.599 Gc 34.117 Gi | owned 11.655 Gc 34.117 Gi ( +0.0% i) | volatile 11.438 Gc 34.117 Gi ( -1.4% c) | equal
+primes_sieve        default  0.023 Gc  0.100 Gi | owned  0.023 Gc  0.100 Gi ( +0.0% i) | volatile  0.023 Gc  0.100 Gi ( -0.5% c) | equal
+calc                default  0.001 Gc  0.001 Gi | owned  0.001 Gc  0.001 Gi ( +0.0% i) | volatile  0.001 Gc  0.001 Gi ( -3.7% c) | equal
+lisp                default  0.001 Gc  0.001 Gi | owned  0.001 Gc  0.001 Gi ( -0.9% i) | volatile  0.001 Gc  0.001 Gi ( +6.1% c) | equal
+parse_json          default  0.001 Gc  0.001 Gi | owned  0.001 Gc  0.001 Gi ( +0.3% i) | volatile  0.001 Gc  0.001 Gi ( +0.8% c) | equal
+text_stats          default  0.001 Gc  0.000 Gi | owned  0.000 Gc  0.000 Gi ( -0.0% i) | volatile  0.001 Gc  0.000 Gi ( +9.6% c) | equal
+unify               default  0.004 Gc  0.010 Gi | owned  0.004 Gc  0.010 Gi ( +0.0% i) | volatile  0.004 Gc  0.010 Gi ( -1.9% c) | equal
+words_trie          default  0.001 Gc  0.000 Gi | owned  0.001 Gc  0.000 Gi ( -0.0% i) | volatile  0.001 Gc  0.000 Gi ( +6.5% c) | equal
+binary-trees        default  2.299 Gc  4.113 Gi | owned  2.283 Gc  4.113 Gi ( +0.0% i) | volatile  2.316 Gc  4.113 Gi ( +0.7% c) | equal
