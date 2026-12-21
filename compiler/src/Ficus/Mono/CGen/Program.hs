@@ -102,7 +102,7 @@ generateFor native order rcMode program =
                , gHelpers = Map.empty, gPending = [], gProtos = [], gExtraObjs = Set.empty, gExtraStructs = Set.empty, gNullary = Set.empty
                , gRc = rcMode, gStrings = Map.empty, gVecDescs = Set.empty, gSite = "", gSiteTab = [], gSiteN = 0, gWhat = ""
                , gSwitch = False, gUniq = Set.empty, gDispatch = Nothing, gFast = False, gJumps = Map.empty, gMt = mt
-               , gNames = Map.empty, gLive = Set.empty, gBlock = Set.empty }
+               , gNames = Map.empty, gLive = Set.empty, gBlock = Set.empty, gKnownFn = Map.empty }
         final = execState (program' info root clones) g0
       in
       case reverse (gErrors final) of

@@ -277,16 +277,45 @@ static fic_ref fic_us_case(fic_ref s, int upper) {
 static fic_ref fic_us_upper(fic_ref s) { return fic_us_case(s, 1); }
 static fic_ref fic_us_lower(fic_ref s) { return fic_us_case(s, 0); }
 
-/* map: f is Char -> Char */
+/* map: f is Char -> Char. RT-PERF1: a text of ASCII bytes (its length in units equals its length in bytes, known from the header) is mapped
+   byte by byte into a string of the same size, as long as every result is ASCII; the first result that is not sends the rest through
+   the general loop, which starts after the characters already mapped (f runs once for each character, in order: it may print with
+   Debug.log). FIC_US_MAP_BODY is the body of both functions; CALL applies the function to the code point `ch`. */
+#define FIC_US_MAP_BODY(CALL) \
+  const unsigned char *p = (const unsigned char *)FIC_STR(s)->data, *end = p + FIC_STR(s)->len; \
+  int64_t n = FIC_STR(s)->len, i = 0; \
+  uint32_t ch, c = 0; \
+  fic_string *r = NULL; \
+  char *buf, *o; \
+  fic_ref res; \
+  if (FIC_STR(s)->units == n) { \
+    r = fic_str_alloc(n); \
+    for (; i < n; i++) { ch = p[i]; c = (CALL); if (c >= 0x80u) break; r->bytes[i] = (char)c; } \
+    if (i == n) { r->units = n; return &r->h; } \
+  } \
+  buf = (char *)malloc(fic_size(n, 4u, 4u)); \
+  if (buf == NULL) abort(); \
+  o = buf; \
+  if (r != NULL) {                                 /* ASCII text, the result at i is c and not ASCII */ \
+    memcpy(buf, r->bytes, (size_t)i); o += i; \
+    o += fic_us_put(o, c); \
+    for (i++; i < n; i++) { ch = p[i]; o += fic_us_put(o, (CALL)); } \
+    FIC_RC_DROP(&r->h); \
+  } else { \
+    while (p < end) { ch = fic_us_get(&p); o += fic_us_put(o, (CALL)); } \
+  } \
+  res = fic_str_new(buf, (int64_t)(o - buf)); \
+  free(buf); \
+  return res;
+
 static fic_ref fic_us_map(fic_ref f, fic_ref s) {
-  const unsigned char *p = (const unsigned char *)FIC_STR(s)->data, *end = p + FIC_STR(s)->len;
-  char *buf = (char *)malloc(fic_size(FIC_STR(s)->len, 4u, 4u)), *o = buf;
-  fic_ref r;
-  if (buf == NULL) abort();
-  while (p < end) { uint32_t c = fic_us_get(&p); o += fic_us_put(o, fic_ap1(f, 0u, fic_w_c(c)).c); }
-  r = fic_str_new(buf, (int64_t)(o - buf));
-  free(buf);
-  return r;
+  FIC_US_MAP_BODY(fic_ap1(f, 0u, fic_w_c(ch)).c)
+}
+
+/* the same for a known function (the compiler passes the C function of a clone of type Char -> Char without captures: a direct call,
+   which the C compiler inlines when it can) */
+static inline FIC_ALWAYS_INLINE fic_ref fic_us_map_fn(uint32_t (*fn)(uint32_t), fic_ref s) {
+  FIC_US_MAP_BODY(fn(ch))
 }
 
 /* foldl and foldr: f is Char -> b -> b, fmask has bit 1 set when b is a reference */
@@ -436,6 +465,20 @@ static fic_ref fic_us_reverse(fic_ref s) {
   int64_t hl = FIC_STR(s)->len, i = hl, o = 0;
   fic_string *r = fic_str_alloc(hl);
   char *rd = r->bytes;
+  if (FIC_STR(s)->units == hl) {                  /* RT-PERF1: ASCII text, every byte is a character: 8 bytes at a time, then the rest */
+    const char *d = FIC_STR(s)->data;
+    for (i = 0; i + 8 <= hl; i += 8) {
+      uint64_t w;
+      memcpy(&w, d + hl - 8 - i, 8);               /* a reversal of the value's bytes is one of the memory bytes on either byte order */
+      w = ((w & UINT64_C(0x00000000000000FF)) << 56) | ((w & UINT64_C(0x000000000000FF00)) << 40) | ((w & UINT64_C(0x0000000000FF0000)) << 24)
+        | ((w & UINT64_C(0x00000000FF000000)) << 8) | ((w >> 8) & UINT64_C(0x00000000FF000000)) | ((w >> 24) & UINT64_C(0x0000000000FF0000))
+        | ((w >> 40) & UINT64_C(0x000000000000FF00)) | (w >> 56);
+      memcpy(rd + i, &w, 8);
+    }
+    for (; i < hl; i++) rd[i] = d[hl - 1 - i];
+    r->units = hl;
+    return &r->h;
+  }
   while (i > 0) {
     int64_t b = i - 1, k;
     while (b > 0 && ((unsigned char)FIC_STR(s)->data[b] & 0xC0u) == 0x80u) b--;

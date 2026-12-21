@@ -22,6 +22,7 @@ import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, openFunction, 
 import Ficus.Mono.CGen.CText (functionName, valueName, localName, signature, cloneComment, condText, cString)
 import Ficus.Mono.CGen.Values (allocSitesOn, adaptOwn, unpackDrops, specCode, freeToken, dupVars, dropVars, siteName)
 import Ficus.Mono.CGen.Expr (genExpr, genCase)
+import Ficus.Mono.CGen.KnownFn (withKnownLet)
 import qualified Ficus.Mono.CGen.IfChain as IfChain
 import qualified Ficus.Mono.CGen.RangeGuard as RangeGuard
 import qualified Ficus.Mono.MtMode as MtMode
@@ -126,7 +127,7 @@ genRet info e =
           x <- declare n
           emit (classType (mRep v) ++ " " ++ x ++ " = " ++ v' ++ ";")
           when (take 3 n == "_pv") (emit ("(void)" ++ x ++ ";"))
-          genRet info b
+          withKnownLet n v (genRet info b)
     MSeq a b ->
       do  a' <- genExpr info a
           emit ("(void)(" ++ a' ++ ");")

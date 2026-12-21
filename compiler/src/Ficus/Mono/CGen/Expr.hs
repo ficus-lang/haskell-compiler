@@ -42,6 +42,7 @@ import Ficus.Mono.CGen.VectorHelpers (vecTag, UpdateCheck(..), updateCheck, chec
 import Ficus.Mono.CGen.Compare (eqExpr, cmpExpr, hashExpr)
 import Ficus.Mono.CGen.Pattern (compilePat)
 import Ficus.Mono.CGen.Closures (closureValue)
+import Ficus.Mono.CGen.KnownFn (withKnownLet, knownCharFn)
 import Ficus.Mono.CGen.ClosureChain (chainedApply)
 import Ficus.Mono.CGen.Ports (portEncode, justOf)
 import qualified Ficus.Mono.CGen.IfChain as IfChain
@@ -148,7 +149,7 @@ genExpr info e =
             do  x <- declare n
                 emit (classType (mRep v) ++ " " ++ x ++ " = " ++ v' ++ ";")
                 when (take 3 n == "_pv") (emit ("(void)" ++ x ++ ";"))      -- a hoisted polymorphic value may be unused
-                genExpr info b
+                withKnownLet n v (genExpr info b)
     MSeq a b ->
       do  a' <- genExpr info a
           emit ("(void)(" ++ a' ++ ");")
@@ -923,6 +924,10 @@ kernelCall info cls name key args =
     _ | Just act <- effectCall info name key args -> act
     _ ->
       do  vals <- atoms info args
+          -- RT-PERF1: String.map with a known function calls its C function directly (Ficus.Mono.CGen.KnownFn)
+          mapFn <- case args of
+                     [fa, _] | name == "elm/core:String.map" -> knownCharFn info fa
+                     _ -> return Nothing
           case (name, vals) of
             ("elm/core:Basics.add", [a, b]) -> arith "FIC_ADD64" "+" a b
             ("elm/core:Basics.sub", [a, b]) -> arith "FIC_SUB64" "-" a b
@@ -1003,7 +1008,7 @@ kernelCall info cls name key args =
             ("elm/url:Url.percentEncode", [s]) -> return ("fic_url_encode(" ++ s ++ ")")
             ("elm/url:Url.percentDecode", [s]) -> maybeOf CRef (\ok -> do { v <- fresh "ud"; emit ("fic_ref " ++ v ++ " = fic_url_decode(" ++ s ++ ");"); emit ("uint8_t " ++ ok ++ " = " ++ v ++ " != NULL;"); return v })
             ("elm/core:String.toLower", [s]) -> return ("fic_us_lower(" ++ s ++ ")")
-            ("elm/core:String.map", [f, s]) -> return ("fic_us_map(" ++ f ++ ", " ++ s ++ ")")
+            ("elm/core:String.map", [f, s]) -> return (maybe ("fic_us_map(" ++ f) (\fn -> "fic_us_map_fn(" ++ fn) mapFn ++ ", " ++ s ++ ")")
             ("elm/core:Char.toUpper", [c]) -> return ("fic_us_cupper(" ++ c ++ ")")
             ("elm/core:Char.toLower", [c]) -> return ("fic_us_clower(" ++ c ++ ")")
             ("elm/core:String.fromList", [l]) -> return ("fic_us_from_list(" ++ l ++ ")")

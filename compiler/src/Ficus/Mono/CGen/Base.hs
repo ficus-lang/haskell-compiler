@@ -82,6 +82,7 @@ data G =
     , gNames :: Map.Map String String  -- FIX-samename: the C name of every local variable in scope
     , gLive :: Set.Set String          -- these C names
     , gBlock :: Set.Set String         -- the C names declared so far in the C block being written
+    , gKnownFn :: Map.Map String CloneId   -- RT-PERF1: the Rc temporaries (rc_N) that hold a known function clone, in the body of their let (Ficus.Mono.CGen.KnownFn)
     }
 
 
