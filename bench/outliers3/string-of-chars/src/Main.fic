@@ -1,0 +1,43 @@
+module Main exposing (main)
+
+{-| A string made character by character: today through a list, reversed, then String.fromList.
+-}
+
+import Cli
+import Console
+import Task
+
+
+run : Int -> String
+run n =
+    String.fromInt (repeat n 0)
+
+
+repeat : Int -> Int -> Int
+repeat n acc =
+    if n == 0 then
+        acc
+
+    else
+        repeat (n - 1) (acc + String.length (line 60 n []))
+
+
+line : Int -> Int -> List Char -> String
+line k x acc =
+    if k == 0 then
+        String.fromList (List.reverse acc)
+
+    else
+        line (k - 1) (modBy 139968 (x * 3877 + 29573)) (Char.fromCode (97 + modBy 26 x) :: acc)
+
+
+main : Cli.Program
+main =
+    Cli.program identity
+        (Cli.arguments
+            |> Task.andThen
+                (\args ->
+                    Console.printLine (run (args |> List.head |> Maybe.andThen String.toInt |> Maybe.withDefault 300000))
+                )
+            |> Task.map (\_ -> 0)
+        )

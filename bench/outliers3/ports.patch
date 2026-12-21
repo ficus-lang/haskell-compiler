@@ -1,0 +1,487 @@
+### favec: bench/clbg/fasta/src/Main.fic
+--- a/bench/clbg/fasta/src/Main.fic
++++ b/bench/clbg/fasta/src/Main.fic
+@@ -89,10 +89,10 @@
+ 
+ 
+ 
+-chars : Vector Char -> Int -> Int -> List Char -> ( Int, List Char )
+-chars symbols k seed acc =
++chars : Vector Char -> Int -> Int -> Vector Char -> ( Int, Vector Char )
++chars symbols k seed line =
+     if k == 0 then
+-        ( seed, List.reverse acc )
++        ( seed, line )
+ 
+     else
+         let
+@@ -107,7 +107,7 @@
+                     Nothing ->
+                         '?'
+         in
+-        chars symbols (k - 1) s (c :: acc)
++        chars symbols (k - 1) s (Vector.push c line)
+ 
+ 
+ {-| Up to `batch` lines of random characters; `n` characters are still to do.
+@@ -120,9 +120,9 @@
+     else
+         let
+             ( s, line ) =
+-                chars symbols (min width n) seed []
++                chars symbols (min width n) seed (Vector.withCapacity width)
+         in
+-        randomLines symbols (count - 1) (n - width) s (String.fromList line :: acc)
++        randomLines symbols (count - 1) (n - width) s (String.fromList (Vector.toList line) :: acc)
+ 
+ 
+ unlines : List String -> String
+### kn1: bench/clbg/k-nucleotide/src/Main.fic
+--- a/bench/clbg/k-nucleotide/src/Main.fic
++++ b/bench/clbg/k-nucleotide/src/Main.fic
+@@ -5,6 +5,7 @@
+ -}
+ 
+ import Bench
++import Bitwise64
+ import Cli
+ import Console
+ import Io
+@@ -141,12 +142,12 @@
+         i
+ 
+     else
+-        slot key (modBy (Vector.length keys) (i + 1)) keys
++        slot key (Bitwise64.and (Vector.length keys - 1) (i + 1)) keys
+ 
+ 
+ home : Int -> Int -> Int
+ home key capacity =
+-    modBy capacity (key * 1000003 + key // 65536)
++    Bitwise64.and (capacity - 1) (key * 1000003 + Bitwise64.shiftRightBy 16 key)
+ 
+ 
+ count : Int -> Int -> Int -> Int -> Vector Word8 -> Vector Int -> Vector Int -> Int -> ( Vector Int, Vector Int )
+@@ -158,7 +159,7 @@
+         Just w ->
+             let
+                 key2 =
+-                    modBy mask (key * 4 + Word8.toInt w)
++                    Bitwise64.and (mask - 1) (key * 4 + Word8.toInt w)
+             in
+             if lengthLeft > 1 then
+                 count (i + 1) key2 mask (lengthLeft - 1) codes keys counts used
+### kn2: bench/clbg/k-nucleotide/src/Main.fic
+--- a/bench/clbg/k-nucleotide/src/Main.fic
++++ b/bench/clbg/k-nucleotide/src/Main.fic
+@@ -5,6 +5,7 @@
+ -}
+ 
+ import Bench
++import Bitwise64
+ import Cli
+ import Console
+ import Io
+@@ -128,119 +129,129 @@
+ 
+ 
+ 
+--- TABLE: keys (-1 is a free slot) and counts; the capacity is a power of two
++-- TABLE: slot s holds its key (-1 is a free slot) at 2 s and its count at 2 s + 1; the capacity is a power of two
++
++
++capacity : Vector Int -> Int
++capacity slots =
++    Vector.length slots // 2
+ 
+ 
+ slot : Int -> Int -> Vector Int -> Int
+-slot key i keys =
++slot key i slots =
+     let
+         k =
+-            at i keys
++            at i slots
+     in
+     if k == key || k == -1 then
+         i
+ 
+     else
+-        slot key (modBy (Vector.length keys) (i + 1)) keys
++        slot key (Bitwise64.and (Vector.length slots - 1) (i + 2)) slots
++
++
++home : Int -> Vector Int -> Int
++home key slots =
++    Bitwise64.and (Vector.length slots - 1) (2 * (key * 1000003 + Bitwise64.shiftRightBy 16 key))
+ 
+ 
+-home : Int -> Int -> Int
+-home key capacity =
+-    modBy capacity (key * 1000003 + key // 65536)
++empty : Int -> Vector Int
++empty size =
++    Vector.initialize (2 * size) (\i -> Bitwise64.and 1 i - 1)
+ 
+ 
+-count : Int -> Int -> Int -> Int -> Vector Word8 -> Vector Int -> Vector Int -> Int -> ( Vector Int, Vector Int )
+-count i key mask lengthLeft codes keys counts used =
++count : Int -> Int -> Int -> Int -> Vector Word8 -> Vector Int -> Int -> Vector Int
++count i key mask lengthLeft codes slots used =
+     case Vector.get i codes of
+         Nothing ->
+-            ( keys, counts )
++            slots
+ 
+         Just w ->
+             let
+                 key2 =
+-                    modBy mask (key * 4 + Word8.toInt w)
++                    Bitwise64.and (mask - 1) (key * 4 + Word8.toInt w)
+             in
+             if lengthLeft > 1 then
+-                count (i + 1) key2 mask (lengthLeft - 1) codes keys counts used
++                count (i + 1) key2 mask (lengthLeft - 1) codes slots used
+ 
+             else
+                 let
+                     s =
+-                        slot key2 (home key2 (Vector.length keys)) keys
++                        slot key2 (home key2 slots) slots
+                 in
+-                if at s keys == key2 then
+-                    count (i + 1) key2 mask 0 codes keys (Vector.set s (at s counts + 1) counts) used
++                if at s slots == key2 then
++                    count (i + 1) key2 mask 0 codes (Vector.set (s + 1) (at (s + 1) slots + 1) slots) used
+ 
+-                else if 2 * (used + 1) < Vector.length keys then
+-                    count (i + 1) key2 mask 0 codes (Vector.set s key2 keys) (Vector.set s 1 counts) (used + 1)
++                else if 4 * (used + 1) < Vector.length slots then
++                    count (i + 1) key2 mask 0 codes (Vector.set (s + 1) 1 (Vector.set s key2 slots)) (used + 1)
+ 
+                 else
+                     let
+-                        ( bigKeys, bigCounts ) =
+-                            rehash 0 keys counts (Vector.repeat (2 * Vector.length keys) -1) (Vector.repeat (2 * Vector.length keys) 0)
++                        big =
++                            rehash 0 slots (empty (2 * capacity slots))
+ 
+                         t =
+-                            slot key2 (home key2 (Vector.length bigKeys)) bigKeys
++                            slot key2 (home key2 big) big
+                     in
+-                    count (i + 1) key2 mask 0 codes (Vector.set t key2 bigKeys) (Vector.set t 1 bigCounts) (used + 1)
++                    count (i + 1) key2 mask 0 codes (Vector.set (t + 1) 1 (Vector.set t key2 big)) (used + 1)
+ 
+ 
+-rehash : Int -> Vector Int -> Vector Int -> Vector Int -> Vector Int -> ( Vector Int, Vector Int )
+-rehash i keys counts newKeys newCounts =
+-    if i >= Vector.length keys then
+-        ( newKeys, newCounts )
++rehash : Int -> Vector Int -> Vector Int -> Vector Int
++rehash i slots new =
++    if i >= Vector.length slots then
++        new
+ 
+     else
+         let
+             key =
+-                at i keys
++                at i slots
+         in
+         if key == -1 then
+-            rehash (i + 1) keys counts newKeys newCounts
++            rehash (i + 2) slots new
+ 
+         else
+             let
+                 s =
+-                    slot key (home key (Vector.length newKeys)) newKeys
++                    slot key (home key new) new
+             in
+-            rehash (i + 1) keys counts (Vector.set s key newKeys) (Vector.set s (at i counts) newCounts)
++            rehash (i + 2) slots (Vector.set (s + 1) (at (i + 1) slots) (Vector.set s key new))
+ 
+ 
+-table : Vector Word8 -> Int -> ( Vector Int, Vector Int )
++table : Vector Word8 -> Int -> Vector Int
+ table codes length =
+-    count 0 0 (4 ^ length) length codes (Vector.repeat 1024 -1) (Vector.repeat 1024 0) 0
++    count 0 0 (4 ^ length) length codes (empty 1024) 0
+ 
+ 
+ 
+ -- OUTPUT
+ 
+ 
+-entries : Int -> Vector Int -> Vector Int -> List ( Int, String ) -> List ( Int, String )
+-entries i keys counts acc =
+-    if i >= Vector.length keys then
++entries : Int -> Vector Int -> List ( Int, String ) -> List ( Int, String )
++entries i slots acc =
++    if i >= Vector.length slots then
+         acc
+ 
+-    else if at i keys == -1 then
+-        entries (i + 1) keys counts acc
++    else if at i slots == -1 then
++        entries (i + 2) slots acc
+ 
+     else
+-        entries (i + 1) keys counts (( at i keys, "" ) :: acc)
++        entries (i + 2) slots (( at i slots, "" ) :: acc)
+ 
+ 
+ frequencies : Vector Word8 -> Int -> String
+ frequencies codes length =
+     let
+-        ( keys, counts ) =
++        slots =
+             table codes length
+ 
+         total =
+             Vector.length codes - length + 1
+ 
+         all =
+-            entries 0 keys counts []
++            entries 0 slots []
+                 |> List.map
+                     (\( key, _ ) ->
+-                        ( negate (at (slot key (home key (Vector.length keys)) keys) counts), name length key )
++                        ( negate (at (slot key (home key slots) slots + 1) slots), name length key )
+                     )
+                 |> List.sort
+     in
+@@ -252,18 +263,18 @@
+ occurrences : Vector Word8 -> String -> String
+ occurrences codes word =
+     let
+-        ( keys, counts ) =
++        slots =
+             table codes (String.length word)
+ 
+         key =
+             keyOf word
+ 
+         s =
+-            slot key (home key (Vector.length keys)) keys
++            slot key (home key slots) slots
+ 
+         n =
+-            if at s keys == key then
+-                at s counts
++            if at s slots == key then
++                at (s + 1) slots
+ 
+             else
+                 0
+### fkp8: bench/clbg/fannkuch-redux/src/Main.fic
+--- a/bench/clbg/fannkuch-redux/src/Main.fic
++++ b/bench/clbg/fannkuch-redux/src/Main.fic
+@@ -7,13 +7,14 @@
+ import Console
+ import Task exposing (Task)
+ import Vector exposing (Vector)
++import Word8 exposing (Word8)
+ 
+ 
+-at : Int -> Vector Int -> Int
++at : Int -> Vector Word8 -> Int
+ at i v =
+     case Vector.get i v of
+         Just x ->
+-            x
++            Word8.toInt x
+ 
+         Nothing ->
+             0
+@@ -30,16 +31,16 @@
+ 
+ {-| Rotate the first `r + 1` elements left by one.
+ -}
+-rotate : Int -> Int -> Int -> Vector Int -> Vector Int
++rotate : Int -> Int -> Int -> Vector Word8 -> Vector Word8
+ rotate i r first perm =
+     if i >= r then
+-        Vector.set r first perm
++        Vector.set r (Word8.fromInt first) perm
+ 
+     else
+-        rotate (i + 1) r first (Vector.set i (at (i + 1) perm) perm)
++        rotate (i + 1) r first (Vector.set i (Word8.fromInt (at (i + 1) perm)) perm)
+ 
+ 
+-repeatRotate : Int -> Int -> Vector Int -> Vector Int
++repeatRotate : Int -> Int -> Vector Word8 -> Vector Word8
+ repeatRotate times r perm =
+     if times == 0 then
+         perm
+@@ -50,7 +51,7 @@
+ 
+ {-| The permutation number `index`, with its counters, in the order of the generator.
+ -}
+-seek : Int -> Int -> Int -> Vector Int -> Vector Int -> ( Vector Int, Vector Int )
++seek : Int -> Int -> Int -> Vector Word8 -> Vector Word8 -> ( Vector Word8, Vector Word8 )
+ seek i index size perm count =
+     if i <= 0 then
+         ( perm, count )
+@@ -63,10 +64,10 @@
+             d =
+                 index // f
+         in
+-        seek (i - 1) (index - d * f) size (repeatRotate d i perm) (Vector.set i d count)
++        seek (i - 1) (index - d * f) size (repeatRotate d i perm) (Vector.set i (Word8.fromInt d) count)
+ 
+ 
+-advance : Int -> Vector Int -> Vector Int -> ( Vector Int, Vector Int )
++advance : Int -> Vector Word8 -> Vector Word8 -> ( Vector Word8, Vector Word8 )
+ advance r perm count =
+     let
+         rotated =
+@@ -76,22 +77,22 @@
+             at r count + 1
+     in
+     if c <= r then
+-        ( rotated, Vector.set r c count )
++        ( rotated, Vector.set r (Word8.fromInt c) count )
+ 
+     else
+-        advance (r + 1) rotated (Vector.set r 0 count)
++        advance (r + 1) rotated (Vector.set r (Word8.fromInt 0) count)
+ 
+ 
+-copy : Int -> Vector Int -> Vector Int -> Vector Int
++copy : Int -> Vector Word8 -> Vector Word8 -> Vector Word8
+ copy i from to =
+     if i >= Vector.length from then
+         to
+ 
+     else
+-        copy (i + 1) from (Vector.set i (at i from) to)
++        copy (i + 1) from (Vector.set i (Word8.fromInt (at i from)) to)
+ 
+ 
+-reverse : Int -> Int -> Vector Int -> Vector Int
++reverse : Int -> Int -> Vector Word8 -> Vector Word8
+ reverse i j v =
+     if i >= j then
+         v
+@@ -100,7 +101,7 @@
+         reverse (i + 1) (j - 1) (Vector.swap i j v)
+ 
+ 
+-flips : Int -> Vector Int -> ( Int, Vector Int )
++flips : Int -> Vector Word8 -> ( Int, Vector Word8 )
+ flips count v =
+     let
+         first =
+@@ -113,7 +114,7 @@
+         flips (count + 1) (reverse 0 first v)
+ 
+ 
+-loop : Int -> Int -> Vector Int -> Vector Int -> Vector Int -> Int -> Int -> ( Int, Int )
++loop : Int -> Int -> Vector Word8 -> Vector Word8 -> Vector Word8 -> Int -> Int -> ( Int, Int )
+ loop index end perm count work sum most =
+     let
+         ( f, work2 ) =
+@@ -147,9 +148,9 @@
+             number * size
+ 
+         ( perm, count ) =
+-            seek (n - 1) start n (Vector.initialize n identity) (Vector.repeat n 0)
++            seek (n - 1) start n (Vector.initialize n Word8.fromInt) (Vector.repeat n (Word8.fromInt 0))
+     in
+-    loop start (start + size) perm count (Vector.repeat n 0) 0 0
++    loop start (start + size) perm count (Vector.repeat n (Word8.fromInt 0)) 0 0
+ 
+ 
+ run : Int -> Task String ()
+### nql: bench/morphic/nqueens_functional/src/Main.fic
+--- a/bench/morphic/nqueens_functional/src/Main.fic
++++ b/bench/morphic/nqueens_functional/src/Main.fic
+@@ -7,67 +7,52 @@
+ 
+ import Cli
+ import Kernel
+-import Vector exposing (Vector)
+ 
+ 
+-pop : Vector a -> Maybe ( Vector a, a )
+-pop v =
+-    let
+-        n =
+-            Vector.length v
+-    in
+-    case Vector.get (n - 1) v of
+-        Just last ->
+-            Just ( Vector.slice 0 (n - 1) v, last )
+-
+-        Nothing ->
+-            Nothing
+-
+-
+-safe : Int -> Int -> Vector Int -> Bool
++safe : Int -> Int -> List Int -> Bool
+ safe queen diag xs =
+-    case pop xs of
+-        Nothing ->
+-            True
+-
+-        Just ( qs, q ) ->
++    case xs of
++        q :: qs ->
+             queen /= q && queen /= (q + diag) && queen /= (q - diag) && safe queen (diag + 1) qs
+ 
++        [] ->
++            True
+ 
+-appendSafe : Int -> Vector Int -> Vector (Vector Int) -> Vector (Vector Int)
++
++appendSafe : Int -> List Int -> List (List Int) -> List (List Int)
+ appendSafe queen xs xss =
+     if queen <= 0 then
+         xss
+ 
+     else if safe queen 1 xs then
+-        appendSafe (queen - 1) xs (Vector.push (Vector.push queen xs) xss)
++        appendSafe (queen - 1) xs ((queen :: xs) :: xss)
+ 
+     else
+         appendSafe (queen - 1) xs xss
+ 
+ 
+-extend : Int -> Vector (Vector Int) -> Vector (Vector Int) -> Vector (Vector Int)
++extend : Int -> List (List Int) -> List (List Int) -> List (List Int)
+ extend queen acc xss =
+-    case pop xss of
+-        Nothing ->
+-            acc
+-
+-        Just ( rest, xs ) ->
++    case xss of
++        xs :: rest ->
+             extend queen (appendSafe queen xs acc) rest
+ 
++        [] ->
++            acc
++
+ 
+-findSolutions : Int -> Int -> Vector (Vector Int)
++findSolutions : Int -> Int -> List (List Int)
+ findSolutions n queen =
+     if queen == 0 then
+-        Vector.singleton Vector.empty
++        [ [] ]
+ 
+     else
+-        extend n Vector.empty (findSolutions n (queen - 1))
++        extend n [] (findSolutions n (queen - 1))
+ 
+ 
+ nqueens : Int -> Int
+ nqueens n =
+-    Vector.length (findSolutions n n)
++    List.length (findSolutions n n)
+ 
+ 
+ main : Cli.Program

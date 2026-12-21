@@ -1,0 +1,64 @@
+module Main exposing (main)
+
+{-| Taking the last element off a vector with one owner: only the length changes, but every step is a call of fic_vector_slice
+(with one call in the whole program GCC inlines it; here there are two).
+-}
+
+import Cli
+import Console
+import Task
+import Vector exposing (Vector)
+
+
+run : Int -> String
+run n =
+    String.fromInt (repeat n 0)
+
+
+repeat : Int -> Int -> Int
+repeat n acc =
+    if n == 0 then
+        acc
+
+    else
+        repeat (n - 1) (popAll acc (Vector.repeat 32 n) + popMax 0 (Vector.repeat 32 n))
+
+
+popAll : Int -> Vector Int -> Int
+popAll acc v =
+    let
+        last =
+            Vector.length v - 1
+    in
+    case Vector.get last v of
+        Just x ->
+            popAll (acc * 3 + x) (Vector.slice 0 last v)
+
+        Nothing ->
+            acc
+
+
+popMax : Int -> Vector Int -> Int
+popMax most v =
+    let
+        last =
+            Vector.length v - 1
+    in
+    case Vector.get last v of
+        Just x ->
+            popMax (max most x) (Vector.slice 0 last v)
+
+        Nothing ->
+            most
+
+
+main : Cli.Program
+main =
+    Cli.program identity
+        (Cli.arguments
+            |> Task.andThen
+                (\args ->
+                    Console.printLine (run (args |> List.head |> Maybe.andThen String.toInt |> Maybe.withDefault 1000000))
+                )
+            |> Task.map (\_ -> 0)
+        )

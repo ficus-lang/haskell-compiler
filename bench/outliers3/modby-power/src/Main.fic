@@ -1,0 +1,40 @@
+module Main exposing (main)
+
+{-| modBy with a modulus that is a power of two at run time (the size of a hash table), which the compiler cannot know.
+-}
+
+import Cli
+import Console
+import Task
+import Vector exposing (Vector)
+
+
+run : Int -> String
+run n =
+    String.fromInt (walk n 1 0 (Vector.initialize 1024 (\i -> i * 7)))
+
+
+walk : Int -> Int -> Int -> Vector Int -> Int
+walk n key acc table =
+    if n == 0 then
+        acc
+
+    else
+        case Vector.get (modBy (Vector.length table) (key * 1000003)) table of
+            Just x ->
+                walk (n - 1) (key + x + 1) (acc + x) table
+
+            Nothing ->
+                acc
+
+
+main : Cli.Program
+main =
+    Cli.program identity
+        (Cli.arguments
+            |> Task.andThen
+                (\args ->
+                    Console.printLine (run (args |> List.head |> Maybe.andThen String.toInt |> Maybe.withDefault 30000000))
+                )
+            |> Task.map (\_ -> 0)
+        )

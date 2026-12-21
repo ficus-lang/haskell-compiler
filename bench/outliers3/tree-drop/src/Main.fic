@@ -1,0 +1,58 @@
+module Main exposing (main)
+
+{-| Trees built, read and dropped: two counters updated by every allocation and free, and a drop that dispatches on every cell.
+-}
+
+import Cli
+import Console
+import Task
+
+
+type Tree
+    = Leaf
+    | Node Tree Int Tree
+
+
+run : Int -> String
+run n =
+    String.fromInt (repeat n 0)
+
+
+repeat : Int -> Int -> Int
+repeat n acc =
+    if n == 0 then
+        acc
+
+    else
+        repeat (n - 1) (acc + total (make 16 n))
+
+
+make : Int -> Int -> Tree
+make depth x =
+    if depth == 0 then
+        Leaf
+
+    else
+        Node (make (depth - 1) (x + 1)) x (make (depth - 1) (x + 2))
+
+
+total : Tree -> Int
+total tree =
+    case tree of
+        Leaf ->
+            0
+
+        Node l x r ->
+            total l + x + total r
+
+
+main : Cli.Program
+main =
+    Cli.program identity
+        (Cli.arguments
+            |> Task.andThen
+                (\args ->
+                    Console.printLine (run (args |> List.head |> Maybe.andThen String.toInt |> Maybe.withDefault 400))
+                )
+            |> Task.map (\_ -> 0)
+        )

@@ -1,0 +1,53 @@
+module Main exposing (main)
+
+{-| A list built backwards and reversed: List.reverse borrows the list, so it copies every cell and the old list is freed after it.
+-}
+
+import Cli
+import Console
+import Task
+
+
+run : Int -> String
+run n =
+    String.fromInt (repeat n 0)
+
+
+repeat : Int -> Int -> Int
+repeat n acc =
+    if n == 0 then
+        acc
+
+    else
+        repeat (n - 1) (weigh 1 acc (collect 60 n []))
+
+
+collect : Int -> Int -> List Int -> List Int
+collect k x acc =
+    if k == 0 then
+        List.reverse acc
+
+    else
+        collect (k - 1) (x * 5 + 1) (x :: acc)
+
+
+weigh : Int -> Int -> List Int -> Int
+weigh k acc list =
+    case list of
+        [] ->
+            acc
+
+        x :: rest ->
+            weigh (k + 1) (acc + k * x) rest
+
+
+main : Cli.Program
+main =
+    Cli.program identity
+        (Cli.arguments
+            |> Task.andThen
+                (\args ->
+                    Console.printLine (run (args |> List.head |> Maybe.andThen String.toInt |> Maybe.withDefault 300000))
+                )
+            |> Task.map (\_ -> 0)
+        )
