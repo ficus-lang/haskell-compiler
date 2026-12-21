@@ -44,6 +44,5 @@ it.
 
 ## 3. Added
 
-Six cases in the gate step `strideguard` (`cases/Rev*.fic`; faults for `RevHelpers` only): 17
-programs, about 7 minutes, expected line raised. All six pass `run.py` on `elmficPT1`; the step's run through `gates.sh` was still
-waiting for the gate lock when this was written.
+Six cases in the gate step `strideguard` (`cases/Rev*.fic`; faults for `RevHelpers` only), expected line raised. The step through
+`gates.sh` on `elmficPT1`: 17 programs, 0 failed, 115 fast loops taken 1613 times, 250 faults rejected; 6.5 minutes (before: 4.6).
