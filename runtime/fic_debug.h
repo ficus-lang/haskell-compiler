@@ -117,5 +117,6 @@ static void fic_todo(fic_ref msg) {
   fputs("TODO\n\n", stderr);
   fwrite(FIC_STR(msg)->data, 1, (size_t)FIC_STR(msg)->len, stderr);
   fputc('\n', stderr);
+  FIC_CRASHING();
   exit(1);
 }

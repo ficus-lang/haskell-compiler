@@ -54,6 +54,7 @@ static int fic_i_cmp(int64_t a, int64_t b) { return a < b ? -1 : a > b ? 1 : 0; 
 /* `==` on two different functions: Elm's runtime error (`_Debug_crash(5)`, the text of a development build) */
 static void fic_panic_eq_fun(void) {
   fputs("Trying to use `(==)` on functions.\nThere is no way to know if functions are \"the same\" in the Elm sense.\nRead more about this at https://package.elm-lang.org/packages/elm/core/latest/Basics#== which describes why it is this way and what the better version will look like.\n", stderr);
+  FIC_CRASHING();
   exit(1);
 }
 

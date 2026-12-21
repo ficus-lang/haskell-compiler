@@ -157,6 +157,7 @@ static void fic_conc_owner_check(fic_cproc *c, const char *what) {
     fic_mt_crash_flush();                                            /* T1c-3 S4 */
 #endif
     fprintf(stderr, "Concurrent.%s: the mailbox belongs to another process (only the body given to spawnWith may receive from it)\n", what);
+    FIC_CRASHING();
     exit(1);
   }
 }

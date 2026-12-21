@@ -2,6 +2,25 @@
 #include <math.h>
 #include <stdint.h>
 
+/* POST44-FIX: a crash of the program (Debug.todo, a forced lazy value, `==` on functions, a too deep Json value, a mailbox misuse) ends it with
+   live objects by design. Under AddressSanitizer the leak check at the end (LeakSanitizer asks this function) is left out after such a crash;
+   the crash text and the exit code are unchanged. Other builds: nothing. */
+#if defined(__SANITIZE_ADDRESS__)
+#  define FIC_ASAN_BUILD 1
+#elif defined(__has_feature)
+#  if __has_feature(address_sanitizer)
+#    define FIC_ASAN_BUILD 1
+#  endif
+#endif
+#ifdef FIC_ASAN_BUILD
+static volatile int fic_crashing;
+int __lsan_is_turned_off(void);
+int __lsan_is_turned_off(void) { return fic_crashing; }
+#  define FIC_CRASHING() (fic_crashing = 1)
+#else
+#  define FIC_CRASHING() ((void)0)
+#endif
+
 #define FIC_UNREACHABLE() abort()         /* a case of Elm is exhaustive */
 
 #define FIC_SUB64(a, b) ((int64_t)((uint64_t)(a) - (uint64_t)(b)))

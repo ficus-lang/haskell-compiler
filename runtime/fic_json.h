@@ -189,6 +189,7 @@ static void fic_json_put_string(fic_sb *b, fic_ref s) {
 
 static void fic_json_too_deep(const char *what) {
   fprintf(stderr, "%s: the Json value is nested more than %d levels.\n", what, (int)FIC_JSON_MAX_DEPTH);
+  FIC_CRASHING();
   exit(1);
 }
 

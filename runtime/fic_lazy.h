@@ -28,6 +28,7 @@ FIC_STATIC_ASSERT(offsetof(fic_lazy, slot) == 8, lazy_slot);
 
 static void fic_lazy_crash(void) {
   fputs(FIC_LAZY_CRASH_TEXT "\n", stderr);
+  FIC_CRASHING();
   exit(1);
 }
 
