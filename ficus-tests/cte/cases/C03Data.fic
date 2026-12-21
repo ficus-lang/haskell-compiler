@@ -146,6 +146,11 @@ charKinds =
     List.map charKind [ 'a', '\n', 'q' ]
 
 
+reversed : List String
+reversed =
+    List.reverse [ "x", "yz", "" ] ++ List.reverse []
+
+
 word : String -> Int
 word s =
     case s of

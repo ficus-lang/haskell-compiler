@@ -289,7 +289,9 @@ kernel cx name key args =
     Left why -> stuck why
     Right v ->
       do  modify' (\st -> st { stKernels = Set.insert name (stKernels st) })
-          if name == "elm/core:List.cons" || isCell v then cells cx 1 else return ()
+          case (name, args) of
+            ("elm/core:List.reverse", [VList xs]) -> cells cx (length xs)     -- RT-PERF2 4: a new list of the same length
+            _ -> if name == "elm/core:List.cons" || isCell v then cells cx 1 else return ()
           return v
 
 

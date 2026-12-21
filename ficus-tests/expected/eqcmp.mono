@@ -11,7 +11,7 @@ clone c6   def: author/project:EqCmp.build   key: ()   kind: function   init: 6 
 clone c7   def: author/project:EqCmp.ord   key: ()   kind: function   init: 8   needs: 
 clone c8   def: author/project:EqCmp.b2i   key: ()   kind: function   init: 9   needs: 
 clone c9   def: author/project:EqCmp.main   key: ()   kind: value   init: 10   needs: c4,c5
--- program: 89 clones, reachable from main, dependencies first
+-- program: 86 clones, reachable from main, dependencies first
 clone c2   def: author/project:EqCmp.b2i   key: ()   kind: function   params: x:enum   result: i64
   If :: i64
     Local x :: enum
@@ -230,17 +230,6 @@ clone c15   def: author/project:EqCmp.showPairs   key: ()   kind: function   par
         Lit "" :: ref
         Local xs :: ref
       Lit "]" :: ref
-clone c86   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv86_0:ref _kv86_1:ref   result: ref
-  Call :: ref
-    Kernel elm/core:List.cons (v0=ref) :: ref
-    Local _kv86_0 :: ref
-    Local _kv86_1 :: ref
-clone c76   def: elm/core:List.reverse   key: (v0=ref)   name: reverse__ref   kind: function   params: list:ref   result: ref
-  Call :: ref
-    Global c46 :: ref
-    Global c86 :: ref
-    List :: ref
-    Local list :: ref
 clone c64   def: elm/core:List.foldrHelper   key: (v0=ref; v1=ref)   name: foldrHelper__ref__ref   kind: function   params: fn:ref acc:ref ctr:i64 ls:ref   result: ref
   Case :: ref
     Local ls :: ref
@@ -291,7 +280,7 @@ clone c64   def: elm/core:List.foldrHelper   key: (v0=ref; v1=ref)   name: foldr
                         Local fn :: ref
                         Local acc :: ref
                         Call :: ref
-                          Global c76 :: ref
+                          Kernel elm/core:List.reverse (v0=ref) :: ref
                           Local r4 :: ref
                       Call :: ref
                         Global c64 :: ref
@@ -322,17 +311,6 @@ clone c49   def: elm/core:List.foldr   key: (v0=ref; v1=ref)   name: foldr__ref_
     Local acc :: ref
     Lit 0 :: i64
     Local ls :: ref
-clone c65   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv65_0:i64 _kv65_1:ref   result: ref
-  Call :: ref
-    Kernel elm/core:List.cons (v0=i64) :: ref
-    Local _kv65_0 :: i64
-    Local _kv65_1 :: ref
-clone c84   def: elm/core:List.reverse   key: (v0=i64)   name: reverse__i64   kind: function   params: list:ref   result: ref
-  Call :: ref
-    Global c42 :: ref
-    Global c65 :: ref
-    List :: ref
-    Local list :: ref
 clone c75   def: elm/core:List.foldrHelper   key: (v0=i64; v1=ref)   name: foldrHelper__i64__ref   kind: function   params: fn:ref acc:ref ctr:i64 ls:ref   result: ref
   Case :: ref
     Local ls :: ref
@@ -383,7 +361,7 @@ clone c75   def: elm/core:List.foldrHelper   key: (v0=i64; v1=ref)   name: foldr
                         Local fn :: ref
                         Local acc :: ref
                         Call :: ref
-                          Global c84 :: ref
+                          Kernel elm/core:List.reverse (v0=i64) :: ref
                           Local r4 :: ref
                       Call :: ref
                         Global c75 :: ref
@@ -414,6 +392,11 @@ clone c62   def: elm/core:List.foldr   key: (v0=i64; v1=ref)   name: foldr__i64_
     Local acc :: ref
     Lit 0 :: i64
     Local ls :: ref
+clone c65   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv65_0:i64 _kv65_1:ref   result: ref
+  Call :: ref
+    Kernel elm/core:List.cons (v0=i64) :: ref
+    Local _kv65_0 :: i64
+    Local _kv65_1 :: ref
 clone c50   def: elm/core:List.append   key: (v0=i64)   name: append__i64   kind: function   params: xs:ref ys:ref   result: ref
   Case :: ref
     Local ys :: ref
@@ -547,7 +530,7 @@ clone c25   def: author/project:FicOverlaySort.listSort   key: (v0=type (elm/cor
       Call :: ref
         Kernel elm/core:Vector.fromList (v0=type (elm/core:List.List elm/core:Basics.Int)) :: ref
         Local xs :: ref
-clone c77   def: author/project:Vector.permuteHelp   key: (v0=type elm/core:Basics.Int)   name: permuteHelp__i64   kind: function   params: k:i64 n:i64 v:ref idx:ref acc:ref   result: ref
+clone c76   def: author/project:Vector.permuteHelp   key: (v0=type elm/core:Basics.Int)   name: permuteHelp__i64   kind: function   params: k:i64 n:i64 v:ref idx:ref acc:ref   result: ref
   If :: ref
     Call :: enum
       Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
@@ -555,7 +538,7 @@ clone c77   def: author/project:Vector.permuteHelp   key: (v0=type elm/core:Basi
       Local n :: i64
     Local acc :: ref
     Call :: ref
-      Global c77 :: ref
+      Global c76 :: ref
       Call :: i64
         Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
         Local k :: i64
@@ -575,7 +558,7 @@ clone c77   def: author/project:Vector.permuteHelp   key: (v0=type elm/core:Basi
         Local acc :: ref
 clone c67   def: author/project:Vector.permute   key: (v0=type elm/core:Basics.Int)   name: permute__i64   kind: function   params: v:ref idx:ref   result: ref
   Call :: ref
-    Global c77 :: ref
+    Global c76 :: ref
     Lit 0 :: i64
     Call :: i64
       Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
@@ -587,7 +570,7 @@ clone c67   def: author/project:Vector.permute   key: (v0=type elm/core:Basics.I
       Call :: i64
         Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
         Local idx :: ref
-clone c78   def: author/project:Vector.mapHelp   key: (v0=type elm/core:Basics.Int; v1=type elm/core:Basics.Int)   name: mapHelp__i64__i64   kind: function   params: i:i64 n:i64 f:ref v:ref acc:ref   result: ref
+clone c77   def: author/project:Vector.mapHelp   key: (v0=type elm/core:Basics.Int; v1=type elm/core:Basics.Int)   name: mapHelp__i64__i64   kind: function   params: i:i64 n:i64 f:ref v:ref acc:ref   result: ref
   If :: ref
     Call :: enum
       Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
@@ -595,7 +578,7 @@ clone c78   def: author/project:Vector.mapHelp   key: (v0=type elm/core:Basics.I
       Local n :: i64
     Local acc :: ref
     Call :: ref
-      Global c78 :: ref
+      Global c77 :: ref
       Call :: i64
         Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
         Local i :: i64
@@ -614,7 +597,7 @@ clone c78   def: author/project:Vector.mapHelp   key: (v0=type elm/core:Basics.I
         Local acc :: ref
 clone c68   def: author/project:Vector.map   key: (v0=type elm/core:Basics.Int; v1=type elm/core:Basics.Int)   name: map__i64__i64   kind: function   params: f:ref v:ref   result: ref
   Call :: ref
-    Global c78 :: ref
+    Global c77 :: ref
     Lit 0 :: i64
     Call :: i64
       Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
@@ -657,7 +640,7 @@ clone c27   def: author/project:EqCmp.lambda@182:72   key: ()   kind: function  
   Call :: i64
     Kernel elm/core:Basics.negate (v0=type elm/core:Basics.Int) :: ref
     Local x :: i64
-clone c79   def: author/project:Vector.permuteHelp   key: (v0=type (elm/core:Basics.Int, elm/core:String.String))   name: permuteHelp__t   kind: function   params: k:i64 n:i64 v:ref idx:ref acc:ref   result: ref
+clone c78   def: author/project:Vector.permuteHelp   key: (v0=type (elm/core:Basics.Int, elm/core:String.String))   name: permuteHelp__t   kind: function   params: k:i64 n:i64 v:ref idx:ref acc:ref   result: ref
   If :: ref
     Call :: enum
       Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
@@ -665,7 +648,7 @@ clone c79   def: author/project:Vector.permuteHelp   key: (v0=type (elm/core:Bas
       Local n :: i64
     Local acc :: ref
     Call :: ref
-      Global c79 :: ref
+      Global c78 :: ref
       Call :: i64
         Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
         Local k :: i64
@@ -685,7 +668,7 @@ clone c79   def: author/project:Vector.permuteHelp   key: (v0=type (elm/core:Bas
         Local acc :: ref
 clone c69   def: author/project:Vector.permute   key: (v0=type (elm/core:Basics.Int, elm/core:String.String))   name: permute__t   kind: function   params: v:ref idx:ref   result: ref
   Call :: ref
-    Global c79 :: ref
+    Global c78 :: ref
     Lit 0 :: i64
     Call :: i64
       Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
@@ -697,7 +680,7 @@ clone c69   def: author/project:Vector.permute   key: (v0=type (elm/core:Basics.
       Call :: i64
         Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
         Local idx :: ref
-clone c80   def: author/project:Vector.mapHelp   key: (v0=type (elm/core:Basics.Int, elm/core:String.String); v1=type elm/core:Basics.Int)   name: mapHelp__t__i64   kind: function   params: i:i64 n:i64 f:ref v:ref acc:ref   result: ref
+clone c79   def: author/project:Vector.mapHelp   key: (v0=type (elm/core:Basics.Int, elm/core:String.String); v1=type elm/core:Basics.Int)   name: mapHelp__t__i64   kind: function   params: i:i64 n:i64 f:ref v:ref acc:ref   result: ref
   If :: ref
     Call :: enum
       Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
@@ -705,7 +688,7 @@ clone c80   def: author/project:Vector.mapHelp   key: (v0=type (elm/core:Basics.
       Local n :: i64
     Local acc :: ref
     Call :: ref
-      Global c80 :: ref
+      Global c79 :: ref
       Call :: i64
         Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
         Local i :: i64
@@ -724,7 +707,7 @@ clone c80   def: author/project:Vector.mapHelp   key: (v0=type (elm/core:Basics.
         Local acc :: ref
 clone c70   def: author/project:Vector.map   key: (v0=type (elm/core:Basics.Int, elm/core:String.String); v1=type elm/core:Basics.Int)   name: map__t__i64   kind: function   params: f:ref v:ref   result: ref
   Call :: ref
-    Global c80 :: ref
+    Global c79 :: ref
     Lit 0 :: i64
     Call :: i64
       Kernel elm/core:Vector.length (v0=type (elm/core:Basics.Int, elm/core:String.String)) :: ref
@@ -763,7 +746,7 @@ clone c28   def: author/project:FicOverlaySort.listSortBy   key: (v0=type (elm/c
       Call :: ref
         Kernel elm/core:Vector.fromList (v0=type (elm/core:Basics.Int, elm/core:String.String)) :: ref
         Local xs :: ref
-clone c81   def: author/project:Vector.mapHelp   key: (v0=type (elm/core:Basics.Int, elm/core:String.String); v1=type elm/core:String.String)   name: mapHelp__t__t   kind: function   params: i:i64 n:i64 f:ref v:ref acc:ref   result: ref
+clone c80   def: author/project:Vector.mapHelp   key: (v0=type (elm/core:Basics.Int, elm/core:String.String); v1=type elm/core:String.String)   name: mapHelp__t__t   kind: function   params: i:i64 n:i64 f:ref v:ref acc:ref   result: ref
   If :: ref
     Call :: enum
       Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
@@ -771,7 +754,7 @@ clone c81   def: author/project:Vector.mapHelp   key: (v0=type (elm/core:Basics.
       Local n :: i64
     Local acc :: ref
     Call :: ref
-      Global c81 :: ref
+      Global c80 :: ref
       Call :: i64
         Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
         Local i :: i64
@@ -790,7 +773,7 @@ clone c81   def: author/project:Vector.mapHelp   key: (v0=type (elm/core:Basics.
         Local acc :: ref
 clone c71   def: author/project:Vector.map   key: (v0=type (elm/core:Basics.Int, elm/core:String.String); v1=type elm/core:String.String)   name: map__t__t   kind: function   params: f:ref v:ref   result: ref
   Call :: ref
-    Global c81 :: ref
+    Global c80 :: ref
     Lit 0 :: i64
     Call :: i64
       Kernel elm/core:Vector.length (v0=type (elm/core:Basics.Int, elm/core:String.String)) :: ref
@@ -845,7 +828,7 @@ clone c30   def: elm/core:List.map   key: (v0=ref; v1=ref)   name: map__ref__ref
 clone c31   def: author/project:EqCmp.lambda@185:75   key: ()   kind: function   params: p:struct(i64,ref,i64)   result: ref   lifted-from: c1
   Access .name #1 :: ref
     Local p :: struct(i64,ref,i64)
-clone c82   def: author/project:Vector.permuteHelp   key: (v0=type {age:elm/core:Basics.Int, name:elm/core:String.String, score:elm/core:Basics.Int})   name: permuteHelp__t   kind: function   params: k:i64 n:i64 v:ref idx:ref acc:ref   result: ref
+clone c81   def: author/project:Vector.permuteHelp   key: (v0=type {age:elm/core:Basics.Int, name:elm/core:String.String, score:elm/core:Basics.Int})   name: permuteHelp__t   kind: function   params: k:i64 n:i64 v:ref idx:ref acc:ref   result: ref
   If :: ref
     Call :: enum
       Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
@@ -853,7 +836,7 @@ clone c82   def: author/project:Vector.permuteHelp   key: (v0=type {age:elm/core
       Local n :: i64
     Local acc :: ref
     Call :: ref
-      Global c82 :: ref
+      Global c81 :: ref
       Call :: i64
         Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
         Local k :: i64
@@ -873,7 +856,7 @@ clone c82   def: author/project:Vector.permuteHelp   key: (v0=type {age:elm/core
         Local acc :: ref
 clone c72   def: author/project:Vector.permute   key: (v0=type {age:elm/core:Basics.Int, name:elm/core:String.String, score:elm/core:Basics.Int})   name: permute__t   kind: function   params: v:ref idx:ref   result: ref
   Call :: ref
-    Global c82 :: ref
+    Global c81 :: ref
     Lit 0 :: i64
     Call :: i64
       Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
@@ -885,7 +868,7 @@ clone c72   def: author/project:Vector.permute   key: (v0=type {age:elm/core:Bas
       Call :: i64
         Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
         Local idx :: ref
-clone c83   def: author/project:Vector.mapHelp   key: (v0=type {age:elm/core:Basics.Int, name:elm/core:String.String, score:elm/core:Basics.Int}; v1=type elm/core:Basics.Int)   name: mapHelp__t__i64   kind: function   params: i:i64 n:i64 f:ref v:ref acc:ref   result: ref
+clone c82   def: author/project:Vector.mapHelp   key: (v0=type {age:elm/core:Basics.Int, name:elm/core:String.String, score:elm/core:Basics.Int}; v1=type elm/core:Basics.Int)   name: mapHelp__t__i64   kind: function   params: i:i64 n:i64 f:ref v:ref acc:ref   result: ref
   If :: ref
     Call :: enum
       Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
@@ -893,7 +876,7 @@ clone c83   def: author/project:Vector.mapHelp   key: (v0=type {age:elm/core:Bas
       Local n :: i64
     Local acc :: ref
     Call :: ref
-      Global c83 :: ref
+      Global c82 :: ref
       Call :: i64
         Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
         Local i :: i64
@@ -912,7 +895,7 @@ clone c83   def: author/project:Vector.mapHelp   key: (v0=type {age:elm/core:Bas
         Local acc :: ref
 clone c73   def: author/project:Vector.map   key: (v0=type {age:elm/core:Basics.Int, name:elm/core:String.String, score:elm/core:Basics.Int}; v1=type elm/core:Basics.Int)   name: map__t__i64   kind: function   params: f:ref v:ref   result: ref
   Call :: ref
-    Global c83 :: ref
+    Global c82 :: ref
     Lit 0 :: i64
     Call :: i64
       Kernel elm/core:Vector.length (v0=type {age:elm/core:Basics.Int, name:elm/core:String.String, score:elm/core:Basics.Int}) :: ref
@@ -999,7 +982,7 @@ clone c38   def: elm/core:List.sum   key: (v0=type elm/core:Basics.Int)   name: 
     Global c60 :: ref
     Lit 0 :: i64
     Local numbers :: ref
-clone c85   def: elm/core:List.takeReverse   key: (v0=i64)   name: takeReverse__i64   kind: function   params: n:i64 list:ref kept:ref   result: ref
+clone c83   def: elm/core:List.takeReverse   key: (v0=i64)   name: takeReverse__i64   kind: function   params: n:i64 list:ref kept:ref   result: ref
   If :: ref
     Call :: enum
       Kernel elm/core:Basics.le (v0=type elm/core:Basics.Int) :: ref
@@ -1012,7 +995,7 @@ clone c85   def: elm/core:List.takeReverse   key: (v0=i64)   name: takeReverse__
         Local kept :: ref
       branch x :: i64 :: xs :: ref :: ref
         Call :: ref
-          Global c85 :: ref
+          Global c83 :: ref
           Call :: i64
             Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
             Local n :: i64
@@ -1024,9 +1007,9 @@ clone c85   def: elm/core:List.takeReverse   key: (v0=i64)   name: takeReverse__
             Local kept :: ref
 clone c74   def: elm/core:List.takeTailRec   key: (v0=i64)   name: takeTailRec__i64   kind: function   params: n:i64 list:ref   result: ref
   Call :: ref
-    Global c84 :: ref
+    Kernel elm/core:List.reverse (v0=i64) :: ref
     Call :: ref
-      Global c85 :: ref
+      Global c83 :: ref
       Local n :: i64
       Local list :: ref
       List :: ref
@@ -2295,15 +2278,15 @@ clone c1   def: init   key: ()   kind: function   params: _a0:unit   result: str
                                                                                                                                                                   Tuple :: struct(unit,ref)
                                                                                                                                                                     Lit () :: unit
                                                                                                                                                                     Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
-clone c87   def: update   key: ()   kind: function   params: _a0:unit _a1:unit   result: struct(unit,ref)   lifted-from: c0
+clone c84   def: update   key: ()   kind: function   params: _a0:unit _a1:unit   result: struct(unit,ref)   lifted-from: c0
   Tuple :: struct(unit,ref)
     Lit () :: unit
     Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
-clone c88   def: subscriptions   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c0
+clone c85   def: subscriptions   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c0
   Kernel elm/core:Platform.Sub.none (v0=unit) :: ref
 clone c0   def: author/project:EqCmp.main   key: ()   kind: value   params:    result: ref
   Call :: ref
     Kernel elm/core:Platform.worker (v0=unit; v1=unit; v2=unit) :: ref
     Global c1 :: ref
-    Global c87 :: ref
-    Global c88 :: ref
+    Global c84 :: ref
+    Global c85 :: ref

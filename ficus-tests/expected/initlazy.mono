@@ -10,7 +10,7 @@ clone c6   def: author/project:Initlazy.zb   key: ()   kind: value   init: 6   n
 clone c7   def: author/project:Initlazy.za   key: ()   kind: value   init: 7   needs: c6,c8
 clone c8   def: author/project:Initlazy.zc   key: ()   kind: value   init: 8   needs: c6,c7
 clone c9   def: author/project:Initlazy.main   key: ()   kind: value   init: 9   needs: c4,c5,c6,c7,c8
--- program: 29 clones, reachable from main, dependencies first
+-- program: 27 clones, reachable from main, dependencies first
 clone c23   def: elm/core:List.foldl   key: (v0=ref; v1=ref)   name: foldl__ref__ref   kind: function   params: func:ref acc:ref list:ref   result: ref
   Case :: ref
     Local list :: ref
@@ -25,17 +25,6 @@ clone c23   def: elm/core:List.foldl   key: (v0=ref; v1=ref)   name: foldl__ref_
           Local x :: ref
           Local acc :: ref
         Local xs :: ref
-clone c26   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv26_0:ref _kv26_1:ref   result: ref
-  Call :: ref
-    Kernel elm/core:List.cons (v0=ref) :: ref
-    Local _kv26_0 :: ref
-    Local _kv26_1 :: ref
-clone c24   def: elm/core:List.reverse   key: (v0=ref)   name: reverse__ref   kind: function   params: list:ref   result: ref
-  Call :: ref
-    Global c23 :: ref
-    Global c26 :: ref
-    List :: ref
-    Local list :: ref
 clone c17   def: elm/core:List.foldrHelper   key: (v0=ref; v1=ref)   name: foldrHelper__ref__ref   kind: function   params: fn:ref acc:ref ctr:i64 ls:ref   result: ref
   Case :: ref
     Local ls :: ref
@@ -86,7 +75,7 @@ clone c17   def: elm/core:List.foldrHelper   key: (v0=ref; v1=ref)   name: foldr
                         Local fn :: ref
                         Local acc :: ref
                         Call :: ref
-                          Global c24 :: ref
+                          Kernel elm/core:List.reverse (v0=ref) :: ref
                           Local r4 :: ref
                       Call :: ref
                         Global c17 :: ref
@@ -158,7 +147,7 @@ clone c10   def: author/project:Initlazy.alt   key: ()   kind: function   params
   Global c19 :: ref
 clone c12   def: author/project:Initlazy.leaf   key: ()   kind: function   params: _a0:ref   result: i64
   Lit 100 :: i64
-clone c25   def: author/project:Initlazy.lambda@20:5   key: ()   kind: function   params: xs:ref   result: i64   lifted-from: c20
+clone c24   def: author/project:Initlazy.lambda@20:5   key: ()   kind: function   params: xs:ref   result: i64   lifted-from: c20
   Call :: i64
     Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
     Lit 1 :: i64
@@ -166,7 +155,7 @@ clone c25   def: author/project:Initlazy.lambda@20:5   key: ()   kind: function 
       Local p :: ref
       Local xs :: ref
 clone c20   def: author/project:Initlazy.wrap   key: ()   kind: function   params: p:ref   result: ref
-  Global c25 :: ref
+  Global c24 :: ref
 clone c3   def: author/project:Initlazy.za   key: ()   kind: value   params:    result: ref
   Call :: ref
     Global c8 :: ref
@@ -286,15 +275,15 @@ clone c1   def: init   key: ()   kind: function   params: _a0:unit   result: str
         Tuple :: struct(unit,ref)
           Lit () :: unit
           Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
-clone c27   def: update   key: ()   kind: function   params: _a0:unit m:unit   result: struct(unit,ref)   lifted-from: c0
+clone c25   def: update   key: ()   kind: function   params: _a0:unit m:unit   result: struct(unit,ref)   lifted-from: c0
   Tuple :: struct(unit,ref)
     Local m :: unit
     Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
-clone c28   def: subscriptions   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c0
+clone c26   def: subscriptions   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c0
   Kernel elm/core:Platform.Sub.none (v0=unit) :: ref
 clone c0   def: author/project:Initlazy.main   key: ()   kind: value   params:    result: ref
   Call :: ref
     Kernel elm/core:Platform.worker (v0=unit; v1=unit; v2=unit) :: ref
     Global c1 :: ref
-    Global c27 :: ref
-    Global c28 :: ref
+    Global c25 :: ref
+    Global c26 :: ref

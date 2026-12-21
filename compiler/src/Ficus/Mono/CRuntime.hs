@@ -13,6 +13,7 @@ module Ficus.Mono.CRuntime
   , jsonRuntime
   , bytesRuntime
   , regexRuntime
+  , listRuntime
   , vdomRuntime
   , vdomDiffRuntime
   , vdomDiffRuntimeMt
@@ -138,6 +139,12 @@ bytesRuntime =
 regexRuntime :: String
 regexRuntime =
   $(embedFiles [ "runtime/fic_regex.h" ])
+
+
+-- RT-PERF2 4: List.reverse that reuses the cells with one owner (needs only the prelude): emitted only by programs that use it
+listRuntime :: String
+listRuntime =
+  $(embedFiles [ "runtime/fic_list.h" ])
 
 
 -- DOM-a: the virtual DOM of elm/virtual-dom and toHtml (needs the closure, JsArray, String and Json runtimes): emitted only by programs

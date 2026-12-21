@@ -32,7 +32,7 @@ import qualified Ficus.Mono.MtMode as MtMode
 import qualified Ficus.Mono.MtSelect as MtSelect
 import qualified Ficus.Mono.MtSched as MtSched
 import qualified Ficus.Mono.MtSites as MtSites
-import Ficus.Mono.CRuntime (bytesRuntime, closureRuntime, closureRuntimeMt, fdlibmRuntime, ffiRuntime, ffiRuntimeMt, ffiVecRuntime, ffiVecRuntimeMt, jsArrayRuntime, jsArrayRuntimeMt, jsonRuntime, platformRuntime, portsRuntime, prelude, preludeMt, schedRuntime, regexRuntime, vdomRuntime, vdomDiffRuntime, vdomDiffRuntimeMt, sizedRuntime, sortRuntime, sortRuntimeMt, stringRuntime, stringRuntimeMt, vectorRuntime, vectorRuntimeMt)
+import Ficus.Mono.CRuntime (bytesRuntime, closureRuntime, closureRuntimeMt, fdlibmRuntime, ffiRuntime, ffiRuntimeMt, ffiVecRuntime, ffiVecRuntimeMt, jsArrayRuntime, jsArrayRuntimeMt, jsonRuntime, listRuntime, platformRuntime, portsRuntime, prelude, preludeMt, schedRuntime, regexRuntime, vdomRuntime, vdomDiffRuntime, vdomDiffRuntimeMt, sizedRuntime, sortRuntime, sortRuntimeMt, stringRuntime, stringRuntimeMt, vectorRuntime, vectorRuntimeMt)
 import Ficus.Mono.Program (Shape(..), programShape)
 import Ficus.Mono.ManagerOrder (Entry)
 import Ficus.Mono.ManagerTable (Slot(..), managerSlots, mapPairs)
@@ -163,6 +163,7 @@ generateFor native order rcMode program =
                     ++ (if FileSystem.bodyUsesFs body then MtMode.pick mtConc FileSystem.fsRuntime FileSystem.fsRuntimeMt ++ "\n" else "")     -- IO-d: FileSystem's shims
                     ++ (if "fic_hash_" `List.isInfixOf` body then Derived.hashRuntime ++ "\n" else "")
                     ++ (if any (`List.isInfixOf` body) ["fic_vector_", "FIC_VECTOR_"] then MtMode.pick mt vectorRuntime vectorRuntimeMt ++ "\n" else "")
+                    ++ (if "fic_list_reverse" `List.isInfixOf` body then listRuntime ++ "\n" else "")     -- RT-PERF2 4
                     ++ (if any (`List.isInfixOf` body) ["fic_word", "fic_task_", "fic_bag_leaf", "fic_bag_batch", "fic_bag_map", "fic_mgr_def", "fic_port_", "fic_ja_", "fic_us_", "fic_pk_", "fic_json_", "fic_jd_", "fic_bytes_", "fic_re_", "fic_vsort", "fic_vdom_", "fic_file_", "fic_lazy_"] then MtMode.pick mt closureRuntime closureRuntimeMt ++ "\n" else "")
                     ++ (if lazyUsed body then MtMode.pick mt lazyRuntime lazyRuntimeMt ++ "\n" else "")     -- LAZY-1a: the cells of Lazy, after the closure runtime
                     ++ (if cellUsed body then cellRuntime ++ "\n" else "")     -- T5-rules4: the write of Kernel.IORef

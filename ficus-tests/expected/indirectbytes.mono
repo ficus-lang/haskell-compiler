@@ -1,7 +1,7 @@
 -- mono: stage (iii) slice 3b, modules=27
 -- module author/project:IndirectBytes (project)
 clone c0   def: author/project:IndirectBytes.main   key: ()   kind: value   init: 0   needs: 
--- program: 80 clones, reachable from main, dependencies first
+-- program: 79 clones, reachable from main, dependencies first
 clone c18   def: elm/core:List.foldl   key: (v0=ref; v1=ref)   name: foldl__ref__ref   kind: function   params: func:ref acc:ref list:ref   result: ref
   Case :: ref
     Local list :: ref
@@ -16,17 +16,6 @@ clone c18   def: elm/core:List.foldl   key: (v0=ref; v1=ref)   name: foldl__ref_
           Local x :: ref
           Local acc :: ref
         Local xs :: ref
-clone c26   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv26_0:ref _kv26_1:ref   result: ref
-  Call :: ref
-    Kernel elm/core:List.cons (v0=ref) :: ref
-    Local _kv26_0 :: ref
-    Local _kv26_1 :: ref
-clone c19   def: elm/core:List.reverse   key: (v0=ref)   name: reverse__ref   kind: function   params: list:ref   result: ref
-  Call :: ref
-    Global c18 :: ref
-    Global c26 :: ref
-    List :: ref
-    Local list :: ref
 clone c12   def: elm/core:List.foldrHelper   key: (v0=ref; v1=ref)   name: foldrHelper__ref__ref   kind: function   params: fn:ref acc:ref ctr:i64 ls:ref   result: ref
   Case :: ref
     Local ls :: ref
@@ -77,7 +66,7 @@ clone c12   def: elm/core:List.foldrHelper   key: (v0=ref; v1=ref)   name: foldr
                         Local fn :: ref
                         Local acc :: ref
                         Call :: ref
-                          Global c19 :: ref
+                          Kernel elm/core:List.reverse (v0=ref) :: ref
                           Local r4 :: ref
                       Call :: ref
                         Global c12 :: ref
@@ -148,7 +137,7 @@ clone c13   def: author/project:FicOverlayBytes.decode   key: (v0=ref)   name: d
           Call :: ref
             Ctor Just tag 0 (v0=ref) :: ref
             Local a :: ref
-clone c27   def: author/project:FicOverlayBytes.loopHelp   key: (v0=ref; v1=ref)   name: loopHelp__ref__ref   kind: function   params: state:ref callback:ref bites:ref offset:i64   result: struct(i64,ref)
+clone c26   def: author/project:FicOverlayBytes.loopHelp   key: (v0=ref; v1=ref)   name: loopHelp__ref__ref   kind: function   params: state:ref callback:ref bites:ref offset:i64   result: struct(i64,ref)
   Let decoder@284:9 :: struct(i64,ref)
     Call :: ref
       Local callback :: ref
@@ -171,7 +160,7 @@ clone c27   def: author/project:FicOverlayBytes.loopHelp   key: (v0=ref; v1=ref)
             Local step :: ref
             branch Loop #0 newState :: ref :: ref
               Call :: struct(i64,ref)
-                Global c27 :: ref
+                Global c26 :: ref
                 Local newState :: ref
                 Local callback :: ref
                 Local bites :: ref
@@ -180,20 +169,20 @@ clone c27   def: author/project:FicOverlayBytes.loopHelp   key: (v0=ref; v1=ref)
               Tuple :: struct(i64,ref)
                 Local newOffset :: i64
                 Local result :: ref
-clone c28   def: author/project:FicOverlayBytes.lambda@278:11   key: ()   outer: c20 (v0=ref; v1=ref)   kind: function   params: _pb28_0:ref _pb28_1:i64   result: struct(i64,ref)   lifted-from: c20
+clone c27   def: author/project:FicOverlayBytes.lambda@278:11   key: ()   outer: c19 (v0=ref; v1=ref)   kind: function   params: _pb27_0:ref _pb27_1:i64   result: struct(i64,ref)   lifted-from: c19
   Call :: struct(i64,ref)
-    Global c27 :: ref
-    Local _pa28_0 :: ref
-    Local _pa28_1 :: ref
-    Local _pb28_0 :: ref
-    Local _pb28_1 :: i64
-clone c20   def: author/project:FicOverlayBytes.loop   key: (v0=ref; v1=ref)   name: loop__ref__ref   kind: function   params: state:ref callback:ref   result: ref
-  Let _pa28_0 :: ref
+    Global c26 :: ref
+    Local _pa27_0 :: ref
+    Local _pa27_1 :: ref
+    Local _pb27_0 :: ref
+    Local _pb27_1 :: i64
+clone c19   def: author/project:FicOverlayBytes.loop   key: (v0=ref; v1=ref)   name: loop__ref__ref   kind: function   params: state:ref callback:ref   result: ref
+  Let _pa27_0 :: ref
     Local state :: ref
-    Let _pa28_1 :: ref
+    Let _pa27_1 :: ref
       Local callback :: ref
-      Global c28 :: ref
-clone c46   def: author/project:FicOverlayBytes.lambda@183:10   key: ()   outer: c29 (v0=ref; v1=ref)   kind: function   params: bites:ref offset:i64   result: struct(i64,ref)   lifted-from: c29
+      Global c27 :: ref
+clone c45   def: author/project:FicOverlayBytes.lambda@183:10   key: ()   outer: c28 (v0=ref; v1=ref)   kind: function   params: bites:ref offset:i64   result: struct(i64,ref)   lifted-from: c28
   Case :: struct(i64,ref)
     Call :: struct(i64,ref)
       Local decodeA@179:9 :: ref
@@ -213,11 +202,11 @@ clone c46   def: author/project:FicOverlayBytes.lambda@183:10   key: ()   outer:
           Call :: ref
             Local func :: ref
             Local a :: ref
-clone c29   def: author/project:FicOverlayBytes.map   key: (v0=ref; v1=ref)   name: map__ref__ref   kind: function   params: func:ref decoderA:ref   result: ref
+clone c28   def: author/project:FicOverlayBytes.map   key: (v0=ref; v1=ref)   name: map__ref__ref   kind: function   params: func:ref decoderA:ref   result: ref
   Let decodeA@179:9 :: ref
     Local decoderA :: ref
-    Global c46 :: ref
-clone c30   def: danfishgold/base64-bytes:Decode.lambda@43:18   key: ()   kind: function   params: result:ref   result: ref   lifted-from: c21
+    Global c45 :: ref
+clone c29   def: danfishgold/base64-bytes:Decode.lambda@43:18   key: ()   kind: function   params: result:ref   result: ref   lifted-from: c20
   Call :: ref
     Ctor Loop tag 0 (v0=ref) :: ref
     Record string remaining :: struct(ref,i64)
@@ -229,7 +218,7 @@ clone c30   def: danfishgold/base64-bytes:Decode.lambda@43:18   key: ()   kind: 
         Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
         Local remaining :: i64
         Lit 18 :: i64
-clone c74   def: author/project:FicOverlayBytes.lambda@206:10   key: ()   outer: c51 (v0=ref; v1=i64; v2=ref)   kind: function   params: bites:ref offset:i64   result: struct(i64,ref)   lifted-from: c51
+clone c73   def: author/project:FicOverlayBytes.lambda@206:10   key: ()   outer: c50 (v0=ref; v1=i64; v2=ref)   kind: function   params: bites:ref offset:i64   result: struct(i64,ref)   lifted-from: c50
   Case :: struct(i64,ref)
     Call :: struct(i64,ref)
       Local decodeA@199:9 :: ref
@@ -264,17 +253,17 @@ clone c74   def: author/project:FicOverlayBytes.lambda@206:10   key: ()   outer:
                   Local func :: ref
                   Local a :: ref
                   Local b :: i64
-clone c51   def: author/project:FicOverlayBytes.map2   key: (v0=ref; v1=i64; v2=ref)   name: map2__ref__i64__ref   kind: function   params: func:ref decoderA:ref decoderB:ref   result: ref
+clone c50   def: author/project:FicOverlayBytes.map2   key: (v0=ref; v1=i64; v2=ref)   name: map2__ref__i64__ref   kind: function   params: func:ref decoderA:ref decoderB:ref   result: ref
   Let decodeB@202:9 :: ref
     Local decoderB :: ref
     Let decodeA@199:9 :: ref
       Local decoderA :: ref
-      Global c74 :: ref
-clone c52   def: elm/core:Basics.apL   key: (v0=i64; v1=ref)   name: apL__i64__ref   kind: function   params: f:ref x:i64   result: ref
+      Global c73 :: ref
+clone c51   def: elm/core:Basics.apL   key: (v0=i64; v1=ref)   name: apL__i64__ref   kind: function   params: f:ref x:i64   result: ref
   Call :: ref
     Local f :: ref
     Local x :: i64
-clone c55   def: author/project:FicOverlayBytes.lambda@206:10   key: ()   outer: c36 (v0=i64; v1=i64; v2=ref)   kind: function   params: bites:ref offset:i64   result: struct(i64,ref)   lifted-from: c36
+clone c54   def: author/project:FicOverlayBytes.lambda@206:10   key: ()   outer: c35 (v0=i64; v1=i64; v2=ref)   kind: function   params: bites:ref offset:i64   result: struct(i64,ref)   lifted-from: c35
   Case :: struct(i64,ref)
     Call :: struct(i64,i64)
       Local decodeA@199:9 :: ref
@@ -309,46 +298,46 @@ clone c55   def: author/project:FicOverlayBytes.lambda@206:10   key: ()   outer:
                   Local func :: ref
                   Local a :: i64
                   Local b :: i64
-clone c36   def: author/project:FicOverlayBytes.map2   key: (v0=i64; v1=i64; v2=ref)   name: map2__i64__i64__ref   kind: function   params: func:ref decoderA:ref decoderB:ref   result: ref
+clone c35   def: author/project:FicOverlayBytes.map2   key: (v0=i64; v1=i64; v2=ref)   name: map2__i64__i64__ref   kind: function   params: func:ref decoderA:ref decoderB:ref   result: ref
   Let decodeB@202:9 :: ref
     Local decoderB :: ref
     Let decodeA@199:9 :: ref
       Local decoderA :: ref
-      Global c55 :: ref
-clone c32   def: author/project:FicOverlayBytes.map3   key: (v0=i64; v1=i64; v2=i64; v3=ref)   name: map3__i64__i64__i64__ref   kind: function   params: func:ref decoderA:ref decoderB:ref decoderC:ref   result: ref
+      Global c54 :: ref
+clone c31   def: author/project:FicOverlayBytes.map3   key: (v0=i64; v1=i64; v2=i64; v3=ref)   name: map3__i64__i64__i64__ref   kind: function   params: func:ref decoderA:ref decoderB:ref decoderC:ref   result: ref
   Call :: ref
+    Global c50 :: ref
     Global c51 :: ref
-    Global c52 :: ref
     Call :: ref
-      Global c36 :: ref
+      Global c35 :: ref
       Local func :: ref
       Local decoderA :: ref
       Local decoderB :: ref
     Local decoderC :: ref
-clone c70   def: author/project:FicOverlayBytes.map4   key: (v0=i64; v1=i64; v2=i64; v3=i64; v4=ref)   name: map4__i64__i64__i64__i64__ref   kind: function   params: func:ref decoderA:ref decoderB:ref decoderC:ref decoderD:ref   result: ref
+clone c69   def: author/project:FicOverlayBytes.map4   key: (v0=i64; v1=i64; v2=i64; v3=i64; v4=ref)   name: map4__i64__i64__i64__i64__ref   kind: function   params: func:ref decoderA:ref decoderB:ref decoderC:ref decoderD:ref   result: ref
   Call :: ref
+    Global c50 :: ref
     Global c51 :: ref
-    Global c52 :: ref
     Call :: ref
-      Global c32 :: ref
+      Global c31 :: ref
       Local func :: ref
       Local decoderA :: ref
       Local decoderB :: ref
       Local decoderC :: ref
     Local decoderD :: ref
-clone c47   def: author/project:FicOverlayBytes.map5   key: (v0=i64; v1=i64; v2=i64; v3=i64; v4=i64; v5=ref)   name: map5__i64__i64__i64__i64__i64__ref   kind: function   params: func:ref decoderA:ref decoderB:ref decoderC:ref decoderD:ref decoderE:ref   result: ref
+clone c46   def: author/project:FicOverlayBytes.map5   key: (v0=i64; v1=i64; v2=i64; v3=i64; v4=i64; v5=ref)   name: map5__i64__i64__i64__i64__i64__ref   kind: function   params: func:ref decoderA:ref decoderB:ref decoderC:ref decoderD:ref decoderE:ref   result: ref
   Call :: ref
+    Global c50 :: ref
     Global c51 :: ref
-    Global c52 :: ref
     Call :: ref
-      Global c70 :: ref
+      Global c69 :: ref
       Local func :: ref
       Local decoderA :: ref
       Local decoderB :: ref
       Local decoderC :: ref
       Local decoderD :: ref
     Local decoderE :: ref
-clone c57   def: danfishgold/base64-bytes:Decode.unsafeToChar   key: ()   kind: function   params: n:i64   result: u32
+clone c56   def: danfishgold/base64-bytes:Decode.unsafeToChar   key: ()   kind: function   params: n:i64   result: u32
   If :: u32
     Call :: enum
       Kernel elm/core:Basics.le (v0=type elm/core:Basics.Int) :: ref
@@ -394,107 +383,107 @@ clone c57   def: danfishgold/base64-bytes:Decode.unsafeToChar   key: ()   kind: 
         Lit '47' :: u32
       branch _ :: i64
         Lit '0' :: u32
-clone c58   def: danfishgold/base64-bytes:Decode.lowest6BitsMask   key: ()   kind: value   params:    result: i64
+clone c57   def: danfishgold/base64-bytes:Decode.lowest6BitsMask   key: ()   kind: value   params:    result: i64
   Lit 63 :: i64
-clone c71   def: danfishgold/base64-bytes:Decode.bitsToCharSpecialized   key: ()   kind: function   params: bits1:i64 bits2:i64 bits3:i64 accum:ref   result: ref
+clone c70   def: danfishgold/base64-bytes:Decode.bitsToCharSpecialized   key: ()   kind: function   params: bits1:i64 bits2:i64 bits3:i64 accum:ref   result: ref
   Let z@290:9 :: ref
     Call :: u32
-      Global c57 :: ref
+      Global c56 :: ref
       Call :: i64
         Kernel elm/core:Bitwise.and () :: ref
         Call :: i64
           Kernel elm/core:Bitwise.shiftRightZfBy () :: ref
           Lit 6 :: i64
           Local bits3 :: i64
-        Global c58 :: i64
+        Global c57 :: i64
     Let y@287:9 :: ref
       Call :: u32
-        Global c57 :: ref
+        Global c56 :: ref
         Call :: i64
           Kernel elm/core:Bitwise.and () :: ref
           Call :: i64
             Kernel elm/core:Bitwise.shiftRightZfBy () :: ref
             Lit 12 :: i64
             Local bits3 :: i64
-          Global c58 :: i64
+          Global c57 :: i64
       Let x@284:9 :: ref
         Call :: u32
-          Global c57 :: ref
+          Global c56 :: ref
           Call :: i64
             Kernel elm/core:Bitwise.shiftRightZfBy () :: ref
             Lit 18 :: i64
             Local bits3 :: i64
         Let w@293:9 :: ref
           Call :: u32
-            Global c57 :: ref
+            Global c56 :: ref
             Call :: i64
               Kernel elm/core:Bitwise.and () :: ref
               Local bits3 :: i64
-              Global c58 :: i64
+              Global c57 :: i64
           Let s@267:9 :: ref
             Call :: u32
-              Global c57 :: ref
+              Global c56 :: ref
               Call :: i64
                 Kernel elm/core:Bitwise.and () :: ref
                 Local bits1 :: i64
-                Global c58 :: i64
+                Global c57 :: i64
             Let r@264:9 :: ref
               Call :: u32
-                Global c57 :: ref
+                Global c56 :: ref
                 Call :: i64
                   Kernel elm/core:Bitwise.and () :: ref
                   Call :: i64
                     Kernel elm/core:Bitwise.shiftRightZfBy () :: ref
                     Lit 6 :: i64
                     Local bits1 :: i64
-                  Global c58 :: i64
+                  Global c57 :: i64
               Let q@261:9 :: ref
                 Call :: u32
-                  Global c57 :: ref
+                  Global c56 :: ref
                   Call :: i64
                     Kernel elm/core:Bitwise.and () :: ref
                     Call :: i64
                       Kernel elm/core:Bitwise.shiftRightZfBy () :: ref
                       Lit 12 :: i64
                       Local bits1 :: i64
-                    Global c58 :: i64
+                    Global c57 :: i64
                 Let p@258:9 :: ref
                   Call :: u32
-                    Global c57 :: ref
+                    Global c56 :: ref
                     Call :: i64
                       Kernel elm/core:Bitwise.shiftRightZfBy () :: ref
                       Lit 18 :: i64
                       Local bits1 :: i64
                   Let d@280:9 :: ref
                     Call :: u32
-                      Global c57 :: ref
+                      Global c56 :: ref
                       Call :: i64
                         Kernel elm/core:Bitwise.and () :: ref
                         Local bits2 :: i64
-                        Global c58 :: i64
+                        Global c57 :: i64
                     Let c@277:9 :: ref
                       Call :: u32
-                        Global c57 :: ref
+                        Global c56 :: ref
                         Call :: i64
                           Kernel elm/core:Bitwise.and () :: ref
                           Call :: i64
                             Kernel elm/core:Bitwise.shiftRightZfBy () :: ref
                             Lit 6 :: i64
                             Local bits2 :: i64
-                          Global c58 :: i64
+                          Global c57 :: i64
                       Let b@274:9 :: ref
                         Call :: u32
-                          Global c57 :: ref
+                          Global c56 :: ref
                           Call :: i64
                             Kernel elm/core:Bitwise.and () :: ref
                             Call :: i64
                               Kernel elm/core:Bitwise.shiftRightZfBy () :: ref
                               Lit 12 :: i64
                               Local bits2 :: i64
-                            Global c58 :: i64
+                            Global c57 :: i64
                         Let a@271:9 :: ref
                           Call :: u32
-                            Global c57 :: ref
+                            Global c56 :: ref
                             Call :: i64
                               Kernel elm/core:Bitwise.shiftRightZfBy () :: ref
                               Lit 18 :: i64
@@ -536,7 +525,7 @@ clone c71   def: danfishgold/base64-bytes:Decode.bitsToCharSpecialized   key: ()
                                                   Kernel elm/core:String.cons () :: ref
                                                   Local s@267:9 :: u32
                                                   Local accum :: ref
-clone c48   def: danfishgold/base64-bytes:Decode.decode18Help   key: ()   kind: function   params: a:i64 b:i64 c:i64 d:i64 e:i64   result: ref
+clone c47   def: danfishgold/base64-bytes:Decode.decode18Help   key: ()   kind: function   params: a:i64 b:i64 c:i64 d:i64 e:i64   result: ref
   Let combined6@237:9 :: ref
     Call :: i64
       Kernel elm/core:Bitwise.or () :: ref
@@ -592,95 +581,95 @@ clone c48   def: danfishgold/base64-bytes:Decode.decode18Help   key: ()   kind: 
                 Lit 8 :: i64
                 Local a :: i64
               Call :: ref
-                Global c71 :: ref
+                Global c70 :: ref
                 Local combined3@226:9 :: i64
                 Local combined2@221:9 :: i64
                 Local combined1@218:9 :: i64
                 Call :: ref
-                  Global c71 :: ref
+                  Global c70 :: ref
                   Local combined6@237:9 :: i64
                   Local combined5@234:9 :: i64
                   Local combined4@231:9 :: i64
                   Lit "" :: ref
-clone c78   def: author/project:FicOverlayBytes.lambda@153:11   key: ()   kind: function   params: _pb78_0:ref _pb78_1:i64   result: struct(i64,i64)   lifted-from: c72
+clone c77   def: author/project:FicOverlayBytes.lambda@153:11   key: ()   kind: function   params: _pb77_0:ref _pb77_1:i64   result: struct(i64,i64)   lifted-from: c71
   Call :: struct(i64,i64)
     Kernel author/project:FicOverlayBytes.readU32 () :: ref
+    Local _pa77_0 :: enum
+    Local _pb77_0 :: ref
+    Local _pb77_1 :: i64
+clone c71   def: author/project:FicOverlayBytes.unsignedInt32   key: ()   kind: function   params: endianness:enum   result: ref
+  Let _pa77_0 :: ref
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type elm/bytes:Bytes.Endianness) :: ref
+      Local endianness :: enum
+      Ctor LE tag 0 () :: enum
+    Global c77 :: ref
+clone c48   def: danfishgold/base64-bytes:Decode.u32BE   key: ()   kind: value   params:    result: ref
+  Call :: ref
+    Global c71 :: ref
+    Ctor BE tag 1 () :: enum
+clone c78   def: author/project:FicOverlayBytes.lambda@148:11   key: ()   kind: function   params: _pb78_0:ref _pb78_1:i64   result: struct(i64,i64)   lifted-from: c72
+  Call :: struct(i64,i64)
+    Kernel author/project:FicOverlayBytes.readU16 () :: ref
     Local _pa78_0 :: enum
     Local _pb78_0 :: ref
     Local _pb78_1 :: i64
-clone c72   def: author/project:FicOverlayBytes.unsignedInt32   key: ()   kind: function   params: endianness:enum   result: ref
+clone c72   def: author/project:FicOverlayBytes.unsignedInt16   key: ()   kind: function   params: endianness:enum   result: ref
   Let _pa78_0 :: ref
     Call :: enum
       Kernel elm/core:Basics.eq (v0=type elm/bytes:Bytes.Endianness) :: ref
       Local endianness :: enum
       Ctor LE tag 0 () :: enum
     Global c78 :: ref
-clone c49   def: danfishgold/base64-bytes:Decode.u32BE   key: ()   kind: value   params:    result: ref
+clone c49   def: danfishgold/base64-bytes:Decode.u16BE   key: ()   kind: value   params:    result: ref
   Call :: ref
     Global c72 :: ref
     Ctor BE tag 1 () :: enum
-clone c79   def: author/project:FicOverlayBytes.lambda@148:11   key: ()   kind: function   params: _pb79_0:ref _pb79_1:i64   result: struct(i64,i64)   lifted-from: c73
-  Call :: struct(i64,i64)
-    Kernel author/project:FicOverlayBytes.readU16 () :: ref
-    Local _pa79_0 :: enum
-    Local _pb79_0 :: ref
-    Local _pb79_1 :: i64
-clone c73   def: author/project:FicOverlayBytes.unsignedInt16   key: ()   kind: function   params: endianness:enum   result: ref
-  Let _pa79_0 :: ref
-    Call :: enum
-      Kernel elm/core:Basics.eq (v0=type elm/bytes:Bytes.Endianness) :: ref
-      Local endianness :: enum
-      Ctor LE tag 0 () :: enum
-    Global c79 :: ref
-clone c50   def: danfishgold/base64-bytes:Decode.u16BE   key: ()   kind: value   params:    result: ref
+clone c30   def: danfishgold/base64-bytes:Decode.decode18Bytes   key: ()   kind: value   params:    result: ref
   Call :: ref
-    Global c73 :: ref
-    Ctor BE tag 1 () :: enum
-clone c31   def: danfishgold/base64-bytes:Decode.decode18Bytes   key: ()   kind: value   params:    result: ref
-  Call :: ref
+    Global c46 :: ref
     Global c47 :: ref
     Global c48 :: ref
+    Global c48 :: ref
+    Global c48 :: ref
+    Global c48 :: ref
     Global c49 :: ref
-    Global c49 :: ref
-    Global c49 :: ref
-    Global c49 :: ref
-    Global c50 :: ref
-clone c59   def: elm/core:String.fromChar   key: ()   kind: function   params: char:u32   result: ref
+clone c58   def: elm/core:String.fromChar   key: ()   kind: function   params: char:u32   result: ref
   Call :: ref
     Kernel elm/core:String.cons () :: ref
     Local char :: u32
     Lit "" :: ref
-clone c40   def: danfishgold/base64-bytes:Decode.bitsToChars   key: ()   kind: function   params: bits:i64 missing:i64   result: ref
+clone c39   def: danfishgold/base64-bytes:Decode.bitsToChars   key: ()   kind: function   params: bits:i64 missing:i64   result: ref
   Let s@125:9 :: ref
     Call :: u32
-      Global c57 :: ref
+      Global c56 :: ref
       Call :: i64
         Kernel elm/core:Bitwise.and () :: ref
         Local bits :: i64
-        Global c58 :: i64
+        Global c57 :: i64
     Let r@122:9 :: ref
       Call :: u32
-        Global c57 :: ref
+        Global c56 :: ref
         Call :: i64
           Kernel elm/core:Bitwise.and () :: ref
           Call :: i64
             Kernel elm/core:Bitwise.shiftRightZfBy () :: ref
             Lit 6 :: i64
             Local bits :: i64
-          Global c58 :: i64
+          Global c57 :: i64
       Let q@119:9 :: ref
         Call :: u32
-          Global c57 :: ref
+          Global c56 :: ref
           Call :: i64
             Kernel elm/core:Bitwise.and () :: ref
             Call :: i64
               Kernel elm/core:Bitwise.shiftRightZfBy () :: ref
               Lit 12 :: i64
               Local bits :: i64
-            Global c58 :: i64
+            Global c57 :: i64
         Let p@116:9 :: ref
           Call :: u32
-            Global c57 :: ref
+            Global c56 :: ref
             Call :: i64
               Kernel elm/core:Bitwise.shiftRightZfBy () :: ref
               Lit 18 :: i64
@@ -698,7 +687,7 @@ clone c40   def: danfishgold/base64-bytes:Decode.bitsToChars   key: ()   kind: f
                     Kernel elm/core:String.cons () :: ref
                     Local r@122:9 :: u32
                     Call :: ref
-                      Global c59 :: ref
+                      Global c58 :: ref
                       Local s@125:9 :: u32
             branch 1 :: i64
               Call :: ref
@@ -721,7 +710,7 @@ clone c40   def: danfishgold/base64-bytes:Decode.bitsToChars   key: ()   kind: f
                   Lit "==" :: ref
             branch _ :: i64
               Lit "" :: ref
-clone c33   def: danfishgold/base64-bytes:Decode.helper@52:13   key: (v0=ref)   name: helper@52:13__ref   kind: function   params: a:i64 b:i64 c:i64   result: ref   lifted-from: c21
+clone c32   def: danfishgold/base64-bytes:Decode.helper@52:13   key: (v0=ref)   name: helper@52:13__ref   kind: function   params: a:i64 b:i64 c:i64   result: ref   lifted-from: c20
   Let combined@54:21 :: ref
     Call :: i64
       Kernel elm/core:Bitwise.or () :: ref
@@ -743,27 +732,27 @@ clone c33   def: danfishgold/base64-bytes:Decode.helper@52:13   key: (v0=ref)   
           Kernel elm/core:Basics.append (v0=app string) :: ref
           Local string :: ref
           Call :: ref
-            Global c40 :: ref
+            Global c39 :: ref
             Local combined@54:21 :: i64
             Lit 0 :: i64
         Call :: i64
           Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
           Local remaining :: i64
           Lit 3 :: i64
-clone c53   def: author/project:FicOverlayBytes.readU8@value   key: ()   kind: function   params: _kv53_0:ref _kv53_1:i64   result: struct(i64,i64)
+clone c52   def: author/project:FicOverlayBytes.readU8@value   key: ()   kind: function   params: _kv52_0:ref _kv52_1:i64   result: struct(i64,i64)
   Call :: struct(i64,i64)
     Kernel author/project:FicOverlayBytes.readU8 () :: ref
-    Local _kv53_0 :: ref
-    Local _kv53_1 :: i64
-clone c34   def: author/project:FicOverlayBytes.unsignedInt8   key: ()   kind: value   params:    result: ref
-  Global c53 :: ref
-clone c54   def: author/project:FicOverlayBytes.lambda@268:11   key: ()   outer: c35 (v0=ref)   kind: function   params: _a0:ref offset:i64   result: struct(i64,ref)   lifted-from: c35
+    Local _kv52_0 :: ref
+    Local _kv52_1 :: i64
+clone c33   def: author/project:FicOverlayBytes.unsignedInt8   key: ()   kind: value   params:    result: ref
+  Global c52 :: ref
+clone c53   def: author/project:FicOverlayBytes.lambda@268:11   key: ()   outer: c34 (v0=ref)   kind: function   params: _a0:ref offset:i64   result: struct(i64,ref)   lifted-from: c34
   Tuple :: struct(i64,ref)
     Local offset :: i64
     Local a :: ref
-clone c35   def: author/project:FicOverlayBytes.succeed   key: (v0=ref)   name: succeed__ref   kind: function   params: a:ref   result: ref
-  Global c54 :: ref
-clone c37   def: danfishgold/base64-bytes:Decode.helper@72:13   key: (v0=ref)   name: helper@72:13__ref   kind: function   params: a:i64 b:i64   result: ref   lifted-from: c21
+clone c34   def: author/project:FicOverlayBytes.succeed   key: (v0=ref)   name: succeed__ref   kind: function   params: a:ref   result: ref
+  Global c53 :: ref
+clone c36   def: danfishgold/base64-bytes:Decode.helper@72:13   key: (v0=ref)   name: helper@72:13__ref   kind: function   params: a:i64 b:i64   result: ref   lifted-from: c20
   Let combined@74:21 :: ref
     Call :: i64
       Kernel elm/core:Bitwise.or () :: ref
@@ -781,10 +770,10 @@ clone c37   def: danfishgold/base64-bytes:Decode.helper@72:13   key: (v0=ref)   
         Kernel elm/core:Basics.append (v0=app string) :: ref
         Local string :: ref
         Call :: ref
-          Global c40 :: ref
+          Global c39 :: ref
           Local combined@74:21 :: i64
           Lit 1 :: i64
-clone c56   def: author/project:FicOverlayBytes.lambda@183:10   key: ()   outer: c38 (v0=i64; v1=ref)   kind: function   params: bites:ref offset:i64   result: struct(i64,ref)   lifted-from: c38
+clone c55   def: author/project:FicOverlayBytes.lambda@183:10   key: ()   outer: c37 (v0=i64; v1=ref)   kind: function   params: bites:ref offset:i64   result: struct(i64,ref)   lifted-from: c37
   Case :: struct(i64,ref)
     Call :: struct(i64,i64)
       Local decodeA@179:9 :: ref
@@ -804,24 +793,24 @@ clone c56   def: author/project:FicOverlayBytes.lambda@183:10   key: ()   outer:
           Call :: ref
             Local func :: ref
             Local a :: i64
-clone c38   def: author/project:FicOverlayBytes.map   key: (v0=i64; v1=ref)   name: map__i64__ref   kind: function   params: func:ref decoderA:ref   result: ref
+clone c37   def: author/project:FicOverlayBytes.map   key: (v0=i64; v1=ref)   name: map__i64__ref   kind: function   params: func:ref decoderA:ref   result: ref
   Let decodeA@179:9 :: ref
     Local decoderA :: ref
-    Global c56 :: ref
-clone c39   def: danfishgold/base64-bytes:Decode.lambda@85:21   key: ()   kind: function   params: a:i64   result: ref   lifted-from: c21
+    Global c55 :: ref
+clone c38   def: danfishgold/base64-bytes:Decode.lambda@85:21   key: ()   kind: function   params: a:i64   result: ref   lifted-from: c20
   Call :: ref
     Ctor Done tag 1 (v0=ref) :: ref
     Call :: ref
       Kernel elm/core:Basics.append (v0=app string) :: ref
       Local string :: ref
       Call :: ref
-        Global c40 :: ref
+        Global c39 :: ref
         Call :: i64
           Kernel elm/core:Bitwise.shiftLeftBy () :: ref
           Lit 16 :: i64
           Local a :: i64
         Lit 2 :: i64
-clone c21   def: danfishgold/base64-bytes:Decode.loopHelp   key: ()   kind: function   params: _p0:struct(ref,i64)   result: ref
+clone c20   def: danfishgold/base64-bytes:Decode.loopHelp   key: ()   kind: function   params: _p0:struct(ref,i64)   result: ref
   Case :: ref
     Local _p0 :: struct(ref,i64)
     branch {string#0:ref,remaining#1:i64} :: struct(ref,i64)
@@ -831,25 +820,25 @@ clone c21   def: danfishgold/base64-bytes:Decode.loopHelp   key: ()   kind: func
           Local remaining :: i64
           Lit 18 :: i64
         Call :: ref
+          Global c28 :: ref
           Global c29 :: ref
           Global c30 :: ref
-          Global c31 :: ref
         Call :: enum
           Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
           Local remaining :: i64
           Lit 3 :: i64
         Call :: ref
+          Global c31 :: ref
           Global c32 :: ref
           Global c33 :: ref
-          Global c34 :: ref
-          Global c34 :: ref
-          Global c34 :: ref
+          Global c33 :: ref
+          Global c33 :: ref
         Call :: enum
           Kernel elm/core:Basics.eq (v0=type elm/core:Basics.Int) :: ref
           Local remaining :: i64
           Lit 0 :: i64
         Call :: ref
-          Global c35 :: ref
+          Global c34 :: ref
           Call :: ref
             Ctor Done tag 1 (v0=ref) :: ref
             Local string :: ref
@@ -858,21 +847,21 @@ clone c21   def: danfishgold/base64-bytes:Decode.loopHelp   key: ()   kind: func
           Local remaining :: i64
           Lit 2 :: i64
         Call :: ref
+          Global c35 :: ref
           Global c36 :: ref
-          Global c37 :: ref
-          Global c34 :: ref
-          Global c34 :: ref
+          Global c33 :: ref
+          Global c33 :: ref
         Call :: ref
+          Global c37 :: ref
           Global c38 :: ref
-          Global c39 :: ref
-          Global c34 :: ref
+          Global c33 :: ref
 clone c14   def: danfishgold/base64-bytes:Decode.decoder   key: ()   kind: function   params: width:i64   result: ref
   Call :: ref
-    Global c20 :: ref
+    Global c19 :: ref
     Record string remaining :: struct(ref,i64)
       Lit "" :: ref
       Local width :: i64
-    Global c21 :: ref
+    Global c20 :: ref
 clone c10   def: danfishgold/base64-bytes:Decode.fromBytes   key: ()   kind: function   params: bytes:ref   result: ref
   Call :: ref
     Global c13 :: ref
@@ -899,7 +888,11 @@ clone c16   def: elm/bytes:Bytes.Encode.encode@value   key: ()   kind: function 
   Call :: ref
     Kernel elm/bytes:Bytes.Encode.encode () :: ref
     Local _kv16_0 :: ref
-clone c60   def: elm/bytes:Bytes.Encode.getWidth   key: ()   kind: function   params: builder:ref   result: i64
+clone c22   def: elm/core:List.reverse@value   key: ()   kind: function   params: _kv22_0:ref   result: ref
+  Call :: ref
+    Kernel elm/core:List.reverse (v0=ref) :: ref
+    Local _kv22_0 :: ref
+clone c59   def: elm/bytes:Bytes.Encode.getWidth   key: ()   kind: function   params: builder:ref   result: i64
   Case :: i64
     Local builder :: ref
     branch I8 #0 _ :: i64 :: ref
@@ -926,30 +919,30 @@ clone c60   def: elm/bytes:Bytes.Encode.getWidth   key: ()   kind: function   pa
       Call :: i64
         Kernel elm/bytes:Bytes.width () :: ref
         Local bs :: ref
-clone c41   def: elm/bytes:Bytes.Encode.getWidths   key: ()   kind: function   params: width:i64 builders:ref   result: i64
+clone c40   def: elm/bytes:Bytes.Encode.getWidths   key: ()   kind: function   params: width:i64 builders:ref   result: i64
   Case :: i64
     Local builders :: ref
     branch [] :: ref
       Local width :: i64
     branch b :: ref :: bs :: ref :: ref
       Call :: i64
-        Global c41 :: ref
+        Global c40 :: ref
         Call :: i64
           Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
           Local width :: i64
           Call :: i64
-            Global c60 :: ref
+            Global c59 :: ref
             Local b :: ref
         Local bs :: ref
 clone c23   def: elm/bytes:Bytes.Encode.sequence   key: ()   kind: function   params: builders:ref   result: ref
   Call :: ref
     Ctor Seq tag 8 (v0=i64; v1=ref) :: ref
     Call :: i64
-      Global c41 :: ref
+      Global c40 :: ref
       Lit 0 :: i64
       Local builders :: ref
     Local builders :: ref
-clone c22   def: elm/core:Basics.composeR   key: (v0=ref; v1=ref; v2=ref)   name: composeR__ref__ref__ref   kind: function   params: f:ref g:ref x:ref   result: ref
+clone c21   def: elm/core:Basics.composeR   key: (v0=ref; v1=ref; v2=ref)   name: composeR__ref__ref__ref   kind: function   params: f:ref g:ref x:ref   result: ref
   Call :: ref
     Local g :: ref
     Call :: ref
@@ -957,22 +950,22 @@ clone c22   def: elm/core:Basics.composeR   key: (v0=ref; v1=ref; v2=ref)   name
       Local x :: ref
 clone c24   def: danfishgold/base64-bytes:Encode.lambda@16:23   key: ()   kind: function   params: _pb24_0:ref   result: ref   lifted-from: c17
   Call :: ref
-    Global c22 :: ref
+    Global c21 :: ref
     Local _pa24_0 :: ref
     Local _pa24_1 :: ref
     Local _pb24_0 :: ref
-clone c61   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv61_0:u32 _kv61_1:ref   result: ref
+clone c60   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv60_0:u32 _kv60_1:ref   result: ref
   Call :: ref
     Kernel elm/core:List.cons (v0=u32) :: ref
-    Local _kv61_0 :: u32
-    Local _kv61_1 :: ref
-clone c42   def: elm/core:String.toList   key: ()   kind: function   params: string:ref   result: ref
+    Local _kv60_0 :: u32
+    Local _kv60_1 :: ref
+clone c41   def: elm/core:String.toList   key: ()   kind: function   params: string:ref   result: ref
   Call :: ref
     Kernel elm/core:String.foldr (v0=ref) :: ref
-    Global c61 :: ref
+    Global c60 :: ref
     List :: ref
     Local string :: ref
-clone c43   def: elm/core:String.left   key: ()   kind: function   params: n:i64 string:ref   result: ref
+clone c42   def: elm/core:String.left   key: ()   kind: function   params: n:i64 string:ref   result: ref
   If :: ref
     Call :: enum
       Kernel elm/core:Basics.lt (v0=type elm/core:Basics.Int) :: ref
@@ -984,7 +977,7 @@ clone c43   def: elm/core:String.left   key: ()   kind: function   params: n:i64
       Lit 0 :: i64
       Local n :: i64
       Local string :: ref
-clone c80   def: elm/core:Char.isLower   key: ()   kind: function   params: char:u32   result: enum
+clone c79   def: elm/core:Char.isLower   key: ()   kind: function   params: char:u32   result: enum
   Let code@105:5 :: enum
     Call :: i64
       Kernel elm/core:Char.toCode () :: ref
@@ -999,7 +992,7 @@ clone c80   def: elm/core:Char.isLower   key: ()   kind: function   params: char
         Kernel elm/core:Basics.le (v0=type elm/core:Basics.Int) :: ref
         Local code@105:5 :: i64
         Lit 122 :: i64
-clone c81   def: elm/core:Char.isUpper   key: ()   kind: function   params: char:u32   result: enum
+clone c80   def: elm/core:Char.isUpper   key: ()   kind: function   params: char:u32   result: enum
   Let code@84:5 :: enum
     Call :: i64
       Kernel elm/core:Char.toCode () :: ref
@@ -1014,7 +1007,7 @@ clone c81   def: elm/core:Char.isUpper   key: ()   kind: function   params: char
         Kernel elm/core:Basics.le (v0=type elm/core:Basics.Int) :: ref
         Lit 65 :: i64
         Local code@84:5 :: i64
-clone c82   def: elm/core:Char.isDigit   key: ()   kind: function   params: char:u32   result: enum
+clone c81   def: elm/core:Char.isDigit   key: ()   kind: function   params: char:u32   result: enum
   Let code@158:5 :: enum
     Call :: i64
       Kernel elm/core:Char.toCode () :: ref
@@ -1029,24 +1022,24 @@ clone c82   def: elm/core:Char.isDigit   key: ()   kind: function   params: char
         Kernel elm/core:Basics.le (v0=type elm/core:Basics.Int) :: ref
         Lit 48 :: i64
         Local code@158:5 :: i64
-clone c75   def: elm/core:Char.isAlphaNum   key: ()   kind: function   params: char:u32   result: enum
+clone c74   def: elm/core:Char.isAlphaNum   key: ()   kind: function   params: char:u32   result: enum
   Call :: enum
     Kernel elm/core:Basics.or () :: ref
     Call :: enum
-      Global c80 :: ref
+      Global c79 :: ref
       Local char :: u32
     Call :: enum
       Kernel elm/core:Basics.or () :: ref
       Call :: enum
-        Global c81 :: ref
+        Global c80 :: ref
         Local char :: u32
       Call :: enum
-        Global c82 :: ref
+        Global c81 :: ref
         Local char :: u32
-clone c62   def: danfishgold/base64-bytes:Encode.isValidChar   key: ()   kind: function   params: c:u32   result: enum
+clone c61   def: danfishgold/base64-bytes:Encode.isValidChar   key: ()   kind: function   params: c:u32   result: enum
   If :: enum
     Call :: enum
-      Global c75 :: ref
+      Global c74 :: ref
       Local c :: u32
     Lit 1 :: enum
     Case :: enum
@@ -1057,7 +1050,7 @@ clone c62   def: danfishgold/base64-bytes:Encode.isValidChar   key: ()   kind: f
         Lit 1 :: enum
       branch _ :: u32
         Lit 0 :: enum
-clone c63   def: danfishgold/base64-bytes:Encode.unsafeConvertChar   key: ()   kind: function   params: char:u32   result: i64
+clone c62   def: danfishgold/base64-bytes:Encode.unsafeConvertChar   key: ()   kind: function   params: char:u32   result: i64
   Let key@194:9 :: i64
     Call :: i64
       Kernel elm/core:Char.toCode () :: ref
@@ -1124,36 +1117,36 @@ clone c63   def: danfishgold/base64-bytes:Encode.unsafeConvertChar   key: ()   k
           Call :: i64
             Kernel elm/core:Basics.negate (v0=type elm/core:Basics.Int) :: ref
             Lit 1 :: i64
-clone c76   def: elm/bytes:Bytes.Encode.lambda@130:3   key: ()   kind: function   params: _pb76_0:i64   result: ref   lifted-from: c64
+clone c75   def: elm/bytes:Bytes.Encode.lambda@130:3   key: ()   kind: function   params: _pb75_0:i64   result: ref   lifted-from: c63
   Call :: ref
     Ctor U8 tag 3 (v0=i64) :: ref
-    Local _pb76_0 :: i64
-clone c64   def: elm/bytes:Bytes.Encode.unsignedInt8   key: ()   kind: value   params:    result: ref
-  Global c76 :: ref
-clone c77   def: elm/bytes:Bytes.Encode.lambda@137:3   key: ()   kind: function   params: _pb77_0:enum _pb77_1:i64   result: ref   lifted-from: c66
+    Local _pb75_0 :: i64
+clone c63   def: elm/bytes:Bytes.Encode.unsignedInt8   key: ()   kind: value   params:    result: ref
+  Global c75 :: ref
+clone c76   def: elm/bytes:Bytes.Encode.lambda@137:3   key: ()   kind: function   params: _pb76_0:enum _pb76_1:i64   result: ref   lifted-from: c65
   Call :: ref
     Ctor U16 tag 4 (v0=enum; v1=i64) :: ref
-    Local _pb77_0 :: enum
-    Local _pb77_1 :: i64
-clone c66   def: elm/bytes:Bytes.Encode.unsignedInt16   key: ()   kind: value   params:    result: ref
-  Global c77 :: ref
-clone c44   def: danfishgold/base64-bytes:Encode.encodeCharacters   key: ()   kind: function   params: a:u32 b:u32 c:u32 d:u32   result: ref
+    Local _pb76_0 :: enum
+    Local _pb76_1 :: i64
+clone c65   def: elm/bytes:Bytes.Encode.unsignedInt16   key: ()   kind: value   params:    result: ref
+  Global c76 :: ref
+clone c43   def: danfishgold/base64-bytes:Encode.encodeCharacters   key: ()   kind: function   params: a:u32 b:u32 c:u32 d:u32   result: ref
   If :: ref
     Call :: enum
       Kernel elm/core:Basics.and () :: ref
       Call :: enum
-        Global c62 :: ref
+        Global c61 :: ref
         Local a :: u32
       Call :: enum
-        Global c62 :: ref
+        Global c61 :: ref
         Local b :: u32
     Let n2@85:13 :: ref
       Call :: i64
-        Global c63 :: ref
+        Global c62 :: ref
         Local b :: u32
       Let n1@82:13 :: ref
         Call :: i64
-          Global c63 :: ref
+          Global c62 :: ref
           Local a :: u32
         Case :: ref
           Local d :: u32
@@ -1179,19 +1172,19 @@ clone c44   def: danfishgold/base64-bytes:Encode.encodeCharacters   key: ()   ki
                       Local n@95:29 :: i64
                     Call :: ref
                       Ctor Just tag 0 (v0=ref) :: ref
-                      Let _oa65_0 :: ref
+                      Let _oa64_0 :: ref
                         Local b1@100:29 :: i64
                         Call :: ref
-                          Global c64 :: ref
-                          Local _oa65_0 :: i64
+                          Global c63 :: ref
+                          Local _oa64_0 :: i64
               branch _ :: u32
                 If :: ref
                   Call :: enum
-                    Global c62 :: ref
+                    Global c61 :: ref
                     Local c :: u32
                   Let n3@109:33 :: ref
                     Call :: i64
-                      Global c63 :: ref
+                      Global c62 :: ref
                       Local c :: u32
                     Let n@112:33 :: ref
                       Call :: i64
@@ -1217,32 +1210,32 @@ clone c44   def: danfishgold/base64-bytes:Encode.encodeCharacters   key: ()   ki
                           Local n@112:33 :: i64
                         Call :: ref
                           Ctor Just tag 0 (v0=ref) :: ref
-                          Let _oa67_0 :: ref
+                          Let _oa66_0 :: ref
                             Ctor BE tag 1 () :: enum
-                            Let _oa67_1 :: ref
+                            Let _oa66_1 :: ref
                               Local combined@117:33 :: i64
                               Call :: ref
-                                Global c66 :: ref
-                                Local _oa67_0 :: enum
-                                Local _oa67_1 :: i64
+                                Global c65 :: ref
+                                Local _oa66_0 :: enum
+                                Local _oa66_1 :: i64
                   Ctor Nothing tag 1 () :: ref
           branch _ :: u32
             If :: ref
               Call :: enum
                 Kernel elm/core:Basics.and () :: ref
                 Call :: enum
-                  Global c62 :: ref
+                  Global c61 :: ref
                   Local c :: u32
                 Call :: enum
-                  Global c62 :: ref
+                  Global c61 :: ref
                   Local d :: u32
               Let n4@131:25 :: ref
                 Call :: i64
-                  Global c63 :: ref
+                  Global c62 :: ref
                   Local d :: u32
                 Let n3@128:25 :: ref
                   Call :: i64
-                    Global c63 :: ref
+                    Global c62 :: ref
                     Local c :: u32
                   Let n@134:25 :: ref
                     Call :: i64
@@ -1276,22 +1269,22 @@ clone c44   def: danfishgold/base64-bytes:Encode.encodeCharacters   key: ()   ki
                           Call :: ref
                             Global c23 :: ref
                             List :: ref
-                              Let _oa68_0 :: ref
+                              Let _oa67_0 :: ref
                                 Ctor BE tag 1 () :: enum
-                                Let _oa68_1 :: ref
+                                Let _oa67_1 :: ref
                                   Local combined@143:25 :: i64
                                   Call :: ref
-                                    Global c66 :: ref
-                                    Local _oa68_0 :: enum
-                                    Local _oa68_1 :: i64
-                              Let _oa69_0 :: ref
+                                    Global c65 :: ref
+                                    Local _oa67_0 :: enum
+                                    Local _oa67_1 :: i64
+                              Let _oa68_0 :: ref
                                 Local b3@139:25 :: i64
                                 Call :: ref
-                                  Global c64 :: ref
-                                  Local _oa69_0 :: i64
+                                  Global c63 :: ref
+                                  Local _oa68_0 :: i64
               Ctor Nothing tag 1 () :: ref
     Ctor Nothing tag 1 () :: ref
-clone c45   def: elm/core:String.dropLeft   key: ()   kind: function   params: n:i64 string:ref   result: ref
+clone c44   def: elm/core:String.dropLeft   key: ()   kind: function   params: n:i64 string:ref   result: ref
   If :: ref
     Call :: enum
       Kernel elm/core:Basics.lt (v0=type elm/core:Basics.Int) :: ref
@@ -1308,9 +1301,9 @@ clone c45   def: elm/core:String.dropLeft   key: ()   kind: function   params: n
 clone c25   def: danfishgold/base64-bytes:Encode.encodeChunks   key: ()   kind: function   params: input:ref accum:ref   result: ref
   Case :: ref
     Call :: ref
-      Global c42 :: ref
+      Global c41 :: ref
       Call :: ref
-        Global c43 :: ref
+        Global c42 :: ref
         Lit 4 :: i64
         Local input :: ref
     branch [] :: ref
@@ -1320,7 +1313,7 @@ clone c25   def: danfishgold/base64-bytes:Encode.encodeChunks   key: ()   kind: 
     branch a :: u32 :: b :: u32 :: c :: u32 :: d :: u32 :: [] :: ref :: ref :: ref :: ref :: ref
       Case :: ref
         Call :: ref
-          Global c44 :: ref
+          Global c43 :: ref
           Local a :: u32
           Local b :: u32
           Local c :: u32
@@ -1329,7 +1322,7 @@ clone c25   def: danfishgold/base64-bytes:Encode.encodeChunks   key: ()   kind: 
           Call :: ref
             Global c25 :: ref
             Call :: ref
-              Global c45 :: ref
+              Global c44 :: ref
               Lit 4 :: i64
               Local input :: ref
             Call :: ref
@@ -1341,7 +1334,7 @@ clone c25   def: danfishgold/base64-bytes:Encode.encodeChunks   key: ()   kind: 
     branch a :: u32 :: b :: u32 :: c :: u32 :: [] :: ref :: ref :: ref :: ref
       Case :: ref
         Call :: ref
-          Global c44 :: ref
+          Global c43 :: ref
           Local a :: u32
           Local b :: u32
           Local c :: u32
@@ -1358,7 +1351,7 @@ clone c25   def: danfishgold/base64-bytes:Encode.encodeChunks   key: ()   kind: 
     branch a :: u32 :: b :: u32 :: [] :: ref :: ref :: ref
       Case :: ref
         Call :: ref
-          Global c44 :: ref
+          Global c43 :: ref
           Local a :: u32
           Local b :: u32
           Lit '61' :: u32
@@ -1378,7 +1371,7 @@ clone c17   def: danfishgold/base64-bytes:Encode.encoder   key: ()   kind: funct
   Call :: ref
     Global c15 :: ref
     Let _pa24_0 :: ref
-      Global c19 :: ref
+      Global c22 :: ref
       Let _pa24_1 :: ref
         Global c23 :: ref
         Global c24 :: ref
@@ -1431,15 +1424,15 @@ clone c1   def: init   key: ()   kind: function   params: _a0:unit   result: str
       Tuple :: struct(unit,ref)
         Lit () :: unit
         Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
-clone c83   def: update   key: ()   kind: function   params: _a0:unit m:unit   result: struct(unit,ref)   lifted-from: c0
+clone c82   def: update   key: ()   kind: function   params: _a0:unit m:unit   result: struct(unit,ref)   lifted-from: c0
   Tuple :: struct(unit,ref)
     Local m :: unit
     Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
-clone c84   def: subscriptions   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c0
+clone c83   def: subscriptions   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c0
   Kernel elm/core:Platform.Sub.none (v0=unit) :: ref
 clone c0   def: author/project:IndirectBytes.main   key: ()   kind: value   params:    result: ref
   Call :: ref
     Kernel elm/core:Platform.worker (v0=unit; v1=unit; v2=unit) :: ref
     Global c1 :: ref
+    Global c82 :: ref
     Global c83 :: ref
-    Global c84 :: ref

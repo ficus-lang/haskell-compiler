@@ -15,7 +15,7 @@ clone c8   def: author/project:Zcfg.scaled   key: ()   kind: value   init: 0   n
 clone c9   def: author/project:Zcfg.total   key: ()   kind: value   init: 1   needs: c8
 clone c10   def: author/project:Zcfg.names   key: ()   kind: value   init: 2   needs: c8,c9
 clone c11   def: author/project:Zcfg.tree   key: ()   kind: value   init: 3   needs: 
--- program: 79 clones, reachable from main, dependencies first
+-- program: 77 clones, reachable from main, dependencies first
 clone c31   def: elm/core:List.foldl   key: (v0=i64; v1=i64)   name: foldl__i64__i64   kind: function   params: func:ref acc:i64 list:ref   result: i64
   Case :: i64
     Local list :: ref
@@ -96,17 +96,6 @@ clone c71   def: elm/core:List.foldl   key: (v0=i64; v1=ref)   name: foldl__i64_
           Local x :: i64
           Local acc :: ref
         Local xs :: ref
-clone c76   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv76_0:i64 _kv76_1:ref   result: ref
-  Call :: ref
-    Kernel elm/core:List.cons (v0=i64) :: ref
-    Local _kv76_0 :: i64
-    Local _kv76_1 :: ref
-clone c72   def: elm/core:List.reverse   key: (v0=i64)   name: reverse__i64   kind: function   params: list:ref   result: ref
-  Call :: ref
-    Global c71 :: ref
-    Global c76 :: ref
-    List :: ref
-    Local list :: ref
 clone c61   def: elm/core:List.foldrHelper   key: (v0=i64; v1=ref)   name: foldrHelper__i64__ref   kind: function   params: fn:ref acc:ref ctr:i64 ls:ref   result: ref
   Case :: ref
     Local ls :: ref
@@ -157,7 +146,7 @@ clone c61   def: elm/core:List.foldrHelper   key: (v0=i64; v1=ref)   name: foldr
                         Local fn :: ref
                         Local acc :: ref
                         Call :: ref
-                          Global c72 :: ref
+                          Kernel elm/core:List.reverse (v0=i64) :: ref
                           Local r4 :: ref
                       Call :: ref
                         Global c61 :: ref
@@ -205,7 +194,7 @@ clone c5   def: elm/core:String.fromInt@value   key: ()   kind: function   param
   Call :: ref
     Kernel elm/core:String.fromInt () :: ref
     Local _kv5_0 :: i64
-clone c73   def: elm/core:List.takeReverse   key: (v0=i64)   name: takeReverse__i64   kind: function   params: n:i64 list:ref kept:ref   result: ref
+clone c72   def: elm/core:List.takeReverse   key: (v0=i64)   name: takeReverse__i64   kind: function   params: n:i64 list:ref kept:ref   result: ref
   If :: ref
     Call :: enum
       Kernel elm/core:Basics.le (v0=type elm/core:Basics.Int) :: ref
@@ -218,7 +207,7 @@ clone c73   def: elm/core:List.takeReverse   key: (v0=i64)   name: takeReverse__
         Local kept :: ref
       branch x :: i64 :: xs :: ref :: ref
         Call :: ref
-          Global c73 :: ref
+          Global c72 :: ref
           Call :: i64
             Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
             Local n :: i64
@@ -230,9 +219,9 @@ clone c73   def: elm/core:List.takeReverse   key: (v0=i64)   name: takeReverse__
             Local kept :: ref
 clone c62   def: elm/core:List.takeTailRec   key: (v0=i64)   name: takeTailRec__i64   kind: function   params: n:i64 list:ref   result: ref
   Call :: ref
-    Global c72 :: ref
+    Kernel elm/core:List.reverse (v0=i64) :: ref
     Call :: ref
-      Global c73 :: ref
+      Global c72 :: ref
       Local n :: i64
       Local list :: ref
       List :: ref
@@ -372,7 +361,7 @@ clone c9   def: elm/core:Dict.get   key: (v0=type elm/core:String.String; v1=i64
             Global c9 :: ref
             Local targetKey :: ref
             Local right :: ref
-clone c74   def: elm/core:Dict.balance   key: (v0=ref; v1=i64)   name: balance__ref__i64   kind: function   params: color:enum key:ref value:i64 left:ref right:ref   result: ref
+clone c73   def: elm/core:Dict.balance   key: (v0=ref; v1=i64)   name: balance__ref__i64   kind: function   params: color:enum key:ref value:i64 left:ref right:ref   result: ref
   Case :: ref
     Local right :: ref
     branch RBNode_elm_builtin #0 Red #0 :: enum rK :: ref rV :: i64 rLeft :: ref rRight :: ref :: ref
@@ -462,7 +451,7 @@ clone c64   def: elm/core:Dict.insertHelp   key: (v0=type elm/core:String.String
           Local nKey :: ref
         branch LT #0 :: enum
           Call :: ref
-            Global c74 :: ref
+            Global c73 :: ref
             Local nColor :: enum
             Local nKey :: ref
             Local nValue :: i64
@@ -482,7 +471,7 @@ clone c64   def: elm/core:Dict.insertHelp   key: (v0=type elm/core:String.String
             Local nRight :: ref
         branch GT #2 :: enum
           Call :: ref
-            Global c74 :: ref
+            Global c73 :: ref
             Local nColor :: enum
             Local nKey :: ref
             Local nValue :: i64
@@ -570,7 +559,7 @@ clone c12   def: elm/core:Dict.get   key: (v0=type elm/core:Basics.Int; v1=ref) 
             Global c12 :: ref
             Local targetKey :: i64
             Local right :: ref
-clone c75   def: elm/core:Dict.balance   key: (v0=i64; v1=ref)   name: balance__i64__ref   kind: function   params: color:enum key:i64 value:ref left:ref right:ref   result: ref
+clone c74   def: elm/core:Dict.balance   key: (v0=i64; v1=ref)   name: balance__i64__ref   kind: function   params: color:enum key:i64 value:ref left:ref right:ref   result: ref
   Case :: ref
     Local right :: ref
     branch RBNode_elm_builtin #0 Red #0 :: enum rK :: i64 rV :: ref rLeft :: ref rRight :: ref :: ref
@@ -660,7 +649,7 @@ clone c66   def: elm/core:Dict.insertHelp   key: (v0=type elm/core:Basics.Int; v
           Local nKey :: i64
         branch LT #0 :: enum
           Call :: ref
-            Global c75 :: ref
+            Global c74 :: ref
             Local nColor :: enum
             Local nKey :: i64
             Local nValue :: ref
@@ -680,7 +669,7 @@ clone c66   def: elm/core:Dict.insertHelp   key: (v0=type elm/core:Basics.Int; v
             Local nRight :: ref
         branch GT #2 :: enum
           Call :: ref
-            Global c75 :: ref
+            Global c74 :: ref
             Local nColor :: enum
             Local nKey :: i64
             Local nValue :: ref
@@ -1275,15 +1264,15 @@ clone c1   def: init   key: ()   kind: function   params: _a0:unit   result: str
               Tuple :: struct(unit,ref)
                 Lit () :: unit
                 Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
-clone c77   def: update   key: ()   kind: function   params: _a0:unit m:unit   result: struct(unit,ref)   lifted-from: c0
+clone c75   def: update   key: ()   kind: function   params: _a0:unit m:unit   result: struct(unit,ref)   lifted-from: c0
   Tuple :: struct(unit,ref)
     Local m :: unit
     Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
-clone c78   def: subscriptions   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c0
+clone c76   def: subscriptions   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c0
   Kernel elm/core:Platform.Sub.none (v0=unit) :: ref
 clone c0   def: author/project:Init2.main   key: ()   kind: value   params:    result: ref
   Call :: ref
     Kernel elm/core:Platform.worker (v0=unit; v1=unit; v2=unit) :: ref
     Global c1 :: ref
-    Global c77 :: ref
-    Global c78 :: ref
+    Global c75 :: ref
+    Global c76 :: ref
