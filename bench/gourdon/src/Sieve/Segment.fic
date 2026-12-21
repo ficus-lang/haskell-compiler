@@ -1,8 +1,10 @@
 module Sieve.Segment exposing
-    (Span, countSurvivors, cullPrimeCounted, cullPrimes, sieveSegment, spanAt, survivorIndex)
+    ( Span, countSurvivors, cullPrimeCounted, cullPrimes, firstMultiple, sieveSegment, spanAt
+    , survivorIndex
+    )
 
 {-| Sieving one segment (one or more pages) that starts at byte index `startByte`, so at the value
-`30 * startByte`: copy a pattern that already holds the multiples of 7, 11, 13 and 17, then cull the
+`30 * startByte`: put in the multiples of the primes up to 83 (`Sieve.Presieve`), then cull the
 larger base primes.
 
 Ficus port of the page sieve of Math/NumberTheory/Primes/Sieve/Eratosthenes.hs (and `fillPage` of

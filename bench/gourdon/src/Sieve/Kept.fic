@@ -1,0 +1,255 @@
+module Sieve.Kept exposing (countPrimes)
+
+{-| The page sieve with each base prime's next multiple kept from page to page.
+
+`Sieve.Segment` works out every prime's first multiple again for every page: a remainder and a
+division. Here a piece of the sieve (several pages, one process) keeps one vector with an entry per
+base prime, the byte of its next multiple not yet culled and the wheel position of its cofactor,
+and updates it in place after the prime's cull. The cull itself is the plain one of `Sieve.Cull`:
+eight strided passes, one per wheel residue.
+
+SIEVE-STATE (docs/notes/SIEVE-STATE.md). MIT licence, see bench/gourdon/LICENSE.
+
+-}
+
+import Bitwise64
+import Farm
+import Sieve.Count as Count
+import Sieve.Presieve as Presieve exposing (Presieve)
+import Sieve.Segment as Segment
+import Sieve.Wheel as Wheel
+import Task exposing (Task)
+import Vector exposing (Vector)
+import Word32 exposing (Word32)
+import Word64 exposing (Word64)
+
+
+{-| The number of primes up to `upTo`, in pages of `pageBytes` bytes (a multiple of 8), with pieces
+of `pagesPerPiece` pages, at most `window` pieces under way.
+-}
+countPrimes : Int -> Int -> Int -> Word64 -> Task String Int
+countPrimes window pagesPerPiece pageBytes upTo =
+    let
+        high =
+            Wheel.wheelCount upTo
+
+        pages =
+            (high + 8 * pageBytes - 1) // (8 * pageBytes)
+
+        primes =
+            Count.primesToSieveBelow (Wheel.saturatedValue (max 1 pages * pageBytes))
+
+        piece i =
+            countPages primes
+                pageBytes
+                high
+                (i * pagesPerPiece)
+                (min pages ((i + 1) * pagesPerPiece) - 1)
+                (Vector.repeat (pageBytes // 8) 0)
+                (startOf primes (i * pagesPerPiece * pageBytes))
+                0
+    in
+    Farm.inOrder window
+        ((pages + pagesPerPiece - 1) // pagesPerPiece)
+        piece
+        (+)
+        (List.length (List.filter (\p -> p <= upTo) [ 2, 3, 5 ]))
+
+
+presieve : Presieve
+presieve =
+    Presieve.make
+
+
+
+-- THE KEPT STATE
+
+
+{-| Every prime's entry for a piece that starts at byte `startByte`: its first multiple from its
+square on, `8 * byte + position`.
+-}
+startOf : Vector Word32 -> Int -> Vector Int
+startOf primes startByte =
+    Vector.map (\prime -> firstEntry (Word64.fromInt (Word32.toInt prime)) startByte) primes
+
+
+firstEntry : Word64 -> Int -> Int
+firstEntry prime startByte =
+    let
+        ( distance, position ) =
+            Segment.firstMultiple (30 * Word64.fromInt startByte) prime
+    in
+    8 * (startByte + distance // 30) + position
+
+
+
+-- PAGES
+
+
+countPages :
+    Vector Word32
+    -> Int
+    -> Int
+    -> Int
+    -> Int
+    -> Vector Word64
+    -> Vector Int
+    -> Int
+    -> Int
+countPages primes pageBytes high page last words entries acc =
+    if page > last then
+        acc
+
+    else
+        let
+            startByte =
+                page * pageBytes
+
+            bits =
+                8 * pageBytes
+
+            filled =
+                Presieve.fill presieve startByte (Vector.length words) words
+
+            ( culled, next ) =
+                cullAll primes 0 startByte pageBytes (Wheel.saturatedValue (startByte + pageBytes)) filled entries
+
+            sieved =
+                if startByte == 0 then
+                    Presieve.repair culled
+
+                else
+                    culled
+
+            count =
+                Segment.countSurvivors 0 (min bits (high - page * bits)) sieved
+        in
+        countPages primes pageBytes high (page + 1) last sieved next (acc + count)
+
+
+{-| Cull the primes from index `i` on, until one whose square is not below `top`.
+-}
+cullAll :
+    Vector Word32
+    -> Int
+    -> Int
+    -> Int
+    -> Word64
+    -> Vector Word64
+    -> Vector Int
+    -> ( Vector Word64, Vector Int )
+cullAll primes i startByte pageBytes top words entries =
+    case Vector.get i primes of
+        Just p ->
+            let
+                prime =
+                    Word32.toInt p
+            in
+            if Word64.fromInt (prime * prime) >= top then
+                ( words, entries )
+
+            else
+                let
+                    ( culled, entry ) =
+                        cullKept prime (entryAt i entries) startByte pageBytes words
+                in
+                cullAll primes (i + 1) startByte pageBytes top culled (Vector.set i entry entries)
+
+        Nothing ->
+            ( words, entries )
+
+
+entryAt : Int -> Vector Int -> Int
+entryAt i entries =
+    Maybe.withDefault 0 (Vector.get i entries)
+
+
+{-| Cull one prime over the page that starts at `startByte`, from its entry, and give its entry for
+the next page. A wheel turn of the prime covers the bytes `prime * k` to `prime * k + prime - 1`;
+cofactor position `j` of the turn falls at byte `offset q r j` in it, where `prime = 30 q + r`.
+-}
+cullKept : Int -> Int -> Int -> Int -> Vector Word64 -> ( Vector Word64, Int )
+cullKept prime entry startByte pageBytes words =
+    let
+        q =
+            prime // 30
+
+        r =
+            remainderBy 30 prime
+
+        position =
+            Bitwise64.and 7 entry
+
+        turn =
+            Bitwise64.shiftRightBy 3 entry - offset q r position - startByte
+
+        ( culled, best ) =
+            planes prime q r position turn pageBytes 0 words 0x7FFFFFFFFFFFFFFF
+    in
+    -- `best` is `8 * byte + position` of the smallest multiple left, relative to this page
+    ( culled, 8 * startByte + best )
+
+
+offset : Int -> Int -> Int -> Int
+offset q r j =
+    q * Wheel.residue j + r * Wheel.residue j // 30
+
+
+{-| The bit of cofactor position `j`: the wheel position of `r * residue j` mod 30.
+-}
+bitOf : Int -> Int -> Int
+bitOf r j =
+    Wheel.wheelPosition (remainderBy 30 (r * Wheel.residue j))
+
+
+{-| The eight passes; positions before `first` start one turn later. Gives the page, and the
+smallest `8 * byte + position` of the multiples left for the next page (a `min`, so no branch
+depends on which pass stops first).
+-}
+planes :
+    Int
+    -> Int
+    -> Int
+    -> Int
+    -> Int
+    -> Int
+    -> Int
+    -> Vector Word64
+    -> Int
+    -> ( Vector Word64, Int )
+planes prime q r first turn to j words best =
+    if j >= 8 then
+        ( words, best )
+
+    else
+        let
+            start =
+                if j < first then
+                    turn + prime + offset q r j
+
+                else
+                    turn + offset q r j
+
+            ( marked, stop ) =
+                markStride start to prime (bitOf r j) words
+        in
+        planes prime q r first turn to (j + 1) marked (min best (8 * stop + j))
+
+
+{-| Set bit `bit` of every `stride`-th byte from `byte` up to `to`; also gives the first byte not
+marked. This is the innermost loop, as `Sieve.Cull.markStride`.
+-}
+markStride : Int -> Int -> Int -> Int -> Vector Word64 -> ( Vector Word64, Int )
+markStride byte to stride bit words =
+    if byte >= to then
+        ( words, byte )
+
+    else
+        markStride (byte + stride)
+            to
+            stride
+            bit
+            (Vector.update (Bitwise64.shiftRightBy 3 byte)
+                (\word -> Word64.or word (Word64.shiftLeftBy (8 * Bitwise64.and 7 byte + bit) 1))
+                words
+            )
