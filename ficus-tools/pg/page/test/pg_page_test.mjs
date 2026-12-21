@@ -1,7 +1,7 @@
-// pg_page_test.mjs (PG-2): the playground in headless Chrome and Firefox (the system browsers, driven by puppeteer-core:
+// pg_page_test.mjs (PG-2): the playground in headless Chrome and Firefox (PG-7: and WebKit, browsers.mjs) (the system browsers, driven by puppeteer-core:
 // CDP for Chrome, WebDriver BiDi for Firefox). Needs the page served (../../web/pg_serve.py DIST RESULT PORT); at the end it
 // POSTs the summary to /result, which stops that server.
-//   node pg_page_test.mjs --url http://127.0.0.1:PORT/ --shots DIR [--browsers chrome,firefox] [--warm 5]
+//   node pg_page_test.mjs --url http://127.0.0.1:PORT/ --shots DIR [--browsers chrome,firefox,webkit] [--warm 5]
 // Per browser: load (first load = navigation start to compiler ready), the first compile (counter); each example picked from
 // the menu (output text in the frame, or the error report); a click on the error (the editor selects line 22); an edit and
 // Ctrl+Enter in the editor (output changes); --warm compiles by Ctrl+Enter (median); a click on the program's button inside the
@@ -12,7 +12,7 @@
 // Prints one JSON line per browser and exits 1 when a check failed.
 import fs from "node:fs";
 import path from "node:path";
-import puppeteer from "puppeteer-core";
+import { startBrowser } from "./browsers.mjs";   // PG-7: chrome, firefox, webkit
 
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf(k); return i < 0 ? d : a[i + 1]; };
 const base = opt("--url"), shots = opt("--shots"), warmN = +opt("--warm", 5);
@@ -45,7 +45,7 @@ const editorText = (page) => page.evaluate(() => document.querySelector("fic-edi
 async function one(name) {
   const res = { browser: name, checks: {}, times: {} };
   const check = (k, ok, info) => { res.checks[k] = ok ? "ok" : "FAIL" + (info ? ": " + String(info).slice(0, 300) : ""); };
-  const b = await puppeteer.launch({ browser: name, executablePath: exe[name], headless: true,
+  const b = await startBrowser(name, { headless: true,
     args: name === "chrome" ? ["--no-first-run", "--no-default-browser-check"] : [] });
   try {
     res.version = await b.version();

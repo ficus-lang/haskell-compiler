@@ -1,5 +1,5 @@
-// pg_pkg_test.mjs (PG-5): the package picker and the project-file tab in headless Chrome and Firefox.
-//   node pg_pkg_test.mjs --url http://127.0.0.1:PORT/ [--shots DIR] [--browsers chrome,firefox]     the online page (pg_serve.py DIST)
+// pg_pkg_test.mjs (PG-5): the package picker and the project-file tab in headless Chrome and Firefox (PG-7: and WebKit, browsers.mjs).
+//   node pg_pkg_test.mjs --url http://127.0.0.1:PORT/ [--shots DIR] [--browsers chrome,firefox,webkit]     the online page (pg_serve.py DIST)
 //   node pg_pkg_test.mjs --local --ficus BIN --work DIR --home PKGHOME [--shots DIR] [--browsers ...]
 // Local: starts `BIN playground` itself, with the package list from a web server of this script (FICUS_PLAYGROUND_INDEX_URL) and a
 // copy of PKGHOME per browser; the network otherwise as the caller says (none). Checks search, Add, Remove, the errors, both
@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import http from "node:http";
 import { spawn } from "node:child_process";
-import puppeteer from "puppeteer-core";
+import { startBrowser } from "./browsers.mjs";   // PG-7: chrome, firefox, webkit
 
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf(k); return i < 0 ? d : a[i + 1]; };
 const local = a.includes("--local"), ficus = opt("--ficus"), work = opt("--work"), pkgHome = opt("--home"), shots = opt("--shots", null);
@@ -274,17 +274,17 @@ async function onlineRun(name, check, b) {
   await ready(page);
   await tab(page, "elm.json");
   const starter = await editorText(page);
-  check("file-tab", deps(starter).direct["elm/html"] === "1.0.0", starter);
+  check("file-tab", deps(starter).direct["elm/html"] === "1.0.1", starter);
   await openPackages(page);
-  check("list-count", (await textOf(page, "#pkg-count")) === "Type to search 3 packages.", await textOf(page, "#pkg-count"));
+  check("list-count", (await textOf(page, "#pkg-count")) === "Type to search 107 packages.", await textOf(page, "#pkg-count"));
   check("note-local", /ficus playground/.test(await textOf(page, "#pkg-online-note")));
   await search(page, "zzz");
   check("not-in-list", !!(await page.$("#pkg-none")) && /local playground/.test(await textOf(page, "#pkg-online-note")));
   await search(page, "decode json");
-  check("search-summary", (await names(page, "#pkg-results")).join() === "elm/json", await names(page, "#pkg-results"));
+  check("search-summary", (await names(page, "#pkg-results")).includes("elm/json"), await names(page, "#pkg-results"));
   check("add-message", (await add(page, "elm/json")) === "Added elm/json.", await textOf(page, "#pkg-message"));
   let d = deps(await editorText(page));
-  check("add-in-editor", d.direct["elm/json"] === "1.1.3" && !d.indirect["elm/json"], JSON.stringify(d));
+  check("add-in-editor", d.direct["elm/json"] === "1.1.4" && !d.indirect["elm/json"], JSON.stringify(d));
   check("add-listed", (await names(page, "#pkg-project")).includes("elm/json"));
   await pictures(page, "online-" + name, "e");
   await page.select("#theme", "system");
@@ -296,7 +296,7 @@ async function onlineRun(name, check, b) {
   check("remove-message", (await remove(page, "elm/json")) === "Removed elm/json.", await textOf(page, "#pkg-message"));
   await tab(page, "elm.json");
   d = deps(await editorText(page));
-  check("remove-to-indirect", !d.direct["elm/json"] && d.indirect["elm/json"] === "1.1.3", JSON.stringify(d));
+  check("remove-to-indirect", !d.direct["elm/json"] && d.indirect["elm/json"] === "1.1.4", JSON.stringify(d));
   r = await compile(page);
   check("compile-without-direct", !r.ok, r.text);
   await openPackagesIfShut(page);
@@ -306,7 +306,7 @@ async function onlineRun(name, check, b) {
   await search(page, "time");
   await add(page, "elm/time");
   // typed by hand -> the picker, and kept over a reload
-  await setEditor(page, starter.replace(/,\s*"elm\/html": "1\.0\.0"/, ""));
+  await setEditor(page, starter.replace(/,\s*"elm\/html": "1\.0\.1"/, ""));
   await until(page, () => !document.querySelector('#pkg-project li[data-name="elm/html"]'), null, 5000).catch(() => null);
   check("file-to-picker", !(await names(page, "#pkg-project")).includes("elm/html"), await names(page, "#pkg-project"));
   const typed = await editorText(page);
@@ -323,7 +323,7 @@ async function onlineRun(name, check, b) {
 async function one(name) {
   const res = { browser: name, checks: {} };
   const check = (k, ok, info) => { res.checks[k] = ok ? "ok" : "FAIL" + (info !== undefined ? ": " + String(info).slice(0, 900) : ""); };
-  const b = await puppeteer.launch({ browser: name, executablePath: exe[name], headless: true,
+  const b = await startBrowser(name, { headless: true,
     args: name === "chrome" ? ["--no-first-run", "--no-default-browser-check"] : [] });
   try {
     res.version = await b.version();

@@ -115,6 +115,8 @@ fic-editor .cm-editor { height: 100%; }
 fic-editor .cm-editor.cm-focused { outline: none; }
 #output { flex: 1; width: 100%; border: 0; background: #fff; color-scheme: light; }   /* the program's own page */
 .problems { flex: 1; overflow: auto; padding: 8px 12px; background: var(--surface); }
+.version-offer { margin-top: 14px; }
+.version-offer button { margin-top: 8px; }
 .problem { margin-bottom: 14px; border-left: 3px solid var(--error-bar); padding-left: 10px; }
 .problem.goto { cursor: pointer; }
 .problem.goto:hover { background: var(--hover); }
@@ -166,7 +168,7 @@ fic-editor .cm-editor.cm-focused { outline: none; }
 .status { display: flex; gap: 8px; }
 .status #storage { color: var(--muted); }
 .status .spacer { flex: 1; }
-#tab-banner button, #disk-banner button { font: inherit; padding: 1px 8px; border-radius: 4px; border: 1px solid var(--box-border); background: var(--control); color: var(--control-text); cursor: pointer; }
+#tab-banner button, #disk-banner button, .snap-preview-head button { font: inherit; padding: 1px 8px; border-radius: 4px; border: 1px solid var(--box-border); background: var(--control); color: var(--control-text); cursor: pointer; }
 /* PG-5: the package picker (where the output is) and the project file's tab */
 .packages { flex: 1; overflow: auto; background: var(--surface); padding: 6px 12px; font-size: 13px; }
 .packages #pkg-search { display: block; width: 100%; box-sizing: border-box; margin: 6px 0; font: inherit; padding: 4px 8px; border-radius: 4px; border: 1px solid var(--box-border); background: var(--control); color: var(--control-text); }

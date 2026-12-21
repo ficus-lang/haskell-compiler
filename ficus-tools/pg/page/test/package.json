@@ -4,6 +4,7 @@
   "description": "PG-2: the browser test of the playground page (pg_page_test.mjs); drives the system Chrome and Firefox",
   "type": "module",
   "dependencies": {
+    "playwright-core": "^1.66.1",
     "puppeteer-core": "26.3.0"
   }
 }

@@ -685,6 +685,7 @@ prepareChange project verb name =
           do  snapshot project (Rules.ProjectFile file) original
               Dir.createDirectoryIfMissing True build
               BS.writeFile (build </> "project-base") original
+              keepLock project build
               return $ Right $ Host.Spec (_exe project)
                 [ "__playground-compile", show (_memoryMb project), verb, name ]
                 (_dir project) (build </> "package-out.txt") (build </> "package-err.txt") (changeLimitMs project)
@@ -705,7 +706,7 @@ finishChange project _ outcome =
                 else BU.toString complained
               Host.TimedOut -> "It took longer than " ++ show (div (changeLimitMs project) 1000) ++ " s and was stopped."
               Host.Cancelled -> "It was stopped."
-      if ok then return () else restore project build file
+      if ok then return () else restore project build file >> restoreLock project build
       config <- configWithSource project
       return $ Rules.json 200 $ Rules.object
         [ ("ok", if ok then "true" else "false")
@@ -719,6 +720,29 @@ restore project build file =
   do  original <- BS.readFile (build </> "project-base")
       current <- readTarget project (Rules.ProjectFile file)
       if current == Just original then return () else writeAtomically (_dir project </> file) original
+
+
+-- | PG-6b: a failed change leaves ficus.lock as it was too (or absent, when there was none). .playground-build/lock-base holds it,
+-- after one byte that says whether there was one.
+keepLock :: Project -> FilePath -> IO ()
+keepLock project build =
+  do  let lock = _dir project </> "ficus.lock"
+      there <- Dir.doesFileExist lock
+      kept <- if there then fmap (\bytes -> BS.concat [ "+", bytes ]) (BS.readFile lock) else return "-"
+      BS.writeFile (build </> "lock-base") kept
+
+
+restoreLock :: Project -> FilePath -> IO ()
+restoreLock project build =
+  do  let lock = _dir project </> "ficus.lock"
+      kept <- BS.readFile (build </> "lock-base")
+      there <- Dir.doesFileExist lock
+      if BS.take 1 kept == "+"
+        then
+          do  current <- if there then fmap Just (BS.readFile lock) else return Nothing
+              if current == Just (BS.drop 1 kept) then return () else writeAtomically lock (BS.drop 1 kept)
+        else
+          if there then Dir.removeFile lock else return ()
 
 
 

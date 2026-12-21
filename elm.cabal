@@ -126,8 +126,8 @@ executable ficus
         Playground.Host
         Playground.Packages
         Playground.Rules
-        Playground.Work
         Lsp.Buffer
+        Playground.Work
         Lsp.Checks
         Lsp.Command
         Lsp.Hints

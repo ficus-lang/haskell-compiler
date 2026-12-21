@@ -45,6 +45,8 @@ table =
     , ( "examples/vector.fic", 19 )
     , ( "examples/type-error.elm", 20 )
     , ( "js/guard.mjs", 21 )
+    , ( "ficus-icon-32.png", 22 )
+    , ( "ficus-icon-180.png", 23 )
     ]
 
 

@@ -1,6 +1,6 @@
-// pg_theme_test.mjs (PG-4): the theme setting and the two-tab guard in headless Chrome and Firefox, for the online page or
+// pg_theme_test.mjs (PG-4): the theme setting and the two-tab guard in headless Chrome and Firefox (PG-7: and WebKit, browsers.mjs), for the online page or
 // (--local) `ficus playground`.
-//   node pg_theme_test.mjs --url URL [--local --folder DIR] --shots DIR [--browsers chrome,firefox]
+//   node pg_theme_test.mjs --url URL [--local --folder DIR] --shots DIR [--browsers chrome,firefox,webkit]
 // Theme: System follows prefers-color-scheme, also while the page is open (Chrome: CDP emulation; Firefox, which has none over
 // WebDriver BiDi: the page in an iframe whose color-scheme changes, online only; the local page refuses frames, so there a
 // browser started dark); Light and Dark win over it and are kept after a reload; the first paint has the right theme (the
@@ -10,7 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
-import puppeteer from "puppeteer-core";
+import { startBrowser } from "./browsers.mjs";   // PG-7: chrome, firefox, webkit
 
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf(k); return i < 0 ? d : a[i + 1]; };
 const base = opt("--url"), shots = opt("--shots"), local = a.includes("--local"), folder = opt("--folder");
@@ -82,9 +82,10 @@ const audit = (p) => p.evaluate(() => {
 async function one(name) {
   const res = { browser: name, checks: {}, contrast: {} };
   const check = (k, ok, info) => { res.checks[k] = ok ? "ok" : "FAIL" + (info !== undefined ? ": " + String(info).slice(0, 300) : ""); };
-  const launch = (dark) => puppeteer.launch({ browser: name, executablePath: exe[name], headless: true,
+  const launch = (dark) => startBrowser(name, { headless: true,
     args: name === "chrome" ? ["--no-first-run", "--no-default-browser-check"] : [],
-    ...(name === "firefox" ? { extraPrefsFirefox: { "ui.systemUsesDarkTheme": dark ? 1 : 0 } } : {}) });
+    ...(name === "firefox" ? { extraPrefsFirefox: { "ui.systemUsesDarkTheme": dark ? 1 : 0 } } : {}),
+    ...(name === "webkit" ? { colorScheme: dark ? "dark" : "light" } : {}) });
   const system = async (p, v) => { await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: v }]); await sleep(300); };
   const open = async (b, scheme) => {
     const p = await b.newPage();
@@ -118,7 +119,7 @@ async function one(name) {
     } else if (!local) {
       const h = await b.newPage();
       await h.setViewport({ width: 1280, height: 760 });
-      await h.goto(new URL("examples/index.json", base).href);
+      await h.goto(new URL("entry.js", base).href);
       await h.evaluate((u) => { document.documentElement.innerHTML = `<body style="margin:0"><iframe src="${u}" style="border:0;width:1280px;height:760px;color-scheme:light"></iframe></body>`; }, base);
       let f = null;
       for (let i = 0; i < 100 && !f; i++) { await sleep(100); f = h.frames().find((x) => x !== h.mainFrame() && x.url().startsWith(base)); }
@@ -159,7 +160,7 @@ async function one(name) {
       if (name === "chrome") await system(p, scheme);
       await p.setRequestInterception(true);
       const held = [];
-      p.on("request", (r) => (/codemirror\.js|page\.js|glue\.mjs/.test(r.url()) ? held.push(r) : r.continue()));
+      p.on("request", (r) => (/(codemirror|page)(-[0-9a-f]+)?\.js|glue(-[0-9a-f]+)?\.mjs/.test(r.url()) ? held.push(r) : r.continue()));
       const going = p.goto(base, { waitUntil: "load" }).catch(() => null);
       await until(p, () => !!document.querySelector(".boot") && document.styleSheets.length > 0, null);
       await sleep(500);

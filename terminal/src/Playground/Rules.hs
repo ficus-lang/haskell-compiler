@@ -176,6 +176,7 @@ mimeOf name
   | List.isSuffixOf ".css" name = "text/css;charset=utf-8"
   | List.isSuffixOf ".js" name || List.isSuffixOf ".mjs" name = "text/javascript;charset=utf-8"
   | List.isSuffixOf ".json" name = "application/json"
+  | List.isSuffixOf ".png" name = "image/png"
   | otherwise = "text/plain;charset=utf-8"
 
 

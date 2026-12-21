@@ -56,7 +56,7 @@ export class MemFS {
     for (const [k, v] of node.dir) yield* this.files(path.replace(/\/$/, "") + "/" + k, v);
   }
   // the files of a ustar archive (Uint8Array) below `at`. PG-2: a pax header (type x) with "mtime=SECONDS.NANOSECONDS" gives
-  // the next file that modification time exactly (a project's elm-stuff records its sources' times: prebuild_project.mjs);
+  // the next file that modification time exactly (a project's elm-stuff records its sources' times);
   // the clock then continues after the latest time restored, so later writes are still newer.
   untar(tar, at = "/") {
     const dec = new TextDecoder();

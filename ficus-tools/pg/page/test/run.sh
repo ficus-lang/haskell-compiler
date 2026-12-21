@@ -1,7 +1,7 @@
 #!/bin/sh
 # run.sh (PG-2, PG-2b): serves DIST with ../../web/pg_serve.py and runs history/sim.sh (History.elm over long sessions),
 # pg_store_test.mjs (saving work: PG-2b), then pg_page_test.mjs (the page: PG-2; it stops the server). npm ci here first, once.
-#   S=SCRATCH [DIST=../dist] [PORT=8765] [BROWSERS=chrome,firefox] [ELMFIC=bin/elmficHead] [ONLY=store|theme|page] sh ficus-tools/pg/page/test/run.sh
+#   S=SCRATCH [DIST=../dist] [PORT=8765] [BROWSERS=chrome,firefox(,webkit: PG-7)] [ELMFIC=bin/elmficHead] [ONLY=store|theme|page] sh ficus-tools/pg/page/test/run.sh
 # Writes $S/pgtest/result.json, $S/pgtest/store/store-result.json (the summaries) and screenshots.
 set -e
 T=$(cd "$(dirname "$0")" && pwd)

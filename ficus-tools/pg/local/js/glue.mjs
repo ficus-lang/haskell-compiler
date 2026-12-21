@@ -16,11 +16,21 @@ import { Guard } from "./guard.mjs";
 
 const t0 = performance.now();
 const q = new URLSearchParams(location.search);
-const getJson = async (u) => (await fetch(u)).json();
-const [manifest, index] = await Promise.all([getJson("manifest.json"), getJson("examples/index.json")]);
+// PG-6b: the online page's manifest is in entry.js, with the hashed names; `ficus playground` serves manifest.json instead.
+const entry = window.ficEntry || null;
+async function get(u) {
+  const r = await fetch(u);
+  if (!r.ok && entry) entry.lost();   // the site was redeployed under this page
+  return r;
+}
+const getJson = async (u) => (await get(u)).json();
+const manifest = entry ? entry.manifest : await getJson("manifest.json");
+const index = await getJson(manifest.examples || "examples/index.json");
 const examples = await Promise.all(index.map(async (e) => ({
-  id: e.id, title: e.title, ext: e.file.split(".").pop(), source: await (await fetch("examples/" + e.file)).text(),
+  id: e.id, title: e.title, ext: e.file.split(".").pop(), source: await (await get("examples/" + e.file)).text(),
 })));
+// PG-6b: a failure may be that the site has another build by now
+const explain = async (text) => (entry ? entry.explain(text) : text);
 
 // PG-3: the local playground. The token is the first part of the path (/TOKEN/), the API is /TOKEN/api.
 const local = !!manifest.local;
@@ -91,7 +101,7 @@ if (local) {
 }
 const backends = local ? [{ id: "local", title: "this computer" }] : BACKENDS;
 // PG-5: the project file shown beside the modules: the folder's, else (online) each project's own, by default the bundle's
-const defaultConfig = local ? "" : await (await fetch("bundle/elm.json")).text();
+const defaultConfig = local ? "" : await (await get(manifest.config || "bundle/elm.json")).text();
 const configName = local ? disk.configName : "elm.json";
 const isConfig = (path) => path === "elm.json" || path === "ficus.json";
 if (local) latestConfig = diskProject.config;
@@ -121,7 +131,8 @@ async function start(id) {
     pg.ready = r;
     send({ kind: "ready", ms: performance.now() - t, backend: id });
   } catch (e) {
-    if (b === backend) send({ kind: "failed", message: String(e && e.message || e) });
+    const message = await explain(String(e && e.message || e));
+    if (b === backend) send({ kind: "failed", message });
   }
 }
 
@@ -205,8 +216,8 @@ const noStore = { ok: false, error: () => storage.reason || "no storage" };
 let packageList = null;
 async function thePackageList() {
   if (packageList === null) {
-    const r = await fetch("packages.json");
-    if (!r.ok) throw new Error("packages.json: HTTP " + r.status);
+    const r = await fetch(manifest.packageList || "packages.json");
+    if (!r.ok) throw new Error(await explain("packages.json: HTTP " + r.status));
     const j = await r.json();
     if (j.format !== 1) throw new Error("packages.json: this page reads format 1, the file has " + j.format);
     packageList = j;
@@ -238,7 +249,16 @@ const handlers = {
     if (r.ok) run(frame(), r.js);
     pg.results.push({ main: m.main, files: Object.keys(m.files), ok: r.ok, ms: r.ms, totalMs: r.totalMs, jsBytes: r.js ? r.js.length : 0,
                       text: r.ok ? "" : String(r.text || "").slice(0, 2000), at: performance.now() });
-    send({ kind: "result", ok: r.ok, ms: r.ms, totalMs: r.totalMs, report: r.report, text: r.text || "" });
+    // PG-6: the online page refuses other versions than its own; when they are only minor ones it offers to switch
+    let offer = [];
+    if (!r.ok && !r.report && !disk && b.packages) {
+      try { offer = (await import("./versions.mjs")).versionOffer(m.config, await thePackageList()); }
+      catch (e) { console.error("playground: versions:", e); }
+      if (b !== backend) return;
+    }
+    const text = !r.ok && !r.report ? await explain(r.text || "") : r.text || "";
+    if (b !== backend) return;
+    send({ kind: "result", ok: r.ok, ms: r.ms, totalMs: r.totalMs, report: r.report, text, offer });
   },
   async share(m) {
     const project = { ...m.project };
@@ -267,11 +287,20 @@ const handlers = {
     let r;
     try {
       if (disk) r = await localEdit(m);
-      else {
+      else if (m.op === "switch") {
+        r = (await import("./versions.mjs")).switchVersions(m.config, await thePackageList());
+        if (r.ok && backend.packages) { const f = await backend.packages(r.config); if (!f.ok) r = { ok: false, text: f.text }; }
+      } else {
         const { addPackage, removePackage } = await import("./packages.mjs");
         r = (m.op === "add" ? addPackage : removePackage)(m.config, m.name, await thePackageList());
+        // PG-5b: Add fetches the bundles first, so a failed fetch leaves the project as it was
+        if (r.ok && m.op === "add" && backend.packages) {
+          const f = await backend.packages(r.config);
+          if (!f.ok) r = { ok: false, text: f.text };
+        }
       }
     } catch (e) { r = { ok: false, text: String(e && e.message || e) }; }
+    if (!r.ok && !disk) r = { ...r, text: await explain(r.text || "") };
     send({ kind: "packageDone", op: m.op, name: m.name, id: m.id, ok: r.ok, text: r.text || "", config: r.config || "" });
   },
   async editHere(m) {

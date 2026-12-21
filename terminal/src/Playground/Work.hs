@@ -5,8 +5,8 @@ module Playground.Work
   where
 
 -- PG-5 (docs/notes/PG-5.md): the work that `ficus playground` does in a child besides compiling (`__playground-compile MB` and then
--- one of these): add a package (`ficus install`'s own code, its question answered with yes), remove one (Uninstall), fetch the
--- package list.
+-- one of these): add a package (`ficus install`'s own code, GitCommands, its question answered with yes), remove one (Uninstall),
+-- fetch the package list.
 
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.UTF8 as BU
@@ -14,8 +14,8 @@ import qualified System.Exit as Exit
 import qualified System.IO as IO
 
 import qualified Elm.Package as Pkg
+import qualified GitCommands
 import qualified Http
-import qualified Install
 import qualified Parse.Primitives as P
 import qualified Playground.Packages as Packages
 import qualified Uninstall
@@ -26,7 +26,7 @@ run :: [String] -> Maybe (IO ())
 run args =
   case args of
     [ "__add", name ] ->
-      Just (withPackage name (\pkg -> Install.run (Install.InstallYes pkg) ()))
+      Just (withPackage name GitCommands.installYes)
 
     [ "__remove", name ] ->
       Just (withPackage name Uninstall.run)

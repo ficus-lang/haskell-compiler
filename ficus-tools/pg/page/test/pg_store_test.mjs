@@ -1,6 +1,6 @@
-// pg_store_test.mjs (PG-2b): saving work in the playground, in headless Chrome and Firefox (system browsers, puppeteer-core).
+// pg_store_test.mjs (PG-2b): saving work in the playground, in headless Chrome and Firefox (PG-7: and WebKit, browsers.mjs) (system browsers, puppeteer-core).
 // Needs the page served (../../web/pg_serve.py DIST RESULT PORT; this test does not stop it: pg_page_test.mjs does).
-//   node pg_store_test.mjs --url http://127.0.0.1:PORT/ --work DIR --elmfic BIN [--browsers chrome,firefox]
+//   node pg_store_test.mjs --url http://127.0.0.1:PORT/ --work DIR --elmfic BIN [--browsers chrome,firefox,webkit]
 // Per browser, with a profile in DIR/profile-NAME (so the store survives a restart):
 //   autosave-reload     typed text is saved about 1 s after typing stops; a reload restores it ("Restored your work from HH:MM")
 //   killed-browser      typed text, saved, then the browser process killed (SIGKILL); a new browser on the profile restores it
@@ -19,7 +19,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import puppeteer from "puppeteer-core";
+import { startBrowser } from "./browsers.mjs";   // PG-7: chrome, firefox, webkit
 
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf(k); return i < 0 ? d : a[i + 1]; };
 const base = opt("--url"), work = opt("--work"), elmfic = opt("--elmfic");
@@ -94,8 +94,8 @@ main =
 const MULTI_OUT = "hi from Util / AND SHOUT!";
 
 async function launch(name, profile, extra = {}) {
-  return puppeteer.launch({
-    browser: name, executablePath: exe[name], headless: true, userDataDir: profile,
+  return startBrowser(name, {
+    headless: true, userDataDir: profile,
     args: name === "chrome" ? ["--no-first-run", "--no-default-browser-check", "--disable-session-crashed-bubble"] : [],
     ...extra,
   });
@@ -125,7 +125,7 @@ async function one(name) {
   const dlPrefs = name === "firefox" ? { extraPrefsFirefox: {
     "browser.download.folderList": 2, "browser.download.dir": dl, "browser.download.useDownloadDir": true,
     "browser.download.always_ask_before_handling_new_types": false, "browser.download.start_downloads_in_tmp_dir": false,
-    "browser.helperApps.neverAsk.saveToDisk": "application/zip" } } : {};
+    "browser.helperApps.neverAsk.saveToDisk": "application/zip" } } : name === "webkit" ? { downloadDir: dl } : {};
   let b = await launch(name, profile, dlPrefs);
   try {
     res.version = await b.version();
@@ -338,7 +338,7 @@ async function one(name) {
       const listed = execFileSync("python3", ["-I", "-c", "import sys,zipfile; print('\\n'.join(sorted(zipfile.ZipFile(sys.argv[1]).namelist())))", zipPath]).toString().trim().split("\n");
       const want = ["elm.json", ...multi.modules.map((m) => "src/" + m.path)].sort();
       const same = JSON.stringify(listed) === JSON.stringify(want) && multi.modules.every((m) => fs.readFileSync(path.join(out, "src", m.path), "utf8") === m.source);
-      const elmJson = fs.readFileSync(path.join(out, "elm.json"), "utf8") === (await page.evaluate(async () => (await fetch("bundle/elm.json")).text()));
+      const elmJson = fs.readFileSync(path.join(out, "elm.json"), "utf8") === (await page.evaluate(async () => (await fetch(pg.manifest.config)).text()));
       let build = "";
       try {
         build = execFileSync(CAP[0], [...CAP.slice(1), elmfic, "make", "src/Main.elm", "--output=main.js"], { cwd: out, env: { ...process.env, TMPDIR: work } }).toString();

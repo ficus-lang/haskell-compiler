@@ -8,12 +8,16 @@ Each server runs with --no-browser on a fresh folder under TMPDIR, with FICUS_HO
 Origin and Authorization on the four new endpoints; the list is fetched once, kept, refreshed, and kept when a refresh fails;
 add and remove (with the pruning of indirect packages); a failure leaves the project file byte for byte; while a compile or a
 change runs the others are refused; a ficus.json folder; the theme across a restart.
+PG-6b: a Ficus project whose ficus.lock holds packages from git (local bare repositories, as ficus-tests/t5/gitpkgcmds.py):
+add and remove Elm's and git's packages, with an empty package cache too; a refusal or a failure leaves elm.json and ficus.lock.
 Prints ok/FAIL lines and `playground-packages: N checks, M failed`; exit 1 on a failure."""
-import argparse, http.server, json, os, shutil, sys, tempfile, threading, time
+import argparse, http.server, json, os, shutil, subprocess, sys, tempfile, threading, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pg_client as pg
 from pg_client import Server, check, compile_children
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "t5"))
+import gitpkgcmds
 
 LIST = [{"name": n, "summary": s, "license": "BSD-3-Clause", "version": v} for n, s, v in [
     ("elm/random", "Generate random numbers and values", "1.0.0"),
@@ -245,6 +249,102 @@ def theme(cmd, work, env, home):
         s.stop()
 
 
+def git_packages(cmd, work, env, pristine):
+    """PG-6b: Add and Remove where ficus.lock holds packages from git"""
+    remote = gitpkgcmds.Remote(os.path.join(work, "remote"))
+    remote.publish("alice/matrix", gitpkgcmds.matrix(), "1.0.0")
+    tensor = remote.publish("bob/tensor", gitpkgcmds.package("bob/tensor", {"Tensor": "module Tensor exposing (rank)\n\n\nrank : Int\nrank =\n    2\n"}), "1.0.0")
+    remote.publish("bob/broken", gitpkgcmds.package("bob/broken", {"Broken": "module Broken exposing (x)\n\n\nx = (\n"}), "1.0.0")
+
+    def fresh_home(name):
+        home = os.path.join(work, name)
+        shutil.copytree(pristine, home, symlinks=True)
+        return dict(env, FICUS_HOME=home, GIT_CONFIG_GLOBAL=gitpkgcmds.git_config(work, remote.root))
+
+    home_env = fresh_home("home-git")
+    folder = os.path.join(work, "pg-git")
+    os.makedirs(os.path.join(folder, "src"))
+    elm, lock, main = os.path.join(folder, "elm.json"), os.path.join(folder, "ficus.lock"), os.path.join(folder, "src", "Main.elm")
+    with open(elm, "w") as f:
+        f.write(json.dumps(dict(gitpkgcmds.APP, ficus={}), indent=4))
+    with open(main, "w") as f:
+        f.write(gitpkgcmds.MAIN)
+    p = subprocess.run(pg.CAP + ["timeout", "600"] + cmd + ["install", "alice/matrix", "1.0.0"], cwd=folder, env=home_env, input=b"y\n", capture_output=True)
+    check("git: the project, by `install`", p.returncode == 0 and os.path.exists(lock), (p.returncode, p.stdout[-600:], p.stderr[-600:]))
+    if not os.path.exists(lock):
+        return
+
+    def locked():
+        return json.loads(read(lock))["packages"]
+
+    def direct():
+        return deps(read(elm))["direct"]
+
+    def compile(s):
+        st, d, raw = s.api("compile", {"main": "src/Main.elm", "modules": [{"path": "Main.elm", "source": read(main).decode()}]})
+        return d and d.get("ok"), raw[:600]
+
+    matrix_entry = locked()["alice/matrix"]
+    s = Server(cmd, folder, home_env)
+    try:
+        st, d, raw = s.api("package-add", {"name": "elm/random"})
+        check("git: add an Elm package beside a git one", st == 200 and d["ok"] and set(direct()) >= {"alice/matrix", "elm/random"}
+              and locked() == {"alice/matrix": matrix_entry}, (raw[:800], read(lock)))
+        ok, raw = compile(s)
+        check("git: the project compiles after it", ok, raw)
+        st, d, raw = s.api("package-add", {"name": "bob/tensor"})
+        check("git: add a package from git", d["ok"] and direct().get("bob/tensor") == "1.0.0" and locked().get("bob/tensor", {}).get("commit") == tensor
+              and locked()["alice/matrix"] == matrix_entry, (raw[:800], read(lock)))
+        st, d, raw = s.api("package-add", {"name": "bob/tensor"})
+        check("git: add it again says it is installed", d["ok"] and "already installed" in d["text"], raw[:600])
+        st, d, raw = s.api("package-remove", {"name": "bob/tensor"})
+        check("git: remove a git package", d["ok"] and "bob/tensor" not in direct() and "alice/matrix" in direct()
+              and "bob/tensor" not in deps(read(elm))["indirect"], (raw[:800], read(elm)))
+        st, d, raw = s.api("package-remove", {"name": "elm/random"})
+        check("git: remove an Elm package beside a git one", d["ok"] and "elm/random" not in direct() and "alice/matrix" in direct()
+              and locked()["alice/matrix"] == matrix_entry, (raw[:800], read(elm)))
+        ok, raw = compile(s)
+        check("git: the project compiles after the removes", ok, raw)
+        before = (read(elm), read(lock))
+        st, d, raw = s.api("package-add", {"name": "bob/broken"})
+        check("git: a git package that does not build is an error", st == 200 and d["ok"] is False and d["text"], raw[:800])
+        check("git: and elm.json and ficus.lock are byte for byte as before", (read(elm), read(lock)) == before, (read(elm), read(lock)))
+        st, d, raw = s.api("package-add", {"name": "nobody/nothing"})
+        check("git: a package without a repository is an error and nothing changes", d["ok"] is False and d["text"] and (read(elm), read(lock)) == before, raw[:800])
+        st, d, raw = s.api("package-remove", {"name": "alice/matrix"})
+        check("git: remove the last git package", d["ok"] and "alice/matrix" not in direct(), (raw[:800], read(elm)))
+        st, d, raw = s.api("package-add", {"name": "alice/matrix"})
+        check("git: add it back: from the lock's commit", d["ok"] and direct().get("alice/matrix") == "1.0.0" and locked()["alice/matrix"] == matrix_entry, (raw[:800], read(lock)))
+    finally:
+        s.stop()
+
+    # an empty package cache (a fresh clone): the lock's packages are fetched first, as `make` does
+    s = Server(cmd, folder, fresh_home("home-git2"))
+    try:
+        st, d, raw = s.api("package-add", {"name": "elm/random"})
+        check("git, empty cache: add", d["ok"] and "elm/random" in direct(), raw[:800])
+    finally:
+        s.stop()
+    s = Server(cmd, folder, fresh_home("home-git3"))
+    try:
+        st, d, raw = s.api("package-remove", {"name": "elm/random"})
+        check("git, empty cache: remove", d["ok"] and "elm/random" not in direct() and "alice/matrix" in direct(), raw[:800])
+    finally:
+        s.stop()
+
+    # refused: the tag of a locked package has moved, and the cache has to be filled again
+    remote.publish("alice/matrix", gitpkgcmds.matrix(4), "1.0.0")
+    before = (read(elm), read(lock))
+    s = Server(cmd, folder, fresh_home("home-git4"))
+    try:
+        for verb, name in (("package-add", "elm/random"), ("package-remove", "alice/matrix")):
+            st, d, raw = s.api(verb, {"name": name})
+            check("git, moved tag: %s is refused and says why" % verb, st == 200 and d["ok"] is False and "MOVED TAG" in d["text"], raw[:800])
+            check("git, moved tag: %s changes nothing" % verb, (read(elm), read(lock)) == before, (read(elm), read(lock)))
+    finally:
+        s.stop()
+
+
 def run(cmd, work, env, home):
     index = Index()
     env = dict(env, FICUS_PLAYGROUND_INDEX_URL=index.url)
@@ -277,6 +377,7 @@ def run(cmd, work, env, home):
     busy(cmd, work, env)
     ficus_json(cmd, work, env)
     theme(cmd, work, env, home)
+    git_packages(cmd, work, env, os.path.join(work, "home-pristine"))
 
 
 def main():
@@ -289,6 +390,7 @@ def main():
     work = tempfile.mkdtemp(prefix="pg5client.", dir=os.environ.get("TMPDIR"))
     home = os.path.join(work, "home")
     shutil.copytree(a.home or os.path.join(pg.W, "elm-home-difftest", "0.19.3"), home, symlinks=True)
+    shutil.copytree(home, os.path.join(work, "home-pristine"), symlinks=True)
     env = dict(os.environ, FICUS_HOME=home, https_proxy="http://127.0.0.1:9", http_proxy="http://127.0.0.1:9", no_proxy="127.0.0.1,localhost")
     env.pop("ELM_HOME", None)
     try:

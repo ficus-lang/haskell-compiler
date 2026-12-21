@@ -248,6 +248,9 @@ def security(s, folder, work):
                     ("vendor/codemirror.js", "text/javascript"), ("style.css", "text/css"), ("examples/index.json", "application/json")]:
         st, h, b = s.get(f)
         check("page file " + f, st == 200 and h.get("content-type", "").startswith(mime) and len(b) > 100, (st, h.get("content-type")))
+    for f in ["ficus-icon-32.png", "ficus-icon-180.png"]:   # PG-7b
+        st, h, b = s.get(f)
+        check("page file " + f, st == 200 and h.get("content-type") == "image/png" and b.startswith(b"\x89PNG"), (st, h.get("content-type")))
     st, h, b = s.get("manifest.json")
     m = json.loads(b) if st == 200 else {}
     check("manifest.json: local, the folder", m.get("local") is True and m.get("dir") == folder, b)
