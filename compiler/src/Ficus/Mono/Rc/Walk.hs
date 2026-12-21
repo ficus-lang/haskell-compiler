@@ -24,7 +24,7 @@ import Ficus.Mono.Layout (objSizeClass)
 import Ficus.Mono.LeafSplit (Plan(..), planSplit, dealiasOnly, rewriteSplit)
 import Ficus.Mono.Reuse
 
-import Ficus.Mono.Rc.Base (Env, Live, RS(..), RM, Ctx(..), failRc, fresh, fvOf, fvNames, consumedAfter, closureValue, Use(..), useOf, staticValue, isView, isAtom, aliasLetOn, stealOn, lateOn, specOn, reuseOn, leafRange)
+import Ficus.Mono.Rc.Base (Env, Live, RS(..), RM, Ctx(..), failRc, fresh, fvOf, fvNames, consumedAfter, closureValue, Use(..), useOf, staticValue, staticFn, isView, isAtom, aliasLetOn, stealOn, lateOn, specOn, reuseOn, leafRange)
 import Ficus.Mono.Rc.Reuse (lateOk, renameLocal, takeCall)
 
 
@@ -302,7 +302,7 @@ rcKernel ctx env live e name key args =
           | length sigText /= length args ->
               failRc ("the kernel function " ++ name ++ " has a signature of " ++ show (length sigText) ++ " letters and " ++ show (length args) ++ " arguments") >> return e
           | otherwise ->
-              let uses = zipWith (\l a -> (useOf ctx l a, a)) sigText args
+              let uses = zipWith (\l a -> (if staticFn ctx name a then UStatic else useOf ctx l a, a)) sigText args
                   kernel = MExpr (CUnit) (MKernel name key)
                   build as =
                     let call = MExpr cls (MCall (case mNode (headOf e) of { MKernel _ _ -> headOf e; _ -> kernel }) as)
