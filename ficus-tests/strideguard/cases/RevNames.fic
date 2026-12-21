@@ -1,0 +1,196 @@
+module Main exposing (main)
+
+-- PT1-REV (2): names. Small helpers (inlined into the loop) and patterns that bind the names of the loop's parameters again, for
+-- another index or a shorter vector; a custom type and a record taken apart in the turn; a lambda with the loop's names.
+-- EXPECT stride-guard 7
+-- EXPECT stride-guard-copies 1
+-- EXPECT stride-guard-refused-comes-back 1
+-- TAKEN 10
+-- FAULTS no
+
+import Bitwise64
+import Vector exposing (Vector)
+
+
+show : String -> a -> ()
+show name value =
+    always () (Debug.log name value)
+
+
+all : List () -> ()
+all _ =
+    ()
+
+
+vec : Int -> Vector Int
+vec n =
+    Vector.initialize n (\i -> i * 7 + 1)
+
+
+at : Int -> Vector Int -> Int
+at i v =
+    Maybe.withDefault 1000 (Vector.get i v)
+
+
+type Box
+    = Box Int (Vector Int)
+
+
+-- the pattern binds `i` and `v`, the names of the loop's parameters
+inBox : Box -> Int -> Int
+inBox b k =
+    case b of
+        Box i v ->
+            at (i + k) v
+
+
+boxed : Int -> Int -> Vector Int -> Box -> Int -> Int
+boxed i end v b acc =
+    if i >= end then
+        acc
+
+    else
+        boxed (i + 1) end v b (acc * 3 + inBox b i + at i v)
+
+
+-- the box is made in the turn and dies there
+fresh : Int -> Int -> Vector Int -> Vector Int -> Int -> Int
+fresh i end v w acc =
+    if i >= end then
+        acc
+
+    else
+        case Box (i * 2) w of
+            Box end2 v2 ->
+                fresh (i + 1) end v w (acc * 3 + at end2 v2 + at i v)
+
+
+-- small helpers with lets named as the loop's parameters
+shortOf : Vector Int -> Vector Int
+shortOf w =
+    let
+        v =
+            Vector.slice 0 2 w
+    in
+    v
+
+
+farOf : Int -> Int
+farOf k =
+    let
+        i =
+            k * 5
+    in
+    i
+
+
+lets : Int -> Int -> Vector Int -> Int -> Int
+lets i end v acc =
+    if i >= end then
+        acc
+
+    else
+        lets (i + 1) end v (acc * 3 + at i (shortOf v) + at (farOf i) v + at i v)
+
+
+-- a record taken apart, with fields named as the parameters
+type alias R =
+    { i : Int, v : Vector Int }
+
+
+fields : Int -> Int -> Vector Int -> R -> Int -> Int
+fields i end v r acc =
+    if i >= end then
+        acc
+
+    else
+        let
+            s =
+                (\q -> at (q.i + i) q.v) r
+        in
+        fields (i + 1) end v { r | i = r.i + 1 } (acc * 3 + s + at i v)
+
+
+-- a tuple pattern in a let
+pairs : Int -> Int -> Vector Int -> ( Int, Vector Int ) -> Int -> Int
+pairs i end v p acc =
+    if i >= end then
+        acc
+
+    else
+        let
+            ( j, w ) =
+                p
+        in
+        pairs (i + 1) end v ( j + 2, w ) (acc * 3 + at j w + at i v + at i w)
+
+
+-- a lambda with the loop's names, called at once and through List.map
+lambdas : Int -> Int -> Vector Int -> Vector Int -> Int -> Int
+lambdas i end v w acc =
+    if i >= end then
+        acc
+
+    else
+        lambdas (i + 1) end v w (acc * 3 + (\v2 i2 -> at i2 v2) w i + List.sum (List.map (\j -> at (i + j) w) [ 0, 3, 6 ]) + at i v)
+
+
+-- the counter under another name before the exit test, and the end under the counter's old name
+renamed : Int -> Int -> Vector Int -> Int -> Int
+renamed a b v acc =
+    let
+        i =
+            b
+
+        end =
+            a
+    in
+    if i >= end then
+        acc
+
+    else
+        renamed a (b + 1) v (acc * 3 + at i v + at a v)
+
+
+-- a Maybe taken apart: the vector inside has another length
+maybes : Int -> Int -> Vector Int -> Maybe (Vector Int) -> Int -> Int
+maybes i end v m acc =
+    if i >= end then
+        acc
+
+    else
+        case m of
+            Just u ->
+                maybes (i + 1) end v (Just u) (acc * 3 + at i u + at i v)
+
+            Nothing ->
+                maybes (i + 1) end v (Just (Vector.slice 0 3 v)) (acc * 3 + at i v)
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                ( all
+                    [ show "boxed" (boxed 0 9 (vec 9) (Box 3 (vec 4)) 0)
+                    , show "boxed2" (boxed 0 9 (vec 9) (Box 0 (vec 9)) 0)
+                    , show "fresh" (fresh 0 9 (vec 9) (vec 5) 0)
+                    , show "fresh2" (fresh 0 9 (vec 9) (vec 17) 0)
+                    , show "lets" (lets 0 9 (vec 9) 0)
+                    , show "lets2" (lets 0 2 (vec 9) 0)
+                    , show "fields" (fields 0 9 (vec 9) { i = 2, v = vec 5 } 0)
+                    , show "pairs" (pairs 0 9 (vec 9) ( 1, vec 4 ) 0)
+                    , show "pairs2" (pairs 0 9 (vec 9) ( 0 - 2, vec 30 ) 0)
+                    , show "lambdas" (lambdas 0 9 (vec 9) (vec 4) 0)
+                    , show "lambdas2" (lambdas 0 9 (vec 9) (vec 15) 0)
+                    , show "renamed" (renamed 9 0 (vec 9) 0)
+                    , show "renamed2" (renamed 12 3 (vec 9) 0)
+                    , show "renamed3" (renamed 5 0 (vec 9) 0)
+                    , show "maybes" (maybes 0 9 (vec 9) Nothing 0)
+                    ]
+                , Cmd.none
+                )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
