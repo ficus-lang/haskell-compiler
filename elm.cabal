@@ -486,6 +486,7 @@ executable ficus
         Ficus.Mono.CGen.Compare
         Ficus.Mono.CGen.JsonEq
         Ficus.Mono.CGen.Pattern
+        Ficus.Mono.CGen.PatLoad
         Ficus.Mono.CGen.IfChain
         Ficus.Mono.CGen.Closures
         Ficus.Mono.CGen.ClosureChain

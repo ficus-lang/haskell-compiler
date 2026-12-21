@@ -1,0 +1,86 @@
+{-# OPTIONS_GHC -Wall #-}
+module Ficus.Mono.CGen.PatLoad
+  ( volatileOn
+  , fieldLoad
+  , skipLoad
+  , usedNames
+  )
+  where
+
+
+-- REUSE-2, slice 2d (docs/notes/REUSE-2.md, section 5): the load of a pattern variable out of a matched cell.
+--
+-- A function that rebuilds a node stores its fields one by one (8 bytes each). The caller that matches the result loads two
+-- neighbouring fields; GCC's SLP vectorizer makes one 16 byte load of them when both go on into neighbouring fields of a new
+-- cell, and a 16 byte load cannot be forwarded from two 8 byte stores that are still in the store buffer: it waits for them
+-- (37 to 41% of the samples of rbtree's `ins`). So the load of an 8 byte field into a pattern variable is a volatile read,
+--
+--     fic_ref v_a = (*(fic_ref volatile *)&((fic_o_ppi *)(s_1))->r0);
+--
+-- which a compiler must make as it is written, one access of that width: C99, for any compiler, and only for these loads (the
+-- flag `-fno-tree-slp-vectorize` for the whole file costs n-body 13%). A volatile read is never removed, so a variable that the
+-- branch does not use gets no load at all (`skipLoad`). `FICUS_NO_VOLATILE_LOADS=1` gives the C of before.
+
+
+import qualified Data.List as List
+import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
+import Ficus.Mono.Class
+import Ficus.Mono.Ir
+import Ficus.Mono.Layout (classType)
+import System.Environment (lookupEnv)
+import System.IO.Unsafe (unsafePerformIO)
+
+
+{-# NOINLINE volatileOn #-}
+volatileOn :: Bool
+volatileOn = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_VOLATILE_LOADS"))
+
+
+-- | the C expression that reads a field of class `fc` of a matched cell for the argument pattern `q`; `path` is the plain read.
+-- Only a variable of the field's own class is loaded as it is; every other pattern goes on into the field (tests, inner fields,
+-- a struct taken out of its box) and reads it more than once.
+fieldLoad :: Class -> MPat -> String -> String
+fieldLoad fc q path =
+  if volatileOn && wide fc && mpRep q == fc && isVar (mpNode q)
+    then volatileHead ++ classType fc ++ volatileCast ++ path ++ ")"
+    else path
+  where
+    wide c = c == CRef || c == CI64 || c == CF64
+    isVar node = case node of { PVar _ -> True; _ -> False }
+
+
+volatileHead :: String
+volatileHead = "(*("
+
+
+volatileCast :: String
+volatileCast = " volatile *)&"
+
+
+-- | is this the load of a pattern variable that is left out? `used` are the names the branch uses (`usedNames`)
+skipLoad :: Set.Set String -> String -> String -> Bool
+skipLoad used n path =
+  List.isPrefixOf volatileHead path && List.isInfixOf volatileCast path && not (Set.member n used)
+
+
+-- | every local name the C of an expression can mention: the variables it names (in any scope: a name bound again inside counts
+-- too, which only keeps a load), the captured variables of the lifted clones it refers to, and the names in the nodes of the
+-- Rc pass
+usedNames :: Map.Map CloneId [(String, Class)] -> MExpr -> Set.Set String
+usedNames caps e0 = go e0 Set.empty
+  where
+    go e acc =
+      let below = foldr go acc (children e)
+          names ns = foldr Set.insert below ns
+      in
+      case mNode e of
+        MLocal n -> Set.insert n acc
+        MGlobal c -> foldr Set.insert acc (map fst (Map.findWithDefault [] c caps))
+        MDup vs _ -> names (map fst vs)
+        MDrop vs _ -> names (map fst vs)
+        MUnpack s _ bs _ -> names (s : [ v | (v, _, _) <- bs ])
+        MSpec s _ bs mt _ -> names (s : maybe [] (\t -> [t]) mt ++ [ v | (v, _, _) <- bs ])
+        MReuse t _ -> names [t]
+        MFreeTok t _ -> names [t]
+        _ -> below

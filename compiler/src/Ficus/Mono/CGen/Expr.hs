@@ -10,7 +10,7 @@ module Ficus.Mono.CGen.Expr
 -- Ficus.Mono.CGen: expressions, statements, case, calls and kernel calls (one mutually recursive group).
 
 
-import Control.Monad (foldM, forM, forM_, when)
+import Control.Monad (foldM, forM, forM_, unless, when)
 import Control.Monad.State.Strict (gets, modify')
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
@@ -41,6 +41,7 @@ import Ficus.Mono.CGen.Values (setWhat, structFields, adapt, adaptOwn, unpackDro
 import Ficus.Mono.CGen.VectorHelpers (vecTag, UpdateCheck(..), updateCheck, checkedUpdate, vecElem, vecStore, vecHasRefs, vecDesc, sortMode, kernelValue)
 import Ficus.Mono.CGen.Compare (eqExpr, cmpExpr, hashExpr)
 import Ficus.Mono.CGen.Pattern (compilePat)
+import qualified Ficus.Mono.CGen.PatLoad as PatLoad
 import Ficus.Mono.CGen.Closures (closureValue)
 import Ficus.Mono.CGen.KnownFn (knownMap)
 import Ficus.Mono.CGen.ClosureChain (chainedApply)
@@ -231,7 +232,9 @@ genCase info ends finish scrut branches =
       do  let (pat, body) = branches !! i
           (conds, binds) <- compilePat s (mRep scrut) pat
           return ( if dropTop then drop 1 conds else conds
-                 , do  forM_ binds $ \(n, c, path) ->
+                 , do  let used = PatLoad.usedNames (iCaptured info) body       -- REUSE-2 2d: a volatile load only for a variable the branch uses
+                       forM_ binds $ \(n, c, path) ->
+                         unless (PatLoad.skipLoad used n path) $
                          do  x <- declare n
                              emit (classType c ++ " " ++ x ++ " = " ++ path ++ ";")
                              emit ("(void)" ++ x ++ ";")
@@ -242,7 +245,9 @@ genCase info ends finish scrut branches =
     branch s (pat, body) =
       do  (conds, binds) <- compilePat s (mRep scrut) pat
           return ( if null conds then "1" else List.intercalate " && " conds
-                 , do  forM_ binds $ \(n, c, path) ->
+                 , do  let used = PatLoad.usedNames (iCaptured info) body       -- REUSE-2 2d: a volatile load only for a variable the branch uses
+                       forM_ binds $ \(n, c, path) ->
+                         unless (PatLoad.skipLoad used n path) $
                          do  x <- declare n
                              emit (classType c ++ " " ++ x ++ " = " ++ path ++ ";")
                              emit ("(void)" ++ x ++ ";")
