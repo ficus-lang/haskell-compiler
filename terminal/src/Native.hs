@@ -25,6 +25,7 @@ import qualified System.Process as Proc
 
 import Terminal (Parser(..))
 
+import qualified NativePopcnt
 import qualified WinHost
 
 
@@ -100,7 +101,8 @@ noCompiler prog from exe =
 compile :: Maybe String -> Bool -> FilePath -> FilePath -> [FilePath] -> [String] -> IO (Either String ())
 compile flag debug cFile exe objects linkFlags =
   do  (prog, more, from) <- resolve flag
-      let args = more ++ ccFlags debug ++ [cFile] ++ objects ++ ["-o", exe] ++ linkFlags ++ ["-lm"]
+      popcnt <- NativePopcnt.flags prog more (cFile ++ ".popcnt.c")      -- RT-PERF1: -mpopcnt for an x86-64 gcc or clang
+      let args = more ++ ccFlags debug ++ popcnt ++ [cFile] ++ objects ++ ["-o", exe] ++ linkFlags ++ ["-lm"]
       Dir.createDirectoryIfMissing True (FP.takeDirectory exe)
       result <- E.try (Proc.withCreateProcess (Proc.proc prog args) (\_ _ _ p -> Proc.waitForProcess p))
       return $

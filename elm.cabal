@@ -146,6 +146,7 @@ executable ficus
         Make
         Native
         NativeFfi
+        NativePopcnt
         FfiInclude
         FfiProject
         Wasm

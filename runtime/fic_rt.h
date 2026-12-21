@@ -23,6 +23,26 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* RT-PERF1 (part 4): a program built with -mpopcnt (`ficus make` passes it to gcc and clang on x86-64) may use the POPCNT instruction anywhere;
+   a processor without it would stop with an illegal instruction. So the program asks the processor once, before main, and ends with one
+   sentence when it is missing. Only where the compiler defines __POPCNT__ (the flag, or -march=native and the like); every other build,
+   tcc, aarch64 and wasm32 included, has no such check. FIC_NO_POPCNT_CHECK leaves it out. */
+#if defined(__POPCNT__) && (defined(__x86_64__) || defined(__i386__)) && defined(__GNUC__) && !defined(__TINYC__) && !defined(FIC_NO_POPCNT_CHECK)
+#  include <cpuid.h>
+static void fic_popcnt_check(void) __attribute__((constructor));
+static void fic_popcnt_check(void) {
+  unsigned a, b, c, d;
+  int have = __get_cpuid(1u, &a, &b, &c, &d) && (c & (1u << 23)) != 0;
+#  ifdef FIC_TEST_NO_POPCNT
+  have = 0;                                       /* runtime/test_rtperf1_nopopcnt.c: the answer of a processor without it */
+#  endif
+  if (!have) {
+    fputs("This program needs a processor with the POPCNT instruction, and this processor does not have it.\n", stderr);
+    exit(1);
+  }
+}
+#endif
+
 /* RT-inline: the hot allocation and release paths are inlined at every site. GCC stops inlining a `static inline` function once the
    translation unit has grown (--param inline-unit-growth), and a large generated program then calls fic_alloc and fic_free_obj (LIFT-const:
    +6 %). always_inline for GCC and clang; empty for TinyC and other compilers (plain `static inline`), and empty in the sanitizer
