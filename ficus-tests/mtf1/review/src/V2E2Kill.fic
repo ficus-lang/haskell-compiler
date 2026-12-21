@@ -1,0 +1,100 @@
+module V2E2Kill exposing (main)
+
+-- MT-F1 review, claim 4: a waiter that is an Elm process (Process.spawn in the domain of w) and is killed by its Process.Id from another
+-- thread, while it is listed, while its wake is on the way, or after its wake. The killer keeps the id longest, so the last count of the
+-- waiter goes on the killer's thread. The waiter that lives long enough reports to w: at most once, with the exit value of its round.
+
+import Concurrent exposing (Address, Exit(..), Mailbox, Pid)
+import Process
+import Task exposing (Task)
+import VLib exposing (..)
+
+
+type Mail
+    = Woke Int (Exit Never (List Int))
+    | End
+
+
+value : Int -> List Int
+value i =
+    List.range i (i + 3)
+
+
+killer : Mailbox Process.Id -> Task Never Int
+killer box =
+    Concurrent.receive box
+        |> Task.andThen
+            (\id ->
+                work 4
+                    |> Task.andThen (\_ -> Process.kill id)
+                    |> Task.andThen (\_ -> work 30)
+                    |> Task.andThen (\_ -> Process.kill id)
+                    |> Task.map (\_ -> 1)
+            )
+
+
+round : Mailbox Mail -> Int -> Task Never Bool
+round box i =
+    Concurrent.spawn (work (modBy 7 i * 3) |> Task.map (\_ -> value i))
+        |> Task.andThen
+            (\p ->
+                Concurrent.spawnWith killer
+                    |> Task.andThen
+                        (\k ->
+                            Process.spawn (Concurrent.await p |> Task.andThen (\e -> Concurrent.send (Concurrent.self box) (Woke i e)))
+                                |> Task.andThen (\id -> Concurrent.send (Concurrent.address k) id)
+                                |> Task.andThen (\_ -> work (modBy 5 i * 6))
+                                |> Task.andThen (\_ -> Concurrent.await p)
+                                |> Task.andThen (\e -> Concurrent.await k |> Task.map (\ek -> e == Done (value i) && ek == Done 1))
+                        )
+            )
+
+
+{-| what the waiters reported: in the order of the rounds, no round twice, the right value -}
+drain : Mailbox Mail -> List Int -> Task Never Bool
+drain box seen =
+    Concurrent.receive box
+        |> Task.andThen
+            (\m ->
+                case m of
+                    End ->
+                        Task.succeed True
+
+                    Woke i e ->
+                        if e == Done (value i) && not (List.member i seen) then
+                            drain box (i :: seen)
+
+                        else
+                            Task.succeed False
+            )
+
+
+one : Int -> Mailbox Mail -> Task Never ( Int, Bool )
+one k box =
+    rounds (round box) (80 + k) 0
+        |> Task.andThen
+            (\bad ->
+                Concurrent.send (Concurrent.self box) End
+                    |> Task.andThen (\_ -> drain box [])
+                    |> Task.map (\ok -> ( bad, ok ))
+            )
+
+
+all : Task Never (List (Exit Never ( Int, Bool )))
+all =
+    each (\k -> Concurrent.spawnWith (one k)) (List.range 1 8) []
+        |> Task.andThen (\ps -> each Concurrent.await ps [])
+
+
+type Msg
+    = Got (List (Exit Never ( Int, Bool )))
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got all )
+        , update = \m n -> case Debug.log "update" m of
+            Got _ -> ( n + 1, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

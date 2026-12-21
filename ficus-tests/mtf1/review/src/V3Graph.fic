@@ -1,0 +1,149 @@
+module V3Graph exposing (main)
+
+-- MT-F1 review, claims 2 and 5: an exit value with a large graph (nested lists, a string slice, a function that holds data, the Pid of
+-- another process and the Pid of the process itself: a cycle through its own record), read at once by 12 waiters on all threads, each of
+-- which uses it, updates it and drops it while others still await. 150 records and more per round: the registry sweeps meanwhile.
+
+import Concurrent exposing (Exit(..), Mailbox, Pid)
+import Dict exposing (Dict)
+import Task exposing (Task)
+import VLib exposing (..)
+
+
+type Mail
+    = You (Pid (Exit Never Value) Mail)
+
+
+type Value
+    = Value Rec
+
+
+type alias Rec =
+    { rows : List (List Int)
+    , text : String
+    , dict : Dict Int String
+    , f : Int -> List Int
+    , other : Pid (Exit Never (List Int)) Never
+    , me : Pid (Exit Never Value) Mail
+    }
+
+
+body : Int -> Mailbox Mail -> Task Never Value
+body i box =
+    Concurrent.receive box
+        |> Task.andThen
+            (\(You me) ->
+                Concurrent.spawn (work (modBy 3 i * 3) |> Task.map (\_ -> List.range 0 i))
+                    |> Task.andThen
+                        (\other ->
+                            work (modBy 7 i * 5)
+                                |> Task.map
+                                    (\_ ->
+                                        let
+                                            rows =
+                                                List.map (\r -> List.range r (r + 5)) (List.range i (i + 20))
+                                        in
+                                        Value
+                                            { rows = rows
+                                            , text = String.dropLeft 3 (String.repeat 4 ("text " ++ String.fromInt i))
+                                            , dict = Dict.fromList (List.map (\k -> ( k, String.fromInt k )) (List.range 0 20))
+                                            , f = \n -> List.map ((+) n) (List.concat rows)
+                                            , other = other
+                                            , me = me
+                                            }
+                                    )
+                        )
+            )
+
+
+use : Int -> Int -> Rec -> Task Never Int
+use i k v =
+    let
+        w =
+            { v | rows = List.map (List.map ((+) k)) v.rows, text = v.text ++ String.fromInt k, dict = Dict.insert k "new" (Dict.remove (k + 1) v.dict) }
+    in
+    Concurrent.await v.other
+        |> Task.map
+            (\e ->
+                List.sum (List.concat w.rows)
+                    + String.length w.text
+                    + Dict.size w.dict
+                    + List.sum (v.f k)
+                    + (if e == Done (List.range 0 i) then
+                        1
+
+                       else
+                        1000000
+                      )
+            )
+
+
+expect : Int -> Int -> Int
+expect i k =
+    let
+        rows =
+            List.concat (List.map (\r -> List.range r (r + 5)) (List.range i (i + 20)))
+
+        all_ =
+            List.sum rows + k * List.length rows
+    in
+    2 * all_ + String.length (String.dropLeft 3 (String.repeat 4 ("text " ++ String.fromInt i)) ++ String.fromInt k) + 20 + 1
+
+
+reader : Pid (Exit Never Value) Mail -> Int -> Int -> Task Never Int
+reader p i k =
+    work (modBy 5 (i + k) * 4)
+        |> Task.andThen (\_ -> Concurrent.await p)
+        |> Task.andThen
+            (\e ->
+                case e of
+                    Done (Value v) ->
+                        Concurrent.await v.me
+                            |> Task.andThen
+                                (\e2 ->
+                                    case e2 of
+                                        Done (Value v2) ->
+                                            use i k { v2 | text = v.text }
+
+                                        _ ->
+                                            Task.succeed -1
+                                )
+
+                    _ ->
+                        Task.succeed -2
+            )
+
+
+round : Int -> Task Never Bool
+round i =
+    Concurrent.spawnWith (body i)
+        |> Task.andThen
+            (\p ->
+                each (\k -> Concurrent.spawn (reader p i k)) (List.range 1 12) []
+                    |> Task.andThen
+                        (\rs ->
+                            Concurrent.send (Concurrent.address p) (You p)
+                                |> Task.andThen (\_ -> each Concurrent.await rs [])
+                                |> Task.map (\es -> es == List.map (\k -> Done (expect i k)) (List.range 1 12))
+                        )
+            )
+
+
+all : Task Never (List (Exit Never Int))
+all =
+    each (\k -> Concurrent.spawn (rounds round (20 + k) 0)) (List.range 1 8) []
+        |> Task.andThen (\ps -> each Concurrent.await ps [])
+
+
+type Msg
+    = Got (List (Exit Never Int))
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got all )
+        , update = \m n -> case Debug.log "update" m of
+            Got _ -> ( n + 1, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

@@ -1,0 +1,108 @@
+module F1Order exposing (main)
+
+-- MT-F1, the order rule: a process sends to its parent, then ends; the parent awaits it and must then find the message without waiting.
+-- The parent marks the moment: when its await has returned it sends a mark to itself, which is in its mailbox at once. The message
+-- must come out before the mark. The parent works before its await for about as long as the child lives, in the turn of its worker that
+-- began before the message came, so an await that returned the value of an ended process at once would overtake the message
+-- (run.py takes the rule out of the runtime and requires that this case fails). 8 parents on the workers, 60 rounds each.
+
+import Concurrent exposing (Exit(..), Mailbox)
+import Task exposing (Task)
+
+
+type Mail
+    = FromChild Int (List Int)
+    | Mark Int
+
+
+loop : Int -> Int -> Int
+loop i acc =
+    if i <= 0 then
+        acc
+
+    else
+        loop (i - 1) (acc + modBy 7 (i * i + acc))
+
+
+{-| a step of about k microseconds -}
+work : Int -> Task x Int
+work k =
+    Task.succeed () |> Task.map (\_ -> loop (k * 300) 0)
+
+
+each : (a -> Task Never b) -> List a -> List b -> Task Never (List b)
+each f xs acc =
+    case xs of
+        [] ->
+            Task.succeed (List.reverse acc)
+
+        x :: rest ->
+            f x |> Task.andThen (\y -> each f rest (y :: acc))
+
+
+{-| the number of rounds that did not hold -}
+rounds : (Int -> Task Never Bool) -> Int -> Int -> Task Never Int
+rounds f i bad =
+    if i == 0 then
+        Task.succeed bad
+
+    else
+        f i
+            |> Task.andThen
+                (\ok ->
+                    rounds f
+                        (i - 1)
+                        (if ok then
+                            bad
+
+                         else
+                            bad + 1
+                        )
+                )
+
+
+parent : Mailbox Mail -> Task Never Int
+parent box =
+    rounds (round box) 60 0
+
+
+round : Mailbox Mail -> Int -> Task Never Bool
+round box i =
+    Concurrent.spawn (work (modBy 4 i) |> Task.andThen (\_ -> Concurrent.send (Concurrent.self box) (FromChild i [ i, i + 1 ])) |> Task.map (\_ -> i))
+        |> Task.andThen
+            (\child ->
+                work (modBy 7 i * 30)
+                    |> Task.andThen (\_ -> Concurrent.await child)
+                    |> Task.andThen
+                        (\e ->
+                            Concurrent.send (Concurrent.self box) (Mark i)
+                                |> Task.andThen (\_ -> Concurrent.receive box)
+                                |> Task.andThen (\m1 -> Concurrent.receive box |> Task.map (\m2 -> e == Done i && m1 == FromChild i [ i, i + 1 ] && m2 == Mark i))
+                        )
+            )
+
+
+all : Task Never (List (Exit Never Int))
+all =
+    each (\_ -> Concurrent.spawnWith parent) (List.range 1 8) []
+        |> Task.andThen (\ps -> each Concurrent.await ps [])
+
+
+type Msg
+    = Got (List (Exit Never Int))
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case Debug.log "update" msg of
+        Got _ ->
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got all )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

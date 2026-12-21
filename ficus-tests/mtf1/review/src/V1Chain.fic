@@ -1,0 +1,174 @@
+module V1Chain exposing (main)
+
+-- MT-F1 review, claim 3: the order rule over a third process. In every shape a message M to the waiter w happens before the end of the
+-- process c that w awaits, so M must be in w's mailbox when the await returns: w then sends itself a mark and takes two messages with
+-- receiveWithin 0; they must be M and the mark, in this order.
+--   A: x sends M to w, then tells c, which ends          B: x sends M to w and ends; c awaits x and ends
+--   C: c sends to a relay, which sends M to w and answers c, which ends
+--   D: c ends with the Pid of x as its value; x sends M to w and ends; w awaits c, then x
+-- w works for about as long as the others live, so its await meets a running, an ending and an ended process, on its own and on
+-- another thread (the placement is round robin and every round takes a different number of places).
+
+import Concurrent exposing (Address, Exit(..), Mailbox, Pid)
+import Task exposing (Task)
+import VLib exposing (..)
+
+
+type Mail
+    = M Int (List Int)
+    | Mark Int
+
+
+type Go
+    = Go
+    | Relay (Address Mail) (Address Go) Int
+
+
+msg : Int -> Mail
+msg i =
+    M i [ i, i + 1 ]
+
+
+endAfterGo : Int -> Mailbox Go -> Task Never Int
+endAfterGo i box =
+    Concurrent.receive box |> Task.map (\_ -> i)
+
+
+shapeA : Address Mail -> Int -> Task Never Bool
+shapeA me i =
+    Concurrent.spawnWith (endAfterGo i)
+        |> Task.andThen
+            (\c ->
+                Concurrent.spawn
+                    (work (modBy 4 i)
+                        |> Task.andThen (\_ -> Concurrent.send me (msg i))
+                        |> Task.andThen (\_ -> Concurrent.send (Concurrent.address c) Go)
+                    )
+                    |> Task.andThen (\_ -> work (modBy 9 i * 15))
+                    |> Task.andThen (\_ -> Concurrent.await c)
+                    |> Task.map (\e -> e == Done i)
+            )
+
+
+shapeB : Address Mail -> Int -> Task Never Bool
+shapeB me i =
+    Concurrent.spawn (work (modBy 4 i) |> Task.andThen (\_ -> Concurrent.send me (msg i)) |> Task.map (\_ -> i))
+        |> Task.andThen
+            (\x ->
+                Concurrent.spawn (work (modBy 3 i * 4) |> Task.andThen (\_ -> Concurrent.await x))
+                    |> Task.andThen
+                        (\c ->
+                            work (modBy 9 i * 15)
+                                |> Task.andThen (\_ -> Concurrent.await c)
+                                |> Task.map (\e -> e == Done (Done i))
+                        )
+            )
+
+
+relay : Mailbox Go -> Task Never ()
+relay box =
+    Concurrent.receive box
+        |> Task.andThen
+            (\g ->
+                case g of
+                    Relay to back i ->
+                        Concurrent.send to (msg i) |> Task.andThen (\_ -> Concurrent.send back Go)
+
+                    Go ->
+                        Task.succeed ()
+            )
+
+
+shapeC : Address Mail -> Int -> Task Never Bool
+shapeC me i =
+    Concurrent.spawnWith relay
+        |> Task.andThen
+            (\r ->
+                Concurrent.spawnWith
+                    (\box ->
+                        Concurrent.send (Concurrent.address r) (Relay me (Concurrent.self box) i)
+                            |> Task.andThen (\_ -> endAfterGo i box)
+                    )
+            )
+        |> Task.andThen
+            (\c ->
+                work (modBy 9 i * 15)
+                    |> Task.andThen (\_ -> Concurrent.await c)
+                    |> Task.map (\e -> e == Done i)
+            )
+
+
+shapeD : Address Mail -> Int -> Task Never Bool
+shapeD me i =
+    Concurrent.spawn (Concurrent.spawn (work (modBy 5 i * 3) |> Task.andThen (\_ -> Concurrent.send me (msg i)) |> Task.map (\_ -> i)))
+        |> Task.andThen
+            (\c ->
+                work (modBy 9 i * 15)
+                    |> Task.andThen (\_ -> Concurrent.await c)
+                    |> Task.andThen
+                        (\e ->
+                            case e of
+                                Done x ->
+                                    Concurrent.await x |> Task.map (\ex -> ex == Done i)
+
+                                _ ->
+                                    Task.succeed False
+                        )
+            )
+
+
+check : Mailbox Mail -> (Address Mail -> Int -> Task Never Bool) -> Int -> Task Never Bool
+check box shape i =
+    shape (Concurrent.self box) i
+        |> Task.andThen
+            (\ok ->
+                Concurrent.send (Concurrent.self box) (Mark i)
+                    |> Task.andThen (\_ -> Concurrent.receiveWithin 0 box)
+                    |> Task.andThen
+                        (\a ->
+                            Concurrent.receiveWithin 0 box
+                                |> Task.andThen
+                                    (\b ->
+                                        if b == Nothing then
+                                            -- M is late: it must not reach the next round
+                                            Concurrent.receive box |> Task.map (\_ -> False)
+
+                                        else
+                                            Task.succeed (ok && a == Just (msg i) && b == Just (Mark i))
+                                    )
+                        )
+            )
+
+
+round : Mailbox Mail -> Int -> Task Never Bool
+round box i =
+    check box shapeA i
+        |> Task.andThen
+            (\a ->
+                check box shapeB i
+                    |> Task.andThen
+                        (\b ->
+                            check box shapeC i
+                                |> Task.andThen (\c -> check box shapeD i |> Task.map (\d -> a && b && c && d))
+                        )
+            )
+
+
+all : Task Never (List (Exit Never Int))
+all =
+    each (\k -> Concurrent.spawnWith (\box -> rounds (round box) (60 + k) 0)) (List.range 1 8) []
+        |> Task.andThen (\ps -> each Concurrent.await ps [])
+
+
+type Msg
+    = Got (List (Exit Never Int))
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got all )
+        , update = \m n -> case Debug.log "update" m of
+            Got _ -> ( n + 1, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

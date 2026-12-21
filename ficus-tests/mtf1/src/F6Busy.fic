@@ -1,0 +1,109 @@
+module F6Busy exposing (main)
+
+-- MT-F1, what it is for: the await of a process that has ended returns although its home worker is inside a long step. One process ends;
+-- then 16 processes with one long step each keep every worker (of at most 16) busy; the app awaits the first one again and measures
+-- how long that took. It logs whether the answer came in less than half of the shortest long step (each step measures itself).
+
+import Concurrent exposing (Exit(..), Pid)
+import Process
+import Task exposing (Task)
+import Time
+
+
+loop : Int -> Int -> Int
+loop i acc =
+    if i <= 0 then
+        acc
+
+    else
+        loop (i - 1) (acc + modBy 7 (i * i + acc))
+
+
+{-| a step of about k microseconds -}
+work : Int -> Task x Int
+work k =
+    Task.succeed () |> Task.map (\_ -> loop (k * 300) 0)
+
+
+each : (a -> Task Never b) -> List a -> List b -> Task Never (List b)
+each f xs acc =
+    case xs of
+        [] ->
+            Task.succeed (List.reverse acc)
+
+        x :: rest ->
+            f x |> Task.andThen (\y -> each f rest (y :: acc))
+
+
+{-| the number of rounds that did not hold -}
+rounds : (Int -> Task Never Bool) -> Int -> Int -> Task Never Int
+rounds f i bad =
+    if i == 0 then
+        Task.succeed bad
+
+    else
+        f i
+            |> Task.andThen
+                (\ok ->
+                    rounds f
+                        (i - 1)
+                        (if ok then
+                            bad
+
+                         else
+                            bad + 1
+                        )
+                )
+
+
+long : Task Never Int
+long =
+    Time.now
+        |> Task.andThen (\t0 -> work 200000 |> Task.andThen (\_ -> Time.now) |> Task.map (\t1 -> Time.posixToMillis t1 - Time.posixToMillis t0))
+
+
+all : Task Never ( Exit Never Int, Bool )
+all =
+    Concurrent.spawn (Task.succeed 7)
+        |> Task.andThen
+            (\p ->
+                Concurrent.await p
+                    |> Task.andThen (\_ -> each (\_ -> Concurrent.spawn long) (List.range 1 16) [])
+                    |> Task.andThen
+                        (\ls ->
+                            Process.sleep 30
+                                |> Task.andThen (\_ -> Time.now)
+                                |> Task.andThen (\t0 -> Concurrent.await p |> Task.andThen (\e -> Time.now |> Task.map (\t1 -> ( e, Time.posixToMillis t1 - Time.posixToMillis t0 ))))
+                                |> Task.andThen (\( e, ms ) -> each Concurrent.await ls [] |> Task.map (\es -> ( e, List.all (\l -> 2 * ms < millis l) es )))
+                        )
+            )
+
+
+millis : Exit Never Int -> Int
+millis e =
+    case e of
+        Done k ->
+            k
+
+        _ ->
+            0
+
+
+type Msg
+    = Got ( Exit Never Int, Bool )
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case Debug.log "update" msg of
+        Got _ ->
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got all )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

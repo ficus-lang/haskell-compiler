@@ -1,0 +1,57 @@
+module V5Exit exposing (main)
+
+-- MT-F1 review, claims 1 and 5 at the teardown: Cli.exit on a worker while awaits are pushed, processes end, wakes are in inboxes and in
+-- the post queue of the loop thread, and waiters are killed. Every node, wake and exit value must be given back (AddressSanitizer: leaks).
+
+import Cli
+import Concurrent exposing (Exit(..))
+import Io
+import Process
+import Task exposing (Task)
+import VLib exposing (..)
+
+
+churn : Int -> Task Never Int
+churn n =
+    Concurrent.spawn (work (modBy 5 n * 3) |> Task.map (\_ -> List.range n (n + 4)))
+        |> Task.andThen
+            (\p ->
+                Concurrent.spawn (Concurrent.await p |> Task.andThen (\_ -> Process.sleep 1.0e9))
+                    |> Task.andThen
+                        (\w ->
+                            Process.spawn (Concurrent.await p)
+                                |> Task.andThen (\_ -> Process.spawn (Concurrent.await w))
+                                |> Task.andThen (\_ -> work (modBy 4 n * 4))
+                                |> Task.andThen (\_ -> Concurrent.await p)
+                                |> Task.andThen
+                                    (\_ ->
+                                        if modBy 3 n == 0 then
+                                            Concurrent.kill w
+
+                                        else
+                                            Task.succeed ()
+                                    )
+                        )
+            )
+        |> Task.andThen
+            (\_ ->
+                -- on one thread (FIC_WORKERS=0) the timers run only when nothing is queued
+                if modBy 10 n == 0 then
+                    Process.sleep 1
+
+                else
+                    Task.succeed ()
+            )
+        |> Task.andThen (\_ -> churn (n + 1))
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString
+        (each (\k -> Concurrent.spawn (churn (k * 1000))) (List.range 1 8) []
+            |> Task.andThen (\_ -> Concurrent.spawn (Process.sleep 30 |> Task.andThen (\_ -> Cli.exit 7)))
+            |> Task.andThen (\_ -> Process.spawn (churn 0))
+            |> Task.andThen (\_ -> Process.sleep 1.0e9)
+            |> Task.map (\_ -> 0)
+            |> Task.mapError never
+        )

@@ -1,0 +1,98 @@
+module F7Wake exposing (main)
+
+-- MT-F1: the waiters of a process go on in the order in which they awaited. 100 waiters on one worker (FIC_WORKERS 0 and 1), which
+-- await a process that waits for a message; each sends its number to a collector when its await has returned.
+
+import Concurrent exposing (Address, Exit(..), Mailbox)
+import Task exposing (Task)
+
+
+loop : Int -> Int -> Int
+loop i acc =
+    if i <= 0 then
+        acc
+
+    else
+        loop (i - 1) (acc + modBy 7 (i * i + acc))
+
+
+{-| a step of about k microseconds -}
+work : Int -> Task x Int
+work k =
+    Task.succeed () |> Task.map (\_ -> loop (k * 300) 0)
+
+
+each : (a -> Task Never b) -> List a -> List b -> Task Never (List b)
+each f xs acc =
+    case xs of
+        [] ->
+            Task.succeed (List.reverse acc)
+
+        x :: rest ->
+            f x |> Task.andThen (\y -> each f rest (y :: acc))
+
+
+{-| the number of rounds that did not hold -}
+rounds : (Int -> Task Never Bool) -> Int -> Int -> Task Never Int
+rounds f i bad =
+    if i == 0 then
+        Task.succeed bad
+
+    else
+        f i
+            |> Task.andThen
+                (\ok ->
+                    rounds f
+                        (i - 1)
+                        (if ok then
+                            bad
+
+                         else
+                            bad + 1
+                        )
+                )
+
+
+collect : Int -> List Int -> Mailbox Int -> Task Never (List Int)
+collect n acc box =
+    if n == 0 then
+        Task.succeed (List.reverse acc)
+
+    else
+        Concurrent.receive box |> Task.andThen (\k -> collect (n - 1) (k :: acc) box)
+
+
+all : Task Never (Exit Never (List Int))
+all =
+    Concurrent.spawnWith (collect 100 [])
+        |> Task.andThen
+            (\c ->
+                Concurrent.spawnWith (\box -> Concurrent.receive box)
+                    |> Task.andThen
+                        (\p ->
+                            each (\k -> Concurrent.spawn (Concurrent.await p |> Task.andThen (\_ -> Concurrent.send (Concurrent.address c) k))) (List.range 1 100) []
+                                |> Task.andThen (\_ -> work 10)
+                                |> Task.andThen (\_ -> Concurrent.send (Concurrent.address p) 5)
+                                |> Task.andThen (\_ -> Concurrent.await c)
+                        )
+            )
+
+
+type Msg
+    = Got (Exit Never (List Int))
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case Debug.log "update" msg of
+        Got _ ->
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got all )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

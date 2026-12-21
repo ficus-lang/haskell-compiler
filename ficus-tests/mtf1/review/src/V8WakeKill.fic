@@ -1,0 +1,55 @@
+module V8WakeKill exposing (main)
+
+-- MT-F1 review, claim 4: the wake of a waiter and its kill by Process.Id in one batch of the waiter's inbox. The home thread of the waiter q
+-- is inside a long step while the process that q awaits ends (its wake is posted) and then k kills q (the kill is posted behind it). The
+-- wake's mail is in q's mailbox when q is killed. k holds the id of q longest, so k's thread drops q, and with it what q still holds.
+
+import Concurrent exposing (Exit(..), Mailbox)
+import Process
+import Task exposing (Task)
+import VLib exposing (..)
+
+
+round : Int -> Task Never Bool
+round i =
+    Concurrent.spawn (Process.sleep 1 |> Task.andThen (\_ -> work 100) |> Task.map (\_ -> [ i, i + 1 ]))
+        |> Task.andThen
+            (\p ->
+                Process.spawn (Concurrent.await p)
+                    |> Task.andThen
+                        (\id ->
+                            Concurrent.spawn
+                                (Concurrent.await p
+                                    |> Task.andThen (\_ -> Process.kill id)
+                                    |> Task.andThen (\_ -> Process.sleep 3)
+                                    |> Task.map (\_ -> List.length [ id, id ])
+                                )
+                        )
+                    |> Task.andThen
+                        (\k ->
+                            Process.sleep 1
+                                |> Task.andThen (\_ -> work 600)
+                                |> Task.andThen (\_ -> Concurrent.await k)
+                                |> Task.andThen (\ek -> Concurrent.await p |> Task.map (\e -> ek == Done 2 && e == Done [ i, i + 1 ]))
+                        )
+            )
+
+
+all : Task Never (List (Exit Never Int))
+all =
+    each (\k -> Concurrent.spawn (rounds round (20 + k) 0)) (List.range 1 5) []
+        |> Task.andThen (\ps -> each Concurrent.await ps [])
+
+
+type Msg
+    = Got (List (Exit Never Int))
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got all )
+        , update = \m n -> case Debug.log "update" m of
+            Got _ -> ( n + 1, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

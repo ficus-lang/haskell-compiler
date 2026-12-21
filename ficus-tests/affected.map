@@ -240,7 +240,8 @@ ficus-tests/effects3/** : effects-e3 t1a e2review t1c2
 ficus-tests/t1a/** : t1a t1c2 t1c3
 ficus-tests/t1c2/** : t1c2 t1c3
 ficus-tests/t1c3/** : t1c3
-ficus-tests/t1c3r/run.py : t1c4 t1c4r     # t1c4/run.py and t1c4r/run.py run their cases in this loop
+ficus-tests/t1c3r/run.py : t1c4 t1c4r mtf1     # t1c4/run.py, t1c4r/run.py and mtf1/run.py run their cases in this loop
+ficus-tests/mtf1/** : mtf1     # MT-F1
 ficus-tests/t1c4/shim.c : t1c4 t1c4r
 ficus-tests/t1c4/** : t1c4
 ficus-tests/t1c4r/** : t1c4r     # T1c-4 review

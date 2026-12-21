@@ -60,17 +60,6 @@ static void fic_mt_do_kill(fic_cproc *c) {
   FIC_MT_DOM_POP();
 }
 
-/* an await from another thread (p and its count come with the item): the exit value at once, or the waiter put on the list */
-static void fic_mt_do_await(fic_cproc *c, fic_ref p, uint32_t from) {
-  if (c->state != FIC_CONC_RUNNING) {
-    fic_mt_item *it = fic_mt_item_new(FIC_MI_WAKE);
-    FIC_RC_DUP(c->exitv); it->w = fic_w_p(c->exitv); it->isref = 1; it->p = p;
-    fic_mt_post_to(from, it);
-    return;
-  }
-  fic_mt_waiter_add(c, p, from);
-}
-
 /* E2's kill (fic_sched_bind) of a process of this thread, asked by another (q's count comes with the item) */
 static void fic_mt_do_ekill(fic_ref qr) {
   fic_proc *q = (fic_proc *)qr;
@@ -102,7 +91,6 @@ static void fic_mt_deliver(fic_mt_item *it) {
   case FIC_MI_SEND: fic_mt_do_send((fic_cproc *)it->c, it->w, it->isref); break;
   case FIC_MI_SPAWN: fic_mt_do_spawn((fic_cproc *)it->c, it->p); it->p = NULL; break;
   case FIC_MI_KILL: fic_mt_do_kill((fic_cproc *)it->c); break;
-  case FIC_MI_AWAIT: fic_mt_do_await((fic_cproc *)it->c, it->p, it->from); it->p = NULL; break;
   case FIC_MI_WAKE:
     FIC_MT_DOM_PUSH_OF(it->p);
     fic_conc_wake(it->p, it->w, 1);
