@@ -3,6 +3,7 @@
 module Ficus.Mono.CGen.StaticData
   ( staticOn
   , staticIds
+  , staticClosureClones
   , staticSection
   , verifyChecks
   )
@@ -47,7 +48,7 @@ import Ficus.Mono.Layout (classType, classTag, nptrOf, objType, objectDefWith)
 
 import Ficus.Mono.CGen.Base (CG, Info(..), emit, isFunction, needObj)
 import Ficus.Mono.CGen.CText (constText, globalName, staticLiteral)
-import Ficus.Mono.CGen.Closures (closureClones)
+import Ficus.Mono.CGen.Closures (closureClonesOf)
 import Ficus.Mono.CGen.Values (nullary)
 
 
@@ -89,6 +90,18 @@ staticIds info root clones
       | Just _ <- constText info d = acc
       | Just b <- mdBody d, Just (k, sv) <- valueOf info acc Map.empty b, Just sv' <- at (mdResult d) k sv = Map.insert (mdClone d) sv' acc
       | otherwise = acc
+
+
+-- | the function clones that are used as closures, where a static value counts only the closures that its static data names
+staticClosureClones :: Info -> Map.Map CloneId SV -> [MDef] -> [MDef]
+staticClosureClones info statics = closureClonesOf info (\d -> svClosures <$> Map.lookup (mdClone d) statics)
+  where
+    svClosures sv =
+      case sv of
+        SClo c -> [c]
+        SObj (Obj kind _ fs) -> [ c | OClosure c _ <- [kind] ] ++ concatMap (svClosures . snd) fs
+        SStruct fs -> concatMap (svClosures . snd) fs
+        _ -> []
 
 
 -- | a static value at another class: a struct where a reference is held is boxed
@@ -224,7 +237,7 @@ staticSection :: Info -> [MDef] -> Map.Map CloneId SV -> CG (Map.Map CloneId Che
 staticSection info clones statics =
   if Map.null statics && not (any isVerifyCopy clones) then return Map.empty else
   do  emit ("/* H22-2: " ++ show (Map.size statics) ++ " static values (Ficus.Mono.CGen.StaticData) */")
-      (em, checks) <- go (Em Map.empty 0 [] Set.empty (closureClones info clones)) [ d | d <- clones, Map.member (mdClone d) statics ] []
+      (em, checks) <- go (Em Map.empty 0 [] Set.empty (staticClosureClones info statics clones)) [ d | d <- clones, Map.member (mdClone d) statics ] []
       emit ("/* H22-2: " ++ show (emNext em) ++ " static objects */")
       when (any isVerifyCopy clones) (checkers (reverse (emObjs em)))
       emit ""

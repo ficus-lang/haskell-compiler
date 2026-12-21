@@ -3,6 +3,7 @@
 module Ficus.Mono.CGen.Closures
   ( maxArity
   , closureClones
+  , closureClonesOf
   , closureSection
   , closureValue
   )
@@ -44,9 +45,15 @@ maxArity = 9
 
 -- the function clones that are used as values, in order of first use
 closureClones :: Info -> [MDef] -> [MDef]
-closureClones info clones =
+closureClones info = closureClonesOf info (const Nothing)
+
+
+-- H22-2: as closureClones, but a clone for which `named` gives the closures that its static data names is counted by those and not by its
+-- body (a static value has no initialiser: the body is not compiled)
+closureClonesOf :: Info -> (MDef -> Maybe [CloneId]) -> [MDef] -> [MDef]
+closureClonesOf info named clones =
   List.nubBy (\a b -> mdClone a == mdClone b)
-    [ d | c <- concatMap (maybe [] (closureRefs info) . mdBody) clones, Just d <- [Map.lookup c (iClones info)], isFunction d ]
+    [ d | x <- clones, c <- maybe (maybe [] (closureRefs info) (mdBody x)) id (named x), Just d <- [Map.lookup c (iClones info)], isFunction d ]
 
 
 closureRefs :: Info -> MExpr -> [CloneId]

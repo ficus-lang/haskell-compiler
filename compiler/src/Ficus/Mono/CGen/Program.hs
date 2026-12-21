@@ -60,7 +60,7 @@ import Ficus.Mono.CGen.CText (constText, functionName, globalName, valueName, si
 import Ficus.Mono.CGen.Structs (structsOf, allObjects, structDef)
 import Ficus.Mono.CGen.Values (allocSitesOn, siteBlock)
 import Ficus.Mono.CGen.VectorHelpers (vecDescDef)
-import Ficus.Mono.CGen.Closures (closureClones, closureSection)
+import Ficus.Mono.CGen.Closures (closureSection)
 import Ficus.Mono.CGen.Helpers (genHelpers)
 import Ficus.Mono.CGen.Functions (genFunction, genValue)
 import qualified Ficus.Mono.CGen.StaticData as StaticData
@@ -224,7 +224,7 @@ program' info root clones =
       emit ""
       emit helperMark
       emit CaseSwitch.pragmaMark
-      closureSection info (closureClones info clones)
+      closureSection info (StaticData.staticClosureClones info statics clones)
       staticChecks <- StaticData.staticSection info clones statics
       forM_ funs (genFunction info)
       forM_ values (genValue info)
