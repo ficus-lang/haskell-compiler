@@ -12,6 +12,7 @@ bench/gourdon/LICENSE.
 
 -}
 
+import Sieve.Presieve as Presieve
 import Sieve.Segment as Segment
 import Sieve.Wheel as Wheel
 import Vector exposing (Vector)
@@ -105,12 +106,12 @@ primesToSieveBelow end =
     basePrimes (min 4294967296 (Wheel.integerSquareRoot end + 1))
 
 
-{-| The primes from 19 to `limit` (7 to 17 are handled by the pattern), found by the same sieve with
-smaller base primes: the recursion ends below 19.
+{-| The primes from `Presieve.firstPrime` to `limit` (the smaller ones are in the patterns), found by
+the same sieve with smaller base primes; the recursion ends below that prime.
 -}
 basePrimes : Word64 -> Vector Word32
 basePrimes limit =
-    if limit < 19 then
+    if limit < Word64.fromInt Presieve.firstPrime then
         Vector.empty
 
     else
@@ -186,7 +187,7 @@ collectBits base bits survivors found =
             rest =
                 Word64.and survivors (survivors - 1)
         in
-        if index < bits && value >= 19 then
+        if index < bits && value >= Presieve.firstPrime then
             collectBits base bits rest (Vector.push (Word32.fromInt value) found)
 
         else

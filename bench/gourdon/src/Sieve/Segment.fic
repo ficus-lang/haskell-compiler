@@ -15,6 +15,7 @@ bench/gourdon/LICENSE.
 import Bitwise64
 import Sieve.Cull as Cull
 import Sieve.Pattern as Pattern exposing (Pattern)
+import Sieve.Presieve as Presieve
 import Sieve.Wheel as Wheel
 import Vector exposing (Vector)
 import Word16 exposing (Word16)
@@ -28,9 +29,9 @@ import Word64 exposing (Word64)
 
 {-| The sieve starts each segment with the multiples of these primes already marked.
 -}
-smallPattern : Pattern
+smallPattern : Presieve.Presieve
 smallPattern =
-    Pattern.make [ 7, 11, 13, 17 ]
+    Presieve.make
 
 
 
@@ -231,13 +232,13 @@ sieveSegment primes largeFrom startByte page =
             cullByPages primes split startByte 0 filled
 
         filled =
-            Pattern.fill smallPattern startByte (Vector.length page) page
+            Presieve.fill smallPattern startByte (Vector.length page) page
 
         culled =
             cullPrimes primes split count (spanAt startByte 0 bytes) smallDone
     in
     if startByte == 0 then
-        repairFirstByte culled
+        Presieve.repair culled
 
     else
         culled

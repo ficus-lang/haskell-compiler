@@ -1,0 +1,172 @@
+module Sieve.Presieve exposing (Presieve, firstPrime, fill, make, primes, repair)
+
+{-| The multiples of the primes up to 83 put into a page before any culling.
+
+`Sieve.Pattern` holds one period of the multiples of a few primes, which a page starts as a copy of.
+The product of the primes up to 83 is far too large for one such period, so the primes are split
+into groups whose periods are each a few tens of kilobytes: the first group is copied and the others
+are ORed in. One OR pass over the page costs about one word per eight bytes of page, while the culls
+it saves are one write per multiple, so the groups pay for themselves many times over.
+
+The primes themselves are marked by their own group, so `repair` clears their bits again.
+
+PRIME-ALG (docs/notes/PRIME-ALG.md). MIT licence, see bench/gourdon/LICENSE.
+
+-}
+
+import Bitwise
+import Sieve.Pattern as Pattern exposing (Pattern)
+import Sieve.Wheel as Wheel
+import Vector exposing (Vector)
+import Word64 exposing (Word64)
+
+
+{-| The groups: each group's product is its period in bytes, so the groups stay small (the largest
+is 479 KB). Every pre-culled prime belongs to exactly one group.
+-}
+groups : List (List Int)
+groups =
+    [ [ 7, 11, 13, 17 ]
+    , [ 19, 23, 29, 31 ]
+    , [ 37, 41, 43 ]
+    , [ 47, 53, 59 ]
+    , [ 61, 67, 71 ]
+    , [ 73, 79, 83 ]
+    ]
+
+
+{-| The patterns, the first of them the one to copy.
+-}
+type alias Presieve =
+    { first : Pattern, rest : List Pattern }
+
+
+make : Presieve
+make =
+    case List.map Pattern.make groups of
+        first :: rest ->
+            { first = first, rest = rest }
+
+        [] ->
+            { first = Pattern.make [ 7 ], rest = [] }
+
+
+{-| The primes the patterns hold, in order.
+-}
+primes : List Int
+primes =
+    List.concat groups
+
+
+{-| The smallest prime that a page sieve must still cull: the one after the last pre-culled prime.
+-}
+firstPrime : Int
+firstPrime =
+    89
+
+
+{-| `fill presieve startByte count page` puts the multiples of every pre-culled prime into the first
+`count` words of the page, which covers the sieve bytes from `startByte` on.
+-}
+fill : Presieve -> Int -> Int -> Vector Word64 -> Vector Word64
+fill presieve startByte count page =
+    orAll presieve.rest startByte count (Pattern.fill presieve.first startByte count page)
+
+
+orAll : List Pattern -> Int -> Int -> Vector Word64 -> Vector Word64
+orAll patterns startByte count page =
+    case patterns of
+        pattern :: rest ->
+            orAll rest startByte count (orPattern pattern startByte count 0 page)
+
+        [] ->
+            page
+
+
+{-| OR one pattern into the page, in chunks that each start from a freshly reduced offset (the
+pattern holds a whole period and a tail, so a chunk can be read from any offset in the period).
+-}
+orPattern : Pattern -> Int -> Int -> Int -> Vector Word64 -> Vector Word64
+orPattern pattern startByte count first page =
+    if first >= count then
+        page
+
+    else
+        let
+            offset =
+                remainderBy pattern.period (startByte + 8 * first)
+
+            chunk =
+                min chunkWords (count - first)
+        in
+        orPattern pattern
+            startByte
+            count
+            (first + chunkWords)
+            (orWords pattern.words
+                (offset // 8)
+                (8 * remainderBy 8 offset)
+                first
+                chunk
+                0
+                page
+            )
+
+
+{-| The chunk of the page that one pass of `orWords` does: 16 KB, as in `Sieve.Pattern`.
+-}
+chunkWords : Int
+chunkWords =
+    2048
+
+
+{-| OR `count` words of the pattern, from `shift` bits into pattern word `source`, into page word
+`first` onwards. An odd byte offset joins two neighbouring pattern words.
+-}
+orWords : Vector Word64 -> Int -> Int -> Int -> Int -> Int -> Vector Word64 -> Vector Word64
+orWords words source shift first count i page =
+    if i >= count then
+        page
+
+    else
+        let
+            low =
+                Maybe.withDefault 0 (Vector.get (source + i) words)
+
+            word =
+                if shift == 0 then
+                    low
+
+                else
+                    let
+                        high =
+                            Maybe.withDefault 0 (Vector.get (source + i + 1) words)
+                    in
+                    Word64.or (Word64.shiftRightBy shift low) (Word64.shiftLeftBy (64 - shift) high)
+        in
+        orWords words
+            source
+            shift
+            first
+            count
+            (i + 1)
+            (Vector.update (first + i) (\old -> Word64.or old word) page)
+
+
+{-| Clear the bit of every pre-culled prime, and set the bit of 1, in the first page of the sieve.
+The patterns mark each prime as a multiple of itself.
+-}
+repair : Vector Word64 -> Vector Word64
+repair page =
+    Vector.update 0 (\word -> Word64.or word 1) (List.foldl clearPrime page primes)
+
+
+clearPrime : Int -> Vector Word64 -> Vector Word64
+clearPrime prime page =
+    let
+        index =
+            Wheel.wheelIndex prime
+    in
+    Vector.update (Bitwise.shiftRightBy 6 index)
+        (\word -> Word64.and word (Word64.complement (Word64.shiftLeftBy index 1)))
+        page

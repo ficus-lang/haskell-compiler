@@ -21,11 +21,19 @@ run arguments =
         [ "-s", text ] ->
             count (Sieve.Split.countPrimes 24 16) text
 
+        [ "-a", alpha, text ] ->
+            case String.toFloat alpha of
+                Just value ->
+                    count (Gourdon.Split.primeCountWith 24 value) text
+
+                Nothing ->
+                    Task.fail "ALPHA is a number"
+
         [ text ] ->
             count (Gourdon.Split.primeCount 24) text
 
         _ ->
-            Task.fail "usage: countsplit [-s] LIMIT"
+            Task.fail "usage: countsplit [-s] [-a ALPHA] LIMIT"
 
 
 count : (Word64 -> Task String Int) -> String -> Task String Int

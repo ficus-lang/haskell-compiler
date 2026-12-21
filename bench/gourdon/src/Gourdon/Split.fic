@@ -1,4 +1,4 @@
-module Gourdon.Split exposing (primeCount)
+module Gourdon.Split exposing (primeCount, primeCountWith)
 
 {-| `Gourdon.Count.primeCount` with every page of the sieve a process (`Farm`): the pages run beside
 each other on the worker threads and are merged in page order. The tables and the remaining terms
@@ -23,13 +23,20 @@ grows with its place in the sieve (`Gourdon.Grades`).
 -}
 primeCount : Int -> Word64 -> Task String Int
 primeCount window limit =
+    primeCountWith window (Bounds.defaultAlpha limit) limit
+
+
+{-| `primeCount` with the tuning factor alpha given; the result does not depend on it.
+-}
+primeCountWith : Int -> Float -> Word64 -> Task String Int
+primeCountWith window alpha limit =
     if limit < 49 then
         Task.succeed (Count.primeCount limit)
 
     else
         let
             ( plan, merged ) =
-                Count.prepareFrom (Bounds.make (Bounds.defaultAlpha limit) limit)
+                Count.prepareFrom (Bounds.make alpha limit)
 
             starts =
                 Grades.pageStarts plan.bounds.pageBytes plan.bounds.sieveBytes
