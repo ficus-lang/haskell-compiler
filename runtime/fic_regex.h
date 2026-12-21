@@ -34,8 +34,10 @@ static void fic_re_exhausted(const char *what) {
 
 /* ---------------------------------------------------------------- program layout ----
    word 0 magic, 1 groups (without group 0), 2 registers, 3 flags (1 i, 2 m), 4 number of code words,
-   5 first byte of a match that must start with a fixed literal (-1: none), 6 1 if the match must start at 0 (^ without m) */
-#define FIC_RE_HDR 7
+   5 first byte of a match that must start with a fixed literal (-1: none), 6 1 if the match must start at 0 (^ without m),
+   7 1 if a table of the bytes a match can start with follows (RT-PERF2 5), 8 to 71 that table: 256 bytes, 1 where a match can start. The
+   bytes of 0x80 and above all have the entry of the first one: the search steps over a non-ASCII character as a whole */
+#define FIC_RE_HDR 72
 enum {
   FIC_RE_MATCH = 1, FIC_RE_CHAR, FIC_RE_ANY, FIC_RE_CLASS,           /* | 0x100: backward (lookbehind) */
   FIC_RE_JMP, FIC_RE_SPLIT, FIC_RE_SAVE, FIC_RE_BOL, FIC_RE_EOL, FIC_RE_WORDB, FIC_RE_NWORDB,
@@ -54,6 +56,29 @@ static uint32_t fic_re_canon(uint32_t c) {
   if (m == NULL || m->n != 1 || m->to[0] < 0x80u) return c;
   return m->to[0];
 }
+
+/* RT-PERF2 5: a code point against the ranges of a class instruction (a: op, negated, number of ranges, the ranges): with the i flag any code
+   point of the same canonical form counts. The ASCII code points of every class are tested once, when the class is compiled (the mask after
+   its ranges); the matcher reads the mask for an ASCII character and calls this only for the others. */
+static int fic_re_in_ranges(const int32_t *r, int32_t n, uint32_t c) {
+  int32_t lo = 0, hi = n - 1;
+  while (lo <= hi) {
+    int32_t mid = (lo + hi) / 2;
+    if (c < (uint32_t)r[2 * mid]) hi = mid - 1; else if (c > (uint32_t)r[2 * mid + 1]) lo = mid + 1; else return 1;
+  }
+  return 0;
+}
+static int fic_re_class_test_ci(int ci, const int32_t *a, uint32_t ch) {
+  int r = fic_re_in_ranges(a + 3, a[2], ch);
+  if (!r && ci) {
+    uint32_t cn = fic_re_canon(ch), l;
+    if (cn != ch) r = fic_re_in_ranges(a + 3, a[2], cn);
+    if (!r) { l = fic_us_clower(cn); if (l != cn && l != ch && fic_re_canon(l) == cn) r = fic_re_in_ranges(a + 3, a[2], l); }
+    if (!r) { l = fic_us_clower(ch); if (l != ch && l != cn && fic_re_canon(l) == cn) r = fic_re_in_ranges(a + 3, a[2], l); }
+  }
+  return r != a[1];
+}
+#define FIC_RE_MASK_WORDS 4                      /* the 128 ASCII code points of a class: bit c of the mask is set when c matches */
 
 /* ---------------------------------------------------------------- the compiler ---- */
 typedef struct fic_re_node {
@@ -460,6 +485,11 @@ static void fic_re_gen_atom(fic_re_cc *cc, int n, int back) {
     int32_t k;
     fic_re_emit(cc, FIC_RE_CLASS | bk); fic_re_emit(cc, FN(n).c); fic_re_emit(cc, FN(n).b);
     for (k = 0; k < FN(n).b * 2; k++) fic_re_emit(cc, (int32_t)cc->pool[FN(n).a + k]);
+    { int32_t m[FIC_RE_MASK_WORDS] = { 0, 0, 0, 0 };                      /* RT-PERF2 5: the mask of the ASCII code points, by the same test */
+      size_t at = cc->nc - 3 - (size_t)FN(n).b * 2;
+      uint32_t ch;
+      for (ch = 0; ch < 128u; ch++) if (fic_re_class_test_ci(cc->ci, cc->code + at, ch)) m[ch >> 5] |= (int32_t)(1u << (ch & 31));
+      for (k = 0; k < FIC_RE_MASK_WORDS; k++) fic_re_emit(cc, m[k]); }
     break; }
   }
 }
@@ -577,6 +607,8 @@ static void fic_re_gen(fic_re_cc *cc, int n, int back) {
   }
 }
 
+static int fic_re_first_set(const int32_t *code, int32_t nc, int ci, unsigned char *tab);      /* fic_regex_first.h, after this file */
+
 /* Compile: flags 1 = case insensitive, 2 = multiline. The result is a raw vector of the program; an invalid pattern gives a vector
    whose magic word is 0. */
 static fic_ref fic_re_compile(int64_t flags, fic_ref pat) {
@@ -601,6 +633,8 @@ static fic_ref fic_re_compile(int64_t flags, fic_ref pat) {
     if (cc.code[i] == FIC_RE_CHAR && !cc.ci) {
       char b[4]; fic_us_put(b, (uint32_t)cc.code[i + 1]); hdr[5] = (unsigned char)b[0];
     } else if (cc.code[i] == FIC_RE_BOL && !cc.ml) hdr[6] = 1;
+    { unsigned char tab[256];                                          /* RT-PERF2 5: the bytes a match can start with */
+      if (fic_re_first_set(cc.code, (int32_t)cc.nc, cc.ci, tab)) { hdr[7] = 1; memcpy(hdr + 8, tab, 256); } }
   }
   bytes = sizeof hdr + (cc.err ? 0 : cc.nc * sizeof(int32_t));
   r = fic_vec_new((int64_t)bytes, 1, FIC_TAG_VEC_RAW);
@@ -648,36 +682,28 @@ static int fic_re_push(fic_re_vm *vm, int kind, int32_t pc, int64_t pos, int64_t
 
 static int fic_re_is_lt(uint32_t c) { return c == 10 || c == 13 || c == 0x2028u || c == 0x2029u; }
 
-static int fic_re_in_ranges(const int32_t *r, int32_t n, uint32_t c) {
-  int32_t lo = 0, hi = n - 1;
-  while (lo <= hi) {
-    int32_t mid = (lo + hi) / 2;
-    if (c < (uint32_t)r[2 * mid]) hi = mid - 1; else if (c > (uint32_t)r[2 * mid + 1]) lo = mid + 1; else return 1;
-  }
-  return 0;
-}
-
 /* a code point against a class: with the i flag any code point of the same canonical form counts */
-static int fic_re_class_test(const fic_re_vm *vm, const int32_t *a, uint32_t ch) {
-  int r = fic_re_in_ranges(a + 3, a[2], ch);
-  if (!r && vm->ci) {
-    uint32_t cn = fic_re_canon(ch), l;
-    if (cn != ch) r = fic_re_in_ranges(a + 3, a[2], cn);
-    if (!r) { l = fic_us_clower(cn); if (l != cn && l != ch && fic_re_canon(l) == cn) r = fic_re_in_ranges(a + 3, a[2], l); }
-    if (!r) { l = fic_us_clower(ch); if (l != ch && l != cn && fic_re_canon(l) == cn) r = fic_re_in_ranges(a + 3, a[2], l); }
-  }
-  return r != a[1];
-}
+static int fic_re_class_test(const fic_re_vm *vm, const int32_t *a, uint32_t ch) { return fic_re_class_test_ci(vm->ci, a, ch); }
 
 /* the length in words of a character instruction */
 static int fic_re_atom_len(const int32_t *a) {
-  switch (a[0] & 0xFF) { case FIC_RE_CHAR: return 2; case FIC_RE_ANY: return 1; default: return 3 + 2 * a[2]; }
+  switch (a[0] & 0xFF) { case FIC_RE_CHAR: return 2; case FIC_RE_ANY: return 1; default: return 3 + 2 * a[2] + FIC_RE_MASK_WORDS; }
+}
+
+/* RT-PERF2 5: an ASCII character against a forward character instruction, without decoding and without a search of the ranges */
+static inline int fic_re_ascii_test(int ci, const int32_t *a, uint32_t ch) {
+  switch (a[0] & 0xFF) {
+  case FIC_RE_CHAR: return (ci && ch >= 'a' && ch <= 'z' ? ch - 32u : ch) == (uint32_t)a[1];
+  case FIC_RE_ANY: return ch != 10u && ch != 13u;                 /* the line terminators below 0x80 */
+  default: return (int)(((uint32_t)a[3 + 2 * a[2] + (ch >> 5)] >> (ch & 31)) & 1u);
+  }
 }
 
 /* one character: forward reads the code point at *pos, backward the one before it */
 static int fic_re_step(const fic_re_vm *vm, const int32_t *a, int64_t *pos) {
   uint32_t ch;
   const unsigned char *q;
+  if (!(a[0] & FIC_RE_BACK) && *pos < vm->len && (ch = vm->s[*pos]) < 0x80u) { *pos += 1; return fic_re_ascii_test(vm->ci, a, ch); }
   if (a[0] & FIC_RE_BACK) {
     if (*pos <= 0) return 0;
     q = vm->s + *pos; ch = fic_us_prev(vm->s, &q); *pos = q - vm->s;
@@ -892,6 +918,15 @@ static fic_ref fic_re_exec(fic_ref re, fic_ref str, int64_t from, int64_t fromin
       const unsigned char *q = (const unsigned char *)memchr(vm.s + s, prog[5], (size_t)(len - s));
       if (q == NULL) break;
       s = q - vm.s;
+    } else if (prog[7]) {                              /* RT-PERF2 5: the bytes a match can start with (the pattern cannot match the empty string) */
+      const unsigned char *tab = (const unsigned char *)(prog + 8);
+      while (s < len) {
+        unsigned char c = vm.s[s];
+        if (tab[c]) break;
+        if (c < 0x80u) s++;
+        else { const unsigned char *q = vm.s + s; fic_us_get(&q); s = q - vm.s; }       /* a character none of which can start a match */
+      }
+      if (s >= len) break;                             /* the end of the text: only an empty match could start there */
     }
     if (prog[6] && s > 0) break;                       /* ^ without the m flag: only the start of the text */
     r = fic_re_run(&vm, s);

@@ -12,6 +12,7 @@
 #include "fic_strview.h"
 #include "fic_ustring.h"
 #include "fic_regex.h"
+#include "fic_regex_first.h"      /* RT-PERF2 5: the set of first bytes (emitted after fic_regex.h) */
 
 static size_t unesc(char *s) {
   char *o = s, *p = s;

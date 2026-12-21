@@ -17,6 +17,7 @@
 #include "fic_strview.h"
 #include "fic_ustring.h"
 #include "fic_regex.h"
+#include "fic_regex_first.h"      /* RT-PERF2 5: the set of first bytes (emitted after fic_regex.h) */
 
 static int bad = 0;
 static const char *last_limit = NULL;

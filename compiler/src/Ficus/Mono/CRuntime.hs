@@ -138,7 +138,7 @@ bytesRuntime =
 -- the kernel of elm/regex (needs the String runtime and its case tables): emitted only by programs that use it
 regexRuntime :: String
 regexRuntime =
-  $(embedFiles [ "runtime/fic_regex.h" ])
+  $(embedFiles [ "runtime/fic_regex.h", "runtime/fic_regex_first.h" ])
 
 
 -- RT-PERF2 4: List.reverse that reuses the cells with one owner (needs only the prelude): emitted only by programs that use it
