@@ -1,0 +1,1 @@
+ok   fic_vector_slice equals the general function in 6048 cases (unique and shared; Int, byte and reference elements; capacities, ends and starts)
