@@ -14,6 +14,9 @@ module Ficus.Mono.Ir
   , UnionShape(..)
   , UniqueClaim(..)
   , RangeClaim(..)
+  , StrideClaim(..)
+  , StrideTerm(..)
+  , StrideTest(..)
   , children
   , exprRefs
   )
@@ -167,6 +170,8 @@ data MProgram =
                                                     -- verified by Ficus.Mono.HoistCheck, used by the C generator
     , mpGuards :: Map.Map CloneId RangeClaim        -- RANGE-3 (Ficus.Mono.RangeGuard): the loops over a range that get a second loop
                                                     -- without bounds tests; verified by Ficus.Mono.RangeGuardCheck
+    , mpStrides :: Map.Map CloneId StrideClaim      -- PT-1 (Ficus.Mono.StrideGuard): the plain tail loops that get one; verified by
+                                                    -- Ficus.Mono.StrideGuardCheck
     }
   deriving (Show)
 
@@ -204,6 +209,38 @@ data RangeClaim =
     , rgIndex :: Map.Map String Integer     -- Int locals that are the element plus this offset
     , rgVecs :: Map.Map String Int          -- locals whose length is that of this parameter at the entry of the loop
     , rgRoots :: Map.Map Int (Integer, Integer)   -- the vectors whose tests go, with the least and the greatest offset tested
+    }
+  deriving (Eq, Show)
+
+
+-- | PT-1: what is claimed of a self tail loop with a counter among its parameters (docs/notes/PT-1.md; the proof obligations are in
+-- Ficus.Mono.StrideGuardCheck). Parameters are named by position; their values are those at the entry of the loop.
+data StrideClaim =
+  StrideClaim
+    { sgCounter :: Int                      -- the parameter x
+    , sgUp :: Bool                          -- the loop ends at x >= end and x grows; else at x < end and x falls
+    , sgEnd :: StrideTerm
+    , sgStep :: StrideTerm                  -- what x gains (or loses) in a turn, above 0
+    , sgTests :: [StrideTest]               -- the bounds tests that F does not make
+    , sgCopies :: [(CloneId, CloneId)]      -- the copies without tests of helper functions that F calls: (the copy, its origin)
+    }
+  deriving (Eq, Show)
+
+
+data StrideTerm
+  = StrideLit Integer
+  | StrideParam Int
+  deriving (Eq, Show)
+
+
+-- | a tested index, ((scale * x + offsets + const) >> shift), and the parameter whose length it is tested against
+data StrideTest =
+  StrideTest
+    { siScale :: Integer
+    , siOffsets :: [(Int, Integer)]         -- parameters that do not change in the loop, each times a literal, by position
+    , siConst :: Integer
+    , siShift :: Integer
+    , siVec :: Int
     }
   deriving (Eq, Show)
 

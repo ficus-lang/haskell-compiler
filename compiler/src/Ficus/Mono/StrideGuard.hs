@@ -1,0 +1,119 @@
+{-# OPTIONS_GHC -Wall #-}
+module Ficus.Mono.StrideGuard
+  ( strideGuardProgram
+  , strideGuardEnabled
+  )
+  where
+
+
+-- PT-1: the bounds tests of a plain tail loop, made once before the loop (docs/notes/PT-1.md).
+--
+--     markStride byte to stride bit page =
+--         if byte >= to then page else markStride (byte + stride) to stride bit (markBit (8 * byte + bit) page)
+--
+-- Ficus.Mono.RangeGuard does this for the loops over a range (`Iter`); this pass comes after it and leaves the loops that it has claimed
+-- alone. It finds the loops with a counter, an end and a step, and the tests whose index is (a * counter + c) >> k, writes a claim for
+-- each (`StrideClaim`, `mpStrides`), and adds the copies without tests of the helper functions that the fast loop calls. It changes no
+-- clone. Ficus.Mono.StrideGuardCheck has the rules, proves the claims and makes the fast loop; the pass asks it before it keeps a claim, so
+-- what is not proved costs speed and nothing else. Ficus.Mono.CGen.StrideGuard writes the condition.
+--
+-- FICUS_NO_STRIDEGUARD=1 turns it off. Counters (FICUS_KNOWN_STATS=1): "stride-guard", "stride-guard-copies", and one
+-- "stride-guard-refused-.." per reason. Counted builds only (as RangeGuard).
+
+
+import qualified Data.List as List
+import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
+import qualified Data.Set as Set
+import System.Environment (lookupEnv)
+import System.IO.Unsafe (unsafePerformIO)
+
+import Ficus.Mono.Free (captures)
+import Ficus.Mono.Ir
+import Ficus.Mono.Known (nodeCount)
+import Ficus.Mono.RangeGuard (copiedLoops)
+import Ficus.Mono.RangeGuardCheck (lets)
+import Ficus.Mono.Reenter (comesBack)
+import Ficus.Mono.StrideGuardCheck
+import Ficus.Mono.Tail (selfTailCalls)
+
+
+strideGuardEnabled :: Bool
+strideGuardEnabled = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_STRIDEGUARD"))
+{-# NOINLINE strideGuardEnabled #-}
+
+
+-- | the greatest size of F with the copies made for it
+maxNodes :: Int
+maxNodes = 120
+
+
+-- the claims so far, the copies so far, and the number of the next clone
+data Found = Found [(CloneId, Either String StrideClaim)] [Copy] Int
+
+
+-- | the program with its claims and the copies, and the counters. `unswitched`: Ficus.Mono.KnownAlt has copied loops in this program
+strideGuardProgram :: Bool -> MProgram -> (MProgram, [(String, Int)])
+strideGuardProgram unswitched program
+  | not strideGuardEnabled || null loops = (program, [])
+  | otherwise =
+      ( program { mpClones = concat [ d : Map.findWithDefault [] (mdClone d) newDefs | d <- clones ]
+                , mpUnique = Map.union (mpUnique program) newClaims
+                , mpStrides = Map.fromList [ (c, u) | (c, Right u) <- results ] }
+      , Map.toList (Map.fromListWith (+) ([ (either ("stride-guard-refused-" ++) (const "stride-guard") r, 1) | (_, r) <- results ]
+                                          ++ [ ("stride-guard-copies", 1) | _ <- copies ])) )
+  where
+    clones = mpClones program
+    byId = Map.fromList [ (mdClone d, d) | d <- clones ]
+    caps = captures clones
+    hs = helpersOf program caps
+    loops = [ d | d <- clones, mdKind d == Function, Just (mdClone d) /= mpMain program, not (Map.member (mdClone d) (mpGuards program))
+                , not (null (selfTailCalls d)), testsAnywhere hs d ]
+    loopIds = Set.fromList [ mdClone d | d <- clones, mdKind d == Function, not (null (selfTailCalls d)) ]
+    back = comesBack program
+    doubled = if unswitched then Set.unions [ copiedLoops byId loopIds b | d <- clones, Just b <- [mdBody d] ] else Set.empty
+    firstNew = 1 + maximum (0 : [ n | d <- clones, let CloneId n = mdClone d ])
+    Found reversed copies _ = List.foldl' visit (Found [] [] firstNew) loops
+    results = reverse reversed
+
+    newDefs = Map.fromListWith (flip (++)) [ (cpOrigin x, [copyDef o x]) | x <- copies, Just o <- [Map.lookup (cpOrigin x) byId] ]
+    copyDef o x = o { mdClone = cpClone x, mdBody = Just (cpBody x), mdTwin = Nothing }
+    -- a copy of a function that knows a vector to be unique knows it too (Ficus.Mono.HoistCheck proves it again)
+    newClaims = Map.fromList [ (cpClone x, u { ucNames = Set.intersection (ucNames u) (namesOf (copyDef o x)) })
+                             | x <- copies, Just o <- [Map.lookup (cpOrigin x) byId], Just u <- [Map.lookup (cpOrigin x) (mpUnique program)] ]
+
+    visit (Found done made next) d =
+      case claimOf made next d of
+        Left why -> Found ((mdClone d, Left why) : done) made next
+        Right (u, made', next') -> Found ((mdClone d, Right u) : done) made' next'
+
+    claimOf made next d =
+      do  sh <- shapeOf hs d
+          let (_, seen) = stripLoop hs d sh [] [] Nothing
+              known = [ [ testOf sh f vec | f <- forms ] | (forms, vec) <- reverse (srSeen seen) ]
+              -- a test goes when all its indices can (a `swap` has two)
+              tests = List.nub [ t | ts <- known, all isRight ts, Right t <- ts ]
+              reasons = [ why | ts <- known, Left why <- ts ]
+              (fast, sr) = stripLoop hs d sh tests made (Just next)
+              fresh = drop (length made) (srCopies sr)
+              u = StrideClaim (shCounter sh) (shUp sh) (shEnd sh) (shStep sh) tests (srUsed sr)
+              withCopies = Map.union byId (Map.fromList [ (cpClone x, copyDef o x) | x <- srCopies sr, Just o <- [Map.lookup (cpOrigin x) byId] ])
+              refuse
+                | null tests = Just (Maybe.fromMaybe "index" (List.find (`elem` reasons) ["vector", "offset"]))
+                | Set.member (mdClone d) doubled = Just "copied"
+                | Maybe.isJust (Map.lookup (mdClone d) (mpUnique program) >>= ucDispatch) = Just "dispatch"
+                | back (mdClone d) = Just "comes-back"
+                | nodeCount fast + sum [ nodeCount (cpBody x) | x <- fresh ] > maxNodes = Just "size"
+                | not (hoistNamesKept d fast) = Just "hoist"
+                | not (null (strideErrors hs withCopies d u)) = Just "check"
+                | otherwise = Nothing
+          case refuse of
+            Just why -> Left why
+            Nothing -> Right (u, srCopies sr, Maybe.fromMaybe next (srNext sr))
+    isRight r = case r of { Right _ -> True; Left _ -> False }
+
+    hoistNamesKept d fast =
+      case Map.lookup (mdClone d) (mpUnique program) of
+        Nothing -> True
+        Just u -> Set.isSubsetOf (ucNames u) (namesOf d { mdBody = Just fast })
+    namesOf d = Set.fromList (map fst (mdParams d) ++ maybe [] (map fst . lets) (mdBody d))

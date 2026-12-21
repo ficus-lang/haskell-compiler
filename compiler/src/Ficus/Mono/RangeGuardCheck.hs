@@ -22,6 +22,10 @@ module Ficus.Mono.RangeGuardCheck
   , fastDef
   , fastProgram
   , rangeMutate
+  , intKernel
+  , vecKernel
+  , untestedKernel
+  , mapKids
   )
   where
 
@@ -263,13 +267,17 @@ fastBody cx e =
         (before, (_, yes) : _) -> again before yes
         _ -> again bs f
     MCall (MExpr r (MKernel k key)) args | provedUpdate cx e ->
-      e { mNode = MCall (MExpr r (MKernel (untested k) key)) (map go args) }
+      e { mNode = MCall (MExpr r (MKernel (untestedKernel k) key)) (map go args) }
     _ -> mapKids go e
   where
     go = fastBody cx
     again [] f = go f
     again bs f = e { mNode = MIf [ (go c, go b) | (c, b) <- bs ] (go f) }
-    untested k = if k == vectorKernelId "set" then vectorKernelId "unsafeSet" else vectorKernelId "unsafeSwap"
+
+
+-- | `set` and `swap` without the range test (`updateTests`)
+untestedKernel :: String -> String
+untestedKernel k = if k == vectorKernelId "set" then vectorKernelId "unsafeSet" else vectorKernelId "unsafeSwap"
 
 
 fastDef :: Map.Map CloneId MDef -> MDef -> RangeClaim -> MDef

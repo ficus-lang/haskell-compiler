@@ -3,6 +3,7 @@
 module Ficus.Mono.RangeGuard
   ( rangeGuardProgram
   , rangeGuardEnabled
+  , copiedLoops
   )
   where
 

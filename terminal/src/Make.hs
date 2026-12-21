@@ -75,6 +75,8 @@ import qualified Ficus.Mono.LiftConst as LiftConst
 import qualified Ficus.Mono.HoistCheck as HoistCheck
 import qualified Ficus.Mono.RangeGuard as RangeGuard
 import qualified Ficus.Mono.RangeGuardCheck as RangeGuardCheck
+import qualified Ficus.Mono.StrideGuard as StrideGuard
+import qualified Ficus.Mono.StrideGuardCheck as StrideGuardCheck
 import qualified Ficus.Mono.Spec as Spec
 import qualified File
 import qualified Generate
@@ -506,14 +508,21 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                                     maybe (Left ["FICUS_RC_MUTATE: there is no range guard fault number " ++ show k]) Right (RangeGuardCheck.rangeMutate k prog)
                                                   _ -> Right prog
                           let guarded = fmap (RangeGuard.rangeGuardProgram unswitched) hoisted
-                          let rced = if rcMode then guarded >>= rangeFault . fst else Right (fst liftedNoRc)
+                          -- PT-1: the same for the plain tail loops (Ficus.Mono.StrideGuard; FICUS_NO_STRIDEGUARD=1 off); FICUS_RC_MUTATE=tN: the
+                          -- n-th fault of its claims (StrideGuardCheck.strideMutate), which the checker must reject
+                          let strideFault prog = case mutation of
+                                                   Just ('t' : digits) | Just k <- readMaybeInt digits ->
+                                                     maybe (Left ["FICUS_RC_MUTATE: there is no stride guard fault number " ++ show k]) Right (StrideGuardCheck.strideMutate k prog)
+                                                   _ -> Right prog
+                          let strided = fmap (StrideGuard.strideGuardProgram unswitched) (guarded >>= rangeFault . fst)
+                          let rced = if rcMode then strided >>= strideFault . fst else Right (fst liftedNoRc)
                           -- ERASE-1: FICUS_ERASE_STATS=1 prints the types with one constructor of one argument, held as it or boxed (Ficus.Mono.Erase)
                           eraseStatsOn <- Task.io (System.Environment.lookupEnv "FICUS_ERASE_STATS")
                           case eraseStatsOn of
                             Just "1" -> Task.io (mapM_ (hPutStrLn stderr . ("FICUS_ERASE_STATS: " ++)) (Erase.eraseStats (Mono.mpUnions program)))
                             _ -> return ()
                           case knownStatsOn of
-                            Just "1" | rcMode -> Task.io (hPutStrLn stderr ("FICUS_KNOWN_STATS: " ++ show (altCounters ++ knownCounters ++ either (const []) snd iterStated ++ either (const []) snd guarded)))
+                            Just "1" | rcMode -> Task.io (hPutStrLn stderr ("FICUS_KNOWN_STATS: " ++ show (altCounters ++ knownCounters ++ either (const []) snd iterStated ++ either (const []) snd guarded ++ either (const []) snd strided)))
                             _ -> return ()
                           -- E1p: FICUS_SPLIT_STATS=1 prints the leaf splits per clone (Ficus.Mono.LeafSplit)
                           case rcRun of

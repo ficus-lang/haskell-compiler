@@ -383,6 +383,9 @@ executable ficus
         Ficus.Mono.RangeGuardCheck
         Ficus.Mono.Reenter
         Ficus.Mono.CGen.RangeGuard
+        Ficus.Mono.StrideGuard
+        Ficus.Mono.StrideGuardCheck
+        Ficus.Mono.CGen.StrideGuard
         Ficus.Mono.Reuse
         Ficus.Mono.Borrow
         Ficus.Mono.BorrowPath
