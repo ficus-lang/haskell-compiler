@@ -1,7 +1,7 @@
 module Main exposing (main)
 
 {-| Benchmarks Game reverse-complement: stdin is read by lines, one sequence at a time is kept as
-complemented bytes and written from its end.
+complemented, reversed lines, the last one first, so that joined they are the answer.
 -}
 
 import Bench
@@ -10,7 +10,6 @@ import Console
 import Io
 import Task exposing (Task)
 import Vector exposing (Vector)
-import Word8 exposing (Word8)
 
 
 width : Int
@@ -75,59 +74,56 @@ complement c =
             other
 
 
-push : Char -> Vector Word8 -> Vector Word8
-push c v =
-    Vector.push (Word8.fromInt (Char.toCode (complement c))) v
-
-
-charsOf : Int -> Int -> Vector Word8 -> List Char -> List Char
-charsOf i end v acc =
-    if i >= end then
-        acc
-
-    else
-        case Vector.get i v of
-            Just w ->
-                charsOf (i + 1) end v (Char.fromCode (Word8.toInt w) :: acc)
-
-            Nothing ->
-                acc
-
-
-{-| Up to `count` lines that end at `end`, going down.
+{-| `complement` of the ASCII characters by code.
 -}
-linesBelow : Int -> Int -> Vector Word8 -> List String -> ( Int, List String )
-linesBelow count end v acc =
-    if count == 0 || end <= 0 then
-        ( end, List.reverse acc )
+complements : Vector Char
+complements =
+    Vector.initialize 128 (\code -> complement (Char.fromCode code))
+
+
+lookUp : Char -> Char
+lookUp c =
+    case Vector.get (Char.toCode c) complements of
+        Just d ->
+            d
+
+        Nothing ->
+            c
+
+
+reverseComplement : String -> String
+reverseComplement line =
+    String.reverse (String.map lookUp line)
+
+
+{-| Up to `count` lines from position `start`.
+-}
+linesFrom : Int -> Int -> String -> List String -> ( Int, List String )
+linesFrom count start text acc =
+    if count == 0 || start >= String.length text then
+        ( start, List.reverse acc )
 
     else
-        let
-            start =
-                max 0 (end - width)
-        in
-        linesBelow (count - 1) start v (String.fromList (charsOf start end v []) :: acc)
+        linesFrom (count - 1) (start + width) text (String.slice start (start + width) text :: acc)
 
 
-write : Int -> Vector Word8 -> Task x ()
-write end v =
-    if end <= 0 then
+write : Int -> String -> Task x ()
+write start text =
+    if start >= String.length text then
         Task.succeed ()
 
     else
         let
-            ( end2, lines ) =
-                linesBelow batch end v []
+            ( next, lines ) =
+                linesFrom batch start text []
         in
-        Console.print (String.join "\n" lines ++ "\n") |> Task.andThen (\_ -> write end2 v)
+        Console.print (String.join "\n" lines ++ "\n") |> Task.andThen (\_ -> write next text)
 
 
-{-| The header of the sequence in hand is already written. Its lines are kept as they come and the
-vector is built once, at the end: a callback holds what it captures while it runs, so a `push` to a
-captured vector would copy all of it for every line.
+{-| The header of the sequence in hand is already written.
 -}
-sequence : List String -> Int -> Task String ()
-sequence held total =
+sequence : List String -> Task String ()
+sequence held =
     Console.readLine
         |> Task.mapError Io.errorToString
         |> Task.andThen
@@ -135,32 +131,18 @@ sequence held total =
                 case line of
                     Just text ->
                         if String.startsWith ">" text then
-                            finish total held
+                            write 0 (String.concat held)
                                 |> Task.andThen (\_ -> Console.printLine text)
-                                |> Task.andThen (\_ -> sequence [] 0)
+                                |> Task.andThen (\_ -> sequence [])
 
                         else
-                            sequence (text :: held) (total + String.length text)
+                            sequence (reverseComplement text :: held)
 
                     Nothing ->
-                        finish total held
+                        write 0 (String.concat held)
             )
-
-
-finish : Int -> List String -> Task x ()
-finish total held =
-    let
-        v =
-            pack total held
-    in
-    write (Vector.length v) v
-
-
-pack : Int -> List String -> Vector Word8
-pack total held =
-    List.foldl (\text v -> String.foldl push v text) (Vector.withCapacity total) (List.reverse held)
 
 
 main : Cli.Program
 main =
-    Bench.program (sequence [] 0)
+    Bench.program (sequence [])
