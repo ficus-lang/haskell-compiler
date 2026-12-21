@@ -25,6 +25,7 @@ import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, local, failWit
 import Ficus.Mono.CGen.CText (functionName, cloneComment, abiClass, wordSel, wordMk)
 import Ficus.Mono.CGen.Values (sitePre, sitePost, adapt, adaptOwn, siteName)
 import Ficus.Mono.CGen.ClosureChain (chainLayouts, emitChain)
+import Ficus.Mono.CGen.KnownFn (closureArgs)
 
 
 
@@ -59,6 +60,8 @@ closureRefs info e =
     -- E2: the manager table of the worker call needs the closures of the managers' functions
     MCall (MExpr _ (MKernel "elm/core:Platform.worker" _)) args ->
       [ c | MExpr _ (MCall (MExpr _ (MKernel k _)) margs) <- args, Just _ <- [managerHome k], MExpr _ (MGlobal c) <- margs ]
+    -- RT-PERF1: a function that a kernel calls directly needs no closure
+    MCall (MExpr _ (MKernel k _)) args -> concatMap (closureRefs info) (closureArgs info k args)
     MGlobal c -> [c]
     _ -> concatMap (closureRefs info) (children e)
 

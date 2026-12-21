@@ -1,0 +1,98 @@
+module Main exposing (main)
+
+{-| RT-PERF1: FileSystem.readText checks the bytes 8 ASCII bytes at a time and once: the offset of the first bad sequence is the one of a
+byte by byte walk (a bad byte or a cut sequence at every offset 0 to 16, a bad byte after a long run), valid files read back whole
+-}
+
+import Cli
+import Console
+import FileSystem as FS
+import Io
+import Task exposing (Task)
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString run
+
+
+run : Task Io.Error Int
+run =
+    steps (List.map (\n -> try n (FS.readText n) summary) [ "bad-ff-00", "bad-ff-01", "bad-ff-02", "bad-ff-03", "bad-ff-04", "bad-ff-05", "bad-ff-06", "bad-ff-07", "bad-ff-08", "bad-ff-09", "bad-ff-10", "bad-ff-11", "bad-ff-12", "bad-ff-13", "bad-ff-14", "bad-ff-15", "bad-ff-16", "cut-00", "cut-01", "cut-02", "cut-03", "cut-04", "cut-05", "cut-06", "cut-07", "cut-08", "cut-09", "cut-10", "cut-11", "cut-12", "cut-13", "cut-14", "cut-15", "cut-16", "mixed-00", "mixed-01", "mixed-02", "mixed-03", "mixed-04", "mixed-05", "mixed-06", "mixed-07", "mixed-08", "mixed-09", "mixed-10", "mixed-11", "mixed-12", "mixed-13", "mixed-14", "mixed-15", "mixed-16", "long-ok", "long-bad", "empty", "ascii-8", "ascii-7", "ascii-9" ])
+        |> Task.map (\_ -> 0)
+
+
+summary : String -> String
+summary s =
+    "text " ++ String.fromInt (String.length s) ++ " " ++ String.fromInt (List.length (String.toList s)) ++ " " ++ escape (String.fromList (List.reverse (List.take 6 (List.reverse (String.toList s)))))
+
+
+-- the test helpers (the same in every iod-* case)
+
+
+steps : List (Task Never String) -> Task x ()
+steps ts =
+    case ts of
+        [] ->
+            Task.succeed ()
+
+        t :: rest ->
+            Task.mapError never (t |> Task.andThen Console.printLine) |> Task.andThen (\_ -> steps rest)
+
+
+try : String -> Task Io.Error a -> (a -> String) -> Task Never String
+try label t f =
+    t
+        |> Task.map (\v -> label ++ ": " ++ f v)
+        |> Task.onError (\e -> Task.succeed (label ++ ": " ++ describe e))
+
+
+done : a -> String
+done _ =
+    "done"
+
+
+describe : Io.Error -> String
+describe e =
+    String.replace "\u{0000}" "\\0"
+        (kindName e.kind ++ " " ++ e.code ++ " " ++ e.op ++ " " ++ Maybe.withDefault "-" e.path ++ " | " ++ Io.errorToString e)
+
+
+kindName : Io.Kind -> String
+kindName k =
+    case k of
+        Io.NotFound ->
+            "NotFound"
+
+        Io.PermissionDenied ->
+            "PermissionDenied"
+
+        Io.AlreadyExists ->
+            "AlreadyExists"
+
+        Io.NotADirectory ->
+            "NotADirectory"
+
+        Io.IsADirectory ->
+            "IsADirectory"
+
+        Io.NotEmpty ->
+            "NotEmpty"
+
+        Io.InvalidUtf8 n ->
+            "InvalidUtf8 " ++ String.fromInt n
+
+        Io.Closed ->
+            "Closed"
+
+        Io.InvalidArgument ->
+            "InvalidArgument"
+
+        Io.Other ->
+            "Other"
+
+
+escape : String -> String
+escape s =
+    "\"" ++ (s |> String.replace "\\" "\\\\" |> String.replace "\r" "\\r" |> String.replace "\n" "\\n" |> String.replace "\u{FEFF}" "<BOM>") ++ "\""
+

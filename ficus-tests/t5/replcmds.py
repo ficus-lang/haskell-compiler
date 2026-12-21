@@ -14,9 +14,15 @@ child NEW only: a fault of the child that evaluates (it is killed by SIGSEGV, by
 pty   Ctrl+C and Ctrl+D on a pseudo-terminal (ficus-tests/repl/replpty.py, mode plain) for both; the Haskell compiler's own editor features
       (mode full: history file, arrow keys, completion, prefilled text) for REF only
 
-Each compiler has a home of its own, a copy of elm-home-difftest (ELM_HOME; the repl writes its cache and its history there, never in ~/.ficus or
-~/.elm), and a working directory of its own. Needs node. The gate step fixedpoint runs this file through e1smoke.py (part repl)."""
-import argparse, os, re, shutil, subprocess, sys
+Each run of a compiler in pipe, fic and elm has a home of its own, a new copy of elm-home-difftest (ELM_HOME; the repl writes its cache and its
+history there, never in ~/.ficus or ~/.elm), so no two processes ever share one; each compiler has a working directory of its own.
+
+Elm 0.19.3 itself can stop with "d.dat: withBinaryFile: resource busy (file is locked)": one process starts the write of d.dat in a thread and
+writes the file again while the first write is open (GHC's file locks are per process, so a private home does not help; shown with strace, d.dat's
+writes delayed: 3 runs of 3). Ficus has a lock for it (src/threaded/ThreadSafe/Writes.hs). A run of the reference Elm that ends that way, and only that
+one, is done again (at most RETRIES times) and a NOTE says so; the same message from a Ficus compiler is a failure. Needs node. The gate step fixedpoint runs this file through e1smoke.py (part repl)."""
+import argparse, itertools, os, re, shutil, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -122,6 +128,14 @@ def banner(out):
     return len(lines[0]) + len(lines[1]) + 2, plain
 
 
+RETRIES = 4
+
+
+def elm_locked(code, err):
+    """did Elm 0.19.3 lose the race with its own write of d.dat? (see the top)"""
+    return code != 0 and b"d.dat: withBinaryFile: resource busy (file is locked)" in err
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--new", required=True); ap.add_argument("--ref", required=True)
@@ -140,30 +154,37 @@ def main():
         print(("OK   " if ok else "FAIL ") + text, flush=True)
         if not ok: bad.append(text)
 
+    serial = itertools.count(1)
+    pool = ThreadPoolExecutor(2)          # the compilers of a case run two at a time: they share no directory
+
+    def capture(exe, d, text, args=(), elm=False):
+        """one session with a new home, which is removed when the process has ended"""
+        for attempt in range(1 + (RETRIES if elm else 0)):
+            home = e1smoke.fresh_home(os.path.join(work, "home-%d" % next(serial)))
+            code, out, err = run(exe, ["repl"] + list(args), d, e1smoke.env_for(home), text.encode())
+            shutil.rmtree(home, ignore_errors=True)
+            if not (elm and elm_locked(code, err)): break
+            print("NOTE Elm 0.19.3 lost the race with its own write of d.dat (attempt %d)" % (attempt + 1), flush=True)
+        fix = lambda t: t.replace(d.encode(), b"DIR").replace(home.encode(), b"HOME")
+        return code, fix(out), fix(err)
+
+    def each(exes, f):
+        """{k: f(k, exe)} for the compilers of a case"""
+        return dict(zip(exes, pool.map(lambda ke: f(*ke), list(exes.items()))))
+
     if "pipe" in only:
-        homes = {k: e1smoke.fresh_home(os.path.join(work, "home-" + k)) for k in comps}
         dirs = {}
         for k in comps:
             dirs[k] = os.path.join(work, "cwd-" + k); os.makedirs(dirs[k])
         for name, text, args in CASES:
-            got = {}
-            for k, exe in comps.items():
-                code, out, err = run(exe, ["repl"] + args, dirs[k], e1smoke.env_for(homes[k]), text.encode())
-                fix = lambda t: t.replace(dirs[k].encode(), b"DIR").replace(homes[k].encode(), b"HOME")
-                got[k] = (code, fix(out), fix(err))
+            got = each(comps, lambda k, exe: capture(exe, dirs[k], text, args))
             same = got["new"] == got["ref"]
             say(same, "pipe, %s: exit code %d, stdout and stderr equal" % (name, got["ref"][0]))
             if not same:
                 for k in ("new", "ref"):
                     print("  %s: exit %d\n    stdout %r\n    stderr %r" % (k, got[k][0], got[k][1][-1200:], got[k][2][-1200:]))
 
-    def capture(exe, d, home, text, args=()):
-        code, out, err = run(exe, ["repl"] + list(args), d, e1smoke.env_for(home), text.encode())
-        fix = lambda t: t.replace(d.encode(), b"DIR").replace(home.encode(), b"HOME")
-        return code, fix(out), fix(err)
-
     if "fic" in only:
-        homes = {k: e1smoke.fresh_home(os.path.join(work, "home-fic-" + k)) for k in comps}
         for where in ("repl", "project"):
             dirs = {}
             for k in comps:
@@ -173,7 +194,7 @@ def main():
                     open(os.path.join(dirs[k], "elm.json"), "w").write('{"type":"application","source-directories":["src"],"elm-version":"0.19.3",'
                         '"dependencies":{"direct":{"elm/core":"1.0.5","elm/json":"1.1.3"},"indirect":{}},"test-dependencies":{"direct":{},"indirect":{}}}')
             for name, text, wanted in FIC:
-                got = {k: capture(exe, dirs[k], homes[k], text, ["--no-colors"]) for k, exe in comps.items()}
+                got = each(comps, lambda k, exe: capture(exe, dirs[k], text, ["--no-colors"]))
                 all_text = (got["ref"][1] + got["ref"][2]).decode(errors="replace")
                 lost = [w for w in wanted if w not in all_text]
                 say(got["new"] == got["ref"] and not lost, "fic in the %s, %s%s" % (where, name, "" if not lost else ": missing %r" % lost))
@@ -183,12 +204,11 @@ def main():
 
     if "elm" in only:
         every = dict(comps, elm=os.path.abspath(a.elm))
-        homes = {k: e1smoke.fresh_home(os.path.join(work, "home-elm-" + k)) for k in every}
         dirs = {}
         for k in every:
             dirs[k] = os.path.join(work, "cwd-elm-" + k); os.makedirs(dirs[k])
         for name, text in ELM:
-            got = {k: capture(exe, dirs[k], homes[k], text) for k, exe in every.items()}
+            got = each(every, lambda k, exe: capture(exe, dirs[k], text, elm=k == "elm"))
             # WIN-FIX1: the banner says Ficus and its version (Repl.hs): checked for NEW and REF, and left out of the comparison with Elm
             banners = {k: banner(got[k][1]) for k in every}
             say(banners["new"][1] == banners["ref"][1] == FICUS_BANNER and banners["elm"][1] == ELM_BANNER,

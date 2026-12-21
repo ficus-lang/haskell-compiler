@@ -144,18 +144,16 @@ static int fic_fs_put(const char *path, int flags, const char *data, size_t n) {
 /* FileSystem.readText: invalid UTF-8 fails with -1 - the offset of the first bad sequence */
 int fic_fs_read_text(const char *p, size_t n, fic_ref *ok, int64_t *err) {
   char *path = fic_fs_path(p, n, err), *buf;
-  size_t len, i = 0, k, bad;
+  size_t len;
+  int64_t bad;
   int e;
   if (path == NULL) return 1;
   e = fic_fs_slurp(path, &buf, &len);
   free(path);
   if (e != 0) { *err = fic_fs_errno(e); return 1; }
-  while (i < len) {
-    k = fic_ffi_utf8_at((const unsigned char *)buf + i, len - i, &bad);
-    if (k == 0) { free(buf); *err = -1 - (int64_t)i; return 1; }
-    i += k;
-  }
-  *ok = fic_ffi_string(buf, len);
+  bad = fic_ffi_utf8_bad(buf, len);                               /* RT-PERF1: ASCII 8 bytes at a time; these bytes are then not checked again */
+  if (bad >= 0) { free(buf); *err = -1 - bad; return 1; }
+  *ok = fic_ffi_string_valid(buf, len);
   free(buf);
   return 0;
 }

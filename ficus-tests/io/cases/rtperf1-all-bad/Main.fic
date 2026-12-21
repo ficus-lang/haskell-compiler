@@ -1,0 +1,24 @@
+module Main exposing (main)
+
+{-| RT-PERF1: readAll of a large text with a bad byte after a run of ASCII; the UTF-8 check goes 8 ASCII bytes at a time, and the text is not checked again when it is built -}
+
+import Cli
+import Console
+import Io
+import Task exposing (Task)
+
+
+describe : String -> String
+describe s =
+    String.fromInt (String.length s) ++ " " ++ String.fromInt (List.length (String.toList s)) ++ " " ++ String.right 6 s
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString
+        (Console.readAll
+            |> Task.map describe
+            |> Task.onError (\e -> Task.succeed (Io.errorToString e))
+            |> Task.andThen Console.printLine
+            |> Task.map (\_ -> 0)
+        )

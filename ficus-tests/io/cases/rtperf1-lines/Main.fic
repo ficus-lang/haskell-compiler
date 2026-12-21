@@ -1,0 +1,36 @@
+module Main exposing (main)
+
+{-| RT-PERF1: UTF-8 checks of input lines, 8 ASCII bytes at a time. Lines with a bad byte, a cut sequence, a surrogate at every offset
+0 to 16 (before, at and after the 8 byte steps), valid lines of every phase, with letters of 2, 3 and 4 bytes; the offset in the error
+and the text of a good line (and its length in UTF-16 units) are the ones of a byte by byte walk
+-}
+
+import Cli
+import Console
+import Io
+import Task exposing (Task)
+
+
+loop : Int -> Task Io.Error Int
+loop n =
+    Console.readLine
+        |> Task.map Ok
+        |> Task.onError (\e -> Task.succeed (Err (Io.errorToString e)))
+        |> Task.mapError never
+        |> Task.andThen
+            (\r ->
+                case r of
+                    Err msg ->
+                        Console.printLine msg |> Task.andThen (\_ -> loop (n + 1))
+
+                    Ok Nothing ->
+                        Console.printLine ("end after " ++ String.fromInt n ++ " lines") |> Task.map (\_ -> 0)
+
+                    Ok (Just l) ->
+                        Console.printLine ("[" ++ l ++ "] " ++ String.fromInt (String.length l)) |> Task.andThen (\_ -> loop (n + 1))
+            )
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString (loop 0)

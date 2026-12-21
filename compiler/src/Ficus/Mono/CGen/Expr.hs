@@ -42,6 +42,7 @@ import Ficus.Mono.CGen.VectorHelpers (vecTag, UpdateCheck(..), updateCheck, chec
 import Ficus.Mono.CGen.Compare (eqExpr, cmpExpr, hashExpr)
 import Ficus.Mono.CGen.Pattern (compilePat)
 import Ficus.Mono.CGen.Closures (closureValue)
+import Ficus.Mono.CGen.KnownFn (knownMap)
 import Ficus.Mono.CGen.ClosureChain (chainedApply)
 import Ficus.Mono.CGen.Ports (portEncode, justOf)
 import qualified Ficus.Mono.CGen.IfChain as IfChain
@@ -921,6 +922,10 @@ kernelCall info cls name key args =
     _ | Just act <- vdomCall info name key args -> act      -- DOM-a
     _ | Just act <- jsonBytesCall info cls name key args -> act
     _ | Just act <- effectCall info name key args -> act
+    -- RT-PERF1: String.map with a known function calls its C function directly, and makes no closure (Ficus.Mono.CGen.KnownFn)
+    _ | Just (fn, s) <- knownMap info name args ->
+      do  vals <- atoms info [s]
+          return ("fic_us_map_fn(" ++ fn ++ concatMap (", " ++) vals ++ ")")
     _ ->
       do  vals <- atoms info args
           case (name, vals) of

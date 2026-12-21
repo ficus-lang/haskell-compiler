@@ -30,7 +30,11 @@ static int64_t fic_bw_or(int64_t a, int64_t b) { return (int64_t)(int32_t)((uint
 static int64_t fic_bw_xor(int64_t a, int64_t b) { return (int64_t)(int32_t)((uint32_t)fic_i32(a) ^ (uint32_t)fic_i32(b)); }
 static int64_t fic_bw_not(int64_t a) { return (int64_t)(int32_t)(~(uint32_t)fic_i32(a)); }
 static int64_t fic_bw_shl(int64_t n, int64_t a) { return (int64_t)(int32_t)((uint32_t)fic_i32(a) << (n & 31)); }
-static int64_t fic_bw_shr(int64_t n, int64_t a) { int32_t x = fic_i32(a); int s = (int)(n & 31); return (int64_t)(x < 0 ? ~(~x >> s) : x >> s); }
+/* RT-PERF1 (5): shiftRightBy is a plain arithmetic shift. C99 leaves `>>` of a negative number to the implementation (6.5.7); gcc, clang and TinyC
+   shift it arithmetically, and this line (a typedef of a negative size when it does not hold, as TinyC takes it) stops a compiler that does not.
+   The sign test that stood here (~(~a >> s) for a negative a) kept a GCC branch in every carry step of BigInt (pidigits: 21 %). */
+FIC_STATIC_ASSERT((-1 >> 1) == -1 && (INT64_C(-1) >> 1) == INT64_C(-1) && (INT64_C(-8) >> 1) == INT64_C(-4), arithmetic_shift_right);
+static int64_t fic_bw_shr(int64_t n, int64_t a) { int32_t x = fic_i32(a); int s = (int)(n & 31); return (int64_t)(x >> s); }
 static int64_t fic_bw_shrz(int64_t n, int64_t a) { return (int64_t)((uint32_t)fic_i32(a) >> (n & 31)); }
 
 /* Bitwise64 (name provisional): the same on the full 64 bit Int, shift count & 63; shiftRightZfBy is a logical shift
@@ -40,7 +44,7 @@ static int64_t fic_bw64_or(int64_t a, int64_t b) { return (int64_t)((uint64_t)a 
 static int64_t fic_bw64_xor(int64_t a, int64_t b) { return (int64_t)((uint64_t)a ^ (uint64_t)b); }
 static int64_t fic_bw64_not(int64_t a) { return (int64_t)(~(uint64_t)a); }
 static int64_t fic_bw64_shl(int64_t n, int64_t a) { return (int64_t)((uint64_t)a << (n & 63)); }
-static int64_t fic_bw64_shr(int64_t n, int64_t a) { int s = (int)(n & 63); return a < 0 ? (int64_t)~(~(uint64_t)a >> s) : (int64_t)((uint64_t)a >> s); }
+static int64_t fic_bw64_shr(int64_t n, int64_t a) { return a >> (n & 63); }      /* arithmetic: see the check above */
 static int64_t fic_bw64_shrz(int64_t n, int64_t a) { return (int64_t)((uint64_t)a >> (n & 63)); }
 
 /* compare as Elm's kernel: cmp(x, y) = x === y ? 0 : x < y ? -1 : 1 (a NaN gives 1); Int and Char never need the NaN case */

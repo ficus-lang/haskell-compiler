@@ -83,15 +83,7 @@ static int64_t fic_in_fill(void) {
 }
 
 /* the first offset in [p, p + n) that does not start a valid UTF-8 sequence, or -1 */
-static int64_t fic_in_bad_utf8(const char *p, size_t n) {
-  size_t i = 0, k, bad;
-  while (i < n) {
-    k = fic_ffi_utf8_at((const unsigned char *)p + i, n - i, &bad);
-    if (k == 0) return (int64_t)i;
-    i += k;
-  }
-  return -1;
-}
+static int64_t fic_in_bad_utf8(const char *p, size_t n) { return fic_ffi_utf8_bad(p, n); }
 
 /* the answer of the buffer to a request: 0 succeed (*p, *n: the bytes, consumed already; the buffer stays valid until the next fill),
    1 fail (*err), 2 not yet */
@@ -200,7 +192,8 @@ static void fic_in_post(fic_in_req *r, int ans, const char *p, size_t n, int64_t
   fic_ffia_msg *m = (fic_ffia_msg *)malloc(sizeof *m);
   int bytes = r->kind == FIC_IN_CHUNK || r->kind == FIC_IN_ALL_BYTES;
   if (a == NULL || m == NULL) { fflush(stdout); fputs("Console: out of memory\n", stderr); exit(1); }
-  m->pt = r->pt; m->ok = ans == 0; m->i = err; m->d = 0; m->n = ans == 0 ? n : 0; m->bytes = NULL;
+  m->pt = r->pt; m->ok = ans == 0; m->valid = ans == 0 && !bytes;      /* LINE and ALL: fic_in_answer checked these bytes (RT-PERF1) */
+  m->i = err; m->d = 0; m->n = ans == 0 ? n : 0; m->bytes = NULL;
   m->cls = ans != 0 ? FIC_FFIA_INT : bytes ? FIC_FFIA_BYTES : FIC_FFIA_STRING;
   m->fn = ans != 0 ? "fic_ffi_fail_int" : bytes ? "fic_ffi_succeed_bytes" : "fic_ffi_succeed_string";
   if (ans == 0) {
@@ -265,7 +258,7 @@ static int fic_in_start_read(int kind, int64_t want, fic_ref *ok, int64_t *err, 
       int a = fic_in_answer(kind, want, &p, &n, err);
       if (a == 1) return 1;
       if (a == 0) {
-        *ok = (kind == FIC_IN_CHUNK || kind == FIC_IN_ALL_BYTES) ? fic_ffi_bytes((const uint8_t *)p, n) : fic_ffi_string(p, n);
+        *ok = (kind == FIC_IN_CHUNK || kind == FIC_IN_ALL_BYTES) ? fic_ffi_bytes((const uint8_t *)p, n) : fic_ffi_string_valid(p, n);   /* LINE and ALL: fic_in_answer checked these bytes */
         return 0;
       }
       if (!fic_in_ready_now()) break;

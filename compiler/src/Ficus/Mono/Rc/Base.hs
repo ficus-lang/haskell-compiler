@@ -15,6 +15,7 @@ module Ficus.Mono.Rc.Base
   , Use(..)
   , useOf
   , staticValue
+  , staticFn
   , isView
   , isAtom
   , aliasLetOn
@@ -144,6 +145,15 @@ staticValue ctx x =
     MLit (LString _) -> True
     MCtor _ _ _ -> True
     MGlobal c -> maybe False ((== Value) . mdKind) (Map.lookup c (cClones ctx))
+    _ -> False
+
+
+-- | RT-PERF1: the function argument of String.map that captures nothing: a static closure, or no closure at all when the generator calls the
+-- function directly (Ficus.Mono.CGen.KnownFn). It is passed as it is; other borrowed functions are still made owned and dropped
+staticFn :: Ctx -> String -> MExpr -> Bool
+staticFn ctx name x =
+  case mNode x of
+    MGlobal c -> name == "elm/core:String.map" && null (Map.findWithDefault [] c (cCaps ctx))
     _ -> False
 
 

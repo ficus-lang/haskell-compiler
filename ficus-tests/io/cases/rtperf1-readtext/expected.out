@@ -1,0 +1,57 @@
+bad-ff-00: InvalidUtf8 0 EILSEQ readText bad-ff-00 | readText bad-ff-00: invalid UTF-8 at byte 0 (EILSEQ)
+bad-ff-01: InvalidUtf8 1 EILSEQ readText bad-ff-01 | readText bad-ff-01: invalid UTF-8 at byte 1 (EILSEQ)
+bad-ff-02: InvalidUtf8 2 EILSEQ readText bad-ff-02 | readText bad-ff-02: invalid UTF-8 at byte 2 (EILSEQ)
+bad-ff-03: InvalidUtf8 3 EILSEQ readText bad-ff-03 | readText bad-ff-03: invalid UTF-8 at byte 3 (EILSEQ)
+bad-ff-04: InvalidUtf8 4 EILSEQ readText bad-ff-04 | readText bad-ff-04: invalid UTF-8 at byte 4 (EILSEQ)
+bad-ff-05: InvalidUtf8 5 EILSEQ readText bad-ff-05 | readText bad-ff-05: invalid UTF-8 at byte 5 (EILSEQ)
+bad-ff-06: InvalidUtf8 6 EILSEQ readText bad-ff-06 | readText bad-ff-06: invalid UTF-8 at byte 6 (EILSEQ)
+bad-ff-07: InvalidUtf8 7 EILSEQ readText bad-ff-07 | readText bad-ff-07: invalid UTF-8 at byte 7 (EILSEQ)
+bad-ff-08: InvalidUtf8 8 EILSEQ readText bad-ff-08 | readText bad-ff-08: invalid UTF-8 at byte 8 (EILSEQ)
+bad-ff-09: InvalidUtf8 9 EILSEQ readText bad-ff-09 | readText bad-ff-09: invalid UTF-8 at byte 9 (EILSEQ)
+bad-ff-10: InvalidUtf8 10 EILSEQ readText bad-ff-10 | readText bad-ff-10: invalid UTF-8 at byte 10 (EILSEQ)
+bad-ff-11: InvalidUtf8 11 EILSEQ readText bad-ff-11 | readText bad-ff-11: invalid UTF-8 at byte 11 (EILSEQ)
+bad-ff-12: InvalidUtf8 12 EILSEQ readText bad-ff-12 | readText bad-ff-12: invalid UTF-8 at byte 12 (EILSEQ)
+bad-ff-13: InvalidUtf8 13 EILSEQ readText bad-ff-13 | readText bad-ff-13: invalid UTF-8 at byte 13 (EILSEQ)
+bad-ff-14: InvalidUtf8 14 EILSEQ readText bad-ff-14 | readText bad-ff-14: invalid UTF-8 at byte 14 (EILSEQ)
+bad-ff-15: InvalidUtf8 15 EILSEQ readText bad-ff-15 | readText bad-ff-15: invalid UTF-8 at byte 15 (EILSEQ)
+bad-ff-16: InvalidUtf8 16 EILSEQ readText bad-ff-16 | readText bad-ff-16: invalid UTF-8 at byte 16 (EILSEQ)
+cut-00: InvalidUtf8 0 EILSEQ readText cut-00 | readText cut-00: invalid UTF-8 at byte 0 (EILSEQ)
+cut-01: InvalidUtf8 1 EILSEQ readText cut-01 | readText cut-01: invalid UTF-8 at byte 1 (EILSEQ)
+cut-02: InvalidUtf8 2 EILSEQ readText cut-02 | readText cut-02: invalid UTF-8 at byte 2 (EILSEQ)
+cut-03: InvalidUtf8 3 EILSEQ readText cut-03 | readText cut-03: invalid UTF-8 at byte 3 (EILSEQ)
+cut-04: InvalidUtf8 4 EILSEQ readText cut-04 | readText cut-04: invalid UTF-8 at byte 4 (EILSEQ)
+cut-05: InvalidUtf8 5 EILSEQ readText cut-05 | readText cut-05: invalid UTF-8 at byte 5 (EILSEQ)
+cut-06: InvalidUtf8 6 EILSEQ readText cut-06 | readText cut-06: invalid UTF-8 at byte 6 (EILSEQ)
+cut-07: InvalidUtf8 7 EILSEQ readText cut-07 | readText cut-07: invalid UTF-8 at byte 7 (EILSEQ)
+cut-08: InvalidUtf8 8 EILSEQ readText cut-08 | readText cut-08: invalid UTF-8 at byte 8 (EILSEQ)
+cut-09: InvalidUtf8 9 EILSEQ readText cut-09 | readText cut-09: invalid UTF-8 at byte 9 (EILSEQ)
+cut-10: InvalidUtf8 10 EILSEQ readText cut-10 | readText cut-10: invalid UTF-8 at byte 10 (EILSEQ)
+cut-11: InvalidUtf8 11 EILSEQ readText cut-11 | readText cut-11: invalid UTF-8 at byte 11 (EILSEQ)
+cut-12: InvalidUtf8 12 EILSEQ readText cut-12 | readText cut-12: invalid UTF-8 at byte 12 (EILSEQ)
+cut-13: InvalidUtf8 13 EILSEQ readText cut-13 | readText cut-13: invalid UTF-8 at byte 13 (EILSEQ)
+cut-14: InvalidUtf8 14 EILSEQ readText cut-14 | readText cut-14: invalid UTF-8 at byte 14 (EILSEQ)
+cut-15: InvalidUtf8 15 EILSEQ readText cut-15 | readText cut-15: invalid UTF-8 at byte 15 (EILSEQ)
+cut-16: InvalidUtf8 16 EILSEQ readText cut-16 | readText cut-16: invalid UTF-8 at byte 16 (EILSEQ)
+mixed-00: text 20 19 "zzzzzz"
+mixed-01: text 21 20 "zzzzzz"
+mixed-02: text 22 21 "zzzzzz"
+mixed-03: text 23 22 "zzzzzz"
+mixed-04: text 24 23 "zzzzzz"
+mixed-05: text 20 19 "zzzzzz"
+mixed-06: text 21 20 "zzzzzz"
+mixed-07: text 22 21 "zzzzzz"
+mixed-08: text 23 22 "zzzzzz"
+mixed-09: text 24 23 "zzzzzz"
+mixed-10: text 20 19 "zzzzzz"
+mixed-11: text 21 20 "😀zzzzz"
+mixed-12: text 22 21 "y😀zzzz"
+mixed-13: text 23 22 "yy😀zzz"
+mixed-14: text 24 23 "yyy😀zz"
+mixed-15: text 20 19 "xxé€😀z"
+mixed-16: text 21 20 "xxé€y😀"
+long-ok: text 84000 81000 "fghé€😀"
+long-bad: InvalidUtf8 99056 EILSEQ readText long-bad | readText long-bad: invalid UTF-8 at byte 99056 (EILSEQ)
+empty: text 0 0 ""
+ascii-8: text 8 8 "345678"
+ascii-7: text 7 7 "234567"
+ascii-9: text 9 9 "456789"

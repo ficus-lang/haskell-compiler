@@ -7,12 +7,19 @@
    Float32 is a double that always holds exactly a float: a result is rounded with (double)(float)(...), which is correctly rounded
    for + - * / (a double has more than twice the precision of a float). Needs -ffp-contract=off as the rest of the output. */
 
+/* RT-PERF1 (part 4): the bit count of a 64 bit value. gcc and clang count with the builtin (aarch64: cnt; wasm32: i64.popcnt; x86 with
+   -mpopcnt, which `ficus make` passes on x86-64 and fic_rt.h checks at start: popcnt). x86 built without it keeps the code below: the builtin
+   there is a call of libgcc's table walk, slower. TinyC has no builtin, it counts with the code below as before. */
+#if defined(__GNUC__) && !defined(__TINYC__) && (defined(__POPCNT__) || !(defined(__x86_64__) || defined(__i386__)))
+static int fic_sz_popcount(uint64_t x) { return __builtin_popcountll((unsigned long long)x); }
+#else
 static int fic_sz_popcount(uint64_t x) {
   x = x - ((x >> 1) & 0x5555555555555555ull);
   x = (x & 0x3333333333333333ull) + ((x >> 2) & 0x3333333333333333ull);
   x = (x + (x >> 4)) & 0x0f0f0f0f0f0f0f0full;
   return (int)((x * 0x0101010101010101ull) >> 56);
 }
+#endif
 
 /* the zero bits above the highest and below the lowest one bit of a value of `bits` bits (already masked); `bits` for 0.
    The builtins are undefined at 0; a compiler without them (tcc) counts with popcount. */
@@ -74,7 +81,7 @@ static int64_t fic_sz_##T##_not(int64_t a) { return WRAP(~(uint64_t)a); } \
 static int64_t fic_sz_##T##_shl(int64_t n, int64_t a) { return WRAP((uint64_t)a << (n & (BITS - 1))); } \
 static int64_t fic_sz_##T##_shr(int64_t n, int64_t a) { \
   int s = (int)(n & (BITS - 1)); \
-  if (SGN && a < 0) return (int64_t)~(~(uint64_t)a >> s); \
+  if (SGN) return a >> s;                                  /* arithmetic (fic_num.h checks it); the held value is sign extended */ \
   return (int64_t)((uint64_t)a >> s); } \
 static int64_t fic_sz_##T##_popcount(int64_t a) { return fic_sz_popcount((uint64_t)a & MASK); } \
 static int64_t fic_sz_##T##_clz(int64_t a) { return fic_sz_clz((uint64_t)a & MASK, BITS); } \

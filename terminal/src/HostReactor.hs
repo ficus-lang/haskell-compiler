@@ -21,6 +21,7 @@ import Ficus.Mono.Embed (embedFiles)
 
 import qualified Native
 import qualified NativeHarden
+import qualified NativePopcnt
 import qualified WasmReactor
 import qualified WasmYield
 import qualified WasmYieldO9
@@ -52,8 +53,10 @@ compile ccFlag debug harden dir cFile app objects linkFlags =
           do  BS.writeFile cFile (BS.pack patched)
               linkLine <- BS.unpack . BS.takeWhile (/= '\n') <$> BS.readFile (dir FP.</> "link.txt")
               Dir.createDirectoryIfMissing True (FP.takeDirectory app)
+              (ccProg, ccMore, _) <- Native.resolve ccFlag
+              popcnt <- NativePopcnt.flags ccProg ccMore (cFile ++ ".popcnt.c")      -- RT-PERF1
               compiled <- Native.runCc ccFlag app compileTitle compileWhy
-                            (Native.ccFlags debug ++ NativeHarden._compile harden ++ ["-I" ++ dir, "-c", unit, "-o", object])
+                            (Native.ccFlags debug ++ popcnt ++ NativeHarden._compile harden ++ ["-I" ++ dir, "-c", unit, "-o", object])
               case compiled of
                 Left problem -> return (Left problem)
                 Right () ->

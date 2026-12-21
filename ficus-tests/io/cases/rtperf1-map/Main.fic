@@ -1,0 +1,141 @@
+module Main exposing (main)
+
+{-| RT-PERF1 (part 2): String.map with a known function (a top level function, a lambda without captures, a let bound alias: called
+directly), with a function that captures a variable or comes in as a parameter (called through its closure), and String.reverse (not of text with a Char above U+FFFF: JavaScript reverses the units of a pair); on
+ASCII text, text of 2, 3 and 4 byte letters (a surrogate pair is one Char), and with a function that turns ASCII into non-ASCII at every
+position and non-ASCII into ASCII. The results must be the ones of JavaScript's String.map (the node leg)
+-}
+
+import Cli
+import Console
+import Task exposing (Task)
+
+
+swap : Char -> Char
+swap c =
+    if c == 'A' then
+        'T'
+
+    else if c == 'T' then
+        'A'
+
+    else
+        c
+
+
+wide : Char -> Char
+wide c =
+    if c == 'x' then
+        'é'
+
+    else if c == 'e' then
+        '😀'
+
+    else
+        c
+
+
+narrow : Char -> Char
+narrow c =
+    if Char.toCode c > 0xFFFF then
+        '?'
+
+    else if Char.toCode c > 127 then
+        'n'
+
+    else
+        c
+
+
+twice : (Char -> Char) -> String -> String
+twice f s =
+    String.map f (String.map f s)
+
+
+-- JavaScript reverses the UTF-16 units, so a pair of them comes out reversed (Ficus reverses by Char, on purpose): no such text here
+rev : String -> String
+rev s =
+    if List.any (\c -> Char.toCode c > 0xFFFF) (String.toList s) then
+        "(has a Char above U+FFFF)"
+
+    else
+        String.reverse s
+
+
+describe : String -> String
+describe s =
+    s ++ " | " ++ String.fromInt (String.length s) ++ " | " ++ String.join "," (List.map (\c -> String.fromInt (Char.toCode c)) (String.toList s))
+
+
+texts : List String
+texts =
+    [ ""
+    , "A"
+    , "x"
+    , "ACGTACGT"
+    , "ACGTACGTACGTACGTACGTAC"
+    , "helloxworld, tex and xxxe"
+    , "ABCDEFGHxIJKLMNOPQRSTUVWXYZxabcdefgh"
+    , "abcdefghijklmnopqrstuvwxyzex"
+    , "12345678"
+    , "123456789"
+    , "1234567"
+    , "é"
+    , "aé€😀bAT"
+    , "ATAT€AT😀"
+    , "😀😀😀"
+    , "x😀xéxe"
+    , "αβγ ΔΕΖ"
+    , "the quick brown fox jumps over the lazy dog 0123456789 and again, a longer line of plain ASCII text than before"
+    ]
+
+
+line : String -> String -> Task x ()
+line name s =
+    Console.printLine (name ++ ": " ++ describe s) |> Task.mapError never
+
+
+run : String -> Task x ()
+run s =
+    let
+        shift =
+            Char.fromCode (Char.toCode 'a' + 1)
+
+        alias =
+            swap
+
+        up =
+            \c ->
+                if Char.isLower c && Char.toCode c < 128 then
+                    Char.toUpper c
+
+                else
+                    c
+    in
+    Console.printLine ("== " ++ s)
+        |> Task.mapError never
+        |> Task.andThen (\_ -> line "swap" (String.map swap s))
+        |> Task.andThen (\_ -> line "wide" (String.map wide s))
+        |> Task.andThen (\_ -> line "narrow" (String.map narrow s))
+        |> Task.andThen (\_ -> line "lambda" (String.map up s))
+        |> Task.andThen (\_ -> line "alias" (String.map alias s))
+        |> Task.andThen (\_ -> line "capture" (String.map (\c -> if c == 'e' then shift else c) s))
+        |> Task.andThen (\_ -> line "param" (twice swap s))
+        |> Task.andThen (\_ -> line "param wide" (twice wide s))
+        |> Task.andThen (\_ -> line "reverse" (rev s))
+        |> Task.andThen (\_ -> line "reverse map" (rev (String.map wide s)))
+
+
+loop : List String -> Task x ()
+loop ts =
+    case ts of
+        [] ->
+            Task.succeed ()
+
+        t :: rest ->
+            run t |> Task.andThen (\_ -> loop rest)
+
+
+main : Cli.Program
+main =
+    Cli.program (\_ -> "") (loop texts |> Task.map (\_ -> 0))

@@ -13,7 +13,9 @@ if python3 "$here/gen_closure.py" | cmp -s - "$here/fic_closure.h"; then echo "o
 # name:source:extra flags. test_rc runs under a 256 KB stack (the generic drop must not recurse); its variants check the
 # layout test mode (-DFIC_DROP_ALL) and the counters (-DFIC_STATS -DFIC_CHECK) with smaller sizes; test_inplace is the S6 runtime
 # (arrays updated in place, take, owning calls) as a counted program (-DFIC_RC); test_vector is fic_vector.h (V1), counted and as the oracle
-tests="test_runtime:test_runtime: test_closure:test_closure: test_bitwise:test_bitwise: test_sized:test_sized: test_jsarray:test_jsarray: test_ustring:test_ustring: test_ustring_off:test_ustring_off:-DFIC_RC+-DFIC_STATS test_ustring_units:test_ustring_units:-DFIC_RC test_strview:test_strview:-DFIC_RC+-DFIC_STATS test_strview_dropall:test_strview:-DFIC_RC+-DFIC_DROP_ALL test_fdlibm:test_fdlibm: test_rc:test_rc: test_rc_dropall:test_rc:-DFIC_DROP_ALL test_rc_stats:test_rc:-DFIC_STATS+-DFIC_CHECK+-DSMALL test_inplace:test_inplace:-DFIC_RC+-DFIC_STATS test_vector:test_vector:-DFIC_RC+-DFIC_STATS test_vector_norc:test_vector: test_regex:test_regex:-DFIC_RC+-DFIC_RE_BUDGET=3000000ull+-DFIC_RE_MAX_STACK=65536 test_sort:test_sort:-DFIC_RC+-DFIC_STATS test_sort_norc:test_sort: test_sched:test_sched:-DFIC_RC+-DFIC_STATS"
+tests="test_runtime:test_runtime: test_closure:test_closure: test_bitwise:test_bitwise: test_sized:test_sized: test_jsarray:test_jsarray: test_ustring:test_ustring: test_ustring_off:test_ustring_off:-DFIC_RC+-DFIC_STATS test_ustring_units:test_ustring_units:-DFIC_RC test_strview:test_strview:-DFIC_RC+-DFIC_STATS test_strview_dropall:test_strview:-DFIC_RC+-DFIC_DROP_ALL test_fdlibm:test_fdlibm: test_rc:test_rc: test_rc_dropall:test_rc:-DFIC_DROP_ALL test_rc_stats:test_rc:-DFIC_STATS+-DFIC_CHECK+-DSMALL test_inplace:test_inplace:-DFIC_RC+-DFIC_STATS test_vector:test_vector:-DFIC_RC+-DFIC_STATS test_vector_norc:test_vector: test_regex:test_regex:-DFIC_RC+-DFIC_RE_BUDGET=3000000ull+-DFIC_RE_MAX_STACK=65536 test_sort:test_sort:-DFIC_RC+-DFIC_STATS test_sort_norc:test_sort: test_sched:test_sched:-DFIC_RC+-DFIC_STATS test_rtperf1_utf8:test_rtperf1_utf8:-DFIC_RC test_rtperf1_string:test_rtperf1_string:-DFIC_RC test_rtperf1_vector:test_rtperf1_vector:-DFIC_RC test_rtperf1_popcnt:test_rtperf1_popcnt:"
+# RT-PERF1 part 4: on x86-64 also with the POPCNT instruction (what `ficus make` passes to gcc and clang), and the check at start of a processor without it
+case "$(uname -m)" in x86_64) tests="$tests test_rtperf1_popcnt_hw:test_rtperf1_popcnt:-mpopcnt test_rtperf1_nopopcnt:test_rtperf1_nopopcnt:-mpopcnt+-DFIC_TEST_NO_POPCNT";; esac
 for cc in gcc clang; do
   command -v $cc >/dev/null || continue
   san=; [ -n "$SAN" ] && { san="-fsanitize=address,undefined -fno-sanitize-recover=undefined -g -DFIC_NO_POOL"; [ $cc = clang ] && san="$san -fuse-ld=bfd" || san="$san -Wno-maybe-uninitialized"; }
@@ -26,6 +28,16 @@ for cc in gcc clang; do
     else echo "FAIL build $t ($cc)"; cat "$tmp/fic_$t.$cc.err"; bad=1; fi
   done
 done
+# RT-PERF1 (5): shiftRightBy is a plain arithmetic `>>` of a signed value (fic_num.h checks at compile time that the compiler shifts so): the bit
+# tests, and the sized ones, also under TinyC where it is there
+if command -v tcc >/dev/null; then
+  for t in test_bitwise test_sized; do
+    if tcc -std=c99 -Wall -I "$rt" -I "$here" "$here/$t.c" -o "$tmp/fic_$t.tcc" -lm 2>"$tmp/fic_$t.tcc.err" && [ ! -s "$tmp/fic_$t.tcc.err" ]; then
+      (ulimit -s 256; "$tmp/fic_$t.tcc") > "$tmp/fic_$t.tcc.out" 2>&1
+      if cmp -s "$tmp/fic_$t.tcc.out" "$here/$t.expected"; then echo "ok   $t (tcc)"; else echo "FAIL run $t (tcc)"; bad=1; fi
+    else echo "FAIL build $t (tcc)"; cat "$tmp/fic_$t.tcc.err"; bad=1; fi
+  done
+fi
 # T1c-1: the MT runtime (fic_rt.h with -DFIC_MT: the fic_mt_*.h files of its FIC_MT groups). test_mt: one extra thread; test_conc: a
 # stress with several threads, also under ThreadSanitizer (no report allowed; skipped with a note when the compiler has no TSan
 # runtime). Under SAN the pool stays on (remote free needs the slabs) and ASan poisons its free cells; test_conc also runs without it.

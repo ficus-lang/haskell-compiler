@@ -32,6 +32,7 @@ import Terminal (Parser(..))
 
 import qualified Native
 import qualified NativeHarden
+import qualified NativePopcnt
 import qualified Wasm
 import qualified WinHost
 
@@ -415,7 +416,8 @@ compileTo flag debug cFile exe objects linkFlags =
               case made of
                 Left problem -> return (Left problem)
                 Right resource ->
-                  do  let args = _more cc ++ Native.ccFlags debug ++ NativeHarden._compile h ++ [cFile] ++ objects ++ [resource, "-o", exe]
+                  do  popcnt <- NativePopcnt.flags (_prog cc) (_more cc) (cFile ++ ".popcnt.c")      -- RT-PERF1
+                      let args = _more cc ++ Native.ccFlags debug ++ popcnt ++ NativeHarden._compile h ++ [cFile] ++ objects ++ [resource, "-o", exe]
                                  ++ linkFlags ++ ["-lm", "-static"] ++ systemLibs ++ NativeHarden._link h
                       Dir.createDirectoryIfMissing True (FP.takeDirectory exe)
                       run cc args "@@ C COMPILER FAILED"
