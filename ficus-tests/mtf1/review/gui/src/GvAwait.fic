@@ -1,0 +1,94 @@
+port module GvAwait exposing (main)
+
+-- MT-F1 review (ficus-tests/mtf1/review/gui.py): await on the program thread of a native .gui. The wake that the program thread posts to
+-- itself (the awaited process has ended) goes through fic_post and the host's watch 0, and is held back while a slice has left work queued
+-- (fic_mt_rx_hold). `go` 1: four tasks at once, each 25 rounds: a process that has ended long ago is awaited twice, then one that is
+-- racing with the await. "wrong 0" once.
+
+import Browser
+import Concurrent exposing (Exit(..))
+import Html exposing (Html, text)
+import Process
+import Task exposing (Task)
+
+
+port out : String -> Cmd msg
+
+
+port go : (Int -> msg) -> Sub msg
+
+
+type Msg
+    = Go Int
+    | Got Int
+
+
+loop : Int -> Int -> Int
+loop i acc =
+    if i <= 0 then
+        acc
+
+    else
+        loop (i - 1) (acc + modBy 7 (i * i + acc))
+
+
+work : Int -> Task x Int
+work k =
+    Task.succeed () |> Task.map (\_ -> loop (k * 300) 0)
+
+
+rounds : Int -> Int -> Task Never Int
+rounds i bad =
+    if i == 0 then
+        Task.succeed bad
+
+    else
+        Concurrent.spawn (Task.succeed [ i ])
+            |> Task.andThen
+                (\p ->
+                    Process.sleep 2
+                        |> Task.andThen (\_ -> Concurrent.await p)
+                        |> Task.andThen (\a -> Concurrent.await p |> Task.map (\b -> a == Done [ i ] && b == a))
+                )
+            |> Task.andThen
+                (\ok ->
+                    Concurrent.spawn (work (modBy 4 i * 5) |> Task.map (\_ -> i))
+                        |> Task.andThen (\q -> work (modBy 5 i * 4) |> Task.andThen (\_ -> Concurrent.await q))
+                        |> Task.map (\e -> ok && e == Done i)
+                )
+            |> Task.andThen
+                (\ok ->
+                    rounds (i - 1)
+                        (if ok then
+                            bad
+
+                         else
+                            bad + 1
+                        )
+                )
+
+
+update : Msg -> ( Int, Int ) -> ( ( Int, Int ), Cmd Msg )
+update msg ( n, bad ) =
+    case msg of
+        Go _ ->
+            ( ( 0, 0 ), Cmd.batch (List.map (\_ -> Task.perform Got (rounds 25 0)) (List.range 1 4)) )
+
+        Got k ->
+            ( ( n + 1, bad + k )
+            , if n == 3 then
+                out ("wrong " ++ String.fromInt (bad + k))
+
+              else
+                Cmd.none
+            )
+
+
+main : Program () ( Int, Int ) Msg
+main =
+    Browser.element
+        { init = \_ -> ( ( 0, 0 ), Cmd.none )
+        , update = update
+        , view = \_ -> text ""
+        , subscriptions = \_ -> go Go
+        }

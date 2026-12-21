@@ -1,0 +1,27 @@
+# MT-F1 review: the await of fic_mt_await.h
+
+Branch review/mt-f1 from cf37225d; nothing of perf/mt-f1 is changed. Binary bin/elmficMTF1. **Verdict: merge.** No fault in the new await.
+
+**Why it holds.** The list head goes from pushes to CLOSED once and never back, so a push either is in the chain that the exchange takes
+(woken by the end) or fails and wakes itself; a stale top cannot match again. The exit value is marked shared and stored before the
+release of the state and of the exchange; every reader comes through the acquire of the list, or is on the home thread. The record is
+held by the ending code and by the awaiting task, so the sweep cannot take it between the state and the close. Every fact that a waiter
+can learn from another thread comes through its inbox or through CLOSED, and CLOSED goes through the inbox too: so the order rule also
+holds over a third process, and the immediate return on the home thread is safe. A waiter can only leave an await by its wake or by a kill
+(root gone for ever), so no epoch is needed. An exhaustive model (1 to 3 waiters, a kill; sequentially consistent) found no lost or
+second wake, no early read, no wrong order, balanced counts; without the order rule it fails.
+
+**Found on the way, both older than MT-F1 (921cf155 has them), neither blocks the merge**
+
+1. Low. `runtime/fic_mt_deliver.h` `fic_mt_do_ekill` (and FIC_BIND_KILL of fic_sched.h) leaves `q->mbox`. Order: q waits in await; its
+   wake is delivered (a mail in q's mailbox); the EKILL behind it in the same batch clears root and stack; the killer's thread drops the last
+   count of q's id and frees the mail, a cell that never crossed, onto its own free list. Not a use after free: the cell is adopted by
+   another thread's pool (V8WakeKill: 200 foreign cells a run at 8 workers). Fix: give the mailbox up there, as fic_mt_proc_done does
+   (tried on the generated C: 0 foreign cells).
+2. Low, FIC_CHECK builds only. FIC_BIND_KILL of a process of another domain on the same thread drops its root and stack without
+   FIC_MT_DOM_PUSH_OF(q): false owner faults (V2E2Kill). Fix in Ficus.Mono.MtSched: push and pop around it (tried: 0 faults).
+
+**Cases** (`ficus-tests/mtf1/review`): run.py V1 to V8 (O2, TSan, ASan+UBSan, FIC_CHECK, delays, FIC_WORKERS 1 2 8 16), gui.py (await on the
+program thread of a .gui, also sliced, with stops). V1Chain without the order rule loses messages.
+
+**Not checked**: a weakly ordered CPU (x86-64 only; TSan checks the happens-before), Windows on a real machine (Wine only), speed.
