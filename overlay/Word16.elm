@@ -74,6 +74,26 @@ type Word16
         rem a _ =
             a
 
+        and : Word16 -> Word16 -> Word16
+        and a _ =
+            a
+
+        or : Word16 -> Word16 -> Word16
+        or a _ =
+            a
+
+        xor : Word16 -> Word16 -> Word16
+        xor a _ =
+            a
+
+        shiftLeftBy : Int -> Word16 -> Word16
+        shiftLeftBy _ a =
+            a
+
+        shiftRightBy : Int -> Word16 -> Word16
+        shiftRightBy _ a =
+            a
+
 
 -- KERNEL FUNCTIONS (types only)
 

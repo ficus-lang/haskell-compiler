@@ -1,0 +1,51 @@
+module Terminal.Playground.Assets exposing (lookup, names)
+
+-- terminal/src/Playground/Assets.hs (kernel, by hand; PG-3, docs/notes/PG-3.md): the files of the playground's page. The Haskell compiler
+-- has them by Template Haskell; here they are C arrays in t5_assets.c (ficus-tools/t5/assets.py: PLAYGROUND, after reactor's five), so
+-- that `ficus` stays one file. The order is that of Playground.Assets.
+
+import Kernel.ByteString exposing (ByteString)
+import Vector exposing (Vector)
+import Word8 exposing (Word8)
+
+
+lookup : String -> Maybe ByteString
+lookup name =
+    case List.filter (\( n, _ ) -> n == name) table of
+        ( _, which ) :: _ ->
+            Just (Kernel.ByteString.fromVector (assetRaw which))
+
+        [] ->
+            Nothing
+
+
+names : List String
+names =
+    List.map Tuple.first table
+
+
+{-| The number is the place of the file in t5_assets.c.
+-}
+table : List ( String, Int )
+table =
+    [ ( "index.html", 5 )
+    , ( "style.css", 6 )
+    , ( "page.js", 7 )
+    , ( "vendor/codemirror.js", 8 )
+    , ( "js/glue.mjs", 9 )
+    , ( "js/backend.mjs", 10 )
+    , ( "js/run.mjs", 11 )
+    , ( "js/share.mjs", 12 )
+    , ( "js/store.mjs", 13 )
+    , ( "js/files.mjs", 14 )
+    , ( "js/zip.mjs", 15 )
+    , ( "js/disk.mjs", 16 )
+    , ( "examples/index.json", 17 )
+    , ( "examples/counter.elm", 18 )
+    , ( "examples/vector.fic", 19 )
+    , ( "examples/type-error.elm", 20 )
+    , ( "js/guard.mjs", 21 )
+    ]
+
+
+extern "t5_asset" assetRaw : Int -> Vector Word8

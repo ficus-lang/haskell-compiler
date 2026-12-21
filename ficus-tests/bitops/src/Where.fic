@@ -1,0 +1,21 @@
+module Where exposing (main)
+
+{-| BITOPS: `Int` has `and`, `or`, `xor` and the shifts where no module of the program writes an operator. -}
+
+import Generic
+
+
+lines : List String
+lines =
+    [ Debug.log "and" (String.fromInt (Generic.both 12884901900 12884901898))
+    , Debug.log "all" (String.fromInt (Generic.all 5 6))
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( List.foldl (\s _ -> Debug.log "r" s) "" lines |> always (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

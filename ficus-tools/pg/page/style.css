@@ -1,0 +1,186 @@
+/* PG-2: the playground page */
+/* PG-4: every colour of the page is a variable, set for both themes (data-theme on <html>: index.html).
+   page/test/contrast.mjs checks the text colours against their backgrounds (WCAG AA). */
+:root {
+  color-scheme: light;
+  --text: #1d1f21;
+  --page: #f6f6f4;
+  --surface: #ffffff;
+  --bar: #24343a;
+  --bar-text: #eeeeff;
+  --control: #ffffff;
+  --control-text: #111111;
+  --control-border: #88aa99;
+  --button: #e7f1ec;
+  --border: #ccccdd;
+  --box-border: #99aaaa;
+  --muted: #5f5f5f;
+  --heading: #1b6a8a;
+  --hover: #fff4f4;
+  --error: #b92323;
+  --error-bar: #cc3333;
+  --panel: #eef1ef;
+  --tab: #e2e6e4;
+  --status: #e4e8e6;
+  --status-text: #333333;
+  --console: #fbfbf8;
+  --pre: #fafaf7;
+  --pre-border: #e3e3dd;
+  --banner: #fff3cd;
+  --banner-text: #5c4400;
+  --banner-border: #e0c97a;
+  --notice: #e8f3ff;
+  --notice-text: #12385e;
+  --notice-border: #c4d9ee;
+  --on: #d8e8f8;
+  --row-hover: #f0f5fa;
+  --label: #8a1fa0;
+  --danger: #fbe3e3;
+  --danger-border: #cc6666;
+  --dialog-border: #ccaabb;
+  --c-red: #c62828;
+  --c-green: #2a712e;
+  --c-yellow: #8f5c00;
+  --c-cyan: #00707a;
+  --c-blue: #1565c0;
+  --c-magenta: #8e24aa;
+  --c-black: #000000;
+  --c-white: #666666;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --text: #e0e2e4;
+  --page: #17191b;
+  --surface: #1e2124;
+  --bar: #10191d;
+  --bar-text: #e4e8ee;
+  --control: #2a2f34;
+  --control-text: #e4e6e8;
+  --control-border: #55655f;
+  --button: #26382f;
+  --border: #3a4046;
+  --box-border: #545d64;
+  --muted: #a7b0b8;
+  --heading: #7cc4e4;
+  --hover: #33282a;
+  --error: #ff8a80;
+  --error-bar: #e0605a;
+  --panel: #24282c;
+  --tab: #2d3236;
+  --status: #282d31;
+  --status-text: #cdd2d6;
+  --console: #1a1d1f;
+  --pre: #181a1c;
+  --pre-border: #383e43;
+  --banner: #3d3410;
+  --banner-text: #f3d980;
+  --banner-border: #6d5b20;
+  --notice: #162b42;
+  --notice-text: #bcd9f7;
+  --notice-border: #2d4a68;
+  --on: #263f57;
+  --row-hover: #272e35;
+  --label: #dd9be8;
+  --danger: #4a2a2a;
+  --danger-border: #a05a5a;
+  --dialog-border: #6a5560;
+  --c-red: #ff8a80;
+  --c-green: #8fd69a;
+  --c-yellow: #e8c060;
+  --c-cyan: #6fd0da;
+  --c-blue: #8ab4ff;
+  --c-magenta: #d7a0ff;
+  --c-black: #f0f0f0;
+  --c-white: #b4bcc4;
+}
+* { box-sizing: border-box; }
+html, body, #page, .pg { height: 100%; margin: 0; }
+body { font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text); background: var(--page); }
+.boot { padding: 2em; }
+.pg { display: flex; flex-direction: column; }
+.bar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--bar); color: var(--bar-text); flex-wrap: wrap; }
+.bar .brand { font-weight: 600; margin-right: 8px; }
+.bar select, .bar button, .bar input { font: inherit; padding: 3px 8px; border-radius: 4px; border: 1px solid var(--control-border); background: var(--control); color: var(--control-text); }
+.bar button { cursor: pointer; background: var(--button); }
+.bar button:disabled { cursor: default; opacity: .5; }
+.bar #share-url { width: 22em; }
+.bar .spacer { flex: 1; }
+.bar .theme { font-size: 13px; }
+.bar .backend { font-size: 13px; }
+.main { flex: 1; display: flex; min-height: 0; }
+.left, .right { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.left { border-right: 1px solid var(--border); background: var(--surface); }
+fic-editor { display: block; flex: 1; min-height: 0; overflow: hidden; }
+fic-editor .cm-editor { height: 100%; }
+fic-editor .cm-editor.cm-focused { outline: none; }
+#output { flex: 1; width: 100%; border: 0; background: #fff; color-scheme: light; }   /* the program's own page */
+.problems { flex: 1; overflow: auto; padding: 8px 12px; background: var(--surface); }
+.problem { margin-bottom: 14px; border-left: 3px solid var(--error-bar); padding-left: 10px; }
+.problem.goto { cursor: pointer; }
+.problem.goto:hover { background: var(--hover); }
+.problem-head { display: flex; justify-content: space-between; color: var(--heading); font-weight: 600; }
+.problem-place { font-weight: normal; color: var(--muted); }
+.problem-message, .crash, .runtime, #console { font: 13px/1.35 ui-monospace, "DejaVu Sans Mono", monospace; white-space: pre-wrap; margin: 6px 0 0; }
+.problem-message { white-space: pre; overflow-x: auto; }   /* the compiler breaks its lines at 80 columns */
+.c-red { color: var(--c-red); } .c-green { color: var(--c-green); } .c-yellow { color: var(--c-yellow); } .c-cyan { color: var(--c-cyan); }
+.c-blue { color: var(--c-blue); } .c-magenta { color: var(--c-magenta); } .c-black { color: var(--c-black); } .c-white { color: var(--c-white); }
+.console:empty { display: none; }
+.console { max-height: 30%; overflow: auto; border-top: 1px solid var(--border); background: var(--console); padding: 4px 12px; }
+.runtime { color: var(--error); }
+.status { padding: 3px 10px; font-size: 13px; background: var(--status); border-top: 1px solid var(--border); color: var(--status-text); }
+/* PG-2b: projects, tabs, history, storage */
+.banner { padding: 5px 12px; background: var(--banner); color: var(--banner-text); border-bottom: 1px solid var(--banner-border); font-weight: 600; }
+.banner .why { font-weight: normal; font-size: 12px; }
+.notice { display: flex; align-items: center; gap: 8px; padding: 3px 12px; background: var(--notice); color: var(--notice-text); border-bottom: 1px solid var(--notice-border); font-size: 13px; }
+.notice .x, .history-head .x { margin-left: auto; border: 0; background: none; cursor: pointer; font-size: 15px; color: inherit; }
+.projbar { display: flex; align-items: center; gap: 6px; padding: 4px 10px; background: var(--panel); border-bottom: 1px solid var(--border); flex-wrap: wrap; font-size: 13px; }
+.projbar select, .projbar button, .projbar input { font: inherit; padding: 2px 7px; border-radius: 4px; border: 1px solid var(--box-border); background: var(--control); }
+.projbar button { cursor: pointer; }
+.projbar button.on { background: var(--on); }
+.projbar #project { max-width: 18em; }
+.projbar .open { position: relative; overflow: hidden; padding: 2px 7px; border: 1px solid var(--box-border); border-radius: 4px; background: var(--control); cursor: pointer; }
+.projbar .open input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.dialog { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; padding: 1px 6px; background: var(--control); border: 1px solid var(--dialog-border); border-radius: 4px; }
+.dialog .danger { background: var(--danger); border-color: var(--danger-border); }
+.dialog .error { color: var(--error); }
+.tabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px 6px 0; background: var(--panel); border-bottom: 1px solid var(--border); }
+.tab { display: inline-flex; align-items: center; border: 1px solid var(--border); border-bottom: 0; border-radius: 4px 4px 0 0; background: var(--tab); }
+.tab.active { background: var(--surface); }
+.tab button { font: 13px ui-monospace, "DejaVu Sans Mono", monospace; border: 0; background: none; padding: 3px 8px; cursor: pointer; }
+.tab .tab-x { padding: 3px 5px 3px 0; color: var(--muted); }
+.tab-add { border: 0; background: none; cursor: pointer; font-size: 15px; padding: 0 8px; }
+.history { flex: 1; overflow: auto; background: var(--surface); padding: 6px 12px; }
+.history-head { display: flex; align-items: center; font-weight: 600; color: var(--heading); }
+.snaps { list-style: none; margin: 6px 0; padding: 0; }
+.snap { display: flex; gap: 12px; padding: 3px 6px; cursor: pointer; border-radius: 3px; font-size: 13px; }
+.snap:hover { background: var(--row-hover); }
+.snap.on { background: var(--on); }
+.snap .when { min-width: 9em; font-variant-numeric: tabular-nums; }
+.snap .ago, .snap .size { color: var(--muted); min-width: 6em; }
+.snap .label { color: var(--label); }
+.snap-preview { border-top: 1px solid var(--border); padding-top: 6px; }
+.snap-preview-head { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.snap-file { margin-top: 8px; font: 600 12px ui-monospace, monospace; color: var(--muted); }
+.snap-preview pre { font: 12px/1.35 ui-monospace, "DejaVu Sans Mono", monospace; background: var(--pre); border: 1px solid var(--pre-border); padding: 6px; overflow: auto; max-height: 40vh; margin: 2px 0; }
+.snap-hint { color: var(--muted); font-size: 13px; }
+.status { display: flex; gap: 8px; }
+.status #storage { color: var(--muted); }
+.status .spacer { flex: 1; }
+#tab-banner button, #disk-banner button { font: inherit; padding: 1px 8px; border-radius: 4px; border: 1px solid var(--box-border); background: var(--control); color: var(--control-text); cursor: pointer; }
+/* PG-5: the package picker (where the output is) and the project file's tab */
+.packages { flex: 1; overflow: auto; background: var(--surface); padding: 6px 12px; font-size: 13px; }
+.packages #pkg-search { display: block; width: 100%; box-sizing: border-box; margin: 6px 0; font: inherit; padding: 4px 8px; border-radius: 4px; border: 1px solid var(--box-border); background: var(--control); color: var(--control-text); }
+.packages button:not(.x) { font: inherit; padding: 1px 8px; border-radius: 4px; border: 1px solid var(--box-border); background: var(--control); color: var(--control-text); cursor: pointer; }
+.packages button:not(.x):disabled { cursor: default; opacity: .5; }
+.pkg-list { list-style: none; margin: 4px 0; padding: 0; }
+.pkg-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; padding: 3px 4px; border-bottom: 1px solid var(--border); }
+.pkg-name { font: 600 13px ui-monospace, "DejaVu Sans Mono", monospace; }
+.pkg-version { color: var(--muted); font-variant-numeric: tabular-nums; }
+.pkg-list li button, .pkg-present { margin-left: auto; }
+.pkg-present { color: var(--muted); }
+.pkg-summary { flex-basis: 100%; color: var(--muted); }
+.pkg-section { margin-top: 10px; font-weight: 600; color: var(--heading); }
+.pkg-footer { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 6px; color: var(--muted); }
+.pkg-done { color: var(--label); }
+.pkg-error { color: var(--error); white-space: pre-wrap; margin: 6px 0; font: 12px/1.35 ui-monospace, "DejaVu Sans Mono", monospace; }
+.tab-file { margin-left: 8px; font-style: italic; }

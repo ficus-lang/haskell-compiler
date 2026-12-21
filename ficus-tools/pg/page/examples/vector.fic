@@ -1,0 +1,62 @@
+module Main exposing (main)
+
+-- Ficus: a Vector of sized ints, shown in the page.
+
+import Browser
+import Html exposing (Html, button, div, li, text, ul)
+import Html.Events exposing (onClick)
+import Int8 exposing (Int8)
+import Vector exposing (Vector)
+import Word8 exposing (Word8)
+
+
+type Msg
+    = Push
+    | Double
+
+
+type alias Model =
+    Vector Word8
+
+
+init : Model
+init =
+    Vector.fromList (List.map Word8.fromInt [ 1, 2, 3, 250 ])
+
+
+update : Msg -> Model -> Model
+update msg v =
+    case msg of
+        Push ->
+            Vector.push (Word8.fromInt (Vector.length v * 40)) v
+
+        Double ->
+            Vector.map (\x -> Word8.add x x) v
+
+
+total : Vector Word8 -> Int
+total v =
+    Vector.foldl (\x acc -> acc + Word8.toInt x) 0 v
+
+
+wrapped : Int8
+wrapped =
+    Int8.add (Int8.fromInt 120) (Int8.fromInt 10)
+
+
+view : Model -> Html Msg
+view v =
+    div []
+        [ button [ onClick Push ] [ text "push" ]
+        , button [ onClick Double ] [ text "double (Word8 wraps)" ]
+        , ul []
+            [ li [] [ text ("vector: " ++ String.join ", " (List.map (Word8.toInt >> String.fromInt) (Vector.toList v))) ]
+            , li [] [ text ("length " ++ String.fromInt (Vector.length v) ++ ", sum " ++ String.fromInt (total v)) ]
+            , li [] [ text ("Int8 120 + 10 = " ++ String.fromInt (Int8.toInt wrapped)) ]
+            ]
+        ]
+
+
+main : Program () Model Msg
+main =
+    Browser.sandbox { init = init, update = update, view = view }

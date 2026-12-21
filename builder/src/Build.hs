@@ -43,6 +43,7 @@ import qualified AST.Source as Src
 import qualified AST.Optimized as Opt
 import qualified AST.Prim.Module as Module
 import qualified AST.Prim.Name as N
+import qualified Canonicalize.Environment.PreludeBits as PreludeBits
 import qualified Canonicalize.Environment.PreludeVector as PreludeVector
 import qualified Canonicalize.Mode as Mode
 import qualified Compile
@@ -215,7 +216,7 @@ fromPaths writer style root stuff details paths =
                       rmvar <- Cell.newEmpty
                       resultsMVars <- Fork.forkWithKey Module.toContext (checkModule writer env foreigns rmvar) statuses
                       Cell.put rmvar resultsMVars
-                      rrootMVars <- traverse (Fork.fork_ . checkRoot env resultsMVars) sroots
+                      rrootMVars <- traverse (Fork.fork_ . checkRoot writer env resultsMVars) sroots
                       results <- traverse Fork.await resultsMVars
                       writeDetails writer stuff details results
                       recordBackend typedOutput stuff results
@@ -347,11 +348,20 @@ sortOverlaySource foreigns path name source =
           return source
 
 
--- Ficus T1a-2: the overlay's Concurrent module (Ficus.Mono.Concurrent)
-isConcOverlay :: FilePath -> Module.Name -> IO Bool
-isConcOverlay path name =
+-- Ficus: the overlay modules that may hold what only a kernel package may: Concurrent (T1a-2, an effect module,
+-- Ficus.Mono.Concurrent) and Bits (BITOPS, its `infix` declarations)
+isKernelOverlay :: FilePath -> Module.Name -> IO Bool
+isKernelOverlay path name =
   do  inOverlay <- isOverlayPath path
-      return (inOverlay && Module.toChars name == "Concurrent")
+      return (inOverlay && Module.toChars name `elem` ["Concurrent", "Bits"])
+
+
+-- | Ficus (COMPAT-FIX1): the files of one module name without the overlay's, when the project has one of that name
+preferProjectFiles :: [FilePath] -> IO [FilePath]
+preferProjectFiles files =
+  do  inOverlay <- mapM isOverlayPath files
+      let other = [ f | (f, False) <- zip files inOverlay ]
+      return (if null other then files else other)
 
 
 -- | Ficus: a module of the overlay directory (Flags.getExtraSrcDir: elm-stuff/ficus-overlay or ficus-overlay-js)
@@ -365,9 +375,10 @@ crawlFile :: Env -> Cell.Cell StatusDict -> DocsNeed -> Module.Name -> AbsoluteE
 crawlFile env@(Env _ _ _ projectType _ buildID _ foreigns) mvar docsNeed expectedName (AbsoluteElm path) time lastChange =
   do  source0 <- File.readUtf8 path
       source <- sortOverlaySource foreigns path expectedName source0
-      -- Ficus T1a-2: the overlay's `Concurrent` is an effect module of the core library: parsed as a module of a kernel package
-      concOverlay <- isConcOverlay path expectedName
-      result <- parseFor path (if concOverlay then Parse.Package Pkg.kernel else projectType) source
+      -- Ficus T1a-2: the overlay's `Concurrent` is an effect module of the core library: parsed as a module of a kernel package;
+      -- (BITOPS) the overlay's `Bits` too, for its `infix` declarations
+      kernelOverlay <- isKernelOverlay path expectedName
+      result <- parseFor path (if kernelOverlay then Parse.Package Pkg.kernel else projectType) source
       case result of
         Left err ->
           return $ SBadSyntax path time source err
@@ -845,7 +856,8 @@ parseFor path projectType source =
   do  fic <- isFicCode path
       result <- ElmStrict.parse (isFicPath path) (ElmStrict.isElmModule fic) projectType source
       -- Ficcus (PRELUDE-1): the soft prelude import of the built-in `Vector` in a `.fic` module (Canonicalize.Environment.PreludeVector)
-      return $ if isFicPath path then fmap (PreludeVector.addSoftImport source) result else result
+      -- (BITOPS) and the one of the bitwise operators (Canonicalize.Environment.PreludeBits)
+      return $ if isFicPath path then fmap (PreludeBits.addSoftImport source . PreludeVector.addSoftImport source) result else result
 
 
 compile :: File.Writer R.PROJECT -> Env -> DocsNeed -> Details.Local -> B.ByteString -> Map.Map Module.Name I.Interface -> Src.Module -> IO Result
@@ -1242,7 +1254,10 @@ rootInfoIn srcDirs path absolutePath =
 
       [(_, Right names)] ->
         do  let name = Module.fromString (S.fromChars (List.intercalate "." names))
-            matchingFiles <- concat <$> traverse (\d -> File.existingModuleFiles (coerce (toAbsoluteElm d (FP.joinPath names)))) srcDirs
+            matchingFiles0 <- concat <$> traverse (\d -> File.existingModuleFiles (coerce (toAbsoluteElm d (FP.joinPath names)))) srcDirs
+            -- Ficus (COMPAT-FIX1 (4)): the module rule of `crawlModule` for a root too: an overlay module (Clock, Bits, Vector, ...)
+            -- yields to the project's root of the same name
+            matchingFiles <- preferProjectFiles matchingFiles0
             case matchingFiles of
               p1:p2:_ ->
                 return $ Left $ Exit.BP_RootNameDuplicate name p1 p2
@@ -1340,8 +1355,8 @@ data RootResult
   | ROutsideBlocked
 
 
-checkRoot :: Env -> ResultDict -> RootStatus -> IO RootResult
-checkRoot env@(Env _ _ stuff _ _ _ _ _) results rootStatus =
+checkRoot :: File.Writer R.PROJECT -> Env -> ResultDict -> RootStatus -> IO RootResult
+checkRoot writer env@(Env _ _ stuff _ _ _ _ _) results rootStatus =
   case rootStatus of
     SInside name ->
       return (RInside name)
@@ -1360,13 +1375,13 @@ checkRoot env@(Env _ _ stuff _ _ _ _ _) results rootStatus =
            [] ->
             case depsStatus of
               DepsChange ifaces ->
-                compileOutside env local source ifaces modul
+                compileOutside writer env local source ifaces modul
 
               DepsSame same cached ->
                 do  maybeLoaded <- loadInterfaces stuff same cached
                     case maybeLoaded of
                       Nothing     -> return ROutsideBlocked
-                      Just ifaces -> compileOutside env local source ifaces modul
+                      Just ifaces -> compileOutside writer env local source ifaces modul
 
               DepsBlock ->
                 return ROutsideBlocked
@@ -1376,19 +1391,34 @@ checkRoot env@(Env _ _ stuff _ _ _ _ _) results rootStatus =
                     Error.BadImports (toImportErrors env results imports problems)
 
 
-compileOutside :: Env -> Details.Local -> B.ByteString -> Map.Map Module.Name I.Interface -> Src.Module -> IO RootResult
-compileOutside (Env key _ _ projectType _ _ _ _) (Details.Local path time _ _ _ _) source ifaces modul =
+compileOutside :: File.Writer R.PROJECT -> Env -> Details.Local -> B.ByteString -> Map.Map Module.Name I.Interface -> Src.Module -> IO RootResult
+compileOutside writer (Env key _ stuff projectType _ _ _ _) (Details.Local path time _ _ _ _) source ifaces modul =
   let
     pkg = projectTypeToPkg projectType
     name = Src.getName modul
   in
-  case Compile.compileWith (Mode.Mode (isFicPath path) False False) pkg ifaces modul of   -- Ficus (fix/elm-mode; never the overlay)
-    Right (Compile.Artifacts canonical annotations objects) ->
-      do  Reporting.report key Reporting.BDone
-          return $ ROutsideOk name (I.fromModule pkg canonical annotations) objects
+  do  typedOutput <- Flags.getTypedOutput
+      -- Ficus (COMPAT-FIX1 (5)): a root outside the source directories, which Elm accepts, is compiled with its types in a build
+      -- to C and its `.types` dump registered, as `compile` does for the project's modules: the C generator finds its `main`
+      let fic = isFicPath path
+      if typedOutput
+        then
+          case Compile.compileTypedWith (Mode.Mode fic fic False) pkg ifaces modul of
+            Right (Compile.Artifacts canonical annotations objects, typed) ->
+              do  writeTypes writer stuff name canonical typed
+                  Reporting.report key Reporting.BDone
+                  return $ ROutsideOk name (I.fromModule pkg canonical annotations) objects
 
-    Left errors ->
-      return $ ROutsideErr $ Error.Module name path time source errors
+            Left errors ->
+              return $ ROutsideErr $ Error.Module name path time source errors
+        else
+          case Compile.compileWith (Mode.Mode fic False False) pkg ifaces modul of   -- Ficus (fix/elm-mode; never the overlay)
+            Right (Compile.Artifacts canonical annotations objects) ->
+              do  Reporting.report key Reporting.BDone
+                  return $ ROutsideOk name (I.fromModule pkg canonical annotations) objects
+
+            Left errors ->
+              return $ ROutsideErr $ Error.Module name path time source errors
 
 
 

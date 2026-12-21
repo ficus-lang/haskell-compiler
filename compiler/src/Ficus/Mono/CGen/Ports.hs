@@ -272,6 +272,12 @@ portDecBody info t =
           vs <- parts [ ("fic_json_at(j, " ++ show i ++ ")", ty, i) | (i, ty) <- zip [0 :: Int ..] ts ]
           emit ("*out = (" ++ classType (clsOf info t) ++ "){ " ++ List.intercalate ", " vs ++ " };")
           emit "return 1;"
+    -- COMPAT-FIX1 (3): Elm decodes the empty record with `Json.Decode.succeed {}`: any value, and C99 has no empty condition or
+    -- initializer
+    TyRecord [] ->
+      do  emit "(void)j;"
+          emit ("*out = (" ++ classType (clsOf info t) ++ "){ 0 };")
+          emit "return 1;"
     TyRecord fs ->
       do  emit "fic_ref keys, vals;"
           emit "if (j->tag != FIC_TAG_JOBJ) return 0;"

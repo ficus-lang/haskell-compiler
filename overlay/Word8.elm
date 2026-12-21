@@ -74,6 +74,26 @@ type Word8
         rem a _ =
             a
 
+        and : Word8 -> Word8 -> Word8
+        and a _ =
+            a
+
+        or : Word8 -> Word8 -> Word8
+        or a _ =
+            a
+
+        xor : Word8 -> Word8 -> Word8
+        xor a _ =
+            a
+
+        shiftLeftBy : Int -> Word8 -> Word8
+        shiftLeftBy _ a =
+            a
+
+        shiftRightBy : Int -> Word8 -> Word8
+        shiftRightBy _ a =
+            a
+
 
 -- KERNEL FUNCTIONS (types only)
 

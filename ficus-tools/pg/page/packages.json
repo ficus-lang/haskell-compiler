@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "packages": [
+    { "name": "elm/json", "version": "1.1.3", "summary": "Encode and decode JSON values" },
+    { "name": "elm/time", "version": "1.0.0", "summary": "Work with POSIX times, time zones, years, months, days, hours, seconds, etc." },
+    { "name": "elm/url", "version": "1.0.0", "summary": "Create and parse URLs. Use for HTTP and \"routing\" in single-page apps (SPAs)" }
+  ],
+  "releases": {
+    "elm/browser": { "version": "1.0.2", "deps": ["elm/core", "elm/html", "elm/json", "elm/time", "elm/url", "elm/virtual-dom"] },
+    "elm/core": { "version": "1.0.5", "deps": [] },
+    "elm/html": { "version": "1.0.0", "deps": ["elm/core", "elm/json", "elm/virtual-dom"] },
+    "elm/json": { "version": "1.1.3", "deps": ["elm/core"] },
+    "elm/time": { "version": "1.0.0", "deps": ["elm/core"] },
+    "elm/url": { "version": "1.0.0", "deps": ["elm/core"] },
+    "elm/virtual-dom": { "version": "1.0.3", "deps": ["elm/core", "elm/json"] }
+  }
+}

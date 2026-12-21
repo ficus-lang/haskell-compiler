@@ -1,6 +1,6 @@
 /* winstand.c (WIN-D3): a stand-in for a program of llvm-mingw on Windows, for tests under Wine (winnative.py): it sends its path, its folder,
  * its arguments and its input to the server that FICUS_STANDIN names (PORT:TOKEN, on this computer), which runs the same tool of the
- * llvm-mingw for Linux, and gives back its output and exit code. By the name node.exe (WIN-D4b-4, winrepl.py) its whole input is sent too: node reads
+ * llvm-mingw for Linux, and gives back its output and exit code. By the name git.exe (REG-R1, gitpkgcmds.py: git cat-file --batch reads its ids there) and by the name node.exe (WIN-D4b-4, winrepl.py) its whole input is sent too: node reads
  * the program of `repl` there.
  *   ctrlc.exe SECONDS PROGRAM ARGS..   (this program by that name) PROGRAM on a console of its own, Ctrl+C there as soon as the file
  *                                      "ready" exists; prints PROGRAM's exit code in hexadecimal */
@@ -44,6 +44,7 @@ static int ctrlc(int argc, wchar_t **argv) {
 
 int wmain(int argc, wchar_t **argv) {
   static wchar_t self[32768], here[32768];
+  wchar_t *base;
   WSADATA d;
   struct sockaddr_in at;
   char *to = getenv("FICUS_STANDIN"), count[16];
@@ -62,7 +63,8 @@ int wmain(int argc, wchar_t **argv) {
   text(strchr(to, ':') + 1); text(utf8(self)); text(utf8(here));
   sprintf(count, "%d", argc - 1); text(count);
   for (i = 1; i < argc; i++) text(utf8(argv[i]));
-  if ((argc > 1 && wcscmp(argv[argc - 1], L"-") == 0) || wcsstr(self, L"node")) while (n < sizeof in && ReadFile(GetStdHandle(STD_INPUT_HANDLE), in + n, sizeof in - n, &k, NULL) && k) n += k;
+  base = wcsrchr(self, L'\\'); base = base ? base + 1 : self;
+  if ((argc > 1 && wcscmp(argv[argc - 1], L"-") == 0) || wcsstr(self, L"node") || _wcsicmp(base, L"git.exe") == 0) while (n < sizeof in && ReadFile(GetStdHandle(STD_INPUT_HANDLE), in + n, sizeof in - n, &k, NULL) && k) n += k;
   sprintf(count, "%lu", n); text(count); put(in, (int)n);
   i = (int)number(); pass(STD_OUTPUT_HANDLE); pass(STD_ERROR_HANDLE);
   return i;

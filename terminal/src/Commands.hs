@@ -13,6 +13,7 @@ module Commands
   , diff
   , repl
   , reactor
+  , playground
   , stack
   , reflow
   )
@@ -37,7 +38,8 @@ import qualified GuiApp
 import qualified GuiCmd
 import qualified Init
 import qualified InitFiles
-import qualified Install
+import qualified GitCommands
+import qualified Playground
 import qualified Make
 import qualified Native
 import qualified Repl
@@ -139,6 +141,9 @@ make =
         |-- flag "target" Win64.targetParser "Ficus: --target=wasm, native, win64 (a Windows x86-64 program, cross-built with a mingw-w64 UCRT compiler such as llvm-mingw) or win64-wasm (with --output=x.gui: the WebAssembly page in the Windows host). WebAssembly needs wasi-sdk 34.x: in WASI_SDK_PATH when that is set, else in <bin>/../share/ficus/wasi-sdk or /opt/wasi-sdk. Without --target the output name decides (see --output); without --output see the description above."
         |-- flag "id" GuiApp.idParser "Ficus: with --output=x.gui, the app id, which names the app's stored data. The default comes from the output name."
         |-- flag "dom-recover" Make.domRecoverParser "Ficus: --dom-recover=on makes a browser program's virtual DOM survive DOM changes made outside it (browser extensions such as translators and password managers): the children on a patch's way are checked, and rendered again when they differ. On by default for WebAssembly, off for JavaScript (where it costs about 30% of a DOM-heavy frame; WebAssembly about 9%)."
+        |-- onOff "offline" "Ficus: ask no server; packages from git come from the cache only."
+        |-- onOff "locked" "Ficus: refuse to change ficus.lock (for CI): every package from git must be in it already."
+        |-- onOff "small" "Ficus: build a smaller, slower WebAssembly page (x.mjs, x.html with --target=wasm, x.gui with --target=wasm): clang -Oz and the whole allocator out of line. Other outputs do not change. With or without it, a page is also run through binaryen's wasm-opt when there is one, FICUS_WASM_OPT or else wasm-opt on PATH."
   in
   Terminal.command "make" Uncommon details example (zeroOrMore elmFile) makeFlags Make.run
 
@@ -264,11 +269,18 @@ install =
 
     installArgs =
       oneOf
-        [ require0 Install.NoArgs
-        , require1 Install.Install package
+        [ require0 GitCommands.NoArgs
+        , require1 GitCommands.Install package
+        , require2 GitCommands.InstallVersion package version
         ]
+
+    -- REG-R1: a Ficus project takes packages that Elm's site does not have from git (AUTHOR/NAME at a version tag), in ficus.lock
+    installFlags =
+      flags GitCommands.Flags
+        |-- onOff "update" "Ficus: take the package's tag again and accept a new commit (a moved tag) in ficus.lock."
+        |-- onOff "offline" "Ficus: use only the package cache and the git mirrors in FICUS_HOME; ask no server."
   in
-  Terminal.command "install" Uncommon details example installArgs noFlags Install.run
+  Terminal.command "install" Uncommon details example installArgs installFlags GitCommands.install
 
 
 
@@ -418,6 +430,50 @@ reactor =
         |-- flag "host" host_ "The address of the server (default: localhost, which is 127.0.0.1 and ::1; 0.0.0.0 is every address of this computer)"
   in
   Terminal.command "reactor" (Common summary) details example noArgs reactorFlags Develop.run
+
+
+-- PLAYGROUND (PG-3)
+
+
+playground :: Terminal.Command
+playground =
+  let
+    summary =
+      "Write and run programs in your browser, saved to a folder on this computer as you type."
+
+    details =
+      "The `playground` command starts the playground on this computer:"
+
+    example =
+      stack
+        [ reflow
+            "It opens the playground in your browser (--no-browser: it only prints the address). The page compiles with this\
+            \ compiler and keeps your modules in a folder: DIR, by default ficus-playground in your home folder, which gets an\
+            \ elm.json and src/Main.elm when it is empty. Each module is saved about a second after you stop typing, and\
+            \ .playground-history in that folder keeps 20 earlier versions of each. A file that another program changes is never\
+            \ overwritten: the page offers to load it."
+        , reflow
+            "Only this computer reaches the server (127.0.0.1), and only through the address with the random token that the\
+            \ command prints. Ctrl+C stops it."
+        ]
+
+    playgroundFlags =
+      flags Playground.Flags
+        |-- flag "port" port_ "The port of the server (default: a free one)"
+        |-- onOff "no-browser" "Do not open a browser; only print the address."
+  in
+  Terminal.command "playground" (Common summary) details example (optional folder_) playgroundFlags Playground.run
+
+
+folder_ :: Parser FilePath
+folder_ =
+  Parser
+    { _singular = "folder"
+    , _plural = "folders"
+    , _parser = Just
+    , _suggest = \_ -> return []
+    , _examples = \_ -> return ["ficus-playground","~/work/try"]
+    }
 
 
 port_ :: Parser Int

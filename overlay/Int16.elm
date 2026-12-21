@@ -74,6 +74,26 @@ type Int16
         rem a _ =
             a
 
+        and : Int16 -> Int16 -> Int16
+        and a _ =
+            a
+
+        or : Int16 -> Int16 -> Int16
+        or a _ =
+            a
+
+        xor : Int16 -> Int16 -> Int16
+        xor a _ =
+            a
+
+        shiftLeftBy : Int -> Int16 -> Int16
+        shiftLeftBy _ a =
+            a
+
+        shiftRightBy : Int -> Int16 -> Int16
+        shiftRightBy _ a =
+            a
+
 
 -- KERNEL FUNCTIONS (types only)
 

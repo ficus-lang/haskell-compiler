@@ -5,13 +5,17 @@ kernel/Terminal/Develop/StaticFiles.fic), so that `ficus` stays one file. As the
 (Develop.StaticFiles, Develop.StaticFiles_TH): the four files of reactor/assets, and elm.js, reactor/src (NotFound, Errors, Index)
 made by FICUS with --optimize in a copy of reactor/ (the same bytes as Generate.prod: checked by reactorcmds.py). The packages of
 reactor/elm.json come from the package home of the environment (ELM_HOME or FICUS_HOME, else ~/.ficus), as for the Haskell build.
-The order of FILES is the number in StaticFiles.fic. e1build.py, winbuild.py and fixedpoint.py link the file."""
+The order of FILES is the number in StaticFiles.fic. e1build.py, winbuild.py and fixedpoint.py link the file.
+PG-3: then the files of `playground`'s page (PLAYGROUND, from ficus-tools/pg/local; numbers 5 on, as in
+kernel/Terminal/Playground/Assets.fic and terminal/src/Playground/Assets.hs)."""
 import argparse, os, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 REACTOR = os.path.join(ROOT, "reactor")
 FILES = ["assets/favicon.ico", "elm.js", "assets/styles.css", "assets/source-code-pro.ttf", "assets/source-sans-pro.ttf"]
+PLAYGROUND_DIR = os.path.join(HERE, "..", "pg", "local")
+PLAYGROUND = ['index.html', 'style.css', 'page.js', 'vendor/codemirror.js', 'js/glue.mjs', 'js/backend.mjs', 'js/run.mjs', 'js/share.mjs', 'js/store.mjs', 'js/files.mjs', 'js/zip.mjs', 'js/disk.mjs', 'examples/index.json', 'examples/counter.elm', 'examples/vector.fic', 'examples/type-error.elm', 'js/guard.mjs']
 
 
 def build_elm_js(compiler, work):
@@ -44,7 +48,7 @@ def c_string(data):
 
 
 def write_c(contents, out):
-    parts = ["/* Written by ficus-tools/t5/assets.py (WIN-D4b3): the files of reactor's pages. Do not edit. */",
+    parts = ["/* Written by ficus-tools/t5/assets.py (WIN-D4b3, PG-3): the files of reactor's and playground's pages. Do not edit. */",
              "#include <stddef.h>", "#include <stdint.h>", '#include "fic_ffi.h"', "",
              "fic_ffi_vec t5_io_to_vector(const uint8_t *data, size_t len);", ""]
     for n, (name, data) in enumerate(contents):
@@ -67,6 +71,7 @@ def make(compiler, out, work):
     os.makedirs(work, exist_ok=True)
     js = build_elm_js(compiler, work)
     contents = [(f, open(js if f == "elm.js" else os.path.join(REACTOR, f), "rb").read()) for f in FILES]
+    contents += [("playground/" + f, open(os.path.join(PLAYGROUND_DIR, f), "rb").read()) for f in PLAYGROUND]
     write_c(contents, out)
     return out
 

@@ -12,6 +12,8 @@ module Ficus.Flags
   , setStuffSuffix
   , getStuffSuffix
   , ficusChecks
+  , setOffline
+  , getOffline
   )
   where
 
@@ -144,3 +146,20 @@ setStuffSuffix =
 getStuffSuffix :: IO String
 getStuffSuffix =
   readIORef stuffSuffixRef
+
+
+-- REG-R1: `--offline` (make, install): the solver takes the cached registry and asks no server (Deps.Solver.initEnv)
+{-# NOINLINE offlineRef #-}
+offlineRef :: IORef Bool
+offlineRef =
+  unsafePerformIO (newIORef False)
+
+
+setOffline :: Bool -> IO ()
+setOffline =
+  writeIORef offlineRef
+
+
+getOffline :: IO Bool
+getOffline =
+  readIORef offlineRef

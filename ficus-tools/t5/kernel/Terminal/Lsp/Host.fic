@@ -1,0 +1,68 @@
+module Terminal.Lsp.Host exposing (Child, kill, nowMillis, poll, spawn, waitForever)
+
+-- terminal/src/Lsp/Host.hs (kernel, by hand; L5, docs/notes/L5.md): the child that checks a project while the server answers
+-- (t5_pg_start, t5_pg_poll and t5_pg_kill of t5_playground.c: Linux and Windows), and a clock. Lsp.Server polls; no threads.
+
+import Kernel.IO
+import T5.IO exposing (IO)
+import Task exposing (Task)
+
+
+type Child
+    = Child Int
+
+
+{-| `spawn exe args dir out err`: standard input from the null device, output and errors to the two files (made anew).
+-}
+spawn : String -> List String -> String -> String -> String -> IO Child
+spawn exe args dir out err =
+    T5.IO.map Child (Kernel.IO.call (startRaw exe (String.concat (List.map (\a -> a ++ "\u{0000}") args)) dir out err))
+
+
+{-| Nothing while it runs, else its exit code (negative: the signal that ended it).
+-}
+poll : Child -> IO (Maybe Int)
+poll (Child child) =
+    T5.IO.map
+        (\code ->
+            if code == running then
+                Nothing
+
+            else
+                Just code
+        )
+        (Kernel.IO.call (Task.mapError never (pollRaw child)))
+
+
+{-| Ends it and waits for it.
+-}
+kill : Child -> IO ()
+kill (Child child) =
+    Kernel.IO.call (Task.mapError never (killRaw child))
+
+
+nowMillis : IO Int
+nowMillis =
+    T5.IO.map (\micros -> micros // 1000) Kernel.IO.nowMicros
+
+
+{-| The tests' hook FICUS_LSP_CHILD_WAIT=1: a child that waits to be killed.
+-}
+waitForever : IO ()
+waitForever =
+    Kernel.IO.call (Task.mapError never (sleepRaw (600 * 1000)))
+
+
+running : Int
+running =
+    -2000
+
+
+
+-- C
+
+
+extern task "t5_pg_start" startRaw : String -> String -> String -> String -> String -> Task String Int
+extern task "t5_pg_poll" pollRaw : Int -> Task Never Int
+extern task "t5_pg_kill" killRaw : Int -> Task Never ()
+extern task "t5_lsp_sleep" sleepRaw : Int -> Task Never ()

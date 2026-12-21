@@ -1,0 +1,192 @@
+module Terminal.Lsp.Transport exposing (Frame(..), readFrame, setup, waitInput, writeMessage)
+
+-- terminal/src/Lsp/Transport.hs (kernel, by hand; L5, docs/notes/L5.md): the framing of the Language Server Protocol over standard
+-- input and output, as the Haskell module frames it, over t5_lsp.c: header lines that end with CR LF, one of them
+-- `Content-Length: N`, an empty line, N bytes. `waitInput` lets the server poll its checks meanwhile; there are no threads.
+
+import Bytes exposing (Bytes)
+import Compiler.Json.Encode as E
+import Kernel.Builder
+import Kernel.ByteString exposing (ByteString)
+import Kernel.IO
+import T5.IO exposing (IO)
+import Task exposing (Task)
+import Vector exposing (Vector)
+import Word8 exposing (Word8)
+
+
+type Frame
+    = Body ByteString
+    | BadFrame String
+    | End
+
+
+{-| Nothing to do: t5_lsp.c reads and writes the bytes as they are.
+-}
+setup : IO ()
+setup =
+    T5.IO.ok ()
+
+
+{-| Is there input, or its end, within so many milliseconds (negative: wait as long as it takes)?
+-}
+waitInput : Int -> IO Bool
+waitInput ms =
+    T5.IO.map (\n -> n == 1) (Kernel.IO.call (Task.mapError never (waitRaw ms)))
+
+
+maxBody : Int
+maxBody =
+    64 * 1024 * 1024
+
+
+readFrame : IO Frame
+readFrame =
+    headers Nothing
+
+
+{-| After a header without a usable length, the bytes of its body are read as header lines; `Content-Length:` is looked for anywhere
+in a line, so the next message is found again, also when it follows the body without a line end.
+-}
+headers : Maybe String -> IO Frame
+headers found =
+    T5.IO.chain (Kernel.IO.call (Task.mapError never lineRaw)) <|
+        \bytes ->
+            let
+                raw =
+                    toByteString bytes
+            in
+            if Kernel.ByteString.null raw then
+                T5.IO.ok End
+
+            else
+                let
+                    line =
+                        Kernel.ByteString.mapChar Char.toLower (Kernel.ByteString.filterChar (\c -> c /= '\r') (withoutNewline raw))
+
+                    ( _, at ) =
+                        Kernel.ByteString.breakSubstring (Kernel.ByteString.fromString "content-length:") line
+                in
+                if Kernel.ByteString.null line then
+                    body found
+
+                else
+                    headers
+                        (if Kernel.ByteString.null at then
+                            found
+
+                         else
+                            Just (strip (Kernel.ByteString.toLatin1 (Kernel.ByteString.drop 15 at)))
+                        )
+
+
+{-| hGetLine's line: without the "\n" that ends it
+-}
+withoutNewline : ByteString -> ByteString
+withoutNewline raw =
+    if Kernel.ByteString.isSuffixOf (Kernel.ByteString.fromString "\n") raw then
+        Kernel.ByteString.take (Kernel.ByteString.length raw - 1) raw
+
+    else
+        raw
+
+
+{-| Data.ByteString.Char8.strip
+-}
+strip : String -> String
+strip text =
+    let
+        space c =
+            c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\u{000C}' || c == '\u{000B}' || c == '\u{00A0}'
+
+        dropLeft s =
+            case String.uncons s of
+                Just ( c, rest ) ->
+                    if space c then
+                        dropLeft rest
+
+                    else
+                        s
+
+                Nothing ->
+                    s
+    in
+    String.reverse (dropLeft (String.reverse (dropLeft text)))
+
+
+body : Maybe String -> IO Frame
+body found =
+    case found of
+        Nothing ->
+            T5.IO.ok (BadFrame "a message header without Content-Length")
+
+        Just digits ->
+            case lengthOf digits of
+                Nothing ->
+                    T5.IO.ok (BadFrame ("bad Content-Length: " ++ digits))
+
+                Just n ->
+                    T5.IO.map
+                        (\bytes ->
+                            let
+                                got =
+                                    toByteString bytes
+                            in
+                            if Kernel.ByteString.length got < n then
+                                End
+
+                            else
+                                Body got
+                        )
+                        (Kernel.IO.call (Task.mapError never (readRaw n)))
+
+
+lengthOf : String -> Maybe Int
+lengthOf digits =
+    if String.isEmpty digits || String.length digits > 9 || not (String.all Char.isDigit digits) then
+        Nothing
+
+    else
+        case String.toInt digits of
+            Just n ->
+                if n > maxBody then
+                    Nothing
+
+                else
+                    Just n
+
+            Nothing ->
+                Nothing
+
+
+writeMessage : E.Value -> IO ()
+writeMessage value =
+    let
+        bytes =
+            Kernel.Builder.toByteString (E.encodeUgly value)
+
+        header =
+            Kernel.ByteString.fromString ("Content-Length: " ++ String.fromInt (Kernel.ByteString.length bytes) ++ "\r\n\r\n")
+    in
+    Kernel.IO.call (Task.mapError never (writeRaw (fromVector (Kernel.ByteString.toVector (Kernel.ByteString.append header bytes)))))
+
+
+toByteString : Bytes -> ByteString
+toByteString bytes =
+    Kernel.ByteString.fromVector (toVector bytes)
+
+
+
+-- C
+
+
+extern "t5_io_to_vector" toVector : Bytes -> Vector Word8
+
+
+extern "t5_io_from_vector" fromVector : Vector Word8 -> Bytes
+
+
+extern task "t5_lsp_wait" waitRaw : Int -> Task Never Int
+extern task "t5_lsp_line" lineRaw : Task Never Bytes
+extern task "t5_lsp_read" readRaw : Int -> Task Never Bytes
+extern task "t5_lsp_write" writeRaw : Bytes -> Task Never ()

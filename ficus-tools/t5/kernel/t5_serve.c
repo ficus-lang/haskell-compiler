@@ -14,6 +14,14 @@
    NOT guaranteed about the path: it can have `.` and `..` parts, `//` (also at the beginning), `\`, `:` and drives, control characters other
    than NUL (from %0A), a trailing `/` or dot, device names. A `%2F` is a `/` like any other, and a `%` in it is a plain one: do not decode again.
 
+   PG-3 (docs/notes/PG-3.md): after t5_serve_posts(MOST) (before listen; `playground`, never `reactor`) POST is taken too, with a
+   Content-Length of at most MOST bytes (none: 411; more: 413; Transfer-Encoding: 400) and a body that is valid UTF-8 without NUL (else
+   400). Origin and Authorization come to Ficus as the three headers do (at most once each, printable ASCII). Without it POST is 405.
+
+   PG-3b: Ficus can park the request it has (t5_serve_park: it waits, its time stands still, while Ficus answers others), resume it
+   later (t5_serve_resume, when Ficus has no other) and answer it then; t5_serve_next_within waits at most so long for a request, so
+   that Ficus can look after something else (`playground`'s compiling child) in the same loop, without threads.
+
    Failures are the texts of t5_io.c's fail_with. Windows: Winsock, and files over t5_win_fs.c. */
 #if !defined(_WIN32) && !defined(__APPLE__)
 #define _GNU_SOURCE
@@ -95,6 +103,8 @@ static int64_t now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, 
 #endif
 
 static int not_now(int e) { return e == E(EWOULDBLOCK) || e == E(EINTR) || e == EAGAIN; }
+
+static int64_t posts_most;      /* PG-3: 0, or the largest body of a POST */
 
 
 /* ---- failures and texts */
@@ -193,24 +203,26 @@ static int scan(const char *h, size_t n, size_t *seen, size_t *end) {
   return 0;
 }
 
-/* A head that scan has accepted: 0 and the text for Ficus (method, path and the three headers, each ended by NUL; a header is Y and its
-   value, or N), or the status of the refusal. *bodiless as soon as the method is HEAD. */
-static int parse(const char *h, size_t n, text *out, int *bodiless) {
-  static const char *names[3] = { "if-modified-since", "range", "host" };
-  const char *value[3] = { NULL, NULL, NULL }, *line = h, *end = memchr(h, '\r', n), *p, *q, *version, *ask;
-  size_t size[3] = { 0, 0, 0 }, at, i;
-  int k, get;
+/* A head that scan has accepted: 0 and the text for Ficus (method, path and the five headers, each ended by NUL; a header is Y and its
+   value, or N; then the body follows), or the status of the refusal. *bodiless as soon as the method is HEAD; *length: the body of a POST. */
+static int parse(const char *h, size_t n, text *out, int *bodiless, int64_t *length) {
+  static const char *names[7] = { "if-modified-since", "range", "host", "origin", "authorization", "content-length", "transfer-encoding" };
+  const char *value[7] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL }, *line = h, *end = memchr(h, '\r', n), *p, *q, *version, *ask;
+  size_t size[7] = { 0, 0, 0, 0, 0, 0, 0 }, at, i;
+  int k, get, post;
+  *length = 0;
   if (end == NULL || (p = memchr(line, ' ', (size_t)(end - line))) == NULL || !token(line, (size_t)(p - line))) return 400;
   get = p - line == 3 && memcmp(line, "GET", 3) == 0;
+  post = posts_most > 0 && p - line == 4 && memcmp(line, "POST", 4) == 0;
   *bodiless = p - line == 4 && memcmp(line, "HEAD", 4) == 0;
   p++;
   if ((q = memchr(p, ' ', (size_t)(end - p))) == NULL) return 400;
   version = q + 1;
   if (end - version != 8 || memcmp(version, "HTTP/", 5) != 0 || version[5] < '0' || version[5] > '9' || version[6] != '.' || version[7] < '0' || version[7] > '9') return 400;
   if (version[5] != '1') return 505;
-  if (*p != '/') return get || *bodiless ? 400 : 405;                             /* OPTIONS *, CONNECT host:port */
+  if (*p != '/') return get || post || *bodiless ? 400 : 405;                     /* OPTIONS *, CONNECT host:port */
   for (i = 0; p + i < q; i++) if ((unsigned char)p[i] <= ' ' || p[i] == 127 || p[i] == '#') return 400;
-  add(out, *bodiless ? "HEAD" : "GET", *bodiless ? 5 : 4);
+  add(out, *bodiless ? "HEAD" : post ? "POST" : "GET", *bodiless || post ? 5 : 4);
   at = out->n;
   ask = memchr(p, '?', (size_t)(q - p));
   if (ask == NULL) ask = q;
@@ -233,18 +245,29 @@ static int parse(const char *h, size_t n, text *out, int *bodiless) {
     for (q = p + 1; q < end && (*q == ' ' || *q == '\t'); q++) { }
     for (i = (size_t)(end - q); i > 0 && (q[i - 1] == ' ' || q[i - 1] == '\t'); i--) { }
     for (at = 0; at < i; at++) if (((unsigned char)q[at] < ' ' && q[at] != '\t') || q[at] == 127) return 400;
-    for (k = 0; k < 3; k++) if (same(line, (size_t)(p - line), names[k])) {
+    for (k = 0; k < (posts_most > 0 ? 7 : 3); k++) if (same(line, (size_t)(p - line), names[k])) {      /* reactor: as before PG-3 */
       if (value[k] != NULL) return 400;
       for (at = 0; at < i; at++) if ((unsigned char)q[at] > 126) return 400;
       value[k] = q; size[k] = i;
     }
   }
   if (value[2] == NULL && version[7] != '0') return 400;
-  if (!get && !*bodiless) return 405;
-  for (k = 0; k < 3; k++) {
+  if (!get && !post && !*bodiless) return 405;
+  if (post) {
+    if (value[6] != NULL) return 400;
+    if (value[5] == NULL) return 411;
+    for (at = 0; at < size[5]; at++) {
+      if (value[5][at] < '0' || value[5][at] > '9') return 400;
+      if (*length > posts_most) return 413;
+      *length = *length * 10 + (value[5][at] - '0');
+    }
+    if (size[5] == 0) return 400;
+    if (*length > posts_most) return 413;
+  }
+  for (k = 0; k < 5; k++) {
     add(out, value[k] ? "Y" : "N", 1);
     if (value[k]) add(out, value[k], size[k]);
-    if (k < 2) add(out, "", 1);
+    add(out, "", 1);
   }
   return 0;
 }
@@ -252,17 +275,20 @@ static int parse(const char *h, size_t n, text *out, int *bodiless) {
 
 /* ---- connections */
 
-enum state { FREE, READ, READY, BUSY, WRITE, PARTING };      /* BUSY: Ficus has the request */
+enum state { FREE, READ, BODY, READY, BUSY, WRITE, PARTING, PARKED };      /* BUSY: Ficus has the request; BODY: the rest of a POST's body;
+                                                                              PARKED: Ficus put it aside (PG-3b) */
 
 typedef struct {
   sock s;
   enum state state;
   int64_t born, until;      /* until: when it is closed, in READ, WRITE, PARTING */
-  uint64_t number;          /* READY: who was first */
+  uint64_t number;          /* READY: who was first; PARKED: its number for resume */
   char *head;               /* READ: HEAD_MOST bytes */
   size_t have, seen;
-  text request;             /* READY */
+  text request;             /* READY; BODY: the head, then what came of the body */
   int bodiless;
+  int64_t want;             /* BODY: bytes of the body still to come */
+  size_t body_at;           /* where the body begins in request */
   text out;                 /* WRITE: from `sent` on */
   size_t sent;
   int file;                 /* WRITE: what comes after out, or -1 */
@@ -363,6 +389,7 @@ static const char *reason(int64_t status) {
   case 200: return "OK"; case 204: return "No Content"; case 206: return "Partial Content"; case 301: return "Moved Permanently";
   case 302: return "Found"; case 304: return "Not Modified"; case 307: return "Temporary Redirect"; case 308: return "Permanent Redirect";
   case 400: return "Bad Request"; case 403: return "Forbidden"; case 404: return "Not Found"; case 405: return "Method Not Allowed";
+  case 409: return "Conflict"; case 411: return "Length Required"; case 413: return "Content Too Large";
   case 408: return "Request Timeout"; case 416: return "Range Not Satisfiable"; case 421: return "Misdirected Request";
   case 431: return "Request Header Fields Too Large"; case 500: return "Internal Server Error"; case 503: return "Service Unavailable";
   case 505: return "HTTP Version Not Supported";
@@ -400,28 +427,58 @@ static int silent(conn *c, int64_t status) { return c->bodiless || status == 204
 
 /* an answer that Ficus does not give */
 static void refuse(conn *c, int status, int64_t now) {
-  static const char plain[] = "Content-Type\0text/plain;charset=utf-8", allow[] = "Content-Type\0text/plain;charset=utf-8\0Allow\0GET, HEAD";
+  static const char plain[] = "Content-Type\0text/plain;charset=utf-8", allow[] = "Content-Type\0text/plain;charset=utf-8\0Allow\0GET, HEAD",
+                    allow_post[] = "Content-Type\0text/plain;charset=utf-8\0Allow\0GET, HEAD, POST";
   char body[64];
   snprintf(body, sizeof body, "%d %s\n", status, reason(status));
-  begin(c, status, status == 405 ? allow : plain, status == 405 ? sizeof allow : sizeof plain, (int64_t)strlen(body));
+  if (status == 405 && posts_most > 0) begin(c, status, allow_post, sizeof allow_post, (int64_t)strlen(body));
+  else begin(c, status, status == 405 ? allow : plain, status == 405 ? sizeof allow : sizeof plain, (int64_t)strlen(body));
   if (!silent(c, status)) adds(&c->out, body);
   push(c, now);
 }
 
+/* a whole body: valid UTF-8 without NUL (the text for Ficus is split at NUL), then READY */
+static void complete(conn *c, int64_t now) {
+  const char *body = c->request.p + c->body_at;
+  size_t n = c->request.n - c->body_at;
+  if (memchr(body, 0, n) != NULL || !utf8((const unsigned char *)body, n)) { refuse(c, 400, now); return; }
+  c->state = READY; c->number = server.count++;
+}
+
+static void receive_body(conn *c, int64_t now) {
+  char chunk[16384];
+  while (c->want > 0) {
+    int64_t got = (int64_t)recv(c->s, chunk, c->want < (int64_t)sizeof chunk ? (size_t)c->want : sizeof chunk, 0);
+    if (got < 0) { if (!not_now(net_error())) drop(c); return; }
+    if (got == 0) { drop(c); return; }
+    add(&c->request, chunk, (size_t)got);
+    c->want -= got;
+  }
+  complete(c, now);
+}
+
 static void receive(conn *c, int64_t now) {
+  if (c->state == BODY) { receive_body(c, now); return; }
   for (;;) {
     int64_t got = (int64_t)recv(c->s, c->head + c->have, HEAD_MOST - c->have, 0);
-    size_t end = 0;
+    int64_t length = 0;
+    size_t end = 0, early;
     int r;
     if (got < 0) { if (!not_now(net_error())) drop(c); return; }
     if (got == 0) { drop(c); return; }
     c->have += (size_t)got;
     r = scan(c->head, c->have, &c->seen, &end);
-    if (r == 1) r = parse(c->head, end, &c->request, &c->bodiless);
+    if (r == 1) r = parse(c->head, end, &c->request, &c->bodiless, &length);
     else if (r == 0 && c->have < HEAD_MOST) continue;
     else if (r == 0) r = 431;
-    if (r != 0) refuse(c, r, now);
-    else { free(c->head); c->head = NULL; c->state = READY; c->number = server.count++; }
+    if (r != 0) { refuse(c, r, now); return; }
+    c->body_at = c->request.n;
+    early = c->have - end < (size_t)length ? c->have - end : (size_t)length;      /* bytes after the body are thrown away */
+    add(&c->request, c->head + end, early);
+    free(c->head); c->head = NULL;
+    c->want = length - (int64_t)early;
+    if (c->want > 0) { c->state = BODY; receive_body(c, now); }
+    else complete(c, now);
     return;
   }
 }
@@ -444,7 +501,7 @@ static conn *weakest(int64_t now, int64_t *when) {
   for (i = 0; i < MOST; i++) {
     conn *c = &server.all[i];
     if (c->state == PARTING) return c;
-    if (c->state == READ && (old == NULL || c->born < old->born)) old = c;
+    if ((c->state == READ || c->state == BODY) && (old == NULL || c->born < old->born)) old = c;
   }
   if (old == NULL) { *when = INT64_MAX; return NULL; }
   *when = old->born + T5_SERVE_EVICT_MS;
@@ -492,7 +549,7 @@ static void turn(int64_t limit) {
   for (i = 0; i < m; i++) { p[i].fd = server.on[i]; p[i].events = POLLIN; p[i].revents = 0; }
   for (i = 0; i < MOST; i++) {
     conn *c = &server.all[i];
-    if (c->state != READ && c->state != WRITE && c->state != PARTING) continue;
+    if (c->state != READ && c->state != BODY && c->state != WRITE && c->state != PARTING) continue;
     p[m + n].fd = c->s; p[m + n].events = c->state == WRITE ? POLLOUT : POLLIN; p[m + n].revents = 0;
     who[n++] = c;
     until = sooner(until, c->until);
@@ -511,10 +568,10 @@ static void turn(int64_t limit) {
   for (i = 0; i < n; i++) {            /* before the new ones: they can take a place of these */
     conn *c = who[i];
     if (p[m + i].revents != 0) {
-      if (c->state == READ) receive(c, now); else if (c->state == WRITE) push(c, now); else discard(c);
+      if (c->state == READ || c->state == BODY) receive(c, now); else if (c->state == WRITE) push(c, now); else discard(c);
     }
     if (c->until > now) continue;
-    if (c->state == READ && c->have > 0) refuse(c, 408, now);
+    if ((c->state == READ && c->have > 0) || c->state == BODY) refuse(c, 408, now);
     else if (c->state == READ || c->state == WRITE || c->state == PARTING) drop(c);
   }
   for (i = 0; i < m; i++) if (p[i].revents != 0) take(server.on[i], now);
@@ -606,8 +663,8 @@ static void back(void) {                                     /* the time that Fi
   for (i = 0; i < MOST; i++) { server.all[i].born += away; server.all[i].until += away; }
 }
 
-/* waits for the next request; one that had no answer gets a 500 */
-int t5_serve_next(fic_str *ok, fic_str *err) {
+/* waits for the next request until `end` (INT64_MAX: for ever), then *ok is empty; one that had no answer gets a 500 */
+static int next_until(int64_t end, fic_str *ok, fic_str *err) {
   conn *c;
   if (!server.open) return fail(err, 'F', "next", "no server", NULL, 0);
   back();
@@ -615,15 +672,45 @@ int t5_serve_next(fic_str *ok, fic_str *err) {
   for (c = NULL; ; ) {
     int i, some = 0;
     for (i = 0; i < MOST; i++) some |= server.all[i].state == READY;
-    turn(some ? 0 : INT64_MAX);                              /* always one: answers go on while requests come */
+    turn(some ? 0 : end);                                    /* always one: answers go on while requests come */
     for (i = 0; i < MOST; i++) if (server.all[i].state == READY && (c == NULL || server.all[i].number < c->number)) c = &server.all[i];
     if (c != NULL) break;
+    if (end != INT64_MAX && now_ms() >= end) { *ok = fic_ffi_string("", 0); server.left = now_ms(); return 0; }
   }
   c->state = BUSY;
   *ok = fic_ffi_string(c->request.p, c->request.n);
   free(c->request.p); memset(&c->request, 0, sizeof c->request);
   server.left = now_ms();
   return 0;
+}
+
+int t5_serve_next(fic_str *ok, fic_str *err) {
+  return next_until(INT64_MAX, ok, err);
+}
+
+/* PG-3b: as next, but after `ms` milliseconds without a request *ok is empty (ms < 0: as next) */
+int t5_serve_next_within(int64_t ms, fic_str *ok, fic_str *err) {
+  return next_until(ms < 0 ? INT64_MAX : now_ms() + ms, ok, err);
+}
+
+/* PG-3b: the request that Ficus has waits aside; *ok is its number. Its connection is not served meanwhile: a client that went away
+   is found when the answer is sent, which is no failure. */
+int t5_serve_park(int64_t *ok, fic_str *err) {
+  conn *c = server.open ? busy() : NULL;
+  if (c == NULL) return fail(err, 'F', "park", "no request waits for an answer", NULL, 0);
+  c->state = PARKED; c->number = server.count++;
+  *ok = (int64_t)c->number;
+  return 0;
+}
+
+/* PG-3b: the parked request becomes the one that Ficus answers next; Ficus must have no other */
+int t5_serve_resume(int64_t number, fic_str *err) {
+  int i;
+  if (!server.open) return fail(err, 'F', "resume", "no server", NULL, 0);
+  if (busy() != NULL) return fail(err, 'F', "resume", "another request waits for an answer", NULL, 0);
+  for (i = 0; i < MOST; i++)
+    if (server.all[i].state == PARKED && server.all[i].number == (uint64_t)number) { server.all[i].state = BUSY; return 0; }
+  return fail(err, 'F', "resume", "no request is parked with this number", NULL, 0);
 }
 
 /* The connection that waits for an answer with this status and these headers, or NULL and *err: then it still waits, and Ficus can give
@@ -690,6 +777,12 @@ int t5_serve_file_size(const char *p, size_t m, int64_t *ok, fic_str *err) {
   return 0;
 }
 
+/* PG-3: POST with a body of at most `most` bytes, for the next listen (0: no POST) */
+int t5_serve_posts(int64_t most) {
+  posts_most = most < 0 ? 0 : most;
+  return 0;
+}
+
 /* no new connections; answers that are on their way have 5 s */
 int t5_serve_close(void) {
   int64_t end = now_ms() + CLOSE_MS;
@@ -700,7 +793,8 @@ int t5_serve_close(void) {
   for (i = 0; i < server.sockets; i++) sock_close(server.on[i]);
   server.sockets = 0;
   if ((c = busy()) != NULL) refuse(c, 500, now_ms());
-  for (i = 0; i < MOST; i++) if (server.all[i].state == READ || server.all[i].state == READY) drop(&server.all[i]);
+  for (i = 0; i < MOST; i++)
+    if (server.all[i].state == READ || server.all[i].state == BODY || server.all[i].state == READY || server.all[i].state == PARKED) drop(&server.all[i]);
   while (some && now_ms() < end) {
     for (some = 0, i = 0; i < MOST; i++) some |= server.all[i].state != FREE;
     if (some) turn(end);

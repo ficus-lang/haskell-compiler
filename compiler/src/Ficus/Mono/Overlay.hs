@@ -10,6 +10,7 @@ module Ficus.Mono.Overlay
   , timeSource, timeFileName
   , bitwise64Source
   , bitwise64FileName
+  , bitsSources
   , sizedSources
   , sortSource, sortListSource, sortFileName
   , vectorSource, vectorFileName, vectorModuleId, vectorTypeName, vectorMarker
@@ -120,6 +121,15 @@ bitwise64Source =
 
 bitwise64FileName :: FilePath
 bitwise64FileName = "Bitwise64.elm"
+
+
+-- BITOPS: the operators' module (overlay/Bits.elm) and the functions of `Int` behind them in a build to JavaScript
+-- (overlay/FicOverlayBits.elm), written beside FicOverlay.elm: a module `Bits` of the project or of a package wins
+bitsSources :: [(FilePath, String)]
+bitsSources =
+  [ ("Bits.elm", $(embedFiles [ "overlay/Bits.elm" ]))
+  , ("FicOverlayBits.elm", $(embedFiles [ "overlay/FicOverlayBits.elm" ]))
+  ]
 
 
 -- the Vector module (overlay/Vector.elm; V1, docs/STAGE4-V1.md): written beside FicOverlay.elm like Bitwise64; a project module of the

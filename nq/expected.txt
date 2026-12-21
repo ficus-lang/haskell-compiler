@@ -7,3 +7,5 @@ summary elmdiff: 1173 SAME, 2 DIFF (packages and apps)
 # GATES-R4a: the elmdiff step names them; a difference of any other package or app fails
 elmdiff VERDICT_DIFF       pkg the-sett/salix-aws-spec check
 elmdiff VERDICT_DIFF       pkg the-sett/salix-aws-spec docs
+# SITE-GATE: the public repository has no website: the step passes on this line
+site site: skipped (website not present)

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>PG-MEASURE</title></head>
+<body>
+<pre id="log">running</pre>
+<script type="module">
+// PG-MEASURE: the WASM compiler in a browser (served by pg_serve.py, driven by bench.py). Query: wasm=NAME (ficus.wasm),
+// home=NAME (home-src.tar), runs=N (3). Measures fetch + WebAssembly.compileStreaming (the cold start), the fetch of the tars,
+// then pg_bench.mjs (the same steps as node and pg_native.py); POSTs the result to /result. cold.js is sent for the comparison.
+import { bench, summary } from "./pg_bench.mjs";
+const q = new URLSearchParams(location.search);
+const log = (s) => (document.getElementById("log").textContent += "\n" + s);
+const out = { agent: navigator.userAgent, wasm: q.get("wasm") || "ficus.wasm", home: q.get("home") || "home-src.tar" };
+try {
+  const t0 = performance.now();
+  const mod = await WebAssembly.compileStreaming(fetch(out.wasm));
+  out.fetch_compile_ms = +(performance.now() - t0).toFixed(1);
+  const t1 = performance.now();
+  const [home, app, apperr] = await Promise.all([out.home, "app.tar", "apperr.tar"].map(async (n) => new Uint8Array(await (await fetch(n)).arrayBuffer())));
+  out.fetch_tars_ms = +(performance.now() - t1).toFixed(1);
+  const runs = await bench(mod, { home, app, apperr, runs: +(q.get("runs") || 3) });
+  out.modes = summary(runs);
+  out.cold_js = runs.cold[0].js ? new TextDecoder().decode(runs.cold[0].js) : null;
+  out.error_text = runs.error[0].said;
+  out.said = Object.fromEntries(Object.entries(runs).map(([k, rs]) => [k, rs[0].said.slice(-1500)]));
+  if (performance.memory) out.js_heap_mb = +(performance.memory.totalJSHeapSize / 1048576).toFixed(1);
+  log(JSON.stringify(out.modes));
+} catch (e) { out.failure = String(e && e.stack || e); log(out.failure); }
+await fetch("/result", { method: "POST", body: JSON.stringify(out) });
+log("done");
+</script>
+</body>
+</html>

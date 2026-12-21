@@ -55,7 +55,7 @@ import qualified Ficus.Mono.Derived as Derived
 import qualified Ficus.Mono.Sized as Sized
 import qualified Ficus.Mono.CaseSwitch as CaseSwitch
 
-import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, failWith, isFunction, siteMark, HKey(..), helperMark, helper)
+import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, failWith, isFunction, siteMark, HKey(..), helperMark, helper, isJustV)
 import Ficus.Mono.CGen.CText (constText, functionName, globalName, valueName, signature, staticString)
 import Ficus.Mono.CGen.Structs (structsOf, allObjects, structDef)
 import Ficus.Mono.CGen.Values (allocSitesOn, siteBlock)
@@ -63,6 +63,7 @@ import Ficus.Mono.CGen.VectorHelpers (vecDescDef)
 import Ficus.Mono.CGen.Closures (closureClones, closureSection)
 import Ficus.Mono.CGen.Helpers (genHelpers)
 import Ficus.Mono.CGen.Functions (genFunction, genValue)
+import qualified Ficus.Mono.CGen.ReplayStub as ReplayStub
 import Ficus.Mono.CGen.Entry (workerInit, stepperSection, stepperMain, appStart, hostMain, outPorts, inPorts, hasPorts, workerFlags)
 
 
@@ -115,12 +116,14 @@ generateFor native order rcMode program =
                       ++ [ "static fic_hdr fic_nul" ++ show t ++ " = { FIC_IMMORTAL, " ++ show t ++ "u, 0, 0 };" | t <- Set.toList (gNullary final), t > 1 ]
                       ++ [ staticString str i | (str, i) <- Map.toList (gStrings final) ]
               lazyOut = lazyUsed (unlines (filter (not . isLazyLine) (gOut final)))
-              body = unlines (concatMap (\l -> if isLazyLine l then [ unLazy l | lazyOut ] else if l == helperMark then extra else if l == siteMark then (if mt then MtSites.siteBlockMt else siteBlock) (reverse (gSiteTab final)) else if l == CaseSwitch.pragmaMark then (if gSwitch final then CaseSwitch.gccPragma else []) else if l == "  /* PK_RELEASE */" then [ "  fic_us_release();" | pkUsed ] else [l]) (reverse (gOut final)))
+              -- COMPAT-FIX1 (1): a browser program without managers that still gets the scheduler (elm/file) keeps fic_sched.h's loop only
+              body = if isJustV (iView info) && null (iMgrs info) then ReplayStub.dropStub usesSched body0 else body0
+              body0 = unlines (concatMap (\l -> if isLazyLine l then [ unLazy l | lazyOut ] else if l == helperMark then extra else if l == siteMark then (if mt then MtSites.siteBlockMt else siteBlock) (reverse (gSiteTab final)) else if l == CaseSwitch.pragmaMark then (if gSwitch final then CaseSwitch.gccPragma else []) else if l == "  /* PK_RELEASE */" then [ "  fic_us_release();" | pkUsed ] else [l]) (reverse (gOut final)))
               isLazyLine l = lazyMark `List.isPrefixOf` dropWhile (== ' ') l
               unLazy l = let (ind, rest) = span (== ' ') l in ind ++ drop (length lazyMark) rest
               pkUsed = any (\l -> any (`List.isInfixOf` l) ["fic_pk_", "fic_us_slice("]) (gOut final)     -- the position cache of the string kernels (fic_us_at)
               -- the closure runtime (words, apply functions) only for programs that use closures, the sort runtime for sorts
-              usesSched = any (`List.isInfixOf` body) ["fic_task_", "fic_bag_leaf", "fic_bag_batch", "fic_bag_map", "fic_mgr_def", "fic_file_"]     -- WEB-file: its tasks
+              usesSched = any (`List.isInfixOf` body0) ["fic_task_", "fic_bag_leaf", "fic_bag_batch", "fic_bag_map", "fic_mgr_def", "fic_file_"]     -- WEB-file: its tasks
               -- T1a: a program that calls a kernel of Concurrent gets the patched scheduler and runtime/fic_conc.h after it
               usesConc = usesSched && concUsed body
               -- T1c-3 review: an MT program with workers (runtime/fic_mt_work.h)

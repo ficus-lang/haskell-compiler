@@ -10,9 +10,12 @@ import qualified System.Environment as Env
 
 import Terminal
 
-import Commands (bump, diff, gui, init, install, intro, make, outro, reactor, reflow, repl, run, stack, test, versionCmd)     -- T5-E1: the commands that the translated compiler has too
+import Commands (bump, diff, gui, init, install, intro, make, outro, playground, reactor, reflow, repl, run, stack, test, versionCmd)     -- T5-E1: the commands that the translated compiler has too
 
 import qualified GuiCmd
+import qualified Playground
+import qualified Lsp.Server as Server
+import Lsp.Command (lsp)
 import qualified Publish
 import qualified Run
 
@@ -27,6 +30,9 @@ main =
   do  argStrings <- Env.getArgs
       case argStrings of
         "gui" : rest -> GuiCmd.run (GuiCmd.parse rest)     -- G1: before Terminal, the host's own flags pass through
+        ["help", "gui"] -> GuiCmd.run (GuiCmd.parse ["--help"])     -- PG-3: `help gui` is `gui --help`, which GuiCmd answers
+        "__lsp-check" : rest -> Server.child rest          -- L1: one check of `lsp`, in a process of its own
+        "__playground-compile" : rest -> Playground.child (commands []) rest     -- PG-3: one compile of `playground`, memory limited
         _ ->
           do  let (ours, progArgs) = case argStrings of
                                        "run" : rest -> let (before, after) = Run.splitArgs rest in ("run" : before, after)
@@ -41,6 +47,7 @@ commands progArgs =
     , init
     , versionCmd
     , reactor
+    , playground
     , make
     , run progArgs
     , test
@@ -49,6 +56,7 @@ commands progArgs =
     , bump
     , diff
     , publish
+    , lsp
     ]
 
 

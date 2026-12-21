@@ -19,6 +19,7 @@ import qualified AST.Constraints as Constraints
 import qualified AST.Members as AstMembers
 import qualified Data.List as List
 import qualified AST.Selectors as Selectors
+import qualified AST.BitOps as BitOps
 import qualified AST.Prim.Name as N
 import qualified AST.Prim.Operator as Op
 import qualified String as S
@@ -30,6 +31,7 @@ import qualified Elm.ModuleName as ModuleName
 import qualified Type.Members as Members
 import qualified Type.Occurs as Occurs
 import qualified Type.Requirements as Requirements
+import qualified Type.Spine as Spine
 import qualified Type.Store as Store
 import Type.Type as Type
 import qualified Type.Unify as Unify
@@ -191,8 +193,12 @@ solve env rank pools state constraint =
           (actual, state1) <-
             if Constraints.isWrapped srcType
               then
-                do  -- (A5c) a selector's requirement is named `m$selector` in the messages ("`zero` here")
-                    let useName = if Selectors.isAttachedHome home then Selectors.selectorKey name else name
+                do  -- (A5c) a selector's requirement is named `m$selector` in the messages ("`zero` here"), (BITOPS) the
+                    -- requirement of a bitwise operator by the operator
+                    let useName
+                          | Selectors.isAttachedHome home = Selectors.selectorKey name
+                          | Just op <- BitOps.operatorOf home name = N.fromString (S.fromChars op)
+                          | otherwise = name
                     (real, obligations) <- Members.use region useName actual0
                     return (real, state0 { _pending = obligations ++ _pending state0 })
               else
@@ -261,12 +267,27 @@ solve env rank pools state constraint =
       do  introduce rank pools flexs
           solve env rank pools state headerCon
 
+    -- (STACK-1, Type.Spine) a `let` in a `let` (a module's top level definitions are a chain of them) is solved in a loop
+    CLet {} ->
+      Spine.run (solveLet pools) (env, rank, state, constraint)
+
+
+-- | (STACK-1) one `let` of a chain: its own work before the rest (`subCon`), and what it does with the rest's state afterwards.
+-- The cases are those `solve` had; what is not such a `let` is solved by `solve`.
+solveLet :: Pools -> (Env, Int, State, Constraint) -> Check (Spine.Step (Env, Int, State, Constraint) State)
+solveLet pools (env, rank, state, constraint) =
+  case constraint of
+    CLet [] _ header _ CTrue | not (topLevel rank header) ->
+      Spine.Finish <$> solve env rank pools state constraint
+
     CLet [] [] header headerCon subCon | not (topLevel rank header) ->
       do  state1 <- solve env rank pools state headerCon
           locals <- traverse (A.traverse (typeToVariable rank pools)) header
           let newEnv = Map.union env (Map.map A.toValue locals)
-          state2 <- discharge newEnv rank pools =<< solve newEnv rank pools state1 subCon
-          foldM occurs state2 $ Map.toList locals
+          -- (STACK-1) the rest is solved by Type.Spine, then this
+          return $ Spine.Descend (newEnv, rank, state1, subCon) $ \solved ->
+            do  state2 <- discharge newEnv rank pools solved
+                foldM occurs state2 $ Map.toList locals
 
     CLet rigids flexs header headerCon subCon ->
       do
@@ -358,9 +379,13 @@ solve env rank pools state constraint =
                     Map.union (Map.fromList [ (name, inner) | name <- Map.keys header ]) mrValues0
                 | otherwise = mrValues0
           let tempState = State savedEnv grayMark (memberErrors ++ cycles ++ escapes ++ errors) table pending flag kinds mrValues
-          newState <- discharge newEnv rank pools =<< solve newEnv rank pools tempState subCon
+          -- (STACK-1) the rest is solved by Type.Spine, then this
+          return $ Spine.Descend (newEnv, rank, tempState, subCon) $ \solved ->
+            do  newState <- discharge newEnv rank pools solved
+                foldM occurs newState (Map.toList locals)
 
-          foldM occurs newState (Map.toList locals)
+    _ ->
+      Spine.Finish <$> solve env rank pools state constraint
 
 
 -- (A3c) a definition at the outermost rank
