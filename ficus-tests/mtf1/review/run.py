@@ -25,6 +25,7 @@ R.CASES = [dict(dict(finding=None, flavours=F.ALL, workers=[1, 2, 8, 16], limit=
     dict(name="V5Exit", ref_code=7),
     dict(name="V6Stale"),
     dict(name="V7Flood"),
+    dict(name="V8WakeKill"),
 ]]
 if __name__ == "__main__":
     R.main()
