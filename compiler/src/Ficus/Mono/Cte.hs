@@ -18,6 +18,8 @@ module Ficus.Mono.Cte
 --   * a closure as `MGlobal` of its lifted clone under `MLetVal`s that bind the variables it captures (the names that
 --     Ficus.Mono.Free.captures gives for the clone); a capture that holds a closure with captures of its own is bound to a
 --     temporary first, so that no let is ever in the scope of another let of the same name.
+-- A result that holds a closure is used only with FICUS_CTE_CLOSURES=1: Known specialises on the closures it then sees, which made
+-- the compiler's own C 20% larger and its build 1.5 GB bigger (docs/notes/H22-2.md); the default leaves such a value as it was.
 -- A Vector cannot be a result yet: the evaluator of H22-1 has no Vector value (its kernels are H22-3).
 --
 -- The classes of a residual are not in the evaluator's values; they are derived from the value's shape, the way the specializer
@@ -61,6 +63,7 @@ data CteOpts =
     { coVerify :: Bool
     , coBytes :: Int          -- the size budget of one residual
     , coStats :: Bool
+    , coClosures :: Bool      -- FICUS_CTE_CLOSURES=1: a result that holds a closure is used too (off by default)
     }
 
 
@@ -80,9 +83,10 @@ ctePass prog =
       stats <- lookupEnv "FICUS_CTE_STATS"
       verify <- lookupEnv "FICUS_CTE_VERIFY"
       bytes <- lookupEnv "FICUS_CTE_BYTES"
+      clos <- lookupEnv "FICUS_CTE_CLOSURES"
       budgets <- budgetsFromEnv
       let statsOn = stats == Just "1"
-          opts = CteOpts (verify == Just "1") (maybe 1048576 id (bytes >>= digits)) statsOn
+          opts = CteOpts (verify == Just "1") (maybe 1048576 id (bytes >>= digits)) statsOn (clos == Just "1")
           (outs, used) = evalValues budgets prog
       if statsOn then mapM_ (hPutStrLn stderr) (outcomeLines budgets outs used) else return ()
       if off == Just "1"
@@ -125,12 +129,13 @@ cteProgram opts outs prog =
               in if coVerify opts
                    then
                      -- the copy goes first (its initialiser runs where the value's did), and the value lists it in its needs, so that
-                     -- no pass removes it as unreferenced (Known removes a value that became an alias of a closure, Inline what nothing reaches)
+                     -- no pass removes it as unreferenced (Known rule V makes a copy whose body is a closure an alias and drops it)
                      let copy = d { mdClone = CloneId next, mdName = mdName d ++ verifySuffix }
                      in (d' { mdNeeds = [CloneId next] } : copy : acc, tmp', next + 1, note : notes)
                    else (d' : acc, tmp', next, note : notes)
     decide cx tmp d v =
       do  body <- maybe (Left "no body") Right (mdBody d)
+          if coClosures opts || not (holdsClo v) then Right () else Left "it holds a closure (FICUS_CTE_CLOSURES=1 uses it)"
           (r, tmp') <- residual cx tmp v
           if mRep r /= mdResult d
             then Left ("the residual's class is not the value's (" ++ show (mRep r) ++ ", " ++ show (mdResult d) ++ ")")
@@ -139,6 +144,19 @@ cteProgram opts outs prog =
           if size > coBytes opts then Left ("the size budget (FICUS_CTE_BYTES): " ++ show size ++ " bytes") else Right ()
           if holdsRef (mRep r) || nodes body > nodes r + 3 then Right () else Left "not worth it (no reference, a few nodes)"
           return (r, tmp', size)
+
+
+
+-- | the value holds a closure somewhere
+holdsClo :: Value -> Bool
+holdsClo v =
+  case v of
+    VClo _ _ _ -> True
+    VCtor _ _ vs -> any holdsClo vs
+    VTuple vs -> any holdsClo vs
+    VRecord fs -> any (holdsClo . snd) fs
+    VList vs -> any holdsClo vs
+    _ -> False
 
 
 

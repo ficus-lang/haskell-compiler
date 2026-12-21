@@ -3,7 +3,8 @@
 
 For each program of the cte set (cases/*, consts, consts64, the liftconst cases; run.py's `programs`), the probe of run.py (a `main`
 that logs every top level value) is compiled three ways:
-  on      the default: values the evaluator finishes become residuals (Ficus.Mono.Cte) and static data (CGen.StaticData)
+  on      values the evaluator finishes become residuals (Ficus.Mono.Cte) and static data (CGen.StaticData), closures too
+          (FICUS_CTE_CLOSURES=1 in every mode here: the default leaves values that hold closures alone)
   off     FICUS_NO_CTE=1: the pass and the static data off
   verify  FICUS_CTE_VERIFY=1: each residual keeps its original initialiser, and fic_init compares the two
 and built and run: on with gcc -O2, gcc -DFIC_DROP_ALL (0 bad, 0 live), tcc and clang -O2; off with gcc -O2; verify with gcc -O1,
@@ -75,6 +76,7 @@ class Prog:
         env = dict(self.env)
         env.update(MODES[mode])
         env["FICUS_CTE_STATS"] = "1"
+        env.setdefault("FICUS_CTE_CLOSURES", "1")     # closures as residuals and static data (off by default: docs/notes/H22-2.md)
         out = out or mode + ".c"
         rc, so, se = self.sh([self.args.elm, "make", self.file, "--output=" + out] + list(extra), env)
         if rc:
@@ -162,6 +164,7 @@ class Prog:
         if os.environ.get("WASI_SDK_PATH") and not self.mt:
             env = dict(self.env)
             env.update(MODES["verify"])
+            env.setdefault("FICUS_CTE_CLOSURES", "1")
             rc, so, se = self.sh([self.args.elm, "make", self.file, "--target=wasm", "--output=verify.wasm"], env)
             if rc:
                 self.bad.append("make --target=wasm: " + (so + se)[-600:])
