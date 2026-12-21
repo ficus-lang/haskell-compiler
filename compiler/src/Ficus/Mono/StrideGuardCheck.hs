@@ -583,6 +583,11 @@ strideErrors hs byId d u =
         _ -> [ "c" ++ number c ++ " is not a copy of the helper c" ++ number o ]
 
 
+-- (a function with a signature: the T5 subset has no `==` on a record update whose type is open)
+ofVector :: Int -> StrideTest -> StrideTest
+ofVector r t = t { siVec = r }
+
+
 -- FAULT INJECTION (FICUS_RC_MUTATE=tN, the tests of the checker): the n-th fault, counting through the claims in order; each must be
 -- rejected. The claim is wrong (counter, direction, end, step, each part of a test, the copies), or the body, a copy or another function
 -- is changed under a claim that was right.
@@ -609,7 +614,7 @@ strideMutate n program =
          , t' <- [ t { siScale = siScale t + 1 }, t { siConst = siConst t + 1 }, t { siShift = (siShift t + 1) `mod` 64 } ]
                  ++ [ t { siOffsets = drop 1 (siOffsets t) } | not (null (siOffsets t)) ]
                  ++ [ t { siOffsets = [ (i, 1) ] } | null (siOffsets t), i <- take 1 [ i | i <- ints, i /= sgCounter u ] ]
-                 ++ [ t { siVec = r } | r <- take 1 [ r | r <- refs, t { siVec = r } `notElem` sgTests u, r /= siVec t ] ] ]
+                 ++ [ x | x <- take 1 [ x | r <- refs, r /= siVec t, let { x = ofVector r t }, x `notElem` sgTests u ] ] ]
       ++ [ u { sgCopies = drop 1 (sgCopies u) } | not (null (sgCopies u)) ]
 
     wrongBodies d u =
