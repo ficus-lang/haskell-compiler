@@ -199,76 +199,67 @@ unicodeEscape =
         )
 
 
-string : () -> Parse Bytes
-string () =
-    Parse.lazy
-        (\() ->
-            Parse.between (Parse.byteEq 34)
-                (Parse.byteEq 34)
-                (Parse.many0Fold
-                    (Parse.or
-                        (Parse.map
-                            (Parse.guard Parse.byte
-                                (\x -> Word8.toInt x >= 20 && not (Word8.toInt x == 34 || Word8.toInt x == 92))
-                            )
-                            (\x -> \s -> Vector.push x s)
-                        )
-                        (Parse.or (Parse.map asciiEscape (\x -> \s -> Vector.push (Word8.fromInt x) s))
-                            (Parse.map unicodeEscape (\x -> \s -> ByteText.pushUtf8 x s))
-                        )
+string : Parse Bytes
+string =
+    Parse.between (Parse.byteEq 34)
+        (Parse.byteEq 34)
+        (Parse.many0Fold
+            (Parse.or
+                (Parse.map
+                    (Parse.guard Parse.byte
+                        (\x -> Word8.toInt x >= 20 && not (Word8.toInt x == 34 || Word8.toInt x == 92))
                     )
-                    Vector.empty
-                    (\s f -> f s)
+                    (\x -> \s -> Vector.push x s)
                 )
-        )
-
-
-null : () -> Parse ()
-null () =
-    Parse.lazy (\() -> Parse.skipPre (Parse.lit "null") (Parse.pure ()))
-
-
-bool : () -> Parse Bool
-bool () =
-    Parse.lazy
-        (\() ->
-            Parse.or (Parse.skipPre (Parse.lit "true") (Parse.pure True))
-                (Parse.skipPre (Parse.lit "false") (Parse.pure False))
-        )
-
-
-value : () -> Parse Value
-value () =
-    Parse.lazy
-        (\() ->
-            Parse.or (Parse.map number Number)
-                (Parse.or (Parse.map (string ()) Text)
-                    (Parse.or (Parse.map (array ()) Array)
-                        (Parse.or (Parse.map (object ()) Object)
-                            (Parse.or (Parse.map (null ()) (\() -> Null)) (Parse.map (bool ()) Boolean))
-                        )
-                    )
+                (Parse.or (Parse.map asciiEscape (\x -> \s -> Vector.push (Word8.fromInt x) s))
+                    (Parse.map unicodeEscape (\x -> \s -> ByteText.pushUtf8 x s))
                 )
+            )
+            Vector.empty
+            (\s f -> f s)
         )
 
 
-array : () -> Parse (Vector Value)
-array () =
+null : Parse ()
+null =
+    Parse.skipPre (Parse.lit "null") (Parse.pure ())
+
+
+bool : Parse Bool
+bool =
+    Parse.or (Parse.skipPre (Parse.lit "true") (Parse.pure True))
+        (Parse.skipPre (Parse.lit "false") (Parse.pure False))
+
+
+value : Parse Value
+value =
+    Parse.or (Parse.map number Number)
+        (Parse.or (Parse.map string Text)
+            (Parse.or (Parse.map array Array)
+                (Parse.or (Parse.map object Object)
+                    (Parse.or (Parse.map null (\() -> Null)) (Parse.map bool Boolean))
+                )
+            )
+        )
+
+
+array : Parse (Vector Value)
+array =
     Parse.between (Parse.byteEq 91)
         (Parse.byteEq 93)
-        (spaced (Parse.sep0 (value ()) (spaced (Parse.byteEq 44))))
+        (spaced (Parse.sep0 (Parse.lazy (\() -> value)) (spaced (Parse.byteEq 44))))
 
 
-object : () -> Parse (Vector ( Bytes, Value ))
-object () =
+object : Parse (Vector ( Bytes, Value ))
+object =
     Parse.between (Parse.byteEq 123)
         (Parse.byteEq 125)
         (spaced
             (Parse.sep0
-                (Parse.andThen (string ())
+                (Parse.andThen string
                     (\k ->
                         Parse.andThen (spaced (Parse.byteEq 58))
-                            (\_ -> Parse.andThen (value ()) (\v -> Parse.pure ( k, v )))
+                            (\_ -> Parse.andThen (Parse.lazy (\() -> value)) (\v -> Parse.pure ( k, v )))
                     )
                 )
                 (spaced (Parse.byteEq 44))
@@ -389,5 +380,5 @@ main =
                 content =
                     ByteText.fromString (String.concat (List.map (\line -> line ++ "\n") (ByteText.lines input)))
             in
-            ( \_ -> Parse.parseAll content (spaced (value ())), render )
+            ( \_ -> Parse.parseAll content (spaced value), render )
         )

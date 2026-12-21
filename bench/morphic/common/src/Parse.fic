@@ -5,7 +5,9 @@ module Parse exposing
     )
 
 {-| Morphic `samples/lib/parse.mor` (MIT): parser combinators over a byte vector, a parser being a closure from the
-position to the new position and the value. Only what calc and parse_json use.
+position to the new position and the value. Only what calc and parse_json use. Where Morphic writes a repetition as
+a parser that builds the parser of the next round (its compiler turns those closures into direct calls), the
+repetition here is a loop over one parser.
 -}
 
 import ByteText exposing (Bytes)
@@ -90,53 +92,67 @@ or p q =
 
 many0Fold : Parse a -> b -> (b -> a -> b) -> Parse b
 many0Fold p init combine =
-    andThen (optional p)
-        (\found ->
-            case found of
-                Nothing ->
-                    pure init
+    Parse (\i s -> foldFrom p combine init i s)
 
-                Just x ->
-                    many0Fold p (combine init x) combine
-        )
+
+foldFrom : Parse a -> (b -> a -> b) -> b -> Int -> Bytes -> Maybe ( Int, b )
+foldFrom p combine accum i s =
+    case parseFrom i s p of
+        Nothing ->
+            Just ( i, accum )
+
+        Just ( j, x ) ->
+            foldFrom p combine (combine accum x) j s
 
 
 many1Fold : Parse a -> b -> (b -> a -> b) -> Parse b
 many1Fold p init combine =
-    andThen p (\x -> many0Fold p (combine init x) combine)
+    Parse
+        (\i s ->
+            case parseFrom i s p of
+                Nothing ->
+                    Nothing
+
+                Just ( j, x ) ->
+                    foldFrom p combine (combine init x) j s
+        )
 
 
 many0 : Parse a -> Parse (Vector a)
 many0 p =
-    lazy (\() -> many0Fold p Vector.empty (\all x -> Vector.push x all))
+    many0Fold p Vector.empty (\all x -> Vector.push x all)
 
 
 skipMany0 : Parse a -> Parse ()
 skipMany0 p =
-    lazy (\() -> many0Fold p () (\_ _ -> ()))
+    many0Fold p () (\_ _ -> ())
 
 
 sep0Fold : Parse a -> Parse s -> b -> (b -> a -> b) -> Parse b
 sep0Fold p sep init combine =
-    andThen (optional p)
-        (\found ->
-            case found of
+    let
+        next =
+            skipPre sep p
+    in
+    Parse
+        (\i s ->
+            case parseFrom i s p of
                 Nothing ->
-                    pure init
+                    Just ( i, init )
 
-                Just x ->
-                    many0Fold (skipPre sep p) (combine init x) combine
+                Just ( j, x ) ->
+                    foldFrom next combine (combine init x) j s
         )
 
 
 sep0 : Parse a -> Parse s -> Parse (Vector a)
 sep0 p sep =
-    lazy (\() -> sep0Fold p sep Vector.empty (\all x -> Vector.push x all))
+    sep0Fold p sep Vector.empty (\all x -> Vector.push x all)
 
 
 optional : Parse a -> Parse (Maybe a)
 optional p =
-    or (map p Just) (lazy (\() -> pure Nothing))
+    or (map p Just) (pure Nothing)
 
 
 notFollowedBy : Parse a -> Parse ()
@@ -159,13 +175,18 @@ between open close p =
 
 guard : Parse a -> (a -> Bool) -> Parse a
 guard p f =
-    andThen p
-        (\x ->
-            if f x then
-                pure x
+    Parse
+        (\i s ->
+            case parseFrom i s p of
+                Nothing ->
+                    Nothing
 
-            else
-                fail
+                Just ( j, x ) ->
+                    if f x then
+                        Just ( j, x )
+
+                    else
+                        Nothing
         )
 
 
@@ -194,15 +215,12 @@ byteRange lo hi =
 
 litFrom : Bytes -> Int -> Parse Bytes
 litFrom s i =
-    lazy
-        (\() ->
-            case Vector.get i s of
-                Nothing ->
-                    pure s
+    case Vector.get i s of
+        Nothing ->
+            pure s
 
-                Just b ->
-                    skipPre (byteEq (Word8.toInt b)) (litFrom s (i + 1))
-        )
+        Just b ->
+            skipPre (byteEq (Word8.toInt b)) (litFrom s (i + 1))
 
 
 lit : String -> Parse Bytes
