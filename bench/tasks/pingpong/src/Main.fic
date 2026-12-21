@@ -1,0 +1,66 @@
+module Main exposing (main)
+
+{-| BENCH-MT task (a): two processes pass a message N times. The pinger sends `Ping k reply` to the ponger and waits
+for `k + 1` on its own mailbox, N times; every round is two process switches. Prints `pingpong rounds=N sum=S`.
+-}
+
+import Bench
+import Cli
+import Concurrent exposing (Address, Exit(..), Mailbox)
+import Console
+import Task exposing (Task)
+
+
+type Ping
+    = Ping Int (Address Int)
+
+
+ponger : Int -> Mailbox Ping -> Task Never ()
+ponger n box =
+    if n == 0 then
+        Task.succeed ()
+
+    else
+        Concurrent.receive box
+            |> Task.andThen
+                (\msg ->
+                    case msg of
+                        Ping k reply ->
+                            Concurrent.send reply (k + 1)
+                                |> Task.andThen (\_ -> ponger (n - 1) box)
+                )
+
+
+pinger : Int -> Int -> Address Ping -> Int -> Mailbox Int -> Task Never Int
+pinger i n to acc box =
+    if i == n then
+        Task.succeed acc
+
+    else
+        Concurrent.send to (Ping i (Concurrent.self box))
+            |> Task.andThen (\_ -> Concurrent.receive box)
+            |> Task.andThen (\k -> pinger (i + 1) n to (acc + k) box)
+
+
+run : Int -> Task String ()
+run n =
+    Concurrent.spawnWith (ponger n)
+        |> Task.andThen
+            (\server ->
+                Concurrent.spawnWith (pinger 0 n (Concurrent.address server) 0)
+                    |> Task.andThen Concurrent.await
+                    |> Task.andThen
+                        (\exit ->
+                            case exit of
+                                Done sum ->
+                                    Console.printLine ("pingpong rounds=" ++ String.fromInt n ++ " sum=" ++ String.fromInt sum)
+
+                                _ ->
+                                    Task.fail "pinger did not finish"
+                        )
+            )
+
+
+main : Cli.Program
+main =
+    Bench.program (Bench.argument 1000 |> Task.andThen run)

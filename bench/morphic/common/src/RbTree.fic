@@ -1,0 +1,123 @@
+module RbTree exposing (Tree(..), fold, insert, modulo)
+
+{-| The red-black tree of Morphic bench_rbtree.mor (based on Koka's rbtree-ck.kk). -}
+
+
+type Color
+    = Red
+    | Black
+
+
+type Tree
+    = Leaf
+    | Node Color Tree Int Bool Tree
+
+
+fold : Tree -> a -> (Int -> Bool -> a -> a) -> a
+fold t b f =
+    case t of
+        Leaf ->
+            b
+
+        Node _ l k v r ->
+            fold r (f k v (fold l b f)) f
+
+
+balance1 : Int -> Bool -> Tree -> Tree -> Tree
+balance1 kv vv t s =
+    case s of
+        Leaf ->
+            Leaf
+
+        Node _ (Node Red l kx vx r1) ky vy r2 ->
+            Node Red (Node Black l kx vx r1) ky vy (Node Black r2 kv vv t)
+
+        Node _ l1 ky vy (Node Red l2 kx vx r) ->
+            Node Red (Node Black l1 ky vy l2) kx vx (Node Black r kv vv t)
+
+        Node _ l ky vy r ->
+            Node Black (Node Red l ky vy r) kv vv t
+
+
+balance2 : Tree -> Int -> Bool -> Tree -> Tree
+balance2 t kv vv s =
+    case s of
+        Leaf ->
+            Leaf
+
+        Node _ (Node Red l kx1 vx1 r1) ky vy r2 ->
+            Node Red (Node Black t kv vv l) kx1 vx1 (Node Black r1 ky vy r2)
+
+        Node _ l1 ky vy (Node Red l2 kx2 vx2 r2) ->
+            Node Red (Node Black t kv vv l1) ky vy (Node Black l2 kx2 vx2 r2)
+
+        Node _ l ky vy r ->
+            Node Black t kv vv (Node Red l ky vy r)
+
+
+isRed : Tree -> Bool
+isRed t =
+    case t of
+        Node Red _ _ _ _ ->
+            True
+
+        _ ->
+            False
+
+
+ins : Tree -> Int -> Bool -> Tree
+ins t kx vx =
+    case t of
+        Leaf ->
+            Node Red Leaf kx vx Leaf
+
+        Node Red a ky vy b ->
+            if kx < ky then
+                Node Red (ins a kx vx) ky vy b
+
+            else if kx == ky then
+                Node Red a kx vx b
+
+            else
+                Node Red a ky vy (ins b kx vx)
+
+        Node Black a ky vy b ->
+            if kx < ky then
+                if isRed a then
+                    balance1 ky vy b (ins a kx vx)
+
+                else
+                    Node Black (ins a kx vx) ky vy b
+
+            else if kx == ky then
+                Node Black a kx vx b
+
+            else if isRed b then
+                balance2 a ky vy (ins b kx vx)
+
+            else
+                Node Black a ky vy (ins b kx vx)
+
+
+setBlack : Tree -> Tree
+setBlack t =
+    case t of
+        Node _ l k v r ->
+            Node Black l k v r
+
+        _ ->
+            t
+
+
+insert : Tree -> Int -> Bool -> Tree
+insert t k v =
+    if isRed t then
+        setBlack (ins t k v)
+
+    else
+        ins t k v
+
+
+modulo : Int -> Int -> Int
+modulo a b =
+    a - b * (a // b)

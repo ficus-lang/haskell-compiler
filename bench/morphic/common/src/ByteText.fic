@@ -1,0 +1,91 @@
+module ByteText exposing (Bytes, fromString, lines, pushUtf8)
+
+{-| Morphic's `Array Byte` strings, as `Vector Word8`.
+-}
+
+import Bitwise64
+import Vector exposing (Vector)
+import Word8 exposing (Word8)
+
+
+type alias Bytes =
+    Vector Word8
+
+
+fromString : String -> Bytes
+fromString text =
+    String.foldl (\c bytes -> pushUtf8 (Char.toCode c) bytes) Vector.empty text
+
+
+{-| The input lines up to the first empty one, as the Morphic programs read them.
+-}
+lines : List String -> List String
+lines input =
+    case input of
+        line :: rest ->
+            if line == "" then
+                []
+
+            else
+                line :: lines rest
+
+        [] ->
+            []
+
+
+push : Int -> Bytes -> Bytes
+push byte bytes =
+    Vector.push (Word8.fromInt byte) bytes
+
+
+continuation : Int -> Int -> Int
+continuation shift x =
+    Bitwise64.or 128 (Bitwise64.and (Bitwise64.shiftRightZfBy shift x) 63)
+
+
+leading : Int -> Int -> Int -> Int
+leading mark shift x =
+    Bitwise64.or mark (Bitwise64.shiftRightZfBy shift x)
+
+
+{-| Morphic's `encode_utf8` (bench_parse_json.mor), including its 5 and 6 byte forms.
+-}
+pushUtf8 : Int -> Bytes -> Bytes
+pushUtf8 x s =
+    if x < 128 then
+        push x s
+
+    else if x < 2048 then
+        s
+            |> push (leading 192 6 x)
+            |> push (continuation 0 x)
+
+    else if x < 65536 then
+        s
+            |> push (leading 224 12 x)
+            |> push (continuation 6 x)
+            |> push (continuation 0 x)
+
+    else if x < 2097152 then
+        s
+            |> push (leading 240 18 x)
+            |> push (continuation 12 x)
+            |> push (continuation 6 x)
+            |> push (continuation 0 x)
+
+    else if x < 67108864 then
+        s
+            |> push (leading 248 24 x)
+            |> push (continuation 18 x)
+            |> push (continuation 12 x)
+            |> push (continuation 6 x)
+            |> push (continuation 0 x)
+
+    else
+        s
+            |> push (leading 252 30 x)
+            |> push (continuation 24 x)
+            |> push (continuation 18 x)
+            |> push (continuation 12 x)
+            |> push (continuation 6 x)
+            |> push (continuation 0 x)

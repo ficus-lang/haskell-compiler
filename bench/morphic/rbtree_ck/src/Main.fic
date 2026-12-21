@@ -1,0 +1,65 @@
+module Main exposing (main)
+
+{-| Morphic bench_rbtree.mor, "rbtree-ck": a snapshot is kept every 5 inserts. Input: repetitions, the word
+rbtree-ck (unused here), size.
+-}
+
+import Cli
+import Kernel
+import RbTree exposing (Tree(..))
+import Vector exposing (Vector)
+
+
+make : Int -> Int -> Tree -> Vector Tree -> Vector Tree
+make freq n t acc =
+    if n <= 0 then
+        Vector.push t acc
+
+    else
+        let
+            next =
+                RbTree.insert t n (RbTree.modulo n 10 == 0)
+        in
+        make freq
+            (n - 1)
+            next
+            (if RbTree.modulo n freq == 0 then
+                Vector.push next acc
+
+             else
+                acc
+            )
+
+
+testRbtreeCk : Int -> Int
+testRbtreeCk n =
+    let
+        trees =
+            make 5 n Leaf Vector.empty
+    in
+    case Vector.get (Vector.length trees - 1) trees of
+        Just last ->
+            RbTree.fold last
+                0
+                (\_ v r ->
+                    if v then
+                        r + 1
+
+                    else
+                        r
+                )
+
+        Nothing ->
+            -1
+
+
+main : Cli.Program
+main =
+    Kernel.main_
+        (\input ->
+            let
+                size =
+                    Kernel.int (Maybe.withDefault "" (List.head (List.drop 1 input)))
+            in
+            ( \_ -> testRbtreeCk size, \n -> String.fromInt n ++ "\n" )
+        )

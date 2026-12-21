@@ -1,0 +1,74 @@
+module Main exposing (main)
+
+{-| Morphic bench_nqueens.mor, `nqueens2`. Input: repetitions, the word nqueens-iterative (unused here), n. -}
+
+import Cli
+import Kernel
+import Vector exposing (Vector)
+
+
+findSolutions : Int -> Vector Int -> Vector (Vector Int) -> Vector (Vector Int)
+findSolutions n current solutions =
+    if Vector.length current == n then
+        Vector.push current solutions
+
+    else
+        tryPlacements n current solutions 0
+
+
+tryPlacements : Int -> Vector Int -> Vector (Vector Int) -> Int -> Vector (Vector Int)
+tryPlacements n current solutions col =
+    if col >= n then
+        solutions
+
+    else
+        let
+            next =
+                if isSafe current (Vector.length current) col 0 then
+                    findSolutions n (Vector.push col current) solutions
+
+                else
+                    solutions
+        in
+        tryPlacements n current next (col + 1)
+
+
+isSafe : Vector Int -> Int -> Int -> Int -> Bool
+isSafe board row col i =
+    if i >= row then
+        True
+
+    else
+        case Vector.get i board of
+            Just prevCol ->
+                if prevCol == col then
+                    False
+
+                else if i + prevCol == row + col then
+                    False
+
+                else if i - prevCol == row - col then
+                    False
+
+                else
+                    isSafe board row col (i + 1)
+
+            Nothing ->
+                False
+
+
+nqueens : Int -> Int
+nqueens n =
+    Vector.length (findSolutions n Vector.empty Vector.empty)
+
+
+main : Cli.Program
+main =
+    Kernel.main_
+        (\input ->
+            let
+                n =
+                    Kernel.int (Maybe.withDefault "" (List.head (List.drop 1 input)))
+            in
+            ( \_ -> nqueens n, \k -> String.fromInt k ++ "\n" )
+        )

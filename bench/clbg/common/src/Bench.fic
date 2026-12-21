@@ -1,0 +1,93 @@
+module Bench exposing (argument, fixed, parMap, program, times)
+
+{-| Shared parts of the Benchmarks Game ports: the size argument, C's `%.Nf`, and work spread over
+worker threads with results in order.
+-}
+
+import Cli
+import Concurrent exposing (Exit(..), Pid)
+import Console
+import Task exposing (Task)
+
+
+program : Task String () -> Cli.Program
+program run =
+    Cli.program identity (Task.map (\_ -> 0) run)
+
+
+{-| The first argument as a number, else the default.
+-}
+argument : Int -> Task x Int
+argument default =
+    Cli.arguments
+        |> Task.map (\args -> args |> List.head |> Maybe.andThen String.toInt |> Maybe.withDefault default)
+
+
+{-| `fixed d x` is C's `printf("%.*f", d, x)` for values that are not too large.
+-}
+fixed : Int -> Float -> String
+fixed digits x =
+    let
+        unit =
+            10 ^ digits
+
+        n =
+            round (abs x * toFloat unit)
+
+        sign =
+            if x < 0 then
+                "-"
+
+            else
+                ""
+    in
+    sign ++ String.fromInt (n // unit) ++ "." ++ String.padLeft digits '0' (String.fromInt (modBy unit n))
+
+
+{-| Run the tasks one after the other, `f 0` to `f (n - 1)`.
+-}
+times : Int -> Int -> (Int -> Task x ()) -> Task x ()
+times i n f =
+    if i >= n then
+        Task.succeed ()
+
+    else
+        f i |> Task.andThen (\_ -> times (i + 1) n f)
+
+
+{-| `work i` for `i` from 0 to `count - 1`, each in a process of its own (the worker threads of the
+run time take them), results in the order of `i`.
+-}
+parMap : Int -> (Int -> result) -> Task x (List result)
+parMap count work =
+    spawnAll (count - 1) work []
+        |> Task.andThen (\pids -> awaitAll pids [])
+
+
+spawnAll : Int -> (Int -> result) -> List (Pid (Exit Never result) Never) -> Task x (List (Pid (Exit Never result) Never))
+spawnAll i work pids =
+    if i < 0 then
+        Task.succeed pids
+
+    else
+        Concurrent.spawn (Task.succeed i |> Task.map work)
+            |> Task.andThen (\pid -> spawnAll (i - 1) work (pid :: pids))
+
+
+awaitAll : List (Pid (Exit Never result) Never) -> List result -> Task x (List result)
+awaitAll pids done =
+    case pids of
+        [] ->
+            Task.succeed (List.reverse done)
+
+        pid :: rest ->
+            Concurrent.await pid
+                |> Task.andThen
+                    (\exit ->
+                        case exit of
+                            Done result ->
+                                awaitAll rest (result :: done)
+
+                            _ ->
+                                awaitAll rest done
+                    )

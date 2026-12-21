@@ -1,0 +1,305 @@
+# The sets of the gate step `benchtime` (gate.py). A job named benchtime-<set> times that set:
+#     nq/submit.sh benchtime-<set> WORKTREE COMMIT benchtime
+# A line: CASE[@THREADS] runs=N [timeout=SECONDS]   # one run, seconds
+# Runs: 10 below 10 s a run, 5 from 10 to 100 s, 3 above. Times: one run each on 18 December 2026 while a gate job
+# ran (rough, upper side); 1e17 and 4e18 are extrapolated from 1e16 (times 5 and 70). Set times: runs x seconds,
+# without builds and the wait for a quiet machine.
+
+[validate]    # 7 cases, about 2 min
+clbg-spectral-norm-ficus@1 runs=10   # 1.37 s
+clbg-spectral-norm-c@1 runs=10   # 0.8 s
+morphic-rbtree-ficus runs=10   # 1.47 s
+morphic-rbtree-bi runs=10   # 2.31 s
+morphic-rbtree-perceus runs=10   # 3.67 s
+morphic-rbtree-koka runs=10   # 0.43 s
+gourdon-count-1e9 runs=10   # 0 s
+
+[morphic]    # 36 cases, about 9 min
+morphic-cfold-ficus runs=10   # 0.06 s
+morphic-cfold-bi runs=10   # 0.13 s
+morphic-cfold-perceus runs=10   # 0.14 s
+morphic-cfold-koka runs=10   # 0.05 s
+morphic-deriv-ficus runs=10   # 0.08 s
+morphic-deriv-bi runs=10   # 0.27 s
+morphic-deriv-perceus runs=10   # 0.46 s
+morphic-deriv-koka runs=10   # 0.12 s
+morphic-rbtree-ficus runs=10   # 1.47 s
+morphic-rbtree-bi runs=10   # 2.31 s
+morphic-rbtree-perceus runs=10   # 3.67 s
+morphic-rbtree-koka runs=10   # 0.43 s
+morphic-rbtree_ck-ficus runs=10   # 4.19 s
+morphic-rbtree_ck-bi runs=10   # 3.52 s
+morphic-rbtree_ck-perceus runs=10   # 5.47 s
+morphic-rbtree_ck-koka runs=10   # 1.04 s
+morphic-nqueens_functional-bi runs=10   # 6.29 s
+morphic-nqueens_functional-perceus runs=10   # 6.4 s
+morphic-nqueens_functional-koka runs=10   # 2.98 s
+morphic-nqueens_iterative-ficus runs=10   # 2.58 s
+morphic-nqueens_iterative-bi runs=10   # 2.43 s
+morphic-nqueens_iterative-perceus runs=10   # 2.47 s
+morphic-primes_sieve-ficus runs=10   # 0.01 s
+morphic-primes_sieve-bi runs=10   # 0.01 s
+morphic-primes_sieve-perceus runs=10   # 0.01 s
+morphic-text_stats-ficus runs=10   # 0.29 s
+morphic-text_stats-bi runs=10   # 0.26 s
+morphic-text_stats-perceus runs=10   # 0.31 s
+morphic-calc-ficus runs=10   # 3.27 s
+morphic-calc-adapted-ficus runs=10   # 0.97 s
+morphic-calc-bi runs=10   # 0.14 s
+morphic-calc-perceus runs=10   # 0.53 s
+morphic-parse_json-ficus runs=10   # 2.3 s
+morphic-parse_json-adapted-ficus runs=10   # 0.69 s
+morphic-parse_json-bi runs=10   # 0.09 s
+morphic-parse_json-perceus runs=10   # 0.22 s
+
+[clbg]    # 82 cases, about 42 min
+clbg-binary-trees-ficus@1 runs=10   # 3.06 s
+clbg-binary-trees-ficus@8 runs=10   # 1.02 s
+clbg-binary-trees-c@1 runs=10   # 2.42 s
+clbg-binary-trees-c@8 runs=10   # 0.64 s
+clbg-binary-trees-rust@1 runs=10   # 1.81 s
+clbg-binary-trees-rust@8 runs=10   # 0.53 s
+clbg-binary-trees-haskell@1 runs=10   # 2.45 s
+clbg-binary-trees-haskell@8 runs=10   # 2.4 s
+clbg-fannkuch-redux-ficus@1 runs=5   # 28.7 s
+clbg-fannkuch-redux-ficus@8 runs=10   # 5.25 s
+clbg-fannkuch-redux-c@1 runs=10   # 7.31 s
+clbg-fannkuch-redux-c@8 runs=10   # 1 s
+clbg-fannkuch-redux-rust@1 runs=5   # 13.5 s
+clbg-fannkuch-redux-rust@8 runs=10   # 2.04 s
+clbg-fannkuch-redux-haskell@1 runs=5   # 23.6 s
+clbg-fannkuch-redux-haskell@8 runs=10   # 6.23 s
+clbg-n-body-ficus@1 runs=10   # 5.97 s
+clbg-n-body-ficus@8 runs=10   # 5.99 s
+clbg-n-body-c@1 runs=10   # 1.23 s
+clbg-n-body-c@8 runs=10   # 1.19 s
+clbg-n-body-rust@1 runs=10   # 1.14 s
+clbg-n-body-rust@8 runs=10   # 1.14 s
+clbg-n-body-haskell@1 runs=10   # 2.74 s
+clbg-n-body-haskell@8 runs=10   # 2.58 s
+clbg-spectral-norm-ficus@1 runs=10   # 1.37 s
+clbg-spectral-norm-ficus@8 runs=10   # 0.33 s
+clbg-spectral-norm-c@1 runs=10   # 0.8 s
+clbg-spectral-norm-c@8 runs=10   # 0.16 s
+clbg-spectral-norm-rust@1 runs=10   # 0.78 s
+clbg-spectral-norm-rust@8 runs=10   # 0.19 s
+clbg-spectral-norm-haskell@1 runs=10   # 1.39 s
+clbg-spectral-norm-haskell@8 runs=10   # 0.28 s
+clbg-mandelbrot-ficus@1 runs=5   # 16 s
+clbg-mandelbrot-ficus@8 runs=10   # 2.02 s
+clbg-mandelbrot-c@1 runs=10   # 2.45 s
+clbg-mandelbrot-c@8 runs=10   # 0.39 s
+clbg-mandelbrot-rust@1 runs=10   # 1.84 s
+clbg-mandelbrot-rust@8 runs=10   # 0.29 s
+clbg-mandelbrot-haskell@1 runs=10   # 3.2 s
+clbg-mandelbrot-haskell@8 runs=10   # 0.99 s
+clbg-fasta-ficus@1 runs=10   # 2.98 s
+clbg-fasta-ficus@8 runs=10   # 2.88 s
+clbg-fasta-c@1 runs=10   # 1.15 s
+clbg-fasta-c@8 runs=10   # 1.29 s
+clbg-fasta-rust@1 runs=10   # 1.25 s
+clbg-fasta-rust@8 runs=10   # 0.86 s
+clbg-fasta-haskell@1 runs=10   # 2.19 s
+clbg-fasta-haskell@8 runs=10   # 0.84 s
+clbg-k-nucleotide-ficus@1 runs=5   # 15.1 s
+clbg-k-nucleotide-ficus@8 runs=10   # 7.33 s
+clbg-k-nucleotide-c@1 runs=10   # 6.24 s
+clbg-k-nucleotide-c@8 runs=10   # 2.21 s
+clbg-k-nucleotide-rust@1 runs=10   # 3.84 s
+clbg-k-nucleotide-rust@8 runs=10   # 1.49 s
+clbg-k-nucleotide-haskell@1 runs=5   # 39.8 s
+clbg-k-nucleotide-haskell@8 runs=10   # 6.6 s
+clbg-reverse-complement-ficus@1 runs=5   # 22.8 s
+clbg-reverse-complement-ficus@8 runs=5   # 21.3 s
+clbg-reverse-complement-c@1 runs=10   # 1.31 s
+clbg-reverse-complement-c@8 runs=10   # 1.33 s
+clbg-reverse-complement-rust@1 runs=10   # 1.1 s
+clbg-reverse-complement-rust@8 runs=10   # 1 s
+clbg-reverse-complement-haskell@1 runs=10   # 2.11 s
+clbg-reverse-complement-haskell@8 runs=10   # 2.19 s
+clbg-regex-redux-ficus@1 runs=5   # 19.4 s
+clbg-regex-redux-ficus@8 runs=5   # 10.6 s
+clbg-regex-redux-c@1 runs=10   # 1.71 s
+clbg-regex-redux-c@8 runs=10   # 0.54 s
+clbg-regex-redux-rust@1 runs=10   # 1.78 s
+clbg-regex-redux-rust@8 runs=10   # 0.55 s
+clbg-regex-redux-haskell@1 runs=10   # 2.04 s
+clbg-regex-redux-haskell@8 runs=10   # 0.75 s
+clbg-pidigits-ficus@1 runs=10   # 5.46 s
+clbg-pidigits-ficus@8 runs=10   # 5.77 s
+clbg-pidigits-c@1 runs=10   # 0.41 s
+clbg-pidigits-c@8 runs=10   # 0.4 s
+clbg-pidigits-rust@1 runs=10   # 0.43 s
+clbg-pidigits-rust@8 runs=10   # 0.38 s
+clbg-pidigits-haskell@1 runs=10   # 0.77 s
+clbg-pidigits-haskell@8 runs=10   # 0.88 s
+clbg-pidigits-gmp-ficus@1 runs=10   # 0.44 s
+clbg-pidigits-gmp-ficus@8 runs=10   # 0.43 s
+
+[primes]    # 55 cases, about 32 min
+gourdon-count-1e9 runs=10   # 0 s
+gourdon-sieve-1e8 runs=10   # 0.03 s
+gourdon-nth-1e6 runs=10   # 0.01 s
+count-1e16-ficus@1 runs=10   # 7.3 s
+count-1e16-ficus@8 runs=10   # 2.02 s
+count-1e16-primecount-v9.1@1 runs=10   # 1.88 s
+count-1e16-primecount-v9.1@8 runs=10   # 0.44 s
+count-1e16-primecount-v9.1-avx2@1 runs=10   # 1.98 s
+count-1e16-primecount-v9.1-avx2@8 runs=10   # 0.43 s
+count-1e16-primecount-v9.1-avx2-nodiv@1 runs=10   # 2.21 s
+count-1e16-primecount-v9.1-avx2-nodiv@8 runs=10   # 0.35 s
+count-1e16-primecount-v9.1-sse42@1 runs=10   # 2 s
+count-1e16-primecount-v9.1-sse42@8 runs=10   # 0.36 s
+count-1e16-primecount-v9.1-sse42-nodiv@1 runs=10   # 2.3 s
+count-1e16-primecount-v9.1-sse42-nodiv@8 runs=10   # 0.35 s
+count-1e16-primecount-master@1 runs=10   # 1.93 s
+count-1e16-primecount-master@8 runs=10   # 0.33 s
+count-1e16-primecount-master-avx2@1 runs=10   # 1.85 s
+count-1e16-primecount-master-avx2@8 runs=10   # 0.34 s
+count-1e16-primecount-master-avx2-nodiv@1 runs=10   # 2.22 s
+count-1e16-primecount-master-avx2-nodiv@8 runs=10   # 0.35 s
+count-1e16-primecount-master-sse42@1 runs=10   # 1.91 s
+count-1e16-primecount-master-sse42@8 runs=10   # 0.33 s
+count-1e16-primecount-master-sse42-nodiv@1 runs=10   # 2.09 s
+count-1e16-primecount-master-sse42-nodiv@8 runs=10   # 0.36 s
+count-1e17-ficus@1 runs=5   # 36.5 s
+count-1e17-ficus@8 runs=5   # 10.2 s
+count-1e17-primecount-v9.1@1 runs=10   # 9.4 s
+count-1e17-primecount-v9.1@8 runs=10   # 2.2 s
+count-1e17-primecount-v9.1-avx2@1 runs=10   # 9.9 s
+count-1e17-primecount-v9.1-avx2@8 runs=10   # 2.15 s
+count-1e17-primecount-v9.1-avx2-nodiv@1 runs=5   # 11.1 s
+count-1e17-primecount-v9.1-avx2-nodiv@8 runs=10   # 1.75 s
+count-1e17-primecount-v9.1-sse42@1 runs=5   # 10 s
+count-1e17-primecount-v9.1-sse42@8 runs=10   # 1.8 s
+count-1e17-primecount-v9.1-sse42-nodiv@1 runs=5   # 11.5 s
+count-1e17-primecount-v9.1-sse42-nodiv@8 runs=10   # 1.75 s
+count-1e17-primecount-master@1 runs=10   # 9.65 s
+count-1e17-primecount-master@8 runs=10   # 1.65 s
+count-1e17-primecount-master-avx2@1 runs=10   # 9.25 s
+count-1e17-primecount-master-avx2@8 runs=10   # 1.7 s
+count-1e17-primecount-master-avx2-nodiv@1 runs=5   # 11.1 s
+count-1e17-primecount-master-avx2-nodiv@8 runs=10   # 1.75 s
+count-1e17-primecount-master-sse42@1 runs=10   # 9.55 s
+count-1e17-primecount-master-sse42@8 runs=10   # 1.65 s
+count-1e17-primecount-master-sse42-nodiv@1 runs=5   # 10.4 s
+count-1e17-primecount-master-sse42-nodiv@8 runs=10   # 1.8 s
+pagesieve-1e10-ficus@1 runs=10   # 3.13 s
+pagesieve-1e10-ficus@8 runs=10   # 0.64 s
+pagesieve-1e10-primesieve-v13.0@1 runs=10   # 0.68 s
+pagesieve-1e10-primesieve-v13.0@8 runs=10   # 0.14 s
+pagesieve-1e11-ficus@1 runs=5   # 37.4 s
+pagesieve-1e11-ficus@8 runs=10   # 7.3 s
+pagesieve-1e11-primesieve-v13.0@1 runs=10   # 8.85 s
+pagesieve-1e11-primesieve-v13.0@8 runs=10   # 1.59 s
+
+[primes-4e18-8]    # 11 cases, about 28 min
+count-4e18-ficus@8 runs=3   # 141 s
+count-4e18-primecount-v9.1@8 runs=5   # 30.8 s
+count-4e18-primecount-v9.1-avx2@8 runs=5   # 30.1 s
+count-4e18-primecount-v9.1-avx2-nodiv@8 runs=5   # 24.5 s
+count-4e18-primecount-v9.1-sse42@8 runs=5   # 25.2 s
+count-4e18-primecount-v9.1-sse42-nodiv@8 runs=5   # 24.5 s
+count-4e18-primecount-master@8 runs=5   # 23.1 s
+count-4e18-primecount-master-avx2@8 runs=5   # 23.8 s
+count-4e18-primecount-master-avx2-nodiv@8 runs=5   # 24.5 s
+count-4e18-primecount-master-sse42@8 runs=5   # 23.1 s
+count-4e18-primecount-master-sse42-nodiv@8 runs=5   # 25.2 s
+
+[primes-4e18-1]    # 11 cases, about 97 min
+count-4e18-ficus@1 runs=3 timeout=1500   # 511 s
+count-4e18-primecount-v9.1@1 runs=3 timeout=1500   # 132 s
+count-4e18-primecount-v9.1-avx2@1 runs=3 timeout=1500   # 139 s
+count-4e18-primecount-v9.1-avx2-nodiv@1 runs=3 timeout=1500   # 155 s
+count-4e18-primecount-v9.1-sse42@1 runs=3 timeout=1500   # 140 s
+count-4e18-primecount-v9.1-sse42-nodiv@1 runs=3 timeout=1500   # 161 s
+count-4e18-primecount-master@1 runs=3 timeout=1500   # 135 s
+count-4e18-primecount-master-avx2@1 runs=3 timeout=1500   # 130 s
+count-4e18-primecount-master-avx2-nodiv@1 runs=3 timeout=1500   # 155 s
+count-4e18-primecount-master-sse42@1 runs=3 timeout=1500   # 134 s
+count-4e18-primecount-master-sse42-nodiv@1 runs=3 timeout=1500   # 146 s
+
+[scaling]    # 30 cases, about 29 min (1e17 count and 1e11 page sieve at 1, 2, 4, 8, 12 and 16 threads; CPUs 0-7 are the cores, 8-15 their siblings)
+count-1e17-ficus@1 runs=5   # 36.5 s
+count-1e17-ficus@2 runs=5   # 20 s
+count-1e17-ficus@4 runs=5   # 13 s
+count-1e17-ficus@8 runs=5   # 10.2 s
+count-1e17-ficus@12 runs=10   # 9 s
+count-1e17-ficus@16 runs=10   # 8.5 s
+count-1e17-primecount-v9.1@1 runs=10   # 9.4 s
+count-1e17-primecount-v9.1@2 runs=10   # 5 s
+count-1e17-primecount-v9.1@4 runs=10   # 3 s
+count-1e17-primecount-v9.1@8 runs=10   # 2.2 s
+count-1e17-primecount-v9.1@12 runs=10   # 1.9 s
+count-1e17-primecount-v9.1@16 runs=10   # 1.7 s
+count-1e17-primecount-master@1 runs=10   # 9.65 s
+count-1e17-primecount-master@2 runs=10   # 5 s
+count-1e17-primecount-master@4 runs=10   # 2.8 s
+count-1e17-primecount-master@8 runs=10   # 1.65 s
+count-1e17-primecount-master@12 runs=10   # 1.45 s
+count-1e17-primecount-master@16 runs=10   # 1.3 s
+pagesieve-1e11-ficus@1 runs=5   # 37.4 s
+pagesieve-1e11-ficus@2 runs=5   # 20 s
+pagesieve-1e11-ficus@4 runs=5   # 11 s
+pagesieve-1e11-ficus@8 runs=10   # 7.3 s
+pagesieve-1e11-ficus@12 runs=10   # 6 s
+pagesieve-1e11-ficus@16 runs=10   # 5.5 s
+pagesieve-1e11-primesieve-v13.0@1 runs=10   # 8.85 s
+pagesieve-1e11-primesieve-v13.0@2 runs=10   # 4.5 s
+pagesieve-1e11-primesieve-v13.0@4 runs=10   # 2.4 s
+pagesieve-1e11-primesieve-v13.0@8 runs=10   # 1.59 s
+pagesieve-1e11-primesieve-v13.0@12 runs=10   # 1.3 s
+pagesieve-1e11-primesieve-v13.0@16 runs=10   # 1.1 s
+
+[tasks]    # 8 cases, about 5 min (ping-pong 2e6 rounds and 1e6 spawns, Ficus and Haskell at 1 and 8 threads; bench/tasks/README.md)
+tasks-pingpong-ficus@1 runs=10 timeout=120   # 0.6 s
+tasks-pingpong-haskell@1 runs=10 timeout=120   # 0.2 s
+tasks-pingpong-ficus@8 runs=5 timeout=120   # 16 s
+tasks-pingpong-haskell@8 runs=5 timeout=120   # 16 s
+tasks-spawn-ficus@1 runs=10 timeout=120   # 0.5 s
+tasks-spawn-haskell@1 runs=10 timeout=120   # 0.35 s
+tasks-spawn-ficus@8 runs=5 timeout=120   # 12.1 s
+tasks-spawn-haskell@8 runs=10 timeout=120   # 0.85 s
+
+[primes-hs]    # 41 cases, about 54 min (Ficus, primecount v9.1, primesieve 13.0, primecount 8.6 of Fedora and the user's Haskell Gourdon and page sieve, NCG and LLVM 15; 4e18 at 8 threads only; times of one run, rough)
+count-1e16-ficus@1 runs=10   # 7.3 s
+count-1e16-ficus@8 runs=10   # 2.02 s
+count-1e16-primecount-v9.1@1 runs=10   # 1.88 s
+count-1e16-primecount-v9.1@8 runs=10   # 0.44 s
+count-1e16-haskell-ncg@1 runs=10   # 5.2 s
+count-1e16-haskell-ncg@8 runs=10   # 0.8 s
+count-1e16-haskell-llvm@1 runs=10   # 3.3 s
+count-1e16-haskell-llvm@8 runs=10   # 0.6 s
+count-1e16-primecount-fedora-8.6@1 runs=10   # 2.3 s
+count-1e16-primecount-fedora-8.6@8 runs=10   # 0.37 s
+count-1e17-ficus@1 runs=5   # 36.5 s
+count-1e17-ficus@8 runs=5   # 10.2 s
+count-1e17-primecount-v9.1@1 runs=10   # 9.4 s
+count-1e17-primecount-v9.1@8 runs=10   # 2.2 s
+count-1e17-haskell-ncg@1 runs=5   # 26 s
+count-1e17-haskell-ncg@8 runs=10   # 4 s
+count-1e17-haskell-llvm@1 runs=5   # 16.5 s
+count-1e17-haskell-llvm@8 runs=10   # 2.2 s
+count-1e17-primecount-fedora-8.6@1 runs=10   # 9.1 s
+count-1e17-primecount-fedora-8.6@8 runs=10   # 1.4 s
+count-4e18-ficus@8 runs=3   # 141 s
+count-4e18-primecount-v9.1@8 runs=5   # 30.8 s
+count-4e18-haskell-ncg@8 runs=5   # 34.5 s
+count-4e18-haskell-llvm@8 runs=5   # 24.6 s
+count-4e18-primecount-fedora-8.6@8 runs=5   # 100 s
+pagesieve-1e10-ficus@1 runs=10   # 3.13 s
+pagesieve-1e10-ficus@8 runs=10   # 0.64 s
+pagesieve-1e10-primesieve-v13.0@1 runs=10   # 0.68 s
+pagesieve-1e10-primesieve-v13.0@8 runs=10   # 0.14 s
+pagesieve-1e10-haskell-ncg@1 runs=10   # 2.77 s
+pagesieve-1e10-haskell-ncg@8 runs=10   # 0.71 s
+pagesieve-1e10-haskell-llvm@1 runs=10   # 1.33 s
+pagesieve-1e10-haskell-llvm@8 runs=10   # 0.36 s
+pagesieve-1e11-ficus@1 runs=5   # 37.4 s
+pagesieve-1e11-ficus@8 runs=10   # 7.3 s
+pagesieve-1e11-primesieve-v13.0@1 runs=10   # 8.85 s
+pagesieve-1e11-primesieve-v13.0@8 runs=10   # 1.59 s
+pagesieve-1e11-haskell-ncg@1 runs=5   # 36.9 s
+pagesieve-1e11-haskell-ncg@8 runs=10   # 8.08 s
+pagesieve-1e11-haskell-llvm@1 runs=5   # 19.94 s
+pagesieve-1e11-haskell-llvm@8 runs=10   # 4.33 s

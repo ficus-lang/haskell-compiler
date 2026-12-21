@@ -1,0 +1,52 @@
+module Main exposing (main)
+
+{-| BENCH-MT task (b): spawn N processes that do nothing, then wait for all of them. Prints `spawn count=N done=D`
+(D is the number that ended with Done). The harness records the peak memory.
+-}
+
+import Bench
+import Cli
+import Concurrent exposing (Exit(..), Pid)
+import Console
+import Task exposing (Task)
+
+
+spawnAll : Int -> List (Pid (Exit Never ()) Never) -> Task x (List (Pid (Exit Never ()) Never))
+spawnAll i pids =
+    if i == 0 then
+        Task.succeed pids
+
+    else
+        Concurrent.spawn (Task.succeed ())
+            |> Task.andThen (\pid -> spawnAll (i - 1) (pid :: pids))
+
+
+awaitAll : List (Pid (Exit Never ()) Never) -> Int -> Task x Int
+awaitAll pids done =
+    case pids of
+        [] ->
+            Task.succeed done
+
+        pid :: rest ->
+            Concurrent.await pid
+                |> Task.andThen
+                    (\exit ->
+                        case exit of
+                            Done _ ->
+                                awaitAll rest (done + 1)
+
+                            _ ->
+                                awaitAll rest done
+                    )
+
+
+run : Int -> Task String ()
+run n =
+    spawnAll n []
+        |> Task.andThen (\pids -> awaitAll pids 0)
+        |> Task.andThen (\done -> Console.printLine ("spawn count=" ++ String.fromInt n ++ " done=" ++ String.fromInt done))
+
+
+main : Cli.Program
+main =
+    Bench.program (Bench.argument 1000 |> Task.andThen run)

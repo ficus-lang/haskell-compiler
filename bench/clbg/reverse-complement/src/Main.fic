@@ -1,0 +1,148 @@
+module Main exposing (main)
+
+{-| Benchmarks Game reverse-complement: stdin is read by lines, one sequence at a time is kept as
+complemented, reversed lines, the last one first, so that joined they are the answer.
+-}
+
+import Bench
+import Cli
+import Console
+import Io
+import Task exposing (Task)
+import Vector exposing (Vector)
+
+
+width : Int
+width =
+    60
+
+
+batch : Int
+batch =
+    1024
+
+
+complement : Char -> Char
+complement c =
+    case Char.toUpper c of
+        'A' ->
+            'T'
+
+        'C' ->
+            'G'
+
+        'G' ->
+            'C'
+
+        'T' ->
+            'A'
+
+        'U' ->
+            'A'
+
+        'M' ->
+            'K'
+
+        'R' ->
+            'Y'
+
+        'W' ->
+            'W'
+
+        'S' ->
+            'S'
+
+        'Y' ->
+            'R'
+
+        'K' ->
+            'M'
+
+        'V' ->
+            'B'
+
+        'H' ->
+            'D'
+
+        'D' ->
+            'H'
+
+        'B' ->
+            'V'
+
+        other ->
+            other
+
+
+{-| `complement` of the ASCII characters by code.
+-}
+complements : Vector Char
+complements =
+    Vector.initialize 128 (\code -> complement (Char.fromCode code))
+
+
+lookUp : Char -> Char
+lookUp c =
+    case Vector.get (Char.toCode c) complements of
+        Just d ->
+            d
+
+        Nothing ->
+            c
+
+
+reverseComplement : String -> String
+reverseComplement line =
+    String.reverse (String.map lookUp line)
+
+
+{-| Up to `count` lines from position `start`.
+-}
+linesFrom : Int -> Int -> String -> List String -> ( Int, List String )
+linesFrom count start text acc =
+    if count == 0 || start >= String.length text then
+        ( start, List.reverse acc )
+
+    else
+        linesFrom (count - 1) (start + width) text (String.slice start (start + width) text :: acc)
+
+
+write : Int -> String -> Task x ()
+write start text =
+    if start >= String.length text then
+        Task.succeed ()
+
+    else
+        let
+            ( next, lines ) =
+                linesFrom batch start text []
+        in
+        Console.print (String.join "\n" lines ++ "\n") |> Task.andThen (\_ -> write next text)
+
+
+{-| The header of the sequence in hand is already written.
+-}
+sequence : List String -> Task String ()
+sequence held =
+    Console.readLine
+        |> Task.mapError Io.errorToString
+        |> Task.andThen
+            (\line ->
+                case line of
+                    Just text ->
+                        if String.startsWith ">" text then
+                            write 0 (String.concat held)
+                                |> Task.andThen (\_ -> Console.printLine text)
+                                |> Task.andThen (\_ -> sequence [])
+
+                        else
+                            sequence (reverseComplement text :: held)
+
+                    Nothing ->
+                        write 0 (String.concat held)
+            )
+
+
+main : Cli.Program
+main =
+    Bench.program (sequence [])

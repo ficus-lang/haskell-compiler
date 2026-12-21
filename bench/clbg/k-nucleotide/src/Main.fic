@@ -1,0 +1,309 @@
+module Main exposing (main)
+
+{-| Benchmarks Game k-nucleotide: stdin is read by lines, the third sequence is kept as 2 bit codes,
+and each length is counted in a process of its own with an open addressing table written here.
+-}
+
+import Bench
+import Cli
+import Console
+import Io
+import Task exposing (Task)
+import Vector exposing (Vector)
+import Word8 exposing (Word8)
+
+
+at : Int -> Vector Int -> Int
+at i v =
+    case Vector.get i v of
+        Just x ->
+            x
+
+        Nothing ->
+            0
+
+
+code : Char -> Int
+code c =
+    case Char.toUpper c of
+        'A' ->
+            0
+
+        'C' ->
+            1
+
+        'G' ->
+            2
+
+        _ ->
+            3
+
+
+letter : Int -> Char
+letter k =
+    case k of
+        0 ->
+            'A'
+
+        1 ->
+            'C'
+
+        2 ->
+            'G'
+
+        _ ->
+            'T'
+
+
+name : Int -> Int -> String
+name length key =
+    if length == 0 then
+        ""
+
+    else
+        name (length - 1) (key // 4) ++ String.fromChar (letter (modBy 4 key))
+
+
+keyOf : String -> Int
+keyOf =
+    String.foldl (\c key -> key * 4 + code c) 0
+
+
+
+-- INPUT
+
+
+readLine : Task String (Maybe String)
+readLine =
+    Console.readLine |> Task.mapError Io.errorToString
+
+
+skip : Task String ()
+skip =
+    readLine
+        |> Task.andThen
+            (\line ->
+                case line of
+                    Just text ->
+                        if String.startsWith ">THREE" text then
+                            Task.succeed ()
+
+                        else
+                            skip
+
+                    Nothing ->
+                        Task.succeed ()
+            )
+
+
+{-| The lines are kept as they come and the vector is built once, at the end: a callback holds what it
+captures while it runs, so a `push` to a captured vector would copy all of it for every line.
+-}
+sequence : List String -> Int -> Task String (Vector Word8)
+sequence held total =
+    readLine
+        |> Task.andThen
+            (\line ->
+                case line of
+                    Just text ->
+                        if String.startsWith ">" text then
+                            Task.succeed (pack total held)
+
+                        else
+                            sequence (text :: held) (total + String.length text)
+
+                    Nothing ->
+                        Task.succeed (pack total held)
+            )
+
+
+pack : Int -> List String -> Vector Word8
+pack total held =
+    List.foldl (\text codes -> String.foldl push codes text) (Vector.withCapacity total) (List.reverse held)
+
+
+push : Char -> Vector Word8 -> Vector Word8
+push c codes =
+    Vector.push (Word8.fromInt (code c)) codes
+
+
+
+-- TABLE: keys (-1 is a free slot) and counts; the capacity is a power of two
+
+
+slot : Int -> Int -> Vector Int -> Int
+slot key i keys =
+    let
+        k =
+            at i keys
+    in
+    if k == key || k == -1 then
+        i
+
+    else
+        slot key (modBy (Vector.length keys) (i + 1)) keys
+
+
+home : Int -> Int -> Int
+home key capacity =
+    modBy capacity (key * 1000003 + key // 65536)
+
+
+count : Int -> Int -> Int -> Int -> Vector Word8 -> Vector Int -> Vector Int -> Int -> ( Vector Int, Vector Int )
+count i key mask lengthLeft codes keys counts used =
+    case Vector.get i codes of
+        Nothing ->
+            ( keys, counts )
+
+        Just w ->
+            let
+                key2 =
+                    modBy mask (key * 4 + Word8.toInt w)
+            in
+            if lengthLeft > 1 then
+                count (i + 1) key2 mask (lengthLeft - 1) codes keys counts used
+
+            else
+                let
+                    s =
+                        slot key2 (home key2 (Vector.length keys)) keys
+                in
+                if at s keys == key2 then
+                    count (i + 1) key2 mask 0 codes keys (Vector.set s (at s counts + 1) counts) used
+
+                else if 2 * (used + 1) < Vector.length keys then
+                    count (i + 1) key2 mask 0 codes (Vector.set s key2 keys) (Vector.set s 1 counts) (used + 1)
+
+                else
+                    let
+                        ( bigKeys, bigCounts ) =
+                            rehash 0 keys counts (Vector.repeat (2 * Vector.length keys) -1) (Vector.repeat (2 * Vector.length keys) 0)
+
+                        t =
+                            slot key2 (home key2 (Vector.length bigKeys)) bigKeys
+                    in
+                    count (i + 1) key2 mask 0 codes (Vector.set t key2 bigKeys) (Vector.set t 1 bigCounts) (used + 1)
+
+
+rehash : Int -> Vector Int -> Vector Int -> Vector Int -> Vector Int -> ( Vector Int, Vector Int )
+rehash i keys counts newKeys newCounts =
+    if i >= Vector.length keys then
+        ( newKeys, newCounts )
+
+    else
+        let
+            key =
+                at i keys
+        in
+        if key == -1 then
+            rehash (i + 1) keys counts newKeys newCounts
+
+        else
+            let
+                s =
+                    slot key (home key (Vector.length newKeys)) newKeys
+            in
+            rehash (i + 1) keys counts (Vector.set s key newKeys) (Vector.set s (at i counts) newCounts)
+
+
+table : Vector Word8 -> Int -> ( Vector Int, Vector Int )
+table codes length =
+    count 0 0 (4 ^ length) length codes (Vector.repeat 1024 -1) (Vector.repeat 1024 0) 0
+
+
+
+-- OUTPUT
+
+
+entries : Int -> Vector Int -> Vector Int -> List ( Int, String ) -> List ( Int, String )
+entries i keys counts acc =
+    if i >= Vector.length keys then
+        acc
+
+    else if at i keys == -1 then
+        entries (i + 1) keys counts acc
+
+    else
+        entries (i + 1) keys counts (( at i keys, "" ) :: acc)
+
+
+frequencies : Vector Word8 -> Int -> String
+frequencies codes length =
+    let
+        ( keys, counts ) =
+            table codes length
+
+        total =
+            Vector.length codes - length + 1
+
+        all =
+            entries 0 keys counts []
+                |> List.map
+                    (\( key, _ ) ->
+                        ( negate (at (slot key (home key (Vector.length keys)) keys) counts), name length key )
+                    )
+                |> List.sort
+    in
+    all
+        |> List.map (\( n, word ) -> word ++ " " ++ Bench.fixed 3 (100 * toFloat (negate n) / toFloat total) ++ "\n")
+        |> String.concat
+
+
+occurrences : Vector Word8 -> String -> String
+occurrences codes word =
+    let
+        ( keys, counts ) =
+            table codes (String.length word)
+
+        key =
+            keyOf word
+
+        s =
+            slot key (home key (Vector.length keys)) keys
+
+        n =
+            if at s keys == key then
+                at s counts
+
+            else
+                0
+    in
+    String.fromInt n ++ "\t" ++ word ++ "\n"
+
+
+part : Vector Word8 -> Int -> String
+part codes number =
+    case number of
+        0 ->
+            frequencies codes 1 ++ "\n"
+
+        1 ->
+            frequencies codes 2 ++ "\n"
+
+        2 ->
+            occurrences codes "GGT"
+
+        3 ->
+            occurrences codes "GGTA"
+
+        4 ->
+            occurrences codes "GGTATT"
+
+        5 ->
+            occurrences codes "GGTATTTTAATT"
+
+        _ ->
+            occurrences codes "GGTATTTTAATTTATAGT"
+
+
+run : Task String ()
+run =
+    skip
+        |> Task.andThen (\_ -> sequence [] 0)
+        |> Task.andThen (\codes -> Bench.parMap 7 (part codes))
+        |> Task.andThen (\parts -> Console.print (String.concat parts))
+
+
+main : Cli.Program
+main =
+    Bench.program run

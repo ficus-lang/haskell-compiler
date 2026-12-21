@@ -1,0 +1,45 @@
+module State exposing (State, andThen, get, modify, modifyReturn, pure, run)
+
+{-| Morphic `lib/core/state.mor` (MIT).
+-}
+
+
+type State s r
+    = State (s -> ( s, r ))
+
+
+run : State s r -> s -> ( s, r )
+run (State f) init =
+    f init
+
+
+get : State s s
+get =
+    State (\s -> ( s, s ))
+
+
+modify : (s -> s) -> State s ()
+modify f =
+    State (\s -> ( f s, () ))
+
+
+modifyReturn : (s -> ( s, r )) -> State s r
+modifyReturn f =
+    State f
+
+
+pure : r -> State s r
+pure x =
+    State (\s -> ( s, x ))
+
+
+andThen : State s a -> (a -> State s b) -> State s b
+andThen first next =
+    State
+        (\s1 ->
+            let
+                ( s2, result ) =
+                    run first s1
+            in
+            run (next result) s2
+        )

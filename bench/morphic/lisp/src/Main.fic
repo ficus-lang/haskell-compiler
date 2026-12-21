@@ -1,0 +1,1154 @@
+module Main exposing (main)
+
+{-| Morphic bench_lisp.mor: a tokenizer, a parser and an interpreter that runs a Scheme evaluator written in Scheme.
+Input: repetitions, then the program (Morphic reads 1000 lines, past the end of the file empty ones). The timed kernel
+does all three. Byte strings are `Vector Word8`, the environment is `HashMap`; where Morphic panics, an error value or a
+wrong answer fails the output check instead.
+-}
+
+import ByteText exposing (Bytes)
+import Cli
+import HashMap exposing (HashMap)
+import Kernel
+import Vector exposing (Vector)
+import Word8 exposing (Word8)
+
+
+
+-- Byte strings
+
+
+bytes : String -> Bytes
+bytes =
+    ByteText.fromString
+
+
+toText : Bytes -> String
+toText s =
+    String.fromList (List.map (\b -> Char.fromCode (Word8.toInt b)) (Vector.toList s))
+
+
+equalBytes : Bytes -> Bytes -> Bool
+equalBytes a b =
+    Vector.length a == Vector.length b && equalFrom 0 a b
+
+
+equalFrom : Int -> Bytes -> Bytes -> Bool
+equalFrom i a b =
+    case ( Vector.get i a, Vector.get i b ) of
+        ( Just x, Just y ) ->
+            Word8.toInt x == Word8.toInt y && equalFrom (i + 1) a b
+
+        _ ->
+            True
+
+
+concat : Bytes -> Bytes -> Bytes
+concat a b =
+    Vector.foldl Vector.push a b
+
+
+intToBytes : Int -> Bytes
+intToBytes n =
+    bytes (String.fromInt n)
+
+
+
+-- Tokens
+
+
+type Token
+    = TOpenParen
+    | TCloseParen
+    | TDot
+    | TCar
+    | TCdr
+    | TCons
+    | TPlus
+    | TTrue
+    | TElse
+    | TFalse
+    | TEq
+    | TPair
+    | TLambda
+    | TQuote
+    | TIf
+    | TCond
+    | TLet
+    | TSymbol Bytes
+    | TNumber Int
+
+
+keywords : List ( String, Token )
+keywords =
+    [ ( "(", TOpenParen )
+    , ( ")", TCloseParen )
+    , ( "car", TCar )
+    , ( "cdr", TCdr )
+    , ( "cons", TCons )
+    , ( "plus", TPlus )
+    , ( "true", TTrue )
+    , ( "else", TElse )
+    , ( "false", TFalse )
+    , ( "eq?", TEq )
+    , ( "pair?", TPair )
+    , ( "lambda", TLambda )
+    , ( "quote", TQuote )
+    , ( "if", TIf )
+    , ( "cond", TCond )
+    , ( "let", TLet )
+    ]
+
+
+keywordBytes : List ( Bytes, Token )
+keywordBytes =
+    List.map (\( word, token ) -> ( bytes word, token )) keywords
+
+
+keyword : Bytes -> List ( Bytes, Token ) -> Maybe Token
+keyword word table =
+    case table of
+        ( name, token ) :: rest ->
+            if equalBytes word name then
+                Just token
+
+            else
+                keyword word rest
+
+        [] ->
+            Nothing
+
+
+parseNat : Bytes -> Maybe Int
+parseNat word =
+    if Vector.isEmpty word then
+        Nothing
+
+    else
+        Vector.foldl
+            (\byte acc ->
+                let
+                    d =
+                        Word8.toInt byte - 48
+                in
+                case acc of
+                    Just n ->
+                        if d >= 0 && d <= 9 then
+                            Just (n * 10 + d)
+
+                        else
+                            Nothing
+
+                    Nothing ->
+                        Nothing
+            )
+            (Just 0)
+            word
+
+
+parseToken : Bytes -> Token
+parseToken word =
+    case keyword word keywordBytes of
+        Just token ->
+            token
+
+        Nothing ->
+            case parseNat word of
+                Just n ->
+                    TNumber n
+
+                Nothing ->
+                    TSymbol word
+
+
+skipComment : Bytes -> Int -> Int
+skipComment input i =
+    case Vector.get i input of
+        Nothing ->
+            i
+
+        Just c ->
+            if Word8.toInt c == 10 then
+                i + 1
+
+            else
+                skipComment input (i + 1)
+
+
+finishWord : Vector Token -> Bytes -> Vector Token
+finishWord acc word =
+    if Vector.length word > 0 then
+        Vector.push (parseToken word) acc
+
+    else
+        acc
+
+
+tokenizeFrom : Bytes -> Int -> Vector Token -> Bytes -> Vector Token
+tokenizeFrom x index acc word =
+    case Vector.get index x of
+        Nothing ->
+            finishWord acc word
+
+        Just char ->
+            case Word8.toInt char of
+                32 ->
+                    tokenizeFrom x (index + 1) (finishWord acc word) Vector.empty
+
+                9 ->
+                    tokenizeFrom x (index + 1) (finishWord acc word) Vector.empty
+
+                10 ->
+                    tokenizeFrom x (index + 1) (finishWord acc word) Vector.empty
+
+                59 ->
+                    tokenizeFrom x (skipComment x (index + 1)) (finishWord acc word) Vector.empty
+
+                46 ->
+                    tokenizeFrom x (index + 1) (Vector.push TDot (finishWord acc word)) Vector.empty
+
+                40 ->
+                    tokenizeFrom x (index + 1) (Vector.push TOpenParen (finishWord acc word)) Vector.empty
+
+                41 ->
+                    tokenizeFrom x (index + 1) (Vector.push TCloseParen (finishWord acc word)) Vector.empty
+
+                _ ->
+                    tokenizeFrom x (index + 1) acc (Vector.push char word)
+
+
+
+-- Parser
+
+
+type SpecialForm
+    = SCar
+    | SCdr
+    | SCons
+    | SPlus
+    | STrue
+    | SElse
+    | SFalse
+    | SEq
+    | SPair
+    | SLambda
+    | SQuote
+    | SIf
+    | SCond
+    | SLet
+    | SSymbol Bytes
+    | SNumber Int
+
+
+specialEqual : SpecialForm -> SpecialForm -> Bool
+specialEqual x y =
+    case ( x, y ) of
+        ( SCar, SCar ) ->
+            True
+
+        ( SCdr, SCdr ) ->
+            True
+
+        ( SCons, SCons ) ->
+            True
+
+        ( SPlus, SPlus ) ->
+            True
+
+        ( STrue, STrue ) ->
+            True
+
+        ( SElse, SElse ) ->
+            True
+
+        ( SFalse, SFalse ) ->
+            True
+
+        ( SEq, SEq ) ->
+            True
+
+        ( SPair, SPair ) ->
+            True
+
+        ( SLambda, SLambda ) ->
+            True
+
+        ( SQuote, SQuote ) ->
+            True
+
+        ( SIf, SIf ) ->
+            True
+
+        ( SCond, SCond ) ->
+            True
+
+        ( SLet, SLet ) ->
+            True
+
+        ( SNumber a, SNumber b ) ->
+            a == b
+
+        ( SSymbol a, SSymbol b ) ->
+            equalBytes a b
+
+        _ ->
+            False
+
+
+type SExp
+    = SExpCons SExp SExp
+    | Paren (Vector SExp)
+    | Special SpecialForm
+
+
+type ParseError
+    = UnexpectedToken
+    | UnexpectedEndOfInput
+
+
+parseForm : Token -> SpecialForm
+parseForm token =
+    case token of
+        TSymbol s ->
+            SSymbol s
+
+        TNumber n ->
+            SNumber n
+
+        TCar ->
+            SCar
+
+        TCdr ->
+            SCdr
+
+        TCons ->
+            SCons
+
+        TPlus ->
+            SPlus
+
+        TTrue ->
+            STrue
+
+        TElse ->
+            SElse
+
+        TFalse ->
+            SFalse
+
+        TEq ->
+            SEq
+
+        TPair ->
+            SPair
+
+        TLambda ->
+            SLambda
+
+        TQuote ->
+            SQuote
+
+        TIf ->
+            SIf
+
+        TCond ->
+            SCond
+
+        TLet ->
+            SLet
+
+        -- the parens and the dot never get here (Morphic panics)
+        _ ->
+            SSymbol Vector.empty
+
+
+parseExpr : Vector Token -> Int -> Result ParseError ( SExp, Int )
+parseExpr tokens pos =
+    case Vector.get pos tokens of
+        Nothing ->
+            Err UnexpectedEndOfInput
+
+        Just TOpenParen ->
+            parseList tokens Vector.empty (pos + 1)
+
+        Just TCloseParen ->
+            Err UnexpectedToken
+
+        Just token ->
+            Ok ( Special (parseForm token), pos + 1 )
+
+
+parseList : Vector Token -> Vector SExp -> Int -> Result ParseError ( SExp, Int )
+parseList tokens parsed pos =
+    case Vector.get pos tokens of
+        Nothing ->
+            Err UnexpectedEndOfInput
+
+        Just TCloseParen ->
+            Ok ( Paren parsed, pos + 1 )
+
+        Just TDot ->
+            case Vector.get 0 parsed of
+                Nothing ->
+                    Err UnexpectedToken
+
+                Just first ->
+                    case parseExpr tokens (pos + 1) of
+                        Ok ( expr, next ) ->
+                            case Vector.get next tokens of
+                                Nothing ->
+                                    Err UnexpectedEndOfInput
+
+                                Just TCloseParen ->
+                                    Ok ( SExpCons first expr, next + 1 )
+
+                                Just _ ->
+                                    Err UnexpectedToken
+
+                        Err e ->
+                            Err e
+
+        Just _ ->
+            case parseExpr tokens pos of
+                Ok ( expr, next ) ->
+                    parseList tokens (Vector.push expr parsed) next
+
+                Err e ->
+                    Err e
+
+
+
+-- Values
+
+
+type Value
+    = VSymbol SpecialForm
+    | VLambda (HashMap Value) (Vector Bytes) SExp
+    | VNull
+    | VCar
+    | VCdr
+    | VCons
+    | VEq
+    | VPair
+    | VPlus
+    | VTrue
+    | VFalse
+    | VNumber Int
+    | VListNil
+    | VList Value Value
+
+
+type EvalError
+    = UndefinedVariable Bytes
+    | TypeError Bytes
+    | InvalidArguments Bytes
+    | InvalidExpression Bytes
+
+
+sexpToBytes : SExp -> Bytes
+sexpToBytes x =
+    case x of
+        SExpCons left right ->
+            concat (concat (concat (bytes "(") (sexpToBytes left)) (bytes " . "))
+                (concat (sexpToBytes right) (bytes ")"))
+
+        Paren inside ->
+            Vector.push (Word8.fromInt 41)
+                (Vector.foldl
+                    (\expr acc ->
+                        if Vector.length acc == 1 then
+                            concat acc (sexpToBytes expr)
+
+                        else
+                            concat (Vector.push (Word8.fromInt 32) acc) (sexpToBytes expr)
+                    )
+                    (bytes "(")
+                    inside
+                )
+
+        Special form ->
+            specialToBytes form
+
+
+specialToBytes : SpecialForm -> Bytes
+specialToBytes x =
+    case x of
+        SCar ->
+            bytes "'car"
+
+        SCdr ->
+            bytes "'cdr"
+
+        SCons ->
+            bytes "'cons"
+
+        SPlus ->
+            bytes "'plus"
+
+        STrue ->
+            bytes "'true"
+
+        SElse ->
+            bytes "'else"
+
+        SFalse ->
+            bytes "'false"
+
+        SEq ->
+            bytes "'eq?"
+
+        SPair ->
+            bytes "'pair?"
+
+        SLambda ->
+            bytes "'lambda"
+
+        SQuote ->
+            bytes "'quote"
+
+        SIf ->
+            bytes "'if"
+
+        SCond ->
+            bytes "'cond"
+
+        SLet ->
+            bytes "'let"
+
+        SNumber n ->
+            intToBytes n
+
+        SSymbol s ->
+            s
+
+
+joinFrom : Int -> Vector Bytes -> Bytes -> Bytes
+joinFrom i parts acc =
+    case Vector.get i parts of
+        Just part ->
+            joinFrom (i + 1)
+                parts
+                (concat
+                    (if i > 0 then
+                        concat acc (bytes " ")
+
+                     else
+                        acc
+                    )
+                    part
+                )
+
+        Nothing ->
+            acc
+
+
+valueToBytes : Value -> Bytes
+valueToBytes x =
+    case x of
+        VNull ->
+            bytes "null?"
+
+        VCar ->
+            bytes "car"
+
+        VCdr ->
+            bytes "cdr"
+
+        VCons ->
+            bytes "cons"
+
+        VPlus ->
+            bytes "plus"
+
+        VEq ->
+            bytes "eq?"
+
+        VPair ->
+            bytes "pair?"
+
+        VSymbol special ->
+            specialToBytes special
+
+        VLambda _ params body ->
+            concat (concat (concat (bytes "(lambda (") (joinFrom 0 params Vector.empty)) (bytes ") "))
+                (concat (sexpToBytes body) (bytes ")"))
+
+        VTrue ->
+            bytes "true"
+
+        VFalse ->
+            bytes "false"
+
+        VNumber n ->
+            intToBytes n
+
+        VListNil ->
+            bytes "()"
+
+        VList left right ->
+            concat (concat (concat (bytes "(") (valueToBytes left)) (bytes " . "))
+                (concat (valueToBytes right) (bytes ")"))
+
+
+
+-- Evaluator
+
+
+quote : SExp -> Value
+quote x =
+    case x of
+        Special form ->
+            VSymbol form
+
+        SExpCons left right ->
+            VList (quote left) (quote right)
+
+        Paren exprs ->
+            Vector.foldr (\expr acc -> VList (quote expr) acc) VListNil exprs
+
+
+{-| `items[i]`; the callers test the length, `Paren` of nothing cannot be met.
+-}
+item : Int -> Vector SExp -> SExp
+item i items =
+    case Vector.get i items of
+        Just x ->
+            x
+
+        Nothing ->
+            Paren Vector.empty
+
+
+arg : Int -> Vector Value -> Value
+arg i args =
+    case Vector.get i args of
+        Just x ->
+            x
+
+        Nothing ->
+            VListNil
+
+
+typeError : String -> Result EvalError a
+typeError text =
+    Err (TypeError (bytes text))
+
+
+invalidArguments : String -> Result EvalError a
+invalidArguments text =
+    Err (InvalidArguments (bytes text))
+
+
+evalCond : HashMap Value -> Vector SExp -> Result EvalError Value
+evalCond env clauses =
+    case Vector.get 0 clauses of
+        Nothing ->
+            Ok VListNil
+
+        Just (Paren clause) ->
+            if Vector.length clause >= 2 then
+                case eval env (item 0 clause) of
+                    Ok VTrue ->
+                        eval env (item 1 clause)
+
+                    Ok VFalse ->
+                        evalCond env (Vector.slice 1 (Vector.length clauses) clauses)
+
+                    Ok _ ->
+                        typeError "Cond test must evaluate to boolean"
+
+                    Err e ->
+                        Err e
+
+            else
+                typeError "Cond clause must have test and expression"
+
+        Just _ ->
+            typeError "Cond clause must be a list"
+
+
+evalBinding : SExp -> Result EvalError (HashMap Value) -> Result EvalError (HashMap Value)
+evalBinding binding acc =
+    case acc of
+        Err e ->
+            Err e
+
+        Ok env ->
+            case binding of
+                Paren pair ->
+                    if Vector.length pair == 2 then
+                        case item 0 pair of
+                            Special (SSymbol name) ->
+                                case eval env (item 1 pair) of
+                                    Ok value ->
+                                        Ok (HashMap.insert name value env)
+
+                                    Err e ->
+                                        Err e
+
+                            _ ->
+                                typeError "Let binding name must be a symbol"
+
+                    else
+                        typeError "Let binding must be a pair"
+
+                _ ->
+                    typeError "Let binding must be a list"
+
+
+evalLet : HashMap Value -> Vector SExp -> SExp -> Result EvalError Value
+evalLet env outer body =
+    case Vector.get 0 outer of
+        Just (Paren bindings) ->
+            case Vector.foldl evalBinding (Ok env) bindings of
+                Ok newEnv ->
+                    eval newEnv body
+
+                Err e ->
+                    Err e
+
+        _ ->
+            typeError "Let bindings must be a list"
+
+
+{-| Morphic's `Result.all_ok`: the values, or the first error.
+-}
+allOk : Vector (Result EvalError a) -> Result EvalError (Vector a)
+allOk results =
+    Vector.foldl
+        (\x acc ->
+            case ( acc, x ) of
+                ( Ok vals, Ok val ) ->
+                    Ok (Vector.push val vals)
+
+                ( Err e, _ ) ->
+                    Err e
+
+                ( _, Err e ) ->
+                    Err e
+        )
+        (Ok Vector.empty)
+        results
+
+
+paramName : SExp -> Result EvalError Bytes
+paramName param =
+    case param of
+        Special (SSymbol name) ->
+            Ok name
+
+        _ ->
+            typeError "Lambda parameters must be symbols"
+
+
+evalForm : HashMap Value -> SpecialForm -> Result EvalError Value
+evalForm env form =
+    case form of
+        SCar ->
+            Ok VCar
+
+        SCdr ->
+            Ok VCdr
+
+        SCons ->
+            Ok VCons
+
+        SPlus ->
+            Ok VPlus
+
+        STrue ->
+            Ok VTrue
+
+        SElse ->
+            Ok VTrue
+
+        SFalse ->
+            Ok VFalse
+
+        SEq ->
+            Ok VEq
+
+        SPair ->
+            Ok VPair
+
+        SLambda ->
+            typeError "lambda cannot be used as a value"
+
+        SQuote ->
+            typeError "quote cannot be used as a value"
+
+        SIf ->
+            typeError "if cannot be used as a value"
+
+        SCond ->
+            typeError "cond cannot be used as a value"
+
+        SLet ->
+            typeError "let cannot be used as a value"
+
+        SNumber n ->
+            Ok (VNumber n)
+
+        SSymbol name ->
+            case HashMap.get name env of
+                Just value ->
+                    Ok value
+
+                Nothing ->
+                    Err (UndefinedVariable name)
+
+
+eval : HashMap Value -> SExp -> Result EvalError Value
+eval env expr =
+    case expr of
+        SExpCons _ _ ->
+            Err (InvalidExpression (bytes "SCons not valid for eval"))
+
+        Special form ->
+            evalForm env form
+
+        Paren items ->
+            case Vector.get 0 items of
+                Nothing ->
+                    Ok VListNil
+
+                Just (Special SLambda) ->
+                    if Vector.length items >= 3 then
+                        case item 1 items of
+                            Paren params ->
+                                case allOk (Vector.map paramName params) of
+                                    Ok names ->
+                                        Ok (VLambda env names (item 2 items))
+
+                                    Err e ->
+                                        Err e
+
+                            _ ->
+                                typeError "Lambda parameters must be a list"
+
+                    else
+                        invalidArguments "Lambda requires 3 arguments"
+
+                Just (Special SQuote) ->
+                    if Vector.length items >= 2 then
+                        case item 1 items of
+                            Special form ->
+                                Ok (VSymbol form)
+
+                            Paren _ ->
+                                Ok (quote (item 1 items))
+
+                            _ ->
+                                typeError "Quote expects symbol or list"
+
+                    else
+                        invalidArguments "Quote requires 1 argument"
+
+                Just (Special SIf) ->
+                    if Vector.length items >= 4 then
+                        case eval env (item 1 items) of
+                            Ok VTrue ->
+                                eval env (item 2 items)
+
+                            Ok VFalse ->
+                                eval env (item 3 items)
+
+                            Ok _ ->
+                                typeError "If condition must evaluate to boolean"
+
+                            Err e ->
+                                Err e
+
+                    else
+                        invalidArguments "If requires 3 arguments"
+
+                Just (Special SCond) ->
+                    if Vector.length items >= 2 then
+                        evalCond env (Vector.slice 1 (Vector.length items) items)
+
+                    else
+                        invalidArguments "Cond requires at least 1 clause"
+
+                Just (Special SLet) ->
+                    if Vector.length items >= 3 then
+                        evalLet env (Vector.singleton (item 1 items)) (item 2 items)
+
+                    else
+                        invalidArguments "Let requires at least 2 arguments"
+
+                Just _ ->
+                    let
+                        head =
+                            eval env (item 0 items)
+
+                        args =
+                            Vector.slice 1 (Vector.length items) items
+                    in
+                    case allOk (Vector.map (\a -> eval env a) args) of
+                        Ok values ->
+                            case head of
+                                Ok function ->
+                                    evalApply env function values
+
+                                Err e ->
+                                    Err e
+
+                        Err e ->
+                            Err e
+
+
+boolean : Bool -> Result EvalError Value
+boolean b =
+    if b then
+        Ok VTrue
+
+    else
+        Ok VFalse
+
+
+sameValue : Value -> Value -> Bool
+sameValue x y =
+    case ( x, y ) of
+        ( VNumber a, VNumber b ) ->
+            a == b
+
+        ( VTrue, VTrue ) ->
+            True
+
+        ( VFalse, VFalse ) ->
+            True
+
+        ( VListNil, VListNil ) ->
+            True
+
+        ( VNull, VNull ) ->
+            True
+
+        ( VCar, VCar ) ->
+            True
+
+        ( VCdr, VCdr ) ->
+            True
+
+        ( VCons, VCons ) ->
+            True
+
+        ( VEq, VEq ) ->
+            True
+
+        ( VPair, VPair ) ->
+            True
+
+        ( VPlus, VPlus ) ->
+            True
+
+        ( VSymbol a, VSymbol b ) ->
+            specialEqual a b
+
+        _ ->
+            False
+
+
+isNumber : Value -> Bool
+isNumber v =
+    case v of
+        VNumber _ ->
+            True
+
+        _ ->
+            False
+
+
+allNumbers : Int -> Vector Value -> Bool
+allNumbers i args =
+    case Vector.get i args of
+        Just v ->
+            isNumber v && allNumbers (i + 1) args
+
+        Nothing ->
+            True
+
+
+bindFrom : Int -> Vector ( Bytes, Value ) -> HashMap Value -> HashMap Value
+bindFrom i pairs env =
+    case Vector.get i pairs of
+        Just ( name, value ) ->
+            bindFrom (i + 1) pairs (HashMap.insert name value env)
+
+        Nothing ->
+            env
+
+
+evalApply : HashMap Value -> Value -> Vector Value -> Result EvalError Value
+evalApply env function args =
+    case function of
+        VEq ->
+            if Vector.length args == 2 then
+                boolean (sameValue (arg 0 args) (arg 1 args))
+
+            else
+                invalidArguments "eq? requires exactly two arguments"
+
+        VPair ->
+            if Vector.length args == 1 then
+                case arg 0 args of
+                    VList _ _ ->
+                        Ok VTrue
+
+                    _ ->
+                        Ok VFalse
+
+            else
+                invalidArguments "pair? requires exactly one argument"
+
+        VCar ->
+            if Vector.length args == 1 then
+                case arg 0 args of
+                    VListNil ->
+                        typeError "Cannot take car of empty list"
+
+                    VList left _ ->
+                        Ok left
+
+                    _ ->
+                        typeError "car requires a list argument"
+
+            else
+                invalidArguments "car requires exactly one argument"
+
+        VCdr ->
+            if Vector.length args == 1 then
+                case arg 0 args of
+                    VListNil ->
+                        typeError "Cannot take cdr of empty list"
+
+                    VList _ right ->
+                        Ok right
+
+                    _ ->
+                        typeError "cdr requires a list argument"
+
+            else
+                invalidArguments "cdr requires exactly one argument"
+
+        VCons ->
+            if Vector.length args == 2 then
+                Ok (VList (arg 0 args) (arg 1 args))
+
+            else
+                invalidArguments "cons requires exactly two arguments"
+
+        VPlus ->
+            if allNumbers 0 args then
+                Ok
+                    (VNumber
+                        (Vector.foldl
+                            (\v acc ->
+                                case v of
+                                    VNumber n ->
+                                        acc + n
+
+                                    _ ->
+                                        acc
+                            )
+                            0
+                            args
+                        )
+                    )
+
+            else
+                typeError "plus requires numeric arguments"
+
+        VNull ->
+            if Vector.length args == 1 then
+                case arg 0 args of
+                    VListNil ->
+                        Ok VTrue
+
+                    _ ->
+                        Ok VFalse
+
+            else
+                invalidArguments "null? requires exactly one argument"
+
+        VLambda closureEnv params body ->
+            if Vector.length args == Vector.length params then
+                eval (bindFrom 0 (zipFrom 0 params args Vector.empty) closureEnv) body
+
+            else
+                invalidArguments "Wrong number of arguments"
+
+        _ ->
+            Err
+                (TypeError
+                    (concat (bytes "First item in application must be a function, got ") (valueToBytes function))
+                )
+
+
+zipFrom : Int -> Vector Bytes -> Vector Value -> Vector ( Bytes, Value ) -> Vector ( Bytes, Value )
+zipFrom i names values acc =
+    case ( Vector.get i names, Vector.get i values ) of
+        ( Just name, Just value ) ->
+            zipFrom (i + 1) names values (Vector.push ( name, value ) acc)
+
+        _ ->
+            acc
+
+
+runProgram : Bytes -> Bytes
+runProgram input =
+    let
+        tokens =
+            tokenizeFrom input 0 Vector.empty Vector.empty
+    in
+    case parseExpr tokens 0 of
+        Err UnexpectedToken ->
+            bytes "Parse error: Unexpected token"
+
+        Err UnexpectedEndOfInput ->
+            bytes "Parse error: Unexpected end of input"
+
+        Ok ( expr, _ ) ->
+            case eval HashMap.empty expr of
+                Err (UndefinedVariable name) ->
+                    concat (bytes "Undefined variable: ") name
+
+                Err (TypeError message) ->
+                    concat (bytes "Type error: ") message
+
+                Err (InvalidArguments message) ->
+                    concat (bytes "Invalid arguments: ") message
+
+                Err (InvalidExpression message) ->
+                    concat (bytes "Invalid expression: ") message
+
+                Ok value ->
+                    valueToBytes value
+
+
+{-| The first `count` lines of the input, each with its newline; past the end, empty lines.
+-}
+readLines : Int -> List String -> List String -> List String
+readLines count input acc =
+    if count <= 0 then
+        List.reverse acc
+
+    else
+        case input of
+            line :: rest ->
+                readLines (count - 1) rest ((line ++ "\n") :: acc)
+
+            [] ->
+                readLines (count - 1) [] ("\n" :: acc)
+
+
+main : Cli.Program
+main =
+    Kernel.main_
+        (\input ->
+            let
+                program =
+                    bytes (String.concat (readLines 1000 input []))
+            in
+            ( \_ -> runProgram program, \out -> toText out ++ "\n" )
+        )

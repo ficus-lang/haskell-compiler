@@ -1,0 +1,144 @@
+module Main exposing (main)
+
+{-| Morphic bench_calc.mor. Input: repetitions, then one arithmetic expression a line. The timed kernel parses and
+evaluates all of them.
+-}
+
+import ByteText exposing (Bytes)
+import Cli
+import Kernel
+import Parse exposing (Parse)
+import Vector exposing (Vector)
+import Word8
+
+
+type Expr
+    = Const Int
+    | Add Expr Expr
+    | Sub Expr Expr
+    | Mul Expr Expr
+    | Div Expr Expr
+
+
+eval : Expr -> Int
+eval e =
+    case e of
+        Const x ->
+            x
+
+        Add x y ->
+            eval x + eval y
+
+        Sub x y ->
+            eval x - eval y
+
+        Mul x y ->
+            eval x * eval y
+
+        Div x y ->
+            eval x // eval y
+
+
+digit : Parse Int
+digit =
+    Parse.map (Parse.byteRange 48 57) (\x -> Word8.toInt x - 48)
+
+
+int : Parse Int
+int =
+    Parse.many1Fold digit 0 (\x y -> x * 10 + y)
+
+
+space : Parse ()
+space =
+    Parse.map (Parse.or (Parse.byteEq 32) (Parse.or (Parse.byteEq 10) (Parse.byteEq 9))) (\_ -> ())
+
+
+spaces : Parse ()
+spaces =
+    Parse.skipMany0 space
+
+
+spaced : Parse a -> Parse a
+spaced p =
+    Parse.skipPre spaces (Parse.skipPost p spaces)
+
+
+atomicExpr : () -> Parse Expr
+atomicExpr () =
+    Parse.or (Parse.map int Const)
+        (Parse.lazy
+            (\() ->
+                Parse.skipPre (Parse.byteEq 40) (Parse.skipPost (spaced (expr ())) (Parse.byteEq 41))
+            )
+        )
+
+
+operatorChain : Parse Expr -> Parse (Expr -> Expr -> Expr) -> Parse Expr
+operatorChain elem operator =
+    Parse.andThen elem
+        (\lhs ->
+            Parse.many0Fold
+                (Parse.andThen (spaced operator)
+                    (\op -> Parse.andThen elem (\rhs -> Parse.pure ( op, rhs )))
+                )
+                lhs
+                (\accum ( op, rhs ) -> op accum rhs)
+        )
+
+
+mulOperator : Parse (Expr -> Expr -> Expr)
+mulOperator =
+    Parse.or (Parse.map (Parse.byteEq 42) (\_ -> Mul)) (Parse.map (Parse.byteEq 47) (\_ -> Div))
+
+
+mulExpr : () -> Parse Expr
+mulExpr () =
+    operatorChain (atomicExpr ()) mulOperator
+
+
+addOperator : Parse (Expr -> Expr -> Expr)
+addOperator =
+    Parse.or (Parse.map (Parse.byteEq 43) (\_ -> Add)) (Parse.map (Parse.byteEq 45) (\_ -> Sub))
+
+
+addExpr : () -> Parse Expr
+addExpr () =
+    operatorChain (mulExpr ()) addOperator
+
+
+expr : () -> Parse Expr
+expr () =
+    spaced (addExpr ())
+
+
+evalExprs : Vector Bytes -> Vector Int
+evalExprs inputs =
+    Vector.map
+        (\text ->
+            case Parse.parseAll text (expr ()) of
+                Just e ->
+                    eval e
+
+                -- Morphic panics here; a wrong 0 would fail the output check
+                Nothing ->
+                    0
+        )
+        inputs
+
+
+render : Vector Int -> String
+render results =
+    String.concat (List.map (\n -> String.fromInt n ++ "\n") (Vector.toList results))
+
+
+main : Cli.Program
+main =
+    Kernel.main_
+        (\input ->
+            let
+                exprs =
+                    Vector.fromList (List.map ByteText.fromString (ByteText.lines input))
+            in
+            ( \_ -> evalExprs exprs, render )
+        )

@@ -1,0 +1,6 @@
+[
+ {"name": "tasks-pingpong-ficus", "lang": "ficus", "threads": [1, 8], "cmd": ["{dir}/pingpong", "2000000"], "expect": "pingpong rounds=2000000 sum=2000001000000\n"},
+ {"name": "tasks-pingpong-haskell", "lang": "haskell", "threads": [1, 8], "cmd": ["{dir}/pingpong-hs", "2000000", "+RTS", "-M6g", "-RTS"], "expect": "pingpong rounds=2000000 sum=2000001000000\n"},
+ {"name": "tasks-spawn-ficus", "lang": "ficus", "threads": [1, 8], "cmd": ["{dir}/spawn", "1000000"], "expect": "spawn count=1000000 done=1000000\n"},
+ {"name": "tasks-spawn-haskell", "lang": "haskell", "threads": [1, 8], "cmd": ["{dir}/spawn-hs", "1000000", "+RTS", "-M6g", "-RTS"], "expect": "spawn count=1000000 done=1000000\n"}
+]

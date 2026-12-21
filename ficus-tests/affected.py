@@ -16,6 +16,7 @@ import argparse, os, re, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STEP = re.compile(r"^step ([a-z0-9-]+)(;| |$)")
+MANUAL = ("benchtime",)    # BENCH-T: timing, submitted alone: no file (nor '*') chooses it
 
 
 def gate_steps(gates):
@@ -90,7 +91,7 @@ def choose(files, mapf, gates):
         r = rule_of(f, rules)
         if r is None: unmapped.append(f); want.update(allsteps); continue
         want.update(expand(r[3], groups, allsteps))
-    steps = [s for s in allsteps if s in want and s != "summary"]
+    steps = [s for s in allsteps if s in want and s != "summary" and s not in MANUAL]
     if steps and "summary" in allsteps: steps.append("summary")
     return steps, unmapped
 

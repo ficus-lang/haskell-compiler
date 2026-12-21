@@ -1,0 +1,45 @@
+module Main exposing (main)
+
+{-| Morphic bench_rbtree.mor, "rbtree". Input: repetitions, the word rbtree (unused here), size. -}
+
+import Cli
+import Kernel
+import RbTree exposing (Tree(..))
+
+
+make : Int -> Tree -> Tree
+make n t =
+    if n <= 0 then
+        t
+
+    else
+        let
+            n1 =
+                n - 1
+        in
+        make n1 (RbTree.insert t n1 (RbTree.modulo n1 10 == 0))
+
+
+testRbtree : Int -> Int
+testRbtree n =
+    RbTree.fold (make n Leaf)
+        0
+        (\_ v r ->
+            if v then
+                r + 1
+
+            else
+                r
+        )
+
+
+main : Cli.Program
+main =
+    Kernel.main_
+        (\input ->
+            let
+                size =
+                    Kernel.int (Maybe.withDefault "" (List.head (List.drop 1 input)))
+            in
+            ( \_ -> testRbtree size, \n -> String.fromInt n ++ "\n" )
+        )

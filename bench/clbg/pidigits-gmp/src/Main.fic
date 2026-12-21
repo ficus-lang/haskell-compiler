@@ -1,0 +1,71 @@
+module Main exposing (main)
+
+{-| Benchmarks Game pidigits with GMP through the C interface (c/shim.c). -}
+
+import Bench
+import Cli
+import Console
+import Task exposing (Task)
+
+
+extern task "pd_init" init : Task Never ()
+
+
+extern task "pd_next" nextTerm : Int -> Task Never Int
+
+
+extern task "pd_digit" digit : Int -> Task Never Int
+
+
+extern task "pd_eliminate" eliminate : Int -> Task Never ()
+
+
+spigot : Int -> Int -> Int -> String -> Task Never ()
+spigot n k found line =
+    if found >= n then
+        Task.succeed ()
+
+    else
+        nextTerm k
+            |> Task.andThen
+                (\bigger ->
+                    if bigger == 1 then
+                        spigot n (k + 1) found line
+
+                    else
+                        Task.map2 Tuple.pair (digit 3) (digit 4)
+                            |> Task.andThen
+                                (\( d, e ) ->
+                                    if d /= e then
+                                        spigot n (k + 1) found line
+
+                                    else
+                                        emit n (k + 1) (found + 1) (line ++ String.fromInt d) d
+                                )
+                )
+
+
+emit : Int -> Int -> Int -> String -> Int -> Task Never ()
+emit n k count line d =
+    eliminate d
+        |> Task.andThen
+            (\_ ->
+                if modBy 10 count == 0 || count == n then
+                    Console.printLine (String.padRight 10 ' ' line ++ "\t:" ++ String.fromInt count)
+                        |> Task.andThen (\_ -> spigot n k count "")
+
+                else
+                    spigot n k count line
+            )
+
+
+run : Int -> Task String ()
+run n =
+    init
+        |> Task.andThen (\_ -> spigot n 1 0 "")
+        |> Task.mapError never
+
+
+main : Cli.Program
+main =
+    Bench.program (Bench.argument 27 |> Task.andThen run)
