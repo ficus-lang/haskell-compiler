@@ -28,6 +28,16 @@ for cc in gcc clang; do
     else echo "FAIL build $t ($cc)"; cat "$tmp/fic_$t.$cc.err"; bad=1; fi
   done
 done
+# RT-PERF1 (5): shiftRightBy is a plain arithmetic `>>` of a signed value (fic_num.h checks at compile time that the compiler shifts so): the bit
+# tests, and the sized ones, also under TinyC where it is there
+if command -v tcc >/dev/null; then
+  for t in test_bitwise test_sized; do
+    if tcc -std=c99 -Wall -I "$rt" -I "$here" "$here/$t.c" -o "$tmp/fic_$t.tcc" -lm 2>"$tmp/fic_$t.tcc.err" && [ ! -s "$tmp/fic_$t.tcc.err" ]; then
+      (ulimit -s 256; "$tmp/fic_$t.tcc") > "$tmp/fic_$t.tcc.out" 2>&1
+      if cmp -s "$tmp/fic_$t.tcc.out" "$here/$t.expected"; then echo "ok   $t (tcc)"; else echo "FAIL run $t (tcc)"; bad=1; fi
+    else echo "FAIL build $t (tcc)"; cat "$tmp/fic_$t.tcc.err"; bad=1; fi
+  done
+fi
 # T1c-1: the MT runtime (fic_rt.h with -DFIC_MT: the fic_mt_*.h files of its FIC_MT groups). test_mt: one extra thread; test_conc: a
 # stress with several threads, also under ThreadSanitizer (no report allowed; skipped with a note when the compiler has no TSan
 # runtime). Under SAN the pool stays on (remote free needs the slabs) and ASan poisons its free cells; test_conc also runs without it.

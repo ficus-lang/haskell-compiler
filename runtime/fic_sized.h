@@ -81,7 +81,7 @@ static int64_t fic_sz_##T##_not(int64_t a) { return WRAP(~(uint64_t)a); } \
 static int64_t fic_sz_##T##_shl(int64_t n, int64_t a) { return WRAP((uint64_t)a << (n & (BITS - 1))); } \
 static int64_t fic_sz_##T##_shr(int64_t n, int64_t a) { \
   int s = (int)(n & (BITS - 1)); \
-  if (SGN && a < 0) return (int64_t)~(~(uint64_t)a >> s); \
+  if (SGN) return a >> s;                                  /* arithmetic (fic_num.h checks it); the held value is sign extended */ \
   return (int64_t)((uint64_t)a >> s); } \
 static int64_t fic_sz_##T##_popcount(int64_t a) { return fic_sz_popcount((uint64_t)a & MASK); } \
 static int64_t fic_sz_##T##_clz(int64_t a) { return fic_sz_clz((uint64_t)a & MASK, BITS); } \
