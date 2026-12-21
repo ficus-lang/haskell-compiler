@@ -8,6 +8,7 @@ pipe  scripts on a pipe: expressions, definitions, types, imports, multi-line in
 fic   REPL-FIC, Ficus syntax: ranges (one line, several lines, definitions, wrong ones) and `import Vector`, in the repl's own directory and in
       a project; `extern` stays an Elm name. NEW against REF, and the text that must appear
 elm   plain Elm inputs, incomplete ones included: NEW and REF against Elm 0.19.3 (--elm, default bin/elm0193 of the workspace), byte for byte
+      after the banner (WIN-FIX1: ours says Ficus and its version, checked apart)
 child NEW only: a fault of the child that evaluates (it is killed by SIGSEGV, by a made-up interpreter) loses one input and not the session;
       the hidden command with arguments that are not its own
 pty   Ctrl+C and Ctrl+D on a pseudo-terminal (ficus-tests/repl/replpty.py, mode plain) for both; the Haskell compiler's own editor features
@@ -15,11 +16,14 @@ pty   Ctrl+C and Ctrl+D on a pseudo-terminal (ficus-tests/repl/replpty.py, mode 
 
 Each compiler has a home of its own, a copy of elm-home-difftest (ELM_HOME; the repl writes its cache and its history there, never in ~/.ficus or
 ~/.elm), and a working directory of its own. Needs node. The gate step fixedpoint runs this file through e1smoke.py (part repl)."""
-import argparse, os, shutil, subprocess, sys
+import argparse, os, re, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import e1smoke
+
+# the version in the banner of `repl` (compiler/src/Ficus/Dist.hs ficusVersion)
+FICUS_VERSION = re.search(r'^ficusVersion = "([^"]*)"', open(os.path.join(os.path.dirname(os.path.dirname(HERE)), "compiler", "src", "Ficus", "Dist.hs")).read(), re.M).group(1)
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
 PTY = os.path.join(ROOT, "ficus-tests", "repl", "replpty.py")
@@ -105,6 +109,19 @@ def run(exe, args, cwd, env, stdin, limit=300):
     return p.returncode, p.stdout, p.stderr
 
 
+# the first two lines of the repl's output without their colors (the third, 80 dashes, and the empty line are the same in both and stay compared)
+FICUS_BANNER = ("---- Ficus %s %s" % (FICUS_VERSION, "-" * (68 - len(FICUS_VERSION))), "Say :help for help and :exit to exit!")
+ELM_BANNER = ("---- Elm 0.19.3 " + "-" * 64, "Say :help for help and :exit to exit! More at <https://elm-lang.org/0.19.3/repl>")
+
+
+def banner(out):
+    """(the length of the banner at the start of `out`: its first two lines, those lines without colors)"""
+    lines = out.split(b"\n", 2)
+    if len(lines) < 3: return 0, None
+    plain = tuple(re.sub(rb"\x1b\[[0-9;]*m", b"", l).decode(errors="replace") for l in lines[:2])
+    return len(lines[0]) + len(lines[1]) + 2, plain
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--new", required=True); ap.add_argument("--ref", required=True)
@@ -172,8 +189,13 @@ def main():
             dirs[k] = os.path.join(work, "cwd-elm-" + k); os.makedirs(dirs[k])
         for name, text in ELM:
             got = {k: capture(exe, dirs[k], homes[k], text) for k, exe in every.items()}
+            # WIN-FIX1: the banner says Ficus and its version (Repl.hs): checked for NEW and REF, and left out of the comparison with Elm
+            banners = {k: banner(got[k][1]) for k in every}
+            say(banners["new"][1] == banners["ref"][1] == FICUS_BANNER and banners["elm"][1] == ELM_BANNER,
+                "Elm 0.19.3, %s: the banners (%r)" % (name, {k: b[1] for k, b in banners.items()}))
+            got = {k: (c, o[banners[k][0]:], e) for k, (c, o, e) in got.items()}
             same = got["new"] == got["ref"] == got["elm"]
-            say(same, "Elm 0.19.3, %s: exit code, stdout and stderr equal" % name)
+            say(same, "Elm 0.19.3, %s: exit code, stdout after the banner and stderr equal" % name)
             if not same:
                 for k in every:
                     print("  %s: exit %d\n    stdout %r\n    stderr %r" % (k, got[k][0], got[k][1][-900:], got[k][2][-900:]))

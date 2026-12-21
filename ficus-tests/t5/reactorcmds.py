@@ -8,8 +8,9 @@ same   the same requests to both, on copies of one project: status, body and the
        files, the code page, not found, assets, /sub to /sub/, If-Modified-Since and 304, ranges, HEAD, another method, and hostile paths:
        `..` and `.`, `//` at the beginning, encoded `/` and `\\`, NUL, bad UTF-8, drives, streams, device names, control characters, a dot or
        space at the end (on Linux these files are served, as Elm serves them). Also what the rules must give (status, Location).
-host   Host on loopback: localhost, 127.0.0.1, [::1] with and without a port pass, anything else is 421; with --host=127.0.0.1 too, with
-       --host=0.0.0.0 there is no check; both addresses of localhost answer
+host   Host on loopback: localhost, 127.0.0.1, [::1] with and without a port pass (WIN-FIX1: ::1 in its other forms too, LOOPBACK_FORMS),
+       anything else is 421 and names the Host it got; with --host=127.0.0.1 too, with --host=0.0.0.0 there is no check; both addresses of
+       localhost answer
 port   a port in use (on 127.0.0.1, on ::1): exit code 1 and the text that names --port=N+1, equal; an address that is none
 child  NEW only: a page whose child process is killed (SIGSEGV) is a page with status 500 and the server goes on; a file name that begins
        with `-` is a file; the hidden command with arguments that are not its own
@@ -335,6 +336,14 @@ def cmdline(pid):
     except OSError: return []
 
 
+# WIN-FIX1: the other forms of ::1 (Develop.LoopbackHost; Windows PowerShell's Invoke-WebRequest got 421 for http://[::1]:P/ on a real
+# Windows 11), and Hosts near them that are not loopback
+LOOPBACK_FORMS = (("[0:0:0:0:0:0:0:1]:PORT", 200), ("[0000:0000:0000:0000:0000:0000:0000:0001]:PORT", 200), ("[0::1]:PORT", 200), ("[::0001]", 200),
+                  ("[::0.0.0.1]:PORT", 200), ("[::1%251]:PORT", 200), ("[::1%1]", 200), ("[::1%25eth0]:PORT", 200), ("[0:0:0:0:0:0:0:1%0]:PORT", 200),
+                  ("[::ffff:127.0.0.1]:PORT", 421), ("[::]:PORT", 421), ("[::1]:", 421), ("[::1]x", 421), ("[::1", 421), ("[::1]:PORT:1", 421),
+                  ("[::1%]:PORT", 421), ("[::1:1]:PORT", 421), ("::1", 421), ("[localhost]:PORT", 421), ("[127.0.0.1]:PORT", 421))
+
+
 def request(port, target, extra=(), method="GET", host="localhost:PORT", address="127.0.0.1", version="HTTP/1.1", timeout=300):
     """(status, {header: value}, body) of one request on its own connection; (0, {}, error) when there is no answer"""
     lines = ["%s %s %s" % (method, target, version)]
@@ -454,9 +463,12 @@ def main():
                 servers.append(s)
                 for host, status in (("localhost:PORT", 200), ("localhost", 200), ("127.0.0.1:PORT", 200), ("127.0.0.1", 200), ("[::1]:PORT", 200), ("[::1]", 200),
                                      ("LOCALHOST:PORT", 200), ("evil.example:PORT", 421), ("localhost.evil.example", 421), ("localhost:abc", 421), ("localhost:", 421),
-                                     ("127.0.0.2", 421), ("[::2]", 421), ("0.0.0.0", 421), ("", 421)):
+                                     ("127.0.0.2", 421), ("[::2]", 421), ("0.0.0.0", 421), ("", 421)) + LOOPBACK_FORMS:
                     got = request(s.port, "/notes.txt", host=host)
                     say(got[0] == status, "host, %s: Host %r gives %d (%s)" % (k, host, status, got[0]))
+                    if status == 421:
+                        named = b"The request named: " + host.replace("PORT", str(s.port)).encode() + b"\n"
+                        say(got[2].endswith(named), "host, %s: the 421 for Host %r names it (%r)" % (k, host, got[2][-80:]))
                 got = request(s.port, "/notes.txt", host=None, version="HTTP/1.0")
                 say(got[0] == 200, "host, %s: HTTP/1.0 without Host gives 200 (%s)" % (k, got[0]))
                 got = request(s.port, "/notes.txt", host=None)

@@ -16,6 +16,7 @@ import kernels
 CASES = os.path.join(HERE, "kernels")
 DIRS = ["compiler/src", "src/utils", "src/sequential", "builder/src"]
 AUTOGEN = "autogen"
+TERMINAL = ["Develop/LoopbackHost.hs"]      # modules of terminal/src that cases use (WIN-FIX1: KernelLoopback), linked into compiler/src
 BY_HAND = ["BenchSize", "Counter"]          # modules of the cases with a Ficus text and C of their own
 
 MAIN = r'''module Main exposing (main)
@@ -72,6 +73,10 @@ def sources(H, work, cases):
             if e != "Main.hs": os.symlink(os.path.join(ROOT, x, e), os.path.join(d, x, e))
     for f in sorted(os.listdir(cases)):
         if f.endswith(".hs"): os.symlink(os.path.join(cases, f), os.path.join(d, "compiler/src", f))
+    for f in TERMINAL:
+        q = os.path.join(d, "compiler/src", f)
+        os.makedirs(os.path.dirname(q), exist_ok=True)
+        if not os.path.lexists(q): os.symlink(os.path.join(ROOT, "terminal/src", f), q)
     # for the splices of embedFiles, and for t5 (T5.Embedded)
     for x in ("runtime", "overlay", "core-packages", "elm.cabal"):
         if not os.path.lexists(os.path.join(d, x)): os.symlink(os.path.join(ROOT, x), os.path.join(d, x))
@@ -129,14 +134,17 @@ def check(H, t5, compiler, work, packages):
     for name, lines in (("want.txt", want), ("got.txt", got)): H.write(os.path.join(work, name), "".join(l + "\n" for l in lines))
     if rc: print("FAIL kernels: exit %d %s" % (rc, err.strip()[-300:]))
     bad = abs(len(want) - len(got))
+    # unit cases (KernelLoopback): a line that says WRONG is a failure, whether both sides print it or not
+    wrong = [w for w in want if w.endswith(" WRONG") or " WRONG, " in w]
+    for w in wrong[:20]: print("FAIL kernels: unit case: %s" % w[:200])
     if bad: print("FAIL kernels: Haskell printed %d lines, Ficus %d" % (len(want), len(got)))
     for w, g in zip(want, got):
         if w == g: continue
         bad += 1
         at = next((j for j, (x, y) in enumerate(zip(w, g)) if x != y), min(len(w), len(g)))
         print("FAIL kernels %s: at %d\n  haskell %s\n  ficus   %s" % (" ".join(w.split()[:2])[:60], at, w[max(0, at - 60):at + 80], g[max(0, at - 60):at + 80]))
-    print("t5 kernels: %d lines, %d differing" % (len(want), bad))
-    return bad + (rc != 0)
+    print("t5 kernels: %d lines, %d differing, %d unit cases wrong" % (len(want), bad, len(wrong)))
+    return bad + len(wrong) + (rc != 0)
 
 
 BENCH = [("names in a Map", 1, 100000), ("String", 2, 200000), ("Builder", 3, 400000), ("Bytes.Encode, Decode", 4, 100000), ("Parse.Primitives", 5, 40000),

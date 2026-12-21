@@ -105,7 +105,20 @@ int t5_repl_read(fic_str *ok, fic_str *err) {
   if (take_line(ok)) return 0;
   return win_read(ok);
 }
+
+/* withReader, when the session begins (WIN-FIX1): from here on Ctrl+C never ends the program (t5_repl_winctl.h) */
+int t5_repl_begin(fic_str *err) {
+  (void)err;
+  ctl_begin();
+  return 0;
+}
 #else
+/* withReader, when the session begins: nothing to do here (SIGINT is caught while a read waits, as before) */
+int t5_repl_begin(fic_str *err) {
+  (void)err;
+  return 0;
+}
+
 int t5_repl_read(fic_str *ok, fic_str *err) {
   struct sigaction on, before;
   (void)err;

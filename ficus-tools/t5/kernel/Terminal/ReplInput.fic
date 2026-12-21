@@ -27,9 +27,11 @@ childEval =
     True
 
 
+{-| WIN-FIX1: on Windows, Ctrl+C is this program's from here to its end (t5_repl_winctl.h): it never ends the session.
+-}
 withReader : (Reader -> IO a) -> IO a
 withReader body =
-    body Reader
+    T5.IO.chain (Task.onError (\_ -> T5.IO.ok ()) beginRaw) (\_ -> body Reader)
 
 
 setCompletions : Reader -> List ( String, Bool ) -> IO ()
@@ -74,3 +76,4 @@ toLine reply =
 
 
 extern task "t5_repl_read" readRaw : Task String String
+extern task "t5_repl_begin" beginRaw : Task String ()

@@ -15,13 +15,16 @@ import reactorcmds
 import replcmds
 import winreactor
 import winrepl
+import windkitfix1
 import winsmoke
 
 ROOT = e1build.ROOT
 PACKAGES = ["elm/core", "elm/html", "elm/json", "elm/virtual-dom", "elm/browser", "elm/time", "elm/url"]
 # names that a Windows folder cannot hold
 NOT_ON_WINDOWS = {"back\\slash", "trail.", "space ", "con", "nul.txt", "a:b.txt", "ctl\x01.txt"}
-# the scripts of winrepl.CONSOLE: on Windows Ctrl+C is the key (the console makes the signal of it; Wine's only while a read waits)
+# the scripts of winrepl.CONSOLE: on Windows wincon.exe types them at a pseudoconsole (WIN-FIX1: \\c and ctrlc are the Ctrl+C of a keyboard
+# there; the key events of WriteConsoleInputW never were), under Wine with key events (Ctrl+C the key, which Wine's console makes a signal
+# of while a read waits, and ctrlc GenerateConsoleCtrlEvent)
 # (name, target, status, the body is compared): GET with Host localhost:P on 127.0.0.1, unless the name says ::1
 GETS = [("index", "/", 200, False), ("A.elm", "/src/A.elm", 200, True), ("B.fic", "/src/B.fic", 200, True), ("Bad.elm", "/src/Bad.elm", 200, False),
         ("notes", "/notes.txt", 200, True), ("notes on ::1", "/notes.txt", 200, True), ("elm.js", "/_elm/elm.js", 200, True), ("folder", "/src", 302, False),
@@ -145,7 +148,7 @@ def main():
     if os.path.exists(kit): sys.exit("windkit4: %s is there already" % kit)
     for d in ("bin", "expected", "repl", "projects"): os.makedirs(os.path.join(kit, d))
     shutil.copy(a.exe, os.path.join(kit, "bin", "ficus.exe"))
-    for src, out, libs in (("windkit4.c", "kit4.exe", ["-lws2_32"]), ("wincon.c", "wincon.exe", [])):
+    for src, out, libs in (("windkit4.c", "kit4.exe", ["-lws2_32", "-ladvapi32"]), ("wincon.c", "wincon.exe", [])):     # with windkitfix1.c, winconpty.h
         subprocess.run([a.mingw, "-O1", "-w", "-municode", os.path.join(HERE, src), "-static", "-o", os.path.join(kit, out)] + libs, check=True)
     home = os.path.join(kit, "home", "0.19.3", "packages"); src = os.path.join(e1smoke.HOME_SRC, "packages")
     for p in PACKAGES: shutil.copytree(os.path.join(src, p), os.path.join(home, p), ignore=shutil.ignore_patterns("artifacts*"))
@@ -165,7 +168,8 @@ def main():
         cases.append("|".join(["pipe", key] + args))
     for i, (name, cp, steps, want, code) in enumerate(winrepl.CONSOLE):
         key = "console-%d" % (i + 1)
-        put("repl/%s.script" % key, "\r\n".join({"file MARK": "sleep 4000", "ctrlc": "type \\c"}.get(s, s) for s in steps if not s.startswith("WINE ")) + "\r\n")
+        # WIN-FIX1: WINE lines stay (wincon.exe does them under Wine only); ctrlc stays (wincon's pty mode on Windows: the key of a keyboard)
+        put("repl/%s.script" % key, "\r\n".join({"file MARK": "sleep 4000"}.get(s, s) for s in steps) + "\r\n")
         put("expected/%s.want" % key, "\n".join(w.replace("\n", "\\n") for w in want) + "\n"); put("expected/%s.code" % key, "%d\n" % code)
         cases.append("console|%s|%s|--no-colors" % (key, cp))
 
@@ -187,17 +191,19 @@ def main():
             if g[0] != status: sys.exit("windkit4: Linux gives %s for %s" % (g[0], target))
             put("expected/get-%s.body" % key, g[2])
         cases.append("get|%s|%s|%s|%d" % (key, address, target, status))
+    cases += ["host|" + c.split("|", 1)[1] for c in windkitfix1.cases() if c.startswith("host|")]     # WIN-FIX1: while the server runs
     s.stop()
     cases.append("stop")
-    cases += ["port|127.0.0.1", "port|::1", "ctrlc|ctrlc"]
+    cases += ["port|127.0.0.1", "port|::1", "ctrlc|ctrlc"] + [c for c in windkitfix1.cases() if c.startswith("cache4|")]
+    windkitfix1.put_project(kit)
     put("expected/ctrlc.code", "0xC000013A\n")
     blocker = socket.socket(); blocker.bind(("127.0.0.1", 0)); blocker.listen(1); taken = blocker.getsockname()[1]
     p = subprocess.run(winsmoke.CAP + [ref, "reactor", "--port=%d" % taken], cwd=lin, env=env, capture_output=True)
     blocker.close()
     put("expected/reactor-port.err", p.stderr.replace(str(taken + 1).encode(), b"PORT1").replace(str(taken).encode(), b"PORT")); put("expected/reactor-port.code", "%d\n" % p.returncode)
     put("cases.txt", "\r\n".join(cases) + "\r\n")
-    put("RUN.txt", RUN.format(commit=commit).replace("\n", "\r\n"))
-    put("reactor.ps1", "\ufeff" + REACTOR_PS1.replace("\n", "\r\n"))
+    put("RUN.txt", windkitfix1.run_txt(RUN.format(commit=commit)).replace("\n", "\r\n"))
+    put("reactor.ps1", "\ufeff" + windkitfix1.ps1(REACTOR_PS1).replace("\n", "\r\n"))
     put("run.bat", "\r\n".join(["@echo off", "chcp 65001 >nul", 'cd /d "%~dp0"', "echo ficus.exe repl and reactor on Windows, kit WIN-D4b-4, commit " + commit + "> results.txt", "ver >> results.txt",
                                 "where node >> results.txt 2>&1", "kit4.exe", "powershell -NoProfile -ExecutionPolicy Bypass -File reactor.ps1", "echo.", "echo Done. Please send back results.txt, and see RUN.txt for the steps by hand.", "pause", ""]))
     shutil.rmtree(lin)

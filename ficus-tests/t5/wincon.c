@@ -11,8 +11,12 @@
  *   file NAME      until the file NAME is there (60 s at most, as wait)
  *   ctrlc          Ctrl+C to the console (GenerateConsoleCtrlEvent: every program on it; this one ignores it)
  *   sleep MS
+ *   WINE STEP      the step under Wine only (WIN-FIX1: Wine gives the line after a read that Ctrl+C ended to that read, which is gone)
  * Then PROGRAM has 60 s to end (else it is ended, exit code 94). What is printed: PROGRAM's exit code in hexadecimal, and a line for
- * each step that waited in vain. */
+ * each step that waited in vain.
+ * WINCON_MODE=pty (WIN-FIX1, winconpty.h): the console is a pseudoconsole and the keys come as a terminal sends them, so that \c and
+ * ctrlc are the Ctrl+C of a keyboard (on a real Windows the key events of the default mode are not: see there). The default mode
+ * (key events by WriteConsoleInputW, ctrlc by GenerateConsoleCtrlEvent) is the one of winrepl.py under Wine. */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <stdio.h>
@@ -21,6 +25,16 @@
 #include <wchar.h>
 
 static BOOL WINAPI ignore(DWORD event) { (void)event; return TRUE; }
+
+/* a script line that begins with "WINE ": its step under Wine, none elsewhere (0) */
+static int wine_step(char *text) {
+  static int wine = -1;
+  HMODULE n;
+  if (strncmp(text, "WINE ", 5) != 0) return 1;
+  if (wine < 0) { n = GetModuleHandleW(L"ntdll.dll"); wine = n != NULL && GetProcAddress(n, "wine_get_version") != NULL; }
+  memmove(text, text + 5, strlen(text + 5) + 1);
+  return wine;
+}
 
 static void key(HANDLE in, wchar_t c, WORD vk, DWORD state) {
   INPUT_RECORD r[2];
@@ -124,6 +138,7 @@ static int inner(int argc, wchar_t **argv) {
     wchar_t w[8192];
     size_t n = strcspn(text, "\r\n");
     text[n] = 0;
+    if (!wine_step(text)) continue;
     MultiByteToWideChar(CP_UTF8, 0, text, -1, w, 8192);
     if (strncmp(text, "type ", 5) == 0) type(in, w + 5);
     else if (strcmp(text, "ctrlc") == 0) GenerateConsoleCtrlEvent(CTRL_C_EVENT, 0);
@@ -151,6 +166,8 @@ static int inner(int argc, wchar_t **argv) {
   return bad && code != 94 ? 93 : (int)code;
 }
 
+#include "winconpty.h"
+
 int wmain(int argc, wchar_t **argv) {
   static wchar_t self[32768];
   STARTUPINFOW u;
@@ -160,7 +177,13 @@ int wmain(int argc, wchar_t **argv) {
   wchar_t logname[32768];
   char line[8192];
   if (argc >= 2 && wcscmp(argv[1], L"inner") == 0) return argc < 7 ? 95 : inner(argc, argv);
+  if (argc >= 2 && wcscmp(argv[1], L"inner-pty") == 0) return argc < 7 ? 95 : pty_inner(argc, argv);
   if (argc < 6) { fputs("wincon CODEPAGE OUT ERR SCRIPT PROGRAM ARGS..\n", stderr); return 95; }
+  {
+    wchar_t mode[16];
+    DWORD n = GetEnvironmentVariableW(L"WINCON_MODE", mode, 16);
+    if (n > 0 && n < 16 && wcscmp(mode, L"pty") == 0) return pty_outer(argc, argv);
+  }
   GetModuleFileNameW(NULL, self, 32768);
   {
     static wchar_t first[32768];

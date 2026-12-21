@@ -375,10 +375,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--exe", required=True); ap.add_argument("--ref", required=True); ap.add_argument("--out", required=True); ap.add_argument("--wine")
     ap.add_argument("--mingw", default=os.path.join(os.path.dirname(ROOT), "tools", "llvm-mingw-20261202", "bin", "x86_64-w64-mingw32-clang"))
+    ap.add_argument("--name", default="WIN-GIT")       # WIN-FIX1: windkitfix1.py gives WIN-FIX1
     a = ap.parse_args()
     out = os.path.abspath(a.out); ref = os.path.abspath(a.ref)
     commit = subprocess.run(["git", "rev-parse", "--short=8", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
-    kit = os.path.join(out, "ficus-win-kit-WIN-GIT-" + commit)
+    kit = os.path.join(out, "ficus-win-kit-%s-%s" % (a.name, commit))
     if os.path.exists(kit): sys.exit("windkitgit: %s is there already" % kit)
     scratch = os.path.join(out, "scratch-git-" + commit); shutil.rmtree(scratch, ignore_errors=True); os.makedirs(scratch)
 
@@ -404,14 +405,14 @@ def main():
 
     # RUN.txt and run.bat: the kit4 texts with this part
     run_txt = open(os.path.join(kit, "RUN.txt"), newline="").read().replace("\r\n", "\n")
-    run_txt = run_txt.replace("WIN-D4B4-" + commit, "WIN-GIT-" + commit).replace("test kit WIN-D4b-4", "test kit WIN-GIT (WIN-D4b-4 and git packages)")
+    run_txt = run_txt.replace("WIN-D4B4-" + commit, a.name + "-" + commit).replace("test kit WIN-D4b-4", "test kit %s (WIN-D4b-4 and git packages)" % a.name)
     run_txt = run_txt.replace("Without node the repl cases fail; the reactor cases still run. No administrator rights are needed; nothing leaves this computer.",
                               "Without node the repl cases fail; the reactor cases still run. D and E need Git for Windows (see E). No administrator rights are\n"
                               "needed; nothing but D leaves this computer (D asks github.com).")
     run_txt = run_txt.replace("(twice: kit4.exe, then reactor.ps1)", "(three times: kit4.exe, reactor.ps1, then kitgit.exe for E)")
-    open(os.path.join(kit, "RUN.txt"), "w", newline="").write((run_txt.rstrip("\n") + "\n" + RUN_GIT.format(commit=commit)).replace("\n", "\r\n"))
+    open(os.path.join(kit, "RUN.txt"), "w", newline="").write((run_txt.rstrip("\n") + "\n" + RUN_GIT.format(commit=commit).replace("WIN-GIT-" + commit, a.name + "-" + commit)).replace("\n", "\r\n"))
     bat = open(os.path.join(kit, "run.bat"), newline="").read()
-    bat = bat.replace("WIN-D4b-4", "WIN-GIT").replace("powershell -NoProfile -ExecutionPolicy Bypass -File reactor.ps1\r\n",
+    bat = bat.replace("WIN-D4b-4", a.name).replace("powershell -NoProfile -ExecutionPolicy Bypass -File reactor.ps1\r\n",
                                                        "powershell -NoProfile -ExecutionPolicy Bypass -File reactor.ps1\r\nwhere git >> results.txt 2>&1\r\nkitgit.exe\r\n")
     open(os.path.join(kit, "run.bat"), "w", newline="").write(bat)
 

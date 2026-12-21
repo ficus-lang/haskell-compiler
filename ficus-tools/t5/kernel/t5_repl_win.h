@@ -6,29 +6,17 @@
    ends the input, as Ctrl+D does on Linux and as Python's console does; anywhere else Ctrl+Z is a character of the line.
    A pipe or a file: ReadFile, the bytes as they are (a "\r" stays, as on Linux; Ctrl+Z is a character).
 
-   Ctrl+C while this waits: a handler of our own takes CTRL_C_EVENT, sets an event and ends the read with CancelSynchronousIo; the answer
-   is 'I' and a "\n" is written, as on Linux. Windows' console ends ReadConsoleW by itself then (no characters, ERROR_OPERATION_ABORTED; as
-   CPython's console reader expects), and the cancel finds nothing; Wine's does not, so the cancel is needed there (and Wine gives the
-   next line to the read that was cancelled: one line is lost, under Wine only). A read that ends with text after Ctrl+C is dropped too.
+   Ctrl+C: t5_repl_winctl.h (WIN-FIX1), one handler for the whole session. A read that a Ctrl+C ended, or that ended with text after a
+   Ctrl+C, gives 'I' and a "\n" is written, as on Linux; what was kept of the line is dropped. Typed at the console, Ctrl+C ends the
+   read there (no characters, the line dropped by conhost); sent by GenerateConsoleCtrlEvent or under Wine, the handler ends it with
+   CancelSynchronousIo (Wine then gives the next line to the read that was cancelled: one line is lost, under Wine only).
    Ctrl+Break is not taken: it ends the program. */
 
-static HANDLE win_woke;                 /* set by the handler */
-static HANDLE win_reader;               /* the thread that reads */
-static volatile LONG win_reading;
+#include "t5_win.h"
+#include "t5_repl_winctl.h"
+
 static wchar_t win_high;                /* the first half of a surrogate pair that the last read ended with */
 static int win_line_start = 1;          /* the next character begins a line (a Ctrl+Z there ends the input) */
-
-static BOOL WINAPI win_on_ctrl(DWORD event) {
-  int i;
-  if (event != CTRL_C_EVENT) return FALSE;
-  SetEvent(win_woke);
-  /* the read may just be starting: try again for a while (CancelSynchronousIo finds no read before it is there) */
-  for (i = 0; i < 400 && win_reading; i++) {
-    if (CancelSynchronousIo(win_reader)) break;
-    Sleep(5);
-  }
-  return TRUE;
-}
 
 /* UTF-16 of the console to UTF-8 in `kept`; "\r\n" as "\n"; 1 when a Ctrl+Z begins a line (the end of the input) */
 static int win_keep_console(const wchar_t *w, DWORD n) {
@@ -59,30 +47,30 @@ static int win_keep_console(const wchar_t *w, DWORD n) {
 static int win_read(fic_str *ok) {
   HANDLE in = GetStdHandle(STD_INPUT_HANDLE);
   DWORD mode = 0;
-  int console = in != NULL && in != INVALID_HANDLE_VALUE && GetConsoleMode(in, &mode), answer = 0;
-  if (win_woke == NULL && (win_woke = CreateEventW(NULL, TRUE, FALSE, NULL)) == NULL) abort();
-  ResetEvent(win_woke);
-  if (!DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &win_reader, 0, FALSE, DUPLICATE_SAME_ACCESS)) abort();
+  int console = in != NULL && in != INVALID_HANDLE_VALUE && GetConsoleMode(in, &mode), answer = 0, first = 1;
+  ctl_begin();                          /* done by withReader at the start of the session; here too for a read without it */
   if (console) SetConsoleMode(in, mode | ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT | ENABLE_PROCESSED_INPUT);
-  SetConsoleCtrlHandler(win_on_ctrl, TRUE);
   for (;;) {
     wchar_t w[4096];
     char chunk[4096];
     DWORD got = 0, why;
     BOOL read_ok;
-    if (WaitForSingleObject(win_woke, 0) == WAIT_OBJECT_0) { answer = 'I'; break; }
-    InterlockedExchange(&win_reading, 1);
+    if (ctl_before_read(first)) { answer = 'I'; break; }
+    first = 0;
     read_ok = console ? ReadConsoleW(in, w, 4096, &got, NULL) : ReadFile(in, chunk, sizeof chunk, &got, NULL);
     why = read_ok ? 0 : GetLastError();
-    InterlockedExchange(&win_reading, 0);
+    if (ctl_after_read()) { answer = 'I'; break; }        /* text that came with it is dropped */
+    if (console && got == 0 && (read_ok || why == ERROR_OPERATION_ABORTED)) {
+      ctl_console_ended(500);           /* Ctrl+C typed at the console: conhost ended the read and dropped the line */
+      answer = 'I';
+      break;
+    }
     if (!read_ok || got == 0) {
-      /* Ctrl+C: the handler runs in a thread of its own, maybe a little after the read has ended */
-      if (WaitForSingleObject(win_woke, console || why == ERROR_OPERATION_ABORTED ? 500 : 0) == WAIT_OBJECT_0) { answer = 'I'; break; }
-      if (console && read_ok) continue;
+      /* a pipe: its end, or a read that a Ctrl+C ended just now (the count may come a little after the read) */
+      if (why == ERROR_OPERATION_ABORTED && WaitForSingleObject(ctl_woke, 500) == WAIT_OBJECT_0) { answer = 'I'; break; }
       answer = 'E';
       break;
     }
-    if (WaitForSingleObject(win_woke, 0) == WAIT_OBJECT_0) { answer = 'I'; break; }
     if (console) {
       if (win_keep_console(w, got)) { answer = 'Z'; break; }
     } else {
@@ -90,12 +78,9 @@ static int win_read(fic_str *ok) {
     }
     if (memchr(kept, '\n', kept_n)) { answer = 'L'; break; }
   }
-  SetConsoleCtrlHandler(win_on_ctrl, FALSE);
   if (console) SetConsoleMode(in, mode);
-  CloseHandle(win_reader);
-  win_reader = NULL;
   switch (answer) {
-    case 'I':
+    case 'I':                           /* the line state is new for the next read */
       kept_n = 0; win_high = 0; win_line_start = 1;
       fwrite("\n", 1, 1, stdout);
       fflush(stdout);
