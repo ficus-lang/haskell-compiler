@@ -48,8 +48,8 @@
  {"name": "count-4e18-haskell-ncg", "cmd": ["{ref}/primes-hs/gourdon-ncg/gourdon", "+RTS", "-qg", "-A64m", "-M6g", "-RTS"], "stdin": "{ref}/primes-hs/in-4e18.txt", "expect": "95676260903887607\n", "lang": "haskell", "threads": [1, 8]},
  {"name": "count-4e18-haskell-llvm", "cmd": ["{ref}/primes-hs/gourdon-llvm15/gourdon", "+RTS", "-qg", "-A64m", "-M6g", "-RTS"], "stdin": "{ref}/primes-hs/in-4e18.txt", "expect": "95676260903887607\n", "lang": "haskell", "threads": [1, 8]},
  {"name": "count-4e18-primecount-fedora-8.6", "cmd": ["/usr/bin/primecount", "4000000000000000000", "-t", "{threads}"], "expect": "95676260903887607\n", "threads": [1, 8]},
- {"name": "pagesieve-1e10-haskell-ncg", "cmd": ["{ref}/primes-hs/sieve-ncg/sieve", "10000000000", "32768", "{threads}", "+RTS", "-M6g", "-RTS"], "expect": "455052511\n", "lang": "haskell", "threads": [1, 8]},
- {"name": "pagesieve-1e10-haskell-llvm", "cmd": ["{ref}/primes-hs/sieve-llvm15/sieve", "10000000000", "32768", "{threads}", "+RTS", "-M6g", "-RTS"], "expect": "455052511\n", "lang": "haskell", "threads": [1, 8]},
- {"name": "pagesieve-1e11-haskell-ncg", "cmd": ["{ref}/primes-hs/sieve-ncg/sieve", "100000000000", "32768", "{threads}", "+RTS", "-M6g", "-RTS"], "expect": "4118054813\n", "lang": "haskell", "threads": [1, 8]},
- {"name": "pagesieve-1e11-haskell-llvm", "cmd": ["{ref}/primes-hs/sieve-llvm15/sieve", "100000000000", "32768", "{threads}", "+RTS", "-M6g", "-RTS"], "expect": "4118054813\n", "lang": "haskell", "threads": [1, 8]}
+ {"name": "pagesieve-1e10-haskell-ncg", "cmd": ["{ref}/primes-hs/sieve-ncg/sieve", "10000000000", "32768", "{threads}", "+RTS", "-qg", "-A64m", "-M6g", "-RTS"], "expect": "455052511\n", "lang": "haskell", "threads": [1, 8]},
+ {"name": "pagesieve-1e10-haskell-llvm", "cmd": ["{ref}/primes-hs/sieve-llvm15/sieve", "10000000000", "32768", "{threads}", "+RTS", "-qg", "-A64m", "-M6g", "-RTS"], "expect": "455052511\n", "lang": "haskell", "threads": [1, 8]},
+ {"name": "pagesieve-1e11-haskell-ncg", "cmd": ["{ref}/primes-hs/sieve-ncg/sieve", "100000000000", "32768", "{threads}", "+RTS", "-qg", "-A64m", "-M6g", "-RTS"], "expect": "4118054813\n", "lang": "haskell", "threads": [1, 8]},
+ {"name": "pagesieve-1e11-haskell-llvm", "cmd": ["{ref}/primes-hs/sieve-llvm15/sieve", "100000000000", "32768", "{threads}", "+RTS", "-qg", "-A64m", "-M6g", "-RTS"], "expect": "4118054813\n", "lang": "haskell", "threads": [1, 8]}
 ]
