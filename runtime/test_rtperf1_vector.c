@@ -4,6 +4,9 @@
    contents of the copy and of the original, a unique vector still doubles, a shared push followed by a million unique pushes grows 20 times
    or less and moves less than three elements per push, and a persistent use (pushing 100 vectors of every length onto their common parent) peaks
    at 4 sizes of block above the parent's per distance, not at 2n. Counted: no object is live at the end. */
+#ifndef FIC_COUNT_OBJECTS
+#define FIC_COUNT_OBJECTS 1        /* RT-PERF2 3: this test reads the allocation counters */
+#endif
 #include <stdio.h>
 #include "fic_rt.h"
 #include "fic_base.h"

@@ -24,7 +24,9 @@ static inline void fic_pool_put(void *o, unsigned c) {
 
 /* free an object whose count is zero or that was moved out (a reuse token not reused) */
 static inline FIC_ALWAYS_INLINE void fic_free_obj(void *o) {
+#ifdef FIC_COUNTING
   fic_live_objects--;
+#endif
 #ifdef FIC_DROP_ALL
   fic_reg_del(o);
 #endif

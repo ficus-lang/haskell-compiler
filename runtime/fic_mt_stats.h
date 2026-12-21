@@ -5,7 +5,9 @@
  * and its `live 0` check cover the whole program. The peak is the largest peak of one thread. T1c-3: a peak taken while the thread's
  * count was below zero (wrapped: a worker frees what others made) is no peak and is dropped (FIC_MT_PEAK_OK). */
 #define FIC_MT_PEAK_OK(x) ((x) < ((size_t)-1) / 2)
+#ifdef FIC_COUNTING                                      /* RT-PERF2 3: see fic_rt.h */
 static FIC_TLS size_t fic_live_objects, fic_total_allocs;
+#endif
 #ifdef FIC_STATS
 static FIC_TLS size_t fic_n_dup, fic_n_drop, fic_n_free_slow, fic_n_reuse_hit, fic_n_reuse_miss, fic_peak_live;
 static FIC_TLS size_t fic_n_inplace, fic_n_copied, fic_n_pap_steal, fic_n_clo_steal;
@@ -15,10 +17,14 @@ static FIC_TLS size_t fic_n_vcopy;
      X(fic_n_reuse_miss) X(fic_n_inplace) X(fic_n_copied) X(fic_n_pap_steal) X(fic_n_clo_steal) X(fic_n_vcopy)
 #else
 #  define FIC_STAT(x) ((void)0)
-#  define FIC_MT_COUNTERS(X) X(fic_live_objects) X(fic_total_allocs)
+#  ifdef FIC_COUNTING
+#    define FIC_MT_COUNTERS(X) X(fic_live_objects) X(fic_total_allocs)
+#  else
+#    define FIC_MT_COUNTERS(X)
+#  endif
 #endif
 #define FIC_MT_SUM_DECL(v) size_t v;
-static struct { FIC_MT_COUNTERS(FIC_MT_SUM_DECL) size_t peak; } fic_mt_sums;    /* of the threads that ended */
+static struct { FIC_MT_COUNTERS(FIC_MT_SUM_DECL) size_t peak; } fic_mt_sums FIC_UNUSED;    /* of the threads that ended */
 static unsigned char fic_mt_sums_lock;
 #undef FIC_MT_SUM_DECL
 

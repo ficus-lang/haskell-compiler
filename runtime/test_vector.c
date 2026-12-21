@@ -2,6 +2,9 @@
    unique and on a shared vector, for the three element layouts (RAW scalars and structs of scalars, REF one reference, MAP a struct
    with a pointer map), growth, take, the counter of copies of shared vectors, the FIC_WARN_COPY line, and no live object at the end.
    Without -DFIC_RC (the oracle): every update copies and nothing is freed. */
+#ifndef FIC_COUNT_OBJECTS
+#define FIC_COUNT_OBJECTS 1        /* RT-PERF2 3: this test reads the allocation counters */
+#endif
 #include <stdio.h>
 #include <stddef.h>
 #include "fic_rt.h"

@@ -4,6 +4,9 @@
      3. threads: views of one text sent to four threads, which take them apart (slice, uncons, the position cache) while the sender lets
         go of the text and of its own views: the last drop, on whatever thread, frees the text. */
 #define _POSIX_C_SOURCE 200809L
+#ifndef FIC_COUNT_OBJECTS
+#define FIC_COUNT_OBJECTS 1        /* RT-PERF2 3: this test reads the allocation counters */
+#endif
 #include "fic_rt.h"
 #include "fic_mt_cross.h"
 #include "fic_base.h"

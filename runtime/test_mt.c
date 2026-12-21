@@ -8,6 +8,9 @@
  *   cc -std=c99 -O2 -DFIC_MT -DFIC_RC -I . test_mt.c -pthread [-DMT_BENCH]
  * (T1c-1: test_conc.c is the stress test with several threads.) */
 #define _POSIX_C_SOURCE 200809L
+#ifndef FIC_COUNT_OBJECTS
+#define FIC_COUNT_OBJECTS 1        /* RT-PERF2 3: this test reads the allocation counters */
+#endif
 #include "fic_rt.h"
 #include "fic_vector.h"
 #include "fic_mt_cross.h"

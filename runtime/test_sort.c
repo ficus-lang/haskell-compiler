@@ -2,6 +2,9 @@
    break, so the reference is the stable order), stability with equal keys (elements of 16 bytes sorted by the first word), the three scalar
    modes, Vector sort of a unique and of a shared vector (counted: the shared one is unchanged), sortPerm, sortIdx with a closure, and a fuzz
    with inconsistent comparators (never out of bounds: canaries around the array are intact, the result is a permutation of the input). */
+#ifndef FIC_COUNT_OBJECTS
+#define FIC_COUNT_OBJECTS 1        /* RT-PERF2 3: this test reads the allocation counters */
+#endif
 #include <stdio.h>
 #include <stddef.h>
 #include "fic_rt.h"
