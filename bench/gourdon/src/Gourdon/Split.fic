@@ -11,38 +11,46 @@ T1c-4 (docs/notes/T1C-4.md). MIT licence, see bench/gourdon/LICENSE.
 import Farm
 import Gourdon.Bounds as Bounds
 import Gourdon.Count as Count
+import Gourdon.Grades as Grades
 import Gourdon.Page as Page
 import Task exposing (Task)
+import Vector
 import Word64 exposing (Word64)
 
 
-{-| The number of primes up to the limit, with at most `window` pages of at most
-`pageBytes` bytes (a multiple of 64) under way. Most of the work is in the lowest pages: small pages
-spread it.
+{-| The number of primes up to the limit, with at most `window` pages under way. The size of a page
+grows with its place in the sieve (`Gourdon.Grades`).
 -}
-primeCount : Int -> Int -> Word64 -> Task String Int
-primeCount window pageBytes limit =
+primeCount : Int -> Word64 -> Task String Int
+primeCount window limit =
     if limit < 49 then
         Task.succeed (Count.primeCount limit)
 
     else
         let
             ( plan, merged ) =
-                Count.prepareFrom (Bounds.makeWithPages pageBytes (Bounds.defaultAlpha limit) limit)
+                Count.prepareFrom (Bounds.make (Bounds.defaultAlpha limit) limit)
 
-            pages =
-                (plan.bounds.sieveBytes + plan.bounds.pageBytes - 1) // plan.bounds.pageBytes
+            starts =
+                Grades.pageStarts plan.bounds.pageBytes plan.bounds.sieveBytes
         in
-        Farm.inOrder window pages (page plan) (Count.merge plan.carriers) merged
+        Farm.inOrder window
+            (Vector.length starts)
+            (\i -> page plan (Maybe.withDefault 0 (Vector.get i starts)))
+            (Count.merge plan.carriers)
+            merged
             |> Task.map (Count.sumOfTerms plan)
 
 
 page : Count.Plan -> Int -> Page.Totals
-page plan i =
-    Tuple.first
-        (Page.runPage plan.bounds
-            plan.tables
-            plan.carriers
-            (i * plan.bounds.pageBytes)
-            (Page.newBuffers plan.bounds)
-        )
+page plan lowByte =
+    let
+        whole =
+            plan.bounds
+
+        -- the tables and the pattern belong to the largest page and serve every size
+        bounds =
+            { whole | pageBytes = Grades.sizeAt whole.pageBytes lowByte }
+    in
+    Page.runPage bounds plan.tables plan.carriers lowByte (Page.newBuffers bounds)
+        |> Tuple.first

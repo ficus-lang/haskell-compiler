@@ -1,0 +1,61 @@
+module Gourdon.Grades exposing (pageStarts, sizeAt)
+
+{-| Page sizes for the split counting. Nearly all queries fall in the lowest pages, so small pages
+are needed there to share the work out; but a small page repeats the setup of every base prime, so
+higher up, where a page costs little, the pages are as large as the cache allows.
+
+PRIME-ALG (docs/notes/PRIME-ALG.md). MIT licence, see bench/gourdon/LICENSE.
+
+-}
+
+import Vector exposing (Vector)
+
+
+{-| The size in bytes of the first page.
+-}
+smallest : Int
+smallest =
+    16384
+
+
+{-| A page is at most this fraction of the bytes below it.
+-}
+fraction : Int
+fraction =
+    8
+
+
+{-| `sizeAt largest lowByte` is the size of the page that starts at byte index `lowByte`: the
+largest power of two times `smallest` that is at most `largest` and `lowByte // fraction`.
+-}
+sizeAt : Int -> Int -> Int
+sizeAt largest lowByte =
+    grow largest lowByte (min smallest largest)
+
+
+grow : Int -> Int -> Int -> Int
+grow largest lowByte size =
+    if 2 * size <= largest && 2 * size * fraction <= lowByte then
+        grow largest lowByte (2 * size)
+
+    else
+        size
+
+
+{-| The byte indices at which the pages of a sieve of `sieveBytes` start.
+-}
+pageStarts : Int -> Int -> Vector Int
+pageStarts largest sieveBytes =
+    startsFrom largest sieveBytes 0 Vector.empty
+
+
+startsFrom : Int -> Int -> Int -> Vector Int -> Vector Int
+startsFrom largest sieveBytes lowByte starts =
+    if lowByte >= sieveBytes then
+        starts
+
+    else
+        startsFrom largest
+            sieveBytes
+            (lowByte + sizeAt largest lowByte)
+            (Vector.push lowByte starts)

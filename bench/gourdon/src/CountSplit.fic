@@ -22,7 +22,7 @@ run arguments =
             count (Sieve.Split.countPrimes 24 16) text
 
         [ text ] ->
-            count (Gourdon.Split.primeCount 24 16384) text
+            count (Gourdon.Split.primeCount 24) text
 
         _ ->
             Task.fail "usage: countsplit [-s] LIMIT"
