@@ -18,6 +18,8 @@ sys.path.insert(0, os.path.join(TOOL, "check"))
 import kernels
 sys.path.insert(0, TOOL)
 import assets
+sys.path.insert(0, HERE)
+import buildstamp
 
 STEPS = ["translate", "c", "gcc"]
 
@@ -72,8 +74,12 @@ def main():
         return subprocess.run(["git"] + list(args), cwd=ROOT, capture_output=True, text=True).stdout.strip()
     commit = git("rev-parse", "--short=8", "HEAD")
     if commit and git("status", "--porcelain", "--untracked-files=no", "--", ".", ":!compiler/src/Ficus/BuildInfo.hs"): commit += "+dirty"
+    # GATE-FIX 1: the stamp of the compiler under test (buildstamp.py), git only for a compiler that prints none
+    stamp = buildstamp.of_compiler(os.path.abspath(a.compiler))
+    if stamp: commit, date = stamp
+    else: date = git("log", "-1", "--format=%cs")
     env.setdefault("FICUS_BUILD_COMMIT", commit or "unknown")
-    env.setdefault("FICUS_BUILD_DATE", git("log", "-1", "--format=%cs") or "unknown")
+    env.setdefault("FICUS_BUILD_DATE", date or "unknown")
     if "translate" in run:
         for x in (out, lib): shutil.rmtree(x, ignore_errors=True)
         for s in (os.path.join(TOOL, "lib"), kernels.KERNEL): merge(s, lib)
