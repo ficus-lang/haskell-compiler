@@ -1,0 +1,50 @@
+{
+ "off": {
+  "c_cpu_s": 122.1,
+  "c_peak_mb": 7707,
+  "c_bytes": 79520428,
+  "c_sha": "0e83871586a40a02",
+  "self_exit": 0,
+  "self_instructions": 729864078832,
+  "self_cycles": 608905422748,
+  "self_cpu_s": 123.42999999999999,
+  "self_peak_mb": 1721,
+  "self_c_equal": true
+ },
+ "d": {
+  "c_cpu_s": 123.4,
+  "c_peak_mb": 7625,
+  "c_bytes": 79947435,
+  "c_sha": "08c6a1dcaa4a763e",
+  "self_exit": 0,
+  "self_instructions": 732945012093,
+  "self_cycles": 603393784279,
+  "self_cpu_s": 121.28999999999999,
+  "self_peak_mb": 1723,
+  "self_c_equal": true
+ },
+ "da": {
+  "c_cpu_s": 121.8,
+  "c_peak_mb": 7722,
+  "c_bytes": 80184121,
+  "c_sha": "24dd19d625cc9ca0",
+  "self_exit": 0,
+  "self_instructions": 725424029015,
+  "self_cycles": 601409855410,
+  "self_cpu_s": 121.66999999999999,
+  "self_peak_mb": 1724,
+  "self_c_equal": true
+ },
+ "all": {
+  "c_cpu_s": 124.2,
+  "c_peak_mb": 7797,
+  "c_bytes": 80358404,
+  "c_sha": "bebe343eed205430",
+  "self_exit": 0,
+  "self_instructions": 721810194494,
+  "self_cycles": 609064027277,
+  "self_cpu_s": 123.39,
+  "self_peak_mb": 1724,
+  "self_c_equal": true
+ }
+}

@@ -1,0 +1,69 @@
+cfold               off     0.227 Gc    0.341 Gi  65a9ca8d
+cfold               d       0.231 Gc    0.342 Gi    +1.8% c   +0.1% i  65a9ca8d
+cfold               da      0.214 Gc    0.310 Gi    -5.8% c   -9.2% i  65a9ca8d
+cfold               all     0.212 Gc    0.310 Gi    -6.5% c   -9.3% i  65a9ca8d
+deriv               off     0.215 Gc    0.659 Gi  8231e74f
+deriv               d       0.225 Gc    0.674 Gi    +4.9% c   +2.3% i  8231e74f
+deriv               da      0.225 Gc    0.674 Gi    +4.8% c   +2.3% i  8231e74f
+deriv               all     0.226 Gc    0.674 Gi    +5.0% c   +2.3% i  8231e74f
+rbtree              off     6.438 Gc   17.395 Gi  7e8c9287
+rbtree              d       5.653 Gc   16.480 Gi   -12.2% c   -5.3% i  7e8c9287
+rbtree              da      3.202 Gc   10.211 Gi   -50.3% c  -41.3% i  7e8c9287
+rbtree              all     2.710 Gc    7.815 Gi   -57.9% c  -55.1% i  7e8c9287
+rbtree_ck           off    17.165 Gc   16.736 Gi  7e8c9287
+rbtree_ck           d      16.508 Gc   15.880 Gi    -3.8% c   -5.1% i  7e8c9287
+rbtree_ck           da     16.004 Gc   11.029 Gi    -6.8% c  -34.1% i  7e8c9287
+rbtree_ck           all    14.614 Gc    8.630 Gi   -14.9% c  -48.4% i  7e8c9287
+nqueens_functional  off    41.768 Gc  116.374 Gi  7cee0e0d
+nqueens_functional  d      41.875 Gc  116.374 Gi    +0.3% c   -0.0% i  7cee0e0d
+nqueens_functional  da     41.884 Gc  116.374 Gi    +0.3% c   -0.0% i  7cee0e0d
+nqueens_functional  all    42.170 Gc  116.374 Gi    +1.0% c   +0.0% i  7cee0e0d
+nqueens_iterative   off    11.425 Gc   34.117 Gi  7cee0e0d
+nqueens_iterative   d      11.416 Gc   34.117 Gi    -0.1% c   +0.0% i  7cee0e0d
+nqueens_iterative   da     11.409 Gc   34.117 Gi    -0.1% c   +0.0% i  7cee0e0d
+nqueens_iterative   all    11.408 Gc   34.117 Gi    -0.2% c   -0.0% i  7cee0e0d
+primes_sieve        off     0.022 Gc    0.100 Gi  c37d039d
+primes_sieve        d       0.023 Gc    0.100 Gi    +1.2% c   -0.0% i  c37d039d
+primes_sieve        da      0.022 Gc    0.100 Gi    +0.4% c   -0.0% i  c37d039d
+primes_sieve        all     0.022 Gc    0.100 Gi    -0.3% c   -0.0% i  c37d039d
+text_stats          off     0.918 Gc    1.824 Gi  098ddacd
+text_stats          d       0.922 Gc    1.824 Gi    +0.4% c   -0.0% i  098ddacd
+text_stats          da      0.919 Gc    1.824 Gi    +0.1% c   -0.0% i  098ddacd
+text_stats          all     0.922 Gc    1.824 Gi    +0.4% c   +0.0% i  098ddacd
+calc                off    14.267 Gc   42.269 Gi  00040d6a
+calc                d      14.092 Gc   42.269 Gi    -1.2% c   +0.0% i  00040d6a
+calc                da     14.148 Gc   42.269 Gi    -0.8% c   +0.0% i  00040d6a
+calc                all    14.128 Gc   42.269 Gi    -1.0% c   -0.0% i  00040d6a
+parse_json          off     9.628 Gc   31.729 Gi  91e3ee99
+parse_json          d       9.540 Gc   31.729 Gi    -0.9% c   +0.0% i  91e3ee99
+parse_json          da      9.509 Gc   31.729 Gi    -1.2% c   -0.0% i  91e3ee99
+parse_json          all     9.652 Gc   31.729 Gi    +0.3% c   +0.0% i  91e3ee99
+words_trie          off     0.060 Gc    0.103 Gi  1ef22d6e
+words_trie          d       0.060 Gc    0.103 Gi    +0.3% c   +0.2% i  1ef22d6e
+words_trie          da      0.055 Gc    0.100 Gi    -8.4% c   -2.4% i  1ef22d6e
+words_trie          all     0.055 Gc    0.100 Gi    -9.0% c   -2.4% i  1ef22d6e
+unify               off     2.448 Gc    6.551 Gi  c3a5a7d1
+unify               d       2.432 Gc    6.551 Gi    -0.6% c   +0.0% i  c3a5a7d1
+unify               da      2.451 Gc    6.551 Gi    +0.1% c   +0.0% i  c3a5a7d1
+unify               all     2.430 Gc    6.551 Gi    -0.7% c   +0.0% i  c3a5a7d1
+lisp                off    16.800 Gc   56.062 Gi  a3cfd6b7
+lisp                d      17.054 Gc   56.135 Gi    +1.5% c   +0.1% i  a3cfd6b7
+lisp                da     16.835 Gc   56.100 Gi    +0.2% c   +0.1% i  a3cfd6b7
+lisp                all    17.419 Gc   57.018 Gi    +3.7% c   +1.7% i  a3cfd6b7
+binary-trees        off     2.277 Gc    4.113 Gi  04083ec3
+binary-trees        d       2.246 Gc    4.113 Gi    -1.4% c   +0.0% i  04083ec3
+binary-trees        da      2.262 Gc    4.113 Gi    -0.6% c   +0.0% i  04083ec3
+binary-trees        all     2.237 Gc    4.113 Gi    -1.8% c   +0.0% i  04083ec3
+n-body              off     2.127 Gc    5.255 Gi  a3368610
+n-body              d       2.125 Gc    5.255 Gi    -0.1% c   -0.0% i  a3368610
+n-body              da      2.127 Gc    5.255 Gi    -0.0% c   -0.0% i  a3368610
+n-body              all     2.126 Gc    5.255 Gi    -0.0% c   -0.0% i  a3368610
+dict-insert         off     1.425 Gc    1.786 Gi  28fe57e2
+dict-insert         d       1.291 Gc    1.748 Gi    -9.4% c   -2.1% i  28fe57e2
+dict-insert         da      1.223 Gc    1.746 Gi   -14.1% c   -2.2% i  28fe57e2
+dict-insert         all     1.228 Gc    1.746 Gi   -13.8% c   -2.2% i  28fe57e2
+dict-remove         off     6.162 Gc    7.711 Gi  805c0d6f
+dict-remove         d       5.703 Gc    7.739 Gi    -7.5% c   +0.4% i  805c0d6f
+dict-remove         da      4.786 Gc    5.916 Gi   -22.3% c  -23.3% i  805c0d6f
+dict-remove         all     4.520 Gc    5.428 Gi   -26.6% c  -29.6% i  805c0d6f
+measure: 0 problems
