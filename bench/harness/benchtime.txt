@@ -332,7 +332,9 @@ pagesieve-1e10-rust@8 runs=10   # 0.19 s
 pagesieve-1e11-rust@1 runs=5   # 14 s
 pagesieve-1e11-rust@8 runs=10   # 2.6 s
 
-[primes-roc]    # 3 cases, about 1 min (the Roc ports of the user's Haskell page sieve and Gourdon counter, one thread: Roc nightly 2026-12-21-7b8f42a (LLVM 22.1.8), basic-cli 0.29.0, roc build --opt=speed; times of one run, rough, from the first measurements on a busy machine)
+[primes-roc]    # 5 cases, about 5 min (the Roc ports of the user's Haskell page sieve and Gourdon counter, one thread: Roc nightly 2026-12-21-7b8f42a (LLVM 22.1.8), basic-cli 0.29.0, roc build --opt=speed; times of one run, rough, from the first measurements on a busy machine)
 pagesieve-1e9-roc@1 runs=10   # 0.13 s
 pagesieve-1e10-roc@1 runs=10   # 1.6 s
 pagesieve-1e11-roc@1 runs=5   # 20 s
+count-1e16-roc@1 runs=10   # 4.6 s
+count-1e17-roc@1 runs=5   # 22 s
