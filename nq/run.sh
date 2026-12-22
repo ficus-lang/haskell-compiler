@@ -36,11 +36,11 @@ tests_commits() {
 
 # the gates.sh text with only the steps in $1 (space separated), without its lock, with W, R and B fixed
 gates_subset() {
-  awk -v want=" $1 " -v w="$(dirname "$WORKTREE")" -v r="$WORKTREE" -v b="$BINPATH" '
+  awk -v want=" $1 " -v w="$(dirname "$WORKTREE")" -v r="$WORKTREE" -v b="$BINPATH" -v pin="sh '$PINCHK' '$WORKTREE' '$COMMIT'" -v stalef="$WORK/stale" '
     /^W=\$\(cd/ { print "W=" w "; R=" r; next }
     /^LOCK=|flock/ { next }
     /^B=/ { sub(/^B=[^;]*;/, "B=" b ";") }
-    /^step [a-z0-9-]+/ { n = $2; sub(/;.*/, "", n); cur = n; if (index(want, " " n " ")) print; if (n != "summary") cur = ""; next }
+    /^step [a-z0-9-]+/ { n = $2; sub(/;.*/, "", n); cur = n; if (index(want, " " n " ")) { print pin " \"before step " n "\" >> \"" stalef "\" || exit 97"; print }; if (n != "summary") cur = ""; next }
     /^echo "=== DONE/ { cur = "" }
     cur == "summary" && !index(want, " summary ") { next }
     { print }' "$(g=$WORKTREE/ficus-tests/gates.sh; [ -f "$g" ] || g=$WORKTREE/ficcus-tests/gates.sh; echo "$g")"   # R1: or a worktree from before the rename
@@ -74,6 +74,17 @@ gate_tail() {
   tail -n +"$1" "$LOG" | awk -v s="$2" '/^=== [a-z0-9-]+ [0-9:]+$/ { on = ($2 == s) } on' | tail -30
 }
 
+# GATE-FIX 2 (NQ-PIN): the worktree must still be at COMMIT with no tracked change; else the job stops as RESULT=stale.
+# pin_check WHEN checks here (WHEN: "before step X", "at the end"); the steps of a gates.sh group are checked by the lines
+# gates_subset puts before each of them (they write $WORK/stale and exit 97); stale_stop reads that file
+PINCHK=$(cd "$(dirname "$0")" && pwd)/pincheck.sh
+pin_check() { sh "$PINCHK" "$WORKTREE" "$COMMIT" "$1" >> "$WORK/stale" || stale_stop; }
+stale_stop() {
+  [ -s "$WORK/stale" ] || return 0
+  FIRST=stale; head -n 1 "$WORK/stale" | tee -a "$LOG" > "$TAILF"; echo "STEP stale stale 0s" >> "$STEPF"
+  summary stale; mv "$JOB" "$NQ/failed/"; say "$NAME: $(head -n 1 "$WORK/stale")"; exit 0
+}
+
 record() {   # step status seconds [tailfile]
   echo "STEP $1 $2 ${3}s" >> "$STEPF"
   if [ "$2" != pass ] && [ -z "$FIRST" ]; then FIRST=$1; [ -n "${4:-}" ] && cp "$4" "$TAILF"; fi
@@ -85,6 +96,7 @@ flush_gates() {
   start=$(($(wc -l < "$LOG") + 1)); gs=$WORK/gates-subset.sh
   gates_subset "$GROUP" > "$gs"
   S= GATE_LOGS="$GATE_DIR" bash "$gs" >> "$LOG" 2>&1; rc=$?
+  stale_stop
   gate_verdicts "$start" "$GROUP" > "$WORK/verdicts"
   while read -r gn st d why; do
     { [ -n "$why" ] && echo "verdict: ${why#-- }"; gate_tail "$start" "$gn"; } > "$WORK/tail"; record "$gn" "$st" "$d" "$WORK/tail"
@@ -94,6 +106,7 @@ flush_gates() {
 }
 
 run_one() {   # step: build or run:FILE
+  pin_check "before step $1"
   echo "=== nq $1 $(date +%T)" >> "$LOG"
   start=$(($(wc -l < "$LOG") + 1)); t0=$(date +%s)
   case $STEPLOCK in   # GATES-speed: build under a shared step lock, run:FILE exclusive (its content is unknown)
@@ -116,6 +129,7 @@ summary() {   # result
   { echo "NAME=$NAME"; echo "RESULT=$1"; echo "WORKTREE=$WORKTREE"; echo "BRANCH=$BRANCH"; echo "COMMIT=$COMMIT"
     echo "STEPS=$STEPS"; echo "SUBMITTED=$SUBMITTED"; echo "STARTED=$T0"; echo "FINISHED=$(date +%s)"
     echo "SECONDS=$(($(date +%s) - T0))"; echo "FIRST_FAIL=${FIRST:--}"; echo "LOG=$LOG"
+    [ -s "$WORK/stale" ] && echo "STALE=$(head -n 1 "$WORK/stale")"
     [ -n "$MERGE_REASON" ] && echo "MERGE_REASON=$MERGE_REASON"
     cat "$WORK/tests" 2>/dev/null; echo
     cat "$STEPFILE" 2>/dev/null
@@ -161,6 +175,7 @@ run_job() (   # a subshell: the whole-job lock (fd 9, older gates.sh only) is re
     esac
   done
   flush_gates
+  pin_check "at the end of the job"
   if [ -z "$FIRST" ]; then summary pass; mv "$JOB" "$NQ/done/"; say "$NAME: pass"
   else summary fail; mv "$JOB" "$NQ/failed/"; say "$NAME: FAIL at $FIRST"; fi
 )
