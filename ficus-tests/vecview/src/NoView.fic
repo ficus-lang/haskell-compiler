@@ -1,0 +1,14 @@
+module NoView exposing (main)
+
+{-| H22-8: a program with a Vector and no view: its C has no view runtime, its JavaScript no view chunk. -}
+
+import Vector exposing (Vector)
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log "r" (Vector.length (Vector.push 3 (Vector.fromList [ 1, 2 ]))) |> always (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

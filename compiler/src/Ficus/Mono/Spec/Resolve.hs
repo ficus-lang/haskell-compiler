@@ -36,6 +36,7 @@ import Ficus.Mono.Kernel
 import qualified Ficus.Mono.Erase as Erase
 import Ficus.Mono.Effects (leafKernelId, mapKernelKind, portKernelId)
 import qualified Ficus.Mono.Sized as Sized
+import Ficus.Mono.VecView (viewKernels, wordsModuleId)
 import Ficus.Mono.Overlay (overlayId, randomOverlayPrefix, vectorModuleId)
 import Ficus.Mono.Concurrent (concRedirect)
 import Ficus.Mono.Lazy (lazyRedirect)
@@ -250,6 +251,8 @@ resolve se region e =
               | Just (n, sz) <- sizedModuleFunction unionsNow cid0, Just op <- Sized.moduleFunctionOp sz n -> foreignOrTop' (Sized.kernelId sz op)
               -- the Vector module of the overlay (V1): the functions of its first section are the intrinsics of the same name
               | vecOn, Just n <- List.stripPrefix vectorModuleId cid0, n `elem` [ k | (k, _, _) <- vectorKernels ] -> foreignOrTop' (vectorKernelId n)
+              -- H22-8: the views of the module Vector.Words (Ficus.Mono.VecView) are Vector kernels too
+              | vecOn, Just n <- List.stripPrefix wordsModuleId cid0, n `elem` [ k | (k, _, _) <- viewKernels ] -> foreignOrTop' (vectorKernelId n)
               -- T1a: the kernel section of the Concurrent overlay
               | Just k <- concRedirect (\u -> [ c | (c, _, _) <- usCtors u ]) unionsNow cid0 -> foreignOrTop' k
               -- LAZY-1a: makeLazy and lazyValue of the Lazy overlay
