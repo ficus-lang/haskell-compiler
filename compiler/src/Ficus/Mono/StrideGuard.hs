@@ -43,9 +43,11 @@ strideGuardEnabled = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_ST
 {-# NOINLINE strideGuardEnabled #-}
 
 
--- | the greatest size of F with the copies made for it
-maxNodes :: Int
+-- | the greatest size of F with the copies made for it; VEC-LOOP: of a loop with followers or a flipped exit (an unrolled loop over
+-- several cursors, Sieve.Cull8)
+maxNodes, maxNodesVecLoop :: Int
 maxNodes = 120
+maxNodesVecLoop = 480
 
 
 -- the claims so far, the copies so far, and the number of the next clone
@@ -88,7 +90,7 @@ strideGuardProgram unswitched program
         Right (u, made', next') -> Found ((mdClone d, Right u) : done) made' next'
 
     claimOf made next d =
-      do  sh <- shapeOf hs d
+      do  sh <- shapeOf hs byId d
           let (_, seen) = stripLoop hs d sh [] [] Nothing
               known = [ [ testOf sh f vec | f <- forms ] | (forms, vec) <- reverse (srSeen seen) ]
               -- a test goes when all its indices can (a `swap` has two)
@@ -96,17 +98,20 @@ strideGuardProgram unswitched program
               reasons = [ why | ts <- known, Left why <- ts ]
               (fast, sr) = stripLoop hs d sh tests made (Just next)
               fresh = drop (length made) (srCopies sr)
-              u = StrideClaim (shCounter sh) (shUp sh) (shEnd sh) (shStep sh) tests (srUsed sr)
+              -- VEC-LOOP: the followers and counters by 0 or 1 that the tests stand on, in the order of the tests
+              on set = List.nub [ siBase t | t <- tests, Set.member (siBase t) set ]
+              u = StrideClaim (shCounter sh) (shUp sh) (shEnd sh) (shStep sh) tests (srUsed sr) (on (shFollowers sh)) (on (shCreepers sh))
               withCopies = Map.union byId (Map.fromList [ (cpClone x, copyDef o x) | x <- srCopies sr, Just o <- [Map.lookup (cpOrigin x) byId] ])
               refuse
                 | null tests = Just (Maybe.fromMaybe "index" (List.find (`elem` reasons) ["vector", "offset"]))
                 | Set.member (mdClone d) doubled = Just "copied"
                 | Maybe.isJust (Map.lookup (mdClone d) (mpUnique program) >>= ucDispatch) = Just "dispatch"
                 | back (mdClone d) = Just "comes-back"
-                | nodeCount fast + sum [ nodeCount (cpBody x) | x <- fresh ] > maxNodes = Just "size"
+                | nodeCount fast + sum [ nodeCount (cpBody x) | x <- fresh ] > limit = Just "size"
                 | not (hoistNamesKept d fast) = Just "hoist"
                 | not (null (strideErrors hs withCopies d u)) = Just "check"
                 | otherwise = Nothing
+              limit = if shFlipped sh || not (Set.null (shFollowers sh)) then maxNodesVecLoop else maxNodes
           case refuse of
             Just why -> Left why
             Nothing -> Right (u, srCopies sr, Maybe.fromMaybe next (srNext sr))

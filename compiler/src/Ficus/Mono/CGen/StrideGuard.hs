@@ -18,6 +18,10 @@ module Ficus.Mono.CGen.StrideGuard
 -- e - 1 is computed only for 0 <= x < e, and a * (e - 1) + c <= 64 * 2^56 + 2^61 < 2^63 only behind e <= 2^56 and c <= 2^61 (down: behind
 -- 0 <= e <= x <= 2^56). The shift is then of a number >= 0.
 --
+-- VEC-LOOP (Ficus.Mono.VecLoop): after the terms of x, `f >= 0 && f <= x` for each follower f of the claim (its tests then have the
+-- bound of x's tests); for a test whose index is a counter by 0 or 1 g, in place of its bound: `g >= 0 && g <= 2^56` (once for g) and
+-- `g + (e - x) <= length v` (0 <= x < e <= 2^56 is tested before, so e - x and the sum cannot overflow).
+--
 -- The names (`rg_fast`) are those of Ficus.Mono.CGen.RangeGuard, which writes the branch: a loop has one guard or the other.
 
 
@@ -34,8 +38,8 @@ fastComment d = "/* stride guard: " ++ functionName d ++ " without the bounds te
 entryTest :: MDef -> StrideClaim -> [String]
 entryTest d u =
   [ "int64_t " ++ offsetName i ++ " = " ++ offsetSum o ++ ";" | (i, o) <- numbered ]
-  ++ [ "int rg_fast = " ++ List.intercalate " && " (range ++ concat [ [ offsetName i ++ " >= 0", offsetName i ++ " <= " ++ int maxOffset ] | (i, _) <- numbered ]
-                                                    ++ map inRange (sgTests u)) ++ ";" ]
+  ++ [ "int rg_fast = " ++ List.intercalate " && " (range ++ follow ++ concat [ [ offsetName i ++ " >= 0", offsetName i ++ " <= " ++ int maxOffset ] | (i, _) <- numbered ]
+                                                    ++ creep ++ List.nub (map inRange (filter (not . creeping) (sgTests u)))) ++ ";" ]
   where
     param i = localName (fst (mdParams d !! i))
     term t = case t of { StrideLit n -> int n; StrideParam i -> param i }
@@ -45,6 +49,12 @@ entryTest d u =
       | sgUp u = [ x ++ " >= 0", x ++ " < " ++ end, end ++ " <= " ++ int maxCounter ]
                  ++ concat [ [ param i ++ " > 0", param i ++ " <= " ++ int maxStep ] | StrideParam i <- [sgStep u] ]
       | otherwise = [ end ++ " >= 0", x ++ " >= " ++ end, x ++ " <= " ++ int maxCounter ]
+
+    -- VEC-LOOP R2 and R3
+    follow = concat [ [ param f ++ " >= 0", param f ++ " <= " ++ x ] | f <- sgFollowers u ]
+    creeping t = siBase t `elem` sgCreepers u
+    creep = concat [ [ param g ++ " >= 0", param g ++ " <= " ++ int maxCounter ] | g <- sgCreepers u ]
+            ++ [ "(" ++ param (siBase t) ++ " + (" ++ end ++ " - " ++ x ++ ")) <= FIC_VECTOR_LEN(" ++ param (siVec t) ++ ")" | t <- sgTests u, creeping t ]
 
     -- the offsets with a parameter in them, each once
     offsets = List.nub [ (siOffsets t, siConst t) | t <- sgTests u, not (null (siOffsets t)) ]

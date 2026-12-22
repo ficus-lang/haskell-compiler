@@ -4,7 +4,7 @@ One loop for each a in {1, 8, 64}, k in {0, 6, 50}, up and down, reading or writ
 loops with literal steps, ends and offsets. (k = 50: only there can an index be in range with an end of 2^56 or an offset of 2^61.) `fuel` ends
 each loop after a few turns, so that a step of 0 or a far end is no endless loop. The model runs the program's own loop with wrapping
 Int and Vector.get as Elm has them, and separately says for which calls the condition holds; nothing here comes from the compiler."""
-import random
+import random, re
 
 M = 2 ** 64
 FUEL = 9
@@ -165,7 +165,12 @@ TERMS = ["x>=0", "x<end", "end<=2^56", "s>0", "s<=2^62", "c>=0", "c<=2^61", "las
 
 
 def term(t, nth, up):
+    # VEC-LOOP (Ficus.Mono.VecLoop): a counter by 0 or 1 (g + (end - x) <= len, its bounds), a follower (f >= 0, f <= x), by their text
+    if "FIC_VECTOR_LEN" in t and " + (" in t: return "g+n<=len"
     if "FIC_VECTOR_LEN" in t: return "last<len"
+    if up and nth >= 3 and re.fullmatch(r"v_\w+ <= v_\w+", t): return "f<=x"
+    if up and nth >= 3 and re.fullmatch(r"v_\w+ >= 0", t): return "f>=0"
+    if up and nth >= 3 and re.fullmatch(r"v_\w+ <= INT64_C\(72057594037927936\)", t): return "g<=2^56"
     if t.startswith("rg_c"): return "c>=0" if ">=" in t else "c<=2^61"
     if up: return ["x>=0", "x<end", "end<=2^56", "s>0", "s<=2^62"][nth]
     return ["end>=0", "x>=end", "x<=2^56"][nth]
