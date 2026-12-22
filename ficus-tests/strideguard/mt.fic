@@ -1,0 +1,127 @@
+module Main exposing (main)
+
+-- PT-1: fast loops of plain tail loops on worker threads (ficus-tests/range3r/mt with tail calls in place of ranges). Twelve domains get one vector that all of them
+-- share (reads, writes to a copy) and one of their own (writes in place), and send a vector of strings back; only the app logs, in the
+-- order of the domain numbers.
+
+import Concurrent exposing (Address, Exit(..), Mailbox, Pid)
+import Task exposing (Task)
+import Vector exposing (Vector)
+
+
+mix : Int -> Int -> Int
+mix s x =
+    modBy 1000003 (s * 31 + x)
+
+
+sum : Int -> Vector Int -> Int
+sum hi v =
+    sumFrom 0 (hi + 1) v 0
+
+
+sumFrom : Int -> Int -> Vector Int -> Int -> Int
+sumFrom i end v s =
+    if i >= end then
+        s
+
+    else
+        sumFrom (i + 1) end v (mix s (Maybe.withDefault 1000 (Vector.get i v)))
+
+
+add : Int -> Int -> Vector Int -> Vector Int -> Vector Int
+add hi k v first =
+    addFrom 0 (hi + 1) k v first
+
+
+addFrom : Int -> Int -> Int -> Vector Int -> Vector Int -> Vector Int
+addFrom i end k v w =
+    if i >= end then
+        w
+
+    else
+        addFrom (i + 1) end k v (Vector.set i (modBy 10007 (k + Maybe.withDefault 0 (Vector.get i v) + Maybe.withDefault 0 (Vector.get i w))) w)
+
+
+label : Int -> Int -> Vector String -> Vector String
+label i k w =
+    if i < 0 then
+        w
+
+    else
+        label (i - 1) k (Vector.set i (String.right 6 (Maybe.withDefault "" (Vector.get i w) ++ "/" ++ String.fromInt (k * i))) w)
+
+
+type alias Job =
+    { k : Int, shared : Vector Int, names : Vector String, to : Address ( Int, Int, Vector String ) }
+
+
+rounds : Int -> Job -> Vector Int -> Vector String -> ( Int, Vector String )
+rounds n job own names =
+    if n == 0 then
+        ( sum (Vector.length own - 1) own, names )
+
+    else
+        rounds (n - 1) job (add (Vector.length own - 1 + modBy 2 n) (job.k + sum (Vector.length job.shared - 1) (add (Vector.length own - 1) n own job.shared)) job.shared own) (label (Vector.length names - 1) n names)
+
+
+worker : Mailbox Job -> Task Never Int
+worker box =
+    Concurrent.receive box
+        |> Task.andThen
+            (\job ->
+                let
+                    ( total, names ) =
+                        rounds 40 job (Vector.repeat (Vector.length job.shared) job.k) job.names
+                in
+                Concurrent.send job.to ( job.k, total, Vector.slice 0 4 names ) |> Task.map (\_ -> job.k)
+            )
+
+
+type alias Out =
+    List ( Int, Int, List String )
+
+
+collect : Int -> Out -> Mailbox ( Int, Int, Vector String ) -> Task Never Out
+collect n acc box =
+    if n == 0 then
+        Task.succeed (List.sort acc)
+
+    else
+        Concurrent.receive box |> Task.andThen (\( k, t, v ) -> collect (n - 1) (( k, t, Vector.toList v ) :: acc) box)
+
+
+start : Int -> Vector Int -> Vector String -> Address ( Int, Int, Vector String ) -> Task Never ()
+start k v names to =
+    if k == 0 then
+        Task.succeed ()
+
+    else
+        Concurrent.spawnWith worker
+            |> Task.andThen (\p -> Concurrent.send (Concurrent.address p) { k = k, shared = v, names = names, to = to })
+            |> Task.andThen (\_ -> start (k - 1) v names to)
+
+
+parent : Task Never (Exit Never Out)
+parent =
+    Concurrent.spawnWith (collect 12 [])
+        |> Task.andThen (\c -> start 12 (Vector.initialize 2000 (\i -> i * 7 + 1)) (Vector.initialize 300 String.fromInt) (Concurrent.address c) |> Task.andThen (\_ -> Concurrent.await c))
+
+
+type Msg
+    = Got (Exit Never Out)
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case Debug.log "update" msg of
+        Got _ ->
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got parent )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

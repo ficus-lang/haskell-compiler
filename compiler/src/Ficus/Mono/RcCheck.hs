@@ -38,6 +38,7 @@ import Ficus.Mono.Free
 import qualified Ficus.Mono.HoistCheck as HoistCheck
 import Ficus.Mono.Tail (hasTails)
 import qualified Ficus.Mono.RangeGuardCheck as RangeGuardCheck
+import qualified Ficus.Mono.StrideGuardCheck as StrideGuardCheck
 import Ficus.Mono.Ir
 import Ficus.Mono.Kernel (applyOwnKernel, kernelResultBorrowed, kernelSig, isTakeKernel, setOfTake)
 import Ficus.Mono.Layout (leavesOf, objSizeClass)
@@ -79,6 +80,11 @@ rcCheck program =
   ++ (if Map.null (mpGuards program) then [] else
         case RangeGuardCheck.rangeGuardCheck program (captures (mpClones program)) of
           [] -> map ("fast loop: " ++) (bodyCheck (`Map.member` mpGuards program) (RangeGuardCheck.fastProgram program))
+          errs -> errs)
+  -- PT-1: the same for the plain tail loops (Ficus.Mono.StrideGuardCheck)
+  ++ (if Map.null (mpStrides program) then [] else
+        case StrideGuardCheck.strideGuardCheck program (captures (mpClones program)) of
+          [] -> map ("fast loop: " ++) (bodyCheck (`Map.member` mpStrides program) (StrideGuardCheck.strideFastProgram program (captures (mpClones program))))
           errs -> errs)
 
 

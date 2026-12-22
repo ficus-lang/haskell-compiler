@@ -25,6 +25,7 @@ import Ficus.Mono.CGen.Expr (genExpr, genCase)
 import qualified Ficus.Mono.CGen.IfChain as IfChain
 import qualified Ficus.Mono.CGen.RangeGuard as RangeGuard
 import qualified Ficus.Mono.MtMode as MtMode
+import qualified Ficus.Mono.CGen.StrideGuard as StrideGuard
 import Ficus.Mono.RangeGuardCheck (fastDef)
 import Ficus.Mono.Tail (jumpsOf, takeJump)
 
@@ -35,9 +36,14 @@ genFunction info d =
       emit (cloneComment d)
       emit (signature info d ++ " {")
       when allocSitesOn (emit "  FIC_ENTER();")
-      let guard = Map.lookup (mdClone d) (iGuards info)
+      -- a loop has a range guard, a stride guard (PT-1) or none: the lines of its condition, the comment, and F
+      let guard = case (Map.lookup (mdClone d) (iGuards info), Map.lookup (mdClone d) (iStrides info)) of
+                    (Just u, _) -> Just (RangeGuard.entryTest d u, RangeGuard.fastComment d, fastDef (iClones info) d u)
+                    (_, Just (u, fast)) -> Just (StrideGuard.entryTest d u, StrideGuard.fastComment d, fast)
+                    _ -> Nothing
+          isCopy = Set.member (mdClone d) (iStrideCopies info)
       -- RANGE-3: the condition comes first: the lengths are those of the arguments, and nothing has happened yet
-      forM_ guard (mapM_ (emit . ("  " ++)) . RangeGuard.entryTest d)
+      forM_ guard (\(conds, _, _) -> mapM_ (emit . ("  " ++)) conds)
       modify' (\g -> g { gSelf = Just (mdClone d), gSelfParams = map fst (mdParams d) })
       mtOn <- gets gMt
       -- HOIST-1 (Ficus.Mono.Hoist): the vectors of a loop tested once at entry. The default: a shared vector is copied here and the
@@ -61,14 +67,16 @@ genFunction info d =
                   emit ("  " ++ p ++ " = fic_vector_own(" ++ p ++ ", \"" ++ fst (cString site) ++ "\");")
       -- RANGE-3: the fast loop F, the loop without the bounds tests that the claim proves. It stands in the same function (one frame of
       -- the C stack for both loops, RANGE-3 review S1) and never goes on to the loop after it: each of its paths returns or jumps to its head
-      forM_ guard $ \u ->
-        do  emit ("  if (" ++ RangeGuard.fastBranch ++ ") {  " ++ RangeGuard.fastComment d)
+      forM_ guard $ \(_, comment, fast) ->
+        do  emit ("  if (" ++ RangeGuard.fastBranch ++ ") {  " ++ comment)
             modify' (\g -> g { gFast = True })
-            indented (genBody info (fastDef (iClones info) d u))
+            indented (genBody info fast)
             modify' (\g -> g { gFast = False })
             emit "  }"
+      -- PT-1: a helper without bounds tests is a part of a fast loop: -DFIC_CHECK tests its indices too
+      modify' (\g -> g { gFast = isCopy })
       genBody info d
-      modify' (\g -> g { gSelf = Nothing, gUniq = Set.empty, gDispatch = Nothing })
+      modify' (\g -> g { gSelf = Nothing, gUniq = Set.empty, gDispatch = Nothing, gFast = False })
       emit "}"
       emit ""
 

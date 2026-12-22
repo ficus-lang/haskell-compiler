@@ -52,6 +52,7 @@ import Ficus.Mono.Ir
 import Ficus.Mono.Layout
 import Ficus.Mono.Unbox (workerSuffix)
 import qualified Ficus.Mono.Derived as Derived
+import qualified Ficus.Mono.StrideGuardCheck as StrideGuardCheck
 import qualified Ficus.Mono.Sized as Sized
 import qualified Ficus.Mono.CaseSwitch as CaseSwitch
 
@@ -98,6 +99,7 @@ generateFor native order rcMode program =
                     (Set.fromList (allObjects clones)) (Set.fromList (structsOf clones)) mgrs (mapPairs clones) (mpMembers program)
                     (mpDerived program) (mpOwnMembers program) (BrowserProgram.viewOf byId0 root)
                     (BrowserProgram.extraOf BrowserProgram.urlChangeId byId0 root, BrowserProgram.extraOf BrowserProgram.urlRequestId byId0 root) (mpUnique program) (Erase.repsOf (Map.union (Sized.sizedEnums (mpUnions program)) (Map.map usEnum (mpUnions program))) (mpUnions program)) (if rcMode then mpGuards program else Map.empty)
+                    (if rcMode then Map.intersectionWith (,) (mpStrides program) (StrideGuardCheck.strideFastDefs program (captures clones)) else Map.empty) (StrideGuardCheck.strideCopies program)
         -- by name: gFast and gMt are both Bool (RANGE-3 review, N1), and a field left out is an error (see the top)
         g0 = G { gOut = [], gIndent = 0, gTmp = 0, gErrors = [], gSelf = Nothing, gSelfParams = [], gLooped = False, gWhere = ""
                , gHelpers = Map.empty, gPending = [], gProtos = [], gExtraObjs = Set.empty, gExtraStructs = Set.empty, gNullary = Set.empty

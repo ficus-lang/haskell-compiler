@@ -115,7 +115,7 @@ specialize roots modules marks =
       let browserErrs = maybe [] (\r -> Browser.refusals (`Map.member` sTops final) (sDone final) r ++ Browser.wrapperErrors (sDone final) r) root in
       case (externDeclErrors modules ++ [ e | e <- reverse (sErrors final), e `notElem` externDeclErrors modules ] ++ browserErrs, root) of
         ([], Just r) -> Right (MProgram (ordered (sDone final) (Map.elems (sMemberTable final)) r) (Just r) unions (sMemberTable final)
-                                       (sDerived final) (ownMembers unions tops) Map.empty Map.empty)
+                                       (sDerived final) (ownMembers unions tops) Map.empty Map.empty Map.empty)
         ([], Nothing) -> Left [ "internal: main was not requested" ]
         (errs, _) -> Left errs
 

@@ -105,6 +105,8 @@ data Info =
     , iUnique :: Map.Map CloneId UniqueClaim        -- HOIST-1: the uniqueness claims (Ficus.Mono.Hoist, checked by Ficus.Mono.HoistCheck)
     , iReps :: Erase.Reps                           -- the enumerations and the erased types, for `clsOf`
     , iGuards :: Map.Map CloneId RangeClaim         -- RANGE-3: the loops with a fast loop F (Ficus.Mono.RangeGuard, checked by RangeGuardCheck)
+    , iStrides :: Map.Map CloneId (StrideClaim, MDef)   -- PT-1: the plain tail loops with one, and F (Ficus.Mono.StrideGuard, StrideGuardCheck)
+    , iStrideCopies :: Set.Set CloneId              -- PT-1: the helper functions without a bounds test, called by those only
     }
 
 

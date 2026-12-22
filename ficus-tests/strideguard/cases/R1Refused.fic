@@ -1,0 +1,216 @@
+module Main exposing (main)
+
+-- REFUSED, a loop for each reason: the exit test (an up loop that goes on behind `i < end`; a jump in front of the test), an end that moves, a step that
+-- changes or is no sum, an index that is no a * i + c with 1 <= a <= 64, a vector of another length, an offset that is never in range, a body that
+-- is too large, a loop that is called again from its own body, a loop over a range (RangeGuard has it).
+-- EXPECT stride-guard 1
+-- EXPECT stride-guard-copies 1
+-- EXPECT stride-guard-refused-exit 3
+-- EXPECT stride-guard-refused-end 1
+-- EXPECT stride-guard-refused-step 3
+-- EXPECT stride-guard-refused-index 3
+-- EXPECT stride-guard-refused-vector 2
+-- EXPECT stride-guard-refused-offset 1
+-- EXPECT stride-guard-refused-size 1
+-- EXPECT stride-guard-refused-comes-back 1
+-- TAKEN 1
+
+import Iter
+import Vector exposing (Vector)
+
+
+show : String -> a -> ()
+show name value =
+    always () (Debug.log name value)
+
+
+all : List () -> ()
+all _ =
+    ()
+
+
+vec : Int -> Vector Int
+vec n =
+    Vector.initialize n (\i -> i * 7 + 1)
+
+
+at : Int -> Vector Int -> Int
+at i v =
+    Maybe.withDefault 1000 (Vector.get i v)
+
+
+
+goesOn : Int -> Int -> Vector Int -> Int -> Int
+goesOn i end v acc =
+    if i < end then
+        goesOn (i + 1) end v (acc * 3 + at i v)
+
+    else
+        acc
+
+
+jumpsFirst : Int -> Int -> Vector Int -> Int -> Int
+jumpsFirst i end v acc =
+    if acc == 1 then
+        jumpsFirst (i + 1) end v 2
+
+    else if i >= end then
+        acc
+
+    else
+        jumpsFirst (i + 1) end v (acc * 3 + at i v)
+
+
+endMoves : Int -> Int -> Vector Int -> Int -> Int
+endMoves i end v acc =
+    if i >= end then
+        acc
+
+    else
+        endMoves (i + 1) (end - 1) v (acc * 3 + at i v)
+
+
+doubles : Int -> Int -> Vector Int -> Int -> Int
+doubles i end v acc =
+    if i >= end then
+        acc
+
+    else
+        doubles (2 * i) end v (acc * 3 + at i v)
+
+
+stepGrows : Int -> Int -> Int -> Vector Int -> Int -> Int
+stepGrows i end s v acc =
+    if i >= end then
+        acc
+
+    else
+        stepGrows (i + s) end (s + 1) v (acc * 3 + at i v)
+
+
+twoSteps : Int -> Int -> Vector Int -> Int -> Int
+twoSteps i end v acc =
+    if i >= end then
+        acc
+
+    else if at i v == 8 then
+        twoSteps (i + 2) end v (acc + 1)
+
+    else
+        twoSteps (i + 1) end v (acc * 3 + 1)
+
+
+square : Int -> Int -> Vector Int -> Int -> Int
+square i end v acc =
+    if i >= end then
+        acc
+
+    else
+        square (i + 1) end v (acc * 3 + at (i * i) v)
+
+
+far : Int -> Int -> Vector Int -> Int -> Int
+far i end v acc =
+    if i >= end then
+        acc
+
+    else
+        far (i + 1) end v (acc * 3 + at (65 * i) v)
+
+
+other : Int -> Int -> Int -> Vector Int -> Int -> Int
+other i end j v acc =
+    if i >= end then
+        acc
+
+    else
+        other (i + 1) end (j + 2) v (acc * 3 + at (i + j) v)
+
+
+grows : Int -> Int -> Vector Int -> Vector Int
+grows i end v =
+    if i >= end then
+        v
+
+    else
+        grows (i + 1) end (Vector.push (at i v) v)
+
+
+changes : Int -> Int -> Vector Int -> Vector Int -> Int -> Int
+changes i end v w acc =
+    if i >= end then
+        acc
+
+    else
+        changes (i + 1) end w v (acc * 3 + at i v)
+
+
+before : Int -> Int -> Vector Int -> Int -> Int
+before i end v acc =
+    if i >= end then
+        acc
+
+    else
+        before (i + 1) end v (acc * 3 + at (i - 1) v)
+
+
+large : Int -> Int -> Vector Int -> Vector Int
+large i end v =
+    if i >= end then
+        v
+
+    else
+        large (i + 1)
+            end
+            (Vector.set i (modBy 7 (at i v * 3 + 1) + modBy 11 (at i v * 5 + 2) + modBy 13 (at i v * 7 + 3)) v
+                |> Vector.set i (modBy 17 (i * 3 + 1) + modBy 19 (i * 5 + 2) + modBy 23 (i * 7 + 3) + modBy 29 (i * 11 + 5))
+                |> Vector.set i (modBy 7 (at i v * 3 + 1) + modBy 11 (at i v * 5 + 2) + modBy 13 (at i v * 7 + 3) + i)
+            )
+
+
+again : Int -> Int -> Int -> Vector Int -> Int -> Int
+again i end depth v acc =
+    if i >= end then
+        acc
+
+    else
+        again (i + 1) end depth v (acc * 3 + at i v + (if depth > 0 then again 0 end (depth - 1) v 0 else 0))
+
+
+range : Int -> Vector Int -> Int
+range end v =
+    0 .. end |> Iter.foldl (\i acc -> acc * 3 + at i v) 0
+
+
+fine : Int -> Int -> Vector Int -> Int -> Int
+fine i end v acc =
+    if i >= end then
+        acc
+
+    else
+        fine (i + 1) end v (acc * 3 + at (64 * i) v)
+
+
+report : () -> ()
+report _ =
+    all
+        [ show "exit" ( goesOn 0 6 (vec 5) 0, jumpsFirst 0 6 (vec 5) 1 )
+        , show "end" (endMoves 0 6 (vec 5) 0)
+        , show "step" ( doubles 1 9 (vec 5) 0, stepGrows 0 9 1 (vec 5) 0, twoSteps 0 6 (vec 5) 0 )
+        , show "index" ( square 0 4 (vec 5) 0, far 0 2 (vec 66) 0, other 0 3 1 (vec 5) 0 )
+        , show "vector" ( Vector.toList (grows 0 4 (vec 3)), changes 0 5 (vec 5) (vec 4) 0 )
+        , show "offset" (before 0 5 (vec 5) 0)
+        , show "size" (Vector.toList (large 0 5 (vec 5)))
+        , show "comes back" (again 0 4 2 (vec 4) 0)
+        , show "range" (range 4 (vec 5))
+        , show "fine" (fine 0 2 (vec 65) 0)
+        ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
