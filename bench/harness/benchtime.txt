@@ -261,7 +261,7 @@ tasks-spawn-haskell@1 runs=10 timeout=120   # 0.35 s
 tasks-spawn-ficus@8 runs=5 timeout=120   # 12.1 s
 tasks-spawn-haskell@8 runs=10 timeout=120   # 0.85 s
 
-[primes-hs]    # 41 cases, about 54 min (Ficus, primecount v9.1, primesieve 13.0, primecount 8.6 of Fedora and the user's Haskell Gourdon and page sieve, NCG and LLVM 15; 4e18 at 8 threads only; times of one run, rough)
+[primes-hs]    # 56 cases, about 51 min (Ficus, primecount v9.1, primesieve 13.0, primecount 8.6 of Fedora and the user's Haskell Gourdon and page sieve, NCG and LLVM 15; 4e18 at 8 threads only; times of one run, rough)
 count-1e16-ficus@1 runs=10   # 7.3 s
 count-1e16-ficus@8 runs=10   # 2.02 s
 count-1e16-primecount-v9.1@1 runs=10   # 1.88 s
@@ -287,19 +287,34 @@ count-4e18-primecount-v9.1@8 runs=5   # 30.8 s
 count-4e18-haskell-ncg@8 runs=5   # 34.5 s
 count-4e18-haskell-llvm@8 runs=5   # 24.6 s
 count-4e18-primecount-fedora-8.6@8 runs=5   # 100 s
+pagesieve-1e9-primesieve-v13.0@1 runs=10   # 0.045 s
+pagesieve-1e9-primesieve-v13.0@8 runs=10   # 0.01 s
+pagesieve-1e9-primesieve-v13.0@16 runs=10   # 0.01 s
+pagesieve-1e9-haskell-ncg@1 runs=10   # 0.094 s
+pagesieve-1e9-haskell-ncg@8 runs=10   # 0.022 s
+pagesieve-1e9-haskell-ncg@16 runs=10   # 0.03 s
+pagesieve-1e9-haskell-llvm@1 runs=10   # 0.088 s
+pagesieve-1e9-haskell-llvm@8 runs=10   # 0.023 s
+pagesieve-1e9-haskell-llvm@16 runs=10   # 0.026 s
 pagesieve-1e10-ficus@1 runs=10   # 3.13 s
 pagesieve-1e10-ficus@8 runs=10   # 0.64 s
-pagesieve-1e10-primesieve-v13.0@1 runs=10   # 0.68 s
-pagesieve-1e10-primesieve-v13.0@8 runs=10   # 0.14 s
-pagesieve-1e10-haskell-ncg@1 runs=10   # 2.77 s
-pagesieve-1e10-haskell-ncg@8 runs=10   # 0.71 s
-pagesieve-1e10-haskell-llvm@1 runs=10   # 1.33 s
-pagesieve-1e10-haskell-llvm@8 runs=10   # 0.36 s
+pagesieve-1e10-primesieve-v13.0@1 runs=10   # 0.51 s
+pagesieve-1e10-primesieve-v13.0@8 runs=10   # 0.09 s
+pagesieve-1e10-primesieve-v13.0@16 runs=10   # 0.1 s
+pagesieve-1e10-haskell-ncg@1 runs=10   # 1.11 s
+pagesieve-1e10-haskell-ncg@8 runs=10   # 0.21 s
+pagesieve-1e10-haskell-ncg@16 runs=10   # 0.23 s
+pagesieve-1e10-haskell-llvm@1 runs=10   # 1.04 s
+pagesieve-1e10-haskell-llvm@8 runs=10   # 0.19 s
+pagesieve-1e10-haskell-llvm@16 runs=10   # 0.21 s
 pagesieve-1e11-ficus@1 runs=5   # 37.4 s
 pagesieve-1e11-ficus@8 runs=10   # 7.3 s
-pagesieve-1e11-primesieve-v13.0@1 runs=10   # 8.85 s
-pagesieve-1e11-primesieve-v13.0@8 runs=10   # 1.59 s
-pagesieve-1e11-haskell-ncg@1 runs=5   # 36.9 s
-pagesieve-1e11-haskell-ncg@8 runs=10   # 8.08 s
-pagesieve-1e11-haskell-llvm@1 runs=5   # 19.94 s
-pagesieve-1e11-haskell-llvm@8 runs=10   # 4.33 s
+pagesieve-1e11-primesieve-v13.0@1 runs=10   # 6.3 s
+pagesieve-1e11-primesieve-v13.0@8 runs=10   # 1 s
+pagesieve-1e11-primesieve-v13.0@16 runs=10   # 1.2 s
+pagesieve-1e11-haskell-ncg@1 runs=5   # 15.2 s
+pagesieve-1e11-haskell-ncg@8 runs=10   # 2.8 s
+pagesieve-1e11-haskell-ncg@16 runs=10   # 2.8 s
+pagesieve-1e11-haskell-llvm@1 runs=5   # 14.5 s
+pagesieve-1e11-haskell-llvm@8 runs=10   # 2.7 s
+pagesieve-1e11-haskell-llvm@16 runs=10   # 2.6 s
