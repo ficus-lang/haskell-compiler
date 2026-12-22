@@ -57,5 +57,8 @@
  {"name": "pagesieve-1e11-haskell-llvm", "cmd": ["{ref}/primes-hs/pagesieve-llvm15/sieve", "100000000000", "524288", "{threads}", "+RTS", "-V0", "-M6g", "-RTS"], "expect": "4118054813\n", "lang": "haskell", "threads": [1, 8, 16]},
  {"name": "pagesieve-1e9-rust", "cmd": ["{ref}/primes-rs/pagesieve/sieve", "1000000000", "524288", "{threads}"], "expect": "50847534\n", "lang": "rust", "threads": [1, 8, 16]},
  {"name": "pagesieve-1e10-rust", "cmd": ["{ref}/primes-rs/pagesieve/sieve", "10000000000", "524288", "{threads}"], "expect": "455052511\n", "lang": "rust", "threads": [1, 8, 16]},
- {"name": "pagesieve-1e11-rust", "cmd": ["{ref}/primes-rs/pagesieve/sieve", "100000000000", "524288", "{threads}"], "expect": "4118054813\n", "lang": "rust", "threads": [1, 8, 16]}
+ {"name": "pagesieve-1e11-rust", "cmd": ["{ref}/primes-rs/pagesieve/sieve", "100000000000", "524288", "{threads}"], "expect": "4118054813\n", "lang": "rust", "threads": [1, 8, 16]},
+ {"name": "count-1e16-rust", "cmd": ["{ref}/primes-rs/gourdon/gourdon", "{threads}"], "stdin": "{ref}/primes-rs/in-1e16.txt", "expect": "279238341033925\n", "lang": "rust", "threads": [1, 8]},
+ {"name": "count-1e17-rust", "cmd": ["{ref}/primes-rs/gourdon/gourdon", "{threads}"], "stdin": "{ref}/primes-rs/in-1e17.txt", "expect": "2623557157654233\n", "lang": "rust", "threads": [1, 8]},
+ {"name": "count-4e18-rust", "cmd": ["{ref}/primes-rs/gourdon/gourdon", "{threads}"], "stdin": "{ref}/primes-rs/in-4e18.txt", "expect": "95676260903887607\n", "lang": "rust", "threads": [8]}
 ]
