@@ -1,0 +1,343 @@
+module Reuserev2 exposing (main)
+
+-- REUSE2-REV (docs/notes/REUSE-2-REVIEW.md): views of an outer match that are live when the same value is taken apart again; a unique
+-- root that holds the same child twice; local functions and lambdas as the owner of the scrutinee; a case that is not in tail position.
+-- Output equal to Elm's (expected/reuserev2.out, Elm 0.19.3, node: ficus-tests/golden.py reuserev2).
+
+
+type Shape
+    = Dot Int
+    | Pair Shape Shape
+    | Wide Int Int Int Shape
+
+
+weigh : Shape -> Int
+weigh s =
+    case s of
+        Dot n ->
+            n
+
+        Pair x y ->
+            weigh x + 2 * weigh y
+
+        Wide a b c g ->
+            a + 3 * b + 5 * c + 7 * weigh g
+
+
+mk : Int -> Shape
+mk n =
+    if n <= 0 then
+        Dot n
+
+    else if modBy 3 n == 0 then
+        Wide n (n + 1) (n + 2) (mk (n - 1))
+
+    else
+        Pair (mk (n - 1)) (mk (n - 2))
+
+
+dupl : Shape -> Shape
+dupl v =
+    Pair v v
+
+
+-- x and y are views of s (the arm uses s again); then s dies in a match whose inner cell is x itself
+again : Shape -> Shape
+again s =
+    case s of
+        Pair x y ->
+            if weigh x > 3 then
+                case s of
+                    Pair (Pair a b) c ->
+                        Pair (Pair b a) (Pair c x)
+
+                    _ ->
+                        Pair y x
+
+            else
+                case s of
+                    Pair (Pair a b) (Pair c d) ->
+                        Pair (Pair d (Pair y a)) (Pair b (Pair c x))
+
+                    _ ->
+                        Pair y s
+
+        _ ->
+            s
+
+
+-- the same with the view two levels down, and the view used only after the rebuilt value exists
+again2 : Shape -> Shape
+again2 s =
+    case s of
+        Pair (Pair p q) y ->
+            let
+                w =
+                    weigh q
+            in
+            case s of
+                Pair (Pair (Pair a b) c) d ->
+                    let
+                        fresh =
+                            Pair (Pair (Pair b a) d) c
+                    in
+                    Pair fresh (Pair p (Dot w))
+
+                Pair (Pair a b) c ->
+                    Pair (Pair c b) (Pair (Pair a q) (Pair p y))
+
+                _ ->
+                    s
+
+        _ ->
+            s
+
+
+-- an alias of the whole value, used after the inner match
+again3 : Shape -> Shape
+again3 s =
+    case s of
+        (Pair x _) as whole ->
+            case x of
+                Pair (Pair a b) c ->
+                    Pair (Pair b a) (Pair c whole)
+
+                _ ->
+                    Pair whole x
+
+        _ ->
+            s
+
+
+-- the scrutinee is a pattern variable of a tuple, of a record, of a let
+viaLet : Shape -> Shape -> Shape
+viaLet s t =
+    let
+        ( u, v ) =
+            ( Pair s t, Pair t s )
+    in
+    case u of
+        Pair (Pair a b) (Pair c d) ->
+            case v of
+                Pair (Pair e f) (Pair g h) ->
+                    Pair (Pair (Pair a h) (Pair b g)) (Pair (Pair c f) (Pair d e))
+
+                _ ->
+                    Pair (Pair b a) (Pair v (Pair d c))
+
+        _ ->
+            Pair v u
+
+
+-- a local function owns the scrutinee; a lambda owns it; the scrutinee is captured
+local : Int -> Shape -> Shape
+local n s0 =
+    let
+        go k s =
+            case s of
+                Pair (Pair a b) c ->
+                    if k > 0 then
+                        go (k - 1) (Pair a (Pair b c))
+
+                    else
+                        Pair (Pair c b) a
+
+                Pair a (Pair b c) ->
+                    go (k - 1) (Pair (Pair b a) (Pair c (Dot (n + k))))
+
+                _ ->
+                    Pair s s0
+    in
+    go n s0
+
+
+lam : List Shape -> List Shape
+lam xs =
+    List.map
+        (\s ->
+            case s of
+                Pair (Pair a b) (Pair c d) ->
+                    Pair (Pair d c) (Pair b a)
+
+                Pair (Dot n) y ->
+                    Pair y (Dot (n + 1))
+
+                _ ->
+                    s
+        )
+        xs
+
+
+folded : List Shape -> Shape
+folded xs =
+    List.foldl
+        (\s acc ->
+            case acc of
+                Pair (Pair a b) c ->
+                    Pair (Pair s a) (Pair b c)
+
+                _ ->
+                    Pair (Pair acc s) acc
+        )
+        (Dot 0)
+        xs
+
+
+-- the scrutinee is used after the case by the caller's own structure
+after : Shape -> ( Shape, Int )
+after s =
+    let
+        r =
+            case s of
+                Pair (Pair a b) c ->
+                    Pair a (Pair b c)
+
+                _ ->
+                    s
+    in
+    ( r, weigh s )
+
+
+-- not in tail position: under a constructor, as an argument, in a condition
+under : Shape -> Shape
+under s =
+    Pair
+        (case s of
+            Pair (Pair a b) c ->
+                Pair c (Pair b a)
+
+            _ ->
+                Dot 1
+        )
+        (Dot 2)
+
+
+cond : Shape -> Shape -> Shape
+cond s t =
+    if
+        (case s of
+            Pair (Pair a b) c ->
+                weigh (Pair c (Pair b a))
+
+            _ ->
+                0
+        )
+            > 5
+    then
+        Pair t t
+
+    else
+        t
+
+
+-- every function again on values whose first n levels are new cells around a value that is held (reuserev, section 10)
+
+
+cpS : Int -> Shape -> Shape
+cpS n s =
+    if n <= 0 then
+        s
+
+    else
+        case s of
+            Pair x y ->
+                Pair (cpS (n - 1) x) (cpS (n - 1) y)
+
+            Wide a b c g ->
+                Wide a b c (cpS (n - 1) g)
+
+            Dot k ->
+                Dot k
+
+
+sig : Shape -> Int
+sig s =
+    case s of
+        Dot n ->
+            modBy 1000003 (n * 31 + 7)
+
+        Pair x y ->
+            modBy 1000003 (sig x * 131 + sig y * 31 + 1)
+
+        Wide a b c g ->
+            modBy 1000003 (a + 3 * b + 5 * c + sig g * 17 + 2)
+
+
+levels : List Int
+levels =
+    [ 0, 1, 2, 3, 4 ]
+
+
+sweep : (Shape -> Shape) -> List Shape -> List Int
+sweep f held =
+    List.concatMap (\v -> List.map (\n -> sig (f (cpS n v))) levels) held
+
+
+pool : Int -> List Shape
+pool k =
+    [ Pair (Pair (Pair (mk 1) (mk 2)) (mk 3)) (Pair (Pair (mk 4) (mk 5)) (mk k))
+    , Pair (Pair (Dot 1) (mk 2)) (Pair (Pair (mk 4) (mk k)) (mk 3))
+    , Pair (Pair (Dot 2) (Pair (mk k) (mk 1))) (Dot 4)
+    , Pair (Pair (mk 3) (mk 4)) (mk k)
+    , Pair (Pair (mk 1) (mk 0)) (Pair (mk 1) (mk k))
+    , Pair (Dot 4) (Pair (mk 1) (mk k))
+    , Pair (Pair (mk k) (mk 1)) (Pair (mk 4) (mk 2))
+    , mk (k + 5)
+    ]
+
+
+first3 : ( a, b, c ) -> a
+first3 ( a, _, _ ) =
+    a
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                let
+                    x =
+                        Pair (mk 0) (mk 1)
+
+                    m =
+                        Pair x (mk 2)
+
+                    big =
+                        mk 7
+
+                    a1 =
+                        Debug.log "again" ( [ again (Pair (Pair (mk 3) (mk 4)) (mk 2)), again (Pair (Pair (mk 1) (mk 0)) (Pair (mk 1) (mk 2))), again (Pair (Pair (mk 1) (mk 0)) (mk 0)), again m, again (dupl (Pair (mk 3) (mk 4))), again (dupl (Pair (mk 0) (mk 1))), again (dupl m), again big ], big, ( x, m ) )
+
+                    a2 =
+                        Debug.log "again2" ( [ again2 (Pair (Pair (Pair (mk 1) (mk 2)) (mk 3)) (mk 4)), again2 (Pair (Pair (mk 0) (mk 2)) (mk 4)), again2 (Pair m m), again2 (dupl (Pair (Pair (mk 1) (mk 2)) (mk 3))), again2 (Pair (dupl (Pair (mk 1) (mk 2))) (mk 1)), again2 big ], big, ( x, m ) )
+
+                    a3 =
+                        Debug.log "again3" ( [ again3 (Pair (Pair (Pair (mk 1) (mk 2)) (mk 3)) (mk 4)), again3 (Pair m m), again3 (dupl (Pair (Pair (mk 1) (mk 2)) (mk 3))), again3 (dupl (dupl (mk 2))), again3 big ], big, ( x, m ) )
+
+                    a4 =
+                        Debug.log "viaLet" ( [ viaLet (Pair (mk 1) (mk 2)) (Pair (mk 3) (mk 4)), viaLet x x, viaLet m x, viaLet (Dot 1) m, viaLet (dupl (mk 2)) (dupl (mk 1)) ], big, ( x, m ) )
+
+                    a5 =
+                        Debug.log "local" ( [ local 3 (Pair (Pair (mk 1) (mk 2)) (mk 3)), local 4 m, local 2 (dupl m), local 5 (dupl (dupl (mk 2))), local 1 big ], lam [ m, dupl m, dupl (dupl (mk 1)), Pair (Dot 4) x, Pair (Pair (mk 1) (mk 2)) (Pair (mk 3) (mk 4)), big ], ( folded [ x, m, big, mk 2, mk 3, dupl x ], x, m ) )
+
+                    a6 =
+                        Debug.log "after" ( [ after m, after (Pair (Pair (mk 1) (mk 2)) (mk 3)), after (dupl (dupl (mk 2))) ], [ under m, under (Pair (Pair (mk 1) (mk 2)) (mk 3)), under (dupl (mk 4)), cond m x, cond (Pair (Pair (mk 1) (mk 2)) (mk 3)) x, cond (dupl (dupl (mk 3))) (mk 2) ], ( x, m, big ) )
+
+                    held =
+                        pool 2
+
+                    e1 =
+                        Debug.log "sweep 1" ( [ sweep again held, sweep again2 held, sweep again3 held, sweep (\s -> viaLet s (cpS 1 s)) held, sweep (\s -> viaLet (cpS 2 s) s) held ], [ sweep (local 3) held, sweep (local 0) held, sweep under held, sweep (\s -> cond s s) held, sweep (\s -> Tuple.first (after s)) held ], List.map sig held )
+
+                    e2 =
+                        Debug.log "sweep 2" ( List.map (\n -> List.map sig (lam (List.map (cpS n) held))) levels, List.map (\n -> sig (folded (List.map (cpS n) held))) levels, held )
+                in
+                if first3 e1 == [] && first3 e2 == [] && first3 a1 == [] && first3 a2 == [] && first3 a3 == [] && first3 a4 == [] && first3 a5 == [] && first3 a6 == [] then
+                    ( (), Cmd.none )
+
+                else
+                    ( (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
