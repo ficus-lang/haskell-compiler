@@ -5,6 +5,7 @@
    gives the bytes back and the byte vector can grow again; countBits equals a bit by bit count for bytes, words, Int (negative values),
    Word16 and odd lengths, and is the same before and after a view. Counted: no object is live at the end. Built counted (-DFIC_RC
    -DFIC_STATS), without counts (the oracle: every view copies), under FIC_MT, and with TinyC (runtime/test.sh). */
+#define FIC_COUNT_OBJECTS 1      /* RT-PERF2 3: this test reads fic_live_objects itself */
 #include <stdio.h>
 #include "fic_rt.h"
 #include "fic_base.h"
