@@ -1,7 +1,7 @@
 # NQ: the night queue
 
 Plain POSIX sh in `nq/`; no daemon, no cron. State (ignored by git): `nq/jobs` pending, `nq/done` and `nq/failed`
-finished jobs, `nq/done/NAME.summary`, `nq/logs/NAME.log`, `nq/bin/NAME-elm` (binary of a build step).
+finished jobs, `nq/done/NAME.summary`, `nq/logs/NAME.log`, `nq/bin/NAME-elm` (binary of a build step), `nq/bin/NAME-e1` (NQ-E1: the stage 1 binary of a passing fixedpoint step, copied by `ficus-tests/nq-keep-e1.sh` before gates.sh cleans its scratch directory; only under nq, nothing else is kept).
 
 **Submit.** `[BIN=elmficX] [MINFREE_GB=8] [MERGE_REASON="..."] nq/submit.sh NAME WORKTREE COMMIT STEP...` writes
 `nq/jobs/<timestamp>-NAME.job` (shell key=value). Refused when HEAD is not COMMIT, tracked files are changed

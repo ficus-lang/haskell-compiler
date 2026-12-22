@@ -24,6 +24,7 @@ KEEP=${KEEP:-}
 ID_REF=${ID_REF:-$W/bin/elmficIB5}     # fix/iob-e3 sync (ficus 677843f7: FFI-b, JS-c5, WEB-misc merged): elmficIB5; against elmficWM3 only the FIC_EL_DEFINED guard of fic_ports_api.h (FFI-b) and, in runner programs, the FIC_NO_FLAGS text of fic_runner.h (a3b-identity: E2Ports/E2PortsIn; t1a: 30 + 20 of effects3/e2review); WEB-misc sync (W2b merged): elmficWM3, same differences as elmficWM2; WEB-misc: elmficWM2 (against elmficIB3 only the zone hunk of fic_sched.h in programs that call Time.here or getZoneName: E2Time in a3b-identity, R10Zone and R3Yield in t1a, both modes), before it IO-b sync: elmficIB3 (fic_io.h without signals on WASI), before it elmficIB2 (IO-b runtime: programs with flags or a port exit get fic_io.h, fic_runner.h, main(argc, argv)); before it W2: elmficW22 (the stride hunks of fic_rt.h/fic_sched.h and the packed r of fic_conc_op change the embedded runtime; vs elmficW11 100 compiles differ by the stride hunks only, vs elmficW21 0 differ); before it elmficW11. W1: elmficW11 (the wasm32 runtime fixes change the embedded runtime of every program; w1_identity.py vs elmficEM1: 100 compiles, 0 differ beyond the runtime diff); before it elmficEM1. fix/elm-mode: elmficEM1 (.elm follows Elm 0.19.3; a3b-identity vs elmficH1 100 compiles 0 differ, JS 28/28 = elm0193); before it elmficH1. H1: the reference of a3b-identity (elmficH1 = ficus 05bc97f4, JS-a merged; identical to elmficR1 on the 100 compiles and JS 28/28; before H1 elmficR1; A3B_REF still overrides it)
 # GATES-speed: a lock per step (ficus-tests/gatelock.sh: exclusive for the heavy steps, else shared, at most 4, with 8 GB available) instead of one lock for the run; gl_info names the C compilers
 . $R/ficus-tests/gatelock.sh; gl_info
+. $R/ficus-tests/nq-keep-e1.sh     # NQ-E1: under nq, the stage 1 binary of a passing fixedpoint step is kept as nq/bin/JOBNAME-e1
 if [ -z "$S" ]; then S=$(mktemp -d "${CLAUDE_CODE_TMPDIR:-${TMPDIR:-/tmp}}/gates.XXXXXX"); OWN=1; fi
 SP_REPO=$R; . $R/ficus-tests/safepath.sh     # R1 gates: SAFE = $FICUS_SAFE, $R/ficus-tools/safe, else $W/tools/safe
 B=$W/bin/${BIN:-elmficN1}; G=$S/gates; mkdir -p $G; cd $W
@@ -31,6 +32,7 @@ case ${BIN:-} in /*) B=$BIN;; esac     # GATES-speed2: BIN may be an absolute pa
 cleanup() {
   gl_details
   [ -n "$GATE_LOGS" ] && mkdir -p "$GATE_LOGS" && cp "$G"/*.txt "$G"/*.log "$GATE_LOGS"/ 2>/dev/null
+  nq_keep_e1 "$S" "$G"     # NQ-E1: before the scratch directory goes
   if [ -n "$KEEP" ]; then echo "KEEP=1: $S kept ($(du -sh $S | cut -f1))"; return; fi
   rm -rf "$S"/on1 "$S"/h_* "$S"/gates "$S"/tcout "$S"/elmdiff80 "$S"/jh "$S"/jw "$S"/libw "$S"/rt_* "$S"/la "$S"/laid "$S"/em "$S"/f2207 "$S"/cla "$S"/t5 "$S"/r3r "$S"/eco_js "$S"/eco_native "$S"/fixedpoint "$S"/winself "$S"/t5serve "$S"/gitpkgcmds "$S"/site
   [ -n "$OWN" ] && rmdir "$S" 2>/dev/null
