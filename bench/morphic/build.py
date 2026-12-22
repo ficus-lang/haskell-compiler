@@ -23,6 +23,7 @@ CASES = {
     "rbtree": (10, "rbtree\n420000", True, True, "420000"),
     "rbtree_ck": (10, "rbtree-ck\n420000", True, True, "420000"),
     "nqueens_functional": (5, "nqueens-functional\n13\n", True, True, "13"),
+    "nql": (5, "nqueens-functional\n13\n", True, False, None),
     "nqueens_iterative": (5, "nqueens-iterative\n13\n", True, False, None),
     "primes_sieve": (100, "10000\n", True, False, None),
     "text_stats": (30, None, True, False, None),
@@ -41,7 +42,7 @@ INPUT_FILES = {"text_stats": ["shakespeare.txt"], "calc": ["calc_exprs.txt"], "p
                "words_trie": ["udhr.txt", "udhr_queries.txt"], "unify": ["unify_problems.txt"],
                "lisp": ["lisp-interpreter.lisp"]}
 # a second Ficus port of a case, compared with the same Morphic programs
-VARIANT_OF = {"calc-adapted": "calc", "parse_json-adapted": "parse_json"}
+VARIANT_OF = {"calc-adapted": "calc", "parse_json-adapted": "parse_json", "nql": "nqueens_functional"}
 AS_IS = {"text_stats", "lisp"}
 MORPHIC_MODES = ["default", "perceus"]
 
