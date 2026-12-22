@@ -332,9 +332,25 @@ pagesieve-1e10-rust@8 runs=10   # 0.19 s
 pagesieve-1e11-rust@1 runs=5   # 14 s
 pagesieve-1e11-rust@8 runs=10   # 2.6 s
 
-[primes-roc]    # 5 cases, about 5 min (the Roc ports of the user's Haskell page sieve and Gourdon counter, one thread: Roc nightly 2026-12-21-7b8f42a (LLVM 22.1.8), basic-cli 0.29.0, roc build --opt=speed --target=x64v1musl (baseline x86-64, no target-cpu=native); times of one run, rough, from the first measurements on a busy machine)
+[primes-roc]    # 10 cases, about 11 min (the first 5: the Roc ports of the user's Haskell page sieve and Gourdon counter, one thread: Roc nightly 2026-12-21-7b8f42a (LLVM 22.1.8), basic-cli 0.29.0, roc build --opt=speed --target=x64v1musl (baseline x86-64, no target-cpu=native; roc has no x86-64-v2 target, see bench/notes/ROC-PRIMES.md); the last 5, names ending -native: the same programs built for the native CPU (the default target of roc: BMI2 and AVX code), a labelled second row; times of one run, rough, from the first measurements on a busy machine)
 pagesieve-1e9-roc@1 runs=10   # 0.13 s
 pagesieve-1e10-roc@1 runs=10   # 1.6 s
 pagesieve-1e11-roc@1 runs=5   # 20 s
 count-1e16-roc@1 runs=10   # 4.6 s
 count-1e17-roc@1 runs=5   # 22 s
+pagesieve-1e9-roc-native@1 runs=10
+pagesieve-1e10-roc-native@1 runs=10
+pagesieve-1e11-roc-native@1 runs=5
+count-1e16-roc-native@1 runs=10
+count-1e17-roc-native@1 runs=5
+
+[primes-hs-v2]    # 9 cases, about 16 min (the user's Haskell Gourdon and page sieve, LLVM 15 at ONE instruction set level, x86-64-v2: popcnt and SSE4.2, no BMI, no AVX, no native code, like the Rust, Roc and Ficus rows; the plain LLVM 15 Gourdon of the set primes-hs is native code with AVX-512; 4e18 at 8 threads only; times of one run, rough)
+count-1e16-haskell-llvm-v2@1 runs=10
+count-1e16-haskell-llvm-v2@8 runs=10
+count-1e17-haskell-llvm-v2@1 runs=5
+count-1e17-haskell-llvm-v2@8 runs=10
+count-4e18-haskell-llvm-v2@8 runs=5
+pagesieve-1e10-haskell-llvm-v2@1 runs=10
+pagesieve-1e10-haskell-llvm-v2@8 runs=10
+pagesieve-1e11-haskell-llvm-v2@1 runs=5
+pagesieve-1e11-haskell-llvm-v2@8 runs=10
