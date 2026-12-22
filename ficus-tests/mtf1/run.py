@@ -59,6 +59,7 @@ R.CASES = [dict(dict(finding=None, flavours=ALL, workers=[1, 2, 8, 16], limit=12
     dict(name="F5Left"),
     dict(name="F6Busy", flavours=["o2"]),
     dict(name="F7Wake", workers=[1]),
+    dict(name="F8Reuse", workers=[2, 8]),      # REUSE2-REV: nested patterns on a tree shared by 8 workers and the parent (docs/notes/REUSE-2-REVIEW.md)
 ]]
 if __name__ == "__main__":
     R.main()

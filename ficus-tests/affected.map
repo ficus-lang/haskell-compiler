@@ -272,6 +272,7 @@ ficus-tests/indirectbytes/** ficus-tests/indirectjson/** ficus-tests/indirectreg
 ficus-tests/initlazy/** ficus-tests/inl/** ficus-tests/jsondeep/** ficus-tests/jsondeep1m/** ficus-tests/known*/** : @prog
 ficus-tests/rcalias/** ficus-tests/rcroots/** : @prog
 ficus-tests/reusetree/** : @prog     # REUSE-2 2a
+ficus-tests/reuserev/** ficus-tests/reuserev2/** : @prog     # REUSE2-REV
 ficus-tests/letnum/** ficus-tests/numlet/** ficus-tests/letop/** ficus-tests/letunused/** ficus-tests/lists/** ficus-tests/lit/** ficus-tests/log/** : @prog
 ficus-tests/marks/** ficus-tests/nan/** ficus-tests/num/** ficus-tests/order/** ficus-tests/ovl/** ficus-tests/parse/** : @prog
 ficus-tests/poly/** ficus-tests/poly3a/** ficus-tests/rand/** ficus-tests/rec/** ficus-tests/recfn/** ficus-tests/regexex/** : @prog

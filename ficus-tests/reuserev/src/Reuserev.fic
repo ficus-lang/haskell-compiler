@@ -1,0 +1,993 @@
+module Reuserev exposing (main)
+
+-- REUSE2-REV (docs/notes/REUSE-2-REVIEW.md): attacks on the cell trees of REUSE-2 2a and the owned scrutinee of 2b. Every result is printed with the
+-- values it was made from, the old ones last. Output equal to Elm's (expected/reuserev.out, Elm 0.19.3, node: ficus-tests/golden.py reuserev).
+
+
+type Shape
+    = Dot Int
+    | Pair Shape Shape
+    | Wide Int Int Int Shape
+
+
+type Rec
+    = RNil
+    | RCons { a : Int, b : Int } Rec
+
+
+type Tup
+    = TNil
+    | TCons ( Int, Shape ) Tup
+
+
+type RecS
+    = SNil
+    | SCons { name : String, kids : List Int } RecS
+
+
+type W
+    = W Shape
+
+
+type P
+    = P Int Shape
+
+
+type Str
+    = SLeaf String
+    | SNode Str String Str
+
+
+type F
+    = FLeaf Float
+    | FNode F Float F
+
+
+type Ch
+    = CEnd
+    | CCons Char Ch
+
+
+type Fn
+    = FnLeaf (Int -> Int)
+    | FnNode Fn Fn
+
+
+weigh : Shape -> Int
+weigh s =
+    case s of
+        Dot n ->
+            n
+
+        Pair x y ->
+            weigh x + 2 * weigh y
+
+        Wide a b c g ->
+            a + 3 * b + 5 * c + 7 * weigh g
+
+
+mk : Int -> Shape
+mk n =
+    if n <= 0 then
+        Dot n
+
+    else if modBy 3 n == 0 then
+        Wide n (n + 1) (n + 2) (mk (n - 1))
+
+    else
+        Pair (mk (n - 1)) (mk (n - 2))
+
+
+
+-- 1. records and tuples in a boxed field: the box is dropped with its cell, the variable is used after the reuse
+
+
+recPair : Rec -> Rec
+recPair r =
+    case r of
+        RCons x (RCons y rest) ->
+            RCons { a = x.a + y.a, b = x.b * y.b } (RCons y (RCons x (recPair rest)))
+
+        _ ->
+            r
+
+
+tupSum : Tup -> Tup
+tupSum t =
+    case t of
+        TCons ( n, _ ) (TCons ( m, _ ) rest) ->
+            TCons ( n + m, Dot n ) (TCons ( m, Dot m ) (tupSum rest))
+
+        _ ->
+            t
+
+
+tupKeep : Tup -> Tup
+tupKeep t =
+    case t of
+        TCons ( n, s ) (TCons ( m, u ) rest) ->
+            TCons ( n + m, u ) (TCons ( m, Pair s u ) (tupKeep rest))
+
+        _ ->
+            t
+
+
+recNames : RecS -> RecS
+recNames r =
+    case r of
+        SCons x (SCons y rest) ->
+            SCons { name = x.name ++ y.name, kids = y.kids } (SCons x (recNames rest))
+
+        SCons { name, kids } SNil ->
+            SCons { name = name ++ "!", kids = 0 :: kids } SNil
+
+        _ ->
+            r
+
+
+recLen : RecS -> RecS
+recLen r =
+    case r of
+        SCons { kids } (SCons y rest) ->
+            SCons { name = y.name, kids = List.length kids :: y.kids } (recLen rest)
+
+        _ ->
+            r
+
+
+
+-- 2. closures that capture parts of a cell tree
+
+
+capture : Shape -> (Int -> Shape)
+capture s =
+    case s of
+        Pair (Pair a b) y ->
+            \n -> Pair (Pair b (Dot n)) (Pair a y)
+
+        _ ->
+            \_ -> s
+
+
+capture2 : Shape -> ( Shape, Int -> Shape )
+capture2 s =
+    case s of
+        Pair (Pair a b) y ->
+            ( Pair (Pair b a) y, \n -> Pair a (Dot n) )
+
+        _ ->
+            ( s, \_ -> s )
+
+
+capture3 : Shape -> Shape
+capture3 s =
+    case s of
+        Pair (Pair a b) (Pair c d) ->
+            let
+                f k =
+                    if k > 0 then
+                        Pair a c
+
+                    else
+                        d
+            in
+            Pair (f 1) (Pair (f 0) b)
+
+        _ ->
+            s
+
+
+
+-- 3. let bound parts, a case inside the arm on a variable of an opened cell
+
+
+letParts : Shape -> Shape
+letParts s =
+    case s of
+        Pair (Pair a b) (Wide x y z w) ->
+            let
+                ab =
+                    Pair a b
+
+                k =
+                    weigh ab + x
+            in
+            case w of
+                Pair (Dot 0) q ->
+                    Wide k y z (Pair q ab)
+
+                Pair p q ->
+                    Pair (Wide k y z p) (Pair q ab)
+
+                _ ->
+                    Wide k y z (Pair ab w)
+
+        _ ->
+            s
+
+
+
+-- 4. aliases: around the root, around inner cells, used and not
+
+
+asRoot : Shape -> Shape
+asRoot s =
+    case s of
+        (Pair (Pair a b) y) as whole ->
+            Pair whole (Pair b a)
+
+        _ ->
+            s
+
+
+asInner : Shape -> Shape
+asInner s =
+    case s of
+        Pair ((Pair a ((Pair c d) as in2)) as in1) y ->
+            Pair (Pair in2 a) (Pair (Pair d c) (Pair in1 y))
+
+        Pair (Dot n) ((Pair _ _) as p) ->
+            Pair p (Pair p (Dot n))
+
+        _ ->
+            s
+
+
+asUnused : Shape -> Shape
+asUnused s =
+    case s of
+        Pair ((Pair a ((Pair c d) as u1)) as u2) ((Wide _ _ _ g) as u3) ->
+            Pair (Pair g a) (Pair d c)
+
+        _ ->
+            s
+
+
+
+-- 5. three levels, the same cell under two parents and at two depths
+
+
+deep : Shape -> Shape
+deep s =
+    case s of
+        Pair (Pair (Pair a b) c) (Pair (Pair d e) f) ->
+            Pair (Pair (Pair f e) d) (Pair (Pair c b) a)
+
+        Pair (Pair a b) (Pair (Pair c d) e) ->
+            Pair (Pair e (Pair d c)) (Pair b a)
+
+        Pair (Pair a (Pair b c)) d ->
+            Pair d (Pair (Pair c b) a)
+
+        _ ->
+            s
+
+
+
+-- 6. several tokens of two sizes, a condition before them, a token wanted inside a scrutinee
+
+
+multi : Int -> Shape -> Shape
+multi n s =
+    case s of
+        Wide a b c (Pair x (Wide d e f y)) ->
+            if weigh x > n then
+                Wide (a + d) b c (Pair y x)
+
+            else if n == 0 then
+                x
+
+            else
+                case multi (n - 1) (Pair x y) of
+                    Pair p q ->
+                        Wide a e c (Wide d b f (Pair q p))
+
+                    other ->
+                        Wide a b c other
+
+        Pair (Wide a b c x) y ->
+            Pair (multi (n + 1) y) (Pair x (Dot (a + b + c)))
+
+        _ ->
+            s
+
+
+
+-- 7. lists of lists, strings, floats, characters, functions
+
+
+lol : List (List Int) -> List (List Int)
+lol xss =
+    case xss of
+        (x :: y :: xs) :: (z :: zs) :: rest ->
+            (z :: x :: zs) :: (y :: xs) :: lol rest
+
+        [ x ] :: rest ->
+            [ x, x ] :: lol rest
+
+        [] :: rest ->
+            lol rest
+
+        xs :: rest ->
+            xs :: lol rest
+
+        [] ->
+            []
+
+
+strs : Str -> Str
+strs t =
+    case t of
+        SNode (SLeaf "a") k r ->
+            SNode r (k ++ "!") (SLeaf "b")
+
+        SNode (SNode a "x" b) k (SLeaf s) ->
+            SNode (SNode b s a) k (SLeaf (k ++ s))
+
+        SNode l k r ->
+            SNode (strs r) k (strs l)
+
+        SLeaf s ->
+            SLeaf (s ++ ".")
+
+
+flo : F -> F
+flo t =
+    case t of
+        FNode (FLeaf a) x (FNode l y r) ->
+            FNode (FNode (FLeaf (a + y)) x l) (y / 2) r
+
+        FNode l x r ->
+            FNode (flo r) (x + 0.5) l
+
+        FLeaf a ->
+            FLeaf (a * 1.5)
+
+
+chs : Ch -> Ch
+chs t =
+    case t of
+        CCons 'a' (CCons c rest) ->
+            CCons c (CCons 'b' (chs rest))
+
+        CCons c (CCons 'z' rest) ->
+            CCons 'y' (CCons c (chs rest))
+
+        CCons c rest ->
+            CCons c (chs rest)
+
+        CEnd ->
+            CEnd
+
+
+fns : Fn -> Fn
+fns t =
+    case t of
+        FnNode (FnLeaf f) (FnNode (FnLeaf g) r) ->
+            FnNode (FnLeaf (\x -> g (f x))) (FnNode r (FnLeaf f))
+
+        _ ->
+            t
+
+
+run : Fn -> List Int
+run t =
+    case t of
+        FnLeaf f ->
+            [ f 10 ]
+
+        FnNode l r ->
+            run l ++ run r
+
+
+
+-- 8. a type with one constructor around a cell tree
+
+
+unw : W -> W
+unw w =
+    case w of
+        W (Pair (Pair a b) c) ->
+            W (Pair c (Pair b a))
+
+        _ ->
+            w
+
+
+pp : P -> P
+pp p =
+    case p of
+        P n (Pair (Dot m) y) ->
+            P (n + m) (Pair y (Dot n))
+
+        P n s ->
+            P (n + 1) s
+
+
+tup : Shape -> Shape -> Shape
+tup s t =
+    case ( s, t ) of
+        ( Pair (Pair a b) c, Pair d (Pair e f) ) ->
+            Pair (Pair a f) (Pair (Pair b e) (Pair c d))
+
+        ( Dot n, _ ) ->
+            Pair t (Dot n)
+
+        _ ->
+            Pair s t
+
+
+
+-- 9. the owned scrutinee (2b): the caller keeps the argument, lends its own parameter, passes a field
+
+
+rot : Shape -> Shape
+rot s =
+    case s of
+        Pair (Pair a b) c ->
+            Pair a (Pair b c)
+
+        _ ->
+            s
+
+
+keepArg : Shape -> ( Shape, Shape )
+keepArg s =
+    ( rot s, s )
+
+
+twice : Shape -> Int
+twice s =
+    weigh (rot s) + weigh (rot (rot s)) + weigh s
+
+
+viaRecord : { sh : Shape, n : Int } -> Shape
+viaRecord r =
+    Pair (rot r.sh) (Pair r.sh (Dot r.n))
+
+
+viaTuple : ( Shape, Shape ) -> Shape
+viaTuple ( x, y ) =
+    Pair (rot x) (Pair x (rot y))
+
+
+viaMap : List Shape -> List Shape
+viaMap xs =
+    List.map rot xs ++ xs
+
+
+stored : { f : Shape -> Shape, g : Int -> Shape -> Shape }
+stored =
+    { f = rot, g = multi }
+
+
+loop : List Int -> List Int -> List Int
+loop acc xs =
+    case xs of
+        a :: b :: rest ->
+            loop (b :: a :: acc) rest
+
+        [ a ] ->
+            a :: acc
+
+        [] ->
+            acc
+
+
+evenS : Shape -> Shape
+evenS s =
+    case s of
+        Pair (Pair a b) c ->
+            Pair (oddS a) (Pair c b)
+
+        _ ->
+            s
+
+
+oddS : Shape -> Shape
+oddS s =
+    case s of
+        Pair a (Pair b c) ->
+            Pair (Pair b a) (evenS c)
+
+        _ ->
+            s
+
+
+guard : Bool -> Shape -> Shape
+guard flag s =
+    if flag then
+        s
+
+    else
+        case s of
+            Pair (Pair a b) c ->
+                Pair c (Pair a b)
+
+            _ ->
+                Dot (weigh s)
+
+
+inner : Shape -> Shape
+inner s =
+    let
+        t =
+            rot s
+    in
+    case t of
+        Pair a (Pair b c) ->
+            Pair (Pair c b) a
+
+        _ ->
+            Pair t t
+
+
+-- 10. every function again on values whose first n levels are new cells around a value that is held: the root shared (n = 0), a
+-- unique root with shared children (n = 1), and so on down
+
+
+cpS : Int -> Shape -> Shape
+cpS n s =
+    if n <= 0 then
+        s
+
+    else
+        case s of
+            Pair x y ->
+                Pair (cpS (n - 1) x) (cpS (n - 1) y)
+
+            Wide a b c g ->
+                Wide a b c (cpS (n - 1) g)
+
+            Dot k ->
+                Dot k
+
+
+cpL : Int -> List a -> List a
+cpL n xs =
+    if n <= 0 then
+        xs
+
+    else
+        case xs of
+            x :: rest ->
+                x :: cpL (n - 1) rest
+
+            [] ->
+                []
+
+
+cpLL : Int -> Int -> List (List Int) -> List (List Int)
+cpLL n m xss =
+    if n <= 0 then
+        xss
+
+    else
+        case xss of
+            xs :: rest ->
+                cpL m xs :: cpLL (n - 1) m rest
+
+            [] ->
+                []
+
+
+cpStr : Int -> Str -> Str
+cpStr n t =
+    if n <= 0 then
+        t
+
+    else
+        case t of
+            SNode l k r ->
+                SNode (cpStr (n - 1) l) k (cpStr (n - 1) r)
+
+            SLeaf x ->
+                SLeaf x
+
+
+cpF : Int -> F -> F
+cpF n t =
+    if n <= 0 then
+        t
+
+    else
+        case t of
+            FNode l k r ->
+                FNode (cpF (n - 1) l) k (cpF (n - 1) r)
+
+            FLeaf x ->
+                FLeaf x
+
+
+cpCh : Int -> Ch -> Ch
+cpCh n t =
+    if n <= 0 then
+        t
+
+    else
+        case t of
+            CCons c rest ->
+                CCons c (cpCh (n - 1) rest)
+
+            CEnd ->
+                CEnd
+
+
+cpFn : Int -> Fn -> Fn
+cpFn n t =
+    if n <= 0 then
+        t
+
+    else
+        case t of
+            FnNode l r ->
+                FnNode (cpFn (n - 1) l) (cpFn (n - 1) r)
+
+            FnLeaf f ->
+                FnLeaf f
+
+
+cpRec : Int -> Rec -> Rec
+cpRec n t =
+    if n <= 0 then
+        t
+
+    else
+        case t of
+            RCons x rest ->
+                RCons x (cpRec (n - 1) rest)
+
+            RNil ->
+                RNil
+
+
+cpTup : Int -> Tup -> Tup
+cpTup n t =
+    if n <= 0 then
+        t
+
+    else
+        case t of
+            TCons x rest ->
+                TCons x (cpTup (n - 1) rest)
+
+            TNil ->
+                TNil
+
+
+cpRecS : Int -> RecS -> RecS
+cpRecS n t =
+    if n <= 0 then
+        t
+
+    else
+        case t of
+            SCons x rest ->
+                SCons x (cpRecS (n - 1) rest)
+
+            SNil ->
+                SNil
+
+
+cpP : Int -> P -> P
+cpP n p =
+    if n <= 0 then
+        p
+
+    else
+        case p of
+            P k s ->
+                P k (cpS (n - 1) s)
+
+
+sig : Shape -> Int
+sig s =
+    case s of
+        Dot n ->
+            modBy 1000003 (n * 31 + 7)
+
+        Pair x y ->
+            modBy 1000003 (sig x * 131 + sig y * 31 + 1)
+
+        Wide a b c g ->
+            modBy 1000003 (a + 3 * b + 5 * c + sig g * 17 + 2)
+
+
+levels : List Int
+levels =
+    [ 0, 1, 2, 3, 4 ]
+
+
+sweep : (Shape -> Shape) -> List Shape -> List Int
+sweep f held =
+    List.concatMap (\v -> List.map (\n -> sig (f (cpS n v))) levels) held
+
+
+over : (Int -> a -> a) -> (a -> b) -> a -> List b
+over cp f held =
+    List.map (\n -> f (cp n held)) levels
+
+
+pool : Int -> List Shape
+pool k =
+    [ Pair (Pair (Pair (mk 1) (mk 2)) (mk 3)) (Pair (Pair (mk 4) (mk 5)) (mk k))
+    , Pair (Pair (Dot 1) (mk 2)) (Pair (Pair (mk 4) (mk k)) (mk 3))
+    , Pair (Pair (Dot 2) (Pair (mk k) (mk 1))) (Dot 4)
+    , Pair (Pair (mk 1) (Pair (mk 2) (mk 4))) (Wide 1 2 3 (mk k))
+    , Pair (Pair (mk 1) (mk k)) (Wide 1 2 3 (Pair (Dot 0) (mk 2)))
+    , Pair (Pair (mk k) (mk 2)) (Wide 1 2 3 (Dot 5))
+    , Wide 1 2 3 (Pair (mk k) (Wide 4 5 6 (mk 4)))
+    , Pair (Wide 7 8 9 (mk 4)) (Wide 1 2 3 (Pair (mk 4) (Wide 4 5 6 (mk k))))
+    , Pair (Dot 4) (Pair (mk 1) (mk k))
+    , Pair (Pair (mk k) (mk 1)) (Pair (mk 4) (mk 2))
+    , mk (k + 5)
+    ]
+
+
+constTree : Shape
+constTree =
+    Pair (Pair (Pair (Dot 1) (Dot 2)) (Dot 3)) (Pair (Pair (Dot 4) (Dot 5)) (Dot 6))
+
+
+recs : Int -> Rec
+recs n =
+    if n <= 0 then
+        RNil
+
+    else
+        RCons { a = n, b = n + 1 } (recs (n - 1))
+
+
+tups : Int -> Tup
+tups n =
+    if n <= 0 then
+        TNil
+
+    else
+        TCons ( n, mk (modBy 4 n) ) (tups (n - 1))
+
+
+recSs : Int -> RecS
+recSs n =
+    if n <= 0 then
+        SNil
+
+    else
+        SCons { name = String.fromInt n, kids = List.range 1 (modBy 3 n) } (recSs (n - 1))
+
+
+strTree : Int -> Str
+strTree n =
+    if n <= 0 then
+        SLeaf
+            (if modBy 2 n == 0 then
+                "a"
+
+             else
+                "q"
+            )
+
+    else
+        SNode (strTree (n - 2))
+            (if modBy 3 n == 0 then
+                "x"
+
+             else
+                String.fromInt n
+            )
+            (strTree (n - 3))
+
+
+fTree : Int -> F
+fTree n =
+    if n <= 0 then
+        FLeaf (toFloat n / 4)
+
+    else
+        FNode (fTree (n - 2)) (toFloat n) (fTree (n - 1))
+
+
+chList : String -> Ch
+chList s =
+    List.foldr CCons CEnd (String.toList s)
+
+
+first3 : ( a, b, c ) -> a
+first3 ( a, _, _ ) =
+    a
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                let
+                    x =
+                        Pair (mk 0) (mk 1)
+
+                    m =
+                        Pair x (mk 2)
+
+                    big =
+                        mk 7
+
+                    r6 =
+                        recs 6
+
+                    a1 =
+                        Debug.log "recPair" ( recPair (recs 5), recPair r6, r6 )
+
+                    t5 =
+                        tups 5
+
+                    a2 =
+                        Debug.log "tup" ( ( tupSum (tups 4), tupSum t5 ), ( tupKeep (tups 5), tupKeep t5 ), t5 )
+
+                    s4 =
+                        recSs 4
+
+                    a3 =
+                        Debug.log "recS" ( ( recNames (recSs 5), recNames s4, recNames (recSs 1) ), ( recLen (recSs 5), recLen s4 ), s4 )
+
+                    c1 =
+                        capture (Pair (Pair (mk 1) (mk 2)) (mk 3))
+
+                    c2 =
+                        capture m
+
+                    ( c3, c4 ) =
+                        capture2 (Pair (Pair (mk 2) (mk 1)) (mk 0))
+
+                    ( c5, c6 ) =
+                        capture2 m
+
+                    a4 =
+                        Debug.log "capture" ( [ c1 1, c1 2, c2 3, c2 4, c3, c4 5, c4 6, c5, c6 7 ], ( capture3 (Pair (Pair (mk 1) (mk 2)) (Pair (mk 3) (mk 4))), capture3 (Pair m m), capture3 big ), ( x, m ) )
+
+                    lp =
+                        Pair (Pair (mk 1) (mk 2)) (Wide 1 2 3 (Pair (Dot 0) (mk 2)))
+
+                    a5 =
+                        Debug.log "letParts" ( [ letParts (Pair (Pair (mk 1) (mk 2)) (Wide 1 2 3 (Pair (Dot 0) (mk 2)))), letParts (Pair (Pair (mk 1) (mk 2)) (Wide 1 2 3 (Pair (Dot 1) (mk 2)))), letParts (Pair x (Wide 4 5 6 m)), letParts (Pair m (mk 3)), letParts lp ], lp, ( x, m ) )
+
+                    a6 =
+                        Debug.log "alias" ( [ asRoot (Pair (Pair (mk 1) (mk 2)) (mk 3)), asRoot m, asInner (Pair (Pair (mk 1) (Pair (mk 2) (mk 3))) (mk 4)), asInner (Pair m m), asInner (Pair (Pair (Dot 5) m) x), asInner (Pair (Dot 4) x), asUnused (Pair (Pair (mk 1) (Pair (mk 2) (mk 3))) (mk 3)), asUnused (Pair (Pair x m) big) ], big, ( x, m ) )
+
+                    d1 =
+                        Pair m (Dot 9)
+
+                    a7 =
+                        Debug.log "deep" ( [ deep (Pair m m), deep (Pair d1 d1), deep (Pair (Pair x x) (Pair x x)), deep (Pair (Pair m (Dot 4)) (Pair m (Dot 5))), deep (Pair (Pair x (Dot 4)) (Pair m (Dot 5))), deep (Pair (Pair (Dot 1) m) (Dot 2)), deep (Pair (Pair (Pair (mk 1) (mk 2)) (mk 3)) (Pair (Pair (mk 4) (mk 5)) (mk 6))), deep (Pair d1 (Pair m x)), deep (Pair (Pair (Pair (mk 1) (mk 2)) (mk 3)) (Pair d1 (mk 6))), deep constTree, deep (deep constTree) ], ( d1, constTree ), ( x, m ) )
+
+                    w1 =
+                        Wide 1 2 3 (Pair x (Wide 4 5 6 m))
+
+                    a8 =
+                        Debug.log "multi" ( [ multi 0 (Wide 1 2 3 (Pair (mk 2) (Wide 4 5 6 (mk 3)))), multi 100 (Wide 1 2 3 (Pair (mk 2) (Wide 4 5 6 (mk 3)))), multi 0 w1, multi 50 w1, multi 2 (Pair (Wide 7 8 9 (mk 4)) (Wide 1 2 3 (Pair (mk 4) (Wide 4 5 6 (mk 5))))), multi 30 (Pair w1 w1), multi 3 big, stored.g 4 w1 ], w1, ( x, m, big ) )
+
+                    l1 =
+                        [ [ 1, 2, 3 ], [ 4, 5 ], [ 6 ], [], [ 7, 8 ], [ 9 ], [ 10, 11 ], [ 12, 13, 14 ] ]
+
+                    a9 =
+                        Debug.log "lol" ( lol (List.map (\i -> List.range i (i + modBy 4 i)) (List.range 1 9)), lol l1, l1 )
+
+                    st =
+                        strTree 7
+
+                    b1 =
+                        Debug.log "strs" ( strs (strTree 8), ( strs st, strs (strs st) ), st )
+
+                    ft =
+                        fTree 4
+
+                    b2 =
+                        Debug.log "flo" ( flo (fTree 5), ( flo ft, flo (flo ft) ), ft )
+
+                    ch =
+                        chList "abazzaqzab"
+
+                    b3 =
+                        Debug.log "chs" ( chs (chList "aabzazzzaab"), chs ch, ch )
+
+                    fn =
+                        FnNode (FnLeaf (\v -> v + 1)) (FnNode (FnLeaf (\v -> v * 3)) (FnLeaf (\v -> v - weigh x)))
+
+                    b4 =
+                        Debug.log "fns" ( run (fns (FnNode (FnLeaf (\v -> v + 2)) (FnNode (FnLeaf (\v -> v * 5)) (FnLeaf (\v -> v - weigh m))))), run (fns fn), run fn )
+
+                    wm =
+                        W m
+
+                    pm =
+                        P 3 (Pair (Dot 4) m)
+
+                    b5 =
+                        Debug.log "one" ( ( unw (W (Pair (Pair (mk 1) (mk 2)) (mk 3))), unw wm, wm ), ( pp (P 1 (Pair (Dot 2) (mk 3))), pp pm, pp (P 5 m) ), ( pm, tup (Pair (Pair (mk 1) (mk 2)) (mk 3)) (Pair (mk 4) (Pair (mk 5) (mk 6))), tup m m ) )
+
+                    b6 =
+                        Debug.log "owned" ( ( keepArg m, keepArg (Pair (Pair (mk 1) (mk 2)) (mk 3)), twice m ), ( viaRecord { sh = m, n = 1 }, viaTuple ( m, m ), viaTuple ( Pair (Pair (mk 1) (mk 2)) (mk 3), big ) ), ( viaMap [ m, big, Pair m m, x ], stored.f m, List.map stored.f [ m, Pair (Pair (mk 1) (mk 2)) (mk 3) ] ) )
+
+                    base =
+                        List.range 1 9
+
+                    b7 =
+                        Debug.log "loop" ( loop [] (List.range 1 10), loop base base, base )
+
+                    b8 =
+                        Debug.log "mutual" ( ( evenS (mk 8), evenS big, oddS big ), ( guard True m, guard False m, guard False (Dot 3) ), ( inner m, inner (Pair (Pair (mk 1) (mk 2)) (mk 3)), inner x ) )
+
+                    b9 =
+                        Debug.log "last" ( x, m, big )
+
+                    held =
+                        pool 2
+
+                    e1 =
+                        Debug.log "sweep 1" ( [ sweep letParts held, sweep asRoot held, sweep asInner held, sweep asUnused held, sweep deep held ], [ sweep (multi 0) held, sweep (multi 2) held, sweep (multi 100) held, sweep capture3 held ], List.map sig held )
+
+                    e2 =
+                        Debug.log "sweep 2" ( [ sweep rot held, sweep evenS held, sweep oddS held, sweep (guard False) held, sweep inner held ], [ sweep (\s -> Tuple.first (capture2 s)) held, sweep (\s -> capture s 3) held, sweep (\s -> Tuple.second (capture2 s) 4) held, sweep (\s -> tup s (cpS 2 s)) held, sweep (\s -> case unw (W s) of
+                                        W r ->
+                                            r
+                                   ) held, sweep (\s -> case pp (P 1 s) of
+                                        P _ r ->
+                                            r
+                                   ) held ], List.map sig held )
+
+                    hl =
+                        [ [ 1, 2, 3 ], [ 4, 5 ], [ 6 ], [], [ 7, 8 ], [ 9, 10, 11 ], [ 12, 13 ] ]
+
+                    e3 =
+                        Debug.log "sweep lol" ( List.map (\( n, k ) -> lol (cpLL n k hl)) [ ( 0, 0 ), ( 1, 0 ), ( 1, 1 ), ( 1, 3 ), ( 2, 0 ), ( 2, 1 ), ( 2, 2 ), ( 3, 3 ), ( 7, 0 ), ( 7, 4 ) ], over cpL (loop []) base, ( hl, base ) )
+
+                    hs =
+                        strTree 6
+
+                    hf =
+                        fTree 4
+
+                    hc =
+                        chList "abazzaqzab"
+
+                    e4 =
+                        Debug.log "sweep str" ( over cpStr strs hs, ( over cpF flo hf, over cpCh chs hc ), ( hs, hf, hc ) )
+
+                    hs2 =
+                        [ SNode (SLeaf "a") "k" (strTree 3), SNode (SNode (SLeaf "p") "x" (strTree 2)) "k" (SLeaf "s"), SNode (strTree 3) "m" (SNode (SLeaf "a") "n" (SLeaf "t")) ]
+
+                    hf2 =
+                        [ FNode (FLeaf 1.5) 2 (FNode (fTree 1) 3 (fTree 2)), FNode (fTree 2) 5 (FNode (FLeaf 2.5) 7 (fTree 2)) ]
+
+                    hc2 =
+                        chList "qzabzzaqzbz"
+
+                    hp =
+                        [ P 3 (Pair (Dot 4) (mk 3)), P 5 (Pair (mk 2) (mk 3)), P 7 (Dot 1) ]
+
+                    e7 =
+                        Debug.log "sweep arms" ( List.map (over cpStr strs) hs2, ( List.map (over cpF flo) hf2, over cpCh chs hc2 ), ( List.concatMap (\q -> List.map (\n -> pp (cpP n q)) levels) hp, List.map pp hp, ( hs2, hf2, ( hc2, hp ) ) ) )
+
+                    hr =
+                        recs 5
+
+                    ht =
+                        tups 5
+
+                    hrs =
+                        recSs 5
+
+                    e5 =
+                        Debug.log "sweep rec" ( ( over cpRec recPair hr, over cpTup tupSum ht, over cpTup tupKeep ht ), ( over cpRecS recNames hrs, over cpRecS recLen hrs, over cpFn (\t -> run (fns t)) fn ), ( hr, ht, hrs ) )
+
+                    e6 =
+                        Debug.log "held" ( held, run fn, ( x, m, big ) )
+                in
+                if first3 e7 == [] && first3 e1 == [] && first3 e2 == [] && first3 e3 == [] && first3 e4 == [] && first3 e5 == ( [], [], [] ) && first3 e6 == [] && first3 a1 == RNil && first3 a2 == ( TNil, TNil ) && first3 a3 == ( SNil, SNil, SNil ) && first3 a4 == [] && first3 a5 == [] && first3 a6 == [] && first3 a7 == [] && first3 a8 == [] && first3 a9 == [] && first3 b1 == SLeaf "" && first3 b2 == FLeaf 0 && first3 b3 == CEnd && first3 b4 == [] && first3 b5 == ( wm, wm, wm ) && first3 b6 == ( ( m, m ), ( m, m ), 0 ) && first3 b7 == [] && first3 b8 == ( m, m, m ) && first3 b9 == m then
+                    ( (), Cmd.none )
+
+                else
+                    ( (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

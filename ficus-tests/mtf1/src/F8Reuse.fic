@@ -1,0 +1,271 @@
+module F8Reuse exposing (main)
+
+-- REUSE2-REV (docs/notes/REUSE-2-REVIEW.md): nested patterns (REUSE-2 2a) on cells of other domains. One tree and seven shapes, one
+-- for every arm of deep and rot, are shared by 8 worker processes and the parent. Every worker takes them apart alone, as the child
+-- (once and twice) of roots it built itself and below one and two levels of its own cells, and sends parts of them back; the parent
+-- does the same while the workers run. A cell of another domain that became a token shows as a wrong weight, a race or a bad free.
+
+import Concurrent exposing (Address, Exit(..), Mailbox, Pid)
+import Task exposing (Task)
+
+
+type Shape
+    = Dot Int
+    | Pair Shape Shape
+    | Wide Int Int Int Shape
+
+
+weigh : Shape -> Int
+weigh s =
+    case s of
+        Dot n ->
+            n
+
+        Pair x y ->
+            modBy 1000003 (weigh x + 2 * weigh y)
+
+        Wide a b c g ->
+            modBy 1000003 (a + 3 * b + 5 * c + 7 * weigh g)
+
+
+mk : Int -> Shape
+mk n =
+    if n <= 0 then
+        Dot n
+
+    else if modBy 3 n == 0 then
+        Wide n (n + 1) (n + 2) (mk (n - 1))
+
+    else
+        Pair (mk (n - 1)) (mk (n - 2))
+
+
+deep : Shape -> Shape
+deep s =
+    case s of
+        Pair (Pair (Pair a b) c) (Pair (Pair d e) f) ->
+            Pair (Pair (Pair f e) d) (Pair (Pair c b) a)
+
+        Pair (Pair a b) (Pair (Pair c d) e) ->
+            Pair (Pair e (Pair d c)) (Pair b a)
+
+        Pair (Pair a (Pair b c)) d ->
+            Pair d (Pair (Pair c b) a)
+
+        Pair (Wide a b c (Pair x y)) (Wide d e f g) ->
+            Pair (Wide d b f (Pair y g)) (Wide a e c x)
+
+        Pair a (Wide d e f (Pair x y)) ->
+            Pair (Wide e f d (Pair y a)) x
+
+        _ ->
+            s
+
+
+rot : Shape -> Shape
+rot s =
+    case s of
+        Pair (Pair a b) c ->
+            Pair a (Pair b c)
+
+        Pair a (Pair b c) ->
+            Pair (Pair a b) c
+
+        Wide a b c (Pair x y) ->
+            Wide c a b (Pair y x)
+
+        _ ->
+            s
+
+
+spin : Int -> Shape -> Shape
+spin n s =
+    if n <= 0 then
+        s
+
+    else
+        spin (n - 1) (deep (rot s))
+
+
+type alias Job =
+    { k : Int, shared : Shape, shapes : List Shape, to : Address ( Int, Int, Shape ) }
+
+
+-- a new root around the children of a shared value, and new cells for two levels: the cells below them stay the shared ones
+regroup1 : Shape -> Shape
+regroup1 s =
+    case s of
+        Pair x y ->
+            Pair x y
+
+        Wide a b c g ->
+            Wide a b c g
+
+        Dot n ->
+            Dot n
+
+
+regroup2 : Shape -> Shape
+regroup2 s =
+    case s of
+        Pair x y ->
+            Pair (regroup1 x) (regroup1 y)
+
+        Wide a b c g ->
+            Wide a b c (regroup1 g)
+
+        Dot n ->
+            Dot n
+
+
+-- one shape for every arm of deep and rot
+armShapes : Int -> List Shape
+armShapes n =
+    [ Pair (Pair (Pair (mk n) (mk 2)) (mk 3)) (Pair (Pair (mk 4) (mk 5)) (mk 1))
+    , Pair (Pair (Dot 1) (mk 2)) (Pair (Pair (mk 4) (mk n)) (mk 3))
+    , Pair (Pair (Dot 2) (Pair (mk 2) (mk n))) (Dot 4)
+    , Pair (Wide 1 2 3 (Pair (mk 1) (mk n))) (Wide 4 5 6 (mk 4))
+    , Pair (Dot 3) (Wide 4 5 6 (Pair (mk n) (mk 2)))
+    , Pair (Dot 5) (Pair (mk n) (mk 4))
+    , Wide 7 8 9 (Pair (mk 3) (mk n))
+    ]
+
+
+probe : Shape -> Int
+probe sh =
+    modBy 1000003
+        (weigh (deep sh)
+            + 3 * weigh (deep (regroup1 sh))
+            + 5 * weigh (deep (regroup2 sh))
+            + 7 * weigh (rot sh)
+            + 11 * weigh (rot (regroup1 sh))
+            + 13 * weigh (rot (regroup2 sh))
+            + 17 * weigh (deep (Pair (regroup1 sh) sh))
+            + 19 * weigh (deep (Pair sh (regroup2 sh)))
+            + 23 * weigh (rot (Pair sh sh))
+        )
+
+
+probes : List Shape -> Int
+probes shapes =
+    List.foldl (\sh acc -> modBy 1000003 (acc * 7 + probe sh)) 1 shapes
+
+
+rounds : Int -> Job -> Shape -> Int -> ( Int, Shape )
+rounds n job own acc =
+    if n == 0 then
+        ( acc, own )
+
+    else
+        let
+            a =
+                spin 3 job.shared
+
+            b =
+                spin 2 (Pair job.shared job.shared)
+
+            c =
+                deep (Pair (Pair own job.shared) (Pair (Pair job.shared (Dot n)) own))
+
+            d =
+                rot (Pair (Pair (Dot job.k) job.shared) a)
+        in
+        rounds (n - 1) job (trim 6 (spin (modBy 4 n) (Pair (rot c) (Pair b d)))) (modBy 1000003 (acc * 31 + weigh a + weigh b + weigh c + weigh d + weigh job.shared + probes job.shapes))
+
+
+trim : Int -> Shape -> Shape
+trim n s =
+    if n <= 0 then
+        Dot n
+
+    else
+        case s of
+            Pair a b ->
+                Pair (trim (n - 1) a) (trim (n - 1) b)
+
+            Wide a b c g ->
+                Wide a b c (trim (n - 1) g)
+
+            _ ->
+                s
+
+
+worker : Mailbox Job -> Task Never Int
+worker box =
+    Concurrent.receive box
+        |> Task.andThen
+            (\job ->
+                let
+                    ( total, own ) =
+                        rounds 30 job (mk (5 + modBy 3 job.k)) job.k
+                in
+                Concurrent.send job.to ( job.k, total, Pair (trim 4 own) (spin job.k job.shared) ) |> Task.map (\_ -> job.k)
+            )
+
+
+type alias Out =
+    List ( Int, Int, Int )
+
+
+-- the results are folded in the order of the workers' numbers, not of their arrival
+finish : List ( Int, Int, Shape ) -> Out
+finish got =
+    let
+        sorted =
+            List.sortBy (\( k, _, _ ) -> k) got
+
+        all =
+            List.foldl (\( _, _, s ) acc -> trim 7 (deep (Pair (rot s) acc))) (Dot 0) sorted
+    in
+    ( 0, weigh all, weigh (spin 5 all) ) :: List.map (\( k, t, s ) -> ( k, t, weigh (spin 4 s) )) sorted
+
+
+collect : Int -> List ( Int, Int, Shape ) -> Mailbox ( Int, Int, Shape ) -> Task Never Out
+collect n acc box =
+    if n == 0 then
+        Task.succeed (finish acc)
+
+    else
+        Concurrent.receive box |> Task.andThen (\m -> collect (n - 1) (m :: acc) box)
+
+
+start : Int -> Shape -> List Shape -> Address ( Int, Int, Shape ) -> Task Never Int
+start k shared shapes to =
+    if k == 0 then
+        Task.succeed (weigh (spin 7 shared) + probes shapes)
+
+    else
+        Concurrent.spawnWith worker
+            |> Task.andThen (\p -> Concurrent.send (Concurrent.address p) { k = k, shared = shared, shapes = shapes, to = to })
+            |> Task.andThen (\_ -> start (k - 1) (if modBy 3 k == 0 then trim 9 (spin 1 (Pair shared shared)) else shared) shapes to)
+            |> Task.map (\w -> modBy 1000003 (w + weigh (spin k (Pair shared (Dot k))) + k * probes shapes))
+
+
+parent : Task Never (Exit Never Out)
+parent =
+    Concurrent.spawnWith (collect 8 [])
+        |> Task.andThen
+            (\c ->
+                start 8 (mk 12) (armShapes 6) (Concurrent.address c)
+                    |> Task.andThen (\w -> Concurrent.await c |> Task.map (\e -> always e (Debug.log "parent" w)))
+            )
+
+
+type Msg
+    = Got (Exit Never Out)
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case Debug.log "update" msg of
+        Got _ ->
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got parent )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }
