@@ -192,7 +192,7 @@ static FIC_UNUSED void fic_mt_unstick(fic_ref const *roots, size_t n) {
 /* the byte size of an object, for the copy */
 static FIC_UNUSED size_t fic_obj_bytes(fic_ref o) {
   if (o->tag == FIC_TAG_STRING) return o->nptr != 0 ? sizeof(fic_strview) : sizeof(fic_string) + (size_t)FIC_STR(o)->len + 1;
-  if (o->tag == FIC_TAG_VECTOR) return sizeof(fic_vector) + (size_t)FIC_VECTOR(o)->len * FIC_VECTOR(o)->esize;
+  if (o->tag == FIC_TAG_VECTOR) return FIC_VECTOR_BYTES(FIC_VECTOR(o)->len, FIC_VECTOR(o)->esize);      /* H22-8: data padded */
   if (o->tag == FIC_TAG_VEC_REF || o->tag == FIC_TAG_VEC_RAW) return sizeof(fic_vec) + (size_t)FIC_VEC(o)->len * FIC_VEC(o)->esize;
   if ((o->cls & ~FIC_CLS_CROSSED) >= 2) return (size_t)(o->cls & ~FIC_CLS_CROSSED) * 8;
   fprintf(stderr, "fic_deep_copy: object of tag %u has no known size\n", (unsigned)o->tag); abort();

@@ -27,6 +27,7 @@ import Ficus.Mono.VDom (vdomKernels, vdomSig)
 import qualified Ficus.Mono.Sized as Sized
 import Ficus.Mono.WebMisc (webKernels)
 import Ficus.Mono.BrowserFx (browserFxKernels)
+import Ficus.Mono.VecView (viewKernels)
 
 
 -- Ficus, stage (iii) slice 1: the kernel table (decision A2).
@@ -97,7 +98,7 @@ kernelArityTable cid =
     , ("elm/core:Platform.worker", 1)
     , ("elm/core:Platform.Cmd.none", 0), ("elm/core:Platform.Sub.none", 0)
     ]
-    ++ jsonKernels ++ bytesKernels ++ regexKernels ++ [ (vectorKernelId n, k) | (n, k, _) <- vectorKernels ]
+    ++ jsonKernels ++ bytesKernels ++ regexKernels ++ [ (vectorKernelId n, k) | (n, k, _) <- vectorKernels ++ viewKernels ]     -- H22-8: the views
     ++ [ (n, k) | (n, k, _) <- effectKernels ]      -- E1: the scheduler and platform kernels (Ficus.Mono.Effects)
     ++ [ (concKernelId n, k) | (n, k, _) <- concKernels ]      -- T1a: Concurrent (Ficus.Mono.Concurrent)
     ++ [ (lazyKernelId n, k) | (n, k, _) <- lazyKernels ]      -- LAZY-1a: Lazy (Ficus.Mono.Lazy)
@@ -250,7 +251,7 @@ kernelSig cid key =
       , (hashKernelId, "b")
       ]
       ++ [ (n, replicate k 's') | (n, k) <- scalarKernels ]
-      ++ [ (vectorKernelId n, sig) | (n, _, sig) <- vectorKernels ]
+      ++ [ (vectorKernelId n, sig) | (n, _, sig) <- vectorKernels ++ viewKernels ]     -- H22-8 (Ficus.Mono.VecView)
       ++ [ (n, sig) | (n, _, sig) <- effectKernels ]
       ++ [ (concKernelId n, sig) | (n, _, sig) <- concKernels ]
       ++ [ (lazyKernelId n, sig) | (n, _, sig) <- lazyKernels ]     -- LAZY-1a: the closure is stored, the cell borrowed

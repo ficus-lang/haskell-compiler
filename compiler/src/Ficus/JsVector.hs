@@ -44,7 +44,7 @@ vectorRow =
     -- Maybe (get), Order (sortWith), the Utils kernel (Basics.compare: _Utils_cmp, _Utils_eqHelp, _Utils_Tuple2), the List kernel
   , [ ("elm/core", "Maybe", "Just"), ("elm/core", "Maybe", "Nothing"), ("elm/core", "Basics", "GT")
     , ("elm/core", "Basics", "compare"), ("elm/core", "List", "cons") ]
-  , [ (k, if k == "sortPerm" then [chunk "f64"] else [], "_FicVec_any_" ++ k) | k <- kernels ]
+  , [ (k, kernelChunks k, "_FicVec_any_" ++ k) | k <- kernels ]
     ++ [ (kindName kd k, [chunk kd], "_FicVec_" ++ kd ++ "_" ++ k) | (kd, _) <- kinds, k <- kindKernels ]
   )
 
@@ -53,7 +53,25 @@ kernels :: [String]
 kernels =
   [ "empty", "withCapacity", "length", "isEmpty", "singleton", "unsafeGet", "get", "set", "unsafeSet", "update", "swap", "unsafeSwap"
   , "push", "append", "slice", "fromList", "toList", "toIndexedList", "repeat", "initialize", "map", "indexedMap", "foldl", "foldr"
-  , "filter", "sort", "sortWith", "sortPerm", "sortIdx" ]
+  , "filter", "sort", "sortWith", "sortPerm", "sortIdx"
+  , "toWord64s", "fromWord64s", "countBits" ]     -- H22-8 (runtime/fic_vector_view.js): kind any only
+
+
+-- | the kind chunks a kernel of kind any needs (the kind of the vector it makes)
+kernelChunks :: String -> [Chunk]
+kernelChunks k =
+  case k of
+    "sortPerm" -> [chunk "f64"]
+    "toWord64s" -> [viewChunk, chunk "u64"]      -- H22-8: the view kernels, emitted only with them
+    "fromWord64s" -> [viewChunk, chunk "u8"]
+    "countBits" -> [viewChunk]
+    _ -> []
+
+
+-- | (H22-8) the kernels of runtime/fic_vector_view.js
+viewChunk :: Chunk
+viewChunk =
+  ( "fic_vector_view.js", $(embedFiles [ "runtime/fic_vector_view.js" ]), [] )
 
 
 vectorJsKernel :: String
@@ -83,7 +101,7 @@ sizedKind s =
 -- | the kernels that have a copy per kind (`length` and `isEmpty` read only the handle; `sortPerm` gives f64 whatever it sorts)
 kindKernels :: [String]
 kindKernels =
-  filter (`notElem` ["length", "isEmpty", "sortPerm"]) kernels
+  filter (`notElem` ["length", "isEmpty", "sortPerm", "toWord64s", "fromWord64s", "countBits"]) kernels
 
 
 -- | the definition of the overlay's JavaScript copy that stands for a kernel of a kind

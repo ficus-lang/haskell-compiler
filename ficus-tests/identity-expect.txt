@@ -23,3 +23,5 @@ e2review/R9Slow.fic * PERF-borrow (Ficus.Mono.BorrowPath): Dict.get borrows what
 # RT-PERF1 (perf/rt1) against 921cf155: the only program compared that maps a string with a known function.
 wordfreq * RT-PERF1 (Ficus.Mono.CGen.KnownFn): String.map with a known function is fic_us_map_fn(f29_lambda, s), without the static closure, its code and its entry; the temporaries after it are renumbered, nothing else
 str * RT-PERF1 (Ficus.Mono.CGen.KnownFn): String.map with a known function is fic_us_map_fn(f_lambda, s), without the static closure, its code and its entry; the temporaries after it are renumbered, nothing else
+# H22-8 (perf/h22-8): the embedded runtime text changes (FIC_VECTOR_BYTES pads every vector's data to 8 bytes, FIC_VECTOR_SOLE; the view
+# runtime runtime/fic_vector_view.h is emitted only with a view); compared with the runtime text cut out by the RUNTIME line above.

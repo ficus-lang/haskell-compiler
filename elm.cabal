@@ -417,6 +417,7 @@ executable ficus
         Ficus.Mono.RowShape
         Ficus.Mono.Sized
         Ficus.Mono.VecStore
+        Ficus.Mono.VecView
         Ficus.Mono.Extern
         Ficus.Mono.ExternAsync
         Ficus.Mono.FfiBuilderCheck

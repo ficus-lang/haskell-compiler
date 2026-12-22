@@ -509,6 +509,10 @@ typedef struct fic_vdesc { uint32_t nref; const uint16_t *off; } fic_vdesc;
 typedef struct fic_vector { fic_hdr h; uint32_t esize; uint32_t spare; int64_t len; int64_t cap; const fic_vdesc *desc; FIC_PAD32(pad) unsigned char data[]; } fic_vector;
 FIC_STATIC_ASSERT(offsetof(fic_vec, data) == 32 && offsetof(fic_vector, data) == 40, vec_data);   /* element data at an 8 byte offset (W1) */
 #define FIC_VECTOR(r) ((fic_vector *)(r))
+/* H22-8: the bytes of a Vector object with room for n elements of es bytes. The data is rounded up to a whole number of 8 byte words in
+   every allocation (fic_vector_new, the port and FFI vectors, the MT copy), so the word view of a byte vector (Vector.toWord64s,
+   runtime/fic_vector_view.h) and Vector.countBits may read the last word whole. The caller has bounded n * es. */
+#define FIC_VECTOR_BYTES(n, es) (sizeof(fic_vector) + (((size_t)(n) * (size_t)(es) + 7u) & ~(size_t)7u))
 
 /* The String of the language (UTF-8, never changed once another function has seen it). `data` points to the text, which a NUL follows.
    Two kinds with the same tag (STR-3, docs/notes/STR-3.md):

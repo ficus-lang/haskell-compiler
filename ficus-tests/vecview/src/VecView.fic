@@ -1,0 +1,184 @@
+module VecView exposing (main)
+
+{-| H22-8: Vector.toWord64s, Vector.fromWord64s and Vector.countBits. For every byte length 0 to 20 and 63, 64, 65, 1000: the words
+against words built here from the byte values (little endian, 0 past the end), of a vector with one owner and of a shared one (which
+must stay as it was), the way back, a push after it, clamped lengths, garbage past a slice in place, and countBits of bytes, words,
+Int (negative values), Bool and Word16. Every line ends in its own check, so the expected output is all "ok".
+-}
+
+import Vector exposing (Vector)
+import Word16 exposing (Word16)
+import Word64 exposing (Word64)
+import Word8 exposing (Word8)
+
+
+byteAt : Int -> Int -> Int
+byteAt n i =
+    modBy 256 (i * 37 + n * 11 + 5)
+
+
+bytesOf : Int -> Vector Word8
+bytesOf n =
+    Vector.initialize n (\i -> Word8.fromInt (byteAt n i))
+
+
+byteList : Int -> List Int
+byteList n =
+    List.map (byteAt n) (List.range 0 (n - 1))
+
+
+{-| The words of the n bytes, built from the byte values. -}
+wordsOf : Int -> List Word64
+wordsOf n =
+    List.map
+        (\w ->
+            List.foldl
+                (\k acc ->
+                    let
+                        i =
+                            8 * w + k
+                    in
+                    if i < n then
+                        Word64.or acc (Word64.shiftLeftBy (8 * k) (Word64.fromInt (byteAt n i)))
+
+                    else
+                        acc
+                )
+                0
+                (List.range 0 7)
+        )
+        (List.range 0 ((n + 7) // 8 - 1))
+
+
+bitsOf : List Int -> Int
+bitsOf xs =
+    List.sum (List.map (\b -> Word8.popCount (Word8.fromInt b)) xs)
+
+
+toInts : Vector Word8 -> List Int
+toInts v =
+    List.map Word8.toInt (Vector.toList v)
+
+
+okIf : Bool -> String
+okIf c =
+    if c then
+        "ok"
+
+    else
+        "WRONG"
+
+
+line : Int -> String
+line n =
+    let
+        bits =
+            bitsOf (byteList n)
+
+        bytesBits =
+            Vector.countBits (bytesOf n)
+
+        unique =
+            Vector.toWord64s (bytesOf n)
+
+        wordsBits =
+            Vector.countBits unique
+
+        uniqueOk =
+            Vector.toList unique == wordsOf n && Vector.length unique == (n + 7) // 8
+
+        back =
+            Vector.fromWord64s n unique
+
+        backOk =
+            toInts back == byteList n
+
+        pushed =
+            Vector.push 99 back
+
+        pushOk =
+            Vector.length pushed == n + 1 && Vector.get n pushed == Just 99
+
+        shared =
+            bytesOf n
+
+        sharedWords =
+            Vector.toWord64s shared
+
+        sharedOk =
+            Vector.toList sharedWords == wordsOf n && toInts shared == byteList n
+
+        sharedBack =
+            Vector.fromWord64s n sharedWords
+
+        sharedBackOk =
+            toInts sharedBack == byteList n && Vector.toList sharedWords == wordsOf n
+
+        long =
+            Vector.length (Vector.fromWord64s (n + 20) (Vector.toWord64s (bytesOf n)))
+
+        negative =
+            Vector.length (Vector.fromWord64s -3 (Vector.toWord64s (bytesOf n)))
+    in
+    String.join " "
+        [ "n=" ++ String.fromInt n
+        , "words=" ++ String.fromInt ((n + 7) // 8)
+        , "first=" ++ (List.head (wordsOf n) |> Maybe.map Word64.toString |> Maybe.withDefault "-")
+        , "bits=" ++ String.fromInt bits
+        , okIf (bytesBits == bits && wordsBits == bits)
+        , okIf uniqueOk
+        , okIf backOk
+        , okIf pushOk
+        , okIf sharedOk
+        , okIf sharedBackOk
+        , okIf (long == 8 * ((n + 7) // 8) && negative == 0)
+        ]
+
+
+{-| A slice in place leaves 0xff past the length; the word view sets it to 0. -}
+garbage : String
+garbage =
+    let
+        w =
+            Vector.toWord64s (Vector.slice 0 13 (Vector.repeat 16 255))
+    in
+    "garbage: "
+        ++ String.join " " (List.map Word64.toString (Vector.toList w))
+        ++ " "
+        ++ okIf (Vector.toList w == [ Word64.complement 0, 1099511627775 ] && Vector.countBits w == 104)
+
+
+others : String
+others =
+    let
+        ints =
+            Vector.fromList [ 0, -1, 1, 12345, -2, 4503599627370495 ]
+
+        bools =
+            Vector.fromList [ True, False, True, True ]
+
+        halves =
+            Vector.fromList (List.map (\i -> Word16.fromInt (65535 // (2 ^ i))) (List.range 0 8))
+    in
+    "countBits Int "
+        ++ String.fromInt (Vector.countBits ints)
+        ++ " Bool "
+        ++ String.fromInt (Vector.countBits bools)
+        ++ " Word16 "
+        ++ String.fromInt (Vector.countBits halves)
+        ++ " "
+        ++ okIf (Vector.countBits ints == 0 + 64 + 1 + 6 + 63 + 52 && Vector.countBits bools == 3 && Vector.countBits halves == 108)
+
+
+lines : List String
+lines =
+    List.map line (List.range 0 20 ++ [ 63, 64, 65, 1000 ]) ++ [ garbage, others ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( List.foldl (\s _ -> Debug.log "r" s) "" lines |> always (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
