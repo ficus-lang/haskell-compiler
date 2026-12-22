@@ -1,12 +1,13 @@
 module VecView exposing (main)
 
-{-| H22-8: Vector.toWord64s, Vector.fromWord64s and Vector.countBits. For every byte length 0 to 20 and 63, 64, 65, 1000: the words
+{-| H22-8: Words.toWord64s, Words.fromWord64s and Words.countBits. For every byte length 0 to 20 and 63, 64, 65, 1000: the words
 against words built here from the byte values (little endian, 0 past the end), of a vector with one owner and of a shared one (which
 must stay as it was), the way back, a push after it, clamped lengths, garbage past a slice in place, and countBits of bytes, words,
 Int (negative values), Bool and Word16. Every line ends in its own check, so the expected output is all "ok".
 -}
 
 import Vector exposing (Vector)
+import Vector.Words as Words
 import Word16 exposing (Word16)
 import Word64 exposing (Word64)
 import Word8 exposing (Word8)
@@ -76,19 +77,19 @@ line n =
             bitsOf (byteList n)
 
         bytesBits =
-            Vector.countBits (bytesOf n)
+            Words.countBits (bytesOf n)
 
         unique =
-            Vector.toWord64s (bytesOf n)
+            Words.toWord64s (bytesOf n)
 
         wordsBits =
-            Vector.countBits unique
+            Words.countBits unique
 
         uniqueOk =
             Vector.toList unique == wordsOf n && Vector.length unique == (n + 7) // 8
 
         back =
-            Vector.fromWord64s n unique
+            Words.fromWord64s n unique
 
         backOk =
             toInts back == byteList n
@@ -103,22 +104,22 @@ line n =
             bytesOf n
 
         sharedWords =
-            Vector.toWord64s shared
+            Words.toWord64s shared
 
         sharedOk =
             Vector.toList sharedWords == wordsOf n && toInts shared == byteList n
 
         sharedBack =
-            Vector.fromWord64s n sharedWords
+            Words.fromWord64s n sharedWords
 
         sharedBackOk =
             toInts sharedBack == byteList n && Vector.toList sharedWords == wordsOf n
 
         long =
-            Vector.length (Vector.fromWord64s (n + 20) (Vector.toWord64s (bytesOf n)))
+            Vector.length (Words.fromWord64s (n + 20) (Words.toWord64s (bytesOf n)))
 
         negative =
-            Vector.length (Vector.fromWord64s -3 (Vector.toWord64s (bytesOf n)))
+            Vector.length (Words.fromWord64s -3 (Words.toWord64s (bytesOf n)))
     in
     String.join " "
         [ "n=" ++ String.fromInt n
@@ -140,12 +141,12 @@ garbage : String
 garbage =
     let
         w =
-            Vector.toWord64s (Vector.slice 0 13 (Vector.repeat 16 255))
+            Words.toWord64s (Vector.slice 0 13 (Vector.repeat 16 255))
     in
     "garbage: "
         ++ String.join " " (List.map Word64.toString (Vector.toList w))
         ++ " "
-        ++ okIf (Vector.toList w == [ Word64.complement 0, 1099511627775 ] && Vector.countBits w == 104)
+        ++ okIf (Vector.toList w == [ Word64.complement 0, 1099511627775 ] && Words.countBits w == 104)
 
 
 others : String
@@ -161,13 +162,13 @@ others =
             Vector.fromList (List.map (\i -> Word16.fromInt (65535 // (2 ^ i))) (List.range 0 8))
     in
     "countBits Int "
-        ++ String.fromInt (Vector.countBits ints)
+        ++ String.fromInt (Words.countBits ints)
         ++ " Bool "
-        ++ String.fromInt (Vector.countBits bools)
+        ++ String.fromInt (Words.countBits bools)
         ++ " Word16 "
-        ++ String.fromInt (Vector.countBits halves)
+        ++ String.fromInt (Words.countBits halves)
         ++ " "
-        ++ okIf (Vector.countBits ints == 0 + 64 + 1 + 6 + 63 + 52 && Vector.countBits bools == 3 && Vector.countBits halves == 108)
+        ++ okIf (Words.countBits ints == 0 + 64 + 1 + 6 + 63 + 52 && Words.countBits bools == 3 && Words.countBits halves == 108)
 
 
 lines : List String

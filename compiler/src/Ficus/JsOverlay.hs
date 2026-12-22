@@ -54,7 +54,7 @@ data JsOverlay =
 
 jsOverlays :: [JsOverlay]
 jsOverlays =
-  concurrent : lazy : map sizedInt sizedInts ++ [ word64, int64, bitwise64, bits_, bitsInt, float32, float64, vector ] ++ [ cli, console, clock, ioModule, fileSystem, host ]
+  concurrent : lazy : map sizedInt sizedInts ++ [ word64, int64, bitwise64, bits_, bitsInt, float32, float64, vector, vectorWords ] ++ [ cli, console, clock, ioModule, fileSystem, host ]
   ++ [ plain "Step" IterOverlay.stepFileName IterOverlay.stepSource, plain "Iter" IterOverlay.iterFileName IterOverlay.iterSource
      , plain "LList" IterOverlay.llistFileName IterOverlay.llistSource ]
   -- GUI-R3b: the wrappers of Ficus.Host (Ficus.Mono.HostServices); Make writes them only when elm.json lists elm/json
@@ -263,6 +263,23 @@ vector =
     , joRuntime = rt
     , joBefore = before
     , joKernels = [ (k, if null cs then Runtime e else RuntimeWith cs e) | (k, cs, e) <- ks ++ JsPorts.vectorKernels ]
+    }
+
+-- H22-8: Vector.Words, the views (Ficus.JsVector.wordsRow), on the runtime file of the Vector row
+vectorWords :: JsOverlay
+vectorWords =
+  let (m, file, text, marker, ks) = JsVector.wordsRow
+      (_, _, _, _, rid, rt, before, _) = JsVector.vectorRow
+  in
+  JsOverlay
+    { joModule = m
+    , joFile = file
+    , joSource = text
+    , joMarker = Just marker
+    , joRuntimeId = rid
+    , joRuntime = rt
+    , joBefore = before
+    , joKernels = [ (k, RuntimeWith cs e) | (k, cs, e) <- ks ]
     }
 
 -- IO-a (docs/IO-DESIGN.md IO-D14): the runtime owned modules Cli and Console (overlay/Cli.fic, overlay/Console.fic); their externs are

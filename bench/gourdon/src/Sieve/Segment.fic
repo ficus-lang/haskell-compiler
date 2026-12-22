@@ -20,6 +20,7 @@ import Sieve.Pattern as Pattern exposing (Pattern)
 import Sieve.Presieve as Presieve
 import Sieve.Wheel as Wheel
 import Vector exposing (Vector)
+import Vector.Words as Words
 import Word16 exposing (Word16)
 import Word32 exposing (Word32)
 import Word64 exposing (Word64)
@@ -107,7 +108,7 @@ whole loop.
 -}
 cullPrimes : Vector Word32 -> Int -> Int -> Span -> Vector Word64 -> Vector Word64
 cullPrimes primes i end span page =
-    Vector.toWord64s (cullPrimeBytes primes i end span (Vector.fromWord64s (8 * Vector.length page) page))
+    Words.toWord64s (cullPrimeBytes primes i end span (Words.fromWord64s (8 * Vector.length page) page))
 
 
 cullPrimeBytes : Vector Word32 -> Int -> Int -> Span -> Vector Word8 -> Vector Word8
@@ -156,9 +157,9 @@ cullPrimeCounted prime span page blocks =
     if start < 30 * (span.to - span.from) then
         let
             ( bytes, counted, removed ) =
-                Cull8.cull8Counted prime start position span.from span.to (Vector.fromWord64s (8 * Vector.length page) page) blocks
+                Cull8.cull8Counted prime start position span.from span.to (Words.fromWord64s (8 * Vector.length page) page) blocks
         in
-        ( Vector.toWord64s bytes, counted, removed )
+        ( Words.toWord64s bytes, counted, removed )
 
     else
         ( page, blocks, 0 )

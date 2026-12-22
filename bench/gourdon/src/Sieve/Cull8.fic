@@ -1,6 +1,6 @@
 module Sieve.Cull8 exposing (cull8, cull8Counted)
 
-{-| H22-8: culling one sieving prime over the BYTE view of a page (`Vector.fromWord64s`; byte `b` is bits `8 * (b mod 8)` upwards of
+{-| H22-8: culling one sieving prime over the BYTE view of a page (`Vector.Words.fromWord64s`; byte `b` is bits `8 * (b mod 8)` upwards of
 word `b // 8` of the word view, as in Sieve.Cull).
 
 One pass: the 8 multiples of a wheel turn, one for each bit of a byte, are marked in one loop, each a byte `or` with a literal mask,

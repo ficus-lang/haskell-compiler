@@ -33,6 +33,7 @@ import qualified Ficus.CorePackages as CorePackages
 import qualified Ficus.Flags as Flags
 import qualified GitCommands
 import qualified Ficus.Mono.CGen as CGen
+import qualified Ficus.Mono.VecView as VecView
 import qualified Ficus.Mono.Stdin as Stdin
 import qualified Ficus.Mono.WebHttp as WebHttp
 import qualified Ficus.Mono.WebFile as WebFile
@@ -709,6 +710,8 @@ writeOverlay root =
       if same then return () else writeFile file Overlay.overlaySource
       writeFile (dir FP.</> Overlay.bitwise64FileName) Overlay.bitwise64Source
       writeFile (dir FP.</> Overlay.vectorFileName) Overlay.vectorSource
+      Dir.createDirectoryIfMissing True (FP.takeDirectory (dir FP.</> VecView.wordsFileName))
+      writeFile (dir FP.</> VecView.wordsFileName) VecView.wordsSource     -- H22-8: Vector.Words (compiled only when imported)
       mapM_ (\(n, src) -> writeFile (dir FP.</> n) src) Overlay.bitsSources     -- BITOPS
       writeFile (dir FP.</> Conc.concFileName) Conc.concSource     -- T1a: the Concurrent module (Ficus.Mono.Concurrent)
       writeFile (dir FP.</> Lazy.lazyFileName) Lazy.lazySource     -- LAZY-1a: the Lazy module (Ficus.Mono.Lazy)

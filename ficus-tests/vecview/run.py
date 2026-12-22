@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""H22-8: Vector.toWord64s, Vector.fromWord64s and Vector.countBits (overlay/Vector.elm, runtime/fic_vector_view.h and .js,
+"""H22-8: the module Vector.Words: toWord64s, fromWord64s and countBits (overlay/Vector/Words.elm, runtime/fic_vector_view.h and .js,
 Ficus.Mono.VecView). Gate step `vecview`.
 
 src/VecView.fic checks itself on every line (expected/VecView.out is all "ok"): odd and even byte lengths, a vector with one owner and a
@@ -8,7 +8,8 @@ Legs, each output equal to the expected: --rc to C with gcc and clang -O2 -Wall 
 and -DFIC_STATS (0 live objects), FICUS_NO_VECVIEW=1 (the views always copy: more vec_copy than by default, the same output); without
 --rc with gcc; TinyC with and without --rc; --target=wasm with and without --rc under wasmtime (--no-wasm: none); JavaScript under node.
 The C calls the views with inplace 1 (0 under FICUS_NO_VECVIEW=1); src/NoView.fic (a Vector, no view) has no view runtime in its C and
-no view chunk in its JavaScript. Programs run in a 4 GB cgroup, one at a time.
+no view chunk in its JavaScript, and its .mono lists no module Vector.Words, Word8 or Word64 (H22-8-FIX: the views once added two modules to
+every program). Programs run in a 4 GB cgroup, one at a time.
 
 usage: run.py --elm BIN --safe SAFE --elm-home DIR [--no-wasm]
 """
@@ -84,6 +85,12 @@ def main():
         if rc: t.fail("NoView %s: compiler %s" % (out, text[-600:]))
         else: t.test("FIC_VECTOR_VIEW_H" not in open(os.path.join(d, out)).read() and "FicVec_view" not in open(os.path.join(d, out)).read(),
                      "NoView %s: no view runtime" % out)
+    rc, text = compile_(a, env, d, "src/NoView.fic", "noview.mono", [])
+    if rc: t.fail("NoView noview.mono: compiler %s" % text[-600:])
+    else:
+        mono = open(os.path.join(d, "noview.mono")).read()
+        extra = sorted(set(re.findall(r"author/project:(Vector\.Words|Word8|Word64)\.", mono)))
+        t.test(not extra, "NoView .mono: no module of the views (%s)" % (", ".join(extra) or "none"))
     runs = []
     tcc = shutil.which("tcc")
     legs = [("rc.c", "gcc", WARN, False), ("rc.c", "clang", WARN, False), ("rc.c", "gcc", WARN + SAN, True), ("norc.c", "gcc", WARN, False),

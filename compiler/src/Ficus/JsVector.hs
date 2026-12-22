@@ -11,6 +11,7 @@
 -- to the JavaScript copy of the overlay (the C overlay is unchanged), which Ficus.JsVecElab writes where the element type is known.
 module Ficus.JsVector
   ( vectorRow
+  , wordsRow
   , Chunk
   , kindKernels
   , kindName
@@ -23,6 +24,7 @@ module Ficus.JsVector
 
 import qualified Ficus.Mono.Overlay as Overlay
 import qualified Ficus.Mono.Sized as Sized
+import qualified Ficus.Mono.VecView as VecView
 import qualified Ficus.TextScan as TextScan
 import Ficus.Mono.Embed (embedFiles)
 
@@ -53,8 +55,21 @@ kernels :: [String]
 kernels =
   [ "empty", "withCapacity", "length", "isEmpty", "singleton", "unsafeGet", "get", "set", "unsafeSet", "update", "swap", "unsafeSwap"
   , "push", "append", "slice", "fromList", "toList", "toIndexedList", "repeat", "initialize", "map", "indexedMap", "foldl", "foldr"
-  , "filter", "sort", "sortWith", "sortPerm", "sortIdx"
-  , "toWord64s", "fromWord64s", "countBits" ]     -- H22-8 (runtime/fic_vector_view.js): kind any only
+  , "filter", "sort", "sortWith", "sortPerm", "sortIdx" ]
+
+
+-- | (H22-8) the row of the module Vector.Words (Ficus.Mono.VecView): its kernels are of kind any, on runtime/fic_vector_view.js; it shares
+-- the runtime file of the Vector row (emitted once), and its marker is a value added to the JavaScript copy only
+wordsRow :: (String, FilePath, String, String, [(String, [Chunk], String)])
+wordsRow =
+  ( "Vector.Words"
+  , VecView.wordsFileName
+  , VecView.wordsSource ++ "\n\n-- Ficus H22-8: the marker of the overlay module (Ficus.JsOverlay)\n" ++ wordsMarker ++ " : ()\n" ++ wordsMarker ++ " =\n    ()\n"
+  , wordsMarker
+  , [ (k, kernelChunks k, "_FicVec_any_" ++ k) | k <- [ "toWord64s", "fromWord64s", "countBits" ] ]
+  )
+  where
+    wordsMarker = "ficVectorWordsBuiltin"
 
 
 -- | the kind chunks a kernel of kind any needs (the kind of the vector it makes)

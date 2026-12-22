@@ -6,7 +6,6 @@ module Vector exposing
     , append, slice
     , map, indexedMap, foldl, foldr, filter, toIndexedList
     , sort, sortBy, sortWith
-    , toWord64s, fromWord64s, countBits
     )
 
 {-| Ficus: the flat `Vector` (decisions D1 to D8 of 12 Nov; docs/STAGE4-V1.md). The primitives of step V1 are the first section; the rest of the API of `Array`
@@ -26,9 +25,6 @@ function that touches the elements by the exact element type (Ficus.Mono.Marks, 
 first section by the kernel function `elm/core:Vector.<name>` (Ficus.Mono.Kernel). Their bodies only give the types.
 
 -}
-
-import Word64 exposing (Word64)
-import Word8 exposing (Word8)
 
 
 {-| The constructor is never built: it marks the type as the built-in one.
@@ -121,31 +117,6 @@ slice from to v =
 append : Vector a -> Vector a -> Vector a
 append a b =
     append a b
-
-
-{-| H22-8: the bytes as 64 bit words, `ceil (length / 8)` of them: byte `i` is bits `8 * (i mod 8)` and up of word `i // 8`
-(little endian), and the bytes of the last word past the end are 0. The vector is consumed: one that has one owner is changed in place
-(nothing is copied), a shared one is copied. `fromWord64s` is the way back.
--}
-toWord64s : Vector Word8 -> Vector Word64
-toWord64s v =
-    toWord64s v
-
-
-{-| H22-8: the first `n` bytes of the words (the byte order of `toWord64s`); `n` is clamped to 0 .. `8 * length`. In place when the
-vector has one owner, as `toWord64s`.
--}
-fromWord64s : Int -> Vector Word64 -> Vector Word8
-fromWord64s n v =
-    fromWord64s n v
-
-
-{-| H22-8: the number of one bits in the elements: of the 64 bits of each `Int`, the 8 of each `Word8`, one for each `True`; meant for
-vectors of `Int`, `Bool` and the sized integers.
--}
-countBits : Vector a -> Int
-countBits v =
-    countBits v
 
 
 fromList : List a -> Vector a

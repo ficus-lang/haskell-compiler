@@ -1,6 +1,9 @@
 {-# OPTIONS_GHC -Wall #-}
+{-# LANGUAGE TemplateHaskell #-}
 -- | H22-8 (docs/H22-DESIGN.md section 5.2, option a'): the byte and word views of a Vector and its bit count, three kernel functions of
--- overlay/Vector.elm (`toWord64s`, `fromWord64s`, `countBits`) on runtime/fic_vector_view.h.
+-- the overlay module Vector.Words (overlay/Vector/Words.elm: `toWord64s`, `fromWord64s`, `countBits`) on runtime/fic_vector_view.h.
+-- H22-8-FIX: a module of its own, not part of overlay/Vector.elm: `Vector` is compiled into every program, and its imports of Word8 and
+-- Word64 added two modules to each (the .types and .mono dumps of the examples).
 --
 -- They are Vector kernels (`elm/core:Vector.<name>`, Ficus.Mono.Spec.Resolve redirects the overlay's functions to them) but not in
 -- Ficus.Mono.Kernel.vectorKernels: the two views have no type variable, so they have no element key (`forcedExact`, Ficus.Mono.Marks),
@@ -13,6 +16,9 @@ module Ficus.Mono.VecView
   , viewArgClasses
   , viewCText
   , viewRuntimeUsed
+  , wordsModuleId
+  , wordsFileName
+  , wordsSource
   )
   where
 
@@ -22,6 +28,7 @@ import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
 import Ficus.Mono.Class (Class(..))
+import Ficus.Mono.Embed (embedFiles)
 
 
 -- | name, arity and ownership signature (Ficus.Mono.Kernel.kernelSig) of each kernel
@@ -61,3 +68,18 @@ viewCText op vs =
 viewRuntimeUsed :: String -> Bool
 viewRuntimeUsed body =
   "fic_vector_view_" `List.isInfixOf` body
+
+
+-- | the id prefix of the definitions of Vector.Words (Ficus.Mono.Spec.Resolve redirects them to the kernels)
+wordsModuleId :: String
+wordsModuleId = "author/project:Vector.Words."
+
+
+-- | the module's file, written into elm-stuff/ficus-overlay (and ficus-overlay-js) beside Vector.elm (terminal Make.writeOverlay)
+wordsFileName :: FilePath
+wordsFileName = "Vector/Words.elm"
+
+
+wordsSource :: String
+wordsSource =
+  $(embedFiles [ "overlay/Vector/Words.elm" ])
