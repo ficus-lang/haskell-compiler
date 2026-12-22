@@ -1,0 +1,55 @@
+module V10SameKill exposing (main)
+
+-- MT-F1b: Process.kill on the thread of the killed process (FIC_BIND_KILL of fic_sched.h) while the wake of its await is in its mailbox.
+-- w awaits p first, its Elm process q a little later, so the end of p wakes w and then q in one batch, and w kills q before q steps.
+-- d, on another thread, then drops the last count of q's id, and with it what q still holds.
+
+import Concurrent exposing (Exit(..))
+import Process
+import Task exposing (Task)
+import VLib exposing (..)
+
+
+value : Int -> List Int
+value i =
+    [ i, i + 1 ]
+
+
+round : Int -> Task Never Bool
+round i =
+    Concurrent.spawn (Process.sleep 3 |> Task.andThen (\_ -> work 20) |> Task.map (\_ -> value i))
+        |> Task.andThen
+            (\p ->
+                Process.spawn (Process.sleep 1 |> Task.andThen (\_ -> Concurrent.await p))
+                    |> Task.andThen
+                        (\id ->
+                            Concurrent.await p
+                                |> Task.andThen (\e -> Process.kill id |> Task.map (\_ -> e == Done (value i)))
+                                |> Task.andThen
+                                    (\ok ->
+                                        Concurrent.spawn (work 100 |> Task.map (\_ -> List.length [ id, id ]))
+                                            |> Task.map (\d -> ( ok, d ))
+                                    )
+                        )
+            )
+        |> Task.andThen (\( ok, d ) -> Concurrent.await d |> Task.map (\e -> ok && e == Done 2))
+
+
+all : Task Never (List (Exit Never Int))
+all =
+    each (\k -> Concurrent.spawn (rounds round (20 + k) 0)) (List.range 1 6) []
+        |> Task.andThen (\ps -> each Concurrent.await ps [])
+
+
+type Msg
+    = Got (List (Exit Never Int))
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got all )
+        , update = \m n -> case Debug.log "update" m of
+            Got _ -> ( n + 1, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

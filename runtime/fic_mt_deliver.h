@@ -60,15 +60,16 @@ static void fic_mt_do_kill(fic_cproc *c) {
   FIC_MT_DOM_POP();
 }
 
-/* E2's kill (fic_sched_bind) of a process of this thread, asked by another (q's count comes with the item) */
+/* E2's kill (fic_sched_bind) of a process of this thread, asked by another (q's count comes with the item). MT-F1b: the mailbox is given
+   up here too, as in fic_mt_proc_done: the asking thread may drop q last, and must find only statics below it */
 static void fic_mt_do_ekill(fic_ref qr) {
   fic_proc *q = (fic_proc *)qr;
-  fic_ref root = q->root, stack = q->stack;
+  fic_ref root = q->root, stack = q->stack, mbox = q->mbox;
   FIC_MT_DOM_PUSH_OF(qr);
   if (q->timer >= 0) fic_sched_bind_async(q, NULL);
   q->seq++;
-  q->root = fic_none(); q->stack = fic_none();
-  FIC_RC_DROP(root); FIC_RC_DROP(stack);
+  q->root = fic_none(); q->stack = fic_none(); q->mbox = fic_none(); q->mtail = NULL;
+  FIC_RC_DROP(root); FIC_RC_DROP(stack); FIC_RC_DROP(mbox);
   FIC_RC_DROP(qr);
   FIC_MT_DOM_POP();
 }

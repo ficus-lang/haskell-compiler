@@ -1,0 +1,74 @@
+module V9SelfKill exposing (main)
+
+-- MT-F1b: an Elm process that kills itself by its Process.Id. Plain Elm cannot write this (a task never gets the id of its own process);
+-- here the process gets it as the exit value of h, which the spawner sent it to. As decided in D-fx-6 the self kill ends the process: a
+-- kill clears the stack (JavaScript's Scheduler keeps it, and would go on). So w gets Before of every round and never After; the
+-- messages sent before the kill arrive, and the rest of the program goes on. The id is held longest by h, on another thread.
+
+import Concurrent exposing (Exit(..), Mailbox)
+import Process
+import Task exposing (Task)
+import VLib exposing (..)
+
+
+type Mail
+    = Before Int
+    | After Int
+    | End
+
+
+suicide : Mailbox Mail -> Int -> Exit Never Process.Id -> Task Never ()
+suicide box i e =
+    case e of
+        Done id ->
+            Concurrent.send (Concurrent.self box) (Before i)
+                |> Task.andThen (\_ -> Process.kill id)
+                |> Task.andThen (\_ -> Concurrent.send (Concurrent.self box) (After i))
+
+        _ ->
+            Task.succeed ()
+
+
+round : Mailbox Mail -> Int -> Task Never Bool
+round box i =
+    Concurrent.spawnWith (\b -> Concurrent.receive b |> Task.andThen (\id -> work (modBy 5 i * 4) |> Task.map (\_ -> id)))
+        |> Task.andThen
+            (\h ->
+                Process.spawn (Concurrent.await h |> Task.andThen (suicide box i))
+                    |> Task.andThen (\id -> Concurrent.send (Concurrent.address h) id |> Task.map (\_ -> id))
+                    |> Task.andThen (\id -> Concurrent.receive box |> Task.andThen (\m -> Process.sleep 1 |> Task.andThen (\_ -> Process.kill id) |> Task.map (\_ -> m == Before i)))
+            )
+
+
+{-| nothing is left in the mailbox: no After -}
+rest : Mailbox Mail -> Task Never Bool
+rest box =
+    Concurrent.send (Concurrent.self box) End
+        |> Task.andThen (\_ -> Concurrent.receive box)
+        |> Task.map (\m -> m == End)
+
+
+one : Int -> Mailbox Mail -> Task Never ( Int, Bool )
+one k box =
+    rounds (round box) (20 + k) 0
+        |> Task.andThen (\bad -> rest box |> Task.map (\ok -> ( bad, ok )))
+
+
+all : Task Never (List (Exit Never ( Int, Bool )))
+all =
+    each (\k -> Concurrent.spawnWith (one k)) (List.range 1 6) []
+        |> Task.andThen (\ps -> each Concurrent.await ps [])
+
+
+type Msg
+    = Got (List (Exit Never ( Int, Bool )))
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got all )
+        , update = \m n -> case Debug.log "update" m of
+            Got _ -> ( n + 1, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

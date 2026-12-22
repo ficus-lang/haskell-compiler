@@ -233,6 +233,11 @@ static void fic_sched_bind(fic_proc *p) {
     q->seq++;
     q->root = fic_none(); q->stack = fic_none();
     FIC_RC_DROP(root); FIC_RC_DROP(stack);
+    if (q != p && q->mbox != FIC_NONE) {                          /* MT-F1b: nobody reads its mail any more, and another thread may drop q last */
+      fic_ref mbox = q->mbox;                                     /* (a self kill gets a new root below; its mailbox goes when the process ends) */
+      q->mbox = fic_none(); q->mtail = NULL;
+      FIC_RC_DROP(mbox);
+    }
     fic_sched_resume(p, fic_task_succeed(FIC_W_UNIT, 0));
     break; }
   case FIC_BIND_SEND_TO_APP: {
