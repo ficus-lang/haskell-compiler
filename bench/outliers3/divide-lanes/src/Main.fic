@@ -1,0 +1,45 @@
+module Main exposing (main)
+
+{-| A sum of quotients: one division at a time. The divisions do not depend on one another, only the additions do.
+-}
+
+import Cli
+import Console
+import Task
+import Vector exposing (Vector)
+
+
+run : Int -> String
+run n =
+    String.fromFloat (repeat n 0 (Vector.initialize 1000 toFloat))
+
+
+repeat : Int -> Float -> Vector Float -> Float
+repeat n acc v =
+    if n == 0 then
+        acc
+
+    else
+        repeat (n - 1) (row n 0 acc v) v
+
+
+row : Int -> Int -> Float -> Vector Float -> Float
+row i j sum v =
+    case Vector.get j v of
+        Just x ->
+            row i (j + 1) (sum + x / toFloat (i + j)) v
+
+        Nothing ->
+            sum
+
+
+main : Cli.Program
+main =
+    Cli.program identity
+        (Cli.arguments
+            |> Task.andThen
+                (\args ->
+                    Console.printLine (run (args |> List.head |> Maybe.andThen String.toInt |> Maybe.withDefault 40000))
+                )
+            |> Task.map (\_ -> 0)
+        )
