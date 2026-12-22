@@ -109,8 +109,18 @@ FIC_STATIC_ASSERT(sizeof(void *) <= sizeof(fic_hdr), free_link_fits);       /* a
 #  define FIC_UNUSED
 #endif
 
+/* RT-PERF2 3: the allocation counters (fic_live_objects, fic_total_allocs) exist only in a build that reads them: FIC_STATS (the report and the
+   `live 0` check), FIC_DROP_ALL (the check at the end), FIC_SITES (the allocation sites), FIC_UNBOX_CHECK (the sentinel's count at the end),
+   and FIC_COUNT_OBJECTS, which a test program defines before including this file to read the counters itself. Without one of them a build
+   does not count: two stores less on every allocation and every free. */
+#if defined(FIC_STATS) || defined(FIC_DROP_ALL) || defined(FIC_SITES) || defined(FIC_UNBOX_CHECK) || defined(FIC_COUNT_OBJECTS)
+#  define FIC_COUNTING 1
+#endif
+
 #ifndef FIC_MT
+#ifdef FIC_COUNTING
 static size_t fic_live_objects, fic_total_allocs;
+#endif
 #ifdef FIC_STATS
 static size_t fic_n_dup, fic_n_drop, fic_n_free_slow, fic_n_reuse_hit, fic_n_reuse_miss, fic_peak_live;
 static size_t fic_n_inplace, fic_n_copied, fic_n_pap_steal, fic_n_clo_steal;   /* S6: array updates in place and copied, partial applications taken apart */
@@ -419,7 +429,9 @@ static inline FIC_ALWAYS_INLINE void *fic_alloc(size_t bytes, uint16_t tag, uint
   }
 #endif
   h->rc = 1; h->tag = tag; h->nptr = (uint8_t)nptr;
+#ifdef FIC_COUNTING
   fic_live_objects++; fic_total_allocs++;
+#endif
 #ifdef FIC_STATS
   if (fic_live_objects > fic_peak_live) fic_peak_live = fic_live_objects;
 #endif
@@ -437,7 +449,9 @@ static inline FIC_ALWAYS_INLINE void *fic_alloc(size_t bytes, uint16_t tag, uint
     fic_hdr *h = (fic_hdr *)fic_free_list[c];
     fic_free_list[c] = *(void **)h;
     h->cls = (uint8_t)c; h->rc = 1; h->tag = tag; h->nptr = (uint8_t)nptr;
+#ifdef FIC_COUNTING
     fic_live_objects++; fic_total_allocs++;
+#endif
     return h;
   }
   return fic_alloc_refill(bytes, tag, nptr);
@@ -473,7 +487,9 @@ static inline FIC_ALWAYS_INLINE void *fic_reuse(void *tok, size_t bytes, uint16_
 /* free an object whose count is zero or that was moved out (a reuse token not reused) */
 #ifndef FIC_MT
 static inline FIC_ALWAYS_INLINE void fic_free_obj(void *o) {
+#ifdef FIC_COUNTING
   fic_live_objects--;
+#endif
 #ifdef FIC_DROP_ALL
   fic_reg_del(o);
 #endif

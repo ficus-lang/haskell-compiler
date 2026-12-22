@@ -3,6 +3,9 @@
    strings and lists, degenerate trees to the left and to the right, a PAP chain, closures, vectors, wide objects.
    Every test checks fic_live_objects against the value before it. Build and run: runtime/test.sh
    Variants (test.sh): -DFIC_DROP_ALL (smaller sizes, the layout check of fic_shutdown), -DFIC_STATS -DFIC_CHECK. */
+#ifndef FIC_COUNT_OBJECTS
+#define FIC_COUNT_OBJECTS 1        /* RT-PERF2 3: this test reads the allocation counters */
+#endif
 #include "fic_rt.h"
 
 static int failures = 0;

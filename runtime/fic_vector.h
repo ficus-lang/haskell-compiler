@@ -309,7 +309,7 @@ static int64_t fic_vector_index(int64_t i, int64_t len) {
    live part moves down to index 0 and the capacity stays, so a trim followed by pushes does not copy again; when the length falls far
    below the capacity (len * 4 < cap, cap > 64) the live part moves into a smaller block, one copy. A shared vector gives a new
    vector (as before) and loses one count. Without counts (the oracle) v is only borrowed: a new vector. */
-static fic_ref fic_vector_slice(int64_t from, int64_t to, fic_ref v) {
+static fic_ref fic_vector_slice_gen(int64_t from, int64_t to, fic_ref v) {
   int64_t n = FIC_VECTOR(v)->len, a = fic_vector_index(from, n), b = fic_vector_index(to, n);
   fic_ref r;
   if (b < a) b = a;
@@ -338,6 +338,25 @@ static fic_ref fic_vector_slice(int64_t from, int64_t to, fic_ref v) {
   fic_vector_dup_range(r, 0, b - a);
   FIC_RC_DROP(v);
   return r;
+}
+
+/* RT-PERF2 2: the call sites of generated code get the common case inline: from 0 up to a length within the vector, one owner, elements without
+   references (no descriptor), and no move to a smaller block (the rule of the general function: len * 4 < cap with cap > 64). Only the length
+   changes, as in the general function, which does everything else (clamping, negative indexes, references, shared vectors, the oracle). */
+static inline FIC_ALWAYS_INLINE fic_ref fic_vector_slice(int64_t from, int64_t to, fic_ref v) {
+#ifdef FIC_RC
+  fic_vector *p = FIC_VECTOR(v);
+#ifndef FIC_MT
+  if (from == 0 && to >= 0 && to <= p->len && v->rc == 1 && p->desc == NULL && (p->cap <= 64 || to * 4 >= p->cap)) {
+#else
+  if (from == 0 && to >= 0 && to <= p->len && FIC_RC_READ(v) == 1 && p->desc == NULL && (p->cap <= 64 || to * 4 >= p->cap)) {
+#endif
+    p->len = to;
+    FIC_STAT(fic_n_inplace++);
+    return v;
+  }
+#endif
+  return fic_vector_slice_gen(from, to, v);
 }
 
 /* append a b: a is consumed (extended in place when it is unique and has room; a unique one without room moves), b is borrowed */

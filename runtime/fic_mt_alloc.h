@@ -25,7 +25,9 @@ static inline FIC_ALWAYS_INLINE void *fic_alloc(size_t bytes, uint16_t tag, uint
   }
 #endif
   h->rc = 1; h->tag = tag; h->nptr = (uint8_t)nptr;
+#ifdef FIC_COUNTING
   fic_live_objects++; fic_total_allocs++;
+#endif
 #ifdef FIC_STATS
   if (fic_live_objects > fic_peak_live) fic_peak_live = fic_live_objects;
 #endif

@@ -61,6 +61,7 @@ static void fic_panic_eq_fun(void) {
 /* modBy and remainderBy: floored and truncated remainders; a zero divisor gives 0 (decision L1, Elm crashes or gives NaN) */
 static int64_t fic_modby(int64_t m, int64_t x) {
   int64_t r;
+  if (m > 0 && (m & (m - 1)) == 0) return x & (m - 1);   /* RT-PERF2 1: a positive power of two: the low bits, floored for negative x too (two's complement) */
   if (m == 0 || m == -1) return 0;
   r = x % m;
   return ((r > 0 && m < 0) || (r < 0 && m > 0)) ? r + m : r;

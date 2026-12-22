@@ -9,7 +9,7 @@ clone c5   def: author/project:RegexEx.ok   key: ()   kind: function   init: 5  
 clone c6   def: author/project:RegexEx.fm   key: ()   kind: function   init: 6   needs: 
 clone c7   def: author/project:RegexEx.run   key: ()   kind: function   init: 7   needs: 
 clone c8   def: author/project:RegexEx.main   key: ()   kind: value   init: 8   needs: 
--- program: 84 clones, reachable from main, dependencies first
+-- program: 82 clones, reachable from main, dependencies first
 clone c52   def: elm/core:List.foldl   key: (v0=unit; v1=i64)   name: foldl__unit__i64   kind: function   params: func:ref acc:i64 list:ref   result: i64
   Case :: i64
     Local list :: ref
@@ -104,31 +104,20 @@ clone c8   def: author/project:RegexEx.ok   key: ()   kind: function   params: s
       Global c54 :: ref
       Local s :: ref
     Ctor Nothing tag 1 () :: ref
-clone c79   def: elm/core:List.foldl   key: (v0=ref; v1=ref)   name: foldl__ref__ref   kind: function   params: func:ref acc:ref list:ref   result: ref
+clone c78   def: elm/core:List.foldl   key: (v0=ref; v1=ref)   name: foldl__ref__ref   kind: function   params: func:ref acc:ref list:ref   result: ref
   Case :: ref
     Local list :: ref
     branch [] :: ref
       Local acc :: ref
     branch x :: ref :: xs :: ref :: ref
       Call :: ref
-        Global c79 :: ref
+        Global c78 :: ref
         Local func :: ref
         Call :: ref
           Local func :: ref
           Local x :: ref
           Local acc :: ref
         Local xs :: ref
-clone c80   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv80_0:ref _kv80_1:ref   result: ref
-  Call :: ref
-    Kernel elm/core:List.cons (v0=ref) :: ref
-    Local _kv80_0 :: ref
-    Local _kv80_1 :: ref
-clone c73   def: elm/core:List.reverse   key: (v0=ref)   name: reverse__ref   kind: function   params: list:ref   result: ref
-  Call :: ref
-    Global c79 :: ref
-    Global c80 :: ref
-    List :: ref
-    Local list :: ref
 clone c72   def: elm/core:List.foldrHelper   key: (v0=ref; v1=ref)   name: foldrHelper__ref__ref   kind: function   params: fn:ref acc:ref ctr:i64 ls:ref   result: ref
   Case :: ref
     Local ls :: ref
@@ -175,11 +164,11 @@ clone c72   def: elm/core:List.foldrHelper   key: (v0=ref; v1=ref)   name: foldr
                         Local ctr :: i64
                         Lit 500 :: i64
                       Call :: ref
-                        Global c79 :: ref
+                        Global c78 :: ref
                         Local fn :: ref
                         Local acc :: ref
                         Call :: ref
-                          Global c73 :: ref
+                          Kernel elm/core:List.reverse (v0=ref) :: ref
                           Local r4 :: ref
                       Call :: ref
                         Global c72 :: ref
@@ -234,7 +223,7 @@ clone c10   def: author/project:RegexEx.fm   key: ()   kind: function   params: 
         Local m :: struct(i64,ref,i64,ref)
     Access .submatches #3 :: ref
       Local m :: struct(i64,ref,i64,ref)
-clone c74   def: author/project:FicOverlayRegex.next   key: ()   kind: function   params: string:ref c:ref   result: struct(i64,i64)
+clone c73   def: author/project:FicOverlayRegex.next   key: ()   kind: function   params: string:ref c:ref   result: struct(i64,i64)
   If :: struct(i64,i64)
     Call :: enum
       Kernel elm/core:Basics.eq (v0=type elm/core:Basics.Int) :: ref
@@ -284,7 +273,7 @@ clone c74   def: author/project:FicOverlayRegex.next   key: ()   kind: function 
         Kernel author/project:FicOverlayRegex.cap () :: ref
         Local c :: ref
         Lit 3 :: i64
-clone c81   def: author/project:FicOverlayRegex.subs   key: ()   kind: function   params: c:ref string:ref g:i64 acc:ref   result: ref
+clone c79   def: author/project:FicOverlayRegex.subs   key: ()   kind: function   params: c:ref string:ref g:i64 acc:ref   result: ref
   If :: ref
     Call :: enum
       Kernel elm/core:Basics.lt (v0=type elm/core:Basics.Int) :: ref
@@ -326,7 +315,7 @@ clone c81   def: author/project:FicOverlayRegex.subs   key: ()   kind: function 
                     Lit 2 :: i64
                     Local g :: i64
         Call :: ref
-          Global c81 :: ref
+          Global c79 :: ref
           Local c :: ref
           Local string :: ref
           Call :: i64
@@ -337,7 +326,7 @@ clone c81   def: author/project:FicOverlayRegex.subs   key: ()   kind: function 
             Kernel elm/core:List.cons (v0=ref) :: ref
             Local sub@148:13 :: ref
             Local acc :: ref
-clone c75   def: author/project:FicOverlayRegex.toMatch   key: ()   kind: function   params: re:ref string:ref number:i64 c:ref   result: struct(i64,ref,i64,ref)
+clone c74   def: author/project:FicOverlayRegex.toMatch   key: ()   kind: function   params: re:ref string:ref number:i64 c:ref   result: struct(i64,ref,i64,ref)
   Record index match number submatches :: struct(i64,ref,i64,ref)
     Call :: i64
       Kernel author/project:FicOverlayRegex.cap () :: ref
@@ -356,7 +345,7 @@ clone c75   def: author/project:FicOverlayRegex.toMatch   key: ()   kind: functi
         Lit 1 :: i64
     Local number :: i64
     Call :: ref
-      Global c81 :: ref
+      Global c79 :: ref
       Local c :: ref
       Local string :: ref
       Call :: i64
@@ -370,7 +359,7 @@ clone c58   def: author/project:FicOverlayRegex.findLoop   key: ()   kind: funct
       Local number :: i64
       Local limit :: i64
     Call :: ref
-      Global c73 :: ref
+      Kernel elm/core:List.reverse (v0=ref) :: ref
       Local acc :: ref
     Let c@213:13 :: ref
       Call :: ref
@@ -385,7 +374,7 @@ clone c58   def: author/project:FicOverlayRegex.findLoop   key: ()   kind: funct
           Local c@213:13 :: ref
         Case :: ref
           Call :: struct(i64,i64)
-            Global c74 :: ref
+            Global c73 :: ref
             Local string :: ref
             Local c@213:13 :: ref
           branch (from2 :: i64, index2 :: i64) :: struct(i64,i64)
@@ -403,14 +392,14 @@ clone c58   def: author/project:FicOverlayRegex.findLoop   key: ()   kind: funct
               Call :: ref
                 Kernel elm/core:List.cons (v0=ref) :: ref
                 Call :: struct(i64,ref,i64,ref)
-                  Global c75 :: ref
+                  Global c74 :: ref
                   Local re :: ref
                   Local string :: ref
                   Local number :: i64
                   Local c@213:13 :: ref
                 Local acc :: ref
         Call :: ref
-          Global c73 :: ref
+          Kernel elm/core:List.reverse (v0=ref) :: ref
           Local acc :: ref
 clone c13   def: author/project:FicOverlayRegex.findAtMost   key: ()   kind: function   params: n:i64 re:ref string:ref   result: ref
   Call :: ref
@@ -548,7 +537,7 @@ clone c34   def: .match   key: ()   kind: function   params: _r:struct(i64,ref,i
 clone c35   def: .index   key: ()   kind: function   params: _r:struct(i64,ref,i64,ref)   result: i64   lifted-from: c2
   Access .index #0 :: i64
     Local _r :: struct(i64,ref,i64,ref)
-clone c78   def: elm/core:String.concat   key: ()   kind: function   params: strings:ref   result: ref
+clone c77   def: elm/core:String.concat   key: ()   kind: function   params: strings:ref   result: ref
   Call :: ref
     Kernel elm/core:String.join () :: ref
     Lit "" :: ref
@@ -560,9 +549,9 @@ clone c70   def: author/project:FicOverlayRegex.replaceLoop   key: ()   kind: fu
       Local number :: i64
       Local limit :: i64
     Call :: ref
-      Global c78 :: ref
+      Global c77 :: ref
       Call :: ref
-        Global c73 :: ref
+        Kernel elm/core:List.reverse (v0=ref) :: ref
         Call :: ref
           Kernel elm/core:List.cons (v0=ref) :: ref
           Call :: ref
@@ -586,7 +575,7 @@ clone c70   def: author/project:FicOverlayRegex.replaceLoop   key: ()   kind: fu
           Local c@246:13 :: ref
         Case :: ref
           Call :: struct(i64,i64)
-            Global c74 :: ref
+            Global c73 :: ref
             Local string :: ref
             Local c@246:13 :: ref
           branch (from2 :: i64, index2 :: i64) :: struct(i64,i64)
@@ -611,7 +600,7 @@ clone c70   def: author/project:FicOverlayRegex.replaceLoop   key: ()   kind: fu
                 Call :: ref
                   Local f :: ref
                   Call :: struct(i64,ref,i64,ref)
-                    Global c75 :: ref
+                    Global c74 :: ref
                     Local re :: ref
                     Local string :: ref
                     Local number :: i64
@@ -628,9 +617,9 @@ clone c70   def: author/project:FicOverlayRegex.replaceLoop   key: ()   kind: fu
                       Lit 0 :: i64
                   Local acc :: ref
         Call :: ref
-          Global c78 :: ref
+          Global c77 :: ref
           Call :: ref
-            Global c73 :: ref
+            Kernel elm/core:List.reverse (v0=ref) :: ref
             Call :: ref
               Kernel elm/core:List.cons (v0=ref) :: ref
               Call :: ref
@@ -697,7 +686,7 @@ clone c67   def: elm/core:List.head   key: (v0=ref)   name: head__ref   kind: fu
         Local x :: ref
     branch [] :: ref
       Ctor Nothing tag 1 () :: ref
-clone c76   def: elm/core:List.maybeCons   key: (v0=ref; v1=ref)   name: maybeCons__ref__ref   kind: function   params: f:ref mx:ref xs:ref   result: ref
+clone c75   def: elm/core:List.maybeCons   key: (v0=ref; v1=ref)   name: maybeCons__ref__ref   kind: function   params: f:ref mx:ref xs:ref   result: ref
   Case :: ref
     Call :: ref
       Local f :: ref
@@ -709,18 +698,18 @@ clone c76   def: elm/core:List.maybeCons   key: (v0=ref; v1=ref)   name: maybeCo
         Local xs :: ref
     branch Nothing #1 :: ref
       Local xs :: ref
-clone c77   def: elm/core:List.lambda@230:10   key: ()   outer: c68 (v0=ref; v1=ref)   kind: function   params: _pb77_0:ref _pb77_1:ref   result: ref   lifted-from: c68
+clone c76   def: elm/core:List.lambda@230:10   key: ()   outer: c68 (v0=ref; v1=ref)   kind: function   params: _pb76_0:ref _pb76_1:ref   result: ref   lifted-from: c68
   Call :: ref
-    Global c76 :: ref
-    Local _pa77_0 :: ref
-    Local _pb77_0 :: ref
-    Local _pb77_1 :: ref
+    Global c75 :: ref
+    Local _pa76_0 :: ref
+    Local _pb76_0 :: ref
+    Local _pb76_1 :: ref
 clone c68   def: elm/core:List.filterMap   key: (v0=ref; v1=ref)   name: filterMap__ref__ref   kind: function   params: f:ref xs:ref   result: ref
   Call :: ref
     Global c55 :: ref
-    Let _pa77_0 :: ref
+    Let _pa76_0 :: ref
       Local f :: ref
-      Global c77 :: ref
+      Global c76 :: ref
     List :: ref
     Local xs :: ref
 clone c69   def: elm/core:Basics.identity   key: (v0=ref)   name: identity__ref   kind: function   params: x:ref   result: ref
@@ -811,7 +800,7 @@ clone c71   def: author/project:FicOverlayRegex.splitLoop   key: ()   kind: func
             Lit 0 :: i64
           Local len :: i64
       Call :: ref
-        Global c73 :: ref
+        Kernel elm/core:List.reverse (v0=ref) :: ref
         Call :: ref
           Kernel elm/core:List.cons (v0=ref) :: ref
           Call :: ref
@@ -860,7 +849,7 @@ clone c71   def: author/project:FicOverlayRegex.splitLoop   key: ()   kind: func
           Lit 1 :: i64
         Local limit :: i64
       Call :: ref
-        Global c73 :: ref
+        Kernel elm/core:List.reverse (v0=ref) :: ref
         Call :: ref
           Kernel elm/core:List.cons (v0=ref) :: ref
           Call :: ref
@@ -1608,15 +1597,15 @@ clone c1   def: init   key: ()   kind: function   params: _a0:unit   result: str
       Global c2 :: ref
       Lit () :: unit
     Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
-clone c82   def: update   key: ()   kind: function   params: _a0:unit model:i64   result: struct(i64,ref)   lifted-from: c0
+clone c80   def: update   key: ()   kind: function   params: _a0:unit model:i64   result: struct(i64,ref)   lifted-from: c0
   Tuple :: struct(i64,ref)
     Local model :: i64
     Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
-clone c83   def: subscriptions   key: ()   kind: function   params: _a0:i64   result: ref   lifted-from: c0
+clone c81   def: subscriptions   key: ()   kind: function   params: _a0:i64   result: ref   lifted-from: c0
   Kernel elm/core:Platform.Sub.none (v0=unit) :: ref
 clone c0   def: author/project:RegexEx.main   key: ()   kind: value   params:    result: ref
   Call :: ref
     Kernel elm/core:Platform.worker (v0=unit; v1=i64; v2=unit) :: ref
     Global c1 :: ref
-    Global c82 :: ref
-    Global c83 :: ref
+    Global c80 :: ref
+    Global c81 :: ref

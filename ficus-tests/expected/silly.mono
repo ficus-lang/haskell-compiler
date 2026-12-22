@@ -1,7 +1,7 @@
 -- mono: stage (iii) slice 3b, modules=21
 -- module author/project:Silly (project)
 clone c0   def: author/project:Silly.main   key: ()   kind: value   init: 2   needs: 
--- program: 24 clones, reachable from main, dependencies first
+-- program: 20 clones, reachable from main, dependencies first
 clone c19   def: elm/core:List.foldl   key: (v0=i64; v1=ref)   name: foldl__i64__ref   kind: function   params: func:ref acc:ref list:ref   result: ref
   Case :: ref
     Local list :: ref
@@ -16,17 +16,6 @@ clone c19   def: elm/core:List.foldl   key: (v0=i64; v1=ref)   name: foldl__i64_
           Local x :: i64
           Local acc :: ref
         Local xs :: ref
-clone c23   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv23_0:i64 _kv23_1:ref   result: ref
-  Call :: ref
-    Kernel elm/core:List.cons (v0=i64) :: ref
-    Local _kv23_0 :: i64
-    Local _kv23_1 :: ref
-clone c20   def: elm/core:List.reverse   key: (v0=i64)   name: reverse__i64   kind: function   params: list:ref   result: ref
-  Call :: ref
-    Global c19 :: ref
-    Global c23 :: ref
-    List :: ref
-    Local list :: ref
 clone c17   def: elm/core:List.foldrHelper   key: (v0=i64; v1=ref)   name: foldrHelper__i64__ref   kind: function   params: fn:ref acc:ref ctr:i64 ls:ref   result: ref
   Case :: ref
     Local ls :: ref
@@ -77,7 +66,7 @@ clone c17   def: elm/core:List.foldrHelper   key: (v0=i64; v1=ref)   name: foldr
                         Local fn :: ref
                         Local acc :: ref
                         Call :: ref
-                          Global c20 :: ref
+                          Kernel elm/core:List.reverse (v0=i64) :: ref
                           Local r4 :: ref
                       Call :: ref
                         Global c17 :: ref
@@ -125,31 +114,20 @@ clone c8   def: author/project:Silly.lambda@15:30   key: ()   outer: c2 (v0=i64)
   Call :: ref
     Ctor Just tag 0 (v0=i64) :: ref
     Local _pb8_0 :: i64
-clone c21   def: elm/core:List.foldl   key: (v0=ref; v1=ref)   name: foldl__ref__ref   kind: function   params: func:ref acc:ref list:ref   result: ref
+clone c20   def: elm/core:List.foldl   key: (v0=ref; v1=ref)   name: foldl__ref__ref   kind: function   params: func:ref acc:ref list:ref   result: ref
   Case :: ref
     Local list :: ref
     branch [] :: ref
       Local acc :: ref
     branch x :: ref :: xs :: ref :: ref
       Call :: ref
-        Global c21 :: ref
+        Global c20 :: ref
         Local func :: ref
         Call :: ref
           Local func :: ref
           Local x :: ref
           Local acc :: ref
         Local xs :: ref
-clone c24   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv24_0:ref _kv24_1:ref   result: ref
-  Call :: ref
-    Kernel elm/core:List.cons (v0=ref) :: ref
-    Local _kv24_0 :: ref
-    Local _kv24_1 :: ref
-clone c22   def: elm/core:List.reverse   key: (v0=ref)   name: reverse__ref   kind: function   params: list:ref   result: ref
-  Call :: ref
-    Global c21 :: ref
-    Global c24 :: ref
-    List :: ref
-    Local list :: ref
 clone c18   def: elm/core:List.foldrHelper   key: (v0=ref; v1=ref)   name: foldrHelper__ref__ref   kind: function   params: fn:ref acc:ref ctr:i64 ls:ref   result: ref
   Case :: ref
     Local ls :: ref
@@ -196,11 +174,11 @@ clone c18   def: elm/core:List.foldrHelper   key: (v0=ref; v1=ref)   name: foldr
                         Local ctr :: i64
                         Lit 500 :: i64
                       Call :: ref
-                        Global c21 :: ref
+                        Global c20 :: ref
                         Local fn :: ref
                         Local acc :: ref
                         Call :: ref
-                          Global c22 :: ref
+                          Kernel elm/core:List.reverse (v0=ref) :: ref
                           Local r4 :: ref
                       Call :: ref
                         Global c18 :: ref
@@ -334,15 +312,15 @@ clone c1   def: init   key: ()   kind: function   params: _a0:unit   result: str
         Tuple :: struct(unit,ref)
           Lit () :: unit
           Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
-clone c25   def: update   key: ()   kind: function   params: _a0:unit m:unit   result: struct(unit,ref)   lifted-from: c0
+clone c21   def: update   key: ()   kind: function   params: _a0:unit m:unit   result: struct(unit,ref)   lifted-from: c0
   Tuple :: struct(unit,ref)
     Local m :: unit
     Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
-clone c26   def: subscriptions   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c0
+clone c22   def: subscriptions   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c0
   Kernel elm/core:Platform.Sub.none (v0=unit) :: ref
 clone c0   def: author/project:Silly.main   key: ()   kind: value   params:    result: ref
   Call :: ref
     Kernel elm/core:Platform.worker (v0=unit; v1=unit; v2=unit) :: ref
     Global c1 :: ref
-    Global c25 :: ref
-    Global c26 :: ref
+    Global c21 :: ref
+    Global c22 :: ref

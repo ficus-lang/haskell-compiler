@@ -873,6 +873,14 @@ kernelCall info cls name key args =
           do  vals <- atomsTo info [(h, c), (t, CRef)]
               allocObj [c, CRef] 1 vals
         _ -> failWith "internal: the key of (::) is not a class"
+    -- RT-PERF2 4: List.reverse reuses the cells that have one owner (runtime/fic_list.h); the call gives the size and the references of a cell
+    ("elm/core:List.reverse", [l]) ->
+      case key of
+        Key [ByClass c] ->
+          do  needObj [c, CRef]
+              vals <- atomsTo info [(l, CRef)]
+              return ("fic_list_reverse(" ++ concat vals ++ ", sizeof(" ++ objType [c, CRef] ++ "), " ++ show (nptrOf [c, CRef]) ++ ")")
+        _ -> failWith "internal: the key of List.reverse is not a class"
     ("ficus:applyOwn", f : rest) -> closureCall True info cls f rest
     -- LAZY-1a: the cells of Lazy (runtime/fic_lazy.h): the value is a closure word, a struct boxed (as a Task's)
     ("elm/core:Lazy.makeLazy", [f]) ->

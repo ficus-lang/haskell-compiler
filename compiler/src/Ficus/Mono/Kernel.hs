@@ -71,7 +71,7 @@ kernelArityTable cid =
     , ("elm/core:Bitwise.shiftLeftBy", 2), ("elm/core:Bitwise.shiftRightBy", 2), ("elm/core:Bitwise.shiftRightZfBy", 2)
     , ("elm/core:Bitwise64.and", 2), ("elm/core:Bitwise64.or", 2), ("elm/core:Bitwise64.xor", 2), ("elm/core:Bitwise64.complement", 1)
     , ("elm/core:Bitwise64.shiftLeftBy", 2), ("elm/core:Bitwise64.shiftRightBy", 2), ("elm/core:Bitwise64.shiftRightZfBy", 2)
-    , ("elm/core:Basics.append", 2), ("elm/core:List.cons", 2)
+    , ("elm/core:Basics.append", 2), ("elm/core:List.cons", 2), ("elm/core:List.reverse", 1)      -- RT-PERF2 4: runtime/fic_list.h
     , ("elm/core:Elm.JsArray.empty", 0), ("elm/core:Elm.JsArray.singleton", 1), ("elm/core:Elm.JsArray.length", 1)
     , ("elm/core:Elm.JsArray.initialize", 3), ("elm/core:Elm.JsArray.initializeFromList", 2)
     , ("elm/core:Elm.JsArray.unsafeGet", 2), ("elm/core:Elm.JsArray.unsafeSet", 3), ("elm/core:Elm.JsArray.push", 2)
@@ -215,6 +215,7 @@ kernelSig cid key =
   where
     table =
       [ ("elm/core:List.cons", "oo")
+      , ("elm/core:List.reverse", "o")           -- RT-PERF2 4: the list is consumed (its cells are reused while they have one owner)
       -- Elm.JsArray: the array of unsafeSet and push is consumed (updated in place when unique, S6; copied until then); the
       -- element of singleton, unsafeSet and push is stored; unsafeGet returns a borrowed element (the pass adds the count)
       , ("elm/core:Elm.JsArray.empty", ""), ("elm/core:Elm.JsArray.singleton", "o"), ("elm/core:Elm.JsArray.length", "b")

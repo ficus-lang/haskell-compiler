@@ -56,7 +56,7 @@ kernelTable =
   [ "elm/core:Basics." ++ n | n <- basicsNames ]
   ++ [ "elm/core:Bitwise." ++ n | n <- bitwiseNames ]
   ++ [ "elm/core:Bitwise64." ++ n | n <- bitwiseNames ]
-  ++ [ "elm/core:List.cons", "elm/core:Char.toCode", "elm/core:Char.fromCode" ]
+  ++ [ "elm/core:List.cons", "elm/core:List.reverse", "elm/core:Char.toCode", "elm/core:Char.fromCode" ]
   ++ [ Sized.kernelId s op | s <- Sized.allSized, not (Sized.isFloat s), op <- sizedNames ]
 
 
@@ -529,6 +529,7 @@ other :: String -> [Value] -> Either String Value
 other name args =
   case (name, args) of
     ("elm/core:List.cons", [x, VList xs]) -> Right (VList (x : xs))
+    ("elm/core:List.reverse", [VList xs]) -> Right (VList (reverse xs))
     ("elm/core:Char.toCode", [VChar c]) -> Right (VInt c)
     -- fic_us_from_code: a surrogate, a negative number or a value above 0x10FFFF gives U+FFFD (decision L9)
     ("elm/core:Char.fromCode", [VInt n]) ->

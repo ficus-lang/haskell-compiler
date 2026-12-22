@@ -10,6 +10,9 @@
      6. the copy rule: how much an uncons loop may keep alive, that a shared text is never copied, that the cache lets go, and that a loop
         which throws the rest away (uncons s, then dropLeft 1 s) copies at most the length of the text;
      7. FIC_DROP_ALL's check finds a wrong view. */
+#ifndef FIC_COUNT_OBJECTS
+#define FIC_COUNT_OBJECTS 1        /* RT-PERF2 3: this test reads the allocation counters */
+#endif
 #include <stdio.h>
 #include "fic_rt.h"
 #include "fic_base.h"

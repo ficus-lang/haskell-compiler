@@ -1,6 +1,9 @@
 /* Standalone test of the S6 runtime (docs/STAGE4-S6.md), compiled with -DFIC_RC -DFIC_STATS: fic_ja_set, fic_ja_push and fic_ja_take
    on unique and on shared arrays (raw and reference elements), and fic_ap<n>_own on a unique and on a shared partial application.
    The counts are checked after every step and the program must end with no live object. */
+#ifndef FIC_COUNT_OBJECTS
+#define FIC_COUNT_OBJECTS 1        /* RT-PERF2 3: this test reads the allocation counters */
+#endif
 #include <stdio.h>
 #include "fic_rt.h"
 #include "fic_base.h"
