@@ -15,7 +15,7 @@ bench/gourdon/LICENSE.
 -}
 
 import Bitwise64
-import Sieve.Cull as Cull
+import Sieve.Cull8 as Cull8
 import Sieve.Pattern as Pattern exposing (Pattern)
 import Sieve.Presieve as Presieve
 import Sieve.Wheel as Wheel
@@ -23,6 +23,7 @@ import Vector exposing (Vector)
 import Word16 exposing (Word16)
 import Word32 exposing (Word32)
 import Word64 exposing (Word64)
+import Word8 exposing (Word8)
 
 
 
@@ -101,12 +102,18 @@ clampDistance d =
 
 
 {-| Cull the base primes `i` to `end - 1` (ascending) over one span, stopping at the first prime
-whose square lies beyond it.
+whose square lies beyond it. H22-8: on the byte view of the page (`Sieve.Cull8`), made once for the
+whole loop.
 -}
 cullPrimes : Vector Word32 -> Int -> Int -> Span -> Vector Word64 -> Vector Word64
 cullPrimes primes i end span page =
+    Vector.toWord64s (cullPrimeBytes primes i end span (Vector.fromWord64s (8 * Vector.length page) page))
+
+
+cullPrimeBytes : Vector Word32 -> Int -> Int -> Span -> Vector Word8 -> Vector Word8
+cullPrimeBytes primes i end span bytes =
     if i >= end then
-        page
+        bytes
 
     else
         let
@@ -114,26 +121,26 @@ cullPrimes primes i end span page =
                 Word64.fromInt (primeAt i primes)
         in
         if prime * prime >= span.top then
-            page
+            bytes
 
         else
-            cullPrimes primes (i + 1) end span (cullOne prime span page)
+            cullPrimeBytes primes (i + 1) end span (cullOne prime span bytes)
 
 
-cullOne : Word64 -> Span -> Vector Word64 -> Vector Word64
-cullOne prime span page =
+cullOne : Word64 -> Span -> Vector Word8 -> Vector Word8
+cullOne prime span bytes =
     let
         ( start, position ) =
             firstMultiple span.low prime
     in
     if start < 30 * (span.to - span.from) then
-        Cull.cullPrime (Word64.toInt prime) start position span.from span.to page
+        Cull8.cull8 (Word64.toInt prime) start position span.from span.to bytes
 
     else
-        page
+        bytes
 
 
-{-| Cull one prime over a span, keeping the block counts (see `Sieve.Cull.cullPrimeCounted`).
+{-| Cull one prime over a span, keeping the block counts (see `Sieve.Cull.cullPrimeCounted`; H22-8: `Sieve.Cull8.cull8Counted` on the byte view).
 -}
 cullPrimeCounted :
     Int
@@ -147,7 +154,11 @@ cullPrimeCounted prime span page blocks =
             firstMultiple span.low (Word64.fromInt prime)
     in
     if start < 30 * (span.to - span.from) then
-        Cull.cullPrimeCounted prime start position span.from span.to page blocks
+        let
+            ( bytes, counted, removed ) =
+                Cull8.cull8Counted prime start position span.from span.to (Vector.fromWord64s (8 * Vector.length page) page) blocks
+        in
+        ( Vector.toWord64s bytes, counted, removed )
 
     else
         ( page, blocks, 0 )

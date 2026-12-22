@@ -1,0 +1,397 @@
+module Sieve.Cull8 exposing (cull8, cull8Counted)
+
+{-| H22-8: culling one sieving prime over the BYTE view of a page (`Vector.fromWord64s`; byte `b` is bits `8 * (b mod 8)` upwards of
+word `b // 8` of the word view, as in Sieve.Cull).
+
+One pass: the 8 multiples of a wheel turn, one for each bit of a byte, are marked in one loop, each a byte `or` with a literal mask,
+and the loop's only state is the 8 byte cursors (and, counted, the number removed). The original runs 64 unrolled kernels (Kernels.hs,
+one per residue of the prime and starting plane) that mark the 8 multiples of a turn in one pass; here the cursors are ordered by their
+bit, not by their wheel position, so that one loop serves every residue and every start. Culls commute, so the marks, the block counts
+and the number removed are those of Sieve.Cull.
+Copyright (c) 2026 W. Gordon Goodsman (GordonBGood). MIT licence, see bench/gourdon/LICENSE.
+
+-}
+
+import Bitwise64
+import Sieve.Wheel as Wheel
+import Vector exposing (Vector)
+import Word16 exposing (Word16)
+import Word8 exposing (Word8)
+
+
+{-| The byte of the first multiple for each bit of a byte.
+-}
+type alias Cursors =
+    { c0 : Int, c1 : Int, c2 : Int, c3 : Int, c4 : Int, c5 : Int, c6 : Int, c7 : Int }
+
+
+{-| The cursors of a prime from its first multiple (`start`, relative to byte `from`, as Sieve.Cull's `cullPlanes`): the 8 planes of a
+wheel turn fall on the 8 bits, one each, since the prime is prime to 30.
+-}
+cursors : Int -> Int -> Int -> Int -> Int -> Cursors -> Cursors
+cursors plane prime value position from cs =
+    if plane >= 8 then
+        cs
+
+    else
+        let
+            index =
+                Wheel.wheelIndex value
+        in
+        cursors (plane + 1)
+            prime
+            (value + prime * Wheel.residueGap position)
+            (position + 1)
+            from
+            (place (Bitwise64.and 7 index) (from + Bitwise64.shiftRightBy 3 index) cs)
+
+
+place : Int -> Int -> Cursors -> Cursors
+place bit byte cs =
+    case bit of
+        0 ->
+            { cs | c0 = byte }
+
+        1 ->
+            { cs | c1 = byte }
+
+        2 ->
+            { cs | c2 = byte }
+
+        3 ->
+            { cs | c3 = byte }
+
+        4 ->
+            { cs | c4 = byte }
+
+        5 ->
+            { cs | c5 = byte }
+
+        6 ->
+            { cs | c6 = byte }
+
+        _ ->
+            { cs | c7 = byte }
+
+
+start : Int -> Int -> Int -> Int -> Cursors
+start prime value position from =
+    cursors 0 prime value position from { c0 = 0, c1 = 0, c2 = 0, c3 = 0, c4 = 0, c5 = 0, c6 = 0, c7 = 0 }
+
+
+highest : Cursors -> Int
+highest cs =
+    max (max (max cs.c0 cs.c1) (max cs.c2 cs.c3)) (max (max cs.c4 cs.c5) (max cs.c6 cs.c7))
+
+
+
+-- PLAIN
+
+
+{-| `cull8 prime start position from to bytes` marks the multiples `prime * m`, `m` prime to 30, that fall in bytes `from` to `to - 1`
+(the arguments of Sieve.Cull.cullPrime).
+-}
+cull8 : Int -> Int -> Int -> Int -> Int -> Vector Word8 -> Vector Word8
+cull8 prime value position from to bytes =
+    let
+        cs =
+            start prime value position from
+    in
+    turns prime to (highest cs) cs.c0 cs.c1 cs.c2 cs.c3 cs.c4 cs.c5 cs.c6 cs.c7 bytes
+
+
+{-| Whole wheel turns while the highest cursor is below `to`, then each cursor on its own. The 8 marks are written out in the body
+(no helper), so that HOIST-1 tests the count of the vector once, at the entry of the loop.
+-}
+turns : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Vector Word8 -> Vector Word8
+turns p to hi c0 c1 c2 c3 c4 c5 c6 c7 bytes =
+    if hi < to then
+        let
+            m0 =
+                Vector.set c0 (Word8.or (byteAt c0 bytes) 0x01) bytes
+
+            m1 =
+                Vector.set c1 (Word8.or (byteAt c1 m0) 0x02) m0
+
+            m2 =
+                Vector.set c2 (Word8.or (byteAt c2 m1) 0x04) m1
+
+            m3 =
+                Vector.set c3 (Word8.or (byteAt c3 m2) 0x08) m2
+
+            m4 =
+                Vector.set c4 (Word8.or (byteAt c4 m3) 0x10) m3
+
+            m5 =
+                Vector.set c5 (Word8.or (byteAt c5 m4) 0x20) m4
+
+            m6 =
+                Vector.set c6 (Word8.or (byteAt c6 m5) 0x40) m5
+
+            m7 =
+                Vector.set c7 (Word8.or (byteAt c7 m6) 0x80) m6
+        in
+        turns p to (hi + p) (c0 + p) (c1 + p) (c2 + p) (c3 + p) (c4 + p) (c5 + p) (c6 + p) (c7 + p) m7
+
+    else
+        bytes
+            |> stride c0 to p 0x01
+            |> stride c1 to p 0x02
+            |> stride c2 to p 0x04
+            |> stride c3 to p 0x08
+            |> stride c4 to p 0x10
+            |> stride c5 to p 0x20
+            |> stride c6 to p 0x40
+            |> stride c7 to p 0x80
+
+
+byteAt : Int -> Vector Word8 -> Word8
+byteAt i bytes =
+    Maybe.withDefault 0 (Vector.get i bytes)
+
+
+stride : Int -> Int -> Int -> Word8 -> Vector Word8 -> Vector Word8
+stride c to p m bytes =
+    if c < to then
+        stride (c + p) to p m (Vector.set c (Word8.or (byteAt c bytes) m) bytes)
+
+    else
+        bytes
+
+
+
+-- COUNTED
+
+
+{-| `cull8` for the partial sieving of the counting (Sieve.Cull.cullPrimeCounted): it also keeps the number of survivors of each block
+of 64 bytes up to date, and returns the number of survivors it removed.
+-}
+cull8Counted : Int -> Int -> Int -> Int -> Int -> Vector Word8 -> Vector Word16 -> ( Vector Word8, Vector Word16, Int )
+cull8Counted prime value position from to bytes blocks =
+    let
+        cs =
+            start prime value position from
+    in
+    let
+        ( lb, lk, lr ) =
+            countedLo prime to (max (max cs.c0 cs.c1) (max cs.c2 cs.c3)) cs.c0 cs.c1 cs.c2 cs.c3 bytes blocks 0
+    in
+    countedHi prime to (max (max cs.c4 cs.c5) (max cs.c6 cs.c7)) cs.c4 cs.c5 cs.c6 cs.c7 lb lk lr
+
+
+{-| The counted cull in two passes over the page, cursors 0 to 3 then 4 to 7 (`countedHi` is the same with the other masks):
+four cursors, the vectors and the count stay in registers, which eight did not (5% faster at Gourdon 1e15). Each mark writes the
+byte, then takes 1 from the count of its block of 64 bytes when the bit was set (`effective`, no branch).
+-}
+countedLo : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Vector Word8 -> Vector Word16 -> Int -> ( Vector Word8, Vector Word16, Int )
+countedLo p to hi c0 c1 c2 c3 bytes blocks removed =
+    if hi < to then
+        let
+            o0 =
+                byteAt c0 bytes
+
+            e0 =
+                effective o0 0x01
+
+            b0 =
+                Vector.set c0 (Word8.or o0 0x01) bytes
+
+            k0 =
+                Vector.set (Bitwise64.shiftRightBy 6 c0) (blockAt (Bitwise64.shiftRightBy 6 c0) blocks - Word16.fromInt e0) blocks
+
+            r0 =
+                removed + e0
+
+            o1 =
+                byteAt c1 b0
+
+            e1 =
+                effective o1 0x02
+
+            b1 =
+                Vector.set c1 (Word8.or o1 0x02) b0
+
+            k1 =
+                Vector.set (Bitwise64.shiftRightBy 6 c1) (blockAt (Bitwise64.shiftRightBy 6 c1) k0 - Word16.fromInt e1) k0
+
+            r1 =
+                r0 + e1
+
+            o2 =
+                byteAt c2 b1
+
+            e2 =
+                effective o2 0x04
+
+            b2 =
+                Vector.set c2 (Word8.or o2 0x04) b1
+
+            k2 =
+                Vector.set (Bitwise64.shiftRightBy 6 c2) (blockAt (Bitwise64.shiftRightBy 6 c2) k1 - Word16.fromInt e2) k1
+
+            r2 =
+                r1 + e2
+
+            o3 =
+                byteAt c3 b2
+
+            e3 =
+                effective o3 0x08
+
+            b3 =
+                Vector.set c3 (Word8.or o3 0x08) b2
+
+            k3 =
+                Vector.set (Bitwise64.shiftRightBy 6 c3) (blockAt (Bitwise64.shiftRightBy 6 c3) k2 - Word16.fromInt e3) k2
+
+            r3 =
+                r2 + e3
+        in
+        countedLo p to (hi + p) (c0 + p) (c1 + p) (c2 + p) (c3 + p) b3 k3 r3
+
+    else
+        countedLoTails p to c0 c1 c2 c3 bytes blocks removed
+
+
+{-| The tails: each cursor alone up to `to` (separate from `countedLo` so the uniqueness test of the vectors is lifted out of the
+loop).
+-}
+countedLoTails : Int -> Int -> Int -> Int -> Int -> Int -> Vector Word8 -> Vector Word16 -> Int -> ( Vector Word8, Vector Word16, Int )
+countedLoTails p to c0 c1 c2 c3 bytes blocks removed =
+    let
+        ( x0, y0, z0 ) =
+            countedStride c0 to p 0x01 bytes blocks removed
+
+        ( x1, y1, z1 ) =
+            countedStride c1 to p 0x02 x0 y0 z0
+
+        ( x2, y2, z2 ) =
+            countedStride c2 to p 0x04 x1 y1 z1
+    in
+    countedStride c3 to p 0x08 x2 y2 z2
+
+
+countedHi : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Vector Word8 -> Vector Word16 -> Int -> ( Vector Word8, Vector Word16, Int )
+countedHi p to hi c4 c5 c6 c7 bytes blocks removed =
+    if hi < to then
+        let
+            o4 =
+                byteAt c4 bytes
+
+            e4 =
+                effective o4 0x10
+
+            b4 =
+                Vector.set c4 (Word8.or o4 0x10) bytes
+
+            k4 =
+                Vector.set (Bitwise64.shiftRightBy 6 c4) (blockAt (Bitwise64.shiftRightBy 6 c4) blocks - Word16.fromInt e4) blocks
+
+            r4 =
+                removed + e4
+
+            o5 =
+                byteAt c5 b4
+
+            e5 =
+                effective o5 0x20
+
+            b5 =
+                Vector.set c5 (Word8.or o5 0x20) b4
+
+            k5 =
+                Vector.set (Bitwise64.shiftRightBy 6 c5) (blockAt (Bitwise64.shiftRightBy 6 c5) k4 - Word16.fromInt e5) k4
+
+            r5 =
+                r4 + e5
+
+            o6 =
+                byteAt c6 b5
+
+            e6 =
+                effective o6 0x40
+
+            b6 =
+                Vector.set c6 (Word8.or o6 0x40) b5
+
+            k6 =
+                Vector.set (Bitwise64.shiftRightBy 6 c6) (blockAt (Bitwise64.shiftRightBy 6 c6) k5 - Word16.fromInt e6) k5
+
+            r6 =
+                r5 + e6
+
+            o7 =
+                byteAt c7 b6
+
+            e7 =
+                effective o7 0x80
+
+            b7 =
+                Vector.set c7 (Word8.or o7 0x80) b6
+
+            k7 =
+                Vector.set (Bitwise64.shiftRightBy 6 c7) (blockAt (Bitwise64.shiftRightBy 6 c7) k6 - Word16.fromInt e7) k6
+
+            r7 =
+                r6 + e7
+        in
+        countedHi p to (hi + p) (c4 + p) (c5 + p) (c6 + p) (c7 + p) b7 k7 r7
+
+    else
+        countedHiTails p to c4 c5 c6 c7 bytes blocks removed
+
+
+countedHiTails : Int -> Int -> Int -> Int -> Int -> Int -> Vector Word8 -> Vector Word16 -> Int -> ( Vector Word8, Vector Word16, Int )
+countedHiTails p to c4 c5 c6 c7 bytes blocks removed =
+    let
+        ( x4, y4, z4 ) =
+            countedStride c4 to p 0x10 bytes blocks removed
+
+        ( x5, y5, z5 ) =
+            countedStride c5 to p 0x20 x4 y4 z4
+
+        ( x6, y6, z6 ) =
+            countedStride c6 to p 0x40 x5 y5 z5
+    in
+    countedStride c7 to p 0x80 x6 y6 z6
+
+
+{-| 1 when bit `m` of the byte is clear (the cull is effective; there is no branch on it), else 0.
+-}
+effective : Word8 -> Word8 -> Int
+effective old m =
+    if Word8.and old m == 0 then
+        1
+
+    else
+        0
+
+
+blockAt : Int -> Vector Word16 -> Word16
+blockAt i blocks =
+    Maybe.withDefault 0 (Vector.get i blocks)
+
+
+countedStride : Int -> Int -> Int -> Word8 -> Vector Word8 -> Vector Word16 -> Int -> ( Vector Word8, Vector Word16, Int )
+countedStride c to p m bytes blocks removed =
+    if c < to then
+        let
+            old =
+                byteAt c bytes
+
+            e =
+                effective old m
+
+            b =
+                Bitwise64.shiftRightBy 6 c
+        in
+        countedStride (c + p)
+            to
+            p
+            m
+            (Vector.set c (Word8.or old m) bytes)
+            (Vector.set b (blockAt b blocks - Word16.fromInt e) blocks)
+            (removed + e)
+
+    else
+        ( bytes, blocks, removed )

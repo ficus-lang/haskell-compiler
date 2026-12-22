@@ -22,6 +22,7 @@ import qualified Ficus.Mono.Cell as Cell
 import qualified Ficus.Mono.FfiMap as FfiMap
 import qualified Ficus.Mono.VecStore as VecStore
 import qualified Ficus.Mono.VecView as VecView
+import qualified Ficus.Mono.CGen.ColdStore as ColdStore
 import Ficus.Mono.Effects (Direction(..), leafHome, portOf)
 import Ficus.Mono.ManagerTable (pairIndex, mgrIndex)
 import Ficus.Mono.WasmHost (isHostKernel)
@@ -385,7 +386,7 @@ vectorCall info cls op key args =
                                    ++ concat [ "fic_drop(" ++ p ++ "); " | p <- refPaths c ("old_" ++ t) ]
                               else at t i' ++ " = " ++ val ++ "; "
                       emit ("if (" ++ unique check t ++ "FIC_VECTOR_IN_RANGE(" ++ subject check t ++ ", " ++ i' ++ ")) { " ++ write ++ "FIC_STAT(fic_n_inplace++); }")
-                      emit ("else " ++ t ++ " = fic_vector_set(" ++ i' ++ ", &" ++ val ++ ", " ++ t ++ ", " ++ wh ++ ");")
+                      emit (ColdStore.coldSet st ty t i' val wh)      -- H22-8: a narrow element's slow path stores a copy
                 else emit (t ++ " = fic_vector_set(" ++ i' ++ ", &" ++ val ++ ", " ++ t ++ ", " ++ wh ++ ");")     -- no counts: every update copies
               return t
         -- FIX3: the same as `set` and `swap` for an index that the overlay has tested: no range test on the fast path (the slow
@@ -411,7 +412,7 @@ vectorCall info cls op key args =
                         KnownUnique -> emit ("{ (void)" ++ uniq ++ "; " ++ write ++ "FIC_STAT(fic_n_inplace++); }")     -- HOIST-1: no test
                         CheckCount ->
                           do  emit ("if (" ++ uniq ++ ") { " ++ write ++ "FIC_STAT(fic_n_inplace++); }")
-                              emit ("else " ++ t ++ " = fic_vector_set(" ++ i' ++ ", &" ++ val ++ ", " ++ t ++ ", " ++ wh ++ ");")
+                              emit (ColdStore.coldSet st ty t i' val wh)      -- H22-8
                 else emit (t ++ " = fic_vector_set(" ++ i' ++ ", &" ++ val ++ ", " ++ t ++ ", " ++ wh ++ ");")
               return t
         ("unsafeSwap", [i, j, v]) ->
