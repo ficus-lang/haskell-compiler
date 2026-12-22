@@ -1,0 +1,204 @@
+module Main exposing (main)
+
+-- PT1-REV (1, 2): what stands at the exit and around the loop. The exit branch reads at the counter (then equal to the end) and calls a
+-- helper that has a copy; a later condition reads one past; two steps; a second exit; down with a read at the exit; a loop that is a local
+-- function with captured variables; one vector as two parameters, written in place; a vector inside a tuple; a vector of vectors.
+-- EXPECT stride-guard 6
+-- EXPECT stride-guard-copies 2
+-- EXPECT stride-guard-refused-exit 2
+-- EXPECT stride-guard-refused-step 1
+-- EXPECT stride-guard-refused-vector 1
+-- TAKEN 9
+-- FAULTS no
+
+import Bitwise64
+import Vector exposing (Vector)
+
+
+show : String -> a -> ()
+show name value =
+    always () (Debug.log name value)
+
+
+all : List () -> ()
+all _ =
+    ()
+
+
+vec : Int -> Vector Int
+vec n =
+    Vector.initialize n (\i -> i * 7 + 1)
+
+
+at : Int -> Vector Int -> Int
+at i v =
+    Maybe.withDefault 1000 (Vector.get i v)
+
+
+peek : Int -> Vector Int -> Int
+peek i v =
+    let
+        a =
+            at i v
+
+        b =
+            modBy 7 (a * 31 + i)
+    in
+    if b > 3 then
+        a * 2 + b
+
+    else if b == 1 then
+        a - b
+
+    else
+        a + b * b
+
+
+-- the exit branch reads at i (the end) and one past, and calls the helper
+atExit : Int -> Int -> Vector Int -> Int -> Int
+atExit i end v acc =
+    if i >= end then
+        acc + at i v + peek i v + peek (i + 1) v
+
+    else
+        atExit (i + 1) end v (acc * 3 + at i v + peek i v)
+
+
+-- a later condition reads one past the counter
+later : Int -> Int -> Vector Int -> Int -> Int
+later i end v acc =
+    if i >= end then
+        acc
+
+    else if at (i + 1) v > 40 then
+        later (i + 1) end v (acc * 5 + at i v)
+
+    else
+        later (i + 1) end v (acc * 3 + at i v)
+
+
+-- two steps
+twoSteps : Int -> Int -> Vector Int -> Int -> Int
+twoSteps i end v acc =
+    if i >= end then
+        acc
+
+    else if modBy 3 acc == 1 then
+        twoSteps (i + 2) end v (acc * 3 + at (i + 1) v)
+
+    else
+        twoSteps (i + 1) end v (acc * 3 + at i v)
+
+
+-- a second exit behind the first, with a read past the end
+second : Int -> Int -> Int -> Vector Int -> Int -> Int
+second i end stop v acc =
+    if i >= end then
+        acc
+
+    else if i >= stop then
+        acc + at (i + 100) v
+
+    else
+        second (i + 1) end stop v (acc * 3 + at i v)
+
+
+-- down: the exit branch reads at i, which is below the end
+downExit : Int -> Int -> Vector Int -> Int -> Int
+downExit i low v acc =
+    if i < low then
+        acc + at i v + peek i v
+
+    else
+        downExit (i - 1) low v (acc * 3 + at i v + peek i v)
+
+
+-- a local loop: the end and one vector are captured
+local : Int -> Vector Int -> Vector Int -> Int
+local end v w =
+    let
+        go i u acc =
+            if i >= end then
+                acc
+
+            else
+                go (i + 1) u (acc * 3 + at i u + at i v + at i w)
+
+        to i stop acc =
+            if i >= stop then
+                acc
+
+            else
+                to (i + 1) stop (acc * 3 + at i v + at i w)
+    in
+    go 0 w 0 + to 0 end 0
+
+
+-- one vector as two parameters, one written
+both : Int -> Int -> Vector Int -> Vector Int -> Vector Int
+both i end a b =
+    if i >= end then
+        Vector.push (at 0 b) a
+
+    else
+        both (i + 1) end (Vector.set i (at (end - 1 - i) b + 1) a) b
+
+
+-- a vector inside a tuple that the loop carries
+carried : Int -> Int -> ( Int, Vector Int ) -> Vector Int -> ( Int, Vector Int )
+carried i end ( acc, w ) v =
+    if i >= end then
+        ( acc, w )
+
+    else
+        carried (i + 1) end ( acc * 3 + at i w + at i v, Vector.set i acc w ) v
+
+
+-- a vector of vectors: the rows are shorter than the vector
+rows : Int -> Int -> Vector (Vector Int) -> Int -> Int
+rows i end m acc =
+    if i >= end then
+        acc
+
+    else
+        case Vector.get i m of
+            Just row ->
+                rows (i + 1) end m (acc * 3 + at i row + at (i + 1) row)
+
+            Nothing ->
+                rows (i + 1) end m (acc - 1)
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                ( all
+                    [ show "atExit" (atExit 0 9 (vec 9) 0)
+                    , show "atExit2" (atExit 0 8 (vec 9) 0)
+                    , show "atExit3" (atExit 0 12 (vec 9) 0)
+                    , show "later" (later 0 9 (vec 9) 0)
+                    , show "later2" (later 0 8 (vec 9) 0)
+                    , show "twoSteps" (twoSteps 0 9 (vec 9) 0)
+                    , show "twoSteps2" (twoSteps 0 9 (vec 12) 0)
+                    , show "second" (second 0 9 4 (vec 9) 0)
+                    , show "second2" (second 0 9 20 (vec 9) 0)
+                    , show "downExit" (downExit 8 0 (vec 9) 0)
+                    , show "downExit2" (downExit 8 3 (vec 9) 0)
+                    , show "downExit3" (downExit 9 0 (vec 9) 0)
+                    , show "local" (local 9 (vec 9) (vec 9))
+                    , show "local2" (local 9 (vec 9) (vec 4))
+                    , show "local3" (local 9 (vec 4) (vec 9))
+                    , show "both" ((\w -> both 0 9 w w) (vec 9))
+                    , show "both2" (both 0 9 (vec 9) (vec 5))
+                    , show "carried" (carried 0 9 ( 0, vec 9 ) (vec 9))
+                    , show "carried2" (carried 0 9 ( 0, vec 5 ) (vec 9))
+                    , show "rows" (rows 0 9 (Vector.initialize 9 (\k -> vec (10 - k))) 0)
+                    , show "rows2" (rows 0 9 (Vector.initialize 9 (\k -> vec k)) 0)
+                    ]
+                , Cmd.none
+                )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

@@ -1,0 +1,141 @@
+module Main exposing (main)
+
+-- PT1-REV (1): loops with a claim (one vector keeps its length) and a test that must stay (the other vector does not, or is not
+-- the one tested): the short vector is read or written past its end if the wrong test goes.
+-- EXPECT stride-guard 6
+-- EXPECT stride-guard-copies 2
+-- TAKEN 8
+-- FAULTS no
+
+import Bitwise64
+import Vector exposing (Vector)
+
+
+show : String -> a -> ()
+show name value =
+    always () (Debug.log name value)
+
+
+all : List () -> ()
+all _ =
+    ()
+
+
+vec : Int -> Vector Int
+vec n =
+    Vector.initialize n (\i -> i * 7 + 1)
+
+
+at : Int -> Vector Int -> Int
+at i v =
+    Maybe.withDefault 1000 (Vector.get i v)
+
+
+-- w keeps its place, v is replaced by w: the test of v must stay
+other : Int -> Int -> Vector Int -> Vector Int -> Int -> Int
+other i end v w acc =
+    if i >= end then
+        acc
+
+    else
+        other (i + 1) end w w (acc * 3 + at i v + at i w)
+
+
+-- a keeps its length; b is cut in the turn and read behind the cut
+cutRead : Int -> Int -> Vector Int -> Vector Int -> Int -> Int
+cutRead i end a b acc =
+    if i >= end then
+        acc
+
+    else
+        let
+            c =
+                Vector.slice 0 2 b
+        in
+        cutRead (i + 1) end a b (acc * 3 + at i a + at i c)
+
+
+-- the names of a helper's parameters are those of the loop, the other way round
+crossed : Int -> Vector Int -> Vector Int -> Int
+crossed i a b =
+    at i b + 2 * at (i + 1) b + at 0 a
+
+
+cross : Int -> Int -> Vector Int -> Vector Int -> Int -> Int
+cross i end a b acc =
+    if i >= end then
+        acc
+
+    else
+        cross (i + 1) end a b (acc * 3 + crossed i b a + crossed 0 a b)
+
+
+-- a write to the long vector, then a write to what a helper made of the short one, in one expression
+setBoth : Int -> Int -> Vector Int -> Vector Int -> Vector Int
+setBoth i end a b =
+    if i >= end then
+        Vector.push (at 0 b) a
+
+    else
+        setBoth (i + 1) end (Vector.set i (at i b) a) (Vector.set i i b)
+
+
+-- the vector under a name that a let binds again for the short one
+again : Int -> Int -> Vector Int -> Vector Int -> Int -> Int
+again i end a b acc =
+    if i >= end then
+        acc
+
+    else
+        let
+            x =
+                a
+
+            s =
+                at i x
+        in
+        let
+            y =
+                b
+
+            t =
+                at i y
+        in
+        again (i + 1) end a b (acc * 3 + s + t)
+
+
+-- swap: one index in range and one not
+swapOne : Int -> Int -> Int -> Vector Int -> Vector Int
+swapOne i end far v =
+    if i >= end then
+        v
+
+    else
+        swapOne (i + 1) end far (Vector.swap i (i + far) v)
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                ( all
+                    [ show "other" (other 0 9 (vec 2) (vec 9) 0)
+                    , show "other2" (other 0 9 (vec 9) (vec 9) 0)
+                    , show "cutRead" (cutRead 0 9 (vec 9) (vec 9) 0)
+                    , show "cross" (cross 0 8 (vec 9) (vec 2) 0)
+                    , show "cross2" (cross 0 8 (vec 2) (vec 9) 0)
+                    , show "cross3" (cross 0 8 (vec 9) (vec 9) 0)
+                    , show "setBoth" (setBoth 0 9 (vec 9) (vec 3))
+                    , show "setBoth2" (setBoth 0 9 (vec 9) (vec 9))
+                    , show "again" (again 0 9 (vec 9) (vec 2) 0)
+                    , show "again2" (again 0 9 (vec 9) (vec 9) 0)
+                    , show "swapOne" (swapOne 0 9 3 (vec 9))
+                    , show "swapOne2" (swapOne 0 6 3 (vec 9))
+                    , show "swapOne3" (swapOne 0 9 (0 - 3) (vec 9))
+                    ]
+                , Cmd.none
+                )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
