@@ -17,6 +17,10 @@ module Ficus.Mono.Ir
   , StrideClaim(..)
   , StrideTerm(..)
   , StrideTest(..)
+  , BoundAtom(..)
+  , BoundSym(..)
+  , BoundVec(..)
+  , BoundTest(..)
   , children
   , exprRefs
   )
@@ -225,7 +229,42 @@ data StrideClaim =
     , sgCopies :: [(CloneId, CloneId)]      -- the copies without tests of helper functions that F calls: (the copy, its origin)
     , sgFollowers :: [Int]                  -- VEC-LOOP R2: the followers that are the base of a test (entry: 0 <= f <= x)
     , sgCreepers :: [Int]                   -- VEC-LOOP R3: the counters by 0 or 1 that are the index of a test (entry: g + (end - x) <= length)
+    , sgBounds :: [BoundTest]               -- GG-1 (Ficus.Mono.QueryBound): tests whose index lies in [0, sup] in every turn (entry: sup < length)
+    , sgFacts :: [BoundAtom]                -- GG-1: the unchanged values that those bounds and the unsigned divisions stand on (entry: 0 <= a <= 2^56)
+    , sgRanges :: Bool                      -- GG-1: F was made with the ranges (bound tests and unsigned divisions); else as VEC-LOOP
     }
+  deriving (Eq, Show)
+
+
+-- | GG-1: a value that is the same in every turn of a loop: an Int parameter passed on as it is, or an Int field of a struct parameter
+-- passed on as it is (parameter, field position)
+data BoundAtom
+  = BoundParam Int
+  | BoundField Int Int
+  deriving (Eq, Ord, Show)
+
+
+-- | GG-1: an Int expression of such values, computed once at the entry of the loop; every part of it is far inside Int (QueryBound)
+data BoundSym
+  = SymLit Integer
+  | SymAtom BoundAtom
+  | SymAdd BoundSym BoundSym
+  | SymSub BoundSym BoundSym
+  | SymMul Integer BoundSym
+  | SymQuot BoundSym Integer                 -- Int `//` by a literal above 0 (truncates, as the program's)
+  | SymShr BoundSym Integer                  -- Bitwise64.shiftRightBy a literal in 0..63
+  deriving (Eq, Show)
+
+
+-- | GG-1: the vector of a bound test: a reference parameter of the same length in every turn, or a field of a struct parameter passed on
+data BoundVec
+  = BVecParam Int
+  | BVecField Int Int
+  deriving (Eq, Show)
+
+
+-- | GG-1: a bounds test whose index is >= 0 in every turn and at most `btSup`, the sup at the entry
+data BoundTest = BoundTest { btSup :: BoundSym, btVec :: BoundVec }
   deriving (Eq, Show)
 
 

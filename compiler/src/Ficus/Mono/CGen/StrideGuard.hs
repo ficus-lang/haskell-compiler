@@ -22,6 +22,10 @@ module Ficus.Mono.CGen.StrideGuard
 -- bound of x's tests); for a test whose index is a counter by 0 or 1 g, in place of its bound: `g >= 0 && g <= 2^56` (once for g) and
 -- `g + (e - x) <= length v` (0 <= x < e <= 2^56 is tested before, so e - x and the sum cannot overflow).
 --
+-- GG-1 (Ficus.Mono.QueryBound): last, `0 <= a && 2^56 >= a` for each fact a of the claim, then `length v > sup` for each bound test
+-- (written so, the tests of ficus-tests/strideguard tell these terms from the others). Behind the facts no part of sup wraps
+-- (QueryBound.symOk); its division and shift are the program's own functions.
+--
 -- The names (`rg_fast`) are those of Ficus.Mono.CGen.RangeGuard, which writes the branch: a loop has one guard or the other.
 
 
@@ -29,6 +33,7 @@ import qualified Data.List as List
 
 import Ficus.Mono.CGen.CText (functionName, localName)
 import Ficus.Mono.Ir
+import Ficus.Mono.QueryBound (symC)
 
 
 fastComment :: MDef -> String
@@ -39,7 +44,8 @@ entryTest :: MDef -> StrideClaim -> [String]
 entryTest d u =
   [ "int64_t " ++ offsetName i ++ " = " ++ offsetSum o ++ ";" | (i, o) <- numbered ]
   ++ [ "int rg_fast = " ++ List.intercalate " && " (range ++ follow ++ concat [ [ offsetName i ++ " >= 0", offsetName i ++ " <= " ++ int maxOffset ] | (i, _) <- numbered ]
-                                                    ++ creep ++ List.nub (map inRange (filter (not . creeping) (sgTests u)))) ++ ";" ]
+                                                    ++ creep ++ List.nub (map inRange (filter (not . creeping) (sgTests u)))
+                                                    ++ facts ++ List.nub (map bounded (sgBounds u))) ++ ";" ]
   where
     param i = localName (fst (mdParams d !! i))
     term t = case t of { StrideLit n -> int n; StrideParam i -> param i }
@@ -55,6 +61,12 @@ entryTest d u =
     creeping t = siBase t `elem` sgCreepers u
     creep = concat [ [ param g ++ " >= 0", param g ++ " <= " ++ int maxCounter ] | g <- sgCreepers u ]
             ++ [ "(" ++ param (siBase t) ++ " + (" ++ end ++ " - " ++ x ++ ")) <= FIC_VECTOR_LEN(" ++ param (siVec t) ++ ")" | t <- sgTests u, creeping t ]
+
+    -- GG-1
+    atomC a = case a of { BoundParam i -> param i; BoundField p j -> "(" ++ param p ++ ").f" ++ show j }
+    vecC v = case v of { BVecParam i -> param i; BVecField p j -> "(" ++ param p ++ ").f" ++ show j }
+    facts = concat [ [ "0 <= " ++ atomC a, int maxCounter ++ " >= " ++ atomC a ] | a <- sgFacts u ]
+    bounded t = "FIC_VECTOR_LEN(" ++ vecC (btVec t) ++ ") > " ++ symC atomC (btSup t)
 
     -- the offsets with a parameter in them, each once
     offsets = List.nub [ (siOffsets t, siConst t) | t <- sgTests u, not (null (siOffsets t)) ]

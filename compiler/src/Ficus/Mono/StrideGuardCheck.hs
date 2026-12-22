@@ -60,6 +60,17 @@ module Ficus.Mono.StrideGuardCheck
 --   * COUNTER BY 0 OR 1: an Int parameter g that every self tail call passes as g or g + d, every result of d the literal 0 or 1
 --     (`creepersOf`), may be the index of a test as it is (scale 1, no offset, shift 0). The claim lists it (`sgCreepers`); the condition
 --     has 0 <= g <= 2^56 and g + (e - x) <= length: there are at most e - x turns (s >= 1), each adds at most 1.
+--
+-- GG-1 (Ficus.Mono.QueryBound, docs/notes/GG-1.md), all read from the body as above:
+--
+--   * STEADY STRUCT: a struct parameter that every self tail call passes on as it is (`shSteadyRefs`); its fields are the same in
+--     every turn. With the steady Int parameters they are the atoms of a range (`rangeOf`, the rules in Ficus.Mono.QueryBound).
+--   * BOUND TEST (rule 4, FICUS_NO_QUERYBOUND=1 off): a bounds test that no form proves, whose index has a range with lo >= 0 and
+--     whose vector is a steady vector parameter or a vector field of a steady struct, goes when the claim names (sup, vector)
+--     (`sgBounds`); the condition adds sup < length. A branch on `x < k` (and the like) narrows the range of x in its two sides.
+--   * UNSIGNED DIVISION (rule 2, FICUS_NO_UDIV=1 off): `x // c`, `remainderBy c x`, `modBy c x` (literal c > 0) with lo of x >= 0
+--     become the Word64 kernels, in F and its copies alone.
+--   The atoms that a bound or a division stands on are the claim's facts (`sgFacts`); the condition has 0 <= a <= 2^56 for each.
 
 
 import Control.Monad (forM)
@@ -76,6 +87,8 @@ import Ficus.Mono.Kernel (vectorKernelId)
 import Ficus.Mono.RangeGuardCheck (indexTest, intKernel, mapKids, untestedKernel, updateTests, vecKernel)
 import Ficus.Mono.Tail (selfCall, selfTailCalls)
 import Ficus.Mono.VecLoop (creepersOf, hasSelfCall, vecLoopEnabled)
+import qualified Ficus.Mono.QueryBound as QB
+import Ficus.Mono.Unroll (unrollEnabled)
 
 
 -- FORMS
@@ -86,8 +99,25 @@ data Form = Form { fmFactors :: Map.Map Int Integer, fmConst :: Integer, fmShift
   deriving (Eq, Show)
 
 
--- | what is known of the names in scope: the Int ones that have a form, and the vectors with the length of a parameter
-data Env = Env { enForms :: Map.Map String Form, enVecs :: Map.Map String Int }
+-- | what is known of the names in scope: the Int ones that have a form, and the vectors with the length of a parameter; GG-1: the Int
+-- ones that have a range, the vectors that are a parameter or a field of one, and the names of struct parameters
+data Env =
+  Env
+    { enForms :: Map.Map String Form
+    , enVecs :: Map.Map String Int
+    , enRanges :: Map.Map String QB.Range
+    , enRefs :: Map.Map String BoundVec
+    , enStructs :: Map.Map String Int
+    }
+
+
+noEnv :: Env
+noEnv = Env Map.empty Map.empty Map.empty Map.empty Map.empty
+
+
+-- GG-1: ranges are followed only when a rule uses them
+boundsOn :: Bool
+boundsOn = QB.queryBoundEnabled || QB.udivEnabled
 
 
 type Clones = Map.Map CloneId MDef
@@ -176,21 +206,72 @@ vecOf hs path env e =
 bind :: Helpers -> [CloneId] -> Env -> String -> MExpr -> Env
 bind hs path env n v =
   case mRep v of
-    CI64 | Just f <- formOf hs path env v -> known { enForms = Map.insert n f (enForms known) }
-    CRef | Just r <- vecOf hs path env v -> known { enVecs = Map.insert n r (enVecs known) }
+    CI64 -> known { enForms = put (formOf hs path env v) (enForms known), enRanges = put (rangeOf hs path env v) (enRanges known) }
+    CRef -> known { enVecs = put (vecOf hs path env v) (enVecs known), enRefs = put (refOf env v) (enRefs known) }
+    CStruct _ -> known { enStructs = put (structOf env v) (enStructs known) }
     _ -> known
-  where known = forget [n] env
+  where
+    known = forget [n] env
+    put r m = maybe m (\x -> Map.insert n x m) r
 
 
 forget :: [String] -> Env -> Env
-forget ns env = Env (foldr Map.delete (enForms env) ns) (foldr Map.delete (enVecs env) ns)
+forget ns env =
+  Env (foldr Map.delete (enForms env) ns) (foldr Map.delete (enVecs env) ns) (foldr Map.delete (enRanges env) ns)
+      (foldr Map.delete (enRefs env) ns) (foldr Map.delete (enStructs env) ns)
+
+
+-- | GG-1: the struct parameter that a name is
+structOf :: Env -> MExpr -> Maybe Int
+structOf env e = case mNode e of { MLocal n -> Map.lookup n (enStructs env); _ -> Nothing }
+
+
+-- | GG-1: the vector parameter, or the vector field of a struct parameter, that an expression is
+refOf :: Env -> MExpr -> Maybe BoundVec
+refOf env e
+  | not boundsOn = Nothing
+  | otherwise =
+      case mNode e of
+        MLocal n -> Map.lookup n (enRefs env)
+        MAccess x _ j | mRep e == CRef, CStruct fs <- mRep x, j < length fs, fs !! j == CRef, Just p <- structOf env x -> Just (BVecField p j)
+        _ -> Nothing
+
+
+-- | GG-1: the range of an Int expression (Ficus.Mono.QueryBound). `path`: the helpers that this expression is in
+rangeOf :: Helpers -> [CloneId] -> Env -> MExpr -> Maybe QB.Range
+rangeOf hs path env e
+  | not boundsOn = Nothing
+  | otherwise =
+      case mNode e of
+        MLit (LInt n) | mRep e == CI64 -> QB.litRange n
+        MLocal n -> Map.lookup n (enRanges env)
+        MLetVal n v b -> rangeOf hs path (bind hs path env n v) b
+        MOwn b -> go b
+        MDup _ b -> go b
+        MDrop _ b -> go b
+        MAccess x _ j | mRep e == CI64, CStruct fs <- mRep x, j < length fs, fs !! j == CI64, Just p <- structOf env x -> Just (QB.atomRange (BoundField p j))
+        -- (the analysis makes no copy: it follows helpers deeper than the walk, Gourdon's query has five in a row)
+        MCall (MExpr _ (MGlobal c)) args
+          | Just d <- Map.lookup c hs, length args == length (mdParams d), length path < maxRangeDepth, c `notElem` path, Just b <- mdBody d ->
+              rangeOf hs (c : path) (callEnv hs path env d args) b
+        _ -> QB.kernelRange go e
+  where go = rangeOf hs path env
+
+
+maxRangeDepth :: Int
+maxRangeDepth = 8
 
 
 -- the parameters of a helper, bound to the arguments of this call
 callEnv :: Helpers -> [CloneId] -> Env -> MDef -> [MExpr] -> Env
-callEnv hs path env d args =
+callEnv hs path env d args
+  | hoisted d = env      -- GG-1: a hoisted value reads its captures by name, in the scope of the call
+  | otherwise =
   Env (Map.fromList [ (n, f) | ((n, CI64), a) <- given, mRep a == CI64, Just f <- [formOf hs path env a] ])
       (Map.fromList [ (n, r) | ((n, CRef), a) <- given, mRep a == CRef, Just r <- [vecOf hs path env a] ])
+      (Map.fromList [ (n, r) | ((n, CI64), a) <- given, mRep a == CI64, Just r <- [rangeOf hs path env a] ])
+      (Map.fromList [ (n, r) | ((n, CRef), a) <- given, mRep a == CRef, Just r <- [refOf env a] ])
+      (Map.fromList [ (n, p) | ((n, CStruct _), a) <- given, Just p <- [structOf env a] ])
   where given = zip (mdParams d) args
 
 
@@ -209,7 +290,14 @@ helpersOf program caps =
   Map.fromList
     [ (mdClone d, d)
     | d <- mpClones program, mdKind d == Function, Just (mdClone d) /= mpMain program, not (mdCapsOwned d), Just b <- [mdBody d]
-    , null (Map.findWithDefault [] (mdClone d) caps), atMost maxHelper b >= 0, null (selfTailCalls d), distinctParams d ]
+    , null (Map.findWithDefault [] (mdClone d) caps) || (hoisted d && unrollEnabled), atMost maxHelper b >= 0, null (selfTailCalls d), distinctParams d ]
+
+
+-- | GG-1 rule 3 (FICUS_NO_UNROLL=1 off): a local value of a polymorphic type (`step = if .. then 1 else 0`: a `number`), which the
+-- specializer makes a clone without parameters that captures what it reads (Gourdon's compaction). Its captures have the names of
+-- the scope it is called in, so the walk follows it with the names of the call.
+hoisted :: MDef -> Bool
+hoisted d = Maybe.isJust (mdLifted d) && null (mdParams d)
 
 
 distinctParams :: MDef -> Bool
@@ -242,6 +330,7 @@ data Shape =
     , shFlipped :: Bool                     -- VEC-LOOP R1: the exit test is `x < e`, the turns behind its then branch
     , shFollowers :: Set.Set Int            -- VEC-LOOP R2: the Int parameters passed on as f + s (up)
     , shCreepers :: Set.Set Int             -- VEC-LOOP R3: the Int parameters passed on plus 0 or 1 (up)
+    , shSteadyRefs :: Set.Set Int           -- GG-1: the struct parameters that every turn passes on as they are
     }
   deriving (Eq, Show)
 
@@ -250,6 +339,9 @@ data Shape =
 headEnv :: MDef -> Env
 headEnv d =
   Env (Map.fromList [ (n, parameter i) | (i, (n, CI64)) <- params ]) (Map.fromList [ (n, i) | (i, (n, CRef)) <- params ])
+      (if boundsOn then Map.fromList [ (n, QB.atomRange (BoundParam i)) | (i, (n, CI64)) <- params ] else Map.empty)
+      (if boundsOn then Map.fromList [ (n, BVecParam i) | (i, (n, CRef)) <- params ] else Map.empty)
+      (Map.fromList [ (n, i) | (i, (n, CStruct _)) <- params ])
   where params = zip [0 ..] (mdParams d)
 
 
@@ -265,6 +357,7 @@ shapeOf hs fns d =
           ints = [ i | (i, (_, CI64)) <- params ]
           steady = Set.fromList [ i | i <- ints, all (== Just (parameter i)) (forms i) ]
           vecs = Set.fromList [ i | (i, (_, CRef)) <- params, and [ vecOf hs [] env (args !! i) == Just i | (env, args) <- turns ] ]
+          structs = Set.fromList [ i | (i, (_, CStruct _)) <- params, and [ structOf env (args !! i) == Just i | (env, args) <- turns ] ]
           fixed t = case t of { StrideLit _ -> True; StrideParam i -> Set.member i steady }
       in
       if null turns || length turns /= length (selfTailCalls d) then Left "exit"       -- a jump that is not behind the exit test
@@ -275,7 +368,7 @@ shapeOf hs fns d =
             let follows i = all (== Just (plusStep i s)) (forms i)
                 followers = if up && vecLoopEnabled then Set.fromList [ i | i <- ints, i /= x, not (Set.member i steady), follows i ] else Set.empty
                 creepers = if up then Set.difference (creepersOf fns d x) (Set.union steady followers) else Set.empty
-            in Right (Shape x up end s steady vecs flipped followers creepers)
+            in Right (Shape x up end s steady vecs flipped followers creepers structs)
           _ -> Left "step"
   where
     params = zip [0 ..] (mdParams d)
@@ -397,18 +490,32 @@ data Strip =
     , srUsed :: [(CloneId, CloneId)]           -- the copies called: (the copy, its origin)
     , srNext :: Maybe Int                      -- the number of the next new copy; Nothing: none may be made
     , srErrors :: [String]
+    , srSeenB :: [BoundTest]                   -- GG-1: the bound tests that could go (those that no form proves)
+    , srGoneB :: [BoundTest]                   -- GG-1: the bound tests taken out
+    , srNeeds :: Set.Set BoundAtom             -- GG-1: the atoms that what was taken out or made unsigned stands on
+    , srRewrites :: Int                        -- GG-1: the divisions made unsigned
     }
+
+
+-- an empty walk
+walk :: [Copy] -> Maybe Int -> Strip
+walk copies next = Strip [] [] copies [] next [] [] [] Set.empty 0
+
+
+-- how much a walk has changed (a helper whose walk changed nothing keeps its name)
+progress :: Strip -> Int
+progress sr = length (srGone sr) + length (srGoneB sr) + srRewrites sr
 
 
 type W a = State Strip a
 
 
 -- | F: the body without the claimed tests. Everything up to the exit test, and the exit itself, stays as it is
-stripLoop :: Helpers -> MDef -> Shape -> [StrideTest] -> [Copy] -> Maybe Int -> (MExpr, Strip)
-stripLoop hs d sh tests copies next =
-  runState (top (headEnv d) (Maybe.fromMaybe (MExpr CUnit (MLit LUnit)) (mdBody d))) (Strip [] [] copies [] next [])
+stripLoop :: Helpers -> MDef -> Shape -> Bool -> [StrideTest] -> [BoundTest] -> [Copy] -> Maybe Int -> (MExpr, Strip)
+stripLoop hs d sh ranges tests bounds copies next =
+  runState (top (headEnv d) (Maybe.fromMaybe (MExpr CUnit (MLit LUnit)) (mdBody d))) (walk copies next)
   where
-    cx = Cx hs sh tests
+    cx = Cx hs sh tests bounds (ranges && boundsOn)
     top env e =
       case mNode e of
         MLetVal n v b -> do { b' <- top (bind hs [] env n v) b; return e { mNode = MLetVal n v b' } }
@@ -432,11 +539,11 @@ testsAnywhere :: Helpers -> MDef -> Bool
 testsAnywhere hs d =
   case mdBody d of
     Nothing -> False
-    Just b -> not (null (srSeen (snd (runState (strip (Cx hs noShape []) [] (Env Map.empty Map.empty) b) (Strip [] [] [] [] Nothing [])))))
-  where noShape = Shape 0 True (StrideLit 0) (StrideLit 1) Set.empty Set.empty False Set.empty Set.empty
+    Just b -> not (null (srSeen (snd (runState (strip (Cx hs noShape [] [] False) [] noEnv b) (walk [] Nothing)))))
+  where noShape = Shape 0 True (StrideLit 0) (StrideLit 1) Set.empty Set.empty False Set.empty Set.empty Set.empty
 
 
-data Cx = Cx { cxHelpers :: Helpers, cxShape :: Shape, cxTests :: [StrideTest] }
+data Cx = Cx { cxHelpers :: Helpers, cxShape :: Shape, cxTests :: [StrideTest], cxBounds :: [BoundTest], cxRanges :: Bool }
 
 
 -- an expression behind the exit test (or a part of a helper called there), without the claimed tests
@@ -449,22 +556,28 @@ strip cx path env e =
           if gone then go env a
             else
               do  c' <- go env c
-                  a' <- go env a
-                  rest <- go env (e { mNode = MIf bs f })
+                  a' <- go (narrow True c) a
+                  rest <- go (narrow False c) (e { mNode = MIf bs f })
                   return (case mNode rest of
                             MIf bs' f' | not (null bs) -> e { mNode = MIf ((c', a') : bs') f' }
                             _ -> e { mNode = MIf [(c', a')] rest })
     MCall h@(MExpr r (MKernel k key)) args ->
       do  gone <- maybe (return False) (\(is, v) -> proved is v) (updateTests e)
           args' <- mapM (go env) args
-          return (e { mNode = MCall (if gone then MExpr r (MKernel (untestedKernel k) key) else h) args' })
+          -- GG-1 rule 2: an unsigned division of a value >= 0
+          let unsigned = if QB.udivEnabled && cxRanges cx && not gone then QB.unsignedKernel (rangeOf hs path env) e else Nothing
+          case unsigned of
+            Just (k', needs) | steadyAtoms needs ->
+              do  modify' (\s -> s { srRewrites = srRewrites s + 1, srNeeds = Set.union needs (srNeeds s) })
+                  return (e { mNode = MCall (MExpr r (MKernel k' (Key []))) args' })
+            _ -> return (e { mNode = MCall (if gone then MExpr r (MKernel (untestedKernel k) key) else h) args' })
     MCall h@(MExpr r (MGlobal c)) args ->
       do  args' <- mapM (go env) args
           target <- case helper hs path c args of
                       Just d | Just b <- mdBody d ->
-                        do  before <- gets (length . srGone)
+                        do  before <- gets progress
                             b' <- strip cx (c : path) (callEnv hs path env d args) b
-                            after <- gets (length . srGone)
+                            after <- gets progress
                             if after == before then return c else copyOf c b'
                       _ -> return c
           return (e { mNode = MCall (if target == c then h else MExpr r (MGlobal target)) args' })
@@ -500,6 +613,18 @@ strip cx path env e =
     go = strip cx path
     fields fs = forM fs (\(n, v) -> do { v' <- go env v; return (n, v') })
 
+    sh = cxShape cx
+
+    -- GG-1: the names that the branches of a condition know more of
+    narrow held c
+      | not QB.queryBoundEnabled || not (cxRanges cx) = env
+      | otherwise = env { enRanges = foldr (uncurry Map.insert) (enRanges env) (QB.narrowed (\n -> Map.lookup n (enRanges env)) held c) }
+
+    -- GG-1: atoms that are the same in every turn (by the shape of the loop)
+    steadyAtoms = all steadyAtom . Set.toList
+    steadyAtom a = case a of { BoundParam i -> Set.member i (shSteady sh); BoundField p _ -> Set.member p (shSteadyRefs sh) }
+    steadyVec v = case v of { BVecParam i -> Set.member i (shVecs sh); BVecField p _ -> Set.member p (shSteadyRefs sh) }
+
     -- are all the indices of this test in range by the claim?
     proved :: [MExpr] -> MExpr -> W Bool
     proved is v =
@@ -508,8 +633,25 @@ strip cx path env e =
               known = [ testOf (cxShape cx) f vec | f <- forms ]
               ts = [ t | Right t <- known, t `elem` cxTests cx ]
               ok = length ts == length is
+              byForms = and [ case k of { Right _ -> True; Left _ -> False } | k <- known ]
           modify' (\s -> s { srSeen = (forms, vec) : srSeen s, srGone = if ok then ts ++ srGone s else srGone s })
-          return ok
+          -- GG-1 rule 4: a test that no form proves, by the range of its indices
+          case (if byForms || not QB.queryBoundEnabled || not (cxRanges cx) then Nothing else boundsOf is v) of
+            Just (bts, needs) ->
+              do  let claimed = all (`elem` cxBounds cx) bts
+                  modify' (\s -> s { srSeenB = bts ++ srSeenB s
+                                    , srGoneB = if claimed then bts ++ srGoneB s else srGoneB s
+                                    , srNeeds = if claimed then Set.union needs (srNeeds s) else srNeeds s })
+                  return claimed
+            Nothing -> return ok
+
+    boundsOf is v =
+      do  vr <- refOf env v
+          rs <- mapM (rangeOf hs path env) is
+          let needs = Set.unions (map QB.rNeeds rs)
+          if steadyVec vr && all ((>= 0) . QB.rLo) rs && not (any QB.rLoose rs) && steadyAtoms needs
+            then Just ([ BoundTest (QB.rSup r) vr | r <- rs ], needs)
+            else Nothing
 
 
 -- the copy of this helper with this body: one that exists, or a new one (only while the claims are made)
@@ -545,7 +687,7 @@ claimedCopies byId u =
 strideFastDef :: Helpers -> Clones -> MDef -> StrideClaim -> MDef
 strideFastDef hs byId d u =
   case shapeOf hs byId d of
-    Right sh -> d { mdBody = Just (fst (stripLoop hs d sh (sgTests u) (claimedCopies byId u) Nothing)) }
+    Right sh -> d { mdBody = Just (fst (stripLoop hs d sh (sgRanges u) (sgTests u) (sgBounds u) (claimedCopies byId u) Nothing)) }
     Left _ -> d
 
 
@@ -605,7 +747,7 @@ strideErrors hs byId d u =
   case shapeOf hs byId d of
     Left why -> [ "the loop has no such shape: " ++ why ]
     Right sh ->
-      let (_, sr) = stripLoop hs d sh (sgTests u) (claimedCopies byId u) Nothing in
+      let (_, sr) = stripLoop hs d sh (sgRanges u) (sgTests u) (sgBounds u) (claimedCopies byId u) Nothing in
       [ m | (m, True) <-
           [ ("a claim on a value", mdKind d /= Function)
           , ("the counter is not parameter " ++ show (sgCounter u), sgCounter u /= shCounter sh)
@@ -613,14 +755,19 @@ strideErrors hs byId d u =
           , ("the end is not " ++ show (sgEnd u), sgEnd u /= shEnd sh)
           , ("the step is not " ++ show (sgStep u), sgStep u /= shStep sh)
           , ("the step is not above 0, or too large", case shStep sh of { StrideLit n -> n < 1 || n > 2 ^ (62 :: Int); StrideParam _ -> False })
-          , ("no test", null (sgTests u))
+          , ("no test", null (sgTests u) && null (sgBounds u))
           , ("a test is claimed twice", List.nub (sgTests u) /= sgTests u)
+            -- GG-1: the bound tests, and the facts are those that what F leaves out stands on
+          , ("a bound test is claimed twice", List.nub (sgBounds u) /= sgBounds u)
+          , ("bound tests or facts without the ranges", not (sgRanges u) && not (null (sgBounds u) && null (sgFacts u)))
+          , ("the facts are not " ++ show (sgFacts u), sgFacts u /= Set.toAscList (srNeeds sr))
             -- VEC-LOOP: the followers and counters by 0 or 1 of the claim are those of the body that its tests stand on
           , ("the followers are not " ++ show (sgFollowers u), sgFollowers u /= bases (shFollowers sh))
           , ("the counters by 0 or 1 are not " ++ show (sgCreepers u), sgCreepers u /= bases (shCreepers sh))
           , ("a test stands on no counter", any (\t -> siBase t /= shCounter sh && notElem (siBase t) (sgFollowers u ++ sgCreepers u)) (sgTests u)) ] ]
       -- each claimed test is one that the body makes behind the exit test, with this index and this vector
       ++ [ "no bounds test of the loop is " ++ show t | t <- sgTests u, t `notElem` srGone sr ]
+      ++ [ "no bounds test of the loop is " ++ show t | t <- sgBounds u, t `notElem` srGoneB sr ]
       ++ srErrors sr
       ++ [ "the copies called are not the copies claimed" | List.sort (srUsed sr) /= List.sort (sgCopies u) ]
       ++ concat [ copyErrors c o | (c, o) <- sgCopies u ]
@@ -643,6 +790,14 @@ onBase :: Int -> StrideTest -> StrideTest
 onBase i t = t { siBase = i }
 
 
+lessSup :: BoundTest -> BoundTest
+lessSup t = t { btSup = SymSub (btSup t) (SymLit 1) }
+
+
+onVec :: BoundVec -> BoundTest -> BoundTest
+onVec v t = t { btVec = v }
+
+
 -- FAULT INJECTION (FICUS_RC_MUTATE=tN, the tests of the checker): the n-th fault, counting through the claims in order; each must be
 -- rejected. The claim is wrong (counter, direction, end, step, each part of a test, the copies), or the body, a copy or another function
 -- is changed under a claim that was right.
@@ -662,7 +817,8 @@ strideMutate n program =
       let ints = [ i | (i, (_, CI64)) <- zip [0 ..] (mdParams d) ]
           refs = [ i | (i, (_, CRef)) <- zip [0 ..] (mdParams d) ]
           other t = case t of { StrideLit k -> StrideLit (k + 1); StrideParam _ -> StrideLit 1 } in
-      [ u { sgUp = not (sgUp u) }, u { sgStep = other (sgStep u) }, u { sgEnd = other (sgEnd u) }, u { sgTests = [] } ]
+      [ u { sgUp = not (sgUp u) }, u { sgStep = other (sgStep u) }, u { sgEnd = other (sgEnd u) } ]
+      ++ [ u { sgTests = [] } | not (null (sgTests u)) ]       -- (GG-1: a claim with bound tests alone has none)
       ++ [ u { sgCounter = i } | i <- take 1 [ i | i <- ints, i /= sgCounter u ] ]
       ++ [ u { sgTests = [ if j == k then t' else x | (k, x) <- zip [0 :: Int ..] (sgTests u) ] }
          | (j, t) <- zip [0 ..] (sgTests u)
@@ -676,6 +832,12 @@ strideMutate n program =
       ++ [ u { sgCreepers = drop 1 (sgCreepers u) } | not (null (sgCreepers u)) ]
       ++ [ u { sgTests = [ if j == k then onBase i t else x | (k, x) <- zip [0 :: Int ..] (sgTests u) ] }
          | (j, t) <- take 1 (zip [0 ..] (sgTests u)), i <- take 1 [ i | i <- ints, i /= siBase t ] ]
+      -- GG-1: a fact left out, a bound one less, a bound test of another vector
+      ++ [ u { sgFacts = drop 1 (sgFacts u) } | not (null (sgFacts u)) ]
+      ++ [ u { sgRanges = False } | sgRanges u, not (null (sgBounds u) && null (sgFacts u)) ]
+      ++ [ u { sgBounds = [ if j == k then t' else x | (k, x) <- zip [0 :: Int ..] (sgBounds u) ] }
+         | (j, t) <- take 2 (zip [0 ..] (sgBounds u))
+         , t' <- [ lessSup t ] ++ [ x | x <- take 1 [ onVec (BVecParam r) t | r <- refs ], x `notElem` sgBounds u ] ]
 
     wrongBodies d u =
       [ d { mdBody = fmap (changeAll f) (mdBody d) }
@@ -687,7 +849,7 @@ strideMutate n program =
       where
         -- the counter, the end, the step, and each offset, one at a time
         changing = [sgCounter u] : [ [i] | StrideParam i <- [sgEnd u, sgStep u] ] ++ [ [i] | i <- List.nub (concatMap (map fst . siOffsets) (sgTests u)) ]
-                   ++ [ [i] | i <- sgFollowers u ++ sgCreepers u ]
+                   ++ [ [i] | i <- sgFollowers u ++ sgCreepers u ] ++ [ [i] | BoundParam i <- sgFacts u ]
         nextCall f e = case (selfCall d e, mNode e) of { (Just args, MCall g _) -> Just e { mNode = MCall g (f args) }; _ -> Nothing }
         plusOne a = int "add" CI64 [a, MExpr CI64 (MLit (LInt 1))]
         int op cls args = MExpr cls (MCall (MExpr CRef (MKernel ("elm/core:Basics." ++ op) (Key [ByType (TyCon "elm/core:Basics.Int" [])]))) args)
