@@ -148,7 +148,7 @@ charKinds =
 
 reversed : List String
 reversed =
-    List.reverse [ "x", "yz", "" ] ++ List.reverse []
+    List.reverse [ "x", "yz", "" ]
 
 
 word : String -> Int
