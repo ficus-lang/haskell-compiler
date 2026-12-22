@@ -16,6 +16,7 @@ import Ficus.Mono.Layout
 
 import Ficus.Mono.CGen.Base (CG, failWith)
 import Ficus.Mono.CGen.CText (boxedClass, literal)
+import Ficus.Mono.CGen.PatLoad (fieldLoad)
 import Ficus.Mono.CGen.Values (adaptPure)
 
 
@@ -52,13 +53,13 @@ compilePat path raw (MPat cls node) =
     PCtor _ tag ps ->
       do  let test = if raw == CEnum then [path ++ " == " ++ show tag] else [tagTest tag]
           let fcs = map (boxedClass . mpRep) ps
-          (cs, bs) <- subs [ (fieldRead classType fcs i ("((" ++ objType fcs ++ " *)(" ++ path ++ "))"), f, p) | (i, f, p) <- zip3 [0 :: Int ..] fcs ps ]
+          (cs, bs) <- subs [ (fieldLoad f p (fieldRead classType fcs i ("((" ++ objType fcs ++ " *)(" ++ path ++ "))")), f, p) | (i, f, p) <- zip3 [0 :: Int ..] fcs ps ]
           return (test ++ cs, bs)
     PNil -> return ([tagTest 0], [])
     PCons h t ->
       do  let fcs = [boxedClass (mpRep h), CRef]
           let cell = "((" ++ objType fcs ++ " *)(" ++ path ++ "))"
-          (cs, bs) <- subs [ (fieldRead classType fcs 0 cell, fcs !! 0, h), (fieldRead classType fcs 1 cell, CRef, t) ]
+          (cs, bs) <- subs [ (fieldLoad (fcs !! 0) h (fieldRead classType fcs 0 cell), fcs !! 0, h), (fieldLoad CRef t (fieldRead classType fcs 1 cell), CRef, t) ]
           return (tagTest 1 : cs, bs)
   where
     tagTest :: Int -> String

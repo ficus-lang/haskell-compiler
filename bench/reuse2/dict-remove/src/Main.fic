@@ -1,0 +1,37 @@
+module Main exposing (main)
+
+import Cli
+import Console
+import Dict exposing (Dict)
+import Io
+import Task
+
+
+build : Int -> Dict Int Int -> Dict Int Int
+build n d =
+    if n <= 0 then
+        d
+
+    else
+        build (n - 1) (Dict.insert (modBy 1000003 (n * 7919)) n d)
+
+
+strip : Int -> Dict Int Int -> Dict Int Int
+strip n d =
+    if n <= 0 then
+        d
+
+    else
+        strip (n - 1) (Dict.remove (modBy 1000003 (n * 104729)) d)
+
+
+main : Cli.Program
+main =
+    let
+        rest =
+            strip 900000 (build 1000000 Dict.empty)
+    in
+    Cli.program Io.errorToString
+        (Console.print (String.fromInt (Dict.size rest) ++ " " ++ String.fromInt (Dict.foldl (\k v a -> modBy 1000007 (a + k * v)) 0 rest) ++ "\n")
+            |> Task.map (\_ -> 0)
+        )

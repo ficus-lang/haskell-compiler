@@ -44,6 +44,7 @@ import Ficus.Mono.Kernel (kernelSig, updateKernels)
 import Ficus.Mono.Layout (objSizeClass)
 import Ficus.Mono.Program (modelSeeds)
 import Ficus.Mono.Reuse
+import Ficus.Mono.ReuseTree (treesOn, treeReuses)
 
 
 data OwnCtx =
@@ -285,13 +286,16 @@ tailBadIn ctx wanted d =
 
 
 {-# NOINLINE reuseRule #-}
--- | EXPERIMENT (S4): a parameter is owned when a case on it is a reuse candidate (`FICUS_BORROW_REUSE=1`)
+-- | S4, the default since REUSE-2 2b: a parameter is owned when a case on it is a reuse candidate. `FICUS_BORROW_REUSE=0` turns the
+-- rule off (the default of before; it was an experiment then, on with `FICUS_BORROW_REUSE=1`)
 reuseRule :: Bool
-reuseRule = unsafePerformIO (fmap (== Just "1") (lookupEnv "FICUS_BORROW_REUSE"))
+reuseRule = unsafePerformIO (fmap (/= Just "0") (lookupEnv "FICUS_BORROW_REUSE"))
 
 
 -- | the parameters of which a case in tail position is a candidate for constructor reuse: the pattern is one constructor (or `::`) with
--- variable arguments, the branch does not use the parameter again and builds an object of the size class of the matched cell
+-- variable arguments, the branch does not use the parameter again and builds an object of the size class of the matched cell.
+-- REUSE-2: with the cell trees of slice 2a the pattern is a tree of cells, and the branch a candidate when the specialization of
+-- the Rc pass would place the token of one of them (Ficus.Mono.ReuseTree.treeReuses)
 reuseOwned :: OwnCtx -> MDef -> Set.Set String
 reuseOwned ctx d =
   case mdBody d of
@@ -300,9 +304,11 @@ reuseOwned ctx d =
       Set.fromList
         [ n
         | (n, p, b) <- reuseCandidates body, n `elem` map fst (mdParams d)
-        , Just cell <- [cellOfPat p], Just k <- [objSizeClass (cellFields cell)]
-        , Map.notMember n (freeVars (ocCaps ctx) b)
-        , Just _ <- [placeToken "tok" k b] ]
+        , let free = freeVars (ocCaps ctx) b
+        , Map.notMember n free
+        , if treesOn then treeReuses (Map.keysSet free) p b else flatReuses p b ]
+  where
+    flatReuses p b = not (null [ () | Just cell <- [cellOfPat p], Just k <- [objSizeClass (cellFields cell)], Just _ <- [placeToken "tok" k b] ])
 
 
 {-# NOINLINE hybridRule #-}

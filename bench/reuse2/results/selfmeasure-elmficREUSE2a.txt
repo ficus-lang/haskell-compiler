@@ -1,0 +1,4 @@
+off  C step: CPU 122 s, peak 7707 MB, own C 79520428 bytes (0e83871586a40a02) | self-compile: exit 0, 729.86 G instructions, 608.91 G cycles, CPU 123 s, peak 1721 MB, C equal to the C step's
+d    C step: CPU 123 s, peak 7625 MB, own C 79947435 bytes (08c6a1dcaa4a763e) | self-compile: exit 0, 732.95 G instructions, 603.39 G cycles, CPU 121 s, peak 1723 MB, C equal to the C step's
+da   C step: CPU 122 s, peak 7722 MB, own C 80184121 bytes (24dd19d625cc9ca0) | self-compile: exit 0, 725.42 G instructions, 601.41 G cycles, CPU 122 s, peak 1724 MB, C equal to the C step's
+all  C step: CPU 124 s, peak 7797 MB, own C 80358404 bytes (bebe343eed205430) | self-compile: exit 0, 721.81 G instructions, 609.06 G cycles, CPU 123 s, peak 1724 MB, C equal to the C step's

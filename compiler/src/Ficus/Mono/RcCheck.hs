@@ -33,6 +33,7 @@ import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 
 import Ficus.Mono.Borrow (viewExpr, viewRoot)
+import Ficus.Mono.CellCheck (cellsOfPat)
 import Ficus.Mono.Class
 import Ficus.Mono.Free
 import qualified Ficus.Mono.HoistCheck as HoistCheck
@@ -408,7 +409,9 @@ branchBody root p b =
     Just r ->
       do  old <- gets cxCells
           oldS <- gets cxStructs
-          modify' (\st -> st { cxCells = maybe (Map.delete r old) (\cell -> Map.insert r cell old) (cellOfPat p)
+          -- REUSE-2 2a: the cell of the root, and the cells of the named inner cells of the pattern (Ficus.Mono.CellCheck)
+          let (rootCell, innerCells) = cellsOfPat p
+          modify' (\st -> st { cxCells = foldr (\(n, cell) m -> Map.insert n cell m) (maybe (Map.delete r old) (\cell -> Map.insert r cell old) rootCell) innerCells
                              , cxStructs = maybe (Map.delete r oldS) (\fv -> Map.insert r fv oldS) (structPat p) })
           owned b
           modify' (\st -> st { cxCells = old, cxStructs = oldS })

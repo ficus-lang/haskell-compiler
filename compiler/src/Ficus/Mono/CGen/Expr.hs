@@ -10,7 +10,7 @@ module Ficus.Mono.CGen.Expr
 -- Ficus.Mono.CGen: expressions, statements, case, calls and kernel calls (one mutually recursive group).
 
 
-import Control.Monad (foldM, forM, forM_, when)
+import Control.Monad (foldM, forM, forM_, unless, when)
 import Control.Monad.State.Strict (gets, modify')
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
@@ -37,10 +37,12 @@ import qualified Ficus.Mono.CaseSwitch as CaseSwitch
 import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, scoped, declare, local, failWith, fresh, isFunction, HKey(..), helper, needObj, needClass, clsOf, ctorsOf)
 import Ficus.Mono.CGen.CText (constText, functionName, globalName, unusedOk, boxedClass, abiClass, wordSel, wordMk, literal, cString, Num'(..), numberOf, isNumLit, condText)
 import Ficus.Mono.CGen.JsonEq (jdEqable)
-import Ficus.Mono.CGen.Values (setWhat, structFields, adapt, adaptOwn, unpackDrops, specCode, freeToken, dupVars, dropVars, dupVars', variable, allocObj, allocObjCold, nullary, nullaryOwned, allocObjAt)
+import Ficus.Mono.CGen.Values (setWhat, structFields, adapt, adaptOwn, unpackDrops, freeToken, dupVars, dropVars, dupVars', variable, allocObj, allocObjCold, nullary, nullaryOwned, allocObjAt)
 import Ficus.Mono.CGen.VectorHelpers (vecTag, UpdateCheck(..), updateCheck, checkedUpdate, vecElem, vecStore, vecHasRefs, vecDesc, sortMode, kernelValue)
 import Ficus.Mono.CGen.Compare (eqExpr, cmpExpr, hashExpr)
 import Ficus.Mono.CGen.Pattern (compilePat)
+import qualified Ficus.Mono.CGen.PatLoad as PatLoad
+import Ficus.Mono.CGen.SpecTree (specChain)
 import Ficus.Mono.CGen.Closures (closureValue)
 import Ficus.Mono.CGen.KnownFn (knownMap)
 import Ficus.Mono.CGen.ClosureChain (chainedApply)
@@ -72,7 +74,7 @@ genExpr info e =
     MDup vs b -> do { dupVars vs; genExpr info b }
     MDrop vs b -> do { dropVars vs; genExpr info b }
     MUnpack s c bs b -> do { unpackDrops s c bs; genExpr info b }
-    MSpec s fcs bs mt b -> scoped (do { specCode s fcs bs mt; genExpr info b })
+    MSpec s fcs bs mt b -> scoped (do { b' <- specChain s fcs bs mt b; genExpr info b' })       -- REUSE-2 2a: with the specializations of its inner cells
     MFreeTok t b -> do { freeToken t; genExpr info b }
     MReuse t x ->
       case mNode x of
@@ -231,7 +233,9 @@ genCase info ends finish scrut branches =
       do  let (pat, body) = branches !! i
           (conds, binds) <- compilePat s (mRep scrut) pat
           return ( if dropTop then drop 1 conds else conds
-                 , do  forM_ binds $ \(n, c, path) ->
+                 , do  let used = PatLoad.usedNames (iCaptured info) body       -- REUSE-2 2d: a volatile load only for a variable the branch uses
+                       forM_ binds $ \(n, c, path) ->
+                         unless (PatLoad.skipLoad used n path) $
                          do  x <- declare n
                              emit (classType c ++ " " ++ x ++ " = " ++ path ++ ";")
                              emit ("(void)" ++ x ++ ";")
@@ -242,7 +246,9 @@ genCase info ends finish scrut branches =
     branch s (pat, body) =
       do  (conds, binds) <- compilePat s (mRep scrut) pat
           return ( if null conds then "1" else List.intercalate " && " conds
-                 , do  forM_ binds $ \(n, c, path) ->
+                 , do  let used = PatLoad.usedNames (iCaptured info) body       -- REUSE-2 2d: a volatile load only for a variable the branch uses
+                       forM_ binds $ \(n, c, path) ->
+                         unless (PatLoad.skipLoad used n path) $
                          do  x <- declare n
                              emit (classType c ++ " " ++ x ++ " = " ++ path ++ ";")
                              emit ("(void)" ++ x ++ ";")
