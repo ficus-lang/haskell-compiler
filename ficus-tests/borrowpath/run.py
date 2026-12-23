@@ -73,7 +73,12 @@ def main():
         if name in DEEP:
             for cc in DEEP[name]:
                 if shutil.which(cc): execute(new, "%s %s: 10 million steps in 8 MB" % (name, cc), want, ["-O2", "-DFIC_NO_BIG_STACK"], cc, stack=8192)
-            bad = compile_c(name, "mutated", FICUS_BORROW_MUTATE="tail")
+            # INTEG-28: since REUSE-2 2b the reuse rule (Ficus.Mono.Borrow.reuseRule, on by default) owns the chain parameter of these
+            # functions by itself (a case on it is a reuse candidate), so the path rule's tail call test has nothing left to do and the
+            # mutation was dead (same C, no overflow). The path rule alone is what is tested here: FICUS_BORROW_REUSE=0 for both builds.
+            alone = compile_c(name, "reuse0", FICUS_BORROW_REUSE="0")
+            if alone and shutil.which("gcc"): execute(alone, "%s gcc, path rule alone (FICUS_BORROW_REUSE=0): 10 million steps in 8 MB" % name, want, ["-O2", "-DFIC_NO_BIG_STACK"], "gcc", stack=8192)
+            bad = compile_c(name, "mutated", FICUS_BORROW_MUTATE="tail", FICUS_BORROW_REUSE="0")
             if bad: execute(bad, name + " without the group's tail call test", None, ["-O2", "-DFIC_NO_BIG_STACK"], stack=8192)
             continue
         off = compile_c(name, "off", FICUS_NO_BORROW_PATH="1")

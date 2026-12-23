@@ -44,7 +44,7 @@ def main():
             for (n, src, flags), new, old, off, k, err in ex.map(one, jobs):
                 tag = "%s %s" % (n, flags[0])
                 why = identity_expect.listed(n, flags[0], expect)
-                if k and off != old and off is not None and why: nlisted += 1; print("listed %s: %d chains (%s)" % (tag, k, why))
+                if k and off != old and off is not None and why: nlisted += 1; fused += 1; print("listed %s: %d chains (%s)" % (tag, k, why))     # INTEG-28: still a fused program: the count of fused programs (expected >=7) must not fall to 0 because RT-PERF2 4 lists their off C (List.reverse kernel)
                 elif k:
                     fused += 1
                     if off == old: print("fused %s: %d chains; FICUS_NO_LISTFUSE=1 identical" % (tag, k))
