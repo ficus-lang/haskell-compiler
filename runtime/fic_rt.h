@@ -288,14 +288,15 @@ static fic_hdr *fic_huge_resize(fic_hdr *h, size_t bytes) {
 #ifndef FIC_MT
 #define FIC_SLAB_BYTES ((size_t)1 << 20)
 static void *fic_free_list[FIC_MAX_CLASS + 1];
-static size_t fic_slab_count;
 #if !defined(FIC_NO_BITMAP_POOL) && !defined(FIC_PAGE) && !defined(FIC_SMALL)
 #  define FIC_BITMAP_POOL 1                     /* AL-1: the pool of fic_pool.h, embedded after this file */
+static size_t fic_slab_count;
 static FIC_NOINLINE void *fic_pool_refill(size_t c);
 static void fic_pool_release(void);
 #else
 static unsigned char *fic_bump, *fic_bump_end;
 static void *fic_slabs;                         /* chain of slabs: the first word links to the next */
+static size_t fic_slab_count;
 
 static void *fic_bump_alloc(size_t n) {
   unsigned char *p;
