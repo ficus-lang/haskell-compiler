@@ -26,6 +26,7 @@ The checker recomputes facts and bounds; five new mutations.
 `length > sup` can fail on a call that the other terms accept (RevNames `renamed` reads at `v[length]` in every turn), and the whole
 fast loop was lost. Still open: the facts of an unsigned division (`0 <= a <= 2^56`) can do the same for a negative or very large `a`.
 Removing that needs a second fast loop (the plain one) behind the ranged one.
+Open item GG1-LOOP2: built only if a real program loses a loop; the strideguard case U1DivLoss shows the loss.
 
 ## Results
 
