@@ -14,6 +14,7 @@ module Ficus.JsElab.Literals
 import qualified AST.Canonical as Can
 import qualified Elm.ModuleName as ModuleName
 import qualified Ficus.Mono.Sized as Sized
+import qualified Ficus.WideLit as WideLit
 import qualified Reporting.Annotation as A
 import qualified Type.Readout as R
 
@@ -42,7 +43,7 @@ intLiteral env region negated n t original =
   let at = A.At region in
   case R.strip t of
     R.TCon th _ [] | Just Sized.U64 <- sizedOf t ->
-      case Sized.literalValue Sized.U64 negated (toInteger n) of
+      case Sized.literalValue Sized.U64 negated (WideLit.value n) of
         Right v -> counted >> return (word64Literal region th v)
         Left _ -> unresolved >> return original
     R.TCon th _ [] | Just s <- sizedOf t ->

@@ -185,6 +185,7 @@ ficus-tests/strloop/** : strloop     # STR-1, STR-3
 ficus-tests/corepkg-la/** : corepkg-la
 ficus-tests/elmmode/** : elmmode
 ficus-tests/dx0/** : dx0
+ficus-tests/w64lit/** : w64lit     # W64-LIT
 ficus-tests/sized/** : sized-fuzz
 ficus-tests/g30/** : g30 attach attach-wasm     # G30: run.py, and gen_cases.py writes attach cases
 ficus-tests/stringdiff.py ficus-tests/strunits.py ficus-tests/strunits/** : stringdiff
