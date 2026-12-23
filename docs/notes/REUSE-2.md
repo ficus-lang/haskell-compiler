@@ -131,8 +131,12 @@ The two losses found by the review (REUSE-2-REVIEW.md) and its missing fault kin
   `FICUS_NO_VOLATILE_ARMS=1`).
 - **Fault kind `iK`** (`Rc.MutateIndex`): two variables of one `MSpec` with the same class exchange their field indices.
 
-With the three switches the C is that of part 1 byte for byte (seven programs of bench/morphic compared). Tests: `reuse-yield` and
-`reuse-views` in fbip_check.py; kind `i` in rccheck_faults.py. Results: bench/reuse2/results/measure2c.txt (5 rounds, median, load 2).
+Both borrow changes can leave a parameter borrowed that part 1 owned, and a tail call to another function of a recursive group that must
+drop something after the call then needs stack for each step (10 million steps overflowed 8 MB). The guard of PERF-borrow
+(`BorrowPath.groupTailOwned`) owns such parameters again: its baseline is now the inference without the two rules.
+
+With the three switches the C is that of part 1 byte for byte (seven programs of bench/morphic compared). Tests: `reuse-yield`,
+`reuse-views`, `reuse-tail-calls` and `reuse-tail-yield` in fbip_check.py; kind `i` in rccheck_faults.py. Results: bench/reuse2/results/measure2c.txt (5 rounds, median, load 2).
 
 Left in lisp: `evalForm` and `quote` stay owned, as `runProgram` does pass `eval` a unique tree, once; the recursion passes views.
 That is 0.23 of the 0.67 G instructions that 2b costs there. A rule for it would weigh the calls inside a recursive group more than

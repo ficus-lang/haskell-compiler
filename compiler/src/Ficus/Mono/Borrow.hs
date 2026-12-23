@@ -67,15 +67,16 @@ inferBorrow :: Map.Map String UnionShape -> Maybe CloneId -> [MDef] -> [MDef]
 inferBorrow unions root clones0
   | hybridRule && pathRule =
       -- PERF-borrow: the fixed point with the path rule lies below the one without it, which is therefore found by going on from there
-      let narrow = go True everyClone (map start clones0)
-      in keepTails (Map.fromList [ (mdClone d, d) | d <- go False everyClone narrow ]) narrow
-  | otherwise = go False everyClone (map start clones0)
+      -- REUSE-2 2c: and it is the one without the two rules of that slice, so that `keepTails` sees what any of the three made borrowed
+      let narrow = go byCalls cands True everyClone (map start clones0)
+      in keepTails (Map.fromList [ (mdClone d, d) | d <- go False candsBefore False everyClone narrow ]) narrow
+  | otherwise = go byCalls cands False everyClone (map start clones0)
   where
     keepTails before cs =
       let ctx = ownCtx fresh caps cs
           more = groupTailOwned sccs before (tailBadOthers ctx) cs
           own d = d { mdOwn = [ if Set.member (mdClone d, i) more then Owned else o | (i, o) <- zip [0 ..] (paramOwns d) ] }
-      in if Set.null more then cs else keepTails before (go True (Set.map fst more) (map own cs))
+      in if Set.null more then cs else keepTails before (go byCalls cands True (Set.map fst more) (map own cs))
     recTypes = recursiveTypes unions
     sccs = sccOf clones0
     caps = captures clones0
@@ -97,37 +98,39 @@ inferBorrow unions root clones0
     fresh = freshClones clones0
     -- the parameters that the reuse rule would own (a property of the bodies alone); REUSE-2 2c: it owns those of them that some call
     -- passes an owned value (Ficus.Mono.BorrowCalls), which is found along with the ownership
-    cands = if reuseRule then Map.fromList [ (mdClone d, ns) | d <- clones0, mdKind d == Function, let ns = reuseOwned fresh caps d, not (Set.null ns) ] else Map.empty
+    cands = candsWith fresh
+    candsBefore = if Set.null fresh then cands else candsWith Set.empty          -- no token yields (Ficus.Mono.ReuseYield)
+    candsWith fr = if reuseRule then Map.fromList [ (mdClone d, ns) | d <- clones0, mdKind d == Function, let ns = reuseOwned fr caps d, not (Set.null ns) ] else Map.empty
     byCalls = callerRule && not (Map.null cands)
     facts = callFacts caps clones0
-    -- one round after another until no parameter changes; `changed`: the clones that the round before changed. What `step` finds for a
+    -- `able`: the candidates to go by. One round after another until no parameter changes; `changed`: the clones that the round before changed. What `step` finds for a
     -- clone depends on the clone, on those its body names and on what its callers pass, so a clone for which none of it changed keeps
     -- what it has
-    go onPath changed cs =
-      if byCalls
-        then rounds onPath (Just (startPassed facts cs)) (Set.union changed (Map.keysSet cands)) cs
-        else rounds onPath Nothing changed cs
-    rounds onPath passed changed cs =
+    go useCalls able onPath changed cs =
+      if useCalls
+        then rounds able onPath (Just (startPassed facts cs)) (Set.union changed (Map.keysSet able)) cs
+        else rounds able onPath Nothing changed cs
+    rounds able onPath passed changed cs =
       let ctx = ownCtx fresh caps cs
-          cs' = map (\d -> if any (`Set.member` changed) (Map.findWithDefault [] (mdClone d) reads') then step onPath passed ctx d else d) cs
+          cs' = map (\d -> if any (`Set.member` changed) (Map.findWithDefault [] (mdClone d) reads') then step able onPath passed ctx d else d) cs
           changed' = Set.fromList [ mdClone d | (d, d') <- zip cs cs', mdOwn d /= mdOwn d' ]
       in if Set.null changed' then cs else
          case passed of
-           Nothing -> rounds onPath Nothing changed' cs'
-           Just p -> let (p', news) = morePassed facts cs' changed' p in rounds onPath (Just p') (Set.union changed' news) cs'
+           Nothing -> rounds able onPath Nothing changed' cs'
+           Just p -> let (p', news) = morePassed facts cs' changed' p in rounds able onPath (Just p') (Set.union changed' news) cs'
     everyClone = Set.fromList (map mdClone clones0)
     reads' = Map.fromList [ (mdClone d, mdClone d : maybe [] exprRefs (mdBody d)) | d <- clones0 ]
-    step onPath passed ctx d =
+    step able onPath passed ctx d =
       case mdBody d of
         Just body | mdKind d == Function, Just (mdClone d) /= root ->
-          let consumed = Set.unions [ownedVars ctx body, tailBad ctx d, if projRule then projOwned ctx d else Set.empty, reused passed d,
+          let consumed = Set.unions [ownedVars ctx body, tailBad ctx d, if projRule then projOwned ctx d else Set.empty, reused able passed d,
                                        if hybridRule then hybridOwned onPath unions recTypes sccs ctx d else Set.empty,
                                        Set.fromList [ n | (c, n) <- Set.toList updates, c == mdClone d ]]
               now = [ if o == Owned || Set.member n consumed then Owned else Borrowed | ((n, _), o) <- zip (mdParams d) (paramOwns d) ]
           in d { mdOwn = now }
         _ -> d
-    reused passed d =
-      case (Map.lookup (mdClone d) cands, passed) of
+    reused able passed d =
+      case (Map.lookup (mdClone d) able, passed) of
         (Nothing, _) -> Set.empty
         (Just ns, Nothing) -> ns
         (Just ns, Just p) -> Set.fromList [ n | (i, (n, _)) <- zip [0 ..] (mdParams d), Set.member n ns, isPassed p (mdClone d) i ]

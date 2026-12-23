@@ -31,6 +31,10 @@ module Ficus.Mono.BorrowCalls
 -- borrow inference is finding, so it goes on in each round of that one (`morePassed`): more owned parameters only give higher levels.
 -- A clone that is used as a value (a closure passes owned arguments), or that nobody in the program names, gets level 2.
 --
+-- A parameter that this rule leaves borrowed can cost a tail call of a recursive group: `case Vector.get i v of Just x -> pong x` has to
+-- drop the `Just` after a call that borrows `x`. `Ficus.Mono.BorrowPath.groupTailOwned` owns such a parameter again (its `before` is
+-- the inference without this rule).
+--
 -- The other rules of Ficus.Mono.Borrow are as before: they own a parameter whatever its callers pass. A wrong level can cost counts,
 -- never make them wrong. `FICUS_NO_REUSE_CALLERS=1` turns the rule off.
 

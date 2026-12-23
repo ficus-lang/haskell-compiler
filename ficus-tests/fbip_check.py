@@ -640,6 +640,124 @@ rounds k t acc =
     else
         rounds (k - 1) t (acc + walk t)
 ''', "rounds 100 (flip (build 10)) 0", str(100 * (1024 + 2 * 1023)), "dup <= 2000 and 'volatile' not in fn('walk') + fn('tag') and 'volatile' in fn('flip')"),
+    # the tail calls of a recursive group stay tail calls (a caller that must drop something after the call would need stack for each
+    # step, and keep the objects: the peak). tail-calls: `x` is a view in a new `Just`; tail-yield: the only cell that `c` could give
+    # yields to the `Just` of `find`
+    ("reuse-tail-calls", '''type Cell
+    = Cell Int Int
+
+
+ping : Int -> Vector Cell -> Cell -> Cell
+ping n v c =
+    case c of
+        Cell a b ->
+            if n <= 0 then
+                Cell b (a + 1)
+
+            else
+                case Vector.get (modBy 3 (n + a)) v of
+                    Just x ->
+                        pong (n - 1) v x
+
+                    Nothing ->
+                        Cell a b
+
+
+pong : Int -> Vector Cell -> Cell -> Cell
+pong n v c =
+    case c of
+        Cell a b ->
+            if n <= 0 then
+                Cell (b + 1) a
+
+            else
+                case Vector.get (modBy 3 (n * 7 + b)) v of
+                    Just x ->
+                        ping (n - 1) v x
+
+                    Nothing ->
+                        Cell b a
+
+
+sum : Cell -> Int
+sum c =
+    case c of
+        Cell a b ->
+            a * 10 + b
+''', "sum (ping 100000 (Vector.fromList [ Cell 1 2, Cell 3 4, Cell 5 6 ]) (Cell 3 4))", None, "peak <= 40"),
+    ("reuse-tail-yield", '''type Cell
+    = Cell (List Int)
+    | Empty
+
+
+find : Int -> Int -> List Int -> Maybe (List Int)
+find k i xs =
+    if i > 3 then
+        Nothing
+
+    else if k == i then
+        Just xs
+
+    else
+        find k (i + 1) xs
+
+
+make : Int -> List Int -> Cell
+make k xs =
+    if k > 0 then
+        make (k - 1) xs
+
+    else
+        Cell xs
+
+
+ping : Int -> List Int -> Cell -> Cell
+ping n xs c =
+    case c of
+        Cell a ->
+            case find (modBy 4 (n + List.length a)) 0 xs of
+                Just x ->
+                    if n <= 0 then
+                        Cell x
+
+                    else
+                        pong (n - 1) xs (make 1 x)
+
+                Nothing ->
+                    Empty
+
+        Empty ->
+            Empty
+
+
+pong : Int -> List Int -> Cell -> Cell
+pong n xs c =
+    case c of
+        Cell a ->
+            case find (modBy 4 (n * 3 + List.length a)) 0 xs of
+                Just x ->
+                    if n <= 0 then
+                        Cell x
+
+                    else
+                        ping (n - 1) xs (make 1 x)
+
+                Nothing ->
+                    Empty
+
+        Empty ->
+            Empty
+
+
+size : Cell -> Int
+size c =
+    case c of
+        Cell a ->
+            List.length a
+
+        Empty ->
+            0
+''', "size (ping 100000 [ 1, 2, 3 ] (Cell []))", "3", "peak <= 40"),
 ]
 
 
