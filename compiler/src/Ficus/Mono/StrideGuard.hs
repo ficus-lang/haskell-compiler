@@ -18,7 +18,8 @@ module Ficus.Mono.StrideGuard
 -- what is not proved costs speed and nothing else. Ficus.Mono.CGen.StrideGuard writes the condition.
 --
 -- FICUS_NO_STRIDEGUARD=1 turns it off. Counters (FICUS_KNOWN_STATS=1): "stride-guard", "stride-guard-copies", and one
--- "stride-guard-refused-.." per reason. Counted builds only (as RangeGuard).
+-- "stride-guard-refused-.." per reason; GG-1: "stride-guard-bounds" (the bound tests claimed) and "stride-guard-facts". Counted builds only (as
+-- RangeGuard).
 
 
 import qualified Data.List as List
@@ -35,6 +36,7 @@ import Ficus.Mono.RangeGuard (copiedLoops)
 import Ficus.Mono.RangeGuardCheck (lets)
 import Ficus.Mono.Reenter (comesBack)
 import Ficus.Mono.StrideGuardCheck
+import Ficus.Mono.QueryBound (queryBoundEnabled, udivEnabled)
 import Ficus.Mono.Tail (selfTailCalls)
 
 
@@ -63,7 +65,9 @@ strideGuardProgram unswitched program
                 , mpUnique = Map.union (mpUnique program) newClaims
                 , mpStrides = Map.fromList [ (c, u) | (c, Right u) <- results ] }
       , Map.toList (Map.fromListWith (+) ([ (either ("stride-guard-refused-" ++) (const "stride-guard") r, 1) | (_, r) <- results ]
-                                          ++ [ ("stride-guard-copies", 1) | _ <- copies ])) )
+                                          ++ [ ("stride-guard-copies", 1) | _ <- copies ]
+                                          ++ [ ("stride-guard-bounds", length (sgBounds u)) | (_, Right u) <- results, not (null (sgBounds u)) ]
+                                          ++ [ ("stride-guard-facts", length (sgFacts u)) | (_, Right u) <- results, not (null (sgFacts u)) ])) )
   where
     clones = mpClones program
     byId = Map.fromList [ (mdClone d, d) | d <- clones ]
@@ -89,21 +93,36 @@ strideGuardProgram unswitched program
         Left why -> Found ((mdClone d, Left why) : done) made next
         Right (u, made', next') -> Found ((mdClone d, Right u) : done) made' next'
 
+    -- GG-1: with the ranges (Ficus.Mono.QueryBound) when they are on, else (or when that claim is refused) as VEC-LOOP
+    -- A bound test adds `length > sup` to the entry condition, which a call can fail although every other term holds (an index that is out
+    -- of range in every turn): the loop would be lost. So a claim with bound tests is taken only where no claim without the ranges exists.
     claimOf made next d =
+      case attempt True made next d of
+        Right r@(u, _, _) ->
+          if not boundsUsed then attempt False made next d
+          else if null (sgBounds u) then Right r
+          else either (const (Right r)) Right (attempt False made next d)
+        Left _ -> attempt False made next d
+    boundsUsed = queryBoundEnabled || udivEnabled
+
+    attempt ranges made next d =
       do  sh <- shapeOf hs byId d
-          let (_, seen) = stripLoop hs d sh [] [] Nothing
+          let (_, seen) = stripLoop hs d sh ranges [] [] [] Nothing
               known = [ [ testOf sh f vec | f <- forms ] | (forms, vec) <- reverse (srSeen seen) ]
               -- a test goes when all its indices can (a `swap` has two)
               tests = List.nub [ t | ts <- known, all isRight ts, Right t <- ts ]
               reasons = [ why | ts <- known, Left why <- ts ]
-              (fast, sr) = stripLoop hs d sh tests made (Just next)
+              -- GG-1: the tests that the ranges of their indices prove (Ficus.Mono.QueryBound)
+              bounds = List.nub (reverse (srSeenB seen))
+              (fast, sr) = stripLoop hs d sh ranges tests bounds made (Just next)
               fresh = drop (length made) (srCopies sr)
               -- VEC-LOOP: the followers and counters by 0 or 1 that the tests stand on, in the order of the tests
               on set = List.nub [ siBase t | t <- tests, Set.member (siBase t) set ]
               u = StrideClaim (shCounter sh) (shUp sh) (shEnd sh) (shStep sh) tests (srUsed sr) (on (shFollowers sh)) (on (shCreepers sh))
+                              bounds (Set.toAscList (srNeeds sr)) (ranges && boundsUsed)
               withCopies = Map.union byId (Map.fromList [ (cpClone x, copyDef o x) | x <- srCopies sr, Just o <- [Map.lookup (cpOrigin x) byId] ])
               refuse
-                | null tests = Just (Maybe.fromMaybe "index" (List.find (`elem` reasons) ["vector", "offset"]))
+                | null tests && null bounds = Just (Maybe.fromMaybe "index" (List.find (`elem` reasons) ["vector", "offset"]))
                 | Set.member (mdClone d) doubled = Just "copied"
                 | Maybe.isJust (Map.lookup (mdClone d) (mpUnique program) >>= ucDispatch) = Just "dispatch"
                 | back (mdClone d) = Just "comes-back"
@@ -111,7 +130,8 @@ strideGuardProgram unswitched program
                 | not (hoistNamesKept d fast) = Just "hoist"
                 | not (null (strideErrors hs withCopies d u)) = Just "check"
                 | otherwise = Nothing
-              limit = if shFlipped sh || not (Set.null (shFollowers sh)) then maxNodesVecLoop else maxNodes
+              -- GG-1: a loop with bound tests or unsigned divisions calls copies of a whole query (Gourdon's countAt: four helpers)
+              limit = if shFlipped sh || not (Set.null (shFollowers sh)) || not (null bounds) || srRewrites sr > 0 then maxNodesVecLoop else maxNodes
           case refuse of
             Just why -> Left why
             Nothing -> Right (u, srCopies sr, Maybe.fromMaybe next (srNext sr))

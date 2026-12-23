@@ -165,6 +165,10 @@ TERMS = ["x>=0", "x<end", "end<=2^56", "s>0", "s<=2^62", "c>=0", "c<=2^61", "las
 
 
 def term(t, nth, up):
+    # GG-1 (Ficus.Mono.QueryBound): the facts of a claim (0 <= a, 2^56 >= a) and its bound tests (len > sup), by their text
+    if t.startswith("0 <= "): return "a>=0"
+    if t.startswith("INT64_C(72057594037927936) >= "): return "a<=2^56"
+    if t.startswith("FIC_VECTOR_LEN("): return "sup<len"
     # VEC-LOOP (Ficus.Mono.VecLoop): a counter by 0 or 1 (g + (end - x) <= len, its bounds), a follower (f >= 0, f <= x), by their text
     if "FIC_VECTOR_LEN" in t and " + (" in t: return "g+n<=len"
     if "FIC_VECTOR_LEN" in t: return "last<len"

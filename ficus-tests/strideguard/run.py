@@ -57,6 +57,7 @@ def code(c):
 
 def bare(c):
     """the C without the fast loops, their conditions and the copies of helpers; the numbers of temporaries and functions taken out"""
+    c = c.replace("static inline FIC_ALWAYS_INLINE ", "static ")      # GG-1 rule 1: the leaves of the hot loops (Ficus.Mono.LeafInline)
     fast = "".join(re.findall(r"^  if \(__builtin_expect\(rg_fast, 1\)\) \{  /\* stride guard: [^\n]*\n(.*?)^  \}\n", c, re.M | re.S))
     c = re.sub(r"^  if \(__builtin_expect\(rg_fast, 1\)\) \{  /\* stride guard: [^\n]*\n.*?^  \}\n", "", c, flags=re.M | re.S)
     c = re.sub(r"^  int64_t rg_c\d+ = [^\n]*\n", "", re.sub(r"^  int rg_fast = [^\n]*;\n(?=(?:  v_\w+ = fic_vector_own[^\n]*\n)?  )", "", c, flags=re.M), flags=re.M) if fast else c

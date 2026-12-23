@@ -15,7 +15,9 @@ import Control.Monad (forM_, unless, when)
 import Control.Monad.State.Strict (execState, gets, modify')
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
+import qualified Ficus.Mono.LeafInline as LeafInline
 import qualified Ficus.Mono.Erase as Erase
 import qualified Ficus.Mono.Extern as MonoExtern
 import qualified Ficus.Mono.ExternAsync as ExternAsync
@@ -100,7 +102,10 @@ generateFor native order rcMode program =
                     (Set.fromList (allObjects clones)) (Set.fromList (structsOf clones)) mgrs (mapPairs clones) (mpMembers program)
                     (mpDerived program) (mpOwnMembers program) (BrowserProgram.viewOf byId0 root)
                     (BrowserProgram.extraOf BrowserProgram.urlChangeId byId0 root, BrowserProgram.extraOf BrowserProgram.urlRequestId byId0 root) (mpUnique program) (Erase.repsOf (Map.union (Sized.sizedEnums (mpUnions program)) (Map.map usEnum (mpUnions program))) (mpUnions program)) (if rcMode then mpGuards program else Map.empty)
-                    (if rcMode then Map.intersectionWith (,) (mpStrides program) (StrideGuardCheck.strideFastDefs program (captures clones)) else Map.empty) (StrideGuardCheck.strideCopies program)
+                    strided (StrideGuardCheck.strideCopies program)
+                    -- GG-1 rule 1: the fast loops F of the stride guards (the loop as it is runs when F does not)
+                    (LeafInline.hotLeaves clones (mpMain program) [ Maybe.maybeToList (mdBody f) | (_, f) <- Map.elems strided ])
+        strided = if rcMode then Map.intersectionWith (,) (mpStrides program) (StrideGuardCheck.strideFastDefs program (captures clones)) else Map.empty
         -- by name: gFast and gMt are both Bool (RANGE-3 review, N1), and a field left out is an error (see the top)
         g0 = G { gOut = [], gIndent = 0, gTmp = 0, gErrors = [], gSelf = Nothing, gSelfParams = [], gLooped = False, gWhere = ""
                , gHelpers = Map.empty, gPending = [], gProtos = [], gExtraObjs = Set.empty, gExtraStructs = Set.empty, gNullary = Set.empty

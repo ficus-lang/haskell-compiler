@@ -10,7 +10,7 @@ module Ficus.Mono.CGen.Functions
 -- Ficus.Mono.CGen: the C functions of clones and values.
 
 
-import Control.Monad (forM, forM_, when)
+import Control.Monad (forM, forM_, replicateM_, when)
 import Control.Monad.State.Strict (gets, modify')
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
@@ -29,22 +29,24 @@ import qualified Ficus.Mono.MtMode as MtMode
 import qualified Ficus.Mono.CGen.StrideGuard as StrideGuard
 import Ficus.Mono.RangeGuardCheck (fastDef)
 import Ficus.Mono.Tail (jumpsOf, takeJump)
+import qualified Ficus.Mono.Unroll as Unroll
 
 
 genFunction :: Info -> MDef -> CG ()
 genFunction info d =
   do  modify' (\g -> g { gWhere = functionName d, gSite = siteName d })
       emit (cloneComment d)
-      emit (signature info d ++ " {")
+      -- GG-1 rule 1 (Ficus.Mono.LeafInline): a leaf of a hot loop
+      emit ((if Set.member (mdClone d) (iHot info) then hotInline else id) (signature info d) ++ " {")
       when allocSitesOn (emit "  FIC_ENTER();")
       -- a loop has a range guard, a stride guard (PT-1) or none: the lines of its condition, the comment, and F
       let guard = case (Map.lookup (mdClone d) (iGuards info), Map.lookup (mdClone d) (iStrides info)) of
-                    (Just u, _) -> Just (RangeGuard.entryTest d u, RangeGuard.fastComment d, fastDef (iClones info) d u)
-                    (_, Just (u, fast)) -> Just (StrideGuard.entryTest d u, StrideGuard.fastComment d, fast)
+                    (Just u, _) -> Just (RangeGuard.entryTest d u, RangeGuard.fastComment d, fastDef (iClones info) d u, Nothing)
+                    (_, Just (u, fast)) -> Just (StrideGuard.entryTest d u, StrideGuard.fastComment d, fast, Unroll.unrollPlan fast u)
                     _ -> Nothing
           isCopy = Set.member (mdClone d) (iStrideCopies info)
       -- RANGE-3: the condition comes first: the lengths are those of the arguments, and nothing has happened yet
-      forM_ guard (\(conds, _, _) -> mapM_ (emit . ("  " ++)) conds)
+      forM_ guard (\(conds, _, _, _) -> mapM_ (emit . ("  " ++)) conds)
       modify' (\g -> g { gSelf = Just (mdClone d), gSelfParams = map fst (mdParams d) })
       mtOn <- gets gMt
       -- HOIST-1 (Ficus.Mono.Hoist): the vectors of a loop tested once at entry. The default: a shared vector is copied here and the
@@ -68,23 +70,29 @@ genFunction info d =
                   emit ("  " ++ p ++ " = fic_vector_own(" ++ p ++ ", \"" ++ fst (cString site) ++ "\");")
       -- RANGE-3: the fast loop F, the loop without the bounds tests that the claim proves. It stands in the same function (one frame of
       -- the C stack for both loops, RANGE-3 review S1) and never goes on to the loop after it: each of its paths returns or jumps to its head
-      forM_ guard $ \(_, comment, fast) ->
+      forM_ guard $ \(_, comment, fast, plan) ->
         do  emit ("  if (" ++ RangeGuard.fastBranch ++ ") {  " ++ comment)
             modify' (\g -> g { gFast = True })
-            indented (genBody info fast)
+            indented (genBodyWith info fast plan)
             modify' (\g -> g { gFast = False })
             emit "  }"
       -- PT-1: a helper without bounds tests is a part of a fast loop: -DFIC_CHECK tests its indices too
       modify' (\g -> g { gFast = isCopy })
-      genBody info d
+      genBodyWith info d Nothing
       modify' (\g -> g { gSelf = Nothing, gUniq = Set.empty, gDispatch = Nothing, gFast = False })
       emit "}"
       emit ""
 
 
--- the statements of a body; a loop around them when there is a self tail call
-genBody :: Info -> MDef -> CG ()
-genBody info d =
+-- `static T f(..)` written `static inline FIC_ALWAYS_INLINE T f(..)`
+hotInline :: String -> String
+hotInline s = case List.stripPrefix "static " s of { Just rest -> "static inline FIC_ALWAYS_INLINE " ++ rest; Nothing -> s }
+
+
+-- the statements of a body; a loop around them when there is a self tail call. GG-1 rule 3 (Ficus.Mono.Unroll): with a plan, F's turn
+-- 4 times behind one test first, each copy in `do { } while (0)` (its `continue` ends the copy)
+genBodyWith :: Info -> MDef -> Maybe Unroll.Plan -> CG ()
+genBodyWith info d plan =
   do  saved <- gets gOut
       savedIndent <- gets gIndent
       -- the body is generated first to know whether a loop is needed
@@ -94,6 +102,17 @@ genBody info d =
       openFunction (map fst (Map.findWithDefault [] (mdClone d) (iCaptured info) ++ mdParams d))
       forM_ (mdParams d) $ \(n, _) ->
         when (not (Set.member n usedNames)) (emit ("(void)" ++ localName n ++ ";"))
+      forM_ plan $ \p ->
+        do  let x = localName (fst (mdParams d !! Unroll.upCounter p))
+                end = case Unroll.upEnd p of { StrideLit n -> "INT64_C(" ++ show n ++ ")"; StrideParam i -> localName (fst (mdParams d !! i)) }
+            emit ("while (" ++ x ++ " + INT64_C(" ++ show (toInteger (Unroll.unrollBy - 1) * Unroll.upStep p) ++ ") < " ++ end ++ ") {  /* unrolled by " ++ show Unroll.unrollBy ++ " */")
+            replicateM_ Unroll.unrollBy $
+              do  jumps <- gets gJumps
+                  emit "  do {"
+                  indented (indented (genRet info (Unroll.upTurn p)))
+                  emit "  } while (0);"
+                  modify' (\g -> g { gJumps = jumps })
+            emit "}"
       forM_ (mdBody d) (genRet info)
       body <- gets gOut
       looped <- gets gLooped
