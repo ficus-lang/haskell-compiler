@@ -87,7 +87,7 @@ data Fx =
     , fxOwn :: OwnCtx
     , fxValues :: Set.Set CloneId            -- the clones that are values
     , fxTotal :: Set.Set CloneId             -- the functions without captured variables whose body is total
-    , fxReaders :: Set.Set CloneId           -- those of them that read a vector, an array or a string
+    , fxReaders :: Set.Set CloneId           -- those of them that ask for a length or look into a value
     }
 
 
@@ -114,12 +114,13 @@ readOrder root caps own clones =
                     ++ (if mdCapsOwned d then [ (n, Nothing) | (n, _) <- Map.findWithDefault [] (mdClone d) caps ] else []))
 
 
--- | does the expression contain a read that is worth moving?
+-- | does the expression contain a read that is worth moving: a length, or a `case` on a variable (`Array.length` is one)?
 reads_ :: Fx -> MExpr -> Bool
 reads_ fx e =
   case mNode e of
     MKernel k _ -> isLength k
     MGlobal c -> Set.member c (fxReaders fx)
+    MCase s _ | heldBy s -> True
     _ -> any (reads_ fx) (children e)
 
 
@@ -166,6 +167,14 @@ uses fx p e = any (overlap p) (Map.keys (freeVars (fxCaps fx) (placed e)))
 -- | the places that the expression consumes
 consumed :: Fx -> MExpr -> [Place]
 consumed fx e = Set.toList (ownedVars (fxOwn fx) (placed e))
+
+
+-- | the places that an operand consumes, where it is: a variable that a function only borrows is not consumed. `whole` makes the
+-- expression from its operands
+consumedAt :: Fx -> ([MExpr] -> MExpr) -> [MExpr] -> MExpr -> [MExpr] -> [Place]
+consumedAt fx whole before x rest = filter (\p -> uses fx p x) (consumed fx (whole (map blank before ++ x : map blank rest)))
+  where
+    blank y = y { mNode = MLit LUnit }
 
 
 -- | a reference that the node uses as it is: read (or taken) when the call happens, after all operands
@@ -229,7 +238,7 @@ order fx env later e
            Nothing -> add Nothing
     operands after xs build =
       do  n <- get
-          let (n', binds, xs') = moveReads fx env after n xs
+          let (n', binds, xs') = moveReads fx env (\ys -> e { mNode = build ys }) after n xs
           put n'
           ys <- inOrder after xs' xs'
           return (foldr (\(x, r) b -> MExpr (mRep e) (MLetVal x r b)) (e { mNode = build ys }) binds)
@@ -250,24 +259,24 @@ isLazy h =
 
 -- ONE LIST OF OPERANDS
 
--- | the reads to move in front of the operands, in order, with the name of each, and the operands without them; the first argument
--- after `after` is the next free number
-moveReads :: Fx -> Env -> [MExpr] -> Int -> [MExpr] -> (Int, [(String, MExpr)], [MExpr])
-moveReads fx env after n xs
+-- | the reads to move in front of the operands, in order, with the name of each, and the operands without them; `n` is the next free
+-- number, `whole` makes the expression from its operands
+moveReads :: Fx -> Env -> ([MExpr] -> MExpr) -> [MExpr] -> Int -> [MExpr] -> (Int, [(String, MExpr)], [MExpr])
+moveReads fx env whole after n xs
   | not (any (reads_ fx) (drop 1 xs)) = (n, [], xs)
   | otherwise =
       case attempts [] xs of
         Just (n1, binds, xs1) ->
-          let (n2, more, xs2) = moveReads fx env after n1 xs1
+          let (n2, more, xs2) = moveReads fx env whole after n1 xs1
           in (n2, binds ++ more, xs2)
         Nothing -> (n, [], xs)
   where
-    -- the first operand that consumes a place whose later uses can all be moved
+    -- the first operand that consumes a place whose later uses can all be moved (`before`: the operands before it, the last one first)
     attempts _ [] = Nothing
     attempts before (x : rest)
       | not (any (reads_ fx) rest) = Nothing
       | otherwise =
-          case firstJust [ attempt before rest p | p <- consumed fx x, any (uses fx p) rest ] of
+          case firstJust [ attempt before rest p | p <- consumedAt fx whole (reverse before) x rest, any (uses fx p) rest ] of
             Just (n1, binds, rest') -> Just (n1, binds, reverse before ++ x : rest')
             Nothing -> attempts (x : before) rest
     attempt before rest p
@@ -421,8 +430,9 @@ totalKernel :: String -> [MExpr] -> Bool
 totalKernel k args
   | isLength k = True
   | Just op <- List.stripPrefix "elm/core:Basics." k =
-      op `elem` ["add", "sub", "mul", "fdiv", "negate", "toFloat", "round", "floor", "ceiling", "truncate", "not", "and", "or", "xor"]
+      op `elem` ["add", "sub", "mul", "fdiv", "idiv", "negate", "toFloat", "round", "floor", "ceiling", "truncate", "not", "and", "or", "xor"]
       || (op `elem` comparisons && scalars)
+      || (op `elem` ["modBy", "remainderBy"] && any (\m -> isNatural m && indexText m /= Just "0") (take 1 args))      -- by a literal
   | Just op <- List.stripPrefix "elm/core:Bitwise." k = op `elem` bitwise
   | Just (_, op) <- Sized.parseKernelId k =
       op `elem` (["add", "sub", "mul", "neg", "fromInt", "toInt", "toFloat"] ++ bitwise) || (op `elem` comparisons && scalars)

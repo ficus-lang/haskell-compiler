@@ -227,7 +227,7 @@ isTotal clones callers known e =
       case mNode h of
         MCtor _ _ _ -> True
         MKernel "elm/core:Vector.unsafeGet" _ -> inRange args
-        MKernel k _ -> harmless k (map mRep args)
+        MKernel k _ -> harmless k (map mRep args) || (k `elem` ["elm/core:Basics.modBy", "elm/core:Basics.remainderBy"] && any positive (take 1 args))
         MGlobal c
           | c `elem` callers -> False
           | otherwise ->
@@ -245,6 +245,7 @@ isTotal clones callers known e =
       case args of
         [i, v] -> (nonNegative i || any (saysNotNegative i) known) && any (saysBelow i v) known
         _ -> False
+    positive x = case mNode x of { MLit (LInt k) -> k > 0; _ -> False }
     nonNegative x = case mNode x of { MLit (LInt k) -> k >= 0; _ -> False }
     saysNotNegative i t =
       case test t of
@@ -281,7 +282,8 @@ harmless k classes =
        Just (_, op) -> op `elem` ["fromInt", "toInt", "toFloat", "neg"] || arithmetic op || bits op || compares op
        Nothing ->
          case List.stripPrefix "elm/core:Basics." k of
-           Just op -> op `elem` ["fdiv", "negate", "toFloat", "round", "floor", "ceiling", "truncate", "not", "and", "or", "xor"] || arithmetic op || compares op
+           -- `//` by 0 is 0
+           Just op -> op `elem` ["fdiv", "idiv", "negate", "toFloat", "round", "floor", "ceiling", "truncate", "not", "and", "or", "xor"] || arithmetic op || compares op
            Nothing -> maybe False bits (List.stripPrefix "elm/core:Bitwise." k)
   where
     arithmetic op = op `elem` ["add", "sub", "mul"]

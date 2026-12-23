@@ -26,6 +26,10 @@ size classes exchanged, an MFreeTok of such a branch removed. The program reuset
 PERF-borrow (FICUS_RC_MUTATE=dK), also always in full: the owner of a lent view (a field of a record, a pattern variable) is dropped
 before the call that reads the view instead of after it (Rc.rcMutateDrop), a use after free with balanced counts. `borrowpath` has them.
 
+READ-ORDER (FICUS_RC_MUTATE=oK and qK), also always in full: o makes a fault in a read that was moved before the use that consumes its
+value (it crashes, has an index without a test, reads another variable, is evaluated twice or in one branch only: Ficus.Mono.ReadOrderCheck),
+q puts a moved read back behind that use (Ficus.Mono.ReadOrderFault). `readorder` has them.
+
 E1p (FICUS_RC_MUTATE=pK), also always in full: the faults at a leaf split site (Rc.rcMutateSplit): a field dropped twice, the drop of an
 unused field skipped (a leak), a field moved and also read from the struct after the unpack. The removal kinds above already reach a
 split's MUnpack. SPLIT programs (`dir/Module`, after the default list) are tested with the p kind only: they are the programs whose
@@ -41,7 +45,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 SPLIT = ["e1p/H1Helper", "e1p/H2HelperFull", "e1p/H3CallerLive", "e1p/H4TwoLevel", "e1p/H5Nested", "e1p/H6DictUpd", "e1p/H7Closure", "effects/G17b",
          "effects/G17bFields", "effects/R1Partial"]
-DEFAULT = ["fib", "lists", "acc", "clo", "dict", "letnum", "str2", "inl", "clos", "vecself", "recfn", "known14", "known15", "known16", "rcroots", "rcalias", "lazyrc", "borrowpath", "reusetree"]      # rcroots, rcalias: R2b findings 1 to 3; lazyrc: the kernels of Lazy (LAZY-1a); known14..16: worker programs of the unboxed results (W7a); recfn: calls of functions in record fields (issues 01, 02); inl: the output of Ficus.Mono.Inline (S7); clos: the twins of Ficus.Mono.Twin (S7 part 3)
+DEFAULT = ["fib", "lists", "acc", "clo", "dict", "letnum", "str2", "inl", "clos", "vecself", "recfn", "known14", "known15", "known16", "rcroots", "rcalias", "lazyrc", "borrowpath", "reusetree", "readorder"]      # rcroots, rcalias: R2b findings 1 to 3; lazyrc: the kernels of Lazy (LAZY-1a); known14..16: worker programs of the unboxed results (W7a); recfn: calls of functions in record fields (issues 01, 02); inl: the output of Ficus.Mono.Inline (S7); clos: the twins of Ficus.Mono.Twin (S7 part 3)
 
 
 def compile_mutant(elm, home, work, mod, n, prefix="", homes=None):
@@ -79,11 +83,12 @@ def main():
         reuse_n = 0
         split_n = 0
         tree_n = 0
+        read_n = 0
         dsts = [dst]           # one project copy per parallel compile (made after the first compile: elm-stuff is warm)
         for k in range(1, J):
             dsts.append(os.path.join(work, "j%d" % k, d)); shutil.copytree(dst, dsts[-1])
         homes = dict(zip(dsts, homes_list))
-        for prefix in (("p",) if one else ("", "r", "s", "p", "v", "u", "d", "n")):
+        for prefix in (("p",) if one else ("", "r", "s", "p", "v", "u", "d", "n", "o", "q")):
             def sites():       # the site numbers to try, in order (the sample draws one random number per site, as before)
                 n = 0
                 while True:
@@ -97,15 +102,16 @@ def main():
                     rc, text = f.result()
                     if done: continue
                     if any(t in text for t in ("there is no dup or drop number", "there is no reset or reuse number", "there is no S6 site number",
-                                               "there is no split fault number", "there is no view root number", "there is no lent view number", "there is no unpack swap number", "there is no tree fault number")): done = True; continue
+                                               "there is no split fault number", "there is no view root number", "there is no lent view number", "there is no unpack swap number", "there is no tree fault number", "there is no moved read")): done = True; continue
                     if rc != 0 and "rc check:" in text: caught += 1
                     else:
                         missed += 1; print("MISSED %s: removing %ssite %d was accepted (exit %d) %s" % (name, prefix, n, rc, text[-200:]))
                     if prefix in ("r", "s", "v", "u", "d"): reuse_n += 1
                     if prefix == "n": tree_n += 1
+                    if prefix in ("o", "q"): read_n += 1
                     if prefix == "p": split_n += 1
         total += caught + missed; bad += missed
-        print("%-8s %d mutations (%d reset/reuse/S6/root/unpack/lent, %d split, %d tree): %d caught, %d missed" % (name, caught + missed, reuse_n, split_n, tree_n, caught, missed), flush=True)
+        print("%-8s %d mutations (%d reset/reuse/S6/root/unpack/lent, %d split, %d tree, %d read): %d caught, %d missed" % (name, caught + missed, reuse_n, split_n, tree_n, read_n, caught, missed), flush=True)
         shutil.rmtree(work, ignore_errors=True)
     shutil.rmtree(hroot, ignore_errors=True)
     print("total %d mutations, %d missed" % (total, bad))
