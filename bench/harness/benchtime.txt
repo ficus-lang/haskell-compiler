@@ -14,7 +14,7 @@ morphic-rbtree-perceus runs=10   # 3.67 s
 morphic-rbtree-koka runs=10   # 0.43 s
 gourdon-count-1e9 runs=10   # 0 s
 
-[morphic]    # 36 cases, about 9 min
+[morphic]    # 47 cases, about 16 min
 morphic-cfold-ficus runs=10   # 0.06 s
 morphic-cfold-bi runs=10   # 0.13 s
 morphic-cfold-perceus runs=10   # 0.14 s
@@ -31,6 +31,8 @@ morphic-rbtree_ck-ficus runs=10   # 4.19 s
 morphic-rbtree_ck-bi runs=10   # 3.52 s
 morphic-rbtree_ck-perceus runs=10   # 5.47 s
 morphic-rbtree_ck-koka runs=10   # 1.04 s
+morphic-nqueens_functional-ficus runs=10   # 9.9 s
+morphic-nql-ficus runs=10   # 8.1 s
 morphic-nqueens_functional-bi runs=10   # 6.29 s
 morphic-nqueens_functional-perceus runs=10   # 6.4 s
 morphic-nqueens_functional-koka runs=10   # 2.98 s
@@ -51,6 +53,15 @@ morphic-parse_json-ficus runs=10   # 2.3 s
 morphic-parse_json-adapted-ficus runs=10   # 0.69 s
 morphic-parse_json-bi runs=10   # 0.09 s
 morphic-parse_json-perceus runs=10   # 0.22 s
+morphic-words_trie-ficus runs=10   # 0.02 s
+morphic-words_trie-bi runs=10   # 0.01 s
+morphic-words_trie-perceus runs=10   # 0.01 s
+morphic-unify-ficus runs=10   # 0.35 s
+morphic-unify-bi runs=10   # 0.11 s
+morphic-unify-perceus runs=10   # 0.13 s
+morphic-lisp-ficus runs=10   # 4.1 s
+morphic-lisp-bi runs=10   # 7.5 s
+morphic-lisp-perceus runs=10   # 7.4 s
 
 [clbg]    # 82 cases, about 42 min
 clbg-binary-trees-ficus@1 runs=10   # 3.06 s
@@ -101,8 +112,8 @@ clbg-fasta-rust@1 runs=10   # 1.25 s
 clbg-fasta-rust@8 runs=10   # 0.86 s
 clbg-fasta-haskell@1 runs=10   # 2.19 s
 clbg-fasta-haskell@8 runs=10   # 0.84 s
-clbg-k-nucleotide-ficus@1 runs=5   # 15.1 s
-clbg-k-nucleotide-ficus@8 runs=10   # 7.33 s
+clbg-k-nucleotide-ficus@1 runs=10   # 7.4 s
+clbg-k-nucleotide-ficus@8 runs=10   # 3.9 s
 clbg-k-nucleotide-c@1 runs=10   # 6.24 s
 clbg-k-nucleotide-c@8 runs=10   # 2.21 s
 clbg-k-nucleotide-rust@1 runs=10   # 3.84 s
@@ -136,7 +147,7 @@ clbg-pidigits-haskell@8 runs=10   # 0.88 s
 clbg-pidigits-gmp-ficus@1 runs=10   # 0.44 s
 clbg-pidigits-gmp-ficus@8 runs=10   # 0.43 s
 
-[primes]    # 55 cases, about 32 min
+[primes]    # 57 cases, about 32 min
 gourdon-count-1e9 runs=10   # 0 s
 gourdon-sieve-1e8 runs=10   # 0.03 s
 gourdon-nth-1e6 runs=10   # 0.01 s
@@ -184,6 +195,8 @@ count-1e17-primecount-master-sse42@1 runs=10   # 9.55 s
 count-1e17-primecount-master-sse42@8 runs=10   # 1.65 s
 count-1e17-primecount-master-sse42-nodiv@1 runs=5   # 10.4 s
 count-1e17-primecount-master-sse42-nodiv@8 runs=10   # 1.8 s
+pagesieve-1e9-ficus@1 runs=10   # 0.3 s
+pagesieve-1e9-ficus@8 runs=10   # 0.07 s
 pagesieve-1e10-ficus@1 runs=10   # 3.13 s
 pagesieve-1e10-ficus@8 runs=10   # 0.64 s
 pagesieve-1e10-primesieve-v13.0@1 runs=10   # 0.68 s

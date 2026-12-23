@@ -19,6 +19,7 @@
  {"name": "morphic-nqueens_functional-bi", "cmd": ["{ref}/morphic-build/bin/nqueens_functional-default"], "stdin": "{dir}/nqueens_functional.stdin", "expect_file": "{dir}/nqueens_functional.expected", "metric": "kernel"},
  {"name": "morphic-nqueens_functional-perceus", "cmd": ["{ref}/morphic-build/bin/nqueens_functional-perceus"], "stdin": "{dir}/nqueens_functional.stdin", "expect_file": "{dir}/nqueens_functional.expected", "metric": "kernel"},
  {"name": "morphic-nqueens_functional-koka", "cmd": ["{dir}/nqueens_functional-koka", "5", "13"], "expect_file": "{dir}/nqueens_functional.expected", "metric": "kernel"},
+ {"name": "morphic-nql-ficus", "label": "lists, as Koka writes it", "cmd": ["{dir}/nql-ficus"], "stdin": "{dir}/nql.stdin", "expect_file": "{dir}/nql.expected", "metric": "kernel"},
  {"name": "morphic-nqueens_iterative-ficus", "cmd": ["{dir}/nqueens_iterative-ficus"], "stdin": "{dir}/nqueens_iterative.stdin", "expect_file": "{dir}/nqueens_iterative.expected", "metric": "kernel"},
  {"name": "morphic-nqueens_iterative-bi", "cmd": ["{ref}/morphic-build/bin/nqueens_iterative-default"], "stdin": "{dir}/nqueens_iterative.stdin", "expect_file": "{dir}/nqueens_iterative.expected", "metric": "kernel"},
  {"name": "morphic-nqueens_iterative-perceus", "cmd": ["{ref}/morphic-build/bin/nqueens_iterative-perceus"], "stdin": "{dir}/nqueens_iterative.stdin", "expect_file": "{dir}/nqueens_iterative.expected", "metric": "kernel"},
