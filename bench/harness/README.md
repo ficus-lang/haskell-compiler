@@ -22,6 +22,7 @@ See the docstring of run.py for what is recorded. `gourdon.json` is the cases fi
 | where | what | runner |
 |---|---|---|
 | `bench/gourdon/` | prime counting, sieve, nth prime; threaded and web page variants | by hand (`web/check.mjs` for the page) |
+| `bench/pagesieve/` | the port of the user's Haskell page sieve (FICUS-SIEVE, bench/notes/FICUS-RUST.md of the workspace; cases `pagesieve-*-ficushs`); `gen_kernels.py` writes `src/Kernels.fic` and `src/Dense.fic` | `run.py --cases bench/harness/gourdon.json` |
 | `ficus-tests/bench/ann.py`, `curry/` | the 13 suite programs and 5 currying programs against Elm; `docs/BENCH-ANN.md` | `ann.py` (waits for load below 2) |
 
 The gate steps `jsvec-bench` and `wasm-bench` are not covered here.

@@ -147,7 +147,7 @@ clbg-pidigits-haskell@8 runs=10   # 0.88 s
 clbg-pidigits-gmp-ficus@1 runs=10   # 0.44 s
 clbg-pidigits-gmp-ficus@8 runs=10   # 0.43 s
 
-[primes]    # 57 cases, about 32 min
+[primes]    # 66 cases, about 36 min   # -ficushs: the port of the user's page sieve (bench/pagesieve)
 gourdon-count-1e9 runs=10   # 0 s
 gourdon-sieve-1e8 runs=10   # 0.03 s
 gourdon-nth-1e6 runs=10   # 0.01 s
@@ -197,12 +197,21 @@ count-1e17-primecount-master-sse42-nodiv@1 runs=5   # 10.4 s
 count-1e17-primecount-master-sse42-nodiv@8 runs=10   # 1.8 s
 pagesieve-1e9-ficus@1 runs=10   # 0.3 s
 pagesieve-1e9-ficus@8 runs=10   # 0.07 s
+pagesieve-1e9-ficushs@1 runs=10   # 0.13 s
+pagesieve-1e9-ficushs@8 runs=10   # 0.03 s
+pagesieve-1e9-ficushs@16 runs=10   # 0.03 s
 pagesieve-1e10-ficus@1 runs=10   # 3.13 s
 pagesieve-1e10-ficus@8 runs=10   # 0.64 s
+pagesieve-1e10-ficushs@1 runs=10   # 1.4 s
+pagesieve-1e10-ficushs@8 runs=10   # 0.3 s
+pagesieve-1e10-ficushs@16 runs=10   # 0.3 s
 pagesieve-1e10-primesieve-v13.0@1 runs=10   # 0.68 s
 pagesieve-1e10-primesieve-v13.0@8 runs=10   # 0.14 s
 pagesieve-1e11-ficus@1 runs=5   # 37.4 s
 pagesieve-1e11-ficus@8 runs=10   # 7.3 s
+pagesieve-1e11-ficushs@1 runs=5   # 19 s
+pagesieve-1e11-ficushs@8 runs=10   # 4 s
+pagesieve-1e11-ficushs@16 runs=10   # 3.5 s
 pagesieve-1e11-primesieve-v13.0@1 runs=10   # 8.85 s
 pagesieve-1e11-primesieve-v13.0@8 runs=10   # 1.59 s
 
@@ -274,7 +283,7 @@ tasks-spawn-haskell@1 runs=10 timeout=120   # 0.35 s
 tasks-spawn-ficus@8 runs=5 timeout=120   # 12.1 s
 tasks-spawn-haskell@8 runs=10 timeout=120   # 0.85 s
 
-[primes-hs]    # 56 cases, about 51 min (Ficus, primecount v9.1, primesieve 13.0, primecount 8.6 of Fedora and the user's Haskell Gourdon and page sieve, NCG and LLVM 15; 4e18 at 8 threads only; times of one run, rough)
+[primes-hs]    # 65 cases, about 55 min (Ficus: CountSplit and, -ficushs, the port of the user's page sieve, bench/pagesieve; primecount v9.1, primesieve 13.0, primecount 8.6 of Fedora and the user's Haskell Gourdon and page sieve, NCG and LLVM 15; 4e18 at 8 threads only; times of one run, rough)
 count-1e16-ficus@1 runs=10   # 7.3 s
 count-1e16-ficus@8 runs=10   # 2.02 s
 count-1e16-primecount-v9.1@1 runs=10   # 1.88 s
@@ -300,6 +309,9 @@ count-4e18-primecount-v9.1@8 runs=5   # 30.8 s
 count-4e18-haskell-ncg@8 runs=5   # 34.5 s
 count-4e18-haskell-llvm@8 runs=5   # 24.6 s
 count-4e18-primecount-fedora-8.6@8 runs=5   # 100 s
+pagesieve-1e9-ficushs@1 runs=10   # 0.13 s
+pagesieve-1e9-ficushs@8 runs=10   # 0.03 s
+pagesieve-1e9-ficushs@16 runs=10   # 0.03 s
 pagesieve-1e9-primesieve-v13.0@1 runs=10   # 0.045 s
 pagesieve-1e9-primesieve-v13.0@8 runs=10   # 0.01 s
 pagesieve-1e9-primesieve-v13.0@16 runs=10   # 0.01 s
@@ -311,6 +323,9 @@ pagesieve-1e9-haskell-llvm@8 runs=10   # 0.023 s
 pagesieve-1e9-haskell-llvm@16 runs=10   # 0.026 s
 pagesieve-1e10-ficus@1 runs=10   # 3.13 s
 pagesieve-1e10-ficus@8 runs=10   # 0.64 s
+pagesieve-1e10-ficushs@1 runs=10   # 1.4 s
+pagesieve-1e10-ficushs@8 runs=10   # 0.3 s
+pagesieve-1e10-ficushs@16 runs=10   # 0.3 s
 pagesieve-1e10-primesieve-v13.0@1 runs=10   # 0.51 s
 pagesieve-1e10-primesieve-v13.0@8 runs=10   # 0.09 s
 pagesieve-1e10-primesieve-v13.0@16 runs=10   # 0.1 s
@@ -322,6 +337,9 @@ pagesieve-1e10-haskell-llvm@8 runs=10   # 0.19 s
 pagesieve-1e10-haskell-llvm@16 runs=10   # 0.21 s
 pagesieve-1e11-ficus@1 runs=5   # 37.4 s
 pagesieve-1e11-ficus@8 runs=10   # 7.3 s
+pagesieve-1e11-ficushs@1 runs=5   # 19 s
+pagesieve-1e11-ficushs@8 runs=10   # 4 s
+pagesieve-1e11-ficushs@16 runs=10   # 3.5 s
 pagesieve-1e11-primesieve-v13.0@1 runs=10   # 6.3 s
 pagesieve-1e11-primesieve-v13.0@8 runs=10   # 1 s
 pagesieve-1e11-primesieve-v13.0@16 runs=10   # 1.2 s
@@ -378,3 +396,23 @@ pagesieve-1e10-haskell-llvm-v2@1 runs=10
 pagesieve-1e10-haskell-llvm-v2@8 runs=10
 pagesieve-1e11-haskell-llvm-v2@1 runs=5
 pagesieve-1e11-haskell-llvm-v2@8 runs=10
+
+[retime]    # 18 cases, about 21 min (the rows marked noisy in the results of 22 December: clbg, primes-hs, primes-hs-v2, primes-rs; times from their noisy samples)
+clbg-k-nucleotide-haskell@1 runs=5   # 34.8 s
+clbg-reverse-complement-rust@1 runs=10   # 0.5 s
+count-4e18-ficus@8 runs=3   # 37 s
+count-4e18-primecount-v9.1@8 runs=5   # 7.5 s
+count-4e18-haskell-ncg@8 runs=5   # 26 s
+count-4e18-haskell-llvm@8 runs=5   # 19 s
+count-4e18-primecount-fedora-8.6@8 runs=5   # 12 s
+count-4e18-haskell-llvm-v2@8 runs=5   # 20 s
+count-4e18-rust@8 runs=5   # 19 s
+count-4e18-rust-safe@8 runs=5   # 24 s
+count-1e17-rust-safe@1 runs=5   # 16 s
+count-1e17-rust@8 runs=10   # 1.9 s
+count-1e17-rust-safe@8 runs=10   # 2.3 s
+count-1e17-haskell-llvm-v2@8 runs=10   # 2.05 s
+pagesieve-1e11-rust-safe@1 runs=5   # 14 s
+pagesieve-1e11-ficus@8 runs=10   # 3.8 s
+pagesieve-1e11-primesieve-v13.0@8 runs=10   # 1 s
+pagesieve-1e11-primesieve-v13.0@16 runs=10   # 1.2 s

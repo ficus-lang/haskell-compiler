@@ -1,0 +1,546 @@
+module Sieve exposing (Job, countInPage, countPages, finishCount, prepare)
+
+{-| The page sieve of Eratosthenes, a port of bench/rust-primes-safe/sieve (itself a port of Eratosthenes.hs): the 2/3/5 wheel pattern
+of the primes 7 to 19 copied into every page, culling by the base primes (dense culling to 113, the 64 unrolled kernels), counting the
+zero bits. A page is a `Vector Word8` whose length is a whole number of 64 bit words; `Vector.Words` gives the word view in place.
+
+Arithmetic is Int (the safe Rust uses i64 and u64); the values stay far below 2^63 for limits to 2^62.
+
+Copyright (c) 2026 W. Gordon Goodsman (GordonBGood). MIT licence.
+
+-}
+
+import Bitwise64
+import Dense
+import Kernels
+import Vector exposing (Vector)
+import Vector.Words as Words
+import Wheel
+import Word64 exposing (Word64)
+import Word8 exposing (Word8)
+
+
+{-| size of the base prime sieve buffer in bytes (32768 bits)
+-}
+basePrmBytes : Int
+basePrmBytes =
+    4096
+
+
+ptrnCirc : Int
+ptrnCirc =
+    7 * 11 * 13 * 17 * 19
+
+
+byteAt : Int -> Vector Word8 -> Word8
+byteAt i buf =
+    Maybe.withDefault 0 (Vector.get i buf)
+
+
+wordAt : Int -> Vector Word64 -> Word64
+wordAt i page =
+    Maybe.withDefault 0 (Vector.get i page)
+
+
+
+-- COUNTING
+
+
+{-| the zero bits of the bit indices `from` to `to`, both included
+-}
+cntFromTo : Vector Word64 -> Int -> Int -> Int
+cntFromTo sb frmbiti tobiti =
+    let
+        frmwrdi =
+            Bitwise64.shiftRightBy 6 frmbiti
+
+        frmbti =
+            Bitwise64.and frmbiti 63
+
+        towrdi =
+            Bitwise64.shiftRightBy 6 tobiti
+
+        tobti =
+            Bitwise64.and tobiti 63
+
+        lo =
+            Word64.shiftLeftBy frmbti 1 - 1
+
+        -- the bits above tobti: (-2) shifted left by tobti
+        hi =
+            Word64.shiftLeftBy tobti (Word64.complement 1)
+    in
+    if towrdi > frmwrdi then
+        cntWords sb (frmwrdi + 1) towrdi (64 * (towrdi - frmwrdi - 1))
+            + 128
+            - Word64.popCount (Word64.or (wordAt frmwrdi sb) lo)
+            - Word64.popCount (Word64.or (wordAt towrdi sb) hi)
+
+    else
+        64 - Word64.popCount (Word64.or (Word64.or (wordAt frmwrdi sb) lo) hi)
+
+
+{-| `cnt` less the one bits of the words `i` to `end - 1`
+-}
+cntWords : Vector Word64 -> Int -> Int -> Int -> Int
+cntWords sb i end cnt =
+    if i < end then
+        cntWords sb (i + 1) end (cnt - Word64.popCount (wordAt i sb))
+
+    else
+        cnt
+
+
+
+-- THE WHEEL PATTERN OF THE PRIMES 7 TO 19
+
+
+{-| copy `n` bytes of the buffer from index `src` to index `dst` (the ranges do not overlap)
+-}
+copyWithin : Int -> Int -> Int -> Vector Word8 -> Vector Word8
+copyWithin src dst n buf =
+    if n > 0 then
+        copyWithin (src + 1) (dst + 1) (n - 1) (Vector.set dst (byteAt src buf) buf)
+
+    else
+        buf
+
+
+{-| whlPtrn: the pattern across the combined primes, a little more than a period long
+-}
+buildPattern : () -> Vector Word8
+buildPattern _ =
+    let
+        bytesz =
+            Bitwise64.and (ptrnCirc + 16384 + 7) (Bitwise64.complement 7)
+    in
+    ptrnPrimes [ 7, 11, 13, 17, 19 ] 1 bytesz (Vector.repeat bytesz 0)
+
+
+ptrnPrimes : List Int -> Int -> Int -> Vector Word8 -> Vector Word8
+ptrnPrimes prms iptrnsz bytesz buf =
+    case prms of
+        [] ->
+            ptrnRest iptrnsz iptrnsz bytesz buf
+
+        pcbp :: rest ->
+            let
+                niptrnsz =
+                    iptrnsz * pcbp
+
+                opcbpi =
+                    pcbp // 2
+
+                opcbpwpi =
+                    Wheel.at Wheel.whlNdxs opcbpi
+
+                ostrtwhli =
+                    ((opcbpi + opcbpi) * (opcbpi + 1)) // Wheel.oddCirc
+
+                copied =
+                    ptrnPeriods iptrnsz iptrnsz niptrnsz buf
+
+                -- cull "phi" style, marking off the base prime itself...
+                marked =
+                    Vector.set 0 (Word8.or (byteAt 0 copied) (byteAt opcbpwpi Wheel.bitMask8)) copied
+            in
+            ptrnPrimes rest niptrnsz bytesz (Kernels.kernel (opcbpwpi * 8) bytesz ostrtwhli 0 marked)
+
+
+ptrnPeriods : Int -> Int -> Int -> Vector Word8 -> Vector Word8
+ptrnPeriods iptrnsz strt niptrnsz buf =
+    if strt < niptrnsz then
+        ptrnPeriods iptrnsz (strt + iptrnsz) niptrnsz (copyWithin 0 strt iptrnsz buf)
+
+    else
+        buf
+
+
+{-| copy the final biggest pattern wheel across the rest of the buffer
+-}
+ptrnRest : Int -> Int -> Int -> Vector Word8 -> Vector Word8
+ptrnRest iptrnsz strti bytesz buf =
+    if strti < bytesz then
+        ptrnRest iptrnsz (strti + iptrnsz) bytesz (copyWithin 0 strti (min iptrnsz (bytesz - strti)) buf)
+
+    else
+        buf
+
+
+{-| copy `n` bytes of the pattern from index `si` to index `di` of the buffer
+-}
+copyFrom : Vector Word8 -> Int -> Int -> Int -> Vector Word8 -> Vector Word8
+copyFrom ptrn si di n buf =
+    if n > 0 then
+        copyFrom ptrn (si + 1) (di + 1) (n - 1) (Vector.set di (byteAt si ptrn) buf)
+
+    else
+        buf
+
+
+{-| fillPS: the pattern from the wheel index `lowwhli` modulo its period into the buffer
+-}
+fillPs : Vector Word8 -> Int -> Vector Word8 -> Vector Word8
+fillPs ptrn lowwhli buf =
+    fillChunks ptrn (remainderBy ptrnCirc lowwhli) 0 buf
+
+
+fillChunks : Vector Word8 -> Int -> Int -> Vector Word8 -> Vector Word8
+fillChunks ptrn frmi toi buf =
+    let
+        cfrmi =
+            if frmi >= Vector.length ptrn - 16384 then
+                frmi - ptrnCirc
+
+            else
+                frmi
+
+        ntoi =
+            toi + 16384
+
+        lensparr =
+            Vector.length buf
+    in
+    if ntoi >= lensparr then
+        copyFrom ptrn cfrmi toi (lensparr - toi) buf
+
+    else
+        fillChunks ptrn (cfrmi + 16384) ntoi (copyFrom ptrn cfrmi toi 16384 buf)
+
+
+
+-- CULLING A PAGE
+
+
+{-| the wheel bit index of the square root of the end of a page: the last base prime index needed to cull the page
+-}
+lastBasePrimeNdx : Int -> Int -> Int
+lastBasePrimeNdx lowwhli bytesz =
+    Wheel.prmToNdx (truncate (sqrt (toFloat ((lowwhli + bytesz) * Wheel.wholeCirc))))
+
+
+{-| cullSPByTo: cull the page of the base prime given by wheel index and wheel position index
+-}
+cullSpByTo : Int -> Int -> Int -> Int -> Vector Word8 -> Vector Word8
+cullSpByTo lowwhli bytesz bpwhli bpwpi buf =
+    let
+        lowi =
+            lowwhli * Wheel.oddCirc
+
+        bprsd =
+            Wheel.at Wheel.rsds bpwpi
+
+        bp =
+            bpwhli * Wheel.wholeCirc + bprsd
+
+        obpi =
+            Bitwise64.shiftRightBy 1 bp
+
+        ostrti =
+            (obpi + obpi) * (obpi + 1)
+    in
+    if ostrti >= lowi then
+        -- "normal" start at square
+        Kernels.kernel (Bitwise64.and bpwpi 7 * 8) bytesz ((ostrti - lowi) // Wheel.oddCirc) bpwhli buf
+
+    else
+        let
+            r =
+                remainderBy (bp * Wheel.oddCirc) (lowi - ostrti)
+        in
+        if r == 0 then
+            -- even number of wheels to zeroth index
+            Kernels.kernel (Bitwise64.and bpwpi 7 * 8) bytesz 0 bpwhli buf
+
+        else
+            let
+                bpowpndx =
+                    Bitwise64.shiftRightBy 1 bprsd
+
+                nowpndx =
+                    bpowpndx + (r + bp - 1) // bp
+
+                owp =
+                    Wheel.at Wheel.rndups nowpndx
+
+                orwpi =
+                    Bitwise64.and (Wheel.at Wheel.whlNdxs owp - bpwpi) 7
+            in
+            Kernels.kernel (Bitwise64.and bpwpi 7 * 8 + orwpi) bytesz ((bp * (owp - bpowpndx) - r) // Wheel.oddCirc) bpwhli buf
+
+
+{-| cullOfWithForPS: cull the page by all the base primes of the pages of base prime reps up to the square root of its end
+-}
+cullPage : Vector (Vector Word8) -> Int -> Vector Word8 -> Vector Word8
+cullPage bps lowwhli buf =
+    let
+        bytesz =
+            Vector.length buf
+    in
+    cullArrs bps 0 0 (lastBasePrimeNdx lowwhli bytesz) lowwhli bytesz buf
+
+
+cullArrs : Vector (Vector Word8) -> Int -> Int -> Int -> Int -> Int -> Vector Word8 -> Vector Word8
+cullArrs bps j ilstwhli ndxlmt lowwhli bytesz buf =
+    case Vector.get j bps of
+        Just bprarr ->
+            cullArr bps j bprarr 0 ilstwhli ndxlmt lowwhli bytesz buf
+
+        Nothing ->
+            buf
+
+
+cullArr : Vector (Vector Word8) -> Int -> Vector Word8 -> Int -> Int -> Int -> Int -> Int -> Vector Word8 -> Vector Word8
+cullArr bps j bprarr i ilstwhli ndxlmt lowwhli bytesz buf =
+    case Vector.get i bprarr of
+        Nothing ->
+            cullArrs bps (j + 1) ilstwhli ndxlmt lowwhli bytesz buf
+
+        Just bpr ->
+            let
+                bpndx =
+                    Word8.toInt bpr + ilstwhli
+            in
+            if bpndx > ndxlmt then
+                buf
+
+            else
+                let
+                    culled =
+                        if bpndx <= Dense.denseNdx then
+                            -- several culls per word
+                            Dense.dense bpndx bytesz lowwhli buf
+
+                        else
+                            cullSpByTo lowwhli bytesz (Bitwise64.shiftRightBy 3 bpndx) (Bitwise64.and bpndx 7) buf
+                in
+                cullArr bps j bprarr (i + 1) (Bitwise64.and bpndx -8) ndxlmt lowwhli bytesz culled
+
+
+
+-- THE BASE PRIMES
+
+
+{-| cnvrtPS2BPRV: the base prime reps of a culled page (5 bits of wheel index delta, 3 bits of wheel position) and the index of the
+last prime relative to the next page
+-}
+cnvrt : Int -> Vector Word8 -> ( Vector Word8, Int )
+cnvrt nxti sb =
+    let
+        bytesz =
+            Vector.length sb
+
+        -- one bits of the bytes are the composites
+        cnt =
+            8 * bytesz - Words.countBits sb
+    in
+    cnvrtBits sb 0 nxti (Vector.withCapacity cnt)
+
+
+cnvrtBits : Vector Word8 -> Int -> Int -> Vector Word8 -> ( Vector Word8, Int )
+cnvrtBits sb i lstwhli reps =
+    if i >= 8 * Vector.length sb then
+        ( reps, lstwhli - Vector.length sb )
+
+    else if Word8.and (byteAt (Bitwise64.shiftRightBy 3 i) sb) (byteAt (Bitwise64.and i 7) Wheel.bitMask8) /= 0 then
+        -- skip not prime bit
+        cnvrtBits sb (i + 1) lstwhli reps
+
+    else
+        let
+            whli =
+                Bitwise64.shiftRightBy 3 i
+
+            bprp =
+                (whli - lstwhli) * 8 + Bitwise64.and i 7
+        in
+        cnvrtBits sb (i + 1) whli (Vector.push (Word8.fromInt bprp) reps)
+
+
+{-| mkBPRs: the base prime pages with enough of them to include the wheel bit index `lstndx`; all finished
+-}
+mkBprs : Vector Word8 -> Int -> Vector (Vector Word8)
+mkBprs ptrn lstndx =
+    let
+        -- when filled, all composites < 529 are already culled
+        filled =
+            fillPs ptrn 0 (Vector.repeat basePrmBytes 0)
+
+        -- need to cull the zeroth index so that "one" is not a base prime
+        one =
+            Vector.set 0 (Word8.or (byteAt 0 filled) 1) filled
+
+        ( initbprs, _ ) =
+            cnvrt 0 one
+
+        culled =
+            cullPage (Vector.singleton initbprs) 0 one
+
+        ( pg0, lasti0 ) =
+            cnvrt 0 culled
+    in
+    -- page zero has the base primes to 122880, all that is needed for base primes to 2^32
+    moreBprs ptrn (Vector.singleton pg0) basePrmBytes lasti0 lstndx culled (Vector.singleton pg0)
+
+
+moreBprs : Vector Word8 -> Vector (Vector Word8) -> Int -> Int -> Int -> Vector Word8 -> Vector (Vector Word8) -> Vector (Vector Word8)
+moreBprs ptrn pg0s lwwhli lsti lstndx buf out =
+    if lwwhli * 8 <= lstndx then
+        let
+            sieved =
+                cullPage pg0s lwwhli (fillPs ptrn lwwhli buf)
+
+            ( pg, nlsti ) =
+                cnvrt lsti sieved
+        in
+        moreBprs ptrn pg0s (lwwhli + basePrmBytes) nlsti lstndx sieved (Vector.push pg out)
+
+    else
+        out
+
+
+
+-- COUNTING THE PRIMES
+
+
+{-| all that a page needs: the pattern, the base primes, the bit index limits of the count (countVectorBuffer) and the pages
+-}
+type alias Job =
+    { ptrn : Vector Word8
+    , bps : Vector (Vector Word8)
+    , pgbytes : Int
+    , frstlowwhli : Int
+    , frstbitndx : Int
+    , lstlowwhli : Int
+    , lstbitndx : Int
+    , lowwhli : Int
+    , pages : Int
+    , numloprms : Int
+    }
+
+
+{-| countPrimesFromTo for `to >= 23`, `from >= 0`, up to the pages: everything that the pages need
+-}
+prepare : Int -> Int -> Int -> Job
+prepare pgbytes from to =
+    let
+        numloprms =
+            if from >= 23 then
+                0
+
+            else
+                List.length (List.filter (\p -> p <= to && p >= from) [ 2, 3, 5, 7, 11, 13, 17, 19 ])
+
+        frsti =
+            from // 2
+
+        frstlowwhli =
+            frsti // Wheel.oddCirc
+
+        frstndx =
+            frsti - frstlowwhli * Wheel.oddCirc
+
+        frstbitndx =
+            Wheel.at Wheel.whlNdxs (Wheel.at Wheel.rndups frstndx)
+
+        lmti =
+            (to - 1) // 2
+
+        dltawhli =
+            lmti // Wheel.oddCirc - frstlowwhli
+
+        lstlowwhli =
+            dltawhli // pgbytes * pgbytes + frstlowwhli
+
+        lstbitndx =
+            Wheel.prmToNdx to - lstlowwhli * 8
+
+        lowwhli =
+            if from < 1 then
+                0
+
+            else
+                (from - 1) // 2 // Wheel.oddCirc
+
+        highwhli =
+            (to - 1) // 2 // Wheel.oddCirc
+
+        pages =
+            (highwhli - lowwhli) // pgbytes + 1
+
+        ptrn =
+            buildPattern ()
+
+        -- all the base primes needed for the last page, before starting threads
+        bps =
+            mkBprs ptrn (lastBasePrimeNdx (lowwhli + (pages - 1) * pgbytes) pgbytes)
+    in
+    { ptrn = ptrn
+    , bps = bps
+    , pgbytes = pgbytes
+    , frstlowwhli = frstlowwhli
+    , frstbitndx = frstbitndx
+    , lstlowwhli = lstlowwhli
+    , lstbitndx = lstbitndx
+    , lowwhli = lowwhli
+    , pages = pages
+    , numloprms = numloprms
+    }
+
+
+{-| count_page: fill, cull and count page `lowwhli` in the buffer; the buffer comes back
+-}
+countInPage : Job -> Int -> Vector Word8 -> ( Vector Word8, Int )
+countInPage job lowwhli sb =
+    let
+        culled =
+            cullPage job.bps lowwhli (fillPs job.ptrn lowwhli sb)
+
+        strtbitndx =
+            if lowwhli <= job.frstlowwhli then
+                job.frstbitndx
+
+            else
+                0
+
+        bitlmt =
+            if lowwhli >= job.lstlowwhli then
+                job.lstbitndx
+
+            else
+                8 * job.pgbytes - 1
+
+        words =
+            Words.toWord64s culled
+
+        count =
+            cntFromTo words strtbitndx bitlmt
+    in
+    ( Words.fromWord64s job.pgbytes words, count )
+
+
+{-| the counts of pages `page`, `page + step`, ... below `job.pages`, with one buffer
+-}
+countPages : Job -> Int -> Int -> Vector Word8 -> Int -> Int
+countPages job step page sb acc =
+    if page < job.pages then
+        let
+            ( sieved, count ) =
+                countInPage job (job.lowwhli + page * job.pgbytes) sb
+        in
+        countPages job step (page + step) sieved (acc + count)
+
+    else
+        acc
+
+
+{-| the count from the sum of the page counts
+-}
+finishCount : Job -> Int -> Int
+finishCount job total =
+    -- compensate for "one" in first wheel
+    if job.frstlowwhli == 0 && job.frstbitndx == 0 then
+        job.numloprms + total - 1
+
+    else
+        job.numloprms + total

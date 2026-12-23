@@ -1,0 +1,65 @@
+module Wheel exposing (at, bitMask8, oddCirc, prmToNdx, rndups, rsds, whlNdxs, wholeCirc)
+
+{-| The 2/3/5 wheel, as Indexing.hs of the Haskell page sieve (and wheel.rs of the safe Rust port): one byte of a sieve page is one
+wheel of 30 numbers, bit i of byte w is the number 30 * w + rsds[i]; a set bit is a composite.
+
+Copyright (c) 2026 W. Gordon Goodsman (GordonBGood). MIT licence.
+
+-}
+
+import Vector exposing (Vector)
+import Word8 exposing (Word8)
+
+
+wholeCirc : Int
+wholeCirc =
+    30
+
+
+oddCirc : Int
+oddCirc =
+    15
+
+
+{-| the 8 residuals of the 2/3/5 wheel
+-}
+rsds : Vector Int
+rsds =
+    Vector.fromList [ 1, 7, 11, 13, 17, 19, 23, 29 ]
+
+
+{-| truncated wheel index for each of 15 odd wheel positions (two wheels so extended look ups don't overflow)
+-}
+whlNdxs : Vector Int
+whlNdxs =
+    Vector.fromList [ 0, 0, 0, 1, 1, 2, 3, 3, 4, 5, 5, 6, 6, 6, 7, 8, 8, 8, 9, 9, 10, 11, 11, 12, 13, 13, 14, 14, 14, 15 ]
+
+
+{-| the same rounded up to the next wheel position, per odd position (two wheels and one more)
+-}
+rndups : Vector Int
+rndups =
+    Vector.fromList [ 0, 3, 3, 3, 5, 5, 6, 8, 8, 9, 11, 11, 14, 14, 14, 15, 18, 18, 18, 20, 20, 21, 23, 23, 24, 26, 26, 29, 29, 29, 30 ]
+
+
+bitMask8 : Vector Word8
+bitMask8 =
+    Vector.fromList [ 1, 2, 4, 8, 16, 32, 64, 128 ]
+
+
+{-| an entry of one of the tables above (the index is in range)
+-}
+at : Vector Int -> Int -> Int
+at table i =
+    Maybe.withDefault 0 (Vector.get i table)
+
+
+{-| a prime (or any number >= 1) to a bit index
+-}
+prmToNdx : Int -> Int
+prmToNdx prm =
+    let
+        oprmi =
+            (prm - 1) // 2
+    in
+    (oprmi // oddCirc) * 8 + at whlNdxs (remainderBy oddCirc oprmi)

@@ -87,10 +87,11 @@ def build(suite, prog, elm, out):
     if os.path.exists(exe):
         return
     if suite == "gourdon":
-        src = {"countprimes": "CountPrimes", "countsplit": "CountSplit"}.get(prog)
+        where, src = {"countprimes": ("gourdon", "CountPrimes"), "countsplit": ("gourdon", "CountSplit"),
+                      "pagesieve": ("pagesieve", "PageSieve")}.get(prog, (None, None))
         if src is None:
             raise Broken("no source for the Gourdon program %s (gate.py)" % prog)
-        capped([elm, "make", "src/%s.fic" % src, "--output=%s.c" % exe], 900, os.path.join(BENCH, "gourdon"))
+        capped([elm, "make", "src/%s.fic" % src, "--output=%s.c" % exe], 900, os.path.join(BENCH, where))
         capped(["gcc", "-std=c99", "-O2", "-mpopcnt", "-ffp-contract=off", exe + ".c", "-o", exe, "-lm", "-lpthread"], 900)
     else:
         name = prog if suite == "clbg" else prog[:-len("-ficus")]
@@ -102,6 +103,10 @@ def small_case(suite, case, out):
     prog = program_of(case)
     c = {k: case[k] for k in ("lang", "threads", "metric", "label") if k in case}
     c["name"] = case["name"]
+    if suite == "gourdon" and prog == "pagesieve":     # LIMIT PAGEBYTES THREADS
+        arg, c["expect"] = GOURDON_SMALL["-s"]
+        c["cmd"] = ["{dir}/" + prog, arg] + case["cmd"][2:]
+        return (suite, prog), c
     if suite == "gourdon":
         mode = next((w for w in case["cmd"][1:] if w.startswith("-")), None)
         if mode not in GOURDON_SMALL:
