@@ -20,7 +20,7 @@ def main():
     ap.add_argument("--base", required=True); ap.add_argument("--new", required=True); ap.add_argument("--work", required=True)
     ap.add_argument("--only", default="lisp,deriv,rbtree,rbtree_ck,cfold"); ap.add_argument("--rounds", type=int, default=5)
     ap.add_argument("--configs", default="base,new"); ap.add_argument("--rebuild", action="store_true")
-    a = ap.parse_args(); work = os.path.abspath(a.work); names = a.only.split(","); cfgs = a.configs.split(",")
+    a = ap.parse_args(); a.base, a.new = os.path.abspath(a.base), os.path.abspath(a.new); work = os.path.abspath(a.work); names = a.only.split(","); cfgs = a.configs.split(",")
     home0 = os.path.join(os.path.dirname(REPO), "elm-home-difftest", "0.19.3")
 
     def build(cfg):
