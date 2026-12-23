@@ -305,6 +305,7 @@ executable ficus
         Canonicalize.Type
         Compile
         Ficus.Flags
+        Ficus.WideLit
         Ficus.BackendMark
         Ficus.CacheStamp
         Ficus.RegistryFile

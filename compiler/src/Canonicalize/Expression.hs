@@ -85,7 +85,7 @@ canonicalize env (A.At region expression) =
       Result.ok (Can.Chr char)
 
     Src.Int int ->
-      if Flags.ficusChecks () && int > 9223372036854775807
+      if Flags.ficusChecks () && int > 18446744073709551615     -- W64-LIT: Ficus.WideLit
         then Result.throw (Error.IntegerTooLarge region)
         else Result.ok (Can.Int (fromIntegral int))
 
