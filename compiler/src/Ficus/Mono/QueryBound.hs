@@ -194,7 +194,7 @@ kernelRange1 go e =
         ("elm/core:Bitwise64.shiftRightZfBy", [kx, a]) | Just n <- literalOf kx, n >= 1, n <= 63 ->
           case go a of
             Just x | rLo x >= 0 -> range (shiftR (rLo x) (fromIntegral n)) (shiftR (rHi x) (fromIntegral n)) (SymShr (rInf x) n) (SymShr (rSup x) n) (rNeeds x)
-            _ -> let top = 2 ^ (64 - n) - 1 in range 0 top (SymLit 0) (SymLit top) Set.empty
+            _ -> let top = 2 ^ (64 - fromIntegral n :: Int) - 1 in range 0 top (SymLit 0) (SymLit top) Set.empty
         _ | Just (s, op) <- Sized.parseKernelId k, not (Sized.isFloat s) -> sizedRange s op args
         _ -> Nothing
     Nothing -> Nothing
@@ -202,7 +202,7 @@ kernelRange1 go e =
     sizedRange s op args =
       case (op, args) of
         ("toInt", [_]) | Sized.bitsOf s < 64 ->
-          let n = toInteger (Sized.bitsOf s)
+          let n = Sized.bitsOf s
               (lo, hi) = if Sized.isSigned s then (negate (2 ^ (n - 1)), 2 ^ (n - 1) - 1) else (0, 2 ^ n - 1)
           in range lo hi (SymLit lo) (SymLit hi) Set.empty
         _ | Sized.bitsOf s == 64, not (Sized.isSigned s) ->
