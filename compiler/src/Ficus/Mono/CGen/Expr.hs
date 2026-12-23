@@ -46,6 +46,7 @@ import Ficus.Mono.CGen.SpecTree (specChain)
 import Ficus.Mono.CGen.Closures (closureValue)
 import Ficus.Mono.CGen.KnownFn (knownMap)
 import Ficus.Mono.CGen.ClosureChain (chainedApply)
+import qualified Ficus.Mono.CGen.ClosureRet as ClosureRet
 import Ficus.Mono.CGen.Ports (portEncode, justOf)
 import qualified Ficus.Mono.CGen.IfChain as IfChain
 import Ficus.Mono.CGen.Helpers (showStmt)
@@ -192,9 +193,15 @@ closureCall own info cls h args =
                       emit ("fic_ref " ++ t ++ " = " ++ hv ++ ";")
                       return t
           vals <- atomsTo info [ (a, abiClass (mRep a)) | a <- args ]
+          -- CLO-RET: does the closure have a typed entry for this number of arguments and this struct?
+          sig <- gets (ClosureRet.sigOf (length args) cls . gRets)
+          fn <- if sig == Nothing then return hr else variable CRef hr     -- the tested call reads it several times
           -- CLOSURE-N: more than 9 arguments are applied in chunks of 9 (ClosureChain)
-          let call = chainedApply own hr [ (abiClass (mRep a) == CRef, wordMk (mRep a) v) | (a, v) <- zip args vals ]
-          adaptOwn (abiClass cls) cls (call ++ wordSel cls)
+          let call = chainedApply own fn [ (abiClass (mRep a) == CRef, wordMk (mRep a) v) | (a, v) <- zip args vals ]
+              boxed = adaptOwn (abiClass cls) cls (call ++ wordSel cls)
+          case sig of
+            Just n -> ClosureRet.testedCall own cls n fn [ wordMk (mRep a) v | (a, v) <- zip args vals ] boxed
+            Nothing -> boxed
 
 
 -- arguments in order, each converted to the class the receiver holds it in (`adapt`);

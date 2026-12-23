@@ -35,6 +35,7 @@ import Ficus.Mono.Layout
 import Ficus.Mono.CGen.Base (G(..), CG, emit, indented)
 import Ficus.Mono.CGen.CText (abiClass, wordSel, wordMk)
 import Ficus.Mono.CGen.Values (sitePre, sitePost)
+import qualified Ficus.Mono.CGen.ClosureRet as ClosureRet
 
 
 chunkArity :: Int
@@ -86,7 +87,8 @@ emitChain tyName d full base =
             let new = [ "b" ++ show i | i <- [0 .. arityOf n - 1] ]
             emit ("return " ++ full ++ "(" ++ List.intercalate ", " (fieldRead classType fcs 0 "s" : ws ++ new) ++ ");")
       emit "}"
-      emit ("static const fic_code " ++ codeK n ++ " = { (void (*)(void))" ++ entryK n ++ ", " ++ show (arityOf n) ++ "u" ++ (if rcMode then ", 0" else "") ++ " };")
+      sigs <- gets gRets
+      emit (ClosureRet.descriptor sigs rcMode (codeK n) (entryK n) (arityOf n) "0" Nothing)     -- CLO-RET: a chain has no typed entry
       -- rest objects n-1 .. 0 (0: the closure itself) build rest object k+1
       forM_ (reverse [0 .. n - 1]) $ \k ->
         do  header k
@@ -116,7 +118,7 @@ emitChain tyName d full base =
                   emit "return fic_w_p(&o->h);"
             emit "}"
             when (k > 0) $
-              emit ("static const fic_code " ++ codeK k ++ " = { (void (*)(void))" ++ entryK k ++ ", " ++ show (arityOf k) ++ "u" ++ (if rcMode then ", 0" else "") ++ " };")
+              emit (ClosureRet.descriptor sigs rcMode (codeK k) (entryK k) (arityOf k) "0" Nothing)
       return (entryK (0 :: Int))
 
 
