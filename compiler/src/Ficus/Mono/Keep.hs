@@ -217,10 +217,14 @@ placeBest tok k cell0 = tails cell0
 -- KEEP LISTS
 
 
+-- A name that is bound gets the time of its binding; what a cell holds is known from the time of its match on, for the names that were
+-- not bound later
 data Env =
   Env
-    { enCells :: Map.Map String KeepCell           -- the matched variables, and the names of inner cells
-    , enTokens :: Map.Map String KeepCell
+    { enNow :: Int
+    , enBound :: Map.Map String Int
+    , enCells :: Map.Map String (Int, KeepCell)    -- the matched variables, and the names of inner cells
+    , enTokens :: Map.Map String (Int, KeepCell)
     }
 
 
@@ -229,22 +233,27 @@ keepProgram :: MProgram -> MProgram
 keepProgram program =
   if keepOn then program { mpClones = map def (mpClones program) } else program
   where
-    def d = case mdBody d of { Just b | hasReuse b -> d { mdBody = Just (go (Env Map.empty Map.empty) b) }; _ -> d }
+    def d = case mdBody d of { Just b | hasReuse b -> d { mdBody = Just (go (Env 0 Map.empty Map.empty Map.empty) b) }; _ -> d }
     hasReuse e = case mNode e of { MReuse _ _ _ -> True; _ -> any hasReuse (children e) }
     go :: Env -> MExpr -> MExpr
     go env e =
       case mNode e of
-        MReuse t _ x -> e { mNode = MReuse t (maybe [] (`keepSet` x) (Map.lookup t (enTokens env))) (go env x) }
+        MReuse t _ x -> e { mNode = MReuse t (maybe [] (\(at, kc) -> keepSet (current env at kc) x) (Map.lookup t (enTokens env))) (go env x) }
         MLetVal n v b -> e { mNode = MLetVal n (go env v) (go (bind [n] env) b) }
         MCase s bs -> e { mNode = MCase (go env s) [ (p, go (matched s p (bind (map fst (patBinders p)) env)) b) | (p, b) <- bs ] }
         MSpec s fcs vs (Just t) b ->
-          let tokens = maybe (Map.delete t (enTokens env)) (\kc -> Map.insert t kc (enTokens env)) (Map.lookup s (enCells env))
+          let tokens =
+                case Map.lookup s (enCells env) of
+                  Just (at, kc) | not (later env at s) -> Map.insert t (at, kc) (enTokens env)
+                  _ -> Map.delete t (enTokens env)
           in e { mNode = MSpec s fcs vs (Just t) (go env { enTokens = tokens } b) }
         node -> e { mNode = mapNode (go env) node }
-    bind ns env = foldr (\n (Env cells tokens) -> Env (Map.map (forget n) (Map.delete n cells)) (Map.map (forget n) tokens)) env ns
+    bind ns env = env { enNow = enNow env + 1, enBound = foldr (\n m -> Map.insert n (enNow env + 1) m) (enBound env) ns }
+    later env at n = Map.findWithDefault 0 n (enBound env) > at
+    current env at kc = kc { kcSlots = map (\s -> case s of { Holds v | later env at v -> Unknown; _ -> s }) (kcSlots kc) }
     matched s p env =
       let root = case mNode s of { MLocal n | n `notElem` map fst (patBinders p) -> named n p; _ -> [] }
-      in env { enCells = Map.union (Map.fromList (root ++ inner p)) (enCells env) }
+      in env { enCells = foldr (\(n, kc) m -> Map.insert n (enNow env, kc) m) (enCells env) (root ++ inner p) }
     named n p = maybe [] (\kc -> [(n, kc)]) (keepCell p)
     -- the named inner cells: `(pattern) as _ct<N>`
     inner (MPat _ node) =

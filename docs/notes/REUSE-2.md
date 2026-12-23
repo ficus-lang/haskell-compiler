@@ -169,4 +169,5 @@ G cycles/G instructions against 322b0738d, 5 interleaved rounds, median, load 2.
 | change | -23.5/-22.2% | -1.9/-17.2% | +0.8/-5.0% | -5.3/-12.4% | +1.7/-0.7% | -7.6/-18.6% |
 
 Cycles of Dict insert vary by 20% from run to run; over 41 rounds the change is -4.5%. The cause of the lisp cycles is not known.
+Compile time, instructions with `--optimize`: lisp +0.3%, rbtree +2.3%, the Dict remove program +2.8%, as there is more C to write.
 Tests: `keep-fields` and `keep-place` in fbip_check.py; kinds `k` and `c` in rccheck_faults.py.

@@ -22,49 +22,58 @@ module Ficus.Mono.KeepCheck
 
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
-import qualified Data.Set as Set
 import Ficus.Mono.Class
 import Ficus.Mono.Free (patBinders)
 import Ficus.Mono.Ir
 import Ficus.Mono.Reuse (appCell)
 
 
--- a matched cell: its pattern, and the names that were bound again since
-data Match = Match MPat (Set.Set String)
+-- a matched cell: its pattern, and the number of the binding step that made it
+data Match = Match MPat Int
 
 
-data Known = Known (Map.Map String Match) (Map.Map String Match)          -- of the variables, of the tokens
+-- the matches of the variables, those of the tokens, the last binding step of each name, and the number of steps so far
+data Known = Known (Map.Map String Match) (Map.Map String Match) (Map.Map String Int) Int
 
 
 -- | the messages for the wrong keep lists of a body
 keepCheck :: MExpr -> [String]
-keepCheck = walk (Known Map.empty Map.empty)
+keepCheck body = if keeps body then walk (Known Map.empty Map.empty Map.empty 0) body else []
+  where
+    keeps e = case mNode e of { MReuse _ (_ : _) _ -> True; _ -> any keeps (children e) }
 
 
 walk :: Known -> MExpr -> [String]
-walk known@(Known cells tokens) e =
+walk known@(Known cells tokens steps now) e =
   case mNode e of
-    MReuse t kept x -> (if null kept then [] else wrong t kept (Map.lookup t tokens) x) ++ walk known x
+    MReuse t kept x -> (if null kept then [] else wrong t kept (Map.lookup t tokens) steps x) ++ walk known x
     MLetVal n v b -> walk known v ++ walk (rebound [n] known) b
     MCase s bs ->
       walk known s ++ concat [ walk (enter s p (rebound (map fst (patBinders p)) known)) b | (p, b) <- bs ]
     MLam ps b -> walk (rebound (map fst ps) known) b
     MSpec s _ _ (Just t) b ->
-      walk (Known cells (case Map.lookup s cells of { Just m -> Map.insert t m tokens; Nothing -> Map.delete t tokens })) b
+      let tokens' =
+            case Map.lookup s cells of
+              Just (Match p step) | not (stale steps step s) -> Map.insert t (Match p step) tokens
+              _ -> Map.delete t tokens
+      in walk (Known cells tokens' steps now) b
     _ -> concatMap (walk known) (children e)
 
 
 rebound :: [String] -> Known -> Known
-rebound ns (Known cells tokens) =
-  Known (Map.map late (foldr Map.delete cells ns)) (Map.map late tokens)
-  where
-    late (Match p names) = Match p (foldr Set.insert names ns)
+rebound ns (Known cells tokens steps now) =
+  Known cells tokens (foldr (\n m -> Map.insert n (now + 1) m) steps ns) (now + 1)
+
+
+-- was the name bound again after that step?
+stale :: Map.Map String Int -> Int -> String -> Bool
+stale steps step n = case Map.lookup n steps of { Just k -> k > step; Nothing -> False }
 
 
 -- the variables that the match on `s` says something about: `s`, and the names that the pattern gives to cells in it
 enter :: MExpr -> MPat -> Known -> Known
-enter s p (Known cells tokens) =
-  Known (foldr (\(n, q) m -> Map.insert n (Match q Set.empty) m) cells (whole ++ aliases p)) tokens
+enter s p (Known cells tokens steps now) =
+  Known (foldr (\(n, q) m -> Map.insert n (Match q now) m) cells (whole ++ aliases p)) tokens steps now
   where
     whole = case mNode s of { MLocal n -> if n `elem` map fst (patBinders p) then [] else [(n, p)]; _ -> [] }
     aliases q =
@@ -76,16 +85,16 @@ enter s p (Known cells tokens) =
         _ -> []
 
 
-wrong :: String -> [Int] -> Maybe Match -> MExpr -> [String]
-wrong t kept match x =
+wrong :: String -> [Int] -> Maybe Match -> Map.Map String Int -> MExpr -> [String]
+wrong t kept match steps x =
   case match of
     Nothing -> [ "the keep list of the reuse token " ++ t ++ ", whose cell no enclosing case matched" ]
-    Just (Match p names) ->
+    Just (Match p step) ->
       case (cellPattern p, mNode x) of
         (Just (tag, ps), MCall h args)
           | appCell x == Just (map (fieldClass . mpRep) ps), length args == length ps ->
               [ "the reuse of " ++ t ++ " keeps " ++ (if i == -1 then "the header" else "field " ++ show i) ++ ", which its cell does not hold"
-              | i <- kept, not (if i == -1 then tag == builds h else i >= 0 && i < length ps && holds names (ps !! i) (args !! i)) ]
+              | i <- kept, not (if i == -1 then tag == builds h else i >= 0 && i < length ps && holds (stale steps step) (ps !! i) (args !! i)) ]
               ++ [ "the reuse of " ++ t ++ " keeps a field twice" | length (List.nub kept) /= length kept ]
         _ -> [ "the keep list of the reuse token " ++ t ++ " is for an object with other fields than its cell" ]
   where
@@ -106,17 +115,17 @@ cellPattern p =
     _ -> Nothing
 
 
--- does a field that matched `q` hold the value of the argument? (`names`: bound again since the match)
-holds :: Set.Set String -> MPat -> MExpr -> Bool
-holds names q a =
+-- does a field that matched `q` hold the value of the argument? (`again`: was the name bound again since the match?)
+holds :: (String -> Bool) -> MPat -> MExpr -> Bool
+holds again q a =
   case mNode a of
-    MDup _ b -> holds names q b
+    MDup _ b -> holds again q b
     _ -> mRep a == mpRep q && fieldClass (mpRep q) == mpRep q && value (mpNode q) (mNode a)
   where
     value pat arg =
       case (pat, arg) of
         (PAlias r _, _) -> value (mpNode r) arg
-        (PVar v, MLocal n) -> v == n && not (Set.member v names)
+        (PVar v, MLocal n) -> v == n && not (again v)
         (PLit (LInt i), MLit (LInt j)) -> i == j
         (PLit (LChar i), MLit (LChar j)) -> i == j
         (PCtor _ i ps, MCtor _ j _) -> mpRep q == CEnum && null ps && i == j

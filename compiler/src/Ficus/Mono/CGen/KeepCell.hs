@@ -15,8 +15,9 @@ module Ficus.Mono.CGen.KeepCell
 -- count is 1. With -DFIC_CHECK the program compares each kept field with its argument.
 
 
-import Control.Monad (forM, forM_, unless)
+import Control.Monad (forM, unless)
 import Control.Monad.State.Strict (gets, modify')
+import qualified Data.List as List
 import Ficus.Mono.Class
 import Ficus.Mono.Keep (headerKept)
 import Ficus.Mono.Layout
@@ -38,14 +39,14 @@ reuseKept t kept cs tag vals0 =
       let ty = objType cs
           store (i, v) = mapM_ emit (fieldStores cs i o v)
           fieldsOf = zip [0 :: Int ..] vals
+          -- a NaN is not equal to itself
+          differs i v = let d = fieldRead (const "") cs i o ++ " != " ++ v in if cs !! i == CF64 then "(" ++ d ++ " && " ++ v ++ " == " ++ v ++ ")" else d
       emit (ty ++ " *" ++ o ++ " = (" ++ ty ++ " *)" ++ t ++ ";")
       emit ("if (" ++ o ++ " != NULL) {")
       indented $
         do  emit "FIC_STAT(fic_n_reuse_hit++);"
             emit "#ifdef FIC_CHECK"
-            forM_ [ (i, v) | (i, v) <- fieldsOf, i `elem` kept ] $ \(i, v) ->
-              let f = fieldRead (const "") cs i o
-              in emit ("if (" ++ f ++ " != " ++ v ++ " && " ++ v ++ " == " ++ v ++ ") { fprintf(stderr, \"FIC_CHECK: a kept field is wrong\\n\"); abort(); }")
+            emit ("if (" ++ List.intercalate " || " [ differs i v | (i, v) <- fieldsOf, i `elem` kept ] ++ ") { fputs(\"FIC_CHECK: a kept field is wrong\\n\", stderr); abort(); }")
             emit "#endif"
             unless (headerKept `elem` kept) (emit (o ++ "->h.tag = " ++ tag ++ ";"))
             mapM_ store [ x | x@(i, _) <- fieldsOf, i `notElem` kept ]
