@@ -27,15 +27,15 @@ static int intact(fic_ref xs, unsigned c, size_t n, uint64_t v) {
   for (; xs->nptr == 1; xs = tail_of(xs), n--) { unsigned i; for (i = 2; i < c; i++) if (((uint64_t *)(void *)xs)[i] != v + i) return 0; }
   return n == 0;
 }
-/* the marks of every page of class c on the queue: each count is that of its bits, and not zero */
+/* the marks of every page of class c on the queue; sound: no mark below the page's first word, the page is of the class */
 static size_t queued(unsigned c, int *sound) {
   size_t n = 0;
   fic_pg *g;
   for (g = fic_pool_queue[c]; g != NULL; g = g->next) {
-    size_t k = 0, w;
-    for (w = 0; w < FIC_PG_WORDS; w++) { uint64_t b = g->bits[w]; while (b != 0) { b &= b - 1; k++; } }
-    if (k != g->nfree || k == 0 || g->cls != c) *sound = 0;
-    n += k;
+    fic_slab *s = FIC_SLAB_OF(g);
+    uint32_t w, first = (uint32_t)(g - s->pg) * FIC_PG_WORDS;
+    if (g->low < first || g->low >= first + FIC_PG_WORDS || g->cls != c) *sound = 0;
+    for (w = first; w < first + FIC_PG_WORDS; w++) { uint64_t b = s->bits[w]; if (w < g->low && b != 0) *sound = 0; while (b != 0) { b &= b - 1; n++; } }
   }
   return n;
 }
@@ -63,7 +63,7 @@ static void classes(void) {
   }
   CHECK("every class: the cells hold their contents", content);
   CHECK("every class: no new slab while cells are free", growth);
-  CHECK("every class: the counts of the pages are those of their bits", sound);
+  CHECK("every class: the headers of the pages are sound", sound);
 }
 
 /* two lists with interleaved cells, one of `step` cells in the second: the first dies, its cells are used again, then all */
@@ -93,7 +93,7 @@ static void order(void) {
   xs = fic_dup(&fic_nul0);
   for (i = 0; i < n; i++) { v[i] = xs = cell(6, xs, 6); }
   for (i = n - n / 2; i < n; i++) if ((uintptr_t)v[i] < (uintptr_t)v[i - 1]) down++;
-  CHECK("after a scattered free the cells come back in address order, page by page", down <= n / 2 / ((FIC_PG_BYTES - FIC_PG_HEAD) / 48) + 2);
+  CHECK("after a scattered free the cells come back in address order, page by page", down <= n / 2 / ((FIC_PG_BYTES - FIC_SLAB_HEAD) / 48) + 2);
   fic_drop(xs); free(v);
 }
 
@@ -141,7 +141,7 @@ static void mixed(void) {
   }
   for (i = 0; i < LIVE; i++) { ok &= tree_ok(t[i], v[i]) == n[i]; fic_drop(t[i]); }
   CHECK("mixed sizes, random order: every tree is intact when it dies", ok);
-  CHECK("mixed sizes: the counts of the pages are those of their bits", sound);
+  CHECK("mixed sizes: the headers of the pages are sound", sound);
   CHECK("mixed sizes: cells were marked and given out again", fic_n_bulk > m + 100 * FIC_BULK_N && fic_n_refill_bits > u + 50 * FIC_BULK_N);
   CHECK("mixed sizes: the slabs do not go on growing", fic_slab_count <= most + most / 8 + 1);
 }
@@ -176,7 +176,7 @@ static void inside_refill(void) {
   }
   free(v);
   CHECK("frees while a class is refilled: contents", ok);
-  CHECK("frees while a class is refilled: the counts of the pages are those of their bits", sound);
+  CHECK("frees while a class is refilled: the headers of the pages are sound", sound);
   CHECK("frees while a class is refilled: from the bitmaps, no new slab", fic_n_refill_bits > u + n / 2 && fic_slab_count == s);
 }
 /* the pool after a release */

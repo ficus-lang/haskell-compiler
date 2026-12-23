@@ -1,8 +1,9 @@
 /* fic_pool.h -- AL-1 (docs/notes/AL-1.md): the pool of a single threaded program, with free cells marked in page bitmaps after a large
  * drop, so that they come back in address order. Embedded after fic_rt.h, whose inline paths are those of the plain pool: an allocation
  * pops fic_free_list[c], a free pushes. What differs from the plain pool:
- *   - a slab is sixteen 64 KB pages (64 KB aligned) of one size class each. A page starts with its header: the number of its cells
- *     that are marked free, and a bitmap of one bit per 8 bytes;
+ *   - a slab is 1 MB, 1 MB aligned, of sixteen 64 KB pages of one size class each. The slab starts with
+ *     its pages' headers and a bitmap of one bit per 8 bytes, for the cells that are marked free. (With a header in every page the hole
+ *     of 1 KB in 64 KB of cells doubles the L2 misses of a walk over a large tree: docs/notes/AL-1.md, bintree 15% slower);
  *   - a drop walk (fic_free_slow) that has freed FIC_BULK_N objects goes on in fic_free_bulk, which marks cells in their page's bitmap
  *     instead of pushing them. A page with a marked cell is on the queue of its class;
  *   - an empty class list is refilled (fic_pool_refill, out of line) with up to FIC_REFILL cells in address order: from a queued page,
@@ -12,18 +13,26 @@
 #if defined(FIC_BITMAP_POOL) && !defined(FIC_MT)
 #define FIC_REFILL   64u
 #define FIC_PG_BYTES ((size_t)1 << 16)
-#define FIC_PG_WORDS (1024u / 8u)               /* 64 KB / 8 bytes / 64 bits */
+#define FIC_PG_WORDS 128u                       /* of the bitmap: 64 KB / 8 bytes / 64 bits */
+#define FIC_PG_NONE  0xFFFFFFFFu
+#define FIC_SLAB_PGS (FIC_SLAB_BYTES / FIC_PG_BYTES)
 typedef struct fic_pg {
-  void *slab_next, *slab_block;                 /* in the first page of a slab: the chain of the slabs, the malloc'd block */
   struct fic_pg *next;                          /* the queue of the class */
-  uint32_t cls, nfree, cur, spare;              /* nfree: the marked cells; cur: the bitmap word the next refill starts at */
-  uint64_t bits[FIC_PG_WORDS];
+  uint32_t cls, low;                            /* low: the page has no bit before this word of the slab's bitmap; FIC_PG_NONE: no bit at all, and it is not on the queue */
 } fic_pg;
-#define FIC_PG_HEAD ((sizeof(fic_pg) + 63) & ~(size_t)63)
-#define FIC_PG_OF(o) ((fic_pg *)((uintptr_t)(o) & ~(uintptr_t)(FIC_PG_BYTES - 1)))
-static fic_pg *fic_pool_slabs, *fic_pool_queue[FIC_MAX_CLASS + 1];
+typedef struct fic_slab {                       /* the start of a slab, in its first page */
+  fic_pg pg[FIC_SLAB_PGS];
+  struct fic_slab *next;                        /* in the first slab of a malloc'd block: the chain of the blocks, */
+  void *block;                                  /* and the block */
+  uint64_t bits[FIC_SLAB_PGS * FIC_PG_WORDS];
+} fic_slab;
+#define FIC_SLAB_HEAD ((sizeof(fic_slab) + 63) & ~(size_t)63)
+#define FIC_SLAB_OF(o) ((fic_slab *)((uintptr_t)(o) & ~(uintptr_t)(FIC_SLAB_BYTES - 1)))
+#define FIC_SLAB_OFF(o) ((uint32_t)((uintptr_t)(o) & (FIC_SLAB_BYTES - 1)))
+static fic_slab *fic_pool_blocks;
+static fic_pg *fic_pool_queue[FIC_MAX_CLASS + 1];
 static unsigned char *fic_pool_bump[FIC_MAX_CLASS + 1], *fic_pool_bump_end[FIC_MAX_CLASS + 1];     /* the class's current page */
-static unsigned char *fic_pool_pages, *fic_pool_pages_end;           /* the pages of the newest slab that have no class yet */
+static unsigned char *fic_pool_pages, *fic_pool_pages_end;           /* the pages of the newest block that have no class yet */
 #ifdef FIC_BULK_STATS
 static size_t fic_n_bulk, fic_n_refill_bits, fic_n_refill_fresh;     /* cells marked; cells given out again, and for the first time */
 #  define FIC_BULK_STAT(x) (x)
@@ -42,62 +51,78 @@ static inline unsigned fic_pool_ctz(uint64_t w) {
 #endif
 }
 
-/* a new page for class c, all of it fresh; from a new slab when the newest has none left (one page more than the slab, for the alignment:
-   it is never touched) */
+/* a new block of slabs: a quarter of what there is, 1 to 16 slabs, and up to one slab for the alignment, which is never touched (so
+   that a wasm32 program does not lose half of its address space to it) */
+static void fic_pool_block(void) {
+  size_t n = fic_slab_count / 4;
+  fic_slab *s;
+  void *block;
+  if (n < 1) n = 1;
+  if (n > 16) n = 16;
+  block = malloc((n + 1) * FIC_SLAB_BYTES);
+  if (block == NULL && n > 1) { n = 1; block = malloc(2 * FIC_SLAB_BYTES); }
+  if (block == NULL) abort();
+  s = (fic_slab *)(((uintptr_t)block + FIC_SLAB_BYTES - 1) & ~(uintptr_t)(FIC_SLAB_BYTES - 1));
+  s->next = fic_pool_blocks; s->block = block; fic_pool_blocks = s;
+  fic_pool_pages = (unsigned char *)s; fic_pool_pages_end = fic_pool_pages + n * FIC_SLAB_BYTES;
+  fic_slab_count += n;
+}
+
+/* a new page for class c, all of it fresh */
 static void fic_pool_page(size_t c) {
-  fic_pg *g;
-  if (fic_pool_pages == fic_pool_pages_end) {
-    void *block = malloc(FIC_SLAB_BYTES + FIC_PG_BYTES);
-    if (block == NULL) abort();
-    fic_pool_pages = (unsigned char *)(((uintptr_t)block + FIC_PG_BYTES - 1) & ~(uintptr_t)(FIC_PG_BYTES - 1));
-    fic_pool_pages_end = fic_pool_pages + FIC_SLAB_BYTES;
-    g = (fic_pg *)(void *)fic_pool_pages;
-    g->slab_next = fic_pool_slabs; g->slab_block = block; fic_pool_slabs = g; fic_slab_count++;
-  }
-  g = (fic_pg *)(void *)fic_pool_pages; fic_pool_pages += FIC_PG_BYTES;
-  g->next = NULL; g->cls = (uint32_t)c; g->nfree = 0; g->cur = 0; g->spare = 0;
-  memset(g->bits, 0, sizeof g->bits);
-  fic_pool_bump[c] = (unsigned char *)g + FIC_PG_HEAD; fic_pool_bump_end[c] = (unsigned char *)g + FIC_PG_BYTES;
-  FIC_POISON(fic_pool_bump[c], FIC_PG_BYTES - FIC_PG_HEAD);
+  unsigned char *p;
+  fic_slab *s;
+  uint32_t i;
+  if (fic_pool_pages == fic_pool_pages_end) fic_pool_block();
+  p = fic_pool_pages; fic_pool_pages = p + FIC_PG_BYTES;
+  s = FIC_SLAB_OF(p); i = FIC_SLAB_OFF(p) >> 16;
+  s->pg[i].next = NULL; s->pg[i].cls = (uint32_t)c; s->pg[i].low = FIC_PG_NONE;
+  memset(&s->bits[i * FIC_PG_WORDS], 0, FIC_PG_WORDS * sizeof(uint64_t));
+  fic_pool_bump[c] = i == 0 ? p + FIC_SLAB_HEAD : p; fic_pool_bump_end[c] = p + FIC_PG_BYTES;
+  FIC_POISON(fic_pool_bump[c], (size_t)(fic_pool_bump_end[c] - fic_pool_bump[c]));
 }
 
 /* the dead cell o of class c marked in its page's bitmap */
-static inline void fic_pool_mark(void *o, unsigned c) {
-  fic_pg *g = FIC_PG_OF(o);
-  size_t i = ((uintptr_t)o & (FIC_PG_BYTES - 1)) >> 3;
-  uint64_t bit = (uint64_t)1 << (i & 63);
+static inline FIC_ALWAYS_INLINE void fic_pool_mark(void *o, unsigned c) {
+  fic_slab *s = FIC_SLAB_OF(o);
+  uint32_t off = FIC_SLAB_OFF(o), w = off >> 9;
+  uint64_t bit = (uint64_t)1 << ((off >> 3) & 63);
+  fic_pg *g = &s->pg[off >> 16];
 #ifdef FIC_CHECK
-  if (g->cls != c || (g->bits[i >> 6] & bit) != 0) { fprintf(stderr, "FIC_CHECK: pool: a cell freed twice, or of another class than its page\n"); abort(); }
+  if (g->cls != c || (s->bits[w] & bit) != 0) { fprintf(stderr, "FIC_CHECK: pool: a cell freed twice, or of another class than its page\n"); abort(); }
 #endif
-  g->bits[i >> 6] |= bit;
-  if (g->nfree++ == 0) { g->next = fic_pool_queue[c]; fic_pool_queue[c] = g; }
+  s->bits[w] |= bit;
+  if (w < g->low) {
+    if (g->low == FIC_PG_NONE) { g->next = fic_pool_queue[c]; fic_pool_queue[c] = g; }
+    g->low = w;
+  }
   FIC_BULK_STAT(fic_n_bulk++);
   FIC_POISON(o, (size_t)c * 8);
 }
 
-/* up to FIC_REFILL marked cells of the first queued page of class c, linked in address order; the page leaves the queue with its last one */
+/* up to FIC_REFILL marked cells of the first queued page of class c that has any, linked in address order; NULL: there are none. A page
+   whose bitmap was read to its end leaves the queue. */
 static void *fic_pool_take(size_t c) {
-  fic_pg *g = fic_pool_queue[c];
-  void *first = NULL, *last = NULL;
-  uint32_t w = g->cur, n = g->nfree < FIC_REFILL ? g->nfree : FIC_REFILL, k = n;
-  g->nfree -= n;
-  FIC_BULK_STAT(fic_n_refill_bits += n);
-  for (;;) {
-    uint64_t b = g->bits[w];
-    while (b != 0 && k != 0) {
-      void *o = (char *)g + (((size_t)w << 6) + fic_pool_ctz(b)) * 8;
-      FIC_UNPOISON(o, sizeof(void *));
-      if (last == NULL) first = o; else *(void **)last = o;
-      last = o; b &= b - 1; k--;
+  fic_pg *g;
+  while ((g = fic_pool_queue[c]) != NULL) {
+    fic_slab *s = FIC_SLAB_OF(g);
+    void *first = NULL, *last = NULL;
+    uint32_t w = g->low, end = (w | (FIC_PG_WORDS - 1)) + 1, k = FIC_REFILL;
+    for (; w < end; w++) {
+      uint64_t b = s->bits[w];
+      while (b != 0 && k != 0) {
+        void *o = (unsigned char *)s + (((size_t)w << 6) + fic_pool_ctz(b)) * 8;
+        FIC_UNPOISON(o, sizeof(void *));
+        if (last == NULL) first = o; else *(void **)last = o;
+        last = o; b &= b - 1; k--;
+      }
+      s->bits[w] = b;
+      if (k == 0) break;                        /* the word may have more */
     }
-    g->bits[w] = b;
-    if (k == 0) break;
-    w = w + 1 == FIC_PG_WORDS ? 0 : w + 1;
+    if (w == end) { g->low = FIC_PG_NONE; fic_pool_queue[c] = g->next; } else g->low = w;
+    if (last != NULL) { *(void **)last = NULL; FIC_BULK_STAT(fic_n_refill_bits += FIC_REFILL - k); return first; }
   }
-  g->cur = w;
-  *(void **)last = NULL;
-  if (g->nfree == 0) { fic_pool_queue[c] = g->next; g->cur = 0; }
-  return first;
+  return NULL;
 }
 
 /* up to FIC_REFILL fresh cells of class c, linked in address order */
@@ -116,14 +141,15 @@ static void *fic_pool_fresh(size_t c) {
 
 /* a cell for class c, whose list is empty; the rest of what was found goes on the list */
 static FIC_NOINLINE void *fic_pool_refill(size_t c) {
-  void *h = fic_pool_queue[c] != NULL ? fic_pool_take(c) : fic_pool_fresh(c);
+  void *h = fic_pool_take(c);
+  if (h == NULL) h = fic_pool_fresh(c);
   fic_free_list[c] = *(void **)h;
   FIC_UNPOISON(h, c * 8);
   return h;
 }
 
 static void fic_pool_release(void) {            /* give every slab back (all objects must be dead) */
-  while (fic_pool_slabs != NULL) { fic_pg *g = fic_pool_slabs; fic_pool_slabs = (fic_pg *)g->slab_next; free(g->slab_block); }
+  while (fic_pool_blocks != NULL) { fic_slab *s = fic_pool_blocks; fic_pool_blocks = s->next; free(s->block); }
   memset(fic_free_list, 0, sizeof fic_free_list);
   memset(fic_pool_queue, 0, sizeof fic_pool_queue);
   memset(fic_pool_bump, 0, sizeof fic_pool_bump);
@@ -132,7 +158,7 @@ static void fic_pool_release(void) {            /* give every slab back (all obj
 }
 
 /* fic_free_obj that marks the cell */
-static void fic_free_bulk_obj(fic_ref o) {
+static inline FIC_ALWAYS_INLINE void fic_free_bulk_obj(fic_ref o) {
   unsigned c = o->cls;
 #ifdef FIC_COUNTING
   fic_live_objects--;
@@ -160,6 +186,10 @@ static void fic_free_bulk_obj(fic_ref o) {
 static FIC_NOINLINE void fic_free_bulk(fic_ref o, size_t base) {
   for (;;) {
     fic_ref next = NULL;
+    if (o->tag < 0xFFC0u && o->nptr - 1u <= 1u) {          /* a plain cell with one or two references, as in fic_free_slow */
+      FIC_BULK_CHILD(((fic_ref *)(void *)(o + 1))[0]);
+      if (o->nptr == 2) FIC_BULK_CHILD(((fic_ref *)(void *)(o + 1))[1]);
+    } else
     switch (o->tag) {
     case FIC_TAG_VEC_REF: {
       fic_vec *v = FIC_VEC(o);

@@ -4,17 +4,17 @@ ok   N + 1 objects: one marked
 ok   the queue holds it
 ok   every class: the cells hold their contents
 ok   every class: no new slab while cells are free
-ok   every class: the counts of the pages are those of their bits
+ok   every class: the headers of the pages are sound
 ok   half of each page free, used again, freed again
 ok   nearly all of each page free
 ok   two thirds of each page free
 ok   after a scattered free the cells come back in address order, page by page
 ok   mixed sizes, random order: every tree is intact when it dies
-ok   mixed sizes: the counts of the pages are those of their bits
+ok   mixed sizes: the headers of the pages are sound
 ok   mixed sizes: cells were marked and given out again
 ok   mixed sizes: the slabs do not go on growing
 ok   frees while a class is refilled: contents
-ok   frees while a class is refilled: the counts of the pages are those of their bits
+ok   frees while a class is refilled: the headers of the pages are sound
 ok   frees while a class is refilled: from the bitmaps, no new slab
 ok   nothing is live
 ok   released, and used again

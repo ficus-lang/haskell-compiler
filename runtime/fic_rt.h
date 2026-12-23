@@ -649,7 +649,7 @@ static inline int fic_is_leaf(const fic_hdr *k) {
 #ifdef FIC_BITMAP_POOL
 static FIC_NOINLINE void fic_free_bulk(fic_ref o, size_t base);
 #  ifndef FIC_BULK_N
-#    define FIC_BULK_N 4096                     /* AL-1: the objects of one walk that go on the class lists; the rest is marked in the pages (AL-0: 1024 the same, 16384 worse) */
+#    define FIC_BULK_N 4096                     /* AL-1: the objects of one walk that go on the class lists, not counting leaves; the rest is marked in the pages (AL-0: 1024 the same, 16384 worse) */
 #  endif
 #endif
 static void fic_free_slow(fic_ref o) {            /* o->rc has just reached 0 */
