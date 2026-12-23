@@ -6,7 +6,7 @@ import argparse, os, random, shutil, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rev
 
-END = ("there is no dup or drop number", "there is no reset or reuse number", "there is no S6 site number", "there is no split fault number",
+END = ("there is no dup or drop number", "there is no reset or reuse number", "there is no S6 site number", "there is no split fault number", "there is no kept field fault number",
        "there is no view root number", "there is no lent view number", "there is no unpack swap number", "there is no tree fault number", "there is no field index fault number")
 
 

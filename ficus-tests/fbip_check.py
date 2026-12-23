@@ -758,6 +758,140 @@ size c =
         Empty ->
             0
 ''', "size (ping 100000 [ 1, 2, 3 ] (Cell []))", "3", "peak <= 40"),
+    # REUSE-2 2c (Ficus.Mono.Keep). What the cell holds already is not written: the hit branch of `raise` stores one field, that of
+    # `other` the tag alone; a changed colour and swapped subtrees are stored.
+    ("keep-fields", '''type Color
+    = Red
+    | Black
+
+
+type Tree
+    = Leaf
+    | Node Color Tree Int Tree
+
+
+type Pair
+    = First Int Tree
+    | Second Int Tree
+
+
+build : Int -> Tree
+build n =
+    if n <= 0 then
+        Leaf
+
+    else
+        Node Red (build (n - 1)) n (build (n - 1))
+
+
+raise : Int -> Tree -> Tree
+raise k t =
+    case t of
+        Node Red l x r ->
+            Node Red l (x + k) (raise k r)
+
+        _ ->
+            t
+
+
+swap : Tree -> Tree
+swap t =
+    case t of
+        Node Red l x r ->
+            Node Black (swap r) x (swap l)
+
+        Node Black l x r ->
+            Node Black r x l
+
+        Leaf ->
+            Leaf
+
+
+other : Int -> Pair -> Pair
+other n p =
+    case p of
+        First x t ->
+            if n <= 0 then
+                p
+
+            else
+                other (n - 1) (Second x t)
+
+        Second x t ->
+            if n <= 0 then
+                p
+
+            else
+                other (n - 1) (First x t)
+
+
+sum : Int -> Tree -> Int
+sum d t =
+    case t of
+        Leaf ->
+            0
+
+        Node c l x r ->
+            (if c == Red then
+                1
+
+             else
+                2
+            )
+                * d
+                * x
+                + sum (d + 1) l
+                + sum (d + 2) r
+
+
+sumPair : Pair -> Int
+sumPair p =
+    case p of
+        First x t ->
+            x + sum 1 t
+
+        Second x t ->
+            1000 * x + sum 1 t
+''', "( sum 1 (raise 5 (build 4)), sum 1 (swap (raise 7 (build 4))), sumPair (other 3 (First 2 (build 3))) )", "(175,330,2029)",
+     "hit('raise').count('->r') == 1 and hit('raise').count('->s') == 1 and 'h.tag' not in hit('raise') and hit('other').count('->') == 1 and hit('swap').count('->r') == 2"),
+    # the token goes to the node that keeps most: of the rotation's three nodes the last two are built in the cells of their own fields
+    ("keep-place", '''type Tree
+    = Leaf
+    | Node Tree Int Int Tree
+
+
+build : Int -> Int -> Tree
+build n x =
+    if n <= 0 then
+        Leaf
+
+    else
+        Node (build (n - 1) (2 * x)) x (x + 1) (build (n - 1) (2 * x + 1))
+
+
+grow : Int -> Tree -> Tree
+grow n t =
+    case t of
+        Node l k v r ->
+            if n <= 0 then
+                t
+
+            else
+                Node (Node Leaf n n Leaf) n v (grow (n - 1) (Node l k v r))
+
+        Leaf ->
+            Leaf
+
+
+sum : Tree -> Int
+sum t =
+    case t of
+        Leaf ->
+            1
+
+        Node l k v r ->
+            3 * sum l + 5 * k + 7 * v + 11 * sum r
+''', "sum (grow 3 (build 3 1))", "26171577", "'!= NULL) {' in fn('grow') and hit('grow').count('->') == 0"),
 ]
 
 
@@ -799,6 +933,8 @@ def check(a, only, work):
         allocs, live, peak, dup, drop, reuse_hit, reuse_miss, inplace, copied, pap_steal, clo_steal, vec_copy = [ int(g or 0) for g in m.groups() ]
         ctext = open(os.path.join(d, "x.c")).read()
         def fn(f): return "".join(re.findall(r"^[^\n;]*\bf\d+_%s\([^\n;]*\)\s*\{\n.*?^\}" % f, ctext, re.S | re.M)) or "volatile no function " + f      # its C
+        def hit(f):                                                                                       # the stores of its first reuse that keeps fields
+            return re.sub(r"(?m)^ *#ifdef FIC_CHECK\n(.*\n)*? *#endif\n", "", (re.findall(r"!= NULL\) \{\n(.*?)\} else \{", fn(f), re.S) or ["->->->->"])[0])
         got = so.strip().split("result: ", 1)[-1]
         ok = live == 0 and eval(bounds, dict(locals())) and (want is None or got == want)
         print("%-20s %-5s %10d %10d %10d %10d %10d %9d %8d   %s%s%s" % (name, "ok" if ok else "FAIL", allocs, inplace, copied, pap_steal, clo_steal, vec_copy, peak, bounds,
