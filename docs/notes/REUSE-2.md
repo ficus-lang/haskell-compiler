@@ -117,9 +117,9 @@ rebuilds it in another function. Two more rules bring it to 1.0 M (remove progra
 5. `removeHelpPrepEQGT` receives `dict` and its fields; only inlining it removes most of the 27 M counts left in the
    remove program. Under 2f?
 
-## 10. Slice 2c as built (REUSE-2B, 23 Dec 2026)
+## 10. The narrowing of 2a and 2b as built (REUSE-2B, 23 Dec 2026)
 
-The two losses found by the review (REUSE-2-REVIEW.md) and its missing fault kind. Keep sets and placement by kept fields are not built.
+The two losses found by the review (REUSE-2-REVIEW.md) and its missing fault kind. Keep sets are section 11.
 
 - **A token yields** (`Ficus.Mono.ReuseYield`; off: `FICUS_NO_REUSE_YIELD=1`). A clone is fresh when each result is an object it
   builds. Before a token is placed in a branch, each case in it on the result of a fresh clone gets its own token first; the outer
@@ -141,3 +141,32 @@ With the three switches the C is that of part 1 byte for byte (seven programs of
 Left in lisp: `evalForm` and `quote` stay owned, as `runProgram` does pass `eval` a unique tree, once; the recursion passes views.
 That is 0.23 of the 0.67 G instructions that 2b costs there. A rule for it would weigh the calls inside a recursive group more than
 the one that enters it.
+
+## 11. Slice 2c as built: keep sets (REUSE-2C, 23 Dec 2026)
+
+`MReuse token kept application`: `kept` lists the fields that the token's cell holds already, and -1 when it has the same constructor.
+Off: `FICUS_NO_REUSE_KEEP=1`, which gives the C of 322b0738d byte for byte (nine programs compared).
+
+- **What a cell holds** (`Ficus.Mono.Keep`) comes from the pattern that matched it: the variable, the Int or Char literal or the
+  enumeration constant at each field. A Float literal is never kept (0.0 and -0.0), nor a struct in a box. A name bound again is forgotten.
+- **Placement.** Among the fitting applications evaluated on every path the token takes the one that keeps most fields, the first of
+  equals; if there is none, each tail arm is searched by itself, as before. `ReuseTree`, `ReuseYield` and the late specialization
+  use the same function. The lists are written at the end of the Rc pass; the counts do not change.
+- **C** (`CGen.KeepCell`). `if (token) { tag if it changes; the changed fields } else { fresh cell; all fields }`. With
+  `-DFIC_CHECK` each kept field is compared with its argument. Storing the changed fields once, after the branch, was tried: cfold
+  took 3.8% more instructions, the others did not differ beyond the noise.
+- **Checker** (`Ficus.Mono.KeepCheck`, shares nothing with `Keep`): each entry must follow from the pattern of the enclosing match, on
+  the program that goes to the C generator. A field missing from a list is no fault; it is written again.
+- **Fault kinds.** `kK` puts a field on a list that does not have it. `cK` claims the header of another constructor, replaces a kept
+  argument by another of its class, or binds a kept variable again.
+
+G cycles/G instructions against 322b0738d, 5 interleaved rounds, median, load 2.2 to 2.4 (bench/reuse2/results/keep2c.txt):
+
+| | rbtree | rbtree_ck | Dict insert | Dict remove | lisp | cfold |
+|---|--:|--:|--:|--:|--:|--:|
+| 322b0738d | 2.90/7.55 | 15.29/8.24 | 1.53/1.63 | 5.56/5.06 | 16.71/53.38 | 0.239/0.296 |
+| keep sets | 2.22/5.87 | 15.00/6.83 | 1.55/1.54 | 5.27/4.43 | 16.99/53.02 | 0.221/0.241 |
+| change | -23.5/-22.2% | -1.9/-17.2% | +0.8/-5.0% | -5.3/-12.4% | +1.7/-0.7% | -7.6/-18.6% |
+
+Cycles of Dict insert vary by 20% from run to run; over 41 rounds the change is -4.5%. The cause of the lisp cycles is not known.
+Tests: `keep-fields` and `keep-place` in fbip_check.py; kinds `k` and `c` in rccheck_faults.py.
