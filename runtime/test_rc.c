@@ -7,6 +7,7 @@
 #define FIC_COUNT_OBJECTS 1        /* RT-PERF2 3: this test reads the allocation counters */
 #endif
 #include "fic_rt.h"
+#include "fic_pool.h"
 
 static int failures = 0;
 #define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); failures++; } } while (0)

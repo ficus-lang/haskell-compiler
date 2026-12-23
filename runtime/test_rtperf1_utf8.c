@@ -6,6 +6,7 @@
    made of random pieces: runs of ASCII of 0 to 20 bytes, valid letters of 2, 3 and 4 bytes, and bad bytes. Counted (-DFIC_RC): no object is live at the end. */
 #include <stdio.h>
 #include "fic_rt.h"
+#include "fic_pool.h"
 #include "fic_base.h"
 #include "fic_string.h"
 #include "fic_ffi_impl.h"

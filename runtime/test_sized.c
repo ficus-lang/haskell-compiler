@@ -7,6 +7,7 @@
 #include <stdint.h>
 #include <math.h>
 #include "fic_rt.h"
+#include "fic_pool.h"
 #include "fic_base.h"
 #include "fic_string.h"
 #include "fic_num.h"
