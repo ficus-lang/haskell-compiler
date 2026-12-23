@@ -61,3 +61,10 @@ cells back in order. About half of the loss is the count at each object, half th
 **Open**: the job (lib-rcsan, ex-rcsan, rcgate-san, bench, wasm, tcc, fixedpoint, winself) and the compiler's own time need a compiler built from this
 tree: elmficHead embeds the old runtime, and `nq/jobcheck.py` refuses it for that reason.
 
+
+## elmficAL1
+
+Built from 000b33c4f (the runtime embedded). `ficus-tests/al1/cmpc.py elmficAL1 elmficHead` over 100 programs (suite, e1p, effects,
+effects2, effects3, e2review, effects3c, mtf1, cfold, rbtree, rbtree_ck, bintree), each with --rc and --no-rc: the program text is equal in all 200; the
+runtime text of the 184 single threaded ones is 20e8e885's with this branch's fic_rt.h and fic_pool.h in place; the 16 MT texts are
+equal as a whole; the 92 single threaded --rc objects (gcc -O1) built with `-DFIC_NO_BITMAP_POOL` are equal to those of elmficHead's C.
