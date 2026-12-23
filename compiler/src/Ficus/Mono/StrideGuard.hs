@@ -94,9 +94,12 @@ strideGuardProgram unswitched program
         Right (u, made', next') -> Found ((mdClone d, Right u) : done) made' next'
 
     -- GG-1: with the ranges (Ficus.Mono.QueryBound) when they are on, else (or when that claim is refused) as VEC-LOOP
+    -- A bound test adds `length > sup` to the entry condition, which a call can fail although every other term holds (an index that is out
+    -- of range in every turn): the loop would be lost. So a claim with bound tests is taken only where no claim without the ranges exists.
     claimOf made next d =
       case attempt True made next d of
-        Right r | boundsUsed -> Right r
+        Right r@(u, _, _) | boundsUsed, null (sgBounds u) -> Right r
+        Right r | boundsUsed -> either (const (Right r)) Right (attempt False made next d)
         _ -> attempt False made next d
     boundsUsed = queryBoundEnabled || udivEnabled
 

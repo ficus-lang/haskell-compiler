@@ -22,6 +22,11 @@ its tests.
 
 The checker recomputes facts and bounds; five new mutations.
 
+**GG1-FP (23 Dec).** A claim with bound tests is used only where the loop has no claim without the ranges: the added term
+`length > sup` can fail on a call that the other terms accept (RevNames `renamed` reads at `v[length]` in every turn), and the whole
+fast loop was lost. Still open: the facts of an unsigned division (`0 <= a <= 2^56`) can do the same for a negative or very large `a`.
+Removing that needs a second fast loop (the plain one) behind the ranged one.
+
 ## Results
 
 Gourdon 1e16, 5 rounds, median; load 1.4 (nq running).
