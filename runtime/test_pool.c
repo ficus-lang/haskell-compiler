@@ -1,6 +1,7 @@
 /* AL-1: the pool of fic_pool.h: marked cells, partly free pages, address order, no growth, mixed sizes, frees while a class is being
  * refilled from the bitmaps, against a model. Each line of the output is one check. Also built by TinyC and for wasm32. */
-#undef FIC_NO_POOL                  /* test.sh with SAN=1: this pool poisons its free cells */
+#undef FIC_NO_POOL                  /* test.sh with SAN=1, or with RT_FLAGS=-DFIC_NO_BITMAP_POOL: this test needs the pool, which poisons its free cells */
+#undef FIC_NO_BITMAP_POOL
 #define FIC_COUNT_OBJECTS 1
 #define FIC_BULK_STATS 1
 #ifndef FIC_BULK_N
