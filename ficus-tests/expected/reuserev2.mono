@@ -19,7 +19,7 @@ clone c15   def: author/project:Reuserev2.sweep   key: ()   kind: function   ini
 clone c16   def: author/project:Reuserev2.mk   key: ()   kind: function   init: 17   needs: 
 clone c17   def: author/project:Reuserev2.pool   key: ()   kind: function   init: 18   needs: 
 clone c18   def: author/project:Reuserev2.main   key: ()   kind: value   init: 19   needs: c1
--- program: 60 clones, reachable from main, dependencies first
+-- program: 57 clones, reachable from main, dependencies first
 clone c3   def: author/project:Reuserev2.mk   key: ()   kind: function   params: n:i64   result: ref
   If :: ref
     Call :: enum
@@ -220,17 +220,6 @@ clone c52   def: elm/core:List.foldl   key: (v0=i64; v1=ref)   name: foldl__i64_
           Local x :: i64
           Local acc :: ref
         Local xs :: ref
-clone c56   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv56_0:i64 _kv56_1:ref   result: ref
-  Call :: ref
-    Kernel elm/core:List.cons (v0=i64) :: ref
-    Local _kv56_0 :: i64
-    Local _kv56_1 :: ref
-clone c53   def: elm/core:List.reverse   key: (v0=i64)   name: reverse__i64   kind: function   params: list:ref   result: ref
-  Call :: ref
-    Global c52 :: ref
-    Global c56 :: ref
-    List :: ref
-    Local list :: ref
 clone c49   def: elm/core:List.foldrHelper   key: (v0=i64; v1=ref)   name: foldrHelper__i64__ref   kind: function   params: fn:ref acc:ref ctr:i64 ls:ref   result: ref
   Case :: ref
     Local ls :: ref
@@ -281,7 +270,7 @@ clone c49   def: elm/core:List.foldrHelper   key: (v0=i64; v1=ref)   name: foldr
                         Local fn :: ref
                         Local acc :: ref
                         Call :: ref
-                          Global c53 :: ref
+                          Kernel elm/core:List.reverse (v0=i64) :: ref
                           Local r4 :: ref
                       Call :: ref
                         Global c49 :: ref
@@ -339,17 +328,6 @@ clone c42   def: elm/core:List.foldl   key: (v0=ref; v1=ref)   name: foldl__ref_
           Local x :: ref
           Local acc :: ref
         Local xs :: ref
-clone c57   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv57_0:ref _kv57_1:ref   result: ref
-  Call :: ref
-    Kernel elm/core:List.cons (v0=ref) :: ref
-    Local _kv57_0 :: ref
-    Local _kv57_1 :: ref
-clone c54   def: elm/core:List.reverse   key: (v0=ref)   name: reverse__ref   kind: function   params: list:ref   result: ref
-  Call :: ref
-    Global c42 :: ref
-    Global c57 :: ref
-    List :: ref
-    Local list :: ref
 clone c50   def: elm/core:List.foldrHelper   key: (v0=ref; v1=ref)   name: foldrHelper__ref__ref   kind: function   params: fn:ref acc:ref ctr:i64 ls:ref   result: ref
   Case :: ref
     Local ls :: ref
@@ -400,7 +378,7 @@ clone c50   def: elm/core:List.foldrHelper   key: (v0=ref; v1=ref)   name: foldr
                         Local fn :: ref
                         Local acc :: ref
                         Call :: ref
-                          Global c54 :: ref
+                          Kernel elm/core:List.reverse (v0=ref) :: ref
                           Local r4 :: ref
                       Call :: ref
                         Global c50 :: ref
@@ -677,7 +655,12 @@ clone c14   def: author/project:Reuserev2.lambda@334:125   key: ()   kind: funct
           Local n :: i64
           Global c16 :: ref
         Local held@327:21 :: ref
-clone c55   def: elm/core:List.append   key: (v0=i64)   name: append__i64   kind: function   params: xs:ref ys:ref   result: ref
+clone c54   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv54_0:i64 _kv54_1:ref   result: ref
+  Call :: ref
+    Kernel elm/core:List.cons (v0=i64) :: ref
+    Local _kv54_0 :: i64
+    Local _kv54_1 :: ref
+clone c53   def: elm/core:List.append   key: (v0=i64)   name: append__i64   kind: function   params: xs:ref ys:ref   result: ref
   Case :: ref
     Local ys :: ref
     branch [] :: ref
@@ -685,13 +668,13 @@ clone c55   def: elm/core:List.append   key: (v0=i64)   name: append__i64   kind
     branch _ :: ref
       Call :: ref
         Global c35 :: ref
-        Global c56 :: ref
+        Global c54 :: ref
         Local ys :: ref
         Local xs :: ref
 clone c51   def: elm/core:List.concat   key: (v0=i64)   name: concat__i64   kind: function   params: lists:ref   result: ref
   Call :: ref
     Global c37 :: ref
-    Global c55 :: ref
+    Global c53 :: ref
     List :: ref
     Local lists :: ref
 clone c44   def: elm/core:List.concatMap   key: (v0=ref; v1=i64)   name: concatMap__ref__i64   kind: function   params: f:ref list:ref   result: ref
@@ -1788,15 +1771,15 @@ clone c1   def: init   key: ()   kind: function   params: _a0:unit   result: str
                             Tuple :: struct(unit,ref)
                               Lit () :: unit
                               Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
-clone c58   def: update   key: ()   kind: function   params: _a0:unit m:unit   result: struct(unit,ref)   lifted-from: c0
+clone c55   def: update   key: ()   kind: function   params: _a0:unit m:unit   result: struct(unit,ref)   lifted-from: c0
   Tuple :: struct(unit,ref)
     Local m :: unit
     Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
-clone c59   def: subscriptions   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c0
+clone c56   def: subscriptions   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c0
   Kernel elm/core:Platform.Sub.none (v0=unit) :: ref
 clone c0   def: author/project:Reuserev2.main   key: ()   kind: value   params:    result: ref
   Call :: ref
     Kernel elm/core:Platform.worker (v0=unit; v1=unit; v2=unit) :: ref
     Global c1 :: ref
-    Global c58 :: ref
-    Global c59 :: ref
+    Global c55 :: ref
+    Global c56 :: ref
