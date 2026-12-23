@@ -1283,408 +1283,408 @@ def model :: Int -> Model    [255:1-255:6]   id: author/project:Readorder.model 
     256:88-256:89 Int :: Int
 def run :: () -> Int    [295:1-295:4]   id: author/project:Readorder.run   sig: () -> Int   kinds:    group: author/project:Readorder.run nonrec ann
   295:5-295:7 PUnit :: ()
-  def d2 :: ( ( Int, List Int ), ( Int, List Int ), List Int )    [363:9-363:11]   id: author/project:Readorder.d2@363:9   sig: ( ( Int, List Int ), ( Int, List Int ), List Int )   kinds:    group: author/project:Readorder.d2@363:9 nonrec inferred
-    364:13-364:51 Call :: ( ( Int, List Int ), ( Int, List Int ), List Int )
-      364:13-364:22 VarDebug :: String -> ( ( Int, List Int ), ( Int, List Int ), List Int ) -> ( ( Int, List Int ), ( Int, List Int ), List Int )   callee: elm/core:Debug.log   instance: a := ( ( Int, List Int ), ( Int, List Int ), List Int )   sig#: 6ecaa5dd   subst: v0 := ( ( Int, List Int ), ( Int, List Int ), List Int )
-      364:23-364:33 Str :: String
-      364:35-364:51 Call :: ( ( Int, List Int ), ( Int, List Int ), List Int )
-        364:35-364:39 VarTopLevel :: (Vector Int -> ( Int, List Int )) -> Int -> ( ( Int, List Int ), ( Int, List Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( Int, List Int )   sig#: 145f56a6   subst: v0 := ( Int, List Int )
-        364:41-364:48 Call :: Vector Int -> ( Int, List Int )
-          364:41-364:46 VarTopLevel :: Int -> Vector Int -> ( Int, List Int )   callee: author/project:Readorder.nHeld   use: gen
-          364:47-364:48 Int :: Int
-        364:50-364:51 Int :: Int
-  def d1 :: ( ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ) )    [360:9-360:11]   id: author/project:Readorder.d1@360:9   sig: ( ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ) )   kinds:    group: author/project:Readorder.d1@360:9 nonrec inferred
-    361:13-361:110 Call :: ( ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ) )
-      361:13-361:22 VarDebug :: String -> ( ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ) ) -> ( ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ) )   callee: elm/core:Debug.log   instance: a := ( ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ) )   sig#: 6ecaa5dd   subst: v0 := ( ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ) )
-      361:23-361:32 Str :: String
-      361:33-361:110 Triple :: ( ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ) )
-        361:35-361:58 Call :: ( ( List Int, Bool ), ( List Int, Bool ), List Int )
-          361:35-361:39 VarTopLevel :: (Vector Int -> ( List Int, Bool )) -> Int -> ( ( List Int, Bool ), ( List Int, Bool ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Bool )   sig#: 145f56a6   subst: v0 := ( List Int, Bool )
-          361:41-361:55 Binop :: Vector Int -> ( List Int, Bool )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Bool ), c := ( List Int, Bool )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Bool ), v2 := ( List Int, Bool )
-            361:41-361:47 Call :: Vector Int -> ( Vector Int, Bool )
-              361:41-361:45 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Bool )   callee: author/project:Readorder.nAnd   use: gen
-              361:46-361:47 Int :: Int
-            361:51-361:55 VarTopLevel :: ( Vector Int, Bool ) -> ( List Int, Bool )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Bool   sig#: e5c7af6a   subst: v0 := Bool
-          361:57-361:58 Int :: Int
-        361:60-361:83 Call :: ( ( List Int, Bool ), ( List Int, Bool ), List Int )
-          361:60-361:64 VarTopLevel :: (Vector Int -> ( List Int, Bool )) -> Int -> ( ( List Int, Bool ), ( List Int, Bool ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Bool )   sig#: 145f56a6   subst: v0 := ( List Int, Bool )
-          361:66-361:80 Binop :: Vector Int -> ( List Int, Bool )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Bool ), c := ( List Int, Bool )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Bool ), v2 := ( List Int, Bool )
-            361:66-361:72 Call :: Vector Int -> ( Vector Int, Bool )
-              361:66-361:70 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Bool )   callee: author/project:Readorder.nAnd   use: gen
-              361:71-361:72 Int :: Int
-            361:76-361:80 VarTopLevel :: ( Vector Int, Bool ) -> ( List Int, Bool )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Bool   sig#: e5c7af6a   subst: v0 := Bool
-          361:82-361:83 Int :: Int
-        361:85-361:108 Call :: ( ( List Int, Bool ), ( List Int, Bool ), List Int )
-          361:85-361:89 VarTopLevel :: (Vector Int -> ( List Int, Bool )) -> Int -> ( ( List Int, Bool ), ( List Int, Bool ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Bool )   sig#: 145f56a6   subst: v0 := ( List Int, Bool )
-          361:91-361:105 Binop :: Vector Int -> ( List Int, Bool )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Bool ), c := ( List Int, Bool )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Bool ), v2 := ( List Int, Bool )
-            361:91-361:97 Call :: Vector Int -> ( Vector Int, Bool )
-              361:91-361:95 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Bool )   callee: author/project:Readorder.nAnd   use: gen
-              361:96-361:97 Int :: Int
-            361:101-361:105 VarTopLevel :: ( Vector Int, Bool ) -> ( List Int, Bool )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Bool   sig#: e5c7af6a   subst: v0 := Bool
-          361:107-361:108 Int :: Int
-  def c9 :: ( ( Vector Int, Int ), ( Vector Int, Int ), Model )    [366:9-366:11]   id: author/project:Readorder.c9@366:9   sig: ( ( Vector Int, Int ), ( Vector Int, Int ), Model )   kinds:    group: author/project:Readorder.c9@366:9 nonrec inferred
-    367:13-367:66 Call :: ( ( Vector Int, Int ), ( Vector Int, Int ), Model )
-      367:13-367:22 VarDebug :: String -> ( ( Vector Int, Int ), ( Vector Int, Int ), Model ) -> ( ( Vector Int, Int ), ( Vector Int, Int ), Model )   callee: elm/core:Debug.log   instance: a := ( ( Vector Int, Int ), ( Vector Int, Int ), Model )   sig#: 6ecaa5dd   subst: v0 := ( ( Vector Int, Int ), ( Vector Int, Int ), Model )
-      367:23-367:30 Str :: String
-      367:32-367:66 Call :: ( ( Vector Int, Int ), ( Vector Int, Int ), Model )
-        367:32-367:36 VarTopLevel :: (Model -> ( Vector Int, Int )) -> Model -> Model -> ( ( Vector Int, Int ), ( Vector Int, Int ), Model )   callee: author/project:Readorder.both   use: gen   instance: a := { name : String, count : Int, extra : Vector String, terms : Vector Int, zlength : Int }, b2 := ( Vector Int, Int )   sig#: 519e7c8f   subst: v0 := { name : String, count : Int, extra : Vector String, terms : Vector Int, zlength : Int }, v1 := ( Vector Int, Int )
-        367:38-367:46 Call :: Model -> ( Vector Int, Int )
-          367:38-367:44 VarTopLevel :: Int -> Model -> ( Vector Int, Int )   callee: author/project:Readorder.nOther   use: gen
-          367:45-367:46 Int :: Int
-        367:49-367:56 Call :: Model
-          367:49-367:54 VarTopLevel :: Int -> Model   callee: author/project:Readorder.model   use: gen
-          367:55-367:56 Int :: Int
-        367:59-367:66 Call :: Model
-          367:59-367:64 VarTopLevel :: Int -> Model   callee: author/project:Readorder.model   use: gen
-          367:65-367:66 Int :: Int
-  def c8 :: ( ( List Int, Int ), ( List Int, Int ), List Int )    [357:9-357:11]   id: author/project:Readorder.c8@357:9   sig: ( ( List Int, Int ), ( List Int, Int ), List Int )   kinds:    group: author/project:Readorder.c8@357:9 nonrec inferred
-    358:13-358:55 Call :: ( ( List Int, Int ), ( List Int, Int ), List Int )
-      358:13-358:22 VarDebug :: String -> ( ( List Int, Int ), ( List Int, Int ), List Int ) -> ( ( List Int, Int ), ( List Int, Int ), List Int )   callee: elm/core:Debug.log   instance: a := ( ( List Int, Int ), ( List Int, Int ), List Int )   sig#: 6ecaa5dd   subst: v0 := ( ( List Int, Int ), ( List Int, Int ), List Int )
-      358:23-358:29 Str :: String
-      358:31-358:55 Call :: ( ( List Int, Int ), ( List Int, Int ), List Int )
-        358:31-358:35 VarTopLevel :: (Vector Int -> ( List Int, Int )) -> Int -> ( ( List Int, Int ), ( List Int, Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Int )   sig#: 145f56a6   subst: v0 := ( List Int, Int )
-        358:37-358:52 Binop :: Vector Int -> ( List Int, Int )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Int ), c := ( List Int, Int )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Int ), v2 := ( List Int, Int )
-          358:37-358:44 Call :: Vector Int -> ( Vector Int, Int )
-            358:37-358:42 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Int )   callee: author/project:Readorder.nLoop   use: gen
-            358:43-358:44 Int :: Int
-          358:48-358:52 VarTopLevel :: ( Vector Int, Int ) -> ( List Int, Int )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Int   sig#: e5c7af6a   subst: v0 := Int
-        358:54-358:55 Int :: Int
-  def c7 :: ( ( List Int, Int ), ( List Int, Int ), List Int )    [354:9-354:11]   id: author/project:Readorder.c7@354:9   sig: ( ( List Int, Int ), ( List Int, Int ), List Int )   kinds:    group: author/project:Readorder.c7@354:9 nonrec inferred
-    355:13-355:57 Call :: ( ( List Int, Int ), ( List Int, Int ), List Int )
-      355:13-355:22 VarDebug :: String -> ( ( List Int, Int ), ( List Int, Int ), List Int ) -> ( ( List Int, Int ), ( List Int, Int ), List Int )   callee: elm/core:Debug.log   instance: a := ( ( List Int, Int ), ( List Int, Int ), List Int )   sig#: 6ecaa5dd   subst: v0 := ( ( List Int, Int ), ( List Int, Int ), List Int )
-      355:23-355:30 Str :: String
-      355:32-355:57 Call :: ( ( List Int, Int ), ( List Int, Int ), List Int )
-        355:32-355:36 VarTopLevel :: (Vector Int -> ( List Int, Int )) -> Int -> ( ( List Int, Int ), ( List Int, Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Int )   sig#: 145f56a6   subst: v0 := ( List Int, Int )
-        355:38-355:54 Binop :: Vector Int -> ( List Int, Int )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Int ), c := ( List Int, Int )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Int ), v2 := ( List Int, Int )
-          355:38-355:46 Call :: Vector Int -> ( Vector Int, Int )
-            355:38-355:44 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Int )   callee: author/project:Readorder.nLater   use: gen
-            355:45-355:46 Int :: Int
-          355:50-355:54 VarTopLevel :: ( Vector Int, Int ) -> ( List Int, Int )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Int   sig#: e5c7af6a   subst: v0 := Int
-        355:56-355:57 Int :: Int
-  def c6 :: ( ( Vector Int, Vector Int, Int ), ( Vector Int, Vector Int, Int ), List Int )    [351:9-351:11]   id: author/project:Readorder.c6@351:9   sig: ( ( Vector Int, Vector Int, Int ), ( Vector Int, Vector Int, Int ), List Int )   kinds:    group: author/project:Readorder.c6@351:9 nonrec inferred
-    352:13-352:47 Call :: ( ( Vector Int, Vector Int, Int ), ( Vector Int, Vector Int, Int ), List Int )
-      352:13-352:22 VarDebug :: String -> ( ( Vector Int, Vector Int, Int ), ( Vector Int, Vector Int, Int ), List Int ) -> ( ( Vector Int, Vector Int, Int ), ( Vector Int, Vector Int, Int ), List Int )   callee: elm/core:Debug.log   instance: a := ( ( Vector Int, Vector Int, Int ), ( Vector Int, Vector Int, Int ), List Int )   sig#: 6ecaa5dd   subst: v0 := ( ( Vector Int, Vector Int, Int ), ( Vector Int, Vector Int, Int ), List Int )
-      352:23-352:29 Str :: String
-      352:31-352:47 Call :: ( ( Vector Int, Vector Int, Int ), ( Vector Int, Vector Int, Int ), List Int )
-        352:31-352:35 VarTopLevel :: (Vector Int -> ( Vector Int, Vector Int, Int )) -> Int -> ( ( Vector Int, Vector Int, Int ), ( Vector Int, Vector Int, Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( Vector Int, Vector Int, Int )   sig#: 145f56a6   subst: v0 := ( Vector Int, Vector Int, Int )
-        352:37-352:44 Call :: Vector Int -> ( Vector Int, Vector Int, Int )
-          352:37-352:42 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Vector Int, Int )   callee: author/project:Readorder.mHeld   use: gen
-          352:43-352:44 Int :: Int
-        352:46-352:47 Int :: Int
-  def c5 :: ( ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ) )    [348:9-348:11]   id: author/project:Readorder.c5@348:9   sig: ( ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ) )   kinds:    group: author/project:Readorder.c5@348:9 nonrec inferred
-    349:13-349:81 Call :: ( ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ) )
-      349:13-349:22 VarDebug :: String -> ( ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ) ) -> ( ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ) )   callee: elm/core:Debug.log   instance: a := ( ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ) )   sig#: 6ecaa5dd   subst: v0 := ( ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ) )
-      349:23-349:28 Str :: String
-      349:29-349:81 Pair :: ( ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ) )
-        349:31-349:54 Call :: ( ( List Int, Bool ), ( List Int, Bool ), List Int )
-          349:31-349:35 VarTopLevel :: (Vector Int -> ( List Int, Bool )) -> Int -> ( ( List Int, Bool ), ( List Int, Bool ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Bool )   sig#: 145f56a6   subst: v0 := ( List Int, Bool )
-          349:37-349:51 Binop :: Vector Int -> ( List Int, Bool )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Bool ), c := ( List Int, Bool )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Bool ), v2 := ( List Int, Bool )
-            349:37-349:43 Call :: Vector Int -> ( Vector Int, Bool )
-              349:37-349:41 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Bool )   callee: author/project:Readorder.mAnd   use: gen
-              349:42-349:43 Int :: Int
-            349:47-349:51 VarTopLevel :: ( Vector Int, Bool ) -> ( List Int, Bool )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Bool   sig#: e5c7af6a   subst: v0 := Bool
-          349:53-349:54 Int :: Int
-        349:56-349:79 Call :: ( ( List Int, Bool ), ( List Int, Bool ), List Int )
-          349:56-349:60 VarTopLevel :: (Vector Int -> ( List Int, Bool )) -> Int -> ( ( List Int, Bool ), ( List Int, Bool ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Bool )   sig#: 145f56a6   subst: v0 := ( List Int, Bool )
-          349:62-349:76 Binop :: Vector Int -> ( List Int, Bool )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Bool ), c := ( List Int, Bool )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Bool ), v2 := ( List Int, Bool )
-            349:62-349:68 Call :: Vector Int -> ( Vector Int, Bool )
-              349:62-349:66 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Bool )   callee: author/project:Readorder.mAnd   use: gen
-              349:67-349:68 Int :: Int
-            349:72-349:76 VarTopLevel :: ( Vector Int, Bool ) -> ( List Int, Bool )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Bool   sig#: e5c7af6a   subst: v0 := Bool
-          349:78-349:79 Int :: Int
-  def c4 :: ( ( List Int, Int ), ( List Int, Int ), List Int )    [345:9-345:11]   id: author/project:Readorder.c4@345:9   sig: ( ( List Int, Int ), ( List Int, Int ), List Int )   kinds:    group: author/project:Readorder.c4@345:9 nonrec inferred
-    346:13-346:53 Call :: ( ( List Int, Int ), ( List Int, Int ), List Int )
-      346:13-346:22 VarDebug :: String -> ( ( List Int, Int ), ( List Int, Int ), List Int ) -> ( ( List Int, Int ), ( List Int, Int ), List Int )   callee: elm/core:Debug.log   instance: a := ( ( List Int, Int ), ( List Int, Int ), List Int )   sig#: 6ecaa5dd   subst: v0 := ( ( List Int, Int ), ( List Int, Int ), List Int )
-      346:23-346:28 Str :: String
-      346:30-346:53 Call :: ( ( List Int, Int ), ( List Int, Int ), List Int )
-        346:30-346:34 VarTopLevel :: (Vector Int -> ( List Int, Int )) -> Int -> ( ( List Int, Int ), ( List Int, Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Int )   sig#: 145f56a6   subst: v0 := ( List Int, Int )
-        346:36-346:50 Binop :: Vector Int -> ( List Int, Int )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Int ), c := ( List Int, Int )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Int ), v2 := ( List Int, Int )
-          346:36-346:42 Call :: Vector Int -> ( Vector Int, Int )
-            346:36-346:40 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Int )   callee: author/project:Readorder.mLog   use: gen
-            346:41-346:42 Int :: Int
-          346:46-346:50 VarTopLevel :: ( Vector Int, Int ) -> ( List Int, Int )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Int   sig#: e5c7af6a   subst: v0 := Int
-        346:52-346:53 Int :: Int
-  def c3 :: ( ( List Int, Int ), ( List Int, Int ), List Int )    [342:9-342:11]   id: author/project:Readorder.c3@342:9   sig: ( ( List Int, Int ), ( List Int, Int ), List Int )   kinds:    group: author/project:Readorder.c3@342:9 nonrec inferred
-    343:13-343:57 Call :: ( ( List Int, Int ), ( List Int, Int ), List Int )
-      343:13-343:22 VarDebug :: String -> ( ( List Int, Int ), ( List Int, Int ), List Int ) -> ( ( List Int, Int ), ( List Int, Int ), List Int )   callee: elm/core:Debug.log   instance: a := ( ( List Int, Int ), ( List Int, Int ), List Int )   sig#: 6ecaa5dd   subst: v0 := ( ( List Int, Int ), ( List Int, Int ), List Int )
-      343:23-343:30 Str :: String
-      343:32-343:57 Call :: ( ( List Int, Int ), ( List Int, Int ), List Int )
-        343:32-343:36 VarTopLevel :: (Vector Int -> ( List Int, Int )) -> Int -> ( ( List Int, Int ), ( List Int, Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Int )   sig#: 145f56a6   subst: v0 := ( List Int, Int )
-        343:38-343:54 Binop :: Vector Int -> ( List Int, Int )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Int ), c := ( List Int, Int )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Int ), v2 := ( List Int, Int )
-          343:38-343:46 Call :: Vector Int -> ( Vector Int, Int )
-            343:38-343:44 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Int )   callee: author/project:Readorder.mCrash   use: gen
-            343:45-343:46 Int :: Int
-          343:50-343:54 VarTopLevel :: ( Vector Int, Int ) -> ( List Int, Int )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Int   sig#: e5c7af6a   subst: v0 := Int
-        343:56-343:57 Int :: Int
-  def c2 :: ( ( ( List Int, Int ), ( List Int, Int ), List Int ), ( ( List Int, Int ), ( List Int, Int ), List Int ) )    [339:9-339:11]   id: author/project:Readorder.c2@339:9   sig: ( ( ( List Int, Int ), ( List Int, Int ), List Int ), ( ( List Int, Int ), ( List Int, Int ), List Int ) )   kinds:    group: author/project:Readorder.c2@339:9 nonrec inferred
-    340:13-340:90 Call :: ( ( ( List Int, Int ), ( List Int, Int ), List Int ), ( ( List Int, Int ), ( List Int, Int ), List Int ) )
-      340:13-340:22 VarDebug :: String -> ( ( ( List Int, Int ), ( List Int, Int ), List Int ), ( ( List Int, Int ), ( List Int, Int ), List Int ) ) -> ( ( ( List Int, Int ), ( List Int, Int ), List Int ), ( ( List Int, Int ), ( List Int, Int ), List Int ) )   callee: elm/core:Debug.log   instance: a := ( ( ( List Int, Int ), ( List Int, Int ), List Int ), ( ( List Int, Int ), ( List Int, Int ), List Int ) )   sig#: 6ecaa5dd   subst: v0 := ( ( ( List Int, Int ), ( List Int, Int ), List Int ), ( ( List Int, Int ), ( List Int, Int ), List Int ) )
-      340:23-340:31 Str :: String
-      340:32-340:90 Pair :: ( ( ( List Int, Int ), ( List Int, Int ), List Int ), ( ( List Int, Int ), ( List Int, Int ), List Int ) )
-        340:34-340:60 Call :: ( ( List Int, Int ), ( List Int, Int ), List Int )
-          340:34-340:38 VarTopLevel :: (Vector Int -> ( List Int, Int )) -> Int -> ( ( List Int, Int ), ( List Int, Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Int )   sig#: 145f56a6   subst: v0 := ( List Int, Int )
-          340:40-340:57 Binop :: Vector Int -> ( List Int, Int )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Int ), c := ( List Int, Int )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Int ), v2 := ( List Int, Int )
-            340:40-340:49 Call :: Vector Int -> ( Vector Int, Int )
-              340:40-340:47 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Int )   callee: author/project:Readorder.nBranch   use: gen
-              340:48-340:49 Int :: Int
-            340:53-340:57 VarTopLevel :: ( Vector Int, Int ) -> ( List Int, Int )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Int   sig#: e5c7af6a   subst: v0 := Int
-          340:59-340:60 Int :: Int
-        340:62-340:88 Call :: ( ( List Int, Int ), ( List Int, Int ), List Int )
-          340:62-340:66 VarTopLevel :: (Vector Int -> ( List Int, Int )) -> Int -> ( ( List Int, Int ), ( List Int, Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Int )   sig#: 145f56a6   subst: v0 := ( List Int, Int )
-          340:68-340:85 Binop :: Vector Int -> ( List Int, Int )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Int ), c := ( List Int, Int )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Int ), v2 := ( List Int, Int )
-            340:68-340:77 Call :: Vector Int -> ( Vector Int, Int )
-              340:68-340:75 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Int )   callee: author/project:Readorder.nBranch   use: gen
-              340:76-340:77 Int :: Int
-            340:81-340:85 VarTopLevel :: ( Vector Int, Int ) -> ( List Int, Int )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Int   sig#: e5c7af6a   subst: v0 := Int
-          340:87-340:88 Int :: Int
-  def c1 :: ( ( Int, Vector Int ), ( Int, Vector Int ), List Int )    [336:9-336:11]   id: author/project:Readorder.c1@336:9   sig: ( ( Int, Vector Int ), ( Int, Vector Int ), List Int )   kinds:    group: author/project:Readorder.c1@336:9 nonrec inferred
-    337:13-337:49 Call :: ( ( Int, Vector Int ), ( Int, Vector Int ), List Int )
-      337:13-337:22 VarDebug :: String -> ( ( Int, Vector Int ), ( Int, Vector Int ), List Int ) -> ( ( Int, Vector Int ), ( Int, Vector Int ), List Int )   callee: elm/core:Debug.log   instance: a := ( ( Int, Vector Int ), ( Int, Vector Int ), List Int )   sig#: 6ecaa5dd   subst: v0 := ( ( Int, Vector Int ), ( Int, Vector Int ), List Int )
-      337:23-337:30 Str :: String
-      337:32-337:49 Call :: ( ( Int, Vector Int ), ( Int, Vector Int ), List Int )
-        337:32-337:36 VarTopLevel :: (Vector Int -> ( Int, Vector Int )) -> Int -> ( ( Int, Vector Int ), ( Int, Vector Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( Int, Vector Int )   sig#: 145f56a6   subst: v0 := ( Int, Vector Int )
-        337:38-337:46 Call :: Vector Int -> ( Int, Vector Int )
-          337:38-337:44 VarTopLevel :: Int -> Vector Int -> ( Int, Vector Int )   callee: author/project:Readorder.nFirst   use: gen
-          337:45-337:46 Int :: Int
-        337:48-337:49 Int :: Int
-  def b4 :: ( ( Shape, Int ), ( Shape, Int ) )    [333:9-333:11]   id: author/project:Readorder.b4@333:9   sig: ( ( Shape, Int ), ( Shape, Int ) )   kinds:    group: author/project:Readorder.b4@333:9 nonrec inferred
-    334:13-334:92 Call :: ( ( Shape, Int ), ( Shape, Int ) )
-      334:13-334:22 VarDebug :: String -> ( ( Shape, Int ), ( Shape, Int ) ) -> ( ( Shape, Int ), ( Shape, Int ) )   callee: elm/core:Debug.log   instance: a := ( ( Shape, Int ), ( Shape, Int ) )   sig#: 6ecaa5dd   subst: v0 := ( ( Shape, Int ), ( Shape, Int ) )
-      334:23-334:29 Str :: String
-      334:30-334:92 Pair :: ( ( Shape, Int ), ( Shape, Int ) )
-        334:32-334:44 Call :: ( Shape, Int )
-          334:32-334:37 VarTopLevel :: Shape -> ( Shape, Int )   callee: author/project:Readorder.mCase   use: gen
-          334:39-334:44 Call :: Shape
-            334:39-334:42 VarCtor :: Int -> Shape   callee: author/project:Readorder.Dot
-            334:43-334:44 Int :: Int
-        334:47-334:87 Call :: ( Shape, Int )
-          334:47-334:52 VarTopLevel :: Shape -> ( Shape, Int )   callee: author/project:Readorder.mCase   use: gen
-          334:54-334:87 Call :: Shape
-            334:54-334:58 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Readorder.Pair
-            334:60-334:65 Call :: Shape
-              334:60-334:63 VarCtor :: Int -> Shape   callee: author/project:Readorder.Dot
-              334:64-334:65 Int :: Int
-            334:68-334:87 Call :: Shape
-              334:68-334:72 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Readorder.Pair
-              334:74-334:79 Call :: Shape
-                334:74-334:77 VarCtor :: Int -> Shape   callee: author/project:Readorder.Dot
-                334:78-334:79 Int :: Int
-              334:82-334:87 Call :: Shape
-                334:82-334:85 VarCtor :: Int -> Shape   callee: author/project:Readorder.Dot
-                334:86-334:87 Int :: Int
-  def b3 :: ( List ( Vector Int, Int ), ( List ( Vector Int, Int ), List ( Vector Int, Int ), List Int ) )    [330:9-330:11]   id: author/project:Readorder.b3@330:9   sig: ( List ( Vector Int, Int ), ( List ( Vector Int, Int ), List ( Vector Int, Int ), List Int ) )   kinds:    group: author/project:Readorder.b3@330:9 nonrec inferred
-    331:13-331:78 Call :: ( List ( Vector Int, Int ), ( List ( Vector Int, Int ), List ( Vector Int, Int ), List Int ) )
-      331:13-331:22 VarDebug :: String -> ( List ( Vector Int, Int ), ( List ( Vector Int, Int ), List ( Vector Int, Int ), List Int ) ) -> ( List ( Vector Int, Int ), ( List ( Vector Int, Int ), List ( Vector Int, Int ), List Int ) )   callee: elm/core:Debug.log   instance: a := ( List ( Vector Int, Int ), ( List ( Vector Int, Int ), List ( Vector Int, Int ), List Int ) )   sig#: 6ecaa5dd   subst: v0 := ( List ( Vector Int, Int ), ( List ( Vector Int, Int ), List ( Vector Int, Int ), List Int ) )
-      331:23-331:28 Str :: String
-      331:29-331:78 Pair :: ( List ( Vector Int, Int ), ( List ( Vector Int, Int ), List ( Vector Int, Int ), List Int ) )
-        331:31-331:50 Call :: List ( Vector Int, Int )
-          331:31-331:35 VarTopLevel :: Vector Int -> Vector Int -> List ( Vector Int, Int )   callee: author/project:Readorder.mTwo   use: gen
-          331:37-331:42 Call :: Vector Int
-            331:37-331:40 VarTopLevel :: Int -> Vector Int   callee: author/project:Readorder.vec   use: gen
-            331:41-331:42 Int :: Int
-          331:45-331:50 Call :: Vector Int
-            331:45-331:48 VarTopLevel :: Int -> Vector Int   callee: author/project:Readorder.vec   use: gen
-            331:49-331:50 Int :: Int
-        331:53-331:76 Call :: ( List ( Vector Int, Int ), List ( Vector Int, Int ), List Int )
-          331:53-331:57 VarTopLevel :: (Vector Int -> List ( Vector Int, Int )) -> Int -> ( List ( Vector Int, Int ), List ( Vector Int, Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := List ( Vector Int, Int )   sig#: 145f56a6   subst: v0 := List ( Vector Int, Int )
-          331:59-331:73 Lambda :: Vector Int -> List ( Vector Int, Int )
-            331:60-331:61 PVar v :: Vector Int
-            331:65-331:73 Call :: List ( Vector Int, Int )
-              331:65-331:69 VarTopLevel :: Vector Int -> Vector Int -> List ( Vector Int, Int )   callee: author/project:Readorder.mTwo   use: gen
-              331:70-331:71 VarLocal :: Vector Int
-              331:72-331:73 VarLocal :: Vector Int
-          331:75-331:76 Int :: Int
-  def b2 :: ( ( Array Int, Int ), ( Array Int, Int ), Array Int )    [327:9-327:11]   id: author/project:Readorder.b2@327:9   sig: ( ( Array Int, Int ), ( Array Int, Int ), Array Int )   kinds:    group: author/project:Readorder.b2@327:9 nonrec inferred
-    328:13-328:103 Call :: ( ( Array Int, Int ), ( Array Int, Int ), Array Int )
-      328:13-328:22 VarDebug :: String -> ( ( Array Int, Int ), ( Array Int, Int ), Array Int ) -> ( ( Array Int, Int ), ( Array Int, Int ), Array Int )   callee: elm/core:Debug.log   instance: a := ( ( Array Int, Int ), ( Array Int, Int ), Array Int )   sig#: 6ecaa5dd   subst: v0 := ( ( Array Int, Int ), ( Array Int, Int ), Array Int )
-      328:23-328:30 Str :: String
-      328:32-328:103 Call :: ( ( Array Int, Int ), ( Array Int, Int ), Array Int )
-        328:32-328:36 VarTopLevel :: (Array Int -> ( Array Int, Int )) -> Array Int -> Array Int -> ( ( Array Int, Int ), ( Array Int, Int ), Array Int )   callee: author/project:Readorder.both   use: gen   instance: a := Array Int, b2 := ( Array Int, Int )   sig#: 519e7c8f   subst: v0 := Array Int, v1 := ( Array Int, Int )
-        328:38-328:46 Call :: Array Int -> ( Array Int, Int )
-          328:38-328:44 VarTopLevel :: Int -> Array Int -> ( Array Int, Int )   callee: author/project:Readorder.mArray   use: gen
-          328:45-328:46 Int :: Int
-        328:49-328:72 Call :: Array Int
-          328:49-328:63 VarForeign :: List Int -> Array Int   callee: elm/core:Array.fromList   instance: a := Int   sig#: ad16019a   subst: v0 := Int
-          328:64-328:72 List :: List Int
-            328:66-328:67 Int :: Int
-            328:69-328:70 Int :: Int
-        328:75-328:103 Call :: Array Int
-          328:75-328:91 VarForeign :: Int -> (Int -> Int) -> Array Int   callee: elm/core:Array.initialize   instance: a := Int   sig#: 6241b1a2   subst: v0 := Int
-          328:92-328:94 Int :: Int
-          328:95-328:103 VarForeign :: Int -> Int   callee: elm/core:Basics.identity   instance: a := Int   sig#: 1f734da5   subst: v0 := Int
-  def b1 :: ( ( Vector Int, Vector Int, List Int ), ( Vector Int, Vector Int, List Int ) )    [324:9-324:11]   id: author/project:Readorder.b1@324:9   sig: ( ( Vector Int, Vector Int, List Int ), ( Vector Int, Vector Int, List Int ) )   kinds:    group: author/project:Readorder.b1@324:9 nonrec inferred
-    325:13-325:68 Call :: ( ( Vector Int, Vector Int, List Int ), ( Vector Int, Vector Int, List Int ) )
-      325:13-325:22 VarDebug :: String -> ( ( Vector Int, Vector Int, List Int ), ( Vector Int, Vector Int, List Int ) ) -> ( ( Vector Int, Vector Int, List Int ), ( Vector Int, Vector Int, List Int ) )   callee: elm/core:Debug.log   instance: a := ( ( Vector Int, Vector Int, List Int ), ( Vector Int, Vector Int, List Int ) )   sig#: 6ecaa5dd   subst: v0 := ( ( Vector Int, Vector Int, List Int ), ( Vector Int, Vector Int, List Int ) )
-      325:23-325:29 Str :: String
-      325:30-325:68 Pair :: ( ( Vector Int, Vector Int, List Int ), ( Vector Int, Vector Int, List Int ) )
-        325:32-325:48 Call :: ( Vector Int, Vector Int, List Int )
-          325:32-325:36 VarTopLevel :: (Vector Int -> Vector Int) -> Int -> ( Vector Int, Vector Int, List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := Vector Int   sig#: 145f56a6   subst: v0 := Vector Int
-          325:38-325:45 Call :: Vector Int -> Vector Int
-            325:38-325:43 VarTopLevel :: Int -> Vector Int -> Vector Int   callee: author/project:Readorder.mCall   use: gen
-            325:44-325:45 Int :: Int
-          325:47-325:48 Int :: Int
-        325:50-325:66 Call :: ( Vector Int, Vector Int, List Int )
-          325:50-325:54 VarTopLevel :: (Vector Int -> Vector Int) -> Int -> ( Vector Int, Vector Int, List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := Vector Int   sig#: 145f56a6   subst: v0 := Vector Int
-          325:56-325:63 Call :: Vector Int -> Vector Int
-            325:56-325:61 VarTopLevel :: Int -> Vector Int -> Vector Int   callee: author/project:Readorder.mCall   use: gen
-            325:62-325:63 Int :: Int
-          325:65-325:66 Int :: Int
-  def a9 :: ( ( ( Int, Vector Int ), List Int ), ( ( Int, Vector Int ), List Int ), List Int )    [321:9-321:11]   id: author/project:Readorder.a9@321:9   sig: ( ( ( Int, Vector Int ), List Int ), ( ( Int, Vector Int ), List Int ), List Int )   kinds:    group: author/project:Readorder.a9@321:9 nonrec inferred
-    322:13-322:51 Call :: ( ( ( Int, Vector Int ), List Int ), ( ( Int, Vector Int ), List Int ), List Int )
-      322:13-322:22 VarDebug :: String -> ( ( ( Int, Vector Int ), List Int ), ( ( Int, Vector Int ), List Int ), List Int ) -> ( ( ( Int, Vector Int ), List Int ), ( ( Int, Vector Int ), List Int ), List Int )   callee: elm/core:Debug.log   instance: a := ( ( ( Int, Vector Int ), List Int ), ( ( Int, Vector Int ), List Int ), List Int )   sig#: 6ecaa5dd   subst: v0 := ( ( ( Int, Vector Int ), List Int ), ( ( Int, Vector Int ), List Int ), List Int )
-      322:23-322:31 Str :: String
-      322:33-322:51 Call :: ( ( ( Int, Vector Int ), List Int ), ( ( Int, Vector Int ), List Int ), List Int )
-        322:33-322:37 VarTopLevel :: (Vector Int -> ( ( Int, Vector Int ), List Int )) -> Int -> ( ( ( Int, Vector Int ), List Int ), ( ( Int, Vector Int ), List Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( ( Int, Vector Int ), List Int )   sig#: 145f56a6   subst: v0 := ( ( Int, Vector Int ), List Int )
-        322:39-322:48 Call :: Vector Int -> ( ( Int, Vector Int ), List Int )
-          322:39-322:46 VarTopLevel :: Int -> Vector Int -> ( ( Int, Vector Int ), List Int )   callee: author/project:Readorder.mNested   use: gen
-          322:47-322:48 Int :: Int
-        322:50-322:51 Int :: Int
-  def a8 :: ( ( Model, Int ), ( Model, Int ), Model )    [318:9-318:11]   id: author/project:Readorder.a8@318:9   sig: ( ( Model, Int ), ( Model, Int ), Model )   kinds:    group: author/project:Readorder.a8@318:9 nonrec inferred
-    319:13-319:66 Call :: ( ( Model, Int ), ( Model, Int ), Model )
-      319:13-319:22 VarDebug :: String -> ( ( Model, Int ), ( Model, Int ), Model ) -> ( ( Model, Int ), ( Model, Int ), Model )   callee: elm/core:Debug.log   instance: a := ( ( Model, Int ), ( Model, Int ), Model )   sig#: 6ecaa5dd   subst: v0 := ( ( Model, Int ), ( Model, Int ), Model )
-      319:23-319:30 Str :: String
-      319:32-319:66 Call :: ( ( Model, Int ), ( Model, Int ), Model )
-        319:32-319:36 VarTopLevel :: (Model -> ( Model, Int )) -> Model -> Model -> ( ( Model, Int ), ( Model, Int ), Model )   callee: author/project:Readorder.both   use: gen   instance: a := { name : String, count : Int, extra : Vector String, terms : Vector Int, zlength : Int }, b2 := ( Model, Int )   sig#: 519e7c8f   subst: v0 := { name : String, count : Int, extra : Vector String, terms : Vector Int, zlength : Int }, v1 := ( Model, Int )
-        319:38-319:46 Call :: Model -> ( Model, Int )
-          319:38-319:44 VarTopLevel :: Int -> Model -> ( Model, Int )   callee: author/project:Readorder.mField   use: gen
-          319:45-319:46 Int :: Int
-        319:49-319:56 Call :: Model
-          319:49-319:54 VarTopLevel :: Int -> Model   callee: author/project:Readorder.model   use: gen
-          319:55-319:56 Int :: Int
-        319:59-319:66 Call :: Model
-          319:59-319:64 VarTopLevel :: Int -> Model   callee: author/project:Readorder.model   use: gen
-          319:65-319:66 Int :: Int
-  def a7 :: ( Model, Model, Model )    [315:9-315:11]   id: author/project:Readorder.a7@315:9   sig: ( Model, Model, Model )   kinds:    group: author/project:Readorder.a7@315:9 nonrec inferred
-    316:13-316:68 Call :: ( Model, Model, Model )
-      316:13-316:22 VarDebug :: String -> ( Model, Model, Model ) -> ( Model, Model, Model )   callee: elm/core:Debug.log   instance: a := ( Model, Model, Model )   sig#: 6ecaa5dd   subst: v0 := ( Model, Model, Model )
-      316:23-316:31 Str :: String
-      316:33-316:68 Call :: ( Model, Model, Model )
-        316:33-316:37 VarTopLevel :: (Model -> Model) -> Model -> Model -> ( Model, Model, Model )   callee: author/project:Readorder.both   use: gen   instance: a := { name : String, count : Int, extra : Vector String, terms : Vector Int, zlength : Int }, b2 := { name : String, count : Int, extra : Vector String, terms : Vector Int, zlength : Int }   sig#: 519e7c8f   subst: v0 := { name : String, count : Int, extra : Vector String, terms : Vector Int, zlength : Int }, v1 := { name : String, count : Int, extra : Vector String, terms : Vector Int, zlength : Int }
-        316:39-316:48 Call :: Model -> Model
-          316:39-316:46 VarTopLevel :: Int -> Model -> Model   callee: author/project:Readorder.mRecord   use: gen
-          316:47-316:48 Int :: Int
-        316:51-316:58 Call :: Model
-          316:51-316:56 VarTopLevel :: Int -> Model   callee: author/project:Readorder.model   use: gen
-          316:57-316:58 Int :: Int
-        316:61-316:68 Call :: Model
-          316:61-316:66 VarTopLevel :: Int -> Model   callee: author/project:Readorder.model   use: gen
-          316:67-316:68 Int :: Int
-  def a6 :: ( ( ( List Int, Int ), ( List Int, Int ), List Int ), ( ( List Int, Int ), ( List Int, Int ), List Int ) )    [312:9-312:11]   id: author/project:Readorder.a6@312:9   sig: ( ( ( List Int, Int ), ( List Int, Int ), List Int ), ( ( List Int, Int ), ( List Int, Int ), List Int ) )   kinds:    group: author/project:Readorder.a6@312:9 nonrec inferred
-    313:13-313:93 Call :: ( ( ( List Int, Int ), ( List Int, Int ), List Int ), ( ( List Int, Int ), ( List Int, Int ), List Int ) )
-      313:13-313:22 VarDebug :: String -> ( ( ( List Int, Int ), ( List Int, Int ), List Int ), ( ( List Int, Int ), ( List Int, Int ), List Int ) ) -> ( ( ( List Int, Int ), ( List Int, Int ), List Int ), ( ( List Int, Int ), ( List Int, Int ), List Int ) )   callee: elm/core:Debug.log   instance: a := ( ( ( List Int, Int ), ( List Int, Int ), List Int ), ( ( List Int, Int ), ( List Int, Int ), List Int ) )   sig#: 6ecaa5dd   subst: v0 := ( ( ( List Int, Int ), ( List Int, Int ), List Int ), ( ( List Int, Int ), ( List Int, Int ), List Int ) )
-      313:23-313:32 Str :: String
-      313:33-313:93 Pair :: ( ( ( List Int, Int ), ( List Int, Int ), List Int ), ( ( List Int, Int ), ( List Int, Int ), List Int ) )
-        313:35-313:62 Call :: ( ( List Int, Int ), ( List Int, Int ), List Int )
-          313:35-313:39 VarTopLevel :: (Vector Int -> ( List Int, Int )) -> Int -> ( ( List Int, Int ), ( List Int, Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Int )   sig#: 145f56a6   subst: v0 := ( List Int, Int )
-          313:41-313:59 Binop :: Vector Int -> ( List Int, Int )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Int ), c := ( List Int, Int )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Int ), v2 := ( List Int, Int )
-            313:41-313:51 Call :: Vector Int -> ( Vector Int, Int )
-              313:41-313:49 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Int )   callee: author/project:Readorder.mDefault   use: gen
-              313:50-313:51 Int :: Int
-            313:55-313:59 VarTopLevel :: ( Vector Int, Int ) -> ( List Int, Int )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Int   sig#: e5c7af6a   subst: v0 := Int
-          313:61-313:62 Int :: Int
-        313:64-313:91 Call :: ( ( List Int, Int ), ( List Int, Int ), List Int )
-          313:64-313:68 VarTopLevel :: (Vector Int -> ( List Int, Int )) -> Int -> ( ( List Int, Int ), ( List Int, Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Int )   sig#: 145f56a6   subst: v0 := ( List Int, Int )
-          313:70-313:88 Binop :: Vector Int -> ( List Int, Int )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Int ), c := ( List Int, Int )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Int ), v2 := ( List Int, Int )
-            313:70-313:80 Call :: Vector Int -> ( Vector Int, Int )
-              313:70-313:78 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Int )   callee: author/project:Readorder.mDefault   use: gen
-              313:79-313:80 Int :: Int
-            313:84-313:88 VarTopLevel :: ( Vector Int, Int ) -> ( List Int, Int )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Int   sig#: e5c7af6a   subst: v0 := Int
-          313:90-313:91 Int :: Int
-  def a5 :: ( ( Vector String, Maybe String ), ( Vector String, Maybe String ), ( Vector String, Maybe String ) )    [309:9-309:11]   id: author/project:Readorder.a5@309:9   sig: ( ( Vector String, Maybe String ), ( Vector String, Maybe String ), ( Vector String, Maybe String ) )   kinds:    group: author/project:Readorder.a5@309:9 nonrec inferred
-    310:13-310:114 Call :: ( ( Vector String, Maybe String ), ( Vector String, Maybe String ), ( Vector String, Maybe String ) )
-      310:13-310:22 VarDebug :: String -> ( ( Vector String, Maybe String ), ( Vector String, Maybe String ), ( Vector String, Maybe String ) ) -> ( ( Vector String, Maybe String ), ( Vector String, Maybe String ), ( Vector String, Maybe String ) )   callee: elm/core:Debug.log   instance: a := ( ( Vector String, Maybe String ), ( Vector String, Maybe String ), ( Vector String, Maybe String ) )   sig#: 6ecaa5dd   subst: v0 := ( ( Vector String, Maybe String ), ( Vector String, Maybe String ), ( Vector String, Maybe String ) )
-      310:23-310:31 Str :: String
-      310:32-310:114 Triple :: ( ( Vector String, Maybe String ), ( Vector String, Maybe String ), ( Vector String, Maybe String ) )
-        310:34-310:73 Call :: ( Vector String, Maybe String )
-          310:34-310:41 VarTopLevel :: Int -> Vector String -> ( Vector String, Maybe String )   callee: author/project:Readorder.mGetRef   use: gen
-          310:42-310:43 Int :: Int
-          310:45-310:73 Call :: Vector String
-            310:45-310:60 VarForeign :: List String -> Vector String   callee: author/project:Vector.fromList   instance: a := String   sig#: 87d340af   subst: v0 := String
-            310:61-310:73 List :: List String
-              310:63-310:66 Str :: String
-              310:68-310:71 Str :: String
-        310:76-310:93 Call :: ( Vector String, Maybe String )
-          310:76-310:83 VarTopLevel :: Int -> Vector String -> ( Vector String, Maybe String )   callee: author/project:Readorder.mGetRef   use: gen
-          310:84-310:85 Int :: Int
-          310:86-310:93 VarTopLevel :: Vector String   callee: author/project:Readorder.strings   use: gen
-        310:95-310:112 Call :: ( Vector String, Maybe String )
-          310:95-310:102 VarTopLevel :: Int -> Vector String -> ( Vector String, Maybe String )   callee: author/project:Readorder.mGetRef   use: gen
-          310:103-310:104 Int :: Int
-          310:105-310:112 VarTopLevel :: Vector String   callee: author/project:Readorder.strings   use: gen
-  def a4 :: ( ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ), ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ), ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ) )    [306:9-306:11]   id: author/project:Readorder.a4@306:9   sig: ( ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ), ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ), ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ) )   kinds:    group: author/project:Readorder.a4@306:9 nonrec inferred
-    307:13-307:107 Call :: ( ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ), ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ), ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ) )
-      307:13-307:22 VarDebug :: String -> ( ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ), ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ), ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ) ) -> ( ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ), ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ), ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ) )   callee: elm/core:Debug.log   instance: a := ( ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ), ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ), ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ) )   sig#: 6ecaa5dd   subst: v0 := ( ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ), ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ), ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ) )
-      307:23-307:28 Str :: String
-      307:29-307:107 Triple :: ( ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ), ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ), ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ) )
-        307:31-307:54 Call :: ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int )
-          307:31-307:35 VarTopLevel :: (Vector Int -> ( List Int, Maybe Int )) -> Int -> ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Maybe Int )   sig#: 145f56a6   subst: v0 := ( List Int, Maybe Int )
-          307:37-307:51 Binop :: Vector Int -> ( List Int, Maybe Int )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Maybe Int ), c := ( List Int, Maybe Int )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Maybe Int ), v2 := ( List Int, Maybe Int )
-            307:37-307:43 Call :: Vector Int -> ( Vector Int, Maybe Int )
-              307:37-307:41 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Maybe Int )   callee: author/project:Readorder.mGet   use: gen
-              307:42-307:43 Int :: Int
-            307:47-307:51 VarTopLevel :: ( Vector Int, Maybe Int ) -> ( List Int, Maybe Int )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Maybe Int   sig#: e5c7af6a   subst: v0 := Maybe Int
-          307:53-307:54 Int :: Int
-        307:56-307:79 Call :: ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int )
-          307:56-307:60 VarTopLevel :: (Vector Int -> ( List Int, Maybe Int )) -> Int -> ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Maybe Int )   sig#: 145f56a6   subst: v0 := ( List Int, Maybe Int )
-          307:62-307:76 Binop :: Vector Int -> ( List Int, Maybe Int )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Maybe Int ), c := ( List Int, Maybe Int )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Maybe Int ), v2 := ( List Int, Maybe Int )
-            307:62-307:68 Call :: Vector Int -> ( Vector Int, Maybe Int )
-              307:62-307:66 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Maybe Int )   callee: author/project:Readorder.mGet   use: gen
-              307:67-307:68 Int :: Int
-            307:72-307:76 VarTopLevel :: ( Vector Int, Maybe Int ) -> ( List Int, Maybe Int )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Maybe Int   sig#: e5c7af6a   subst: v0 := Maybe Int
-          307:78-307:79 Int :: Int
-        307:81-307:105 Call :: ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int )
-          307:81-307:85 VarTopLevel :: (Vector Int -> ( List Int, Maybe Int )) -> Int -> ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Maybe Int )   sig#: 145f56a6   subst: v0 := ( List Int, Maybe Int )
-          307:87-307:102 Binop :: Vector Int -> ( List Int, Maybe Int )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Maybe Int ), c := ( List Int, Maybe Int )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Maybe Int ), v2 := ( List Int, Maybe Int )
-            307:87-307:94 Call :: Vector Int -> ( Vector Int, Maybe Int )
-              307:87-307:91 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Maybe Int )   callee: author/project:Readorder.mGet   use: gen
-              307:92-307:94 Negate :: Int
-                307:93-307:94 Int :: Int
-            307:98-307:102 VarTopLevel :: ( Vector Int, Maybe Int ) -> ( List Int, Maybe Int )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Maybe Int   sig#: e5c7af6a   subst: v0 := Maybe Int
-          307:104-307:105 Int :: Int
-  def a3 :: ( ( Terms, VarId ), ( Terms, VarId ), Terms )    [303:9-303:11]   id: author/project:Readorder.a3@303:9   sig: ( ( Terms, VarId ), ( Terms, VarId ), Terms )   kinds:    group: author/project:Readorder.a3@303:9 nonrec inferred
-    304:13-304:100 Call :: ( ( Terms, VarId ), ( Terms, VarId ), Terms )
-      304:13-304:22 VarDebug :: String -> ( ( Terms, VarId ), ( Terms, VarId ), Terms ) -> ( ( Terms, VarId ), ( Terms, VarId ), Terms )   callee: elm/core:Debug.log   instance: a := ( ( Terms, VarId ), ( Terms, VarId ), Terms )   sig#: 6ecaa5dd   subst: v0 := ( ( Terms, VarId ), ( Terms, VarId ), Terms )
-      304:23-304:29 Str :: String
-      304:31-304:100 Call :: ( ( Terms, VarId ), ( Terms, VarId ), Terms )
-        304:31-304:35 VarTopLevel :: (Terms -> ( Terms, VarId )) -> Terms -> Terms -> ( ( Terms, VarId ), ( Terms, VarId ), Terms )   callee: author/project:Readorder.both   use: gen   instance: a := Terms, b2 := ( Terms, VarId )   sig#: 519e7c8f   subst: v0 := Terms, v1 := ( Terms, VarId )
-        304:37-304:46 Call :: Terms -> ( Terms, VarId )
-          304:37-304:42 VarTopLevel :: String -> Terms -> ( Terms, VarId )   callee: author/project:Readorder.mCtor   use: gen
-          304:43-304:46 Str :: String
-        304:49-304:82 Call :: Terms
-          304:49-304:54 VarCtor :: Vector String -> Int -> Terms   callee: author/project:Readorder.Terms
-          304:56-304:79 Call :: Vector String
-            304:56-304:71 VarForeign :: List String -> Vector String   callee: author/project:Vector.fromList   instance: a := String   sig#: 87d340af   subst: v0 := String
-            304:72-304:79 List :: List String
-              304:74-304:77 Str :: String
-          304:81-304:82 Int :: Int
-        304:85-304:100 Call :: Terms
-          304:85-304:90 VarCtor :: Vector String -> Int -> Terms   callee: author/project:Readorder.Terms
-          304:91-304:98 VarTopLevel :: Vector String   callee: author/project:Readorder.strings   use: gen
-          304:99-304:100 Int :: Int
-  def a2 :: ( ( List Int, Int ), ( List Int, Int ), List Int )    [300:9-300:11]   id: author/project:Readorder.a2@300:9   sig: ( ( List Int, Int ), ( List Int, Int ), List Int )   kinds:    group: author/project:Readorder.a2@300:9 nonrec inferred
-    301:13-301:53 Call :: ( ( List Int, Int ), ( List Int, Int ), List Int )
-      301:13-301:22 VarDebug :: String -> ( ( List Int, Int ), ( List Int, Int ), List Int ) -> ( ( List Int, Int ), ( List Int, Int ), List Int )   callee: elm/core:Debug.log   instance: a := ( ( List Int, Int ), ( List Int, Int ), List Int )   sig#: 6ecaa5dd   subst: v0 := ( ( List Int, Int ), ( List Int, Int ), List Int )
-      301:23-301:28 Str :: String
-      301:30-301:53 Call :: ( ( List Int, Int ), ( List Int, Int ), List Int )
-        301:30-301:34 VarTopLevel :: (Vector Int -> ( List Int, Int )) -> Int -> ( ( List Int, Int ), ( List Int, Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Int )   sig#: 145f56a6   subst: v0 := ( List Int, Int )
-        301:36-301:50 Binop :: Vector Int -> ( List Int, Int )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Int ), c := ( List Int, Int )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Int ), v2 := ( List Int, Int )
-          301:36-301:42 Call :: Vector Int -> ( Vector Int, Int )
-            301:36-301:40 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Int )   callee: author/project:Readorder.mSum   use: gen
-            301:41-301:42 Int :: Int
-          301:46-301:50 VarTopLevel :: ( Vector Int, Int ) -> ( List Int, Int )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Int   sig#: e5c7af6a   subst: v0 := Int
-        301:52-301:53 Int :: Int
-  def a1 :: ( ( List Int, Int ), ( List Int, Int ), List Int )    [297:9-297:11]   id: author/project:Readorder.a1@297:9   sig: ( ( List Int, Int ), ( List Int, Int ), List Int )   kinds:    group: author/project:Readorder.a1@297:9 nonrec inferred
-    298:13-298:57 Call :: ( ( List Int, Int ), ( List Int, Int ), List Int )
-      298:13-298:22 VarDebug :: String -> ( ( List Int, Int ), ( List Int, Int ), List Int ) -> ( ( List Int, Int ), ( List Int, Int ), List Int )   callee: elm/core:Debug.log   instance: a := ( ( List Int, Int ), ( List Int, Int ), List Int )   sig#: 6ecaa5dd   subst: v0 := ( ( List Int, Int ), ( List Int, Int ), List Int )
-      298:23-298:30 Str :: String
-      298:32-298:57 Call :: ( ( List Int, Int ), ( List Int, Int ), List Int )
-        298:32-298:36 VarTopLevel :: (Vector Int -> ( List Int, Int )) -> Int -> ( ( List Int, Int ), ( List Int, Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Int )   sig#: 145f56a6   subst: v0 := ( List Int, Int )
-        298:38-298:54 Binop :: Vector Int -> ( List Int, Int )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Int ), c := ( List Int, Int )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Int ), v2 := ( List Int, Int )
-          298:38-298:46 Call :: Vector Int -> ( Vector Int, Int )
-            298:38-298:44 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Int )   callee: author/project:Readorder.mTuple   use: gen
-            298:45-298:46 Int :: Int
-          298:50-298:54 VarTopLevel :: ( Vector Int, Int ) -> ( List Int, Int )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Int   sig#: e5c7af6a   subst: v0 := Int
-        298:56-298:57 Int :: Int
+  297:9-297:10 PAnything :: ( ( List Int, Int ), ( List Int, Int ), List Int )
+  298:13-298:57 Call :: ( ( List Int, Int ), ( List Int, Int ), List Int )
+    298:13-298:22 VarDebug :: String -> ( ( List Int, Int ), ( List Int, Int ), List Int ) -> ( ( List Int, Int ), ( List Int, Int ), List Int )   callee: elm/core:Debug.log   instance: a := ( ( List Int, Int ), ( List Int, Int ), List Int )   sig#: 6ecaa5dd   subst: v0 := ( ( List Int, Int ), ( List Int, Int ), List Int )
+    298:23-298:30 Str :: String
+    298:32-298:57 Call :: ( ( List Int, Int ), ( List Int, Int ), List Int )
+      298:32-298:36 VarTopLevel :: (Vector Int -> ( List Int, Int )) -> Int -> ( ( List Int, Int ), ( List Int, Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Int )   sig#: 145f56a6   subst: v0 := ( List Int, Int )
+      298:38-298:54 Binop :: Vector Int -> ( List Int, Int )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Int ), c := ( List Int, Int )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Int ), v2 := ( List Int, Int )
+        298:38-298:46 Call :: Vector Int -> ( Vector Int, Int )
+          298:38-298:44 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Int )   callee: author/project:Readorder.mTuple   use: gen
+          298:45-298:46 Int :: Int
+        298:50-298:54 VarTopLevel :: ( Vector Int, Int ) -> ( List Int, Int )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Int   sig#: e5c7af6a   subst: v0 := Int
+      298:56-298:57 Int :: Int
+  300:9-300:10 PAnything :: ( ( List Int, Int ), ( List Int, Int ), List Int )
+  301:13-301:53 Call :: ( ( List Int, Int ), ( List Int, Int ), List Int )
+    301:13-301:22 VarDebug :: String -> ( ( List Int, Int ), ( List Int, Int ), List Int ) -> ( ( List Int, Int ), ( List Int, Int ), List Int )   callee: elm/core:Debug.log   instance: a := ( ( List Int, Int ), ( List Int, Int ), List Int )   sig#: 6ecaa5dd   subst: v0 := ( ( List Int, Int ), ( List Int, Int ), List Int )
+    301:23-301:28 Str :: String
+    301:30-301:53 Call :: ( ( List Int, Int ), ( List Int, Int ), List Int )
+      301:30-301:34 VarTopLevel :: (Vector Int -> ( List Int, Int )) -> Int -> ( ( List Int, Int ), ( List Int, Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Int )   sig#: 145f56a6   subst: v0 := ( List Int, Int )
+      301:36-301:50 Binop :: Vector Int -> ( List Int, Int )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Int ), c := ( List Int, Int )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Int ), v2 := ( List Int, Int )
+        301:36-301:42 Call :: Vector Int -> ( Vector Int, Int )
+          301:36-301:40 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Int )   callee: author/project:Readorder.mSum   use: gen
+          301:41-301:42 Int :: Int
+        301:46-301:50 VarTopLevel :: ( Vector Int, Int ) -> ( List Int, Int )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Int   sig#: e5c7af6a   subst: v0 := Int
+      301:52-301:53 Int :: Int
+  303:9-303:10 PAnything :: ( ( Terms, VarId ), ( Terms, VarId ), Terms )
+  304:13-304:100 Call :: ( ( Terms, VarId ), ( Terms, VarId ), Terms )
+    304:13-304:22 VarDebug :: String -> ( ( Terms, VarId ), ( Terms, VarId ), Terms ) -> ( ( Terms, VarId ), ( Terms, VarId ), Terms )   callee: elm/core:Debug.log   instance: a := ( ( Terms, VarId ), ( Terms, VarId ), Terms )   sig#: 6ecaa5dd   subst: v0 := ( ( Terms, VarId ), ( Terms, VarId ), Terms )
+    304:23-304:29 Str :: String
+    304:31-304:100 Call :: ( ( Terms, VarId ), ( Terms, VarId ), Terms )
+      304:31-304:35 VarTopLevel :: (Terms -> ( Terms, VarId )) -> Terms -> Terms -> ( ( Terms, VarId ), ( Terms, VarId ), Terms )   callee: author/project:Readorder.both   use: gen   instance: a := Terms, b2 := ( Terms, VarId )   sig#: 519e7c8f   subst: v0 := Terms, v1 := ( Terms, VarId )
+      304:37-304:46 Call :: Terms -> ( Terms, VarId )
+        304:37-304:42 VarTopLevel :: String -> Terms -> ( Terms, VarId )   callee: author/project:Readorder.mCtor   use: gen
+        304:43-304:46 Str :: String
+      304:49-304:82 Call :: Terms
+        304:49-304:54 VarCtor :: Vector String -> Int -> Terms   callee: author/project:Readorder.Terms
+        304:56-304:79 Call :: Vector String
+          304:56-304:71 VarForeign :: List String -> Vector String   callee: author/project:Vector.fromList   instance: a := String   sig#: 87d340af   subst: v0 := String
+          304:72-304:79 List :: List String
+            304:74-304:77 Str :: String
+        304:81-304:82 Int :: Int
+      304:85-304:100 Call :: Terms
+        304:85-304:90 VarCtor :: Vector String -> Int -> Terms   callee: author/project:Readorder.Terms
+        304:91-304:98 VarTopLevel :: Vector String   callee: author/project:Readorder.strings   use: gen
+        304:99-304:100 Int :: Int
+  306:9-306:10 PAnything :: ( ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ), ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ), ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ) )
+  307:13-307:107 Call :: ( ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ), ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ), ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ) )
+    307:13-307:22 VarDebug :: String -> ( ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ), ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ), ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ) ) -> ( ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ), ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ), ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ) )   callee: elm/core:Debug.log   instance: a := ( ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ), ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ), ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ) )   sig#: 6ecaa5dd   subst: v0 := ( ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ), ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ), ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ) )
+    307:23-307:28 Str :: String
+    307:29-307:107 Triple :: ( ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ), ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ), ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int ) )
+      307:31-307:54 Call :: ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int )
+        307:31-307:35 VarTopLevel :: (Vector Int -> ( List Int, Maybe Int )) -> Int -> ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Maybe Int )   sig#: 145f56a6   subst: v0 := ( List Int, Maybe Int )
+        307:37-307:51 Binop :: Vector Int -> ( List Int, Maybe Int )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Maybe Int ), c := ( List Int, Maybe Int )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Maybe Int ), v2 := ( List Int, Maybe Int )
+          307:37-307:43 Call :: Vector Int -> ( Vector Int, Maybe Int )
+            307:37-307:41 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Maybe Int )   callee: author/project:Readorder.mGet   use: gen
+            307:42-307:43 Int :: Int
+          307:47-307:51 VarTopLevel :: ( Vector Int, Maybe Int ) -> ( List Int, Maybe Int )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Maybe Int   sig#: e5c7af6a   subst: v0 := Maybe Int
+        307:53-307:54 Int :: Int
+      307:56-307:79 Call :: ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int )
+        307:56-307:60 VarTopLevel :: (Vector Int -> ( List Int, Maybe Int )) -> Int -> ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Maybe Int )   sig#: 145f56a6   subst: v0 := ( List Int, Maybe Int )
+        307:62-307:76 Binop :: Vector Int -> ( List Int, Maybe Int )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Maybe Int ), c := ( List Int, Maybe Int )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Maybe Int ), v2 := ( List Int, Maybe Int )
+          307:62-307:68 Call :: Vector Int -> ( Vector Int, Maybe Int )
+            307:62-307:66 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Maybe Int )   callee: author/project:Readorder.mGet   use: gen
+            307:67-307:68 Int :: Int
+          307:72-307:76 VarTopLevel :: ( Vector Int, Maybe Int ) -> ( List Int, Maybe Int )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Maybe Int   sig#: e5c7af6a   subst: v0 := Maybe Int
+        307:78-307:79 Int :: Int
+      307:81-307:105 Call :: ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int )
+        307:81-307:85 VarTopLevel :: (Vector Int -> ( List Int, Maybe Int )) -> Int -> ( ( List Int, Maybe Int ), ( List Int, Maybe Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Maybe Int )   sig#: 145f56a6   subst: v0 := ( List Int, Maybe Int )
+        307:87-307:102 Binop :: Vector Int -> ( List Int, Maybe Int )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Maybe Int ), c := ( List Int, Maybe Int )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Maybe Int ), v2 := ( List Int, Maybe Int )
+          307:87-307:94 Call :: Vector Int -> ( Vector Int, Maybe Int )
+            307:87-307:91 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Maybe Int )   callee: author/project:Readorder.mGet   use: gen
+            307:92-307:94 Negate :: Int
+              307:93-307:94 Int :: Int
+          307:98-307:102 VarTopLevel :: ( Vector Int, Maybe Int ) -> ( List Int, Maybe Int )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Maybe Int   sig#: e5c7af6a   subst: v0 := Maybe Int
+        307:104-307:105 Int :: Int
+  309:9-309:10 PAnything :: ( ( Vector String, Maybe String ), ( Vector String, Maybe String ), ( Vector String, Maybe String ) )
+  310:13-310:114 Call :: ( ( Vector String, Maybe String ), ( Vector String, Maybe String ), ( Vector String, Maybe String ) )
+    310:13-310:22 VarDebug :: String -> ( ( Vector String, Maybe String ), ( Vector String, Maybe String ), ( Vector String, Maybe String ) ) -> ( ( Vector String, Maybe String ), ( Vector String, Maybe String ), ( Vector String, Maybe String ) )   callee: elm/core:Debug.log   instance: a := ( ( Vector String, Maybe String ), ( Vector String, Maybe String ), ( Vector String, Maybe String ) )   sig#: 6ecaa5dd   subst: v0 := ( ( Vector String, Maybe String ), ( Vector String, Maybe String ), ( Vector String, Maybe String ) )
+    310:23-310:31 Str :: String
+    310:32-310:114 Triple :: ( ( Vector String, Maybe String ), ( Vector String, Maybe String ), ( Vector String, Maybe String ) )
+      310:34-310:73 Call :: ( Vector String, Maybe String )
+        310:34-310:41 VarTopLevel :: Int -> Vector String -> ( Vector String, Maybe String )   callee: author/project:Readorder.mGetRef   use: gen
+        310:42-310:43 Int :: Int
+        310:45-310:73 Call :: Vector String
+          310:45-310:60 VarForeign :: List String -> Vector String   callee: author/project:Vector.fromList   instance: a := String   sig#: 87d340af   subst: v0 := String
+          310:61-310:73 List :: List String
+            310:63-310:66 Str :: String
+            310:68-310:71 Str :: String
+      310:76-310:93 Call :: ( Vector String, Maybe String )
+        310:76-310:83 VarTopLevel :: Int -> Vector String -> ( Vector String, Maybe String )   callee: author/project:Readorder.mGetRef   use: gen
+        310:84-310:85 Int :: Int
+        310:86-310:93 VarTopLevel :: Vector String   callee: author/project:Readorder.strings   use: gen
+      310:95-310:112 Call :: ( Vector String, Maybe String )
+        310:95-310:102 VarTopLevel :: Int -> Vector String -> ( Vector String, Maybe String )   callee: author/project:Readorder.mGetRef   use: gen
+        310:103-310:104 Int :: Int
+        310:105-310:112 VarTopLevel :: Vector String   callee: author/project:Readorder.strings   use: gen
+  312:9-312:10 PAnything :: ( ( ( List Int, Int ), ( List Int, Int ), List Int ), ( ( List Int, Int ), ( List Int, Int ), List Int ) )
+  313:13-313:93 Call :: ( ( ( List Int, Int ), ( List Int, Int ), List Int ), ( ( List Int, Int ), ( List Int, Int ), List Int ) )
+    313:13-313:22 VarDebug :: String -> ( ( ( List Int, Int ), ( List Int, Int ), List Int ), ( ( List Int, Int ), ( List Int, Int ), List Int ) ) -> ( ( ( List Int, Int ), ( List Int, Int ), List Int ), ( ( List Int, Int ), ( List Int, Int ), List Int ) )   callee: elm/core:Debug.log   instance: a := ( ( ( List Int, Int ), ( List Int, Int ), List Int ), ( ( List Int, Int ), ( List Int, Int ), List Int ) )   sig#: 6ecaa5dd   subst: v0 := ( ( ( List Int, Int ), ( List Int, Int ), List Int ), ( ( List Int, Int ), ( List Int, Int ), List Int ) )
+    313:23-313:32 Str :: String
+    313:33-313:93 Pair :: ( ( ( List Int, Int ), ( List Int, Int ), List Int ), ( ( List Int, Int ), ( List Int, Int ), List Int ) )
+      313:35-313:62 Call :: ( ( List Int, Int ), ( List Int, Int ), List Int )
+        313:35-313:39 VarTopLevel :: (Vector Int -> ( List Int, Int )) -> Int -> ( ( List Int, Int ), ( List Int, Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Int )   sig#: 145f56a6   subst: v0 := ( List Int, Int )
+        313:41-313:59 Binop :: Vector Int -> ( List Int, Int )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Int ), c := ( List Int, Int )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Int ), v2 := ( List Int, Int )
+          313:41-313:51 Call :: Vector Int -> ( Vector Int, Int )
+            313:41-313:49 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Int )   callee: author/project:Readorder.mDefault   use: gen
+            313:50-313:51 Int :: Int
+          313:55-313:59 VarTopLevel :: ( Vector Int, Int ) -> ( List Int, Int )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Int   sig#: e5c7af6a   subst: v0 := Int
+        313:61-313:62 Int :: Int
+      313:64-313:91 Call :: ( ( List Int, Int ), ( List Int, Int ), List Int )
+        313:64-313:68 VarTopLevel :: (Vector Int -> ( List Int, Int )) -> Int -> ( ( List Int, Int ), ( List Int, Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Int )   sig#: 145f56a6   subst: v0 := ( List Int, Int )
+        313:70-313:88 Binop :: Vector Int -> ( List Int, Int )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Int ), c := ( List Int, Int )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Int ), v2 := ( List Int, Int )
+          313:70-313:80 Call :: Vector Int -> ( Vector Int, Int )
+            313:70-313:78 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Int )   callee: author/project:Readorder.mDefault   use: gen
+            313:79-313:80 Int :: Int
+          313:84-313:88 VarTopLevel :: ( Vector Int, Int ) -> ( List Int, Int )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Int   sig#: e5c7af6a   subst: v0 := Int
+        313:90-313:91 Int :: Int
+  315:9-315:10 PAnything :: ( Model, Model, Model )
+  316:13-316:68 Call :: ( Model, Model, Model )
+    316:13-316:22 VarDebug :: String -> ( Model, Model, Model ) -> ( Model, Model, Model )   callee: elm/core:Debug.log   instance: a := ( Model, Model, Model )   sig#: 6ecaa5dd   subst: v0 := ( Model, Model, Model )
+    316:23-316:31 Str :: String
+    316:33-316:68 Call :: ( Model, Model, Model )
+      316:33-316:37 VarTopLevel :: (Model -> Model) -> Model -> Model -> ( Model, Model, Model )   callee: author/project:Readorder.both   use: gen   instance: a := { name : String, count : Int, extra : Vector String, terms : Vector Int, zlength : Int }, b2 := { name : String, count : Int, extra : Vector String, terms : Vector Int, zlength : Int }   sig#: 519e7c8f   subst: v0 := { name : String, count : Int, extra : Vector String, terms : Vector Int, zlength : Int }, v1 := { name : String, count : Int, extra : Vector String, terms : Vector Int, zlength : Int }
+      316:39-316:48 Call :: Model -> Model
+        316:39-316:46 VarTopLevel :: Int -> Model -> Model   callee: author/project:Readorder.mRecord   use: gen
+        316:47-316:48 Int :: Int
+      316:51-316:58 Call :: Model
+        316:51-316:56 VarTopLevel :: Int -> Model   callee: author/project:Readorder.model   use: gen
+        316:57-316:58 Int :: Int
+      316:61-316:68 Call :: Model
+        316:61-316:66 VarTopLevel :: Int -> Model   callee: author/project:Readorder.model   use: gen
+        316:67-316:68 Int :: Int
+  318:9-318:10 PAnything :: ( ( Model, Int ), ( Model, Int ), Model )
+  319:13-319:66 Call :: ( ( Model, Int ), ( Model, Int ), Model )
+    319:13-319:22 VarDebug :: String -> ( ( Model, Int ), ( Model, Int ), Model ) -> ( ( Model, Int ), ( Model, Int ), Model )   callee: elm/core:Debug.log   instance: a := ( ( Model, Int ), ( Model, Int ), Model )   sig#: 6ecaa5dd   subst: v0 := ( ( Model, Int ), ( Model, Int ), Model )
+    319:23-319:30 Str :: String
+    319:32-319:66 Call :: ( ( Model, Int ), ( Model, Int ), Model )
+      319:32-319:36 VarTopLevel :: (Model -> ( Model, Int )) -> Model -> Model -> ( ( Model, Int ), ( Model, Int ), Model )   callee: author/project:Readorder.both   use: gen   instance: a := { name : String, count : Int, extra : Vector String, terms : Vector Int, zlength : Int }, b2 := ( Model, Int )   sig#: 519e7c8f   subst: v0 := { name : String, count : Int, extra : Vector String, terms : Vector Int, zlength : Int }, v1 := ( Model, Int )
+      319:38-319:46 Call :: Model -> ( Model, Int )
+        319:38-319:44 VarTopLevel :: Int -> Model -> ( Model, Int )   callee: author/project:Readorder.mField   use: gen
+        319:45-319:46 Int :: Int
+      319:49-319:56 Call :: Model
+        319:49-319:54 VarTopLevel :: Int -> Model   callee: author/project:Readorder.model   use: gen
+        319:55-319:56 Int :: Int
+      319:59-319:66 Call :: Model
+        319:59-319:64 VarTopLevel :: Int -> Model   callee: author/project:Readorder.model   use: gen
+        319:65-319:66 Int :: Int
+  321:9-321:10 PAnything :: ( ( ( Int, Vector Int ), List Int ), ( ( Int, Vector Int ), List Int ), List Int )
+  322:13-322:51 Call :: ( ( ( Int, Vector Int ), List Int ), ( ( Int, Vector Int ), List Int ), List Int )
+    322:13-322:22 VarDebug :: String -> ( ( ( Int, Vector Int ), List Int ), ( ( Int, Vector Int ), List Int ), List Int ) -> ( ( ( Int, Vector Int ), List Int ), ( ( Int, Vector Int ), List Int ), List Int )   callee: elm/core:Debug.log   instance: a := ( ( ( Int, Vector Int ), List Int ), ( ( Int, Vector Int ), List Int ), List Int )   sig#: 6ecaa5dd   subst: v0 := ( ( ( Int, Vector Int ), List Int ), ( ( Int, Vector Int ), List Int ), List Int )
+    322:23-322:31 Str :: String
+    322:33-322:51 Call :: ( ( ( Int, Vector Int ), List Int ), ( ( Int, Vector Int ), List Int ), List Int )
+      322:33-322:37 VarTopLevel :: (Vector Int -> ( ( Int, Vector Int ), List Int )) -> Int -> ( ( ( Int, Vector Int ), List Int ), ( ( Int, Vector Int ), List Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( ( Int, Vector Int ), List Int )   sig#: 145f56a6   subst: v0 := ( ( Int, Vector Int ), List Int )
+      322:39-322:48 Call :: Vector Int -> ( ( Int, Vector Int ), List Int )
+        322:39-322:46 VarTopLevel :: Int -> Vector Int -> ( ( Int, Vector Int ), List Int )   callee: author/project:Readorder.mNested   use: gen
+        322:47-322:48 Int :: Int
+      322:50-322:51 Int :: Int
+  324:9-324:10 PAnything :: ( ( Vector Int, Vector Int, List Int ), ( Vector Int, Vector Int, List Int ) )
+  325:13-325:68 Call :: ( ( Vector Int, Vector Int, List Int ), ( Vector Int, Vector Int, List Int ) )
+    325:13-325:22 VarDebug :: String -> ( ( Vector Int, Vector Int, List Int ), ( Vector Int, Vector Int, List Int ) ) -> ( ( Vector Int, Vector Int, List Int ), ( Vector Int, Vector Int, List Int ) )   callee: elm/core:Debug.log   instance: a := ( ( Vector Int, Vector Int, List Int ), ( Vector Int, Vector Int, List Int ) )   sig#: 6ecaa5dd   subst: v0 := ( ( Vector Int, Vector Int, List Int ), ( Vector Int, Vector Int, List Int ) )
+    325:23-325:29 Str :: String
+    325:30-325:68 Pair :: ( ( Vector Int, Vector Int, List Int ), ( Vector Int, Vector Int, List Int ) )
+      325:32-325:48 Call :: ( Vector Int, Vector Int, List Int )
+        325:32-325:36 VarTopLevel :: (Vector Int -> Vector Int) -> Int -> ( Vector Int, Vector Int, List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := Vector Int   sig#: 145f56a6   subst: v0 := Vector Int
+        325:38-325:45 Call :: Vector Int -> Vector Int
+          325:38-325:43 VarTopLevel :: Int -> Vector Int -> Vector Int   callee: author/project:Readorder.mCall   use: gen
+          325:44-325:45 Int :: Int
+        325:47-325:48 Int :: Int
+      325:50-325:66 Call :: ( Vector Int, Vector Int, List Int )
+        325:50-325:54 VarTopLevel :: (Vector Int -> Vector Int) -> Int -> ( Vector Int, Vector Int, List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := Vector Int   sig#: 145f56a6   subst: v0 := Vector Int
+        325:56-325:63 Call :: Vector Int -> Vector Int
+          325:56-325:61 VarTopLevel :: Int -> Vector Int -> Vector Int   callee: author/project:Readorder.mCall   use: gen
+          325:62-325:63 Int :: Int
+        325:65-325:66 Int :: Int
+  327:9-327:10 PAnything :: ( ( Array Int, Int ), ( Array Int, Int ), Array Int )
+  328:13-328:103 Call :: ( ( Array Int, Int ), ( Array Int, Int ), Array Int )
+    328:13-328:22 VarDebug :: String -> ( ( Array Int, Int ), ( Array Int, Int ), Array Int ) -> ( ( Array Int, Int ), ( Array Int, Int ), Array Int )   callee: elm/core:Debug.log   instance: a := ( ( Array Int, Int ), ( Array Int, Int ), Array Int )   sig#: 6ecaa5dd   subst: v0 := ( ( Array Int, Int ), ( Array Int, Int ), Array Int )
+    328:23-328:30 Str :: String
+    328:32-328:103 Call :: ( ( Array Int, Int ), ( Array Int, Int ), Array Int )
+      328:32-328:36 VarTopLevel :: (Array Int -> ( Array Int, Int )) -> Array Int -> Array Int -> ( ( Array Int, Int ), ( Array Int, Int ), Array Int )   callee: author/project:Readorder.both   use: gen   instance: a := Array Int, b2 := ( Array Int, Int )   sig#: 519e7c8f   subst: v0 := Array Int, v1 := ( Array Int, Int )
+      328:38-328:46 Call :: Array Int -> ( Array Int, Int )
+        328:38-328:44 VarTopLevel :: Int -> Array Int -> ( Array Int, Int )   callee: author/project:Readorder.mArray   use: gen
+        328:45-328:46 Int :: Int
+      328:49-328:72 Call :: Array Int
+        328:49-328:63 VarForeign :: List Int -> Array Int   callee: elm/core:Array.fromList   instance: a := Int   sig#: ad16019a   subst: v0 := Int
+        328:64-328:72 List :: List Int
+          328:66-328:67 Int :: Int
+          328:69-328:70 Int :: Int
+      328:75-328:103 Call :: Array Int
+        328:75-328:91 VarForeign :: Int -> (Int -> Int) -> Array Int   callee: elm/core:Array.initialize   instance: a := Int   sig#: 6241b1a2   subst: v0 := Int
+        328:92-328:94 Int :: Int
+        328:95-328:103 VarForeign :: Int -> Int   callee: elm/core:Basics.identity   instance: a := Int   sig#: 1f734da5   subst: v0 := Int
+  330:9-330:10 PAnything :: ( List ( Vector Int, Int ), ( List ( Vector Int, Int ), List ( Vector Int, Int ), List Int ) )
+  331:13-331:78 Call :: ( List ( Vector Int, Int ), ( List ( Vector Int, Int ), List ( Vector Int, Int ), List Int ) )
+    331:13-331:22 VarDebug :: String -> ( List ( Vector Int, Int ), ( List ( Vector Int, Int ), List ( Vector Int, Int ), List Int ) ) -> ( List ( Vector Int, Int ), ( List ( Vector Int, Int ), List ( Vector Int, Int ), List Int ) )   callee: elm/core:Debug.log   instance: a := ( List ( Vector Int, Int ), ( List ( Vector Int, Int ), List ( Vector Int, Int ), List Int ) )   sig#: 6ecaa5dd   subst: v0 := ( List ( Vector Int, Int ), ( List ( Vector Int, Int ), List ( Vector Int, Int ), List Int ) )
+    331:23-331:28 Str :: String
+    331:29-331:78 Pair :: ( List ( Vector Int, Int ), ( List ( Vector Int, Int ), List ( Vector Int, Int ), List Int ) )
+      331:31-331:50 Call :: List ( Vector Int, Int )
+        331:31-331:35 VarTopLevel :: Vector Int -> Vector Int -> List ( Vector Int, Int )   callee: author/project:Readorder.mTwo   use: gen
+        331:37-331:42 Call :: Vector Int
+          331:37-331:40 VarTopLevel :: Int -> Vector Int   callee: author/project:Readorder.vec   use: gen
+          331:41-331:42 Int :: Int
+        331:45-331:50 Call :: Vector Int
+          331:45-331:48 VarTopLevel :: Int -> Vector Int   callee: author/project:Readorder.vec   use: gen
+          331:49-331:50 Int :: Int
+      331:53-331:76 Call :: ( List ( Vector Int, Int ), List ( Vector Int, Int ), List Int )
+        331:53-331:57 VarTopLevel :: (Vector Int -> List ( Vector Int, Int )) -> Int -> ( List ( Vector Int, Int ), List ( Vector Int, Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := List ( Vector Int, Int )   sig#: 145f56a6   subst: v0 := List ( Vector Int, Int )
+        331:59-331:73 Lambda :: Vector Int -> List ( Vector Int, Int )
+          331:60-331:61 PVar v :: Vector Int
+          331:65-331:73 Call :: List ( Vector Int, Int )
+            331:65-331:69 VarTopLevel :: Vector Int -> Vector Int -> List ( Vector Int, Int )   callee: author/project:Readorder.mTwo   use: gen
+            331:70-331:71 VarLocal :: Vector Int
+            331:72-331:73 VarLocal :: Vector Int
+        331:75-331:76 Int :: Int
+  333:9-333:10 PAnything :: ( ( Shape, Int ), ( Shape, Int ) )
+  334:13-334:92 Call :: ( ( Shape, Int ), ( Shape, Int ) )
+    334:13-334:22 VarDebug :: String -> ( ( Shape, Int ), ( Shape, Int ) ) -> ( ( Shape, Int ), ( Shape, Int ) )   callee: elm/core:Debug.log   instance: a := ( ( Shape, Int ), ( Shape, Int ) )   sig#: 6ecaa5dd   subst: v0 := ( ( Shape, Int ), ( Shape, Int ) )
+    334:23-334:29 Str :: String
+    334:30-334:92 Pair :: ( ( Shape, Int ), ( Shape, Int ) )
+      334:32-334:44 Call :: ( Shape, Int )
+        334:32-334:37 VarTopLevel :: Shape -> ( Shape, Int )   callee: author/project:Readorder.mCase   use: gen
+        334:39-334:44 Call :: Shape
+          334:39-334:42 VarCtor :: Int -> Shape   callee: author/project:Readorder.Dot
+          334:43-334:44 Int :: Int
+      334:47-334:87 Call :: ( Shape, Int )
+        334:47-334:52 VarTopLevel :: Shape -> ( Shape, Int )   callee: author/project:Readorder.mCase   use: gen
+        334:54-334:87 Call :: Shape
+          334:54-334:58 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Readorder.Pair
+          334:60-334:65 Call :: Shape
+            334:60-334:63 VarCtor :: Int -> Shape   callee: author/project:Readorder.Dot
+            334:64-334:65 Int :: Int
+          334:68-334:87 Call :: Shape
+            334:68-334:72 VarCtor :: Shape -> Shape -> Shape   callee: author/project:Readorder.Pair
+            334:74-334:79 Call :: Shape
+              334:74-334:77 VarCtor :: Int -> Shape   callee: author/project:Readorder.Dot
+              334:78-334:79 Int :: Int
+            334:82-334:87 Call :: Shape
+              334:82-334:85 VarCtor :: Int -> Shape   callee: author/project:Readorder.Dot
+              334:86-334:87 Int :: Int
+  336:9-336:10 PAnything :: ( ( Int, Vector Int ), ( Int, Vector Int ), List Int )
+  337:13-337:49 Call :: ( ( Int, Vector Int ), ( Int, Vector Int ), List Int )
+    337:13-337:22 VarDebug :: String -> ( ( Int, Vector Int ), ( Int, Vector Int ), List Int ) -> ( ( Int, Vector Int ), ( Int, Vector Int ), List Int )   callee: elm/core:Debug.log   instance: a := ( ( Int, Vector Int ), ( Int, Vector Int ), List Int )   sig#: 6ecaa5dd   subst: v0 := ( ( Int, Vector Int ), ( Int, Vector Int ), List Int )
+    337:23-337:30 Str :: String
+    337:32-337:49 Call :: ( ( Int, Vector Int ), ( Int, Vector Int ), List Int )
+      337:32-337:36 VarTopLevel :: (Vector Int -> ( Int, Vector Int )) -> Int -> ( ( Int, Vector Int ), ( Int, Vector Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( Int, Vector Int )   sig#: 145f56a6   subst: v0 := ( Int, Vector Int )
+      337:38-337:46 Call :: Vector Int -> ( Int, Vector Int )
+        337:38-337:44 VarTopLevel :: Int -> Vector Int -> ( Int, Vector Int )   callee: author/project:Readorder.nFirst   use: gen
+        337:45-337:46 Int :: Int
+      337:48-337:49 Int :: Int
+  339:9-339:10 PAnything :: ( ( ( List Int, Int ), ( List Int, Int ), List Int ), ( ( List Int, Int ), ( List Int, Int ), List Int ) )
+  340:13-340:90 Call :: ( ( ( List Int, Int ), ( List Int, Int ), List Int ), ( ( List Int, Int ), ( List Int, Int ), List Int ) )
+    340:13-340:22 VarDebug :: String -> ( ( ( List Int, Int ), ( List Int, Int ), List Int ), ( ( List Int, Int ), ( List Int, Int ), List Int ) ) -> ( ( ( List Int, Int ), ( List Int, Int ), List Int ), ( ( List Int, Int ), ( List Int, Int ), List Int ) )   callee: elm/core:Debug.log   instance: a := ( ( ( List Int, Int ), ( List Int, Int ), List Int ), ( ( List Int, Int ), ( List Int, Int ), List Int ) )   sig#: 6ecaa5dd   subst: v0 := ( ( ( List Int, Int ), ( List Int, Int ), List Int ), ( ( List Int, Int ), ( List Int, Int ), List Int ) )
+    340:23-340:31 Str :: String
+    340:32-340:90 Pair :: ( ( ( List Int, Int ), ( List Int, Int ), List Int ), ( ( List Int, Int ), ( List Int, Int ), List Int ) )
+      340:34-340:60 Call :: ( ( List Int, Int ), ( List Int, Int ), List Int )
+        340:34-340:38 VarTopLevel :: (Vector Int -> ( List Int, Int )) -> Int -> ( ( List Int, Int ), ( List Int, Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Int )   sig#: 145f56a6   subst: v0 := ( List Int, Int )
+        340:40-340:57 Binop :: Vector Int -> ( List Int, Int )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Int ), c := ( List Int, Int )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Int ), v2 := ( List Int, Int )
+          340:40-340:49 Call :: Vector Int -> ( Vector Int, Int )
+            340:40-340:47 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Int )   callee: author/project:Readorder.nBranch   use: gen
+            340:48-340:49 Int :: Int
+          340:53-340:57 VarTopLevel :: ( Vector Int, Int ) -> ( List Int, Int )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Int   sig#: e5c7af6a   subst: v0 := Int
+        340:59-340:60 Int :: Int
+      340:62-340:88 Call :: ( ( List Int, Int ), ( List Int, Int ), List Int )
+        340:62-340:66 VarTopLevel :: (Vector Int -> ( List Int, Int )) -> Int -> ( ( List Int, Int ), ( List Int, Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Int )   sig#: 145f56a6   subst: v0 := ( List Int, Int )
+        340:68-340:85 Binop :: Vector Int -> ( List Int, Int )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Int ), c := ( List Int, Int )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Int ), v2 := ( List Int, Int )
+          340:68-340:77 Call :: Vector Int -> ( Vector Int, Int )
+            340:68-340:75 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Int )   callee: author/project:Readorder.nBranch   use: gen
+            340:76-340:77 Int :: Int
+          340:81-340:85 VarTopLevel :: ( Vector Int, Int ) -> ( List Int, Int )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Int   sig#: e5c7af6a   subst: v0 := Int
+        340:87-340:88 Int :: Int
+  342:9-342:10 PAnything :: ( ( List Int, Int ), ( List Int, Int ), List Int )
+  343:13-343:57 Call :: ( ( List Int, Int ), ( List Int, Int ), List Int )
+    343:13-343:22 VarDebug :: String -> ( ( List Int, Int ), ( List Int, Int ), List Int ) -> ( ( List Int, Int ), ( List Int, Int ), List Int )   callee: elm/core:Debug.log   instance: a := ( ( List Int, Int ), ( List Int, Int ), List Int )   sig#: 6ecaa5dd   subst: v0 := ( ( List Int, Int ), ( List Int, Int ), List Int )
+    343:23-343:30 Str :: String
+    343:32-343:57 Call :: ( ( List Int, Int ), ( List Int, Int ), List Int )
+      343:32-343:36 VarTopLevel :: (Vector Int -> ( List Int, Int )) -> Int -> ( ( List Int, Int ), ( List Int, Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Int )   sig#: 145f56a6   subst: v0 := ( List Int, Int )
+      343:38-343:54 Binop :: Vector Int -> ( List Int, Int )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Int ), c := ( List Int, Int )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Int ), v2 := ( List Int, Int )
+        343:38-343:46 Call :: Vector Int -> ( Vector Int, Int )
+          343:38-343:44 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Int )   callee: author/project:Readorder.mCrash   use: gen
+          343:45-343:46 Int :: Int
+        343:50-343:54 VarTopLevel :: ( Vector Int, Int ) -> ( List Int, Int )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Int   sig#: e5c7af6a   subst: v0 := Int
+      343:56-343:57 Int :: Int
+  345:9-345:10 PAnything :: ( ( List Int, Int ), ( List Int, Int ), List Int )
+  346:13-346:53 Call :: ( ( List Int, Int ), ( List Int, Int ), List Int )
+    346:13-346:22 VarDebug :: String -> ( ( List Int, Int ), ( List Int, Int ), List Int ) -> ( ( List Int, Int ), ( List Int, Int ), List Int )   callee: elm/core:Debug.log   instance: a := ( ( List Int, Int ), ( List Int, Int ), List Int )   sig#: 6ecaa5dd   subst: v0 := ( ( List Int, Int ), ( List Int, Int ), List Int )
+    346:23-346:28 Str :: String
+    346:30-346:53 Call :: ( ( List Int, Int ), ( List Int, Int ), List Int )
+      346:30-346:34 VarTopLevel :: (Vector Int -> ( List Int, Int )) -> Int -> ( ( List Int, Int ), ( List Int, Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Int )   sig#: 145f56a6   subst: v0 := ( List Int, Int )
+      346:36-346:50 Binop :: Vector Int -> ( List Int, Int )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Int ), c := ( List Int, Int )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Int ), v2 := ( List Int, Int )
+        346:36-346:42 Call :: Vector Int -> ( Vector Int, Int )
+          346:36-346:40 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Int )   callee: author/project:Readorder.mLog   use: gen
+          346:41-346:42 Int :: Int
+        346:46-346:50 VarTopLevel :: ( Vector Int, Int ) -> ( List Int, Int )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Int   sig#: e5c7af6a   subst: v0 := Int
+      346:52-346:53 Int :: Int
+  348:9-348:10 PAnything :: ( ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ) )
+  349:13-349:81 Call :: ( ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ) )
+    349:13-349:22 VarDebug :: String -> ( ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ) ) -> ( ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ) )   callee: elm/core:Debug.log   instance: a := ( ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ) )   sig#: 6ecaa5dd   subst: v0 := ( ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ) )
+    349:23-349:28 Str :: String
+    349:29-349:81 Pair :: ( ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ) )
+      349:31-349:54 Call :: ( ( List Int, Bool ), ( List Int, Bool ), List Int )
+        349:31-349:35 VarTopLevel :: (Vector Int -> ( List Int, Bool )) -> Int -> ( ( List Int, Bool ), ( List Int, Bool ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Bool )   sig#: 145f56a6   subst: v0 := ( List Int, Bool )
+        349:37-349:51 Binop :: Vector Int -> ( List Int, Bool )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Bool ), c := ( List Int, Bool )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Bool ), v2 := ( List Int, Bool )
+          349:37-349:43 Call :: Vector Int -> ( Vector Int, Bool )
+            349:37-349:41 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Bool )   callee: author/project:Readorder.mAnd   use: gen
+            349:42-349:43 Int :: Int
+          349:47-349:51 VarTopLevel :: ( Vector Int, Bool ) -> ( List Int, Bool )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Bool   sig#: e5c7af6a   subst: v0 := Bool
+        349:53-349:54 Int :: Int
+      349:56-349:79 Call :: ( ( List Int, Bool ), ( List Int, Bool ), List Int )
+        349:56-349:60 VarTopLevel :: (Vector Int -> ( List Int, Bool )) -> Int -> ( ( List Int, Bool ), ( List Int, Bool ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Bool )   sig#: 145f56a6   subst: v0 := ( List Int, Bool )
+        349:62-349:76 Binop :: Vector Int -> ( List Int, Bool )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Bool ), c := ( List Int, Bool )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Bool ), v2 := ( List Int, Bool )
+          349:62-349:68 Call :: Vector Int -> ( Vector Int, Bool )
+            349:62-349:66 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Bool )   callee: author/project:Readorder.mAnd   use: gen
+            349:67-349:68 Int :: Int
+          349:72-349:76 VarTopLevel :: ( Vector Int, Bool ) -> ( List Int, Bool )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Bool   sig#: e5c7af6a   subst: v0 := Bool
+        349:78-349:79 Int :: Int
+  351:9-351:10 PAnything :: ( ( Vector Int, Vector Int, Int ), ( Vector Int, Vector Int, Int ), List Int )
+  352:13-352:47 Call :: ( ( Vector Int, Vector Int, Int ), ( Vector Int, Vector Int, Int ), List Int )
+    352:13-352:22 VarDebug :: String -> ( ( Vector Int, Vector Int, Int ), ( Vector Int, Vector Int, Int ), List Int ) -> ( ( Vector Int, Vector Int, Int ), ( Vector Int, Vector Int, Int ), List Int )   callee: elm/core:Debug.log   instance: a := ( ( Vector Int, Vector Int, Int ), ( Vector Int, Vector Int, Int ), List Int )   sig#: 6ecaa5dd   subst: v0 := ( ( Vector Int, Vector Int, Int ), ( Vector Int, Vector Int, Int ), List Int )
+    352:23-352:29 Str :: String
+    352:31-352:47 Call :: ( ( Vector Int, Vector Int, Int ), ( Vector Int, Vector Int, Int ), List Int )
+      352:31-352:35 VarTopLevel :: (Vector Int -> ( Vector Int, Vector Int, Int )) -> Int -> ( ( Vector Int, Vector Int, Int ), ( Vector Int, Vector Int, Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( Vector Int, Vector Int, Int )   sig#: 145f56a6   subst: v0 := ( Vector Int, Vector Int, Int )
+      352:37-352:44 Call :: Vector Int -> ( Vector Int, Vector Int, Int )
+        352:37-352:42 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Vector Int, Int )   callee: author/project:Readorder.mHeld   use: gen
+        352:43-352:44 Int :: Int
+      352:46-352:47 Int :: Int
+  354:9-354:10 PAnything :: ( ( List Int, Int ), ( List Int, Int ), List Int )
+  355:13-355:57 Call :: ( ( List Int, Int ), ( List Int, Int ), List Int )
+    355:13-355:22 VarDebug :: String -> ( ( List Int, Int ), ( List Int, Int ), List Int ) -> ( ( List Int, Int ), ( List Int, Int ), List Int )   callee: elm/core:Debug.log   instance: a := ( ( List Int, Int ), ( List Int, Int ), List Int )   sig#: 6ecaa5dd   subst: v0 := ( ( List Int, Int ), ( List Int, Int ), List Int )
+    355:23-355:30 Str :: String
+    355:32-355:57 Call :: ( ( List Int, Int ), ( List Int, Int ), List Int )
+      355:32-355:36 VarTopLevel :: (Vector Int -> ( List Int, Int )) -> Int -> ( ( List Int, Int ), ( List Int, Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Int )   sig#: 145f56a6   subst: v0 := ( List Int, Int )
+      355:38-355:54 Binop :: Vector Int -> ( List Int, Int )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Int ), c := ( List Int, Int )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Int ), v2 := ( List Int, Int )
+        355:38-355:46 Call :: Vector Int -> ( Vector Int, Int )
+          355:38-355:44 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Int )   callee: author/project:Readorder.nLater   use: gen
+          355:45-355:46 Int :: Int
+        355:50-355:54 VarTopLevel :: ( Vector Int, Int ) -> ( List Int, Int )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Int   sig#: e5c7af6a   subst: v0 := Int
+      355:56-355:57 Int :: Int
+  357:9-357:10 PAnything :: ( ( List Int, Int ), ( List Int, Int ), List Int )
+  358:13-358:55 Call :: ( ( List Int, Int ), ( List Int, Int ), List Int )
+    358:13-358:22 VarDebug :: String -> ( ( List Int, Int ), ( List Int, Int ), List Int ) -> ( ( List Int, Int ), ( List Int, Int ), List Int )   callee: elm/core:Debug.log   instance: a := ( ( List Int, Int ), ( List Int, Int ), List Int )   sig#: 6ecaa5dd   subst: v0 := ( ( List Int, Int ), ( List Int, Int ), List Int )
+    358:23-358:29 Str :: String
+    358:31-358:55 Call :: ( ( List Int, Int ), ( List Int, Int ), List Int )
+      358:31-358:35 VarTopLevel :: (Vector Int -> ( List Int, Int )) -> Int -> ( ( List Int, Int ), ( List Int, Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Int )   sig#: 145f56a6   subst: v0 := ( List Int, Int )
+      358:37-358:52 Binop :: Vector Int -> ( List Int, Int )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Int ), c := ( List Int, Int )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Int ), v2 := ( List Int, Int )
+        358:37-358:44 Call :: Vector Int -> ( Vector Int, Int )
+          358:37-358:42 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Int )   callee: author/project:Readorder.nLoop   use: gen
+          358:43-358:44 Int :: Int
+        358:48-358:52 VarTopLevel :: ( Vector Int, Int ) -> ( List Int, Int )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Int   sig#: e5c7af6a   subst: v0 := Int
+      358:54-358:55 Int :: Int
+  360:9-360:10 PAnything :: ( ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ) )
+  361:13-361:110 Call :: ( ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ) )
+    361:13-361:22 VarDebug :: String -> ( ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ) ) -> ( ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ) )   callee: elm/core:Debug.log   instance: a := ( ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ) )   sig#: 6ecaa5dd   subst: v0 := ( ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ) )
+    361:23-361:32 Str :: String
+    361:33-361:110 Triple :: ( ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ), ( ( List Int, Bool ), ( List Int, Bool ), List Int ) )
+      361:35-361:58 Call :: ( ( List Int, Bool ), ( List Int, Bool ), List Int )
+        361:35-361:39 VarTopLevel :: (Vector Int -> ( List Int, Bool )) -> Int -> ( ( List Int, Bool ), ( List Int, Bool ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Bool )   sig#: 145f56a6   subst: v0 := ( List Int, Bool )
+        361:41-361:55 Binop :: Vector Int -> ( List Int, Bool )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Bool ), c := ( List Int, Bool )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Bool ), v2 := ( List Int, Bool )
+          361:41-361:47 Call :: Vector Int -> ( Vector Int, Bool )
+            361:41-361:45 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Bool )   callee: author/project:Readorder.nAnd   use: gen
+            361:46-361:47 Int :: Int
+          361:51-361:55 VarTopLevel :: ( Vector Int, Bool ) -> ( List Int, Bool )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Bool   sig#: e5c7af6a   subst: v0 := Bool
+        361:57-361:58 Int :: Int
+      361:60-361:83 Call :: ( ( List Int, Bool ), ( List Int, Bool ), List Int )
+        361:60-361:64 VarTopLevel :: (Vector Int -> ( List Int, Bool )) -> Int -> ( ( List Int, Bool ), ( List Int, Bool ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Bool )   sig#: 145f56a6   subst: v0 := ( List Int, Bool )
+        361:66-361:80 Binop :: Vector Int -> ( List Int, Bool )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Bool ), c := ( List Int, Bool )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Bool ), v2 := ( List Int, Bool )
+          361:66-361:72 Call :: Vector Int -> ( Vector Int, Bool )
+            361:66-361:70 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Bool )   callee: author/project:Readorder.nAnd   use: gen
+            361:71-361:72 Int :: Int
+          361:76-361:80 VarTopLevel :: ( Vector Int, Bool ) -> ( List Int, Bool )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Bool   sig#: e5c7af6a   subst: v0 := Bool
+        361:82-361:83 Int :: Int
+      361:85-361:108 Call :: ( ( List Int, Bool ), ( List Int, Bool ), List Int )
+        361:85-361:89 VarTopLevel :: (Vector Int -> ( List Int, Bool )) -> Int -> ( ( List Int, Bool ), ( List Int, Bool ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( List Int, Bool )   sig#: 145f56a6   subst: v0 := ( List Int, Bool )
+        361:91-361:105 Binop :: Vector Int -> ( List Int, Bool )   callee: elm/core:Basics.composeR   instance: a := Vector Int, b := ( Vector Int, Bool ), c := ( List Int, Bool )   sig#: 1a546f22   subst: v0 := Vector Int, v1 := ( Vector Int, Bool ), v2 := ( List Int, Bool )
+          361:91-361:97 Call :: Vector Int -> ( Vector Int, Bool )
+            361:91-361:95 VarTopLevel :: Int -> Vector Int -> ( Vector Int, Bool )   callee: author/project:Readorder.nAnd   use: gen
+            361:96-361:97 Int :: Int
+          361:101-361:105 VarTopLevel :: ( Vector Int, Bool ) -> ( List Int, Bool )   callee: author/project:Readorder.ints   use: gen   instance: b1 := Bool   sig#: e5c7af6a   subst: v0 := Bool
+        361:107-361:108 Int :: Int
+  363:9-363:10 PAnything :: ( ( Int, List Int ), ( Int, List Int ), List Int )
+  364:13-364:51 Call :: ( ( Int, List Int ), ( Int, List Int ), List Int )
+    364:13-364:22 VarDebug :: String -> ( ( Int, List Int ), ( Int, List Int ), List Int ) -> ( ( Int, List Int ), ( Int, List Int ), List Int )   callee: elm/core:Debug.log   instance: a := ( ( Int, List Int ), ( Int, List Int ), List Int )   sig#: 6ecaa5dd   subst: v0 := ( ( Int, List Int ), ( Int, List Int ), List Int )
+    364:23-364:33 Str :: String
+    364:35-364:51 Call :: ( ( Int, List Int ), ( Int, List Int ), List Int )
+      364:35-364:39 VarTopLevel :: (Vector Int -> ( Int, List Int )) -> Int -> ( ( Int, List Int ), ( Int, List Int ), List Int )   callee: author/project:Readorder.vecs   use: gen   instance: b := ( Int, List Int )   sig#: 145f56a6   subst: v0 := ( Int, List Int )
+      364:41-364:48 Call :: Vector Int -> ( Int, List Int )
+        364:41-364:46 VarTopLevel :: Int -> Vector Int -> ( Int, List Int )   callee: author/project:Readorder.nHeld   use: gen
+        364:47-364:48 Int :: Int
+      364:50-364:51 Int :: Int
+  366:9-366:10 PAnything :: ( ( Vector Int, Int ), ( Vector Int, Int ), Model )
+  367:13-367:66 Call :: ( ( Vector Int, Int ), ( Vector Int, Int ), Model )
+    367:13-367:22 VarDebug :: String -> ( ( Vector Int, Int ), ( Vector Int, Int ), Model ) -> ( ( Vector Int, Int ), ( Vector Int, Int ), Model )   callee: elm/core:Debug.log   instance: a := ( ( Vector Int, Int ), ( Vector Int, Int ), Model )   sig#: 6ecaa5dd   subst: v0 := ( ( Vector Int, Int ), ( Vector Int, Int ), Model )
+    367:23-367:30 Str :: String
+    367:32-367:66 Call :: ( ( Vector Int, Int ), ( Vector Int, Int ), Model )
+      367:32-367:36 VarTopLevel :: (Model -> ( Vector Int, Int )) -> Model -> Model -> ( ( Vector Int, Int ), ( Vector Int, Int ), Model )   callee: author/project:Readorder.both   use: gen   instance: a := { name : String, count : Int, extra : Vector String, terms : Vector Int, zlength : Int }, b2 := ( Vector Int, Int )   sig#: 519e7c8f   subst: v0 := { name : String, count : Int, extra : Vector String, terms : Vector Int, zlength : Int }, v1 := ( Vector Int, Int )
+      367:38-367:46 Call :: Model -> ( Vector Int, Int )
+        367:38-367:44 VarTopLevel :: Int -> Model -> ( Vector Int, Int )   callee: author/project:Readorder.nOther   use: gen
+        367:45-367:46 Int :: Int
+      367:49-367:56 Call :: Model
+        367:49-367:54 VarTopLevel :: Int -> Model   callee: author/project:Readorder.model   use: gen
+        367:55-367:56 Int :: Int
+      367:59-367:66 Call :: Model
+        367:59-367:64 VarTopLevel :: Int -> Model   callee: author/project:Readorder.model   use: gen
+        367:65-367:66 Int :: Int
   369:5-369:85 Call :: Int
     369:5-369:14 VarDebug :: String -> Int -> Int   callee: elm/core:Debug.log   instance: a := Int   sig#: 6ecaa5dd   subst: v0 := Int
     369:15-369:27 Str :: String

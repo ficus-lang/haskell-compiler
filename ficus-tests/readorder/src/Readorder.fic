@@ -294,76 +294,76 @@ loop n v m ts acc =
 run : () -> Int
 run () =
     let
-        a1 =
+        _ =
             Debug.log "tuple" (vecs (mTuple 9 >> ints) 3)
 
-        a2 =
+        _ =
             Debug.log "sum" (vecs (mSum 9 >> ints) 4)
 
-        a3 =
+        _ =
             Debug.log "ctor" (both (mCtor "z") (Terms (Vector.fromList [ "q" ]) 1) (Terms strings 2))
 
-        a4 =
+        _ =
             Debug.log "get" ( vecs (mGet 2 >> ints) 3, vecs (mGet 3 >> ints) 3, vecs (mGet -1 >> ints) 3 )
 
-        a5 =
+        _ =
             Debug.log "getref" ( mGetRef 0 (Vector.fromList [ "x", "y" ]), mGetRef 0 strings, mGetRef 3 strings )
 
-        a6 =
+        _ =
             Debug.log "default" ( vecs (mDefault 2 >> ints) 3, vecs (mDefault 5 >> ints) 3 )
 
-        a7 =
+        _ =
             Debug.log "record" (both (mRecord 5) (model 2) (model 3))
 
-        a8 =
+        _ =
             Debug.log "field" (both (mField 5) (model 2) (model 3))
 
-        a9 =
+        _ =
             Debug.log "nested" (vecs (mNested 6) 3)
 
-        b1 =
+        _ =
             Debug.log "call" ( vecs (mCall 6) 3, vecs (mCall 6) 7 )
 
-        b2 =
+        _ =
             Debug.log "array" (both (mArray 6) (Array.fromList [ 1, 2 ]) (Array.initialize 40 identity))
 
-        b3 =
+        _ =
             Debug.log "two" ( mTwo (vec 2) (vec 3), vecs (\v -> mTwo v v) 2 )
 
-        b4 =
+        _ =
             Debug.log "case" ( mCase (Dot 3), mCase (Pair (Dot 1) (Pair (Dot 2) (Dot 3))) )
 
-        c1 =
+        _ =
             Debug.log "first" (vecs (nFirst 6) 3)
 
-        c2 =
+        _ =
             Debug.log "branch" ( vecs (nBranch 6 >> ints) 4, vecs (nBranch 2 >> ints) 4 )
 
-        c3 =
+        _ =
             Debug.log "crash" (vecs (mCrash 2 >> ints) 5)
 
-        c4 =
+        _ =
             Debug.log "log" (vecs (mLog 2 >> ints) 5)
 
-        c5 =
+        _ =
             Debug.log "and" ( vecs (mAnd 4 >> ints) 3, vecs (mAnd 2 >> ints) 3 )
 
-        c6 =
+        _ =
             Debug.log "held" (vecs (mHeld 4) 2)
 
-        c7 =
+        _ =
             Debug.log "later" (vecs (nLater 4 >> ints) 2)
 
-        c8 =
+        _ =
             Debug.log "loop" (vecs (nLoop 4 >> ints) 5)
 
-        d1 =
+        _ =
             Debug.log "not and" ( vecs (nAnd 4 >> ints) 3, vecs (nAnd 2 >> ints) 3, vecs (nAnd 5 >> ints) 3 )
 
-        d2 =
+        _ =
             Debug.log "not held" (vecs (nHeld 4) 2)
 
-        c9 =
+        _ =
             Debug.log "other" (both (nOther 4) (model 2) (model 3))
     in
     Debug.log "sum of all" (loop 300 Vector.empty (model 0) (Terms Vector.empty 0) 0)

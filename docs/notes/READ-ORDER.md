@@ -43,6 +43,8 @@ test, another variable, evaluated twice, used in one branch only), for `ReadOrde
 consumes, for `RcCheck`. An accepted `qN` would also mean a move that gained nothing.
 
 Test: `ficus-tests/readorder` (gate step `readorder`).
+Its unused `Debug.log` results are written `_ =`: a named `let` that nothing reads gives an unused variable in `--no-rc` C (the
+same with the pass off; the C generator, not this rule), and the examples gate fails on any C warning.
 
 ## Results
 
