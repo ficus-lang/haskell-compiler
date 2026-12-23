@@ -512,6 +512,134 @@ rounds k xss =
     else
         rounds (k - 1) (keep k xss)
 ''', "List.length (rounds 100 (List.map List.singleton (List.range 1 1000)))", "900", "reuse_hit == 94950 and reuse_miss == 0 and allocs <= 3001"),
+    # REUSE-2 2c. reuse-yield: `form` is shared, so its token is empty; it must not take `Ok v` from the `Just` that `find` has just built
+    # (before: 200000 allocations more, no hit). reuse-views: every caller of `tag` passes a part of a tree that it only borrows, so `tag`
+    # borrows too (before: a count per call); `walk` and `tag` have no volatile load for a pattern that builds no cell, `flip` has them
+    ("reuse-yield", '''type Form
+    = Sym Int
+    | Lit Int
+
+
+find : Int -> Int -> Maybe Int
+find k i =
+    if i > 3 then
+        Nothing
+
+    else if k == i then
+        Just (k * 10)
+
+    else
+        find k (i + 1)
+
+
+eval : Form -> Result String Int
+eval form =
+    case form of
+        Sym k ->
+            case find k 0 of
+                Just v ->
+                    Ok v
+
+                Nothing ->
+                    eval (Lit -1)
+
+        Lit n ->
+            if n > 100 then
+                eval (Sym (n - 100))
+
+            else
+                Ok n
+
+
+sum : List Form -> Int -> Int
+sum forms acc =
+    case forms of
+        form :: rest ->
+            case eval form of
+                Ok n ->
+                    sum rest (acc + n)
+
+                Err _ ->
+                    sum rest acc
+
+        [] ->
+            acc
+
+
+rounds : Int -> List Form -> Int -> Int
+rounds k forms acc =
+    if k <= 0 then
+        acc
+
+    else
+        rounds (k - 1) forms (sum forms acc)
+''', "rounds 100 (List.map (\\i -> Sym (modBy 4 i)) (List.range 1 2000)) 0", "3000000", "reuse_hit >= 200000 and allocs <= 210000"),
+    ("reuse-views", '''type Tree
+    = Leaf Int
+    | Node Tree Tree
+
+
+type Tag
+    = Val Int
+    | None
+
+
+build : Int -> Tree
+build n =
+    if n <= 0 then
+        Leaf 1
+
+    else
+        Node (build (n - 1)) (build (n - 1))
+
+
+tag : Tree -> Tag
+tag t =
+    case t of
+        Leaf n ->
+            if n > 5 then
+                None
+
+            else
+                Val (n + 1)
+
+        Node a _ ->
+            tag a
+
+
+walk : Tree -> Int
+walk t =
+    case t of
+        Leaf n ->
+            n
+
+        Node l r ->
+            case tag l of
+                Val n ->
+                    n + walk l + walk r
+
+                None ->
+                    walk l + walk r
+
+
+flip : Tree -> Tree
+flip t =
+    case t of
+        Leaf n ->
+            Leaf (n + 0)
+
+        Node l r ->
+            Node r (flip l)
+
+
+rounds : Int -> Tree -> Int -> Int
+rounds k t acc =
+    if k <= 0 then
+        acc
+
+    else
+        rounds (k - 1) t (acc + walk t)
+''', "rounds 100 (flip (build 10)) 0", str(100 * (1024 + 2 * 1023)), "dup <= 2000 and 'volatile' not in fn('walk') + fn('tag') and 'volatile' in fn('flip')"),
 ]
 
 
@@ -551,10 +679,12 @@ def check(a, only, work):
         m = STATS.search(se)
         if rc != 0 or not m: print("FAIL %s: exit %d %s" % (name, rc, se[-300:])); bad += 1; continue
         allocs, live, peak, dup, drop, reuse_hit, reuse_miss, inplace, copied, pap_steal, clo_steal, vec_copy = [ int(g or 0) for g in m.groups() ]
+        ctext = open(os.path.join(d, "x.c")).read()
+        def fn(f): return "".join(re.findall(r"^[^\n;]*\bf\d+_%s\([^\n;]*\)\s*\{\n.*?^\}" % f, ctext, re.S | re.M)) or "volatile no function " + f      # its C
         got = so.strip().split("result: ", 1)[-1]
-        ok = live == 0 and eval(bounds) and (want is None or got == want)
+        ok = live == 0 and eval(bounds, dict(locals())) and (want is None or got == want)
         print("%-20s %-5s %10d %10d %10d %10d %10d %9d %8d   %s%s%s" % (name, "ok" if ok else "FAIL", allocs, inplace, copied, pap_steal, clo_steal, vec_copy, peak, bounds,
-                                                         "   (dup %d, reuse_hit %d, reuse_miss %d)" % (dup, reuse_hit, reuse_miss) if name.startswith("path-") else "",
+                                                         "   (dup %d, reuse_hit %d, reuse_miss %d)" % (dup, reuse_hit, reuse_miss) if name.startswith(("path-", "reuse-")) else "",
                                                          "" if want is None or got == want else "   output %s, expected %s" % (got, want)))
         bad += 0 if ok else 1
     print("%d failure(s)" % bad)

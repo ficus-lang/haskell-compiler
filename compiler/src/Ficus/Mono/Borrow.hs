@@ -37,7 +37,7 @@ import qualified Data.Set as Set
 import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
-import Ficus.Mono.BorrowCalls (callerRule, openParams, passedOwned)
+import Ficus.Mono.BorrowCalls (callerRule, callFacts, isPassed, morePassed, startPassed)
 import Ficus.Mono.BorrowPath (groupTailOwned, pathOwned, pathRule)
 import Ficus.Mono.Class
 import Ficus.Mono.Free
@@ -95,25 +95,26 @@ inferBorrow unions root clones0
     updates = Set.union seeds (if updateRule then updateParamsFrom seeds clones0 else Set.empty)
     start d = d { mdOwn = [ if refClass c && not (Set.member (mdClone d, i) mismatched) then Borrowed else Owned | (i, (_, c)) <- zip [0 :: Int ..] (mdParams d) ] }
     fresh = freshClones clones0
-    -- the parameters that the reuse rule would own (a property of the bodies alone), and REUSE-2 2c: those that some call passes an owned
-    -- value (Ficus.Mono.BorrowCalls), found again for a clone whose parameters changed
+    -- the parameters that the reuse rule would own (a property of the bodies alone); REUSE-2 2c: it owns those of them that some call
+    -- passes an owned value (Ficus.Mono.BorrowCalls), which is found along with the ownership
     cands = if reuseRule then Map.fromList [ (mdClone d, ns) | d <- clones0, mdKind d == Function, let ns = reuseOwned fresh caps d, not (Set.null ns) ] else Map.empty
-    passes = passedOwned byId cands caps
+    byCalls = callerRule && not (Map.null cands)
+    facts = callFacts caps clones0
     -- one round after another until no parameter changes; `changed`: the clones that the round before changed. What `step` finds for a
     -- clone depends on the clone, on those its body names and on what its callers pass, so a clone for which none of it changed keeps
     -- what it has
     go onPath changed cs =
-      if callerRule
-        then
-          let passed = Set.unions (openParams cands cs : map passes cs)
-          in rounds onPath passed (Set.union changed (Set.map fst passed)) cs
-        else rounds onPath Set.empty changed cs
+      if byCalls
+        then rounds onPath (Just (startPassed facts cs)) (Set.union changed (Map.keysSet cands)) cs
+        else rounds onPath Nothing changed cs
     rounds onPath passed changed cs =
       let ctx = ownCtx fresh caps cs
           cs' = map (\d -> if any (`Set.member` changed) (Map.findWithDefault [] (mdClone d) reads') then step onPath passed ctx d else d) cs
           changed' = Set.fromList [ mdClone d | (d, d') <- zip cs cs', mdOwn d /= mdOwn d' ]
-          more = if callerRule then Set.difference (Set.unions [ passes d | d <- cs', Set.member (mdClone d) changed' ]) passed else Set.empty
-      in if Set.null changed' then cs else rounds onPath (Set.union passed more) (Set.union changed' (Set.map fst more)) cs'
+      in if Set.null changed' then cs else
+         case passed of
+           Nothing -> rounds onPath Nothing changed' cs'
+           Just p -> let (p', news) = morePassed facts cs' changed' p in rounds onPath (Just p') (Set.union changed' news) cs'
     everyClone = Set.fromList (map mdClone clones0)
     reads' = Map.fromList [ (mdClone d, mdClone d : maybe [] exprRefs (mdBody d)) | d <- clones0 ]
     step onPath passed ctx d =
@@ -126,9 +127,10 @@ inferBorrow unions root clones0
           in d { mdOwn = now }
         _ -> d
     reused passed d =
-      case Map.lookup (mdClone d) cands of
-        Nothing -> Set.empty
-        Just ns -> if callerRule then Set.fromList [ n | (i, (n, _)) <- zip [0 ..] (mdParams d), Set.member n ns, Set.member (mdClone d, i) passed ] else ns
+      case (Map.lookup (mdClone d) cands, passed) of
+        (Nothing, _) -> Set.empty
+        (Just ns, Nothing) -> ns
+        (Just ns, Just p) -> Set.fromList [ n | (i, (n, _)) <- zip [0 ..] (mdParams d), Set.member n ns, isPassed p (mdClone d) i ]
 
 
 -- OWNED POSITIONS

@@ -2,8 +2,12 @@
 {-# LANGUAGE PatternGuards #-}
 module Ficus.Mono.BorrowCalls
   ( callerRule
-  , openParams
-  , passedOwned
+  , Passed
+  , CallFacts
+  , callFacts
+  , startPassed
+  , morePassed
+  , isPassed
   )
   where
 
@@ -15,29 +19,30 @@ module Ficus.Mono.BorrowCalls
 -- borrows: a tree that an interpreter walks, an element of its vector), the caller takes a count for the call, so the cell is always
 -- shared: the token is never made and the call costs a dup and a drop.
 --
--- A call passes an OWNED value when the argument is
+-- The analysis gives each value a LEVEL:
 --
---   * the result of a call, a new object, or anything else that is computed for the call; or
---   * a variable at its last use that owns a count: a parameter that is owned, a `let` of an owned value, or a pattern variable of a
---     value that is itself owned (a unique cell gives its fields away).
+--   0  a view: something else holds it too. A captured variable, a literal, a constructor without arguments, a top level value, a
+--      variable that is used again, a parameter that is borrowed or that only gets views, and what is read out of one of these;
+--   1  a new cell whose contents are views: `Just (unsafeGet i v)`, the result of `Vector.get`;
+--   2  a value that may be unique with all that is in it: also whatever is not known (the results of kernels and of unknown functions).
 --
--- A view is a borrowed parameter, a captured variable, a literal, a constructor without arguments, a top level value, a field or a
--- pattern variable of one of these, and an element read from an array that is one (`unsafeGet`).
+-- The variables of a pattern get level 2 from a cell of level 2, and are views otherwise. The levels of the parameters (the most that
+-- a call passes) and of the results of all clones are one least fixed point (`Passed`). It uses which parameters are owned, which the
+-- borrow inference is finding, so it goes on in each round of that one (`morePassed`): more owned parameters only give higher levels.
+-- A clone that is used as a value (a closure passes owned arguments), or that nobody in the program names, gets level 2.
 --
--- Who owns its parameters is what the inference is finding, so `passedOwned` is asked again for a clone whose parameters changed. More
--- owned parameters only give more owned arguments: the fixed point stays one. A clone that is used as a value (its closure passes
--- owned arguments), or that nobody in the program names, counts as passed owned values (`openParams`).
---
--- The other rules of Ficus.Mono.Borrow are as before: they own a parameter whatever its callers pass. `FICUS_NO_REUSE_CALLERS=1` turns
--- this one off.
+-- The other rules of Ficus.Mono.Borrow are as before: they own a parameter whatever its callers pass. A wrong level can cost counts,
+-- never make them wrong. `FICUS_NO_REUSE_CALLERS=1` turns the rule off.
 
 
 import qualified Data.Map.Strict as Map
+import Data.Maybe (isJust)
 import qualified Data.Set as Set
 import Ficus.Mono.Class
 import Ficus.Mono.Free (freeVars, patBinders, refClass)
 import Ficus.Mono.Ir
-import Ficus.Mono.Kernel (kernelResultBorrowed)
+import Ficus.Mono.Kernel (kernelResultBorrowed, updateKernels)
+import Ficus.Mono.Reuse (appCell)
 import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
@@ -47,86 +52,154 @@ callerRule :: Bool
 callerRule = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_REUSE_CALLERS"))
 
 
--- | the parameters of the candidates (`cands`: clones with a parameter that the reuse rule would own) whose callers are not all known
-openParams :: Map.Map CloneId (Set.Set String) -> [MDef] -> Set.Set (CloneId, Int)
-openParams cands clones =
-  Set.fromList [ (mdClone d, i) | d <- clones, Map.member (mdClone d) cands, Set.member (mdClone d) open, i <- [0 .. length (mdParams d) - 1] ]
+-- | the levels above 0 of the parameters (clone, position) and of the results
+data Passed =
+  Passed
+    { paParams :: Map.Map (CloneId, Int) Int
+    , paResults :: Map.Map CloneId Int
+    }
+
+
+isPassed :: Passed -> CloneId -> Int -> Bool
+isPassed p c i = Map.member (c, i) (paParams p)
+
+
+-- | what the analysis needs of the program: a property of the bodies, not of the ownership
+data CallFacts =
+  CallFacts
+    { cfCaps :: Map.Map CloneId [(String, Class)]
+    , cfKinds :: Map.Map CloneId (DefKind, Int)              -- kind and number of parameters
+    , cfUsers :: Map.Map CloneId [CloneId]                   -- the clones that name a clone
+    , cfOpen :: Set.Set CloneId                              -- the clones whose callers are not all known
+    }
+
+
+callFacts :: Map.Map CloneId [(String, Class)] -> [MDef] -> CallFacts
+callFacts caps clones =
+  CallFacts caps kinds users (Set.union asValue (Set.fromList [ mdClone d | d <- clones, not (Map.member (mdClone d) users) ]))
   where
-    byId = Map.fromList [ (mdClone d, d) | d <- clones ]
-    bodies = [ b | d <- clones, Just b <- [mdBody d] ]
-    called = Set.fromList (concatMap exprRefs bodies)
-    asValue = Set.fromList (concatMap values bodies)
-    open = Set.union asValue (Set.fromList [ c | c <- Map.keys cands, not (Set.member c called) ])
+    kinds = Map.fromList [ (mdClone d, (mdKind d, length (mdParams d))) | d <- clones ]
+    bodies = [ (mdClone d, b) | d <- clones, Just b <- [mdBody d] ]
+    users = Map.fromListWith (++) [ (c, [u]) | (u, b) <- bodies, c <- Set.toList (Set.fromList (exprRefs b)) ]
+    asValue = Set.fromList (concatMap (values . snd) bodies)
     -- the clones an expression names other than as the head of a call with all its arguments
     values e =
       case mNode e of
         MGlobal c -> [c]
-        MCall h args | MGlobal c <- mNode h, Just d <- Map.lookup c byId, length args == length (mdParams d) -> concatMap values args
+        MCall h args | MGlobal c <- mNode h, Just (_, n) <- Map.lookup c kinds, length args == n -> concatMap values args
         _ -> concatMap values (children e)
 
 
--- | the parameters (clone, position) of candidates to which a call in the body of `d` passes an owned value, by `mdOwn` of `d` as it is now
-passedOwned :: Map.Map CloneId MDef -> Map.Map CloneId (Set.Set String) -> Map.Map CloneId [(String, Class)] -> MDef -> Set.Set (CloneId, Int)
-passedOwned byId cands caps d =
-  case mdBody d of
-    Just body | names body -> walk (Map.fromList [ (n, o == Owned) | ((n, _), o) <- zip (mdParams d) (paramOwns d) ]) Set.empty body
-    _ -> Set.empty
+-- | the levels for the clones as they are at the start of the inference
+startPassed :: CallFacts -> [MDef] -> Passed
+startPassed facts clones =
+  fst (morePassed facts clones (Set.fromList (map mdClone clones)) (Passed open Map.empty))
   where
-    names e = any (`Map.member` cands) (exprRefs e)
-    free e = Map.keysSet (freeVars caps e)
+    open = Map.fromList [ ((mdClone d, i), 2) | d <- clones, Set.member (mdClone d) (cfOpen facts), i <- [0 .. length (mdParams d) - 1] ]
+
+
+-- | the levels after the parameters of the clones in `dirty` changed; and the clones with a parameter that is passed (`isPassed`) only now
+morePassed :: CallFacts -> [MDef] -> Set.Set CloneId -> Passed -> (Passed, Set.Set CloneId)
+morePassed facts clones dirty0 passed0 = go dirty0 passed0 Set.empty
+  where
+    byId = Map.fromList [ (mdClone d, d) | d <- clones ]
+    go dirty passed news =
+      if Set.null dirty then (passed, news) else
+      let found = [ (c, levelsOf facts passed d) | c <- Set.toList dirty, Just d <- [Map.lookup c byId] ]
+          params = Map.fromListWith max (concatMap (snd . snd) found)
+          upParams = Map.filterWithKey (\k l -> l > Map.findWithDefault 0 k (paParams passed)) params
+          upResults = Map.fromList [ (c, l) | (c, (l, _)) <- found, l > Map.findWithDefault 0 c (paResults passed) ]
+          firstTime = [ c | (c, i) <- Map.keys upParams, not (isPassed passed c i) ]
+          next = Set.fromList (map fst (Map.keys upParams) ++ concat [ Map.findWithDefault [] c (cfUsers facts) | c <- Map.keys upResults ])
+      in go next (Passed (Map.union upParams (paParams passed)) (Map.union upResults (paResults passed))) (Set.union news (Set.fromList firstTime))
+
+
+type Env = Map.Map String Int                       -- the levels of the variables
+
+
+type Found = [((CloneId, Int), Int)]                -- a level above 0 that a call passes to a parameter
+
+
+-- | the level of the result of a clone, and what the calls in its body pass, by the ownership of its parameters as it is now
+levelsOf :: CallFacts -> Passed -> MDef -> (Int, Found)
+levelsOf facts passed d =
+  case mdBody d of
+    Nothing -> (2, [])
+    Just body -> flow (Map.fromList (zipWith param [0 ..] (zip (mdParams d) (paramOwns d)))) Set.empty body
+  where
+    param i ((n, _), o) = (n, if o == Owned then Map.findWithDefault 0 (mdClone d, i) (paParams passed) else 0)
+    free e = Map.keysSet (freeVars (cfCaps facts) e)
     -- a variable that nothing here binds is captured: borrowed, but in a twin (Ficus.Mono.Twin)
-    owns env n = Map.findWithDefault (mdCapsOwned d) n env
-    bindAll o ns env = foldr (\(n, _) m -> Map.insert n o m) env ns
-    -- `env`: does a variable own a count; `live`: the variables used after the expression
-    walk :: Map.Map String Bool -> Set.Set String -> MExpr -> Set.Set (CloneId, Int)
-    walk env live e
-      | not (names e) = Set.empty
-      | otherwise =
-          case mNode e of
-            MCall h args
-              | MGlobal c <- mNode h, Map.member c cands, Just callee <- Map.lookup c byId, length args == length (mdParams callee) ->
-                  Set.union (Set.fromList [ (c, i) | (i, a, after) <- zip3 [0 ..] args (laters live args), refClass (mRep a), gives env after a ])
-                            (inOrder env live args)
-            MIf bs f -> chain env live bs f
-            MLetVal n v b ->
-              let after = Set.union live (Set.delete n (free b))
-              in Set.union (walk env after v) (walk (Map.insert n (gives env after v) env) live b)
-            MCase s bs ->
-              let after = Set.unions (live : [ Set.difference (free b) (Set.fromList (map fst (patBinders p))) | (p, b) <- bs ])
-              in Set.unions (walk env after s : [ walk (matched env after s p) live b | (p, b) <- bs ])
-            _ -> inOrder env live (children e)
-    inOrder env live xs = Set.unions (zipWith (walk env) (laters live xs) xs)
-    -- what is live after each of several expressions that are evaluated in order
-    laters live xs = drop 1 (scanr (\x l -> Set.union (free x) l) live xs)
+    levelOf env n = Map.findWithDefault (if mdCapsOwned d then 2 else 0) n env
+    -- the arrays that the body updates: an element read from one of them may be moved out of it (S6, TAKE; the update uses the array
+    -- again). Any other element has the array's count beside its own, unless the array dies with the read
+    updated = Set.fromList (maybe [] updates (mdBody d))
+    updates e =
+      (case mNode e of
+         MCall h args | MKernel name _ <- mNode h, Just i <- lookup name updateKernels, i < length args, MLocal t <- mNode (args !! i) -> [t]
+         _ -> [])
+      ++ concatMap updates (children e)
+    -- `live`: the variables used after the expression
+    flow :: Env -> Set.Set String -> MExpr -> (Int, Found)
+    flow env live e =
+      case mNode e of
+        MLit _ -> (0, [])
+        MCtor _ _ _ -> (0, [])
+        MKernel _ _ -> (0, [])
+        MLocal n -> (if refClass (mRep e) && not (Set.member n live) then levelOf env n else 0, [])
+        MGlobal c -> (case Map.lookup c (cfKinds facts) of { Just (Value, _) -> 0; _ -> 2 }, [])
+        MCall h args ->
+          let rs = inOrder env live args
+              found = concatMap snd rs
+              ls = map fst rs
+          in
+          case mNode h of
+            MGlobal c | Just (Function, n) <- Map.lookup c (cfKinds facts), n == length args ->
+              (Map.findWithDefault 0 c (paResults passed), [ ((c, i), l) | (i, a, l) <- zip3 [0 ..] args ls, refClass (mRep a), l > 0 ] ++ found)
+            MKernel name _
+              | kernelResultBorrowed name -> (element env live args ls, found)
+              | otherwise -> (if isJust (appCell e) then cell args ls else 2, found)
+            MCtor _ _ _ -> (cell args ls, found)
+            _ -> (2, snd (flow env live h) ++ found)
+        MIf bs f -> chain env live bs f
+        MLetVal n v b ->
+          let (l, xs) = flow env (Set.union live (Set.delete n (free b))) v
+              (l', ys) = flow (Map.insert n l env) live b
+          in (l', xs ++ ys)
+        MSeq a b ->
+          let (_, xs) = flow env (Set.union live (free b)) a
+              (l, ys) = flow env live b
+          in (l, xs ++ ys)
+        MCase s bs ->
+          let after = Set.unions (live : [ Set.difference (free b) (Set.fromList (map fst (patBinders p))) | (p, b) <- bs ])
+              (l, xs) = flow env after s
+              -- the owner of the pattern variables may be used in a branch: on a path where it is not (S6) they get its counts
+              from = case mNode s of { MLocal n -> levelOf env n; _ -> l }
+              inside = case mRep s of { CStruct _ -> from; _ -> if from == 2 then 2 else 0 }
+              rs = [ flow (foldr (\(n, _) m -> Map.insert n inside m) env (patBinders p)) live b | (p, b) <- bs ]
+          in (maximum (0 : map fst rs), xs ++ concatMap snd rs)
+        MAccess r _ _ -> flow env live r
+        MTuple xs -> struct (inOrder env live xs)
+        MRecord fs -> struct (inOrder env live (map snd fs))
+        MList [] -> (0, [])
+        MList xs -> let rs = inOrder env live xs in (cell xs (map fst rs), concatMap snd rs)
+        _ -> (2, concatMap snd (inOrder env live (children e)))
+    inOrder env live xs = zipWith (flow env) (drop 1 (scanr (\x l -> Set.union (free x) l) live xs)) xs
+    struct rs = (maximum (0 : map fst rs), concatMap snd rs)
+    -- a new cell; a struct in a field is in a box of its own
+    cell args ls = if or [ l > 0 || isStruct (mRep a) | (a, l) <- zip args ls ] then 2 else 1
+    isStruct c = case c of { CStruct _ -> True; _ -> False }
+    element env live args ls =
+      let l = case args of
+                [_, a] | MLocal t <- mNode a -> if Set.member t updated || not (Set.member t live) then levelOf env t else 0
+                _ -> maximum (0 : ls)
+      in if l == 2 then 2 else 0
     chain env live bs f =
       case bs of
-        [] -> walk env live f
+        [] -> flow env live f
         (c, b) : rest ->
           let after = Set.unions (live : free b : free f : [ Set.union (free c') (free b') | (c', b') <- rest ])
-          in Set.unions [walk env after c, walk env live b, chain env live rest f]
-    -- the variables of a pattern: their owner may still be used in the branch, on a path where it is not (S6) they get its counts
-    matched env after s p =
-      let o = case mNode s of { MLocal n -> owns env n; _ -> gives env after s }
-      in bindAll o (patBinders p) env
-    -- does the value of the expression come with a count that is the only one its owner had?
-    gives :: Map.Map String Bool -> Set.Set String -> MExpr -> Bool
-    gives env live e =
-      case mNode e of
-        MLit _ -> False
-        MCtor _ _ _ -> False
-        MLocal n -> owns env n && not (Set.member n live)
-        MGlobal c -> maybe True ((/= Value) . mdKind) (Map.lookup c byId)
-        MAccess r _ _ -> gives env live r
-        MCall h args
-          | MKernel name _ <- mNode h, kernelResultBorrowed name ->
-              -- an element of an owned array may be moved out of it (S6, TAKE), and the array is used again by the update
-              case args of
-                [_, a] -> gives env Set.empty a
-                _ -> True
-        MIf bs f -> any (gives env live) (f : map snd bs)
-        MCase s bs -> or [ gives (matched env live s p) live b | (p, b) <- bs ]
-        MLetVal n v b -> gives (Map.insert n (gives env (Set.union live (Set.delete n (free b))) v) env) live b
-        MSeq _ b -> gives env live b
-        MTuple xs -> any (gives env live) (filter (refClass . mRep) xs)
-        MRecord fs -> any (gives env live) (filter (refClass . mRep) (map snd fs))
-        _ -> True
+              (_, xs) = flow env after c
+              (l, ys) = flow env live b
+              (l', zs) = chain env live rest f
+          in (max l l', xs ++ ys ++ zs)
