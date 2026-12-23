@@ -3,11 +3,14 @@
 
 The cases (src/F*.fic) are judged by ficus-tests/t1c3r/run.py's loop: O2, ThreadSanitizer, ASan+UBSan and FIC_CHECK (owner faults 0), each
 number of workers, with and without the random delays (three more points here); exit code and stdout equal the FIC_WORKERS=0 run,
-live 0, no report. Then the counter-proof: the order rule taken out of the generated C, F1Order must fail.
+live 0, no report. Then the counter-proof: the order rule taken out of the generated C, F1Order must fail. Last, DROPALL-MT: -DFIC_DROP_ALL with
+workers (dropall.py; alone: --only dropall).
 
   python3 ficus-tests/mtf1/run.py --elm B --elm-home H [--runs 10] [--only a,b] [--no-tsan] [--no-asan] [--keep DIR]"""
 import importlib.util, os, re, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import dropall
 spec = importlib.util.spec_from_file_location("t1c3r_run", os.path.join(HERE, "..", "t1c3r", "run.py"))
 R = importlib.util.module_from_spec(spec); spec.loader.exec_module(R)
 
@@ -49,8 +52,13 @@ def no_rule(a, elm, proj, tmp, cap):
         yield k > 0, "%s: N=%d, %d of 5 runs found a message missing" % (what, w, k), outs[0][1][-300:]
 
 
+def after(a, elm, proj, tmp, cap):
+    yield from no_rule(a, elm, proj, tmp, cap)
+    if not a.only or "dropall" in a.only.split(","): yield from dropall.cases(R, elm, a.elm_home, proj, tmp, cap)
+
+
 ALL = ["o2", "tsan", "asan", "check"]
-R.HERE = HERE; R.NAME = "mtf1"; R.AFTER = no_rule
+R.HERE = HERE; R.NAME = "mtf1"; R.AFTER = after
 R.CASES = [dict(dict(finding=None, flavours=ALL, workers=[1, 2, 8, 16], limit=120), **c) for c in [
     dict(name="F1Order", delays=True),
     dict(name="F2Race", delays=True),
