@@ -43,3 +43,23 @@ test, another variable, evaluated twice, used in one branch only), for `ReadOrde
 consumes, for `RcCheck`. An accepted `qN` would also mean a move that gained nothing.
 
 Test: `ficus-tests/readorder` (gate step `readorder`).
+
+## Results
+
+elmficREADORDER (d8d06e328), 23 December 2026, Ryzen 7 7840HS, gcc 16.2.1 `-O2`; `bench/readorder/measure.py`: user-space cycles and
+instructions, 5 interleaved rounds, medians, one pinned thread, load 1.8 to 2.0. "Base" is the same compiler with
+`FICUS_NO_READORDER=1`. The outputs are equal.
+
+| program | | G cycles | G instructions | seconds |
+|---|---|--:|--:|--:|
+| repro shared-read-order 20000 | base | 0.14098 | 0.08741 | 0.136 |
+| | pass | 0.00055 | 0.00052 | 0.028 (nearly all process start) |
+| unify, one repetition ((11 - 1) / 10) | base | 1.546 | 4.023 | 0.426 |
+| | pass | 0.808 | 1.534 | 0.222 |
+
+unify is 1.91x faster, without a change of the port; the port with the length in a `let` was 0.783 (PERF-OUTLIERS part 3). In
+`ficus-tests/readorder/copies` 10,000 updates in five forms copy 12,000 times without the pass and 40 times with it (the growth of the
+vectors).
+
+Gates outside nq, all passed: runtime, borrowpath (23 ok, 12 random programs), iterbid (238 compiles identical with the pass off), rcfaults
+(4,454 mutations, 0 missed).
