@@ -98,9 +98,11 @@ strideGuardProgram unswitched program
     -- of range in every turn): the loop would be lost. So a claim with bound tests is taken only where no claim without the ranges exists.
     claimOf made next d =
       case attempt True made next d of
-        Right r@(u, _, _) | boundsUsed, null (sgBounds u) -> Right r
-        Right r | boundsUsed -> either (const (Right r)) Right (attempt False made next d)
-        _ -> attempt False made next d
+        Right r@(u, _, _) ->
+          if not boundsUsed then attempt False made next d
+          else if null (sgBounds u) then Right r
+          else either (const (Right r)) Right (attempt False made next d)
+        Left _ -> attempt False made next d
     boundsUsed = queryBoundEnabled || udivEnabled
 
     attempt ranges made next d =
