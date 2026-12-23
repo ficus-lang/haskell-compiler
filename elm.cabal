@@ -391,6 +391,7 @@ executable ficus
         Ficus.Mono.LeafInline
         Ficus.Mono.Unroll
         Ficus.Mono.CGen.StrideGuard
+        Ficus.Mono.CGen.VecOps
         Ficus.Mono.Reuse
         Ficus.Mono.ReuseTree
         Ficus.Mono.CellCheck

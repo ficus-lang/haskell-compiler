@@ -50,6 +50,7 @@ import Ficus.Mono.CGen.KnownFn (knownMap)
 import Ficus.Mono.CGen.ClosureChain (chainedApply)
 import Ficus.Mono.CGen.Ports (portEncode, justOf)
 import qualified Ficus.Mono.CGen.IfChain as IfChain
+import qualified Ficus.Mono.CGen.VecOps as VecOps
 import Ficus.Mono.CGen.Helpers (showStmt)
 import qualified Ficus.Mono.MtMode as MtMode
 
@@ -142,6 +143,13 @@ genExpr info e =
           do  r' <- genExpr info r
               adapt (fs !! i) (mRep e) ("(" ++ r' ++ ").f" ++ show i)
         _ -> failWith "internal: a field access on a value that is not a struct"
+    -- VEC-OPS: the range test of `get` and `update` as one unsigned comparison
+    MIf _ _ | Just (i, len) <- VecOps.unsignedTest e ->
+      do  i' <- genExpr info i
+          len' <- genExpr info len
+          t <- fresh "t"
+          emit (classType (mRep e) ++ " " ++ t ++ " = ((uint64_t)(" ++ i' ++ ") < (uint64_t)(" ++ len' ++ "));")
+          return t
     MIf bs final ->
       do  t <- fresh "t"
           emit (classType (mRep e) ++ " " ++ t ++ ";")
