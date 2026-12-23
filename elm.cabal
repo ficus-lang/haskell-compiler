@@ -385,6 +385,7 @@ executable ficus
         Ficus.Mono.CGen.RangeGuard
         Ficus.Mono.StrideGuard
         Ficus.Mono.StrideGuardCheck
+        Ficus.Mono.VecLoop
         Ficus.Mono.CGen.StrideGuard
         Ficus.Mono.Reuse
         Ficus.Mono.ReuseTree
@@ -424,6 +425,7 @@ executable ficus
         Ficus.Mono.RowShape
         Ficus.Mono.Sized
         Ficus.Mono.VecStore
+        Ficus.Mono.VecView
         Ficus.Mono.Extern
         Ficus.Mono.ExternAsync
         Ficus.Mono.FfiBuilderCheck
@@ -484,6 +486,7 @@ executable ficus
         Ficus.Mono.CGen
         Ficus.Mono.CGen.Base
         Ficus.Mono.CGen.CText
+        Ficus.Mono.CGen.ColdStore
         Ficus.Mono.CGen.LiteralGuard
         Ficus.Mono.CGen.Structs
         Ficus.Mono.CGen.KnownFn

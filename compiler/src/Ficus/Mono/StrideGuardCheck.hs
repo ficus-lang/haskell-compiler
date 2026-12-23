@@ -51,6 +51,15 @@ module Ficus.Mono.StrideGuardCheck
 -- is not called again by itself, and captures nothing.
 --
 -- The counts: F and the copies are checked by Ficus.Mono.RcCheck and Ficus.Mono.HoistCheck like any body (`strideFastProgram`).
+--
+-- VEC-LOOP (Ficus.Mono.VecLoop, docs/notes/VEC-LOOP.md; FICUS_NO_VECLOOP=1 turns it off), all read from the body as above:
+--
+--   * FLIPPED EXIT: `if x < e then T else X` with every self tail call in T and none in X is EXIT going up; F strips T only.
+--   * FOLLOWER: an Int parameter f that every self tail call passes as f + s (the counter's step, up) may be the base of a test in place
+--     of x (`siBase`). The claim lists it (`sgFollowers`) and the condition adds 0 <= f <= x: f and x grow alike, so f <= x < e.
+--   * COUNTER BY 0 OR 1: an Int parameter g that every self tail call passes as g or g + d, every result of d the literal 0 or 1
+--     (`creepersOf`), may be the index of a test as it is (scale 1, no offset, shift 0). The claim lists it (`sgCreepers`); the condition
+--     has 0 <= g <= 2^56 and g + (e - x) <= length: there are at most e - x turns (s >= 1), each adds at most 1.
 
 
 import Control.Monad (forM)
@@ -66,6 +75,7 @@ import Ficus.Mono.Ir
 import Ficus.Mono.Kernel (vectorKernelId)
 import Ficus.Mono.RangeGuardCheck (indexTest, intKernel, mapKids, untestedKernel, updateTests, vecKernel)
 import Ficus.Mono.Tail (selfCall, selfTailCalls)
+import Ficus.Mono.VecLoop (creepersOf, hasSelfCall, vecLoopEnabled)
 
 
 -- FORMS
@@ -229,6 +239,9 @@ data Shape =
     , shStep :: StrideTerm
     , shSteady :: Set.Set Int               -- the Int parameters that every turn passes on as they are
     , shVecs :: Set.Set Int                 -- the reference parameters whose place has a vector of the same length in every turn
+    , shFlipped :: Bool                     -- VEC-LOOP R1: the exit test is `x < e`, the turns behind its then branch
+    , shFollowers :: Set.Set Int            -- VEC-LOOP R2: the Int parameters passed on as f + s (up)
+    , shCreepers :: Set.Set Int             -- VEC-LOOP R3: the Int parameters passed on plus 0 or 1 (up)
     }
   deriving (Eq, Show)
 
@@ -240,12 +253,12 @@ headEnv d =
   where params = zip [0 ..] (mdParams d)
 
 
--- | the shape, or the reason why the loop has none ("exit", "end", "step")
-shapeOf :: Helpers -> MDef -> Either String Shape
-shapeOf hs d =
-  case mdBody d >>= exitOf hs (headEnv d) of
+-- | the shape, or the reason why the loop has none ("exit", "end", "step"). `fns`: the functions of the program (VEC-LOOP R3)
+shapeOf :: Helpers -> Map.Map CloneId MDef -> MDef -> Either String Shape
+shapeOf hs fns d =
+  case mdBody d >>= exitOf hs d (headEnv d) of
     Nothing -> Left "exit"
-    Just (x, up, end, live) ->
+    Just (x, up, end, live, flipped) ->
       let turns = concat [ jumps env b | (env, b) <- live ]
           jumps = turnsOf hs d
           forms i = [ formOf hs [] env (args !! i) | (env, args) <- turns ]
@@ -258,10 +271,19 @@ shapeOf hs d =
       else if not (distinctParams d && fixed end) then Left "end"
       else
         case List.nub (forms x) of
-          [Just f] | Just s <- stepOf x up f, fixed s -> Right (Shape x up end s steady vecs)
+          [Just f] | Just s <- stepOf x up f, fixed s ->
+            let follows i = all (== Just (plusStep i s)) (forms i)
+                followers = if up && vecLoopEnabled then Set.fromList [ i | i <- ints, i /= x, not (Set.member i steady), follows i ] else Set.empty
+                creepers = if up then Set.difference (creepersOf fns d x) (Set.union steady followers) else Set.empty
+            in Right (Shape x up end s steady vecs flipped followers creepers)
           _ -> Left "step"
   where
     params = zip [0 ..] (mdParams d)
+    -- f + s, as a form
+    plusStep i s =
+      case s of
+        StrideLit n -> Form (Map.singleton i 1) n 0
+        StrideParam p -> Form (Map.fromList [(i, 1), (p, 1)]) 0 0
     stepOf x up f
       | fmShift f /= 0 || Map.lookup x (fmFactors f) /= Just 1 = Nothing
       | otherwise =
@@ -272,16 +294,29 @@ shapeOf hs d =
             _ -> Nothing
 
 
--- | the exit test at the head of a body: the counter, up or down, the end, and what stands behind the test, with its names
-exitOf :: Helpers -> Env -> MExpr -> Maybe (Int, Bool, StrideTerm, [(Env, MExpr)])
-exitOf hs env e =
+-- | the exit test at the head of a body: the counter, up or down, the end, what stands behind the test, with its names, and whether
+-- the exit is flipped (VEC-LOOP R1)
+exitOf :: Helpers -> MDef -> Env -> MExpr -> Maybe (Int, Bool, StrideTerm, [(Env, MExpr)], Bool)
+exitOf hs d env e =
   case mNode e of
-    MLetVal n v b -> exitOf hs (bind hs [] env n v) b
-    MSeq _ b -> exitOf hs env b
-    MDup _ b -> exitOf hs env b
-    MDrop _ b -> exitOf hs env b
-    MIf ((c, _) : bs) f | Just (x, up, end) <- exitTest hs env c -> Just (x, up, end, (env, f) : map (\(_, b) -> (env, b)) bs)
+    MLetVal n v b -> exitOf hs d (bind hs [] env n v) b
+    MSeq _ b -> exitOf hs d env b
+    MDup _ b -> exitOf hs d env b
+    MDrop _ b -> exitOf hs d env b
+    MIf [(c, t)] f | Just (x, end) <- flippedTest hs d env c t f -> Just (x, True, end, [(env, t)], True)
+    MIf ((c, _) : bs) f | Just (x, up, end) <- exitTest hs env c -> Just (x, up, end, (env, f) : map (\(_, b) -> (env, b)) bs, False)
     _ -> Nothing
+
+
+-- VEC-LOOP R1: `x < end` (or `end > x`) with the turns behind it and none in the else branch
+flippedTest :: Helpers -> MDef -> Env -> MExpr -> MExpr -> MExpr -> Maybe (Int, StrideTerm)
+flippedTest hs d env c t f
+  | not vecLoopEnabled || not (hasSelfCall d t) || hasSelfCall d f = Nothing
+  | otherwise =
+      case exitTest hs env c of
+        Just (x, False, end) | Just _ <- intKernel "lt" c -> Just (x, end)
+                             | Just _ <- intKernel "gt" c -> Just (x, end)
+        _ -> Nothing
 
 
 -- `x >= end` or `x < end`, also written `end <= x` and `end > x`
@@ -328,13 +363,20 @@ turnsOf hs d env e =
 testOf :: Shape -> Maybe Form -> Maybe Int -> Either String StrideTest
 testOf sh form vec =
   case form of
-    Just f | Just a <- Map.lookup (shCounter sh) (fmFactors f), a >= 1, a <= 64, fmShift f >= 0, fmShift f <= 63 ->
-      let offs = Map.delete (shCounter sh) (fmFactors f) in
+    -- VEC-LOOP R3: a counter by 0 or 1, as it is
+    Just f | [(g, 1)] <- Map.toList (fmFactors f), Set.member g (shCreepers sh), fmConst f == 0, fmShift f == 0 ->
+      case vec of
+        Just r | Set.member r (shVecs sh) -> Right (StrideTest 1 [] 0 0 r g)
+        _ -> Left "vector"
+    -- the counter, or (VEC-LOOP R2) a follower in its place
+    Just f | b : _ <- [ i | i <- shCounter sh : Set.toList (shFollowers sh), Map.member i (fmFactors f) ]
+           , Just a <- Map.lookup b (fmFactors f), a >= 1, a <= 64, fmShift f >= 0, fmShift f <= 63 ->
+      let offs = Map.delete b (fmFactors f) in
       case vec of
         _ | not (all (`Set.member` shSteady sh) (Map.keys offs)) -> Left "index"
         Just r | Set.member r (shVecs sh) ->
           if Map.null offs && (fmConst f < 0 || fmConst f > 2 ^ (61 :: Int)) then Left "offset"       -- the condition would never hold
-          else Right (StrideTest a (Map.toList offs) (fmConst f) (fmShift f) r)
+          else Right (StrideTest a (Map.toList offs) (fmConst f) (fmShift f) r b)
         _ -> Left "vector"
     _ -> Left "index"
 
@@ -373,7 +415,11 @@ stripLoop hs d sh tests copies next =
         MSeq a b -> do { b' <- top env b; return e { mNode = MSeq a b' } }
         MDup vs b -> do { b' <- top env b; return e { mNode = MDup vs b' } }
         MDrop vs b -> do { b' <- top env b; return e { mNode = MDrop vs b' } }
-        MIf ((c, a) : bs) f | Just _ <- exitTest hs env c ->
+        -- VEC-LOOP R1: the turns are behind the then branch, the else branch is the exit
+        MIf [(c, a)] f | shFlipped sh, Just _ <- flippedTest hs d env c a f ->
+          do  a' <- strip cx [] env a
+              return e { mNode = MIf [(c, a')] f }
+        MIf ((c, a) : bs) f | not (shFlipped sh), Just _ <- exitTest hs env c ->
           do  rest <- strip cx [] env (e { mNode = MIf bs f })
               return (case mNode rest of
                         MIf bs' f' | not (null bs) -> e { mNode = MIf ((c, a) : bs') f' }
@@ -387,7 +433,7 @@ testsAnywhere hs d =
   case mdBody d of
     Nothing -> False
     Just b -> not (null (srSeen (snd (runState (strip (Cx hs noShape []) [] (Env Map.empty Map.empty) b) (Strip [] [] [] [] Nothing [])))))
-  where noShape = Shape 0 True (StrideLit 0) (StrideLit 1) Set.empty Set.empty
+  where noShape = Shape 0 True (StrideLit 0) (StrideLit 1) Set.empty Set.empty False Set.empty Set.empty
 
 
 data Cx = Cx { cxHelpers :: Helpers, cxShape :: Shape, cxTests :: [StrideTest] }
@@ -498,7 +544,7 @@ claimedCopies byId u =
 -- | the loop with F as its body (the claim has been checked). `byId`: the clones, with the copies
 strideFastDef :: Helpers -> Clones -> MDef -> StrideClaim -> MDef
 strideFastDef hs byId d u =
-  case shapeOf hs d of
+  case shapeOf hs byId d of
     Right sh -> d { mdBody = Just (fst (stripLoop hs d sh (sgTests u) (claimedCopies byId u) Nothing)) }
     Left _ -> d
 
@@ -556,7 +602,7 @@ strideGuardCheck program caps =
 -- | what is wrong with one claim
 strideErrors :: Helpers -> Clones -> MDef -> StrideClaim -> [String]
 strideErrors hs byId d u =
-  case shapeOf hs d of
+  case shapeOf hs byId d of
     Left why -> [ "the loop has no such shape: " ++ why ]
     Right sh ->
       let (_, sr) = stripLoop hs d sh (sgTests u) (claimedCopies byId u) Nothing in
@@ -568,13 +614,18 @@ strideErrors hs byId d u =
           , ("the step is not " ++ show (sgStep u), sgStep u /= shStep sh)
           , ("the step is not above 0, or too large", case shStep sh of { StrideLit n -> n < 1 || n > 2 ^ (62 :: Int); StrideParam _ -> False })
           , ("no test", null (sgTests u))
-          , ("a test is claimed twice", List.nub (sgTests u) /= sgTests u) ] ]
+          , ("a test is claimed twice", List.nub (sgTests u) /= sgTests u)
+            -- VEC-LOOP: the followers and counters by 0 or 1 of the claim are those of the body that its tests stand on
+          , ("the followers are not " ++ show (sgFollowers u), sgFollowers u /= bases (shFollowers sh))
+          , ("the counters by 0 or 1 are not " ++ show (sgCreepers u), sgCreepers u /= bases (shCreepers sh))
+          , ("a test stands on no counter", any (\t -> siBase t /= shCounter sh && notElem (siBase t) (sgFollowers u ++ sgCreepers u)) (sgTests u)) ] ]
       -- each claimed test is one that the body makes behind the exit test, with this index and this vector
       ++ [ "no bounds test of the loop is " ++ show t | t <- sgTests u, t `notElem` srGone sr ]
       ++ srErrors sr
       ++ [ "the copies called are not the copies claimed" | List.sort (srUsed sr) /= List.sort (sgCopies u) ]
       ++ concat [ copyErrors c o | (c, o) <- sgCopies u ]
   where
+    bases set = List.nub [ siBase t | t <- sgTests u, Set.member (siBase t) set ]
     -- the body was compared by stripLoop; here the rest of the clone
     copyErrors c o =
       case (Map.lookup c byId, Map.lookup o hs) of
@@ -586,6 +637,10 @@ strideErrors hs byId d u =
 -- (a function with a signature: the T5 subset has no `==` on a record update whose type is open)
 ofVector :: Int -> StrideTest -> StrideTest
 ofVector r t = t { siVec = r }
+
+
+onBase :: Int -> StrideTest -> StrideTest
+onBase i t = t { siBase = i }
 
 
 -- FAULT INJECTION (FICUS_RC_MUTATE=tN, the tests of the checker): the n-th fault, counting through the claims in order; each must be
@@ -616,6 +671,11 @@ strideMutate n program =
                  ++ [ t { siOffsets = [ (i, 1) ] } | null (siOffsets t), i <- take 1 [ i | i <- ints, i /= sgCounter u ] ]
                  ++ [ x | x <- take 1 [ x | r <- refs, r /= siVec t, let { x = ofVector r t }, x `notElem` sgTests u ] ] ]
       ++ [ u { sgCopies = drop 1 (sgCopies u) } | not (null (sgCopies u)) ]
+      -- VEC-LOOP: a follower or a counter by 0 or 1 left out, a test on another parameter
+      ++ [ u { sgFollowers = drop 1 (sgFollowers u) } | not (null (sgFollowers u)) ]
+      ++ [ u { sgCreepers = drop 1 (sgCreepers u) } | not (null (sgCreepers u)) ]
+      ++ [ u { sgTests = [ if j == k then onBase i t else x | (k, x) <- zip [0 :: Int ..] (sgTests u) ] }
+         | (j, t) <- take 1 (zip [0 ..] (sgTests u)), i <- take 1 [ i | i <- ints, i /= siBase t ] ]
 
     wrongBodies d u =
       [ d { mdBody = fmap (changeAll f) (mdBody d) }
@@ -627,6 +687,7 @@ strideMutate n program =
       where
         -- the counter, the end, the step, and each offset, one at a time
         changing = [sgCounter u] : [ [i] | StrideParam i <- [sgEnd u, sgStep u] ] ++ [ [i] | i <- List.nub (concatMap (map fst . siOffsets) (sgTests u)) ]
+                   ++ [ [i] | i <- sgFollowers u ++ sgCreepers u ]
         nextCall f e = case (selfCall d e, mNode e) of { (Just args, MCall g _) -> Just e { mNode = MCall g (f args) }; _ -> Nothing }
         plusOne a = int "add" CI64 [a, MExpr CI64 (MLit (LInt 1))]
         int op cls args = MExpr cls (MCall (MExpr CRef (MKernel ("elm/core:Basics." ++ op) (Key [ByType (TyCon "elm/core:Basics.Int" [])]))) args)

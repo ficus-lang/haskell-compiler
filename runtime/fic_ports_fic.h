@@ -135,7 +135,7 @@ static int fic_pv_desc_el(char d) {
 /* a Vector of n elements of kind elem, without references, at the natural width of the kind (G30; runtime/fic_vector.h
    fic_vector_new, which a program may not contain) */
 static fic_ref fic_pv_vector_new(int elem, int64_t n) {
-  fic_vector *v = (fic_vector *)fic_alloc(sizeof(fic_vector) + (size_t)n * fic_el_size[elem], FIC_TAG_VECTOR, 0);
+  fic_vector *v = (fic_vector *)fic_alloc(FIC_VECTOR_BYTES(n, fic_el_size[elem]), FIC_TAG_VECTOR, 0);      /* H22-8: data padded */
   v->esize = fic_el_size[elem]; v->spare = 0; v->len = n; v->cap = n; v->desc = NULL;
   return &v->h;
 }

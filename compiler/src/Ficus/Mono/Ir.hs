@@ -223,6 +223,8 @@ data StrideClaim =
     , sgStep :: StrideTerm                  -- what x gains (or loses) in a turn, above 0
     , sgTests :: [StrideTest]               -- the bounds tests that F does not make
     , sgCopies :: [(CloneId, CloneId)]      -- the copies without tests of helper functions that F calls: (the copy, its origin)
+    , sgFollowers :: [Int]                  -- VEC-LOOP R2: the followers that are the base of a test (entry: 0 <= f <= x)
+    , sgCreepers :: [Int]                   -- VEC-LOOP R3: the counters by 0 or 1 that are the index of a test (entry: g + (end - x) <= length)
     }
   deriving (Eq, Show)
 
@@ -233,7 +235,7 @@ data StrideTerm
   deriving (Eq, Show)
 
 
--- | a tested index, ((scale * x + offsets + const) >> shift), and the parameter whose length it is tested against
+-- | a tested index, ((scale * x + offsets + const) >> shift), and the parameter whose length it is tested against (x: siBase)
 data StrideTest =
   StrideTest
     { siScale :: Integer
@@ -241,6 +243,7 @@ data StrideTest =
     , siConst :: Integer
     , siShift :: Integer
     , siVec :: Int
+    , siBase :: Int                         -- VEC-LOOP: the parameter in place of x (x itself, a follower or a counter by 0 or 1)
     }
   deriving (Eq, Show)
 

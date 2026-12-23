@@ -1,0 +1,114 @@
+module Main exposing (main)
+
+-- VEC-LOOP R1 (Ficus.Mono.VecLoop; docs/notes/VEC-LOOP.md): an up loop written `if x < e then <turn> else <exit>` (also `e > x`), with a
+-- stride, a literal step, a helper, two vectors; each called with the end at the length, one past it, an empty range and a start below 0.
+-- Refused: a turn in both branches, `x <= e` (the last turn would be at e).
+-- EXPECT stride-guard 4
+-- EXPECT stride-guard-copies 2
+-- EXPECT stride-guard-refused-exit 2
+-- TAKEN 6
+
+import Vector exposing (Vector)
+
+
+show : String -> a -> ()
+show name value =
+    always () (Debug.log name value)
+
+
+all : List () -> ()
+all _ =
+    ()
+
+
+vec : Int -> Vector Int
+vec n =
+    Vector.initialize n (\i -> i * 7 + 1)
+
+
+at : Int -> Vector Int -> Int
+at i v =
+    Maybe.withDefault 1000 (Vector.get i v)
+
+
+mark : Int -> Int -> Int -> Vector Int -> Vector Int
+mark c to p v =
+    if c < to then
+        mark (c + p) to p (Vector.set c (at c v + 1) v)
+
+    else
+        v
+
+
+sumUp : Int -> Int -> Vector Int -> Int -> Int
+sumUp i end v acc =
+    if end > i then
+        sumUp (i + 1) end v (acc * 3 + at i v)
+
+    else
+        acc
+
+
+copy : Int -> Int -> Vector Int -> Vector Int -> Vector Int
+copy i end from to =
+    if i < end then
+        copy (i + 2) end from (Vector.set i (at i from) to)
+
+    else
+        to
+
+
+bump : Int -> Vector Int -> Vector Int
+bump i v =
+    Vector.set i (at i v * 2) v
+
+
+helped : Int -> Int -> Vector Int -> Vector Int
+helped i end v =
+    if i < end then
+        helped (i + 3) end (bump i v)
+
+    else
+        v
+
+
+both : Int -> Int -> Vector Int -> Int -> Int
+both i end v acc =
+    if i < end then
+        both (i + 1) end v (acc + at i v)
+
+    else if acc > 1000000 then
+        acc
+
+    else
+        both 0 end v (acc + 1)
+
+
+lax : Int -> Int -> Vector Int -> Int -> Int
+lax i end v acc =
+    if i <= end then
+        lax (i + 1) end v (acc * 3 + at i v)
+
+    else
+        acc
+
+
+report : () -> ()
+report _ =
+    all
+        [ show "mark" (List.map (\( c, to ) -> Vector.toList (mark c to 3 (vec 9))) [ ( 0, 9 ), ( 1, 10 ), ( 9, 9 ), ( -1, 9 ), ( 2, 8 ) ])
+        , show "sum" (List.map (\n -> sumUp 0 n (vec 5) 0) [ 0, 1, 5, 6 ])
+        , show "copy" (List.map (\n -> Vector.toList (copy 0 n (vec 7) (vec 6))) [ 6, 7, 0 ])
+        , show "helped" (List.map (\n -> Vector.toList (helped 1 n (vec 7))) [ 7, 8, 1 ])
+        , show "both" (both 0 3 (vec 3) 0)
+        , show "lax" (List.map (\n -> lax 0 n (vec 5) 0) [ 3, 4, 5 ])
+        ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
