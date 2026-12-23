@@ -319,18 +319,29 @@ pagesieve-1e11-haskell-llvm@1 runs=5   # 14.5 s
 pagesieve-1e11-haskell-llvm@8 runs=10   # 2.7 s
 pagesieve-1e11-haskell-llvm@16 runs=10   # 2.6 s
 
-[primes-rs]    # 11 cases, about 8 min (the Rust ports of the user's Haskell page sieve and Gourdon counter, rustc 1.100.1 (LLVM 23.1.5), opt-level 3, lto fat, +popcnt; 4e18 at 8 threads only; times of one run, rough, from the first measurements on a busy machine)
+[primes-rs]    # 22 cases, about 16 min (the Rust ports of the user's Haskell page sieve and Gourdon counter, rustc 1.100.1 (LLVM 23.1.5), opt-level 3, lto fat, +popcnt, no target-cpu=native; the names ending -safe: SAFE Rust (RUST-SAFE: #![forbid(unsafe_code)], slices and plain indexing, bounds checked, the same algorithm, page size, kernels, alpha and threading), the rows to compare with Roc; the names without it: the unchecked port with raw pointers, labelled "unchecked"; 4e18 at 8 threads only; times of one run, rough, from the first measurements on a busy machine)
 count-1e16-rust@1 runs=10   # 3.4 s
+count-1e16-rust-safe@1 runs=10
 count-1e16-rust@8 runs=10   # 0.7 s
+count-1e16-rust-safe@8 runs=10
 count-1e17-rust@1 runs=5   # 16.5 s
+count-1e17-rust-safe@1 runs=5
 count-1e17-rust@8 runs=10   # 2.2 s
+count-1e17-rust-safe@8 runs=10
 count-4e18-rust@8 runs=5   # 25 s
+count-4e18-rust-safe@8 runs=5
 pagesieve-1e9-rust@1 runs=10   # 0.087 s
+pagesieve-1e9-rust-safe@1 runs=10
 pagesieve-1e9-rust@8 runs=10   # 0.024 s
+pagesieve-1e9-rust-safe@8 runs=10
 pagesieve-1e10-rust@1 runs=10   # 0.95 s
+pagesieve-1e10-rust-safe@1 runs=10
 pagesieve-1e10-rust@8 runs=10   # 0.19 s
+pagesieve-1e10-rust-safe@8 runs=10
 pagesieve-1e11-rust@1 runs=5   # 14 s
+pagesieve-1e11-rust-safe@1 runs=5
 pagesieve-1e11-rust@8 runs=10   # 2.6 s
+pagesieve-1e11-rust-safe@8 runs=10
 
 [primes-roc]    # 10 cases, about 10 min (the first 5: the Roc ports of the user's Haskell page sieve and Gourdon counter, one thread, ROC-PRIMES2: pages are List(U8) with byte culls and wrapping index arithmetic, as in the user's PrimesBenchA.roc; Roc nightly 2026-12-21-7b8f42a (LLVM 22.1.8), basic-cli 0.29.0, roc build --opt=speed --target=x64v1musl (baseline x86-64, no target-cpu=native; roc has no x86-64-v2 target, see bench/notes/ROC-PRIMES.md); the last 5, names ending -native: the same programs built for the native CPU (the default target of roc: BMI2 and AVX code), a labelled second row; times of one run, rough, from the first measurements on a busy machine)
 pagesieve-1e9-roc@1 runs=10   # 0.13 s
