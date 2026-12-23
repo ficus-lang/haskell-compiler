@@ -438,6 +438,9 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                                -- "nN" (REUSE-2 2a): the faults in the specializations of nested patterns (Rc.rcMutateTree)
                                                Just ('n' : digits) | Just k <- readMaybeInt digits ->
                                                  maybe (Left ["FICUS_RC_MUTATE: there is no tree fault number " ++ show k]) Right (Rc.rcMutateTree k prog)
+                                               -- "iN" (REUSE-2 2c): two field indices of one cell swapped in a drop specialization (Rc.rcMutateIndex)
+                                               Just ('i' : digits) | Just k <- readMaybeInt digits ->
+                                                 maybe (Left ["FICUS_RC_MUTATE: there is no field index fault number " ++ show k]) Right (Rc.rcMutateIndex k prog)
                                                -- "pN" (E1p): the faults at the split sites (Rc.rcMutateSplit)
                                                Just ('p' : digits) | Just k <- readMaybeInt digits ->
                                                  maybe (Left ["FICUS_RC_MUTATE: there is no split fault number " ++ show k]) Right (Rc.rcMutateSplit k prog)

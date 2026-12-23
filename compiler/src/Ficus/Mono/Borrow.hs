@@ -1,7 +1,7 @@
 {-# OPTIONS_GHC -Wall #-}
 {-# LANGUAGE PatternGuards #-}
 module Ficus.Mono.Borrow
-  ( OwnCtx
+  ( OwnCtx(ocFresh)
   , ownCtx
   , inferBorrow
   , ownedVars
@@ -32,10 +32,12 @@ module Ficus.Mono.Borrow
 import qualified Data.Graph as Graph
 import Data.List (zip4)
 import qualified Data.Map.Strict as Map
+import Data.Maybe (isJust)
 import qualified Data.Set as Set
 import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
+import Ficus.Mono.BorrowCalls (callerRule, openParams, passedOwned)
 import Ficus.Mono.BorrowPath (groupTailOwned, pathOwned, pathRule)
 import Ficus.Mono.Class
 import Ficus.Mono.Free
@@ -44,18 +46,20 @@ import Ficus.Mono.Kernel (kernelSig, updateKernels)
 import Ficus.Mono.Layout (objSizeClass)
 import Ficus.Mono.Program (modelSeeds)
 import Ficus.Mono.Reuse
-import Ficus.Mono.ReuseTree (treesOn, treeReuses)
+import Ficus.Mono.ReuseTree (cellArgs, treesOn, treeReuses)
+import Ficus.Mono.ReuseYield (freshClones, holdFresh)
 
 
 data OwnCtx =
   OwnCtx
     { ocClones :: Map.Map CloneId MDef
     , ocCaps :: Map.Map CloneId [(String, Class)]
+    , ocFresh :: Set.Set CloneId               -- REUSE-2 2c: the clones whose result is always a new object (Ficus.Mono.ReuseYield)
     }
 
 
-ownCtx :: Map.Map CloneId [(String, Class)] -> [MDef] -> OwnCtx
-ownCtx caps clones = OwnCtx (Map.fromList [ (mdClone d, d) | d <- clones ]) caps
+ownCtx :: Set.Set CloneId -> Map.Map CloneId [(String, Class)] -> [MDef] -> OwnCtx
+ownCtx fresh caps clones = OwnCtx (Map.fromList [ (mdClone d, d) | d <- clones ]) caps fresh
 
 
 -- | the clones with `mdOwn` inferred; `root` (the `main` value) is left alone
@@ -68,7 +72,7 @@ inferBorrow unions root clones0
   | otherwise = go False everyClone (map start clones0)
   where
     keepTails before cs =
-      let ctx = ownCtx caps cs
+      let ctx = ownCtx fresh caps cs
           more = groupTailOwned sccs before (tailBadOthers ctx) cs
           own d = d { mdOwn = [ if Set.member (mdClone d, i) more then Owned else o | (i, o) <- zip [0 ..] (paramOwns d) ] }
       in if Set.null more then cs else keepTails before (go True (Set.map fst more) (map own cs))
@@ -90,24 +94,41 @@ inferBorrow unions root clones0
     seeds = modelSeeds root clones0
     updates = Set.union seeds (if updateRule then updateParamsFrom seeds clones0 else Set.empty)
     start d = d { mdOwn = [ if refClass c && not (Set.member (mdClone d, i) mismatched) then Borrowed else Owned | (i, (_, c)) <- zip [0 :: Int ..] (mdParams d) ] }
+    fresh = freshClones clones0
+    -- the parameters that the reuse rule would own (a property of the bodies alone), and REUSE-2 2c: those that some call passes an owned
+    -- value (Ficus.Mono.BorrowCalls), found again for a clone whose parameters changed
+    cands = if reuseRule then Map.fromList [ (mdClone d, ns) | d <- clones0, mdKind d == Function, let ns = reuseOwned fresh caps d, not (Set.null ns) ] else Map.empty
+    passes = passedOwned byId cands caps
     -- one round after another until no parameter changes; `changed`: the clones that the round before changed. What `step` finds for a
-    -- clone depends on the clone and on those its body names, so a clone none of which changed keeps what it has
+    -- clone depends on the clone, on those its body names and on what its callers pass, so a clone for which none of it changed keeps
+    -- what it has
     go onPath changed cs =
-      let ctx = ownCtx caps cs
-          cs' = map (\d -> if any (`Set.member` changed) (Map.findWithDefault [] (mdClone d) reads') then step onPath ctx d else d) cs
+      if callerRule
+        then
+          let passed = Set.unions (openParams cands cs : map passes cs)
+          in rounds onPath passed (Set.union changed (Set.map fst passed)) cs
+        else rounds onPath Set.empty changed cs
+    rounds onPath passed changed cs =
+      let ctx = ownCtx fresh caps cs
+          cs' = map (\d -> if any (`Set.member` changed) (Map.findWithDefault [] (mdClone d) reads') then step onPath passed ctx d else d) cs
           changed' = Set.fromList [ mdClone d | (d, d') <- zip cs cs', mdOwn d /= mdOwn d' ]
-      in if Set.null changed' then cs else go onPath changed' cs'
+          more = if callerRule then Set.difference (Set.unions [ passes d | d <- cs', Set.member (mdClone d) changed' ]) passed else Set.empty
+      in if Set.null changed' then cs else rounds onPath (Set.union passed more) (Set.union changed' (Set.map fst more)) cs'
     everyClone = Set.fromList (map mdClone clones0)
     reads' = Map.fromList [ (mdClone d, mdClone d : maybe [] exprRefs (mdBody d)) | d <- clones0 ]
-    step onPath ctx d =
+    step onPath passed ctx d =
       case mdBody d of
         Just body | mdKind d == Function, Just (mdClone d) /= root ->
-          let consumed = Set.unions [ownedVars ctx body, tailBad ctx d, if projRule then projOwned ctx d else Set.empty, if reuseRule then reuseOwned ctx d else Set.empty,
+          let consumed = Set.unions [ownedVars ctx body, tailBad ctx d, if projRule then projOwned ctx d else Set.empty, reused passed d,
                                        if hybridRule then hybridOwned onPath unions recTypes sccs ctx d else Set.empty,
                                        Set.fromList [ n | (c, n) <- Set.toList updates, c == mdClone d ]]
               now = [ if o == Owned || Set.member n consumed then Owned else Borrowed | ((n, _), o) <- zip (mdParams d) (paramOwns d) ]
           in d { mdOwn = now }
         _ -> d
+    reused passed d =
+      case Map.lookup (mdClone d) cands of
+        Nothing -> Set.empty
+        Just ns -> if callerRule then Set.fromList [ n | (i, (n, _)) <- zip [0 ..] (mdParams d), Set.member n ns, Set.member (mdClone d, i) passed ] else ns
 
 
 -- OWNED POSITIONS
@@ -295,18 +316,19 @@ reuseRule = unsafePerformIO (fmap (/= Just "0") (lookupEnv "FICUS_BORROW_REUSE")
 -- | the parameters of which a case in tail position is a candidate for constructor reuse: the pattern is one constructor (or `::`) with
 -- variable arguments, the branch does not use the parameter again and builds an object of the size class of the matched cell.
 -- REUSE-2: with the cell trees of slice 2a the pattern is a tree of cells, and the branch a candidate when the specialization of
--- the Rc pass would place the token of one of them (Ficus.Mono.ReuseTree.treeReuses)
-reuseOwned :: OwnCtx -> MDef -> Set.Set String
-reuseOwned ctx d =
+-- the Rc pass would place the token of one of them (Ficus.Mono.ReuseTree.treeReuses), after the cells of fresh call results have had
+-- theirs (slice 2c, Ficus.Mono.ReuseYield). `inferBorrow` owns those of them that some call passes an owned value (Ficus.Mono.BorrowCalls)
+reuseOwned :: Set.Set CloneId -> Map.Map CloneId [(String, Class)] -> MDef -> Set.Set String
+reuseOwned fresh caps d =
   case mdBody d of
     Nothing -> Set.empty
     Just body ->
       Set.fromList
         [ n
         | (n, p, b) <- reuseCandidates body, n `elem` map fst (mdParams d)
-        , let free = freeVars (ocCaps ctx) b
+        , let free = freeVars caps b
         , Map.notMember n free
-        , if treesOn then treeReuses (Map.keysSet free) p b else flatReuses p b ]
+        , if treesOn then isJust (cellArgs p) && treeReuses (Map.keysSet free) p (holdFresh fresh caps b) else flatReuses p b ]
   where
     flatReuses p b = not (null [ () | Just cell <- [cellOfPat p], Just k <- [objSizeClass (cellFields cell)], Just _ <- [placeToken "tok" k b] ])
 

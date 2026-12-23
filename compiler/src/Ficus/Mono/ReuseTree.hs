@@ -6,6 +6,7 @@ module Ficus.Mono.ReuseTree
   , isCellName
   , Opened(..)
   , TreePlan(..)
+  , cellArgs
   , planTree
   , placeOver
   , treeReuses

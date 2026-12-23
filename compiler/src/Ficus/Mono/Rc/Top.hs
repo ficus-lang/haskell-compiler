@@ -19,6 +19,7 @@ import Ficus.Mono.Borrow
 import Ficus.Mono.Free
 import Ficus.Mono.Ir
 import Ficus.Mono.LeafSplit (SplitFacts(..), leafSplitOn)
+import Ficus.Mono.ReuseYield (freshClones)
 
 import Ficus.Mono.Rc.Base (RS(..), RM, Ctx(..))
 import Ficus.Mono.Rc.Walk (rc)
@@ -37,7 +38,7 @@ rcProgramStats program0 =
       program = program0 { mpClones = clones }
       caps = captures clones
       byId = Map.fromList [ (mdClone d, d) | d <- clones ]
-      ctx = Ctx byId caps (ownCtx caps clones) Map.empty Map.empty Set.empty Set.empty (SplitFacts caps byId) leafSplitOn
+      ctx = Ctx byId caps (ownCtx (freshClones clones) caps clones) Map.empty Map.empty Set.empty Set.empty (SplitFacts caps byId) leafSplitOn
       (clones', errs, splits) =
         evalState (do { cs <- mapM (rcDef ctx (mpMain program)) clones; es <- gets rsErrors; sp <- gets rsSplits; return (cs, es, sp) })
                   (RS 0 [] "" (CloneId 0) 0 [])
