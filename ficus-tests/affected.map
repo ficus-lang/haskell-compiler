@@ -202,6 +202,7 @@ ficus-tests/test1/** : test1
 ficus-tests/lazy1/** : lazy1 t1c2
 ficus-tests/bitops/** : bitops     # BITOPS
 ficus-tests/vecview/** : vecview     # H22-8
+ficus-tests/vecops/** : vecops     # VEC-OPS
 ficus-tests/lazyrc/** : rcfaults
 ficus-tests/iter/** : iter k4 goldens     # k4/run.py imports iter/run.py
 ficus-tests/iterfuse/** : iterfuse goldens     # ITER-b

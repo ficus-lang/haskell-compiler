@@ -387,6 +387,7 @@ executable ficus
         Ficus.Mono.StrideGuardCheck
         Ficus.Mono.VecLoop
         Ficus.Mono.CGen.StrideGuard
+        Ficus.Mono.CGen.VecOps
         Ficus.Mono.Reuse
         Ficus.Mono.ReuseTree
         Ficus.Mono.CellCheck

@@ -12,6 +12,7 @@ module Ficus.Mono.CGen.Functions
 
 import Control.Monad (forM, forM_, when)
 import Control.Monad.State.Strict (gets, modify')
+import qualified Data.Maybe as Maybe
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.List as List
@@ -27,6 +28,7 @@ import qualified Ficus.Mono.CGen.IfChain as IfChain
 import qualified Ficus.Mono.CGen.RangeGuard as RangeGuard
 import qualified Ficus.Mono.MtMode as MtMode
 import qualified Ficus.Mono.CGen.StrideGuard as StrideGuard
+import qualified Ficus.Mono.CGen.VecOps as VecOps
 import Ficus.Mono.RangeGuardCheck (fastDef)
 import Ficus.Mono.Tail (jumpsOf, takeJump)
 
@@ -66,6 +68,9 @@ genFunction info d =
             forM_ entryPs $ \p ->
               do  site <- gets gSite
                   emit ("  " ++ p ++ " = fic_vector_own(" ++ p ++ ", \"" ++ fst (cString site) ++ "\");")
+      -- VEC-OPS: a copy loop without a guard: one memcpy before its head (after the ownership test above)
+      when (rcMode && Maybe.isNothing guard) $
+        forM_ (VecOps.copyLoop (iClones info) d) (mapM_ (emit . ("  " ++)))
       -- RANGE-3: the fast loop F, the loop without the bounds tests that the claim proves. It stands in the same function (one frame of
       -- the C stack for both loops, RANGE-3 review S1) and never goes on to the loop after it: each of its paths returns or jumps to its head
       forM_ guard $ \(_, comment, fast) ->
