@@ -208,7 +208,7 @@ replaceChildren e cs =
     (MDrop vs _, [x]) -> e { mNode = MDrop vs x }
     (MUnpack a c ps _, [x]) -> e { mNode = MUnpack a c ps x }
     (MSpec a c ps t _, [x]) -> e { mNode = MSpec a c ps t x }
-    (MReuse t _, [x]) -> e { mNode = MReuse t x }
+    (MReuse t kept _, [x]) -> e { mNode = MReuse t kept x }
     (MFreeTok t _, [x]) -> e { mNode = MFreeTok t x }
     (MOwn _, [x]) -> e { mNode = MOwn x }
     _ -> e

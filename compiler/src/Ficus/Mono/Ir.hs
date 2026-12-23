@@ -81,8 +81,9 @@ data MNode
       -- have these classes; each listed pattern variable (with the index of its field) takes over the count of that field. When the object is
       -- unique the other reference fields are dropped and the cell becomes the reuse token of the given name (it is freed at once when there
       -- is no token); when it is shared every listed variable gets a count of its own and the object loses one
-  | MReuse String MExpr                    -- S4: the expression is a constructor application (or a cons): it is built in the cell of the token
-                                           -- (a fresh cell when the token is empty); consumes the token
+  | MReuse String [Int] MExpr              -- S4: the expression is a constructor application (or a cons): it is built in the cell of the token
+                                           -- (a fresh cell when the token is empty); consumes the token. The list (REUSE-2 2c, Ficus.Mono.Keep):
+                                           -- the fields that the token's cell holds already, and -1 when it has the same constructor
   | MFreeTok String MExpr                  -- S4: the token is not used on this path: free its cell, then the expression
   | MOwn MExpr                             -- the expression is a borrowed value (a view into something that stays alive): add a count, the result is owned
   deriving (Show)
@@ -273,7 +274,7 @@ children (MExpr _ node) =
     MOwn e -> [e]
     MUnpack _ _ _ e -> [e]
     MSpec _ _ _ _ e -> [e]
-    MReuse _ e -> [e]
+    MReuse _ _ e -> [e]
     MFreeTok _ e -> [e]
 
 

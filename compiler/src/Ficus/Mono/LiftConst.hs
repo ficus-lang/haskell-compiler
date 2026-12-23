@@ -510,7 +510,7 @@ setChildren e ks =
           (MOwn _, [x]) -> MOwn x
           (MUnpack s c ps _, [x]) -> MUnpack s c ps x
           (MSpec s cs ps t _, [x]) -> MSpec s cs ps t x
-          (MReuse t _, [x]) -> MReuse t x
+          (MReuse t kept _, [x]) -> MReuse t kept x
           (MFreeTok t _, [x]) -> MFreeTok t x
           (other, _) -> other }
   where
@@ -536,7 +536,7 @@ mapChildren f e =
         MDrop vs x -> MDrop vs <$> f x
         MUnpack a c ps x -> MUnpack a c ps <$> f x
         MSpec a cs ps t x -> MSpec a cs ps t <$> f x
-        MReuse t x -> MReuse t <$> f x
+        MReuse t kept x -> MReuse t kept <$> f x
         MFreeTok t x -> MFreeTok t <$> f x
         MOwn x -> MOwn <$> f x
         other -> return other

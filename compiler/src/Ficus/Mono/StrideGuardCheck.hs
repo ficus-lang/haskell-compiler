@@ -487,7 +487,7 @@ strip cx path env e =
     MSpec s cs bs t b ->
       do  b' <- go (forget (Maybe.maybeToList t ++ [ n | (n, _, _) <- bs ]) env) b
           return (e { mNode = MSpec s cs bs t b' })
-    MReuse t b -> do { b' <- go env b; return (e { mNode = MReuse t b' }) }
+    MReuse t kept b -> do { b' <- go env b; return (e { mNode = MReuse t kept b' }) }
     MFreeTok t b -> do { b' <- go env b; return (e { mNode = MFreeTok t b' }) }
     MOwn b -> do { b' <- go env b; return (e { mNode = MOwn b' }) }
     MLit _ -> return e

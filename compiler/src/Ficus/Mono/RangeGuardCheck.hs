@@ -310,7 +310,7 @@ mapKids f e =
           MDrop vs b -> MDrop vs (f b)
           MUnpack s c bs b -> MUnpack s c bs (f b)
           MSpec s cs bs t b -> MSpec s cs bs t (f b)
-          MReuse t b -> MReuse t (f b)
+          MReuse t kept b -> MReuse t kept (f b)
           MFreeTok t b -> MFreeTok t (f b)
           MOwn b -> MOwn (f b)
           n@(MLit _) -> n

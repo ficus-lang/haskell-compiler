@@ -18,6 +18,7 @@ import qualified Data.Set as Set
 import Ficus.Mono.Borrow
 import Ficus.Mono.Free
 import Ficus.Mono.Ir
+import Ficus.Mono.Keep (keepProgram)
 import Ficus.Mono.LeafSplit (SplitFacts(..), leafSplitOn)
 import Ficus.Mono.ReuseYield (freshClones)
 
@@ -43,7 +44,7 @@ rcProgramStats program0 =
         evalState (do { cs <- mapM (rcDef ctx (mpMain program)) clones; es <- gets rsErrors; sp <- gets rsSplits; return (cs, es, sp) })
                   (RS 0 [] "" (CloneId 0) 0 [])
       stats = [ (c, n, length g) | g@((c, n) : _) <- List.group (reverse splits) ]
-  in (if null errs then Right program { mpClones = clones' } else Left (reverse errs), stats)
+  in (if null errs then Right (keepProgram program { mpClones = clones' }) else Left (reverse errs), stats)
 
 
 rcDef :: Ctx -> Maybe CloneId -> MDef -> RM MDef

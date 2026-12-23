@@ -390,6 +390,8 @@ executable ficus
         Ficus.Mono.Reuse
         Ficus.Mono.ReuseTree
         Ficus.Mono.ReuseYield
+        Ficus.Mono.Keep
+        Ficus.Mono.KeepCheck
         Ficus.Mono.CellCheck
         Ficus.Mono.Borrow
         Ficus.Mono.BorrowPath
@@ -401,6 +403,7 @@ executable ficus
         Ficus.Mono.Rc.MutateDrop
         Ficus.Mono.Rc.MutateTree
         Ficus.Mono.Rc.MutateIndex
+        Ficus.Mono.Rc.MutateKeep
         Ficus.Mono.Rc.Tree
         Ficus.Mono.Rc.Walk
         Ficus.Mono.Rc.Top
@@ -500,6 +503,7 @@ executable ficus
         Ficus.Mono.CGen.JsonEq
         Ficus.Mono.CGen.Pattern
         Ficus.Mono.CGen.PatLoad
+        Ficus.Mono.CGen.KeepCell
         Ficus.Mono.CGen.SpecTree
         Ficus.Mono.CGen.IfChain
         Ficus.Mono.CGen.Closures

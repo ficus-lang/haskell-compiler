@@ -129,6 +129,6 @@ usedNames caps e0 = go e0 Set.empty
         MDrop vs _ -> names (map fst vs)
         MUnpack s _ bs _ -> names (s : [ v | (v, _, _) <- bs ])
         MSpec s _ bs mt _ -> names (s : maybe [] (\t -> [t]) mt ++ [ v | (v, _, _) <- bs ])
-        MReuse t _ -> names [t]
+        MReuse t _ _ -> names [t]
         MFreeTok t _ -> names [t]
         _ -> below

@@ -123,6 +123,6 @@ swapTokens a b = go
     other t = if t == a then b else if t == b then a else t
     go e =
       case mNode e of
-        MReuse t x -> e { mNode = MReuse (other t) (go x) }
+        MReuse t kept x -> e { mNode = MReuse (other t) kept (go x) }
         MFreeTok t x -> e { mNode = MFreeTok (other t) (go x) }
         node -> e { mNode = runIdentity (descendRc (Identity . go) node) }

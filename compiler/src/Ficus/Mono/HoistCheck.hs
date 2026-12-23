@@ -277,7 +277,7 @@ hoistCheck program caps =
         MSpec s _ _ _ body ->
           do  when (Set.member s names) (Left ("unique " ++ s ++ " specialized"))
               fin body
-        MReuse t body ->
+        MReuse t _ body ->
           do  when (Set.member t names) (Left ("unique " ++ t ++ " is a reuse token"))
               at True body
         MFreeTok t body ->
