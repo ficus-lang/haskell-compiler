@@ -146,12 +146,17 @@ static size_t fic_n_vcopy;          /* V1 (decision D3): updates of a Vector tha
 /* ---- the words of a closure, shared by the closure runtime and the generic drop ---- */
 typedef union fic_word { int64_t i; double d; uint32_t c; uint8_t b; fic_ref p; } fic_word;
 /* `own` (counted programs only, S7 part 3): the entry of a call that consumes a closure object nobody else holds (it takes the
-   captured values out of the object and frees it), or 0 */
+   captured values out of the object and frees it), or 0.
+   `rsig`, `fnr`, `ownr` (CLO-RET, CGen.ClosureRet): the typed entries of a closure that returns a tuple or record, which give the
+   C struct; rsig 0: none. An initialiser may stop before them (they are then 0), so that warning is off. */
+#if defined(__GNUC__) && !defined(__TINYC__)
+#  pragma GCC diagnostic ignored "-Wmissing-field-initializers"
+#endif
 #ifdef FIC_RC
-typedef struct fic_code { void (*fn)(void); unsigned arity; void (*own)(void); } fic_code;
+typedef struct fic_code { void (*fn)(void); unsigned arity; void (*own)(void); unsigned rsig; void (*fnr)(void); void (*ownr)(void); } fic_code;
 #define FIC_CODE_OWN0 , 0
 #else
-typedef struct fic_code { void (*fn)(void); unsigned arity; } fic_code;
+typedef struct fic_code { void (*fn)(void); unsigned arity; unsigned rsig; void (*fnr)(void); } fic_code;
 #define FIC_CODE_OWN0
 #endif
 typedef struct fic_clo { fic_hdr h; const fic_code *code; } fic_clo;

@@ -69,6 +69,7 @@ import Ficus.Mono.CGen.Helpers (genHelpers)
 import Ficus.Mono.CGen.Functions (genFunction, genValue)
 import qualified Ficus.Mono.CGen.StaticData as StaticData
 import qualified Ficus.Mono.CGen.ReplayStub as ReplayStub
+import qualified Ficus.Mono.CGen.ClosureRet as ClosureRet
 import Ficus.Mono.CGen.Entry (workerInit, stepperSection, stepperMain, appStart, hostMain, outPorts, inPorts, hasPorts, workerFlags)
 
 
@@ -111,7 +112,7 @@ generateFor native order rcMode program =
                , gHelpers = Map.empty, gPending = [], gProtos = [], gExtraObjs = Set.empty, gExtraStructs = Set.empty, gNullary = Set.empty
                , gRc = rcMode, gStrings = Map.empty, gVecDescs = Set.empty, gSite = "", gSiteTab = [], gSiteN = 0, gWhat = ""
                , gSwitch = False, gUniq = Set.empty, gDispatch = Nothing, gFast = False, gJumps = Map.empty, gMt = mt
-               , gNames = Map.empty, gLive = Set.empty, gBlock = Set.empty }
+               , gNames = Map.empty, gLive = Set.empty, gBlock = Set.empty, gRets = Map.empty }
         final = execState (program' info root clones) g0
       in
       case reverse (gErrors final) of
@@ -234,7 +235,10 @@ program' info root clones =
       emit ""
       emit helperMark
       emit CaseSwitch.pragmaMark
-      closureSection info (StaticData.staticClosureClones info statics clones)
+      let closures = StaticData.staticClosureClones info statics clones
+      -- CLO-RET: decided before any closure or call is written
+      modify' (\g -> g { gRets = ClosureRet.signatures (iClones info) closures clones })
+      closureSection info closures
       staticChecks <- StaticData.staticSection info clones statics
       forM_ funs (genFunction info)
       forM_ values (genValue info)

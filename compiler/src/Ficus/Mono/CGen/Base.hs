@@ -82,6 +82,7 @@ data G =
     , gNames :: Map.Map String String  -- FIX-samename: the C name of every local variable in scope
     , gLive :: Set.Set String          -- these C names
     , gBlock :: Set.Set String         -- the C names declared so far in the C block being written
+    , gRets :: Map.Map (Int, Class) Int     -- CLO-RET: the typed closure entries, (arguments, result) to rsig (CGen.ClosureRet)
     }
 
 
