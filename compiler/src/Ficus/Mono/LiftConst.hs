@@ -286,7 +286,7 @@ rw fx owner env a
                      do  let c = CloneId (sNext st)
                              v = MDef { mdClone = c, mdName = mdName owner ++ "$lift", mdKey = Key [], mdKind = Value, mdParams = []
                                       , mdResult = mRep e, mdBody = Just body, mdInit = Nothing, mdNeeds = [], mdLifted = Nothing
-                                      , mdVars = [], mdOwn = [], mdTwin = Nothing, mdCapsOwned = False }
+                                      , mdVars = [], mdOwn = [], mdTwin = Nothing, mdCapsOwned = False, mdResType = Nothing }
                          put st { sNext = sNext st + 1, sKeys = Map.insert key c (sKeys st), sNew = v : sNew st
                                 , sNewIds = Map.insert c (mRep e) (sNewIds st) }
                          return c

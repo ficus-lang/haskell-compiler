@@ -28,6 +28,7 @@ import Ficus.Mono.CGen.Values (sitePre, sitePost, adapt, adaptOwn, siteName)
 import Ficus.Mono.CGen.ClosureChain (chainLayouts, emitChain)
 import Ficus.Mono.CGen.KnownFn (closureArgs)
 import qualified Ficus.Mono.CGen.ClosureRet as ClosureRet
+import qualified Ficus.Mono.CGen.ClosureSlots as ClosureSlots
 
 
 
@@ -104,15 +105,19 @@ closureSection info ds =
         do  modify' (\g -> g { gWhere = functionName d, gSite = siteName d })
             let caps = Map.findWithDefault [] (mdClone d) (iCaptured info)
             let layout = capLayout caps
-            let ps = mdParams d
+            -- CLO-RET 2: the entries of a closure that returns slots are its worker's (CGen.ClosureSlots)
+            slots <- ClosureSlots.entered info d
+            let target = maybe d (\(w, _, _) -> w) slots
+                cellBy = fmap (\(_, _, b) -> b) slots
+            let ps = mdParams target
             when (null ps) $
               void' (failWith "a closure of 0 parameters")
             emit (cloneComment d)
             -- CLO-RET: with a typed entry, the body below is that entry's and `stubName` boxes its struct (ClosureRet.boxEntry)
             sigs <- gets gRets
-            let sig = ClosureRet.sigOf (length ps) (mdResult d) sigs
+            let sig = maybe (ClosureRet.sigOf (length ps) (mdResult d) sigs) (\(_, s, _) -> Just s) slots
                 typed n = if sig == Nothing then n else n ++ "r"
-                retType = if sig == Nothing then "fic_word " else classType (mdResult d) ++ " "
+                retType = if sig == Nothing then "fic_word " else classType (mdResult target) ++ " "
                 params = concat [ ", fic_word a" ++ show i | (i, _) <- zip [0 :: Int ..] ps ]
             emit ("static " ++ retType ++ typed (stubName d) ++ "(fic_ref self" ++ params ++ ") {")
             indented $
@@ -126,15 +131,15 @@ closureSection info ds =
                               i : _ -> return (fieldRead classType [ fc | (_, _, fc) <- layout ] i "s")
                               [] -> failWith "internal: a captured variable is not in the closure layout"
                   -- the entry takes every argument owned: an argument the function only borrows is dropped after the call (S3, f_entry)
-                  let owns = zip3 [0 :: Int ..] ps (paramOwns d)
+                  let owns = zip3 [0 :: Int ..] ps (paramOwns target)
                   vals <- forM owns (\(i, (_, pc), o) ->
                             let w = "a" ++ show i ++ wordSel pc
                             in if o == Borrowed then adapt (abiClass pc) pc w else adaptOwn (abiClass pc) pc w)
                   let drops = [ "fic_drop(a" ++ show i ++ ".p);" | (i, (_, pc), o) <- owns, o == Borrowed, abiClass pc == CRef ]
-                  let call = functionName d ++ "(" ++ List.intercalate ", " (capVals ++ vals) ++ ")"
+                  let call = functionName target ++ "(" ++ List.intercalate ", " (capVals ++ vals) ++ ")"
                   res <-
                     if null drops then return call
-                    else do { rv <- fresh "rv"; emit (classType (mdResult d) ++ " " ++ rv ++ " = " ++ call ++ ";"); mapM_ emit drops; return rv }
+                    else do { rv <- fresh "rv"; emit (classType (mdResult target) ++ " " ++ rv ++ " = " ++ call ++ ";"); mapM_ emit drops; return rv }
                   if sig == Nothing
                     then
                       do  r <- adaptOwn (mdResult d) (abiClass (mdResult d)) res
@@ -142,12 +147,12 @@ closureSection info ds =
                     else emit ("return " ++ res ++ ";")
             emit "}"
             when (sig /= Nothing) $
-              ClosureRet.boxEntry (stubName d) (typed (stubName d)) (length ps) (mdResult d)
+              ClosureRet.boxEntry cellBy (stubName d) (typed (stubName d)) (length ps) (mdResult target)
             rcMode <- gets gRc
             -- S7 part 3 (Ficus.Mono.Twin): the entry of a call that consumes a closure object nobody else holds: the captured values are
             -- taken out of the object (their counts pass to the twin, which owns them), the object is freed (its shell only), the twin runs
             ownEntry <-
-              case mdTwin d >>= \t -> Map.lookup t (iClones info) of
+              case mdTwin target >>= \t -> Map.lookup t (iClones info) of
                 Just twin | rcMode, not (null layout), length ps <= maxArity ->
                   do  emit ("static " ++ retType ++ typed (stubName d ++ "_own") ++ "(fic_ref self" ++ params ++ ") {")
                       indented $
@@ -174,7 +179,7 @@ closureSection info ds =
                               else emit ("return " ++ res ++ ";")
                       emit "}"
                       when (sig /= Nothing) $
-                        ClosureRet.boxEntry (stubName d ++ "_own") (typed (stubName d ++ "_own")) (length ps) (mdResult twin)
+                        ClosureRet.boxEntry cellBy (stubName d ++ "_own") (typed (stubName d ++ "_own")) (length ps) (mdResult twin)
                       return (stubName d ++ "_own")
                 _ -> return "0"
             -- CLOSURE-N: a closure of more than 9 parameters has code of arity 9 that returns the closure of the rest (ClosureChain)

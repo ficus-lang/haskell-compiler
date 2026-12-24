@@ -90,7 +90,7 @@ workerFn ops se name arity fieldExpr@(A.At region e) =
           ps <- forM (zip [0 :: Int ..] pats) (param se')
           body0 <- _specExpr ops se' body
           body' <- _wrapParams ops se' (zip pats ps) body0
-          modify' (\st -> st { sDone = Map.insert fid (MDef fid name (Key []) Function ps (mRep body') (Just body') Nothing [] (Just (seClone se)) [] [] Nothing False) (sDone st) })
+          modify' (\st -> st { sDone = Map.insert fid (MDef fid name (Key []) Function ps (mRep body') (Just body') Nothing [] (Just (seClone se)) [] [] Nothing False Nothing) (sDone st) })
           return fid
     _ | _isVarLike ops e ->
           do  ref <- resolve se region e

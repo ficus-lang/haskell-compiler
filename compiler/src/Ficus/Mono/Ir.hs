@@ -15,6 +15,8 @@ module Ficus.Mono.Ir
   , UniqueClaim(..)
   , RangeClaim(..)
   , StrideClaim(..)
+  , SlotClosures(..)
+  , noSlots
   , StrideTerm(..)
   , StrideTest(..)
   , BoundAtom(..)
@@ -144,6 +146,8 @@ data MDef =
     , mdTwin :: Maybe CloneId              -- S7 part 3 (Ficus.Mono.Twin): the copy of this lifted clone that OWNS its captured variables; the
                                            -- closure object enters it when the call consumes a closure that nobody else holds
     , mdCapsOwned :: Bool                  -- this clone is such a copy: its captured variables are owned (they are borrowed in every other clone)
+    , mdResType :: Maybe (String, [Class]) -- CLO-RET 2 (Ficus.Mono.UnboxClosure): the result's type when it is a custom type: its id and the
+                                           -- classes of its arguments; Nothing: another type, or not known
     }
   deriving (Show)
 
@@ -177,8 +181,27 @@ data MProgram =
                                                     -- without bounds tests; verified by Ficus.Mono.RangeGuardCheck
     , mpStrides :: Map.Map CloneId StrideClaim      -- PT-1 (Ficus.Mono.StrideGuard): the plain tail loops that get one; verified by
                                                     -- Ficus.Mono.StrideGuardCheck
+    , mpSlots :: SlotClosures                       -- CLO-RET 2 (Ficus.Mono.UnboxClosure): the closures with an entry that returns slots;
+                                                    -- verified by Ficus.Mono.UnboxClosureCheck, used by Twin and the C generator
     }
   deriving (Show)
+
+
+-- | CLO-RET 2 (docs/notes/CLO-RET.md): the closures whose result, a custom type, is also returned as slots (rule 2's flat struct in the
+-- one layout of its type). A type is named by a number here. `scUnflat`: the clones that take a cell of the type apart into slots; a call
+-- of one with the call of a function value as its argument is a slots call: the generator enters the closure's typed entry, when it has
+-- one, and `unflat` is only for the others. `scBox`: the clones that build the cell from the slots (the entry that returns a word).
+data SlotClosures =
+  SlotClosures
+    { scWorkers :: Map.Map CloneId (CloneId, Int)   -- a clone used as a closure value: its worker, and the type
+    , scUnflat :: Map.Map CloneId Int
+    , scBox :: Map.Map Int CloneId
+    }
+  deriving (Eq, Show)
+
+
+noSlots :: SlotClosures
+noSlots = SlotClosures Map.empty Map.empty Map.empty
 
 
 -- | HOIST-1 (S6 elisions i and ii): what a clone knows about the uniqueness of its vectors. The locals in `ucNames` hold a vector whose

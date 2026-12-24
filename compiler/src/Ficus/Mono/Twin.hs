@@ -20,6 +20,9 @@ module Ficus.Mono.Twin
 -- closure has count 1 and the call gives exactly its arity. A partial application of a known function is such a closure too
 -- (the specializer makes a lifted clone for it), so it is covered by the same mechanism.
 --
+-- CLO-RET 2 (Ficus.Mono.UnboxClosure): a closure with a typed entry that returns slots enters the WORKER of its clone (the clone itself is
+-- the wrapper that builds the cell), so there the worker gets the twin and the clone none.
+--
 -- The twin is referred to by no expression: direct calls and closure values name the original. It runs only with `--rc`, after the
 -- inliner and before the Rc pass. `FICUS_NO_CLO_STEAL=1` turns it off.
 
@@ -54,7 +57,9 @@ twinProgram program
               && Set.member (mdClone d) asValue && not (null (mdParams d)) && length (mdParams d) <= 9
               && any (refClass . snd) (Map.findWithDefault [] (mdClone d) caps)
           next = 1 + maximum (0 : [ n | d <- clones, let CloneId n = mdClone d ])
-          picked = zip (filter wanted clones) [next ..]
+          byId = Map.fromList [ (mdClone d, d) | d <- clones ]
+          entered d = maybe d id (Map.lookup (mdClone d) (scWorkers (mpSlots program)) >>= \(w, _) -> Map.lookup w byId)
+          picked = zip (map entered (filter wanted clones)) [next ..]
           twinOf = Map.fromList [ (mdClone d, CloneId n) | (d, n) <- picked ]
           originals = [ d { mdTwin = Map.lookup (mdClone d) twinOf } | d <- clones ]
           twins = [ d { mdClone = CloneId n, mdTwin = Nothing, mdCapsOwned = True } | (d, n) <- picked ]

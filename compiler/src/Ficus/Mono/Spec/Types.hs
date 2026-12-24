@@ -6,6 +6,9 @@ module Ficus.Mono.Spec.Types
   , patClass
   , nodeType
   , classOfTy
+  , customResult
+  , resultTypeOf
+  , classOfName
   , classOfT
   , rowFieldsT
   , classOfM
@@ -99,6 +102,25 @@ classOfTy se t =
         Just n -> report ("internal: the `number` variable " ++ n ++ " of a node in " ++ seDid se ++ " is not resolved (not defaulted to Int)")
         Nothing -> return ()
       return (classOfT enums (seEnv se) t)
+
+
+-- | CLO-RET 2: a custom type as the id and the classes of its arguments (MDef's mdResType)
+customResult :: SEnv -> TType -> SM (Maybe (String, [Class]))
+customResult se t0 =
+  do  enums <- gets sEnums
+      let go t =
+            case t of
+              TCon h n args -> Just (moduleChars h ++ "." ++ N.toChars (T.nameToName n), map (classOfT enums (seEnv se)) args)
+              TAlias _ _ _ real -> go real
+              TVar n _ _ | Just (ByType (TyCon n' args)) <- Map.lookup n (seEnv se) -> Just (n', map (classOfM enums) args)
+              _ -> Nothing
+      return (go t0)
+
+
+-- | the same for the type of the body of a clone
+resultTypeOf :: SEnv -> Can.Expr -> SM (Maybe (String, [Class]))
+resultTypeOf se (A.At region e) =
+  maybe (return Nothing) (customResult se) (nodeType se (Recorder.exprKey region e))
 
 
 -- (A3c) a `number` variable that is neither a variable of the clone (in the environment) nor defaulted (`applyDefault` makes a

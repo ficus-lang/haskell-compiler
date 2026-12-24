@@ -117,15 +117,16 @@ descriptor rcMode name fn arity own typed =
           ", " ++ show sig ++ "u, " ++ ptr fnr ++ (if rcMode then ", " ++ (if ownr == "0" then "0" else ptr ownr) else "")
 
 
--- | the entry `name` of the uniform ABI: the typed entry `typedName`, its struct put in a box (so `fn` = box of `fnr`)
-boxEntry :: String -> String -> Int -> Class -> CG ()
-boxEntry name typedName n res =
+-- | the entry `name` of the uniform ABI: the typed entry `typedName`, its struct put in a box (so `fn` = box of `fnr`); `cellBy`: the C
+-- function that makes the cell of slots (CLO-RET 2, CGen.ClosureSlots)
+boxEntry :: Maybe String -> String -> String -> Int -> Class -> CG ()
+boxEntry cellBy name typedName n res =
   do  let as = [ "a" ++ show i | i <- [0 .. n - 1] ]
       emit ("static fic_word " ++ name ++ "(fic_ref self" ++ concatMap (", fic_word " ++) as ++ ") {")
       indented $
         do  r <- fresh "rs"
             emit (classType res ++ " " ++ r ++ " = " ++ typedName ++ "(self" ++ concatMap (", " ++) as ++ ");")
-            box <- adaptOwn res CRef r
+            box <- maybe (adaptOwn res CRef r) (\f -> return (f ++ "(" ++ r ++ ")")) cellBy
             emit ("return fic_w_p(" ++ box ++ ");")
       emit "}"
 

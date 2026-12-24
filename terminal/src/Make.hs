@@ -67,6 +67,7 @@ import qualified Ficus.Mono.IterState as IterState
 import qualified Ficus.Mono.RecAbi as RecAbi
 import qualified Ficus.Mono.Twin as Twin
 import qualified Ficus.Mono.Unbox as Unbox
+import qualified Ficus.Mono.UnboxClosureCheck as UnboxClosureCheck
 import qualified Ficus.Mono.RcCheck as RcCheck
 import qualified Ficus.Mono.ReprCheck as ReprCheck
 import qualified Ficus.Mono.Cte as Cte
@@ -437,6 +438,9 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                                -- "dN" (PERF-borrow): the owner of a lent view is dropped before the call (Rc.rcMutateDrop)
                                                Just ('d' : digits) | Just k <- readMaybeInt digits ->
                                                  maybe (Left ["FICUS_RC_MUTATE: there is no lent view number " ++ show k]) Right (Rc.rcMutateDrop k prog)
+                                               -- "wN" (CLO-RET 2): the faults in the closures that return slots (Ficus.Mono.UnboxClosureCheck.slotsMutate)
+                                               Just ('w' : digits) | Just k <- readMaybeInt digits ->
+                                                 maybe (Left ["FICUS_RC_MUTATE: there is no closure slots fault number " ++ show k]) Right (UnboxClosureCheck.slotsMutate k prog)
                                                -- "nN" (REUSE-2 2a): the faults in the specializations of nested patterns (Rc.rcMutateTree)
                                                Just ('n' : digits) | Just k <- readMaybeInt digits ->
                                                  maybe (Left ["FICUS_RC_MUTATE: there is no tree fault number " ++ show k]) Right (Rc.rcMutateTree k prog)

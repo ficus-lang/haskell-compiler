@@ -41,6 +41,7 @@ import Ficus.Mono.Tail (hasTails)
 import qualified Ficus.Mono.RangeGuardCheck as RangeGuardCheck
 import qualified Ficus.Mono.StrideGuardCheck as StrideGuardCheck
 import Ficus.Mono.Ir
+import Ficus.Mono.UnboxClosureCheck (slotsCheck)
 import Ficus.Mono.KeepCheck (keepCheck)
 import Ficus.Mono.Kernel (applyOwnKernel, kernelResultBorrowed, kernelSig, isTakeKernel, setOfTake)
 import Ficus.Mono.Layout (leavesOf, objSizeClass)
@@ -77,6 +78,8 @@ type CK a = StateT Cx (Either String) a
 rcCheck :: MProgram -> [String]
 rcCheck program =
   bodyCheck (const True) program
+  -- CLO-RET 2: the closures that return slots, and the calls that take them (Ficus.Mono.UnboxClosureCheck)
+  ++ slotsCheck program
   -- RANGE-3: the claims of the fast loops (Ficus.Mono.RangeGuardCheck), then the counts and the uniqueness claims with each fast loop
   -- in the place of its loop
   ++ (if Map.null (mpGuards program) then [] else

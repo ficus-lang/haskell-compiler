@@ -1,0 +1,107 @@
+module Slots exposing (main)
+
+-- CLO-RET 2 (Ficus.Mono.UnboxClosure), the program of rcfaults: closures that return a custom type as slots; with a captured list (the
+-- entry of the last call), a struct field, a tail call of a function value, a caller that sees the result as a variable (`wrap`).
+
+import Platform
+
+
+type Step
+    = Done Int
+    | More Int String
+    | Pair ( Int, String ) Float
+    | Stop
+
+
+steps : List Int -> List (Int -> String -> Step)
+steps xs =
+    [ \n _ -> Done (n + List.length xs)
+    , \n s -> More (n * 2) (s ++ "!")
+    , \n s ->
+        if n > 3 then
+            Pair ( n, s ) (toFloat n / 4)
+
+        else
+            Stop
+    ]
+
+
+second : (Int -> String -> Step) -> Int -> String -> Step
+second f =
+    \n s ->
+        if n > 5 then
+            f (n - 1) s
+
+        else
+            More n s
+
+
+show : (Int -> String -> Step) -> Int -> String -> String
+show f n s =
+    case f n s of
+        Done k ->
+            "done " ++ String.fromInt k
+
+        More k t ->
+            t ++ String.fromInt k ++ t
+
+        Pair ( a, b ) x ->
+            b ++ String.fromInt a ++ String.fromFloat x
+
+        Stop ->
+            "stop"
+
+
+grow : List Int -> Int -> Maybe (List Int)
+grow xs n =
+    if n > 2 then
+        Just (n :: xs)
+
+    else
+        Nothing
+
+
+sums : List (Int -> Maybe (List Int)) -> Int -> Int
+sums fs n =
+    case fs of
+        f :: rest ->
+            (case f n of
+                Just ys ->
+                    List.sum ys
+
+                Nothing ->
+                    -1
+            )
+                + sums rest (n + 1)
+
+        [] ->
+            0
+
+
+wrap : (a -> b) -> a -> List b
+wrap f x =
+    [ f x ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                let
+                    fs =
+                        steps [ 1, 2, 3 ]
+
+                    _ =
+                        Debug.log "steps" (List.map (\f -> show f 6 "ab") (fs ++ List.map second fs))
+
+                    _ =
+                        Debug.log "sums" (sums [ grow [ 1, 2 ], grow [], grow (List.range 1 10) ] 2)
+
+                    _ =
+                        Debug.log "boxed" (List.concatMap (\f -> wrap f 5) [ grow [ 7 ], \_ -> Nothing ])
+                in
+                ( (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

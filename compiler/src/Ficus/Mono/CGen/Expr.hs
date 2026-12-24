@@ -50,6 +50,7 @@ import Ficus.Mono.CGen.Closures (closureValue)
 import Ficus.Mono.CGen.KnownFn (knownMap)
 import Ficus.Mono.CGen.ClosureChain (chainedApply)
 import qualified Ficus.Mono.CGen.ClosureRet as ClosureRet
+import qualified Ficus.Mono.CGen.ClosureSlots as ClosureSlots
 import Ficus.Mono.CGen.Ports (portEncode, justOf)
 import qualified Ficus.Mono.CGen.IfChain as IfChain
 import qualified Ficus.Mono.CGen.VecOps as VecOps
@@ -115,6 +116,8 @@ genExpr info e =
         Nothing -> failWith "internal: a reference to an unknown clone"
     MKernel name key -> kernelValue info name key
     MCall (MExpr _ (MKernel name key)) args -> kernelCall info (mRep e) name key args
+    -- CLO-RET 2: the slots of what a call of a function value returns (CGen.ClosureSlots)
+    MCall (MExpr _ (MGlobal c)) [x] | Just (d, ty) <- ClosureSlots.unflat info c -> ClosureSlots.slotsOf info (genExpr info) (\own sig f -> closureCall own info (mdResult d) (Just (sig, functionName d)) f) d ty x
     MCall (MExpr _ (MGlobal c)) args | Just d <- Map.lookup c (iClones info), isFunction d, length args == length (mdParams d) ->
       do  vals <- atomsTo info (zip args (map snd (mdParams d)))
           caps <- mapM (local . fst) (Map.findWithDefault [] c (iCaptured info))
@@ -189,12 +192,13 @@ longListCells = 128
 
 -- a call of a value that is not a known clone: the function is evaluated first, then the arguments in order
 unknownCall :: Info -> MExpr -> MExpr -> [MExpr] -> CG String
-unknownCall info e h args = closureCall False info (mRep e) h args
+unknownCall info e h args = closureCall False info (mRep e) Nothing h args
 
 
 -- `own`: the call consumes the function value (S6, `fic_ap<n>_own`: a unique partial application gives up its arguments)
-closureCall :: Bool -> Info -> Class -> MExpr -> [MExpr] -> CG String
-closureCall own info cls h args =
+-- `slots` (CLO-RET 2): the result is wanted as slots: the rsig for them, and `unflat`, for a closure that returns a cell
+closureCall :: Bool -> Info -> Class -> Maybe (Int, String) -> MExpr -> [MExpr] -> CG String
+closureCall own info cls slots h args =
   if null args
     then failWith "a call of a function value with 0 arguments"
     else
@@ -205,11 +209,13 @@ closureCall own info cls h args =
                       return t
           vals <- atomsTo info [ (a, abiClass (mRep a)) | a <- args ]
           -- CLO-RET: does the closure have a typed entry for this number of arguments and this struct?
-          sig <- gets (ClosureRet.sigOf (length args) cls . gRets)
+          sig <- maybe (gets (ClosureRet.sigOf (length args) cls . gRets)) (return . Just . fst) slots
           fn <- if sig == Nothing then return hr else variable CRef hr     -- the tested call reads it several times
           -- CLOSURE-N: more than 9 arguments are applied in chunks of 9 (ClosureChain)
           let call = chainedApply own fn [ (abiClass (mRep a) == CRef, wordMk (mRep a) v) | (a, v) <- zip args vals ]
-              boxed = adaptOwn (abiClass cls) cls (call ++ wordSel cls)
+              boxed = case slots of
+                Just (_, unflat) -> return (unflat ++ "(" ++ call ++ wordSel CRef ++ ")")
+                Nothing -> adaptOwn (abiClass cls) cls (call ++ wordSel cls)
           case sig of
             Just n -> ClosureRet.testedCall own cls n fn [ wordMk (mRep a) v | (a, v) <- zip args vals ] boxed
             Nothing -> boxed
@@ -907,7 +913,7 @@ kernelCall info cls name key args =
               vals <- atomsTo info [(l, CRef)]
               return ("fic_list_reverse(" ++ concat vals ++ ", sizeof(" ++ objType [c, CRef] ++ "), " ++ show (nptrOf [c, CRef]) ++ ")")
         _ -> failWith "internal: the key of List.reverse is not a class"
-    ("ficus:applyOwn", f : rest) -> closureCall True info cls f rest
+    ("ficus:applyOwn", f : rest) -> closureCall True info cls Nothing f rest
     -- LAZY-1a: the cells of Lazy (runtime/fic_lazy.h): the value is a closure word, a struct boxed (as a Task's)
     ("elm/core:Lazy.makeLazy", [f]) ->
       do  vs <- atomsTo info [(f, CRef)]
