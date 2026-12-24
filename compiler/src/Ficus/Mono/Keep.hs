@@ -110,13 +110,11 @@ keepSet :: KeepCell -> MExpr -> [Int]
 keepSet kc app =
   case mNode app of
     MCall h args | appCell app == Just (kcFields kc) ->
-      let kept = [ i | (i, fc, s, a) <- zip4' [0 ..] (kcFields kc) (kcSlots kc) args, mRep a == fc, same s (counted a) ]
+      let kept = [ i | (i, (fc, (s, a))) <- zip [0 ..] (zip (kcFields kc) (zip (kcSlots kc) args)), mRep a == fc, same s (counted a) ]
           tag = case mNode h of { MCtor _ t _ -> t; _ -> 1 }
       in if null kept then [] else if kcTag kc == Just tag then headerKept : kept else kept
     _ -> []
   where
-    zip4' (a : as) (b : bs) (c : cs) (d : ds) = (a, b, c, d) : zip4' as bs cs ds
-    zip4' _ _ _ _ = []
     -- an argument that is a variable used again: it gets its count, then it is stored
     counted a = case mNode a of { MDup _ b -> counted b; _ -> a }
     same s a =
