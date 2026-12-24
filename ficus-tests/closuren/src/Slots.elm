@@ -271,6 +271,213 @@ apply2 f n =
             0
 
 
+-- CLO-RET 3 (version C, Ficus.Mono.UnboxVersionC): functions that call each other, a result that is a value of a list, a result given on
+-- whole, and a generic function (its type argument is a reference there) in the last call of one that builds the pair
+
+
+type Mark
+    = Dot Int
+    | Named String Int
+    | Blank
+
+
+evens : Int -> String -> Mark
+evens n s =
+    if n <= 0 then
+        Named s n
+
+    else if n > 50 then
+        Blank
+
+    else
+        odds (n - 1) (s ++ "e")
+
+
+odds : Int -> String -> Mark
+odds n s =
+    if n == 3 then
+        Dot (String.length s)
+
+    else
+        evens (n - 1) (s ++ "o")
+
+
+choose : List Mark -> Int -> Mark
+choose marks n =
+    case marks of
+        [] ->
+            if n > 1 then
+                Dot n
+
+            else
+                Named "none" n
+
+        mark :: rest ->
+            if n <= 0 then
+                mark
+
+            else
+                choose rest (n - 1)
+
+
+markText : Int -> String
+markText n =
+    let
+        kept =
+            [ Dot 1, Named "kept" 2, Blank ]
+
+        one =
+            case evens n "" of
+                Dot k ->
+                    "dot" ++ String.fromInt k
+
+                Named s k ->
+                    s ++ String.fromInt k
+
+                Blank ->
+                    "blank"
+
+        two =
+            case odds n "." of
+                Named s _ ->
+                    s
+
+                _ ->
+                    "other"
+
+        three =
+            case choose kept n of
+                Dot k ->
+                    k
+
+                Named s k ->
+                    String.length s + k
+
+                Blank ->
+                    -1
+    in
+    one ++ "/" ++ two ++ "/" ++ String.fromInt three
+
+
+firstOf : (Int -> Maybe a) -> (Int -> Maybe a) -> Int -> Maybe a
+firstOf f g n =
+    case f n of
+        Nothing ->
+            g (n + 1)
+
+        found ->
+            found
+
+
+lookup : List (Int -> Maybe ( Int, String )) -> Int -> Maybe ( Int, String )
+lookup fs n =
+    case fs of
+        f :: g :: _ ->
+            if n == 3 then
+                Just ( n, "three" )
+
+            else
+                firstOf f g n
+
+        _ ->
+            Nothing
+
+
+lookupText : List (Int -> Maybe ( Int, String )) -> Int -> String
+lookupText fs n =
+    case lookup fs n of
+        Just ( k, s ) ->
+            s ++ String.fromInt k
+
+        Nothing ->
+            "-"
+
+
+tables : String -> List (Int -> Maybe ( Int, String ))
+tables s =
+    [ \n ->
+        if n > 4 then
+            Just ( n * 2, s ++ "a" )
+
+        else
+            Nothing
+    , \n ->
+        if n > 2 then
+            Just ( n, s )
+
+        else
+            Nothing
+    ]
+
+
+-- the constructors without the type's argument are given on where the argument changes: `Reply a` is matched, `Reply (List a)` returned
+
+
+type Reply a
+    = Reply Int a
+    | Short
+    | Wrong String
+
+
+fromTable : List (Reply a) -> Int -> Reply a
+fromTable table =
+    \i ->
+        case List.drop i table of
+            reply :: _ ->
+                reply
+
+            [] ->
+                Short
+
+
+repeat : Int -> (Int -> Reply a) -> Int -> List a -> Reply (List a)
+repeat n step i done =
+    if n <= 0 then
+        Reply i done
+
+    else
+        case step i of
+            Reply next a ->
+                repeat (n - 1) step next (a :: done)
+
+            Short ->
+                Short
+
+            Wrong message ->
+                Wrong message
+
+
+replyText : (Int -> Reply (List Char)) -> Int -> String
+replyText f i =
+    case f i of
+        Reply next cs ->
+            String.fromList cs ++ String.fromInt next
+
+        Short ->
+            "short"
+
+        Wrong message ->
+            message
+
+
+readers : List (Int -> Reply Char)
+readers =
+    [ fromTable [ Reply 1 'a', Reply 2 'b', Reply 3 'c' ]
+    , fromTable [ Reply 2 'd', Short, Reply 1 'e' ]
+    , fromTable [ Reply 1 'f', Wrong ("no " ++ String.fromInt (List.length steps0)) ]
+    ]
+
+
+steps0 : List Int
+steps0 =
+    List.range 1 4
+
+
+replies : List String
+replies =
+    List.map (\f -> replyText f 0) (List.concatMap (\step -> [ \i -> repeat 1 step i [], \i -> repeat 2 step i [], \i -> repeat 4 step i [] ]) readers)
+
+
 lines : List String
 lines =
     [ String.join "," (List.map (\f -> showStep f 3 "ab") steps)
@@ -287,6 +494,9 @@ lines =
     , Debug.toString (List.map (apply2 over) [ 1, 4, 9 ])
     , Debug.toString (List.map (\s -> run (expr ()) 0 s) [ "12+(3+4)+5", "7", "(1+2", "+", "(((8)))+1" ])
     , Debug.toString (List.filterMap (\s -> run (many (or number (map String.length (char "a")))) 0 s) [ "1a2", "aa", "" ])
+    , String.join "," (List.map markText [ 0, 1, 2, 3, 4, 5, 51 ])
+    , String.join "," (List.map (lookupText (tables "t")) [ 0, 1, 2, 3, 4, 5 ])
+    , String.join "," replies
     , Debug.toString (Dict.map (\_ f -> f 2 "z") (Dict.fromList (List.indexedMap Tuple.pair steps)))
     ]
 

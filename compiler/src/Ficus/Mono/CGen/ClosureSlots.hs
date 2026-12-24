@@ -5,6 +5,8 @@ module Ficus.Mono.CGen.ClosureSlots
   , unflat
   , entered
   , slotsOf
+  , returned
+  , outOfLine
   )
   where
 
@@ -17,6 +19,8 @@ module Ficus.Mono.CGen.ClosureSlots
 
 
 import Control.Monad.State.Strict (gets)
+import Data.Char (isAlphaNum)
+import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 
@@ -54,6 +58,27 @@ entered info d =
           case (Map.lookup w (iClones info), sig, Map.lookup ty (scBox (iSlots info)) >>= \b -> Map.lookup b (iClones info)) of
             (Just worker, Just s, Just box) -> return (Just (worker, s, functionName box))
             _ -> failWith "internal: a closure with slots without its worker, its number or its box" >> return Nothing
+
+
+-- | version C (Ficus.Mono.UnboxVersionC): the returned value `v`; slots of more than 16 bytes in a variable are written field by field. GCC
+-- on x86 aligns such a variable to 16 bytes, more than the result, so it does not build it in the caller's place; it copies it with a 16
+-- byte load over the two 8 byte stores of the function called, which waits for both to leave the store buffer (calc: 35% of its cycles).
+-- Smaller slots are returned in registers and stay as they are.
+returned :: Info -> Class -> String -> String
+returned info c v =
+  case c of
+    CStruct fs | Set.member c (scFlat (iSlots info)), bytes fs > 16, all isIdent v -> "(" ++ classType c ++ "){ " ++ List.intercalate ", " [ v ++ ".f" ++ show i | (i, _) <- zip [0 :: Int ..] fs ] ++ " }"
+    _ -> v
+  where
+    isIdent ch = isAlphaNum ch || ch == '_'
+    bytes = List.foldl' (\off f -> let a = size f in ((off + a - 1) `div` a) * a + a) (0 :: Int)
+    size f = case f of { CRef -> 8; CI64 -> 8; CF64 -> 8; CU32 -> 4; _ -> 1 }
+
+
+-- | version C: `unflat` is the way for closures without a typed entry: not a copy of it in every call (it would also keep GCC from
+-- building the slots of the typed call in place)
+outOfLine :: Info -> CloneId -> Bool
+outOfLine info c = not (Set.null (scFlat (iSlots info))) && Map.member c (scUnflat (iSlots info))
 
 
 -- | the slots of `e`, the argument of the clone `d` (`unflat`). The counted program has around the call the drops of what the call only

@@ -190,18 +190,20 @@ data MProgram =
 -- | CLO-RET 2 (docs/notes/CLO-RET.md): the closures whose result, a custom type, is also returned as slots (rule 2's flat struct in the
 -- one layout of its type). A type is named by a number here. `scUnflat`: the clones that take a cell of the type apart into slots; a call
 -- of one with the call of a function value as its argument is a slots call: the generator enters the closure's typed entry, when it has
--- one, and `unflat` is only for the others. `scBox`: the clones that build the cell from the slots (the entry that returns a word).
+-- one, and `unflat` is only for the others (in a worker of version C, Ficus.Mono.UnboxVersionC, the result may also be `unflat` of a cell). `scBox`: the clones that build the cell from the slots (the entry that returns a word).
 data SlotClosures =
   SlotClosures
-    { scWorkers :: Map.Map CloneId (CloneId, Int)   -- a clone used as a closure value: its worker, and the type
+    { scTypes :: Map.Map Int (String, [Class])      -- the types: the id, and the classes of the arguments
+    , scWorkers :: Map.Map CloneId (CloneId, Int)   -- a clone used as a closure value: its worker, and the type
     , scUnflat :: Map.Map CloneId Int
     , scBox :: Map.Map Int CloneId
+    , scFlat :: Set.Set Class                       -- version C: the slots structs of its workers (CGen.ClosureSlots.returned)
     }
   deriving (Eq, Show)
 
 
 noSlots :: SlotClosures
-noSlots = SlotClosures Map.empty Map.empty Map.empty
+noSlots = SlotClosures Map.empty Map.empty Map.empty Map.empty Set.empty
 
 
 -- | HOIST-1 (S6 elisions i and ii): what a clone knows about the uniqueness of its vectors. The locals in `ucNames` hold a vector whose

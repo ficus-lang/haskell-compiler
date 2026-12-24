@@ -9,6 +9,7 @@ module Ficus.Mono.UnboxClosure
   , canonOf
   , fitsCanon
   , siteCanon
+  , ctorArgs
   , unknownArgs
   , valueClones
   , opens
@@ -201,6 +202,14 @@ siteCanon ty alts =
           | boxed c /= boxed c' -> Nothing
           | sure -> Just (Map.insert i (c, True) m)
           | otherwise -> Just m
+
+
+-- | the classes of the type's arguments that a constructor (name, tag, classes of its fields) tells, for the arguments that are fields
+ctorArgs :: Types -> String -> String -> Int -> [Class] -> [(Int, Class)]
+ctorArgs ty tid n t cs =
+  concat
+    [ [ (i, c) | (f, c) <- zip fs cs, Just i <- [paramIndex f] ]
+    | (n', t', fs) <- maybe [] usCtors (Map.lookup tid (tyUnions ty)), n' == n, t' == t, length fs == length cs ]
 
 
 -- CALLS

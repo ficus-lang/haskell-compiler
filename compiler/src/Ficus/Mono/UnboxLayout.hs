@@ -7,6 +7,7 @@ module Ficus.Mono.UnboxLayout
   , lRes
   , local
   , filler
+  , tagName
   , splitLeaves
   , rebuild
   )
@@ -83,6 +84,12 @@ mkLayout ctors0 =
         (n', _, k', fs') : _ | n' == n, fs' == fs, k' == k || k == Nothing || k' == Nothing ->
                                  go (if k' == Nothing && k /= Nothing then [ if t'' == t then c else o | o@(_, t'', _, _) <- acc ] else acc) rest
                              | otherwise -> Left ("constructor conflict at tag " ++ show t ++ " (" ++ n ++ " " ++ show fs ++ " against " ++ n' ++ " " ++ show fs' ++ ")")
+
+
+-- | the constructor's name in the pattern that tests the tag of slots: also its name and its fields' classes in the source, which tell
+-- Ficus.Mono.UnboxClosureCheck whose slots the alternative takes (the generator reads the number only)
+tagName :: Ctor -> String
+tagName ct = "#tag " ++ cName ct ++ " " ++ show (cFields ct)
 
 
 local :: Class -> String -> MExpr

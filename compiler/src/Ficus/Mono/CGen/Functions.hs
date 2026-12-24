@@ -24,6 +24,7 @@ import Ficus.Mono.CGen.CText (functionName, valueName, localName, signature, clo
 import Ficus.Mono.CGen.Values (allocSitesOn, adaptOwn, unpackDrops, freeToken, dupVars, dropVars, siteName)
 import Ficus.Mono.CGen.Expr (genExpr, genCase)
 import Ficus.Mono.CGen.SpecTree (specChain)
+import qualified Ficus.Mono.CGen.ClosureSlots as ClosureSlots
 import qualified Ficus.Mono.CGen.IfChain as IfChain
 import qualified Ficus.Mono.CGen.RangeGuard as RangeGuard
 import qualified Ficus.Mono.MtMode as MtMode
@@ -39,7 +40,7 @@ genFunction info d =
   do  modify' (\g -> g { gWhere = functionName d, gSite = siteName d })
       emit (cloneComment d)
       -- GG-1 rule 1 (Ficus.Mono.LeafInline): a leaf of a hot loop
-      emit ((if Set.member (mdClone d) (iHot info) then hotInline else id) (signature info d) ++ " {")
+      emit ((if Set.member (mdClone d) (iHot info) then hotInline else if ClosureSlots.outOfLine info (mdClone d) then coldOut else id) (signature info d) ++ " {")
       when allocSitesOn (emit "  FIC_ENTER();")
       -- a loop has a range guard, a stride guard (PT-1) or none: the lines of its condition, the comment, and F
       let guard = case (Map.lookup (mdClone d) (iGuards info), Map.lookup (mdClone d) (iStrides info)) of
@@ -92,6 +93,11 @@ genFunction info d =
 -- `static T f(..)` written `static inline FIC_ALWAYS_INLINE T f(..)`
 hotInline :: String -> String
 hotInline s = case List.stripPrefix "static " s of { Just rest -> "static inline FIC_ALWAYS_INLINE " ++ rest; Nothing -> s }
+
+
+-- `static T f(..)` written `static FIC_NOINLINE T f(..)`
+coldOut :: String -> String
+coldOut s = case List.stripPrefix "static " s of { Just rest -> "static FIC_NOINLINE " ++ rest; Nothing -> s }
 
 
 -- the statements of a body; a loop around them when there is a self tail call. GG-1 rule 3 (Ficus.Mono.Unroll): with a plan, F's turn
@@ -190,7 +196,7 @@ genRet info e =
   where
     plain =
       do  v <- genExpr info e
-          emit ("return " ++ v ++ ";")
+          emit ("return " ++ ClosureSlots.returned info (mRep e) v ++ ";")
     -- COMPAT-1: one depth for the whole chain (Ficus.Mono.CGen.IfChain)
     genIfRet branches final =
       IfChain.chain IfChain.Exits [ do { c' <- genExpr info c; return (condText c', genRet info b) } | (c, b) <- branches ] (genRet info final)

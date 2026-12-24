@@ -1,4 +1,7 @@
 line: "Dict.fromList [(0,Done 2),(1,More 4 \"z!\"),(2,Pair (2,\"z\") 0.5),(3,Stop),(4,Pair (1,\"z\") 0.5)]"
+line: "a1,ba2,short,d2,ed1,short,f1,no 4,no 4"
+line: "-,-,t3,three3,t5,ta10"
+line: "0/.o/1,eo-1/.o/6,eo0/.oeo/-1,eoeo-1/other/4,dot1/.oeoeo/5,eoeoeo-1/other/2,blank/other/48"
 line: "[(3,[1,1,2]),(2,[1,1]),(0,[])]"
 line: "[Just (10,24),Just (1,7),Nothing,Nothing,Just (9,9)]"
 line: "[0,5,10]"

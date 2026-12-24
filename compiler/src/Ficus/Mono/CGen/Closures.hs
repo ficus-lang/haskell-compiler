@@ -144,7 +144,7 @@ closureSection info ds =
                     then
                       do  r <- adaptOwn (mdResult d) (abiClass (mdResult d)) res
                           emit ("return " ++ wordMk (mdResult d) r ++ ";")
-                    else emit ("return " ++ res ++ ";")
+                    else emit ("return " ++ ClosureSlots.returned info (mdResult target) res ++ ";")
             emit "}"
             when (sig /= Nothing) $
               ClosureRet.boxEntry cellBy (stubName d) (typed (stubName d)) (length ps) (mdResult target)
@@ -176,7 +176,7 @@ closureSection info ds =
                               then
                                 do  r <- adaptOwn (mdResult twin) (abiClass (mdResult twin)) res
                                     emit ("return " ++ wordMk (mdResult twin) r ++ ";")
-                              else emit ("return " ++ res ++ ";")
+                              else emit ("return " ++ ClosureSlots.returned info (mdResult twin) res ++ ";")
                       emit "}"
                       when (sig /= Nothing) $
                         ClosureRet.boxEntry cellBy (stubName d ++ "_own") (typed (stubName d ++ "_own")) (length ps) (mdResult twin)

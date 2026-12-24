@@ -38,7 +38,8 @@ q puts a moved read back behind that use (Ficus.Mono.ReadOrderFault). `readorder
 
 CLO-RET 2 (FICUS_RC_MUTATE=wK), also always in full: the faults in the closures that return slots (Ficus.Mono.UnboxClosureCheck.slotsMutate):
 a closure with the number of another type or the worker of another closure, a tag or two slots wrong in `unflat` or `box`, slots that are
-dup'd, `unflat` of something that is not a call of a function value. The program slots has every one of them.
+dup'd, `unflat` of something that is not a call of a function value. Version C (Ficus.Mono.UnboxVersionC): the `unflat` of
+another type where the slots are a result or are matched. The program slots has every one of them.
 
 E1p (FICUS_RC_MUTATE=pK), also always in full: the faults at a leaf split site (Rc.rcMutateSplit): a field dropped twice, the drop of an
 unused field skipped (a leak), a field moved and also read from the struct after the unpack. The removal kinds above already reach a

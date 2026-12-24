@@ -51,6 +51,7 @@ import Ficus.Mono.UnboxCapture (Caps, capturedRefFields, demoteFields, usedIn)
 import Ficus.Mono.UnboxBoxedField (bindsStructFromRef)
 import Ficus.Mono.UnboxClosure
 import Ficus.Mono.UnboxLayout
+import Ficus.Mono.UnboxVersionC
 
 
 envIs :: String -> Bool
@@ -224,8 +225,9 @@ data Slots = Slots { sOffers :: Set.Set (Int, TKey), sTypes :: [Canon] }
 -- CLO-RET 2 (Ficus.Mono.UnboxClosure): with a set of types that have one layout each, a clone whose result is one of them is in the family
 -- of its type, and may tail call a function value when a closure offers that type for the number of arguments. The set starts with every
 -- type that could have both a closure and a call, and is made smaller until each of its types has both.
-analyse :: Int -> Caps -> Maybe Types -> MProgram -> (Map.Map CloneId Worker, [(CloneId, String)], Slots)
-analyse base caps types prog = settle (Set.map snd (Set.intersection (offers (Map.keys canonAll)) (wants (Map.keys canonAll))))
+-- `others`: the clones that version C took (Ficus.Mono.UnboxVersionC), which are not candidates here.
+analyse :: Int -> Caps -> Maybe Types -> Set.Set CloneId -> MProgram -> (Map.Map CloneId Worker, [(CloneId, String)], Slots)
+analyse base caps types others prog = settle (Set.map snd (Set.intersection (offers (Map.keys canonAll)) (wants (Map.keys canonAll))))
   where
     clones = mpClones prog
     defs = Map.fromList [ (mdClone d, d) | d <- clones ]
@@ -233,7 +235,8 @@ analyse base caps types prog = settle (Set.map snd (Set.intersection (offers (Ma
     bigCycle = Set.fromList (concat [ cs | Graph.CyclicSCC cs <- comps, length cs > 1 ])
     isKnown d = let CloneId n = mdClone d in n >= base
     -- CLO-RET 2: also a clone that Known did not make when it is used as a closure value, for the types with a layout of their own only
-    candidates = [ d | d <- clones, isKnown d || Set.member (mdClone d) values, mdKind d == Function, isJust (mdBody d), mdResult d == CRef, Just (mdClone d) /= mpMain prog ]
+    candidates = [ d | d <- clones, isKnown d || Set.member (mdClone d) values, mdKind d == Function, isJust (mdBody d), mdResult d == CRef, Just (mdClone d) /= mpMain prog
+                     , not (Set.member (mdClone d) others) ]
     leafInfo = Map.fromList [ (mdClone d, leavesOfBody (isJust types) defs b) | d <- candidates, Just b <- [mdBody d] ]
     leavesFor c = Map.findWithDefault [] c leafInfo
     -- the clones that can have the layout of their type: their constructor leaves fit it, and no site needs one of its fields boxed
@@ -307,10 +310,10 @@ analyse base caps types prog = settle (Set.map snd (Set.intersection (offers (Ma
                    , l : _ <- [[ cnLayout cn | c <- cs, Just cn <- [canonFor c] ]] ]
         famList = [ (cs, l, Nothing) | (cs, ls) <- famsFinal, Right l <- [mkLayout (famCtors cs ls)] ] ++ typeFams
         assigned = zip [0 :: Int ..] famList
-        workerIds = zip (concat [ cs | (_, (cs, _, _)) <- assigned ]) [nextId ..]
+        workerIds = Map.fromList (zip (concat [ cs | (_, (cs, _, _)) <- assigned ]) [nextId ..])
         workers = Map.fromList
           [ (c, Worker c (CloneId wid) l fi (arityOf c) k)
-          | (fi, (cs, l, k)) <- assigned, c <- cs, Just wid <- [lookup c workerIds] ]
+          | (fi, (cs, l, k)) <- assigned, c <- cs, Just wid <- [Map.lookup c workerIds] ]
         refusals = [ (c, why) | (c, Just why) <- Map.toList refusedFinal ]
     -- ITER-fix (Ficus.Mono.UnboxCapture): a struct field that a site binds to a reference variable captured by a closure is a reference
     captured = capturedRefFields caps clones
@@ -351,6 +354,7 @@ data Cx = Cx
   , cxDefs :: Map.Map CloneId MDef
   , cxTypes :: Maybe Types                                    -- CLO-RET 2: Nothing: off
   , cxUnflat :: Map.Map (Int, TKey) (CloneId, Layout)         -- the clone that takes a cell of the type apart
+  , cxCells :: Map.Map TKey (CloneId, Layout)                 -- the same for the types of version C (Ficus.Mono.UnboxVersionC), for any cell
   }
 
 -- | in the tail positions of a worker: the reference filler slots the branch may take for its own fillers, and the forwardable variables
@@ -414,13 +418,14 @@ siteAlts cx lay alts
 -- | a scrutinee that can be had as slots: the layout, the call, and the alternatives. A call of a worker's original clone, or (CLO-RET 2,
 -- Ficus.Mono.UnboxClosure) of a function value whose type some closure offers as slots
 slotsScrutinee :: Cx -> MExpr -> [(MPat, MExpr)] -> U (Maybe (Layout, U MExpr, [AltK]))
-slotsScrutinee cx s alts
+slotsScrutinee cx s alts0
   | Just (w, h, args) <- workerCall cx s = fmap ((,,) (wLay w) (callWorker cx w h args)) <$> siteAlts cx (wLay w) alts
   | Just ty <- cxTypes cx, not (Map.null (cxUnflat cx)), Just as <- unknownArgs (cxDefs cx) s, opens alts
   , Just cn <- siteCanon ty alts, Just (u, lay) <- Map.lookup (length as, cnKey cn) (cxUnflat cx) =
       do  bump "closure sites"
           fmap ((,,) lay (unflatCall cx u lay s)) <$> siteAlts cx lay alts
   | otherwise = return Nothing
+  where alts = if versionCOn && isJust (cxTypes cx) then tidyDefault (cxCaps cx) alts0 else alts0
 
 
 callWorker :: Cx -> Worker -> MExpr -> [MExpr] -> U MExpr
@@ -452,23 +457,67 @@ rwNT cx e =
 
 -- | a tail position of the worker `cur`
 rwTL :: Cx -> Worker -> Rec
-rwTL cx cur env e =
-  case fwdLet (isJust (cxTypes cx)) e of
-    Just (v, h, args, alts)
-      | MGlobal g <- mNode h, Just w <- Map.lookup g (cxWork cx), length args == wArity w ->
-          do  found <- siteAlts cx (wLay w) alts
-              case found of
-                Just aks ->
-                  do  bump "sites"
-                      bump "forward sites"
-                      site cx self env rc (Just v) (wLay w) (callWorker cx w h args) aks
-                Nothing -> plain
-    _ -> plain
+rwTL cx cur env e
+  | isCell = tailC
+  | otherwise =
+      case fwdLet (isJust (cxTypes cx)) e of
+        Just (v, h, args, alts)
+          | MGlobal g <- mNode h, Just w <- Map.lookup g (cxWork cx), length args == wArity w ->
+              do  found <- siteAlts cx (wLay w) alts
+                  case found of
+                    Just aks ->
+                      do  bump "sites"
+                          bump "forward sites"
+                          site cx self env rc (Just v) (wLay w) (callWorker cx w h args) aks
+                    Nothing -> plain
+        _ -> plain
   where
     lay = wLay cur
     rc = lRes lay
     self = rwTL cx cur
     retag node = MExpr rc node
+    isCell = isJust cells
+    cells = wKey cur >>= \k -> Map.lookup k (cxCells cx)
+    -- version C (Ficus.Mono.UnboxVersionC): a result that is given on whole after a match; slots of other argument classes; cells
+    tailC =
+      case (forwarded (cxCaps cx) e, mNode e) of
+        (Just (v, call, alts), _)
+          | Just (w, h, args) <- workerCall cx call, wKey w == wKey cur || inCtors v alts -> givenOn v (wLay w) (callWorker cx w h args) alts
+          | Just as <- unknownArgs (cxDefs cx) call, Just k <- keyGiven v alts, Just (u, ulay) <- Map.lookup (length as, k) (cxUnflat cx) -> givenOn v ulay (unflatCall cx u ulay call) alts
+        (_, MLetVal n v b) | MLocal n' <- mNode b, n' == n -> self env v
+        (_, MCall h _)
+          | MCtor _ _ _ <- mNode h -> plain
+          | Just (w, h', args') <- workerCall cx e ->
+              if wKey w == wKey cur then plain else
+              if fmap fst (wKey w) /= fmap fst (wKey cur) then cell else
+                do  found <- siteAlts cx (wLay w) (identityAlts lay)
+                    bump "slots of other classes"
+                    case found of
+                      Just aks -> site cx self env rc Nothing (wLay w) (callWorker cx w h' args') aks
+                      Nothing -> cell
+          | Just as <- unknownArgs (cxDefs cx) e, Just k <- wKey cur, Map.member (length as, k) (cxUnflat cx) -> plain
+          | otherwise -> cell
+        (_, MLocal v) | Map.member v (eFwd env) -> plain
+                      | otherwise -> cell
+        (_, node) | descends node -> plain
+                  | otherwise -> cell
+    descends node = case node of { MLetVal _ _ _ -> True; MSeq _ _ -> True; MIf _ _ -> True; MCase _ _ -> True; MCtor _ _ _ -> True; _ -> False }
+    givenOn v slay callE alts =
+      do  found <- siteAlts cx slay alts
+          case found of
+            Just aks -> bump "sites" >> bump "forward sites" >> site cx self env rc (Just v) slay callE aks
+            Nothing -> plain
+    kindOf v alts = maybe Unclear (\ty -> givenKind ty v alts) (cxTypes cx)
+    inCtors v alts = case kindOf v alts of { InCtors _ -> True; _ -> False }
+    keyGiven v alts = case kindOf v alts of { OneType -> wKey cur; InCtors k -> k; Unclear -> Nothing }
+    -- the leaf is a cell: `unflat` takes it apart
+    cell =
+      case cells of
+        Just (u, ulay) ->
+          do  e' <- rwNT cx e
+              bump "cell leaves"
+              return (MExpr (lRes ulay) (MCall (MExpr CRef (MGlobal u)) [e']))
+        Nothing -> bump "ERROR no unflat" >> return e
     plain =
       case mNode e of
         MLetVal n v b -> do { v' <- rwNT cx v; b' <- self env b; return (retag (MLetVal n v' b')) }
@@ -509,7 +558,7 @@ rwTL cx cur env e =
 
 -- | a tail constructor leaf: the struct of the worker's family
 leafCtor :: Cx -> Layout -> Env -> String -> Int -> Key -> [MExpr] -> U MExpr
-leafCtor cx lay env _n t _k args =
+leafCtor cx lay env _n t _k args0 =
   case Map.lookup t (lCtors lay) of
     Nothing -> bump "ERROR constructor not in layout" >> return (MExpr (lRes lay) (MTuple []))
     Just ct ->
@@ -517,15 +566,19 @@ leafCtor cx lay env _n t _k args =
         do  let assigned = Map.fromList (zip (cSlots ct) leaves)
                 refSlots = [ j | (j, c) <- zip [0 :: Int ..] (lAll lay), c == CRef, not (Map.member j assigned), j /= lTag lay ]
                 pool = if identOn then eFill env else []
-                forwarded = Map.fromList (zip refSlots pool)
-            mapM_ (const (bump "filler forwards")) (Map.elems forwarded)
+                taken = Map.fromList (zip refSlots pool)
+            mapM_ (const (bump "filler forwards")) (Map.elems taken)
             mapM_ (const (bump "fresh filler")) (drop (length pool) refSlots)
             let slot j c
                   | j == lTag lay = MExpr CEnum (MLit (LInt (fromIntegral t)))
                   | Just x <- Map.lookup j assigned = x
-                  | c == CRef, Just v <- Map.lookup j forwarded = local CRef v
+                  | c == CRef, Just v <- Map.lookup j taken = local CRef v
                   | otherwise = filler c
             return (MExpr (lRes lay) (MTuple [ slot j c | (j, c) <- zip [0 ..] (lAll lay) ]))
+      where
+        -- version C: the struct result of a known call for a struct field, not its box
+        args | Map.null (cxCells cx) || length (cFields ct) /= length args0 = args0
+             | otherwise = zipWith (\f a -> case f of { CStruct _ -> asStruct (cxDefs cx) a; _ -> a }) (cFields ct) args0
 
 
 -- | ITER-b: the class each argument of a constructor is flattened at: the field's class in the layout, which the leaves of the sites gave.
@@ -611,7 +664,7 @@ site cx rec env cls fwdVar lay slotsCall alts =
             case alts' of
               [(_, b)] -> b
               _ -> MExpr cls (MCase (local CEnum tagV)
-                                [ (MPat CEnum (case mt of { Just t | i < length alts' - 1 -> PCtor "#tag" t []; _ -> PWild }), b)
+                                [ (MPat CEnum (case mt of { Just t | i < length alts' - 1 -> PCtor (maybe "#tag" tagName (Map.lookup t (lCtors lay))) t []; _ -> PWild }), b)
                                 | (i, (mt, b)) <- zip [0 :: Int ..] alts' ])
       return (MExpr cls (MCase callE [(slotPattern lay names dispatch, dispatch)]))
 
@@ -656,27 +709,59 @@ occurs n e =
 -- THE PROGRAM ----------------------------------------------------------------------------------------------------------------------------
 
 unboxProgram :: Int -> MProgram -> UnboxResult
-unboxProgram base prog
+unboxProgram base prog0
   | not unboxOn && not statsOn = UnboxResult prog [] []
   | otherwise = UnboxResult prog' stats errs
   where
+    prog = case types of { Just ty | versionCOn -> refineResults (captures (mpClones prog0)) ty prog0; _ -> prog0 }
     caps = captures clones
-    types = if unboxOn && closureSlotsOn then Just (typesOf prog) else Nothing
-    (workers, refusals, slots) = analyse base caps types prog
+    types = if unboxOn && closureSlotsOn then Just (typesOf prog0) else Nothing
+    -- version C first, then version B for the clones that it leaves
+    plan = case types of { Just ty | versionCOn -> Just (planC base caps ty prog); _ -> Nothing }
+    (workersB, refusalsB, slotsB) = analyse base caps (if isJust plan then Nothing else types) (maybe Set.empty (Map.keysSet . pcWorkers) plan) prog
+    (workers, refusals, slots) =
+      case plan of
+        Nothing -> (workersB, refusalsB, slotsB)
+        Just p ->
+          let free0 = 1 + maximum (0 : [ n | d <- clones, let CloneId n = mdClone d ] ++ [ n | w <- Map.elems workersB, let CloneId n = wId w ])
+              fam0 = 1 + maximum (0 : map wFam (Map.elems workersB))
+              fams = Map.fromList (zip (Set.toList (Set.fromList (map cnKey (Map.elems (pcWorkers p))))) [fam0 ..])
+              taken = Map.fromList
+                [ (c, Worker c (CloneId n) (cnLayout cn) (Map.findWithDefault 0 (cnKey cn) fams) (maybe 0 (length . mdParams) (Map.lookup c defs)) (Just (cnKey cn)))
+                | (n, (c, cn)) <- zip [free0 ..] (Map.toList (pcWorkers p)) ]
+          in ( Map.union taken workersB, refusalsB ++ pcRefused p
+             , Slots (pcOffers p) (Map.elems (Map.fromList [ (cnKey cn, cn) | cn <- Map.elems (pcWorkers p) ])) )
     clones = mpClones prog
     defs = Map.fromList [ (mdClone d, d) | d <- clones ]
     cx = Cx workers caps defs types (Map.fromList [ ((n, k), (u, cnLayout cn)) | (n, k) <- Set.toList (sOffers slots), (_, cn, u, _) <- slotTypes, cnKey cn == k ])
+            (if isJust plan then Map.fromList [ (cnKey cn, (u, cnLayout cn)) | (_, cn, u, _) <- slotTypes ] else Map.empty)
     ((converted, slotClones), (_, counters)) = runState ((,) <$> mapM convert clones <*> mapM slotPair slotTypes) (0, Map.empty)
-    newClones = concat converted ++ concat slotClones
+    newClones = kept (concat converted ++ concat slotClones)
+    -- version C: a type may need no `unflat`, and no `box` when no closure returns it; a clone whose every use takes the slots needs no wrapper
+    kept cs
+      | not (isJust plan) = cs
+      | otherwise =
+          let used = Set.fromList (concat [ exprRefs b ++ mdNeeds d | d <- cs, Just b <- [mdBody d] ])
+              held = Set.unions [ used, Set.fromList (Map.elems (mpMembers prog)), Map.keysSet (scWorkers slotTable), Set.fromList (Map.elems (scBox slotTable)), Set.fromList [ o | d <- cs, Just o <- [mdLifted d] ] ]
+              made = Set.fromList (concat [ [u, b] | (_, _, u, b) <- slotTypes ])
+              spare d = (Map.member (mdClone d) workers || Set.member (mdClone d) made) && not (Set.member (mdClone d) held) && Just (mdClone d) /= mpMain prog
+          in [ d | d <- cs, not (spare d) ]
     prog' = if unboxOn && not (Map.null workers) then prog { mpClones = newClones, mpSlots = slotTable } else prog
     -- CLO-RET 2: for each type that closures return as slots its number, the clone that takes a cell apart and the one that builds it
     slotTypes = [ (i, cn, CloneId (free + 2 * i), CloneId (free + 2 * i + 1)) | (i, cn) <- zip [0 :: Int ..] (sTypes slots) ]
     free = 1 + maximum (0 : [ n | d <- clones, let CloneId n = mdClone d ] ++ [ n | w <- Map.elems workers, let CloneId n = wId w ])
+    -- the closures with a typed entry: the worker and the number of the type
+    typedEntries = Map.fromList [ (c, (wId w, i)) | (c, w) <- Map.toList workers, Set.member c values, Just k <- [wKey w], Set.member (wArity w, k) (sOffers slots)
+                                                  , (i, cn, _, _) <- slotTypes, cnKey cn == k ]
+    entered = Map.elems typedEntries
+    flatUsed = Set.fromList (concat [ exprRefs b | d <- concat converted, Just b <- [mdBody d] ])
     slotTable = SlotClosures
-      { scWorkers = Map.fromList [ (c, (wId w, i)) | (c, w) <- Map.toList workers, Set.member c values, Just k <- [wKey w], Set.member (wArity w, k) (sOffers slots)
-                                                   , (i, cn, _, _) <- slotTypes, cnKey cn == k ]
-      , scUnflat = Map.fromList [ (u, i) | (i, _, u, _) <- slotTypes ]
-      , scBox = Map.fromList [ (i, b) | (i, _, _, b) <- slotTypes ] }
+      { scTypes = Map.fromList [ (i, rt) | (i, cn, u, _) <- slotTypes, Set.member u flatUsed || i `elem` map snd entered
+                                         , rt : _ <- [[ t | (c, w) <- Map.toList workers, wKey w == Just (cnKey cn), Just t <- [Map.lookup c defs >>= mdResType] ]] ]
+      , scWorkers = typedEntries
+      , scUnflat = Map.fromList [ (u, i) | (i, _, u, _) <- slotTypes, Set.member u flatUsed ]
+      , scBox = Map.fromList [ (i, b) | (i, _, _, b) <- slotTypes, i `elem` map snd entered ]
+      , scFlat = if isJust plan then Set.fromList [ lRes (cnLayout cn) | (_, cn, _, _) <- slotTypes ] else Set.empty }
     values = Set.fromList (concat [ valueClones b | d <- clones, Just b <- [mdBody d] ])
     slotPair (_, cn, u, b) =
       do  let lay = cnLayout cn
@@ -723,6 +808,7 @@ unboxProgram base prog
       ++ [ "UNBOX slots type " ++ show i ++ " " ++ fst (cnKey cn) ++ " classes " ++ concatMap classTag' (lAll (cnLayout cn)) ++ " arities " ++ show [ n | (n, k) <- Set.toList (sOffers slots), k == cnKey cn ]
              ++ " closures " ++ show (length [ () | (_, i') <- Map.elems (scWorkers slotTable), i' == i ])
          | (i, cn, _, _) <- slotTypes ]
+      ++ [ "UNBOX uses " ++ show k ++ ": slots " ++ show a ++ ", cells " ++ show b | Just p <- [plan], (k, (a, b)) <- pcTally p ]
       ++ [ "UNBOX refused " ++ cname c ++ " " ++ nameOf c ++ ": " ++ why | (c, why) <- refusals ]
       ++ [ "UNBOX counter " ++ k ++ " " ++ show v | (k, v) <- Map.toList counters ]
       ++ (if unboxOn then wrapperUses else [])
@@ -754,7 +840,7 @@ cellOf lay slotsE =
           dispatch = case cts of
             [ct] -> alt ct
             _ -> MExpr CRef (MCase (local CEnum tagV)
-                              [ (MPat CEnum (if i < length cts - 1 then PCtor "#tag" (cTag ct) [] else PWild), alt ct) | (i, ct) <- zip [0 :: Int ..] cts ])
+                              [ (MPat CEnum (if i < length cts - 1 then PCtor (tagName ct) (cTag ct) [] else PWild), alt ct) | (i, ct) <- zip [0 :: Int ..] cts ])
       return (MExpr CRef (MCase slotsE [(slotPattern lay names dispatch, dispatch)]))
 
 

@@ -434,6 +434,7 @@ executable ficus
         Ficus.Mono.UnboxClosure
         Ficus.Mono.UnboxClosureCheck
         Ficus.Mono.UnboxLayout
+        Ficus.Mono.UnboxVersionC
         Ficus.Mono.RcCheck
         Ficus.Mono.ReprCheck
         Ficus.Mono.Ir
