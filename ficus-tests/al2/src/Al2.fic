@@ -5,14 +5,14 @@ module Al2 exposing (main)
 
   - scatter: the pool-scatter of AL-1: a red-black tree with a snapshot every 5 inserts, dropped whole. Every cell stays on its thread.
   - ck: the kernel of Morphic's rbtree-ck (bench/morphic/rbtree_ck), which counts the keys whose value is True.
-  - cross: the MT allocation benchmark: a child process, which gets the next worker, builds the trees of `scatter` and ends with them;
-    the piece awaits them, folds the last one and drops them all, so every cell dies on another thread than its owner's.
+  - cross: the MT allocation benchmark: a child process, which gets the next worker, builds the trees of `scatter` and sends them to
+    the piece, which folds the last one and drops them all: with 8 workers every cell dies on another thread than its owner's.
 
 -}
 
 import Bench
 import Cli
-import Concurrent exposing (Exit(..))
+import Concurrent exposing (Exit(..), Mailbox)
 import Console
 import RbTree exposing (Tree(..))
 import Task exposing (Task)
@@ -39,74 +39,100 @@ make n t acc =
             )
 
 
-last : (Bool -> Int) -> Vector Tree -> Int
-last count trees =
+{-| the kernel of pool-scatter as it is: the trees are dropped together after the fold, which leaves the cells in a scattered order.
+(A function that owns them and takes the last one out first gives another order of the frees, which hides what is measured.) -}
+once : Int -> Int
+once n =
+    let
+        trees =
+            make n Leaf Vector.empty
+    in
     case Vector.get (Vector.length trees - 1) trees of
-        Just t ->
-            RbTree.fold t 0 (\_ v r -> count v + r)
+        Just last ->
+            RbTree.fold last 0 (\_ _ r -> r + 1)
 
         Nothing ->
             0
 
 
-all : Bool -> Int
-all _ =
-    1
+count : Vector Tree -> Int
+count trees =
+    case Vector.get (Vector.length trees - 1) trees of
+        Just last ->
+            RbTree.fold last 0 (\_ _ r -> r + 1)
+
+        Nothing ->
+            0
 
 
-true : Bool -> Int
-true v =
-    if v then
-        1
+{-| the kernel of rbtree-ck -}
+onceCk : Int -> Int
+onceCk n =
+    let
+        trees =
+            make n Leaf Vector.empty
+    in
+    case Vector.get (Vector.length trees - 1) trees of
+        Just last ->
+            RbTree.fold last
+                0
+                (\_ v r ->
+                    if v then
+                        r + 1
 
-    else
-        0
+                    else
+                        r
+                )
+
+        Nothing ->
+            -1
 
 
-repeat : (Bool -> Int) -> Int -> Int -> Int -> Int
-repeat count reps n acc =
+repeat : Int -> Int -> Int -> Int
+repeat reps n acc =
     if reps <= 0 then
         acc
 
     else
-        repeat count (reps - 1) n (acc + last count (make n Leaf Vector.empty))
+        repeat (reps - 1) n (acc + once n)
 
 
-cross : Int -> Int -> Int -> Task Never Int
-cross reps n acc =
+repeatCk : Int -> Int -> Int -> Int
+repeatCk reps n acc =
+    if reps <= 0 then
+        acc
+
+    else
+        repeatCk (reps - 1) n (acc + onceCk n)
+
+
+cross : Mailbox (Vector Tree) -> Int -> Int -> Int -> Task Never Int
+cross box reps n acc =
     if reps <= 0 then
         Task.succeed acc
 
     else
-        Concurrent.spawn (Task.succeed n |> Task.map (\size -> make size Leaf Vector.empty))
-            |> Task.andThen Concurrent.await
-            |> Task.andThen
-                (\exit ->
-                    case exit of
-                        Done trees ->
-                            cross (reps - 1) n (acc + last all trees)
-
-                        _ ->
-                            Task.succeed -1
-                )
+        Concurrent.spawn (Task.succeed n |> Task.andThen (\size -> Concurrent.send (Concurrent.self box) (make size Leaf Vector.empty)))
+            |> Task.andThen (\_ -> Concurrent.receive box)
+            |> Task.andThen (\trees -> cross box (reps - 1) n (acc + count trees))
 
 
-piece : String -> Int -> Int -> Int -> Task Never Int
-piece kernel reps n i =
+piece : String -> Int -> Int -> Int -> Mailbox (Vector Tree) -> Task Never Int
+piece kernel reps n i box =
     case kernel of
         "cross" ->
-            cross reps n i
+            cross box reps n i
 
         "ck" ->
-            Task.succeed i |> Task.map (repeat true reps n)
+            Task.succeed i |> Task.map (repeatCk reps n)
 
         _ ->
-            Task.succeed i |> Task.map (repeat all reps n)
+            Task.succeed i |> Task.map (repeat reps n)
 
 
-pieces : Int -> (Int -> Task Never Int) -> Task String Int
-pieces count work =
-    Task.sequence (List.map (\i -> Concurrent.spawn (Task.succeed i |> Task.andThen work)) (List.range 1 count))
+pieces : Int -> (Int -> Mailbox (Vector Tree) -> Task Never Int) -> Task String Int
+pieces many work =
+    Task.sequence (List.map (\i -> Concurrent.spawnWith (work i)) (List.range 1 many))
         |> Task.andThen
             (\pids ->
                 Task.sequence
@@ -138,8 +164,8 @@ main =
                     case args of
                         kernel :: numbers ->
                             case List.filterMap String.toInt numbers of
-                                [ count, reps, n ] ->
-                                    pieces count (piece kernel reps n)
+                                [ many, reps, n ] ->
+                                    pieces many (piece kernel reps n)
                                         |> Task.andThen (\r -> Console.printLine (kernel ++ " " ++ String.fromInt r))
 
                                 _ ->
