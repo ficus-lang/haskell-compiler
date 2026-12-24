@@ -168,6 +168,9 @@ G cycles/G instructions against 322b0738d, 5 interleaved rounds, median, load 2.
 | keep sets | 2.22/5.87 | 15.00/6.83 | 1.55/1.54 | 5.27/4.43 | 16.99/53.02 | 0.221/0.241 |
 | change | -23.5/-22.2% | -1.9/-17.2% | +0.8/-5.0% | -5.3/-12.4% | +1.7/-0.7% | -7.6/-18.6% |
 
-Cycles of Dict insert vary by 20% from run to run; over 41 rounds the change is -4.5%. The cause of the lisp cycles is not known.
+Cycles of Dict insert vary by 20% from run to run; over 41 rounds the change is -4.5%. The lisp figure was noise: over 16 alternating pairs, switch on against off,
+the change is -1.2% (median; mean -1.7%, standard error 0.5%).
 Compile time, instructions with `--optimize`: lisp +0.3%, rbtree +2.3%, the Dict remove program +2.8%, as there is more C to write.
+The new modules go through t5: it does not translate a range `[0 ..]` passed to anything but `zip` (R20), and then leaves out the
+whole pass and `main` with it. The light gates do not show that; `fixedpoint` does.
 Tests: `keep-fields` and `keep-place` in fbip_check.py; kinds `k` and `c` in rccheck_faults.py.
