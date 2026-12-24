@@ -58,8 +58,7 @@ cells back in order. About half of the loss is the count at each object, half th
 - **Gates** (`BIN=ficus-tests/al1/elm`: elmficHead, whose C gets this tree's runtime by `splice.py`): runtime pass, examples
   402 ok, fbip 39 ok, mtf1 449 + 120 runs, 0 failed. rcgate-san not run: gates.sh refuses it outside nq without `FICUS_GATES_FORCE`.
 
-**Open**: the job (lib-rcsan, ex-rcsan, rcgate-san, bench, wasm, tcc, fixedpoint, winself) and the compiler's own time need a compiler built from this
-tree: elmficHead embeds the old runtime, and `nq/jobcheck.py` refuses it for that reason.
+**Job al1** (a5725bdb0, BIN=elmficAL1): all 19 steps pass, with lib-rcsan, ex-rcsan, rcgate-san, bench, wasm, tcc, fixedpoint, winself.
 
 
 ## elmficAL1
@@ -68,3 +67,17 @@ Built from 000b33c4f (the runtime embedded). `ficus-tests/al1/cmpc.py elmficAL1 
 effects2, effects3, e2review, effects3c, mtf1, cfold, rbtree, rbtree_ck, bintree), each with --rc and --no-rc: the program text is equal in all 200; the
 runtime text of the 184 single threaded ones is 20e8e885's with this branch's fic_rt.h and fic_pool.h in place; the 16 MT texts are
 equal as a whole; the 92 single threaded --rc objects (gcc -O1) built with `-DFIC_NO_BITMAP_POOL` are equal to those of elmficHead's C.
+
+## The compiler compiling itself
+
+`ficus-tests/al1/selftime.py`: `nq/bin/al1-e1` (new) against `bin/ficusE1INTEG28` (old: same compiler sources, the old pool; both gcc -O1), 3 rounds,
+alternating, one scope, exclusive gate lock, load 1.3 to 2.8. Input for both: the translated compiler of integ/dec29 39db560a (the
+one at hand; a little newer than either binary). Medians:
+
+| | G cycles | G instr. | s wall | s CPU | peak MB |
+|---|---|---|---|---|---|
+| old | 642.3 (639.7 .. 652.0) | 726.3 | 134.8 | 132.5 | 1779 |
+| new | 437.9 (437.7 .. 439.5) | 737.9 | 93.3 | 92.2 | 1805 |
+| change | -31.8% | +1.6% | -30.8% | -30.4% | +1.5% |
+
+The program text of the C written is equal in all six runs.
