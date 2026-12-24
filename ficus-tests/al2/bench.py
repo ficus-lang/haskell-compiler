@@ -6,7 +6,7 @@
 DIR holds al2.VARIANT (src/Al2.fic) and bt.VARIANT (bench/clbg/binary-trees); old: the base's C, new: splice.py's. The threads are pinned
 to one CPU of each core. Every output must equal the first one's."""
 import argparse, json, os, re, statistics, subprocess
-CASES = {"pool-scatter": ("al2", "scatter 8 3 420000"), "rbtree_ck": ("al2", "ck 8 3 420000"), "binary-trees": ("bt", "18"),
+CASES = {"pool-scatter": ("al2", "scatter 8 3 420000"), "rbtree_ck": ("al2", "ck 8 3 420000"), "binary-trees": ("bt", "20"),
          "cross": ("al2", "cross 8 3 420000")}
 ap = argparse.ArgumentParser(); ap.add_argument("dir"); ap.add_argument("--rounds", type=int, default=5); ap.add_argument("--only", default="")
 ap.add_argument("--variants", default="old,new"); ap.add_argument("--workers", default="1,8"); ap.add_argument("--json")
