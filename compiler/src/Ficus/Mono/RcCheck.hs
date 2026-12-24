@@ -30,6 +30,7 @@ module Ficus.Mono.RcCheck
 import Control.Monad (forM_, unless, when, zipWithM_)
 import Control.Monad.State.Strict (StateT(..), evalStateT, get, gets, modify')
 import qualified Data.List as List
+import qualified Ficus.Timings as Timings
 import qualified Data.Map.Strict as Map
 
 import Ficus.Mono.Borrow (viewExpr, viewRoot)
@@ -75,17 +76,17 @@ type CK a = StateT Cx (Either String) a
 -- | the violations of the counting rules in the program, as messages (empty: the program is correct)
 rcCheck :: MProgram -> [String]
 rcCheck program =
-  bodyCheck (const True) program
+  Timings.timed "check: counts and uniqueness" (\_ -> bodyCheck (const True) program)
   -- RANGE-3: the claims of the fast loops (Ficus.Mono.RangeGuardCheck), then the counts and the uniqueness claims with each fast loop
   -- in the place of its loop
   ++ (if Map.null (mpGuards program) then [] else
-        case RangeGuardCheck.rangeGuardCheck program (captures (mpClones program)) of
-          [] -> map ("fast loop: " ++) (bodyCheck (`Map.member` mpGuards program) (RangeGuardCheck.fastProgram program))
+        case Timings.timed "check: range guards" (\_ -> RangeGuardCheck.rangeGuardCheck program (captures (mpClones program))) of
+          [] -> map ("fast loop: " ++) (Timings.timed "check: counts, range loops" (\_ -> bodyCheck (`Map.member` mpGuards program) (RangeGuardCheck.fastProgram program)))
           errs -> errs)
   -- PT-1: the same for the plain tail loops (Ficus.Mono.StrideGuardCheck)
   ++ (if Map.null (mpStrides program) then [] else
-        case StrideGuardCheck.strideGuardCheck program (captures (mpClones program)) of
-          [] -> map ("fast loop: " ++) (bodyCheck (`Map.member` mpStrides program) (StrideGuardCheck.strideFastProgram program (captures (mpClones program))))
+        case Timings.timed "check: stride guards" (\_ -> StrideGuardCheck.strideGuardCheck program (captures (mpClones program))) of
+          [] -> map ("fast loop: " ++) (Timings.timed "check: counts, stride loops" (\_ -> bodyCheck (`Map.member` mpStrides program) (StrideGuardCheck.strideFastProgram program (captures (mpClones program)))))
           errs -> errs)
 
 

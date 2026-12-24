@@ -33,6 +33,7 @@ import qualified Ficus.CorePackages as CorePackages
 import qualified Ficus.Flags as Flags
 import qualified GitCommands
 import qualified Ficus.Mono.CGen as CGen
+import qualified Ficus.Timings as Timings
 import qualified Ficus.Mono.VecView as VecView
 import qualified Ficus.Mono.Stdin as Stdin
 import qualified Ficus.Mono.WebHttp as WebHttp
@@ -296,7 +297,9 @@ runHelp root paths style gui flags@(Flags _ _ maybeOutput _ _ _ _ _ _ _ _ _ _ _)
         Just (Exe _ _) | setting && mentioned -> Flags.setStuffSuffix "-ficus-core"
         Just (Page _ _ _) | setting && mentioned -> Flags.setStuffSuffix "-ficus-core"
         _ -> return ()
-      runLocked root paths style gui flags
+      result <- runLocked root paths style gui flags
+      Timings.report
+      return result
 
 
 -- | the result: the executable to build in a second run (resolveOutput), if any
@@ -307,6 +310,7 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
   R.withRootLock root $ \writer stuff ->
   Task.run $
   do  desiredMode <- getMode debug optimize
+      Task.io Timings.start
       case maybeOutput0 of
         Just (Types _) -> Task.io (Flags.setTypedOutput True)
         Just (Mono _)  -> Task.io (Flags.setTypedOutput True >> Flags.setKeepModules True)
@@ -343,6 +347,7 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
               -- COMPAT-2 (#2256): in a package the C overlay does not build (it imports `Vector`), and no program comes of a package
               let extraRoots = if Refusals.isPackage details && generatesProgram maybeOutput0 then [] else overlayPaths
               artifacts <- buildPaths writer style root stuff details (NE.List p (ps ++ extraRoots))
+              Task.io (Timings.lap "front end, wall (load, check, compile modules)" ())
               -- COMPAT-2: no program from a package (#2256), and no Debug with --optimize on any output (#2163, #2324)
               mapM_ (\problem -> failWith [problem]) (Refusals.packageProgram details (generatesProgram maybeOutput0) (getMains artifacts))
               case desiredMode of
@@ -403,9 +408,11 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                         -- DESTRUCT-poly: every local variable is used at the class it is bound at (Ficus.Mono.ReprCheck)
                         Just (Right program) | errs@(_ : _) <- ReprCheck.reprCheck program -> failWith errs
                         Just (Right program0) -> do
+                          Task.io (Timings.lap "specialize (mono) and repr check" (Timings.program program0))
                           -- H22-2: the compile time evaluator; each value it finishes becomes its residual (Ficus.Mono.Cte; FICUS_NO_CTE=1 off,
                           -- FICUS_CTE_VERIFY=1 keeps the original initialisers, FICUS_CTE_STATS=1 prints every value and decision on stderr)
                           program <- Task.io (Cte.ctePass program0)
+                          Task.io (Timings.lap "compile time evaluation" (Timings.program program))
                           -- GUI-R3c: a .gui app asks only for services that "allow" lists (Ficus.Mono.GuiAllow; the program is specialised, so
                           -- it has the clones that main reaches, dependencies too)
                           case guiApp of
@@ -449,19 +456,25 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                           -- S7: constructor values made by a small known function and matched at once are not built (counted builds only)
                           -- K4: a loop over an `if`/`case` of known functions is unswitched (Ficus.Mono.KnownAlt; FICUS_NO_K4=1 off), counted builds only
                           let (alted, altCounters) = if rcMode then KnownAlt.knownAltProgram program else (program, [])
+                          Task.io (Timings.lap "known alternatives" (Timings.program alted))
                           -- ITER-e: the List rewrite table (Ficus.Mono.ListFuse; FICUS_NO_LISTFUSE=1 off), before Known, counted builds only
                           let (fused, listFused) = ListFuse.listFuseStats alted
+                          Task.io (Timings.lap "list fusion" (Timings.program fused))
                           listFuseStats <- Task.io (System.Environment.lookupEnv "FICUS_LISTFUSE_STATS")
                           case listFuseStats of
                             Just "1" | rcMode -> Task.io (hPutStrLn stderr ("FICUS_LISTFUSE_STATS: " ++ show listFused))
                             _ -> return ()
                           let (knownResult, knownCounters) = Known.knownRun fused
+                          Task.io (Timings.lap "known functions" (either (const ()) Timings.program knownResult))
                           -- H16 W7a (rule 2): unboxed results of Known clones, between Inline and Twin; `base` = the first clone id Known can hand out
                           let unboxBase = 1 + maximum (0 : [ n | d <- Mono.mpClones fused, let Mono.CloneId n = Mono.mdClone d ])
                           -- ITER-b: the state of a fused Iter loop unboxed (Ficus.Mono.IterState), between Inline and Unbox
                           -- PERF-recabi: the same rule for the loops outside module Iter (Ficus.Mono.RecAbi; FICUS_NO_RECABI=1 off)
                           let recAbi (p0, st0) = let (p1, st1) = RecAbi.recAbiProgram unboxBase p0 in (p1, st0 ++ st1)
-                          let iterStated = fmap (recAbi . IterState.iterStateProgram unboxBase . Inline.inlineProgram) knownResult
+                          let inlinedResult = fmap Inline.inlineProgram knownResult
+                          Task.io (Timings.lap "inline" (either (const ()) Timings.program inlinedResult))
+                          let iterStated = fmap (recAbi . IterState.iterStateProgram unboxBase) inlinedResult
+                          Task.io (Timings.lap "loop state unboxing" (either (const ()) (Timings.program . fst) iterStated))
                           knownStatsOn <- Task.io (System.Environment.lookupEnv "FICUS_KNOWN_STATS")
                           -- FICUS_KNOWN_DUMP=text (debugging): print the clones of Known's output whose definition name contains the text
                           knownDump <- Task.io (System.Environment.lookupEnv "FICUS_KNOWN_DUMP")
@@ -474,6 +487,7 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                                          in if null (Unbox.urErrors ur) then Right ur else Left (Unbox.urErrors ur)
                                           Left errs0 -> Left errs0
                           unboxStatsOn <- Task.io (System.Environment.lookupEnv "FICUS_UNBOX_STATS")
+                          Task.io (Timings.lap "unbox" (either (const ()) (Timings.program . Unbox.urProgram) unboxed))
                           case (unboxStatsOn, unboxed) of
                             (Just "1", Right ur) | rcMode -> Task.io (mapM_ (hPutStrLn stderr) (Unbox.urStats ur))
                             _ -> return ()
@@ -492,11 +506,15 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                           -- after Unbox and before Twin and Rc; with --no-rc on the specializer's output
                           let liftedRc = fmap (LiftConst.liftRun . Unbox.urProgram) unboxed
                           let liftedNoRc = LiftConst.liftRun program
+                          Task.io (Timings.lap "lift constants" (if rcMode then either (const ()) (Timings.program . fst) liftedRc else Timings.program (fst liftedNoRc)))
                           liftStatsOn <- Task.io (System.Environment.lookupEnv "FICUS_LIFT_STATS")
                           case liftStatsOn of
                             Just "1" -> Task.io (mapM_ (hPutStrLn stderr . ("FICUS_LIFT_STATS: " ++)) (if rcMode then either (const []) snd liftedRc else snd liftedNoRc))
                             _ -> return ()
-                          let rcRun = fmap (\(lp, _) -> Rc.rcProgramStats (ModelUnpack.unpackModel (Twin.twinProgram lp))) liftedRc
+                          let twinned = fmap (\(lp, _) -> ModelUnpack.unpackModel (Twin.twinProgram lp)) liftedRc
+                          Task.io (Timings.lap "twins and model unpacking" (if rcMode then either (const ()) Timings.program twinned else ()))
+                          let rcRun = fmap Rc.rcProgramStats twinned
+                          Task.io (Timings.lap "RC insertion with reuse" (if rcMode then either (const ()) (either (const ()) Timings.program . fst) rcRun else ()))
                           -- HOIST-1: the uniqueness test lifted out of loops (Ficus.Mono.Hoist; FICUS_NO_HOIST=1 turns it off), checked by RcCheck;
                           -- FICUS_RC_MUTATE=hN: the n-th fault of its claims (Ficus.Mono.HoistCheck.hoistMutate), which the checker must reject
                           let hoistFault prog = case mutation of
@@ -504,6 +522,7 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                                     maybe (Left ["FICUS_RC_MUTATE: there is no hoist fault number " ++ show k]) Right (HoistCheck.hoistMutate k prog)
                                                   _ -> Right prog
                           let hoisted = rcRun >>= \(r, _) -> r >>= mutated >>= hoistFault . Hoist.hoistProgram
+                          Task.io (Timings.lap "hoisting" (if rcMode then either (const ()) Timings.program hoisted else ()))
                           -- RANGE-3: the bounds tests of loops over a range, made once (Ficus.Mono.RangeGuard; FICUS_NO_RANGEGUARD=1 off);
                           -- FICUS_RC_MUTATE=gN: the n-th fault of its claims (RangeGuardCheck.rangeMutate), which the checker must reject
                           let unswitched = maybe False (> 0) (lookup "k4-sites" altCounters)
@@ -512,6 +531,7 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                                     maybe (Left ["FICUS_RC_MUTATE: there is no range guard fault number " ++ show k]) Right (RangeGuardCheck.rangeMutate k prog)
                                                   _ -> Right prog
                           let guarded = fmap (RangeGuard.rangeGuardProgram unswitched) hoisted
+                          Task.io (Timings.lap "range guards" (if rcMode then either (const ()) (Timings.program . fst) guarded else ()))
                           -- PT-1: the same for the plain tail loops (Ficus.Mono.StrideGuard; FICUS_NO_STRIDEGUARD=1 off); FICUS_RC_MUTATE=tN: the
                           -- n-th fault of its claims (StrideGuardCheck.strideMutate), which the checker must reject
                           let strideFault prog = case mutation of
@@ -520,6 +540,7 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                                    _ -> Right prog
                           let strided = fmap (StrideGuard.strideGuardProgram unswitched) (guarded >>= rangeFault . fst)
                           let rced = if rcMode then strided >>= strideFault . fst else Right (fst liftedNoRc)
+                          Task.io (Timings.lap "stride guards" (either (const ()) Timings.program rced))
                           -- ERASE-1: FICUS_ERASE_STATS=1 prints the types with one constructor of one argument, held as it or boxed (Ficus.Mono.Erase)
                           eraseStatsOn <- Task.io (System.Environment.lookupEnv "FICUS_ERASE_STATS")
                           case eraseStatsOn of
@@ -542,12 +563,14 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                               Task.io (mapM_ (hPutStrLn stderr) (concat [ Print.renderClone Map.empty d | d <- Mono.mpClones prog, pat `List.isInfixOf` Mono.mdName d ]))
                             _ -> return ()
                           let counted = if rcMode then rced >>= \counted0 -> (case RcCheck.rcCheck counted0 of { [] -> Right counted0; errs -> Left errs }) else Right (fst liftedNoRc)
+                          Task.io (Timings.lap "checkers (RcCheck)" (either (const ()) Timings.program counted))
                           -- H16 W7a: FICUS_UNBOX_CHECK: every matched worker result is taken apart by an unpack, never by a view branch
                           unboxChecked <- case (rcMode && Unbox.unboxCheckOn, counted) of
                                             (True, Right c0) -> do { let { (msgs, nUnpack) = Unbox.checkCounted c0 }
                                                                    ; case unboxStatsOn of { Just "1" -> Task.io (hPutStrLn stderr ("UNBOX unpacked sites " ++ show nUnpack)); _ -> return () }
                                                                    ; return (if null msgs then counted else Left msgs) }
                                             _ -> return counted
+                          Task.io (Timings.lap "unbox check" ())
                           case unboxChecked of
                             Left errs -> failWith errs
                             Right program' ->
@@ -575,10 +598,12 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                     -- DIST-3: only `ficus run` builds an executable that is not shown (Run)
                                     Right text | Exe _ False <- out, entry : _ <- paths, Just why <- Dist.browserRunRefusal entry text -> failWith [why]
                                     Right text ->
-                                      do  Task.io (Threads.noteC style (wasm && not (GuiApp.nativeBuild guiApp)) ccFlag (Maybe.isJust maybeExe) program')     -- T1c-4
+                                      do  Task.io (Timings.lap "C generation" (Timings.text text))
+                                          Task.io (Threads.noteC style (wasm && not (GuiApp.nativeBuild guiApp)) ccFlag (Maybe.isJust maybeExe) program')     -- T1c-4
                                           case maybeExe of
                                             Nothing -> generate writer style target (B.stringUtf8 text) (Build.getRootNames artifacts)
                                             Just _ -> Task.io (Dir.createDirectoryIfMissing True (FP.takeDirectory target) >> File.writeBuilder writer target (B.stringUtf8 text))
+                                          Task.io (Timings.lap "C writing" ())
                                           -- E3a (D2): the host's header `<Module>_ports.h` beside the C, for a program with ports or flags
                                           let mainName = case Build.getRootNames artifacts of { NE.List m _ -> Module.toChars m }
                                           case PortsHeader.portsHeader order mainName program' of

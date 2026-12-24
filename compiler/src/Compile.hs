@@ -16,6 +16,7 @@ import qualified Data.Map as Map
 import qualified Data.Set as Set
 import qualified Data.NonEmptyList as NE
 import qualified Data.OneOrMore as OneOrMore
+import qualified Ficus.Timings as Timings
 import qualified Reporting.Error.Canonicalize as CanonicalizeError
 
 import qualified AST.Source as Src
@@ -75,11 +76,11 @@ compile =
 -- Canonicalize.Mode; Build.compile gives it)
 compileWith :: Mode.Mode -> Pkg.Name -> Map.Map Module.Name I.Interface -> Src.Module -> Either E.Error Artifacts
 compileWith mode pkg ifaces modul =
-  do  canonical   <- canonicalize mode pkg ifaces modul
-      annotations0 <- typeCheck ifaces modul canonical
+  do  canonical   <- Timings.timed "module: canonicalize" (\_ -> canonicalize mode pkg ifaces modul)
+      annotations0 <- Timings.timed "module: type check" (\_ -> typeCheck ifaces modul canonical)
       ()          <- wideLiterals ifaces modul canonical
-      ()          <- nitpick canonical
-      objects0    <- optimize modul annotations0 canonical
+      ()          <- Timings.timed "module: pattern checks" (\_ -> nitpick canonical)
+      objects0    <- Timings.timed "module: optimize" (\_ -> optimize modul annotations0 canonical)
       let (annotations, objects) = markCustomOperators (Localizer.fromModule modul) canonical annotations0 objects0
       return (Artifacts canonical annotations objects)
 
@@ -94,11 +95,11 @@ compileTyped =
 
 compileTypedWith :: Mode.Mode -> Pkg.Name -> Map.Map Module.Name I.Interface -> Src.Module -> Either E.Error (Artifacts, Readout.Typed)
 compileTypedWith mode pkg ifaces modul =
-  do  canonical   <- canonicalize mode pkg ifaces modul
-      (annotations0, typed) <- typeCheckTyped ifaces modul canonical
+  do  canonical   <- Timings.timed "module: canonicalize" (\_ -> canonicalize mode pkg ifaces modul)
+      (annotations0, typed) <- Timings.timed "module: type check" (\_ -> typeCheckTyped ifaces modul canonical)
       ()          <- wideLiteralsAt typed (WideLit.literals canonical)
-      ()          <- nitpick canonical
-      objects0    <- optimize modul annotations0 canonical
+      ()          <- Timings.timed "module: pattern checks" (\_ -> nitpick canonical)
+      objects0    <- Timings.timed "module: optimize" (\_ -> optimize modul annotations0 canonical)
       let (annotations, objects) = markCustomOperators (Localizer.fromModule modul) canonical annotations0 objects0
       return (Artifacts canonical annotations objects, typed)
 

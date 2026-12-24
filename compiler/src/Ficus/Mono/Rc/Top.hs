@@ -13,6 +13,7 @@ module Ficus.Mono.Rc.Top
 import Control.Monad (when)
 import Control.Monad.State.Strict (evalState, execState, get, gets, modify', put)
 import qualified Data.List as List
+import qualified Ficus.Timings as Timings
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import Ficus.Mono.Borrow
@@ -33,7 +34,7 @@ rcProgram = fst . rcProgramStats
 -- | the program with counts, and (E1p) the splits per clone: (clone, definition name, number of splits), clones without a split left out
 rcProgramStats :: MProgram -> (Either [String] MProgram, [(CloneId, String, Int)])
 rcProgramStats program0 =
-  let clones = inferBorrow (mpUnions program0) (mpMain program0) (mpClones program0)
+  let clones = Timings.timed "rc: borrow inference" (\_ -> inferBorrow (mpUnions program0) (mpMain program0) (mpClones program0))
       program = program0 { mpClones = clones }
       caps = captures clones
       byId = Map.fromList [ (mdClone d, d) | d <- clones ]

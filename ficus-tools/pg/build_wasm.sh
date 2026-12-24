@@ -19,7 +19,7 @@ CAP="systemd-run --user --scope -q -p MemoryMax=10G -p MemorySwapMax=0 --"
 mkdir -p "$OUT"
 FLAGS="--target=wasm32-wasip1 --sysroot=$SDK/share/wasi-sysroot -std=c99 -ffp-contract=off $OPT -DFIC_NO_BIG_STACK -w -I$ROOT/runtime"
 K=$ROOT/ficus-tools/t5/kernel
-[ -n "$LINK_ONLY" ] || for f in $K/t5_io.c $K/t5_text.c $K/t5_repl.c $ROOT/ficus-tools/pg/wasm/pg_stubs.c; do
+[ -n "$LINK_ONLY" ] || for f in $K/t5_io.c $K/t5_text.c $K/t5_timings.c $K/t5_repl.c $ROOT/ficus-tools/pg/wasm/pg_stubs.c; do
   $CAP timeout 600 $SDK/bin/clang $FLAGS -I$ROOT/ficus-tools/pg/wasm/include -include pg_compat.h -c $f -o "$OUT/$(basename $f .c).o"
 done
 # REUSE=1: keep OUT/ficus-e1.o (8 minutes, 7.5 GB) when only the kernels changed
@@ -27,7 +27,7 @@ if [ -z "$LINK_ONLY" ] && { [ -z "$REUSE" ] || [ ! -f "$OUT/ficus-e1.o" ]; }; th
   /usr/bin/time -f "%U %S %M %e" -o "$OUT/clang.time" $CAP timeout 7200 $SDK/bin/clang $FLAGS -c "$STAGE1/project/ficus-e1.c" -o "$OUT/ficus-e1.o" 2> "$OUT/clang.log"
 fi
 $CAP timeout 1200 $SDK/bin/clang $FLAGS --no-wasm-opt -Wl,--stack-first -Wl,-z,stack-size=$STACK -Wl,--max-memory=4294967296 -Wl,--strip-all \
-  "$OUT/ficus-e1.o" "$OUT/t5_io.o" "$OUT/t5_text.o" "$OUT/t5_repl.o" "$OUT/pg_stubs.o" -o "$OUT/ficus.wasm" -lm 2> "$OUT/link.log"
+  "$OUT/ficus-e1.o" "$OUT/t5_io.o" "$OUT/t5_text.o" "$OUT/t5_timings.o" "$OUT/t5_repl.o" "$OUT/pg_stubs.o" -o "$OUT/ficus.wasm" -lm 2> "$OUT/link.log"
 WO=${WASM_OPT:-$HOME/emsdk-main/upstream/bin/wasm-opt}
 if [ -z "$LINK_ONLY" ] && [ -x "$WO" ]; then
   /usr/bin/time -f "%U %S %M %e" -o "$OUT/wasmopt.time" $CAP timeout 3600 "$WO" "$OUT/ficus.wasm" -Oz --skip-pass=memory-packing --enable-bulk-memory --enable-sign-ext \
