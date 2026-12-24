@@ -3,6 +3,7 @@ module Ficus.Mono.CGen.PatLoad
   ( volatileOn
   , fieldLoad
   , skipLoad
+  , armLoad
   , usedNames
   )
   where
@@ -20,14 +21,20 @@ module Ficus.Mono.CGen.PatLoad
 -- which a compiler must make as it is written, one access of that width: C99, for any compiler, and only for these loads (the
 -- flag `-fno-tree-slp-vectorize` for the whole file costs n-body 13%). A volatile read is never removed, so a variable that the
 -- branch does not use gets no load at all (`skipLoad`). `FICUS_NO_VOLATILE_LOADS=1` gives the C of before.
+--
+-- Slice 2c (docs/notes/REUSE-2-REVIEW.md, the deriv loss): the stall needs a new cell that takes the fields, so only a branch that stores
+-- a pattern variable of its own into a new cell has volatile loads (`armLoad`). In a walk that only reads (`Add f g -> count f + count g`)
+-- they cost instructions, as `g` cannot be loaded after the first call. `FICUS_NO_VOLATILE_ARMS=1`: in every branch, as slice 2d did.
 
 
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
+import Data.Maybe (isJust)
 import qualified Data.Set as Set
 import Ficus.Mono.Class
 import Ficus.Mono.Ir
 import Ficus.Mono.Layout (classType)
+import Ficus.Mono.Reuse (appCell)
 import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
@@ -62,6 +69,47 @@ volatileCast = " volatile *)&"
 skipLoad :: Set.Set String -> String -> String -> Bool
 skipLoad used n path =
   List.isPrefixOf volatileHead path && List.isInfixOf volatileCast path && not (Set.member n used)
+
+
+{-# NOINLINE armsOn #-}
+armsOn :: Bool
+armsOn = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_VOLATILE_ARMS"))
+
+
+-- | the load as the branch `body` with the pattern variables `ns` makes it: a volatile one becomes the plain read again when the branch
+-- builds no cell from them. (Applied to `ns` and `body` it is asked once for each variable: `building` is computed once.)
+armLoad :: [String] -> MExpr -> String -> String
+armLoad ns body =
+  if not volatileOn || not armsOn || building then id else plain
+  where
+    building = stores (Set.fromList ns) body
+    plain path =
+      if List.isPrefixOf volatileHead path then afterCast (drop (length volatileHead) path) else path
+    -- `T volatile *)&READ)` to `READ`
+    afterCast s =
+      case s of
+        [] -> []
+        _ : rest -> if List.isPrefixOf volatileCast s then init (drop (length volatileCast) s) else afterCast rest
+
+
+-- | does the expression build a cell (a constructor, a cons, a list) with one of the variables in a field? A struct in a field is a
+-- cell of its own (its box), so its components count
+stores :: Set.Set String -> MExpr -> Bool
+stores ns e =
+  case mNode e of
+    MCall _ args | isJust (appCell e) -> any field args || any (stores ns) args
+    MList xs -> any field xs || any (stores ns) xs
+    _ -> any (stores ns) (children e)
+  where
+    field x =
+      case mNode x of
+        MLocal n -> Set.member n ns
+        MDup _ b -> field b
+        MDrop _ b -> field b
+        MOwn b -> field b
+        MTuple xs -> any field xs
+        MRecord fs -> any (field . snd) fs
+        _ -> False
 
 
 -- | every local name the C of an expression can mention: the variables it names (in any scope: a name bound again inside counts

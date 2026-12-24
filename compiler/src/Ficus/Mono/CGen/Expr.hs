@@ -244,10 +244,11 @@ genCase info ends finish scrut branches =
           (conds, binds) <- compilePat s (mRep scrut) pat
           return ( if dropTop then drop 1 conds else conds
                  , do  let used = PatLoad.usedNames (iCaptured info) body       -- REUSE-2 2d: a volatile load only for a variable the branch uses
+                           armLoad = PatLoad.armLoad [ n | (n, _, _) <- binds ] body       -- 2c: and only in a branch that builds a cell from them
                        forM_ binds $ \(n, c, path) ->
                          unless (PatLoad.skipLoad used n path) $
                          do  x <- declare n
-                             emit (classType c ++ " " ++ x ++ " = " ++ path ++ ";")
+                             emit (classType c ++ " " ++ x ++ " = " ++ armLoad path ++ ";")
                              emit ("(void)" ++ x ++ ";")
                        finish body )
     -- COMPAT-1: one depth for the whole chain (Ficus.Mono.CGen.IfChain)
@@ -257,10 +258,11 @@ genCase info ends finish scrut branches =
       do  (conds, binds) <- compilePat s (mRep scrut) pat
           return ( if null conds then "1" else List.intercalate " && " conds
                  , do  let used = PatLoad.usedNames (iCaptured info) body       -- REUSE-2 2d: a volatile load only for a variable the branch uses
+                           armLoad = PatLoad.armLoad [ n | (n, _, _) <- binds ] body       -- 2c: and only in a branch that builds a cell from them
                        forM_ binds $ \(n, c, path) ->
                          unless (PatLoad.skipLoad used n path) $
                          do  x <- declare n
-                             emit (classType c ++ " " ++ x ++ " = " ++ path ++ ";")
+                             emit (classType c ++ " " ++ x ++ " = " ++ armLoad path ++ ";")
                              emit ("(void)" ++ x ++ ";")
                        finish body )
 

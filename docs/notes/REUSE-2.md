@@ -116,3 +116,28 @@ rebuilds it in another function. Two more rules bring it to 1.0 M (remove progra
 4. Order 2d, 2a with 2b, 2c, 2e, 2f?
 5. `removeHelpPrepEQGT` receives `dict` and its fields; only inlining it removes most of the 27 M counts left in the
    remove program. Under 2f?
+
+## 10. Slice 2c as built (REUSE-2B, 23 Dec 2026)
+
+The two losses found by the review (REUSE-2-REVIEW.md) and its missing fault kind. Keep sets and placement by kept fields are not built.
+
+- **A token yields** (`Ficus.Mono.ReuseYield`; off: `FICUS_NO_REUSE_YIELD=1`). A clone is fresh when each result is an object it
+  builds. Before a token is placed in a branch, each case in it on the result of a fresh clone gets its own token first; the outer
+  token takes another application or none. The late specialization (S6) does the same.
+- **Owned only if some call passes an owned value** (`Ficus.Mono.BorrowCalls`; off: `FICUS_NO_REUSE_CALLERS=1`). Values have three
+  levels: a view; a new cell with views in it (`Vector.get`); possibly unique. The levels of parameters and results are a least fixed
+  point, found along with the ownership. Only the reuse rule (2b) asks; the other borrow rules are unchanged.
+- **Volatile loads only in a branch that stores one of its pattern variables in a new cell** (`CGen.PatLoad.armLoad`; off:
+  `FICUS_NO_VOLATILE_ARMS=1`).
+- **Fault kind `iK`** (`Rc.MutateIndex`): two variables of one `MSpec` with the same class exchange their field indices.
+
+Both borrow changes can leave a parameter borrowed that part 1 owned, and a tail call to another function of a recursive group that must
+drop something after the call then needs stack for each step (10 million steps overflowed 8 MB). The guard of PERF-borrow
+(`BorrowPath.groupTailOwned`) owns such parameters again: its baseline is now the inference without the two rules.
+
+With the three switches the C is that of part 1 byte for byte (seven programs of bench/morphic compared). Tests: `reuse-yield`,
+`reuse-views`, `reuse-tail-calls` and `reuse-tail-yield` in fbip_check.py; kind `i` in rccheck_faults.py. Results: bench/reuse2/results/measure2c.txt (5 rounds, median, load 2).
+
+Left in lisp: `evalForm` and `quote` stay owned, as `runProgram` does pass `eval` a unique tree, once; the recursion passes views.
+That is 0.23 of the 0.67 G instructions that 2b costs there. A rule for it would weigh the calls inside a recursive group more than
+the one that enters it.

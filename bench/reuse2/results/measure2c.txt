@@ -1,0 +1,24 @@
+load 1.87
+lisp       base       17.397 Gc  +0.00%    53.815 Gi  +0.00%   3.656 s
+lisp       new        16.635 Gc  -4.38%    53.379 Gi  -0.81%   3.483 s
+deriv      base        0.242 Gc  +0.00%     0.641 Gi  +0.00%   0.056 s
+deriv      new         0.241 Gc  -0.50%     0.625 Gi  -2.46%   0.057 s
+rbtree     base        2.851 Gc  +0.00%     7.563 Gi  +0.00%   0.605 s
+rbtree     new         2.842 Gc  -0.32%     7.546 Gi  -0.22%   0.601 s
+rbtree_ck  base       15.160 Gc  +0.00%     8.260 Gi  +0.00%   3.159 s
+rbtree_ck  new        15.204 Gc  +0.29%     8.243 Gi  -0.20%   3.163 s
+cfold      base        0.236 Gc  +0.00%     0.296 Gi  +0.00%   0.054 s
+cfold      new         0.241 Gc  +2.36%     0.296 Gi  +0.00%   0.057 s
+load 2.22; 0 problems
+load 2.21
+deriv      base        0.262 Gc  +0.00%     0.641 Gi  +0.00%   0.061 s
+deriv      new         0.253 Gc  -3.75%     0.625 Gi  -2.46%   0.059 s
+cfold      base        0.221 Gc  +0.00%     0.296 Gi  +0.00%   0.051 s
+cfold      new         0.224 Gc  +1.63%     0.296 Gi  -0.00%   0.053 s
+load 2.17; 0 problems
+load 2.15
+lisp       base       17.252 Gc  +0.00%    53.815 Gi  +0.00%   3.629 s
+lisp       reuse0     16.667 Gc  -3.39%    53.146 Gi  -1.24%   3.512 s
+deriv      base        0.294 Gc  +0.00%     0.641 Gi  +0.00%   0.067 s
+deriv      reuse0      0.236 Gc -19.68%     0.625 Gi  -2.46%   0.054 s
+load 2.13; 0 problems

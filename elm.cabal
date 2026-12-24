@@ -397,15 +397,18 @@ executable ficus
         Ficus.Mono.CGen.VecOps
         Ficus.Mono.Reuse
         Ficus.Mono.ReuseTree
+        Ficus.Mono.ReuseYield
         Ficus.Mono.CellCheck
         Ficus.Mono.Borrow
         Ficus.Mono.BorrowPath
+        Ficus.Mono.BorrowCalls
         Ficus.Mono.Rc
         Ficus.Mono.Rc.Base
         Ficus.Mono.Rc.Reuse
         Ficus.Mono.Rc.Mutate
         Ficus.Mono.Rc.MutateDrop
         Ficus.Mono.Rc.MutateTree
+        Ficus.Mono.Rc.MutateIndex
         Ficus.Mono.Rc.Tree
         Ficus.Mono.Rc.Walk
         Ficus.Mono.Rc.Top

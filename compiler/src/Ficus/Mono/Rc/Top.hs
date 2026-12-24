@@ -25,6 +25,7 @@ import Ficus.Mono.LeafSplit (SplitFacts(..), leafSplitOn)
 import Ficus.Mono.ReadOrder (readOrder, readOrderOn)
 import Ficus.Mono.ReadOrderCheck (readOrderCheck)
 import Ficus.Mono.ReadOrderFault (readOrderFault)
+import Ficus.Mono.ReuseYield (freshClones)
 
 import Ficus.Mono.Rc.Base (RS(..), RM, Ctx(..))
 import Ficus.Mono.Rc.Walk (rc)
@@ -47,7 +48,7 @@ rcProgramStatsWith fault program0 =
   let clones0 = inferBorrow (mpUnions program0) (mpMain program0) (mpClones program0)
       caps = captures clones0
       -- READ-ORDER: reads before the use that consumes the value, within one expression (Ficus.Mono.ReadOrder), and their checker
-      reordered = if readOrderOn then readOrder (mpMain program0) caps (ownCtx caps clones0) clones0 else Map.empty
+      reordered = if readOrderOn then readOrder (mpMain program0) caps (ownCtx Set.empty caps clones0) clones0 else Map.empty
   in case maybe (Just reordered) (`readOrderFault` reordered) fault of
        Nothing -> (Left ["FICUS_RC_MUTATE: there is no moved read fault number " ++ maybe "" show fault], [])
        Just moved ->
@@ -62,7 +63,7 @@ insertCounts program0 caps clones0 moved =
   let clones = if Map.null moved then clones0 else [ Map.findWithDefault d (mdClone d) moved | d <- clones0 ]
       program = program0 { mpClones = clones }
       byId = Map.fromList [ (mdClone d, d) | d <- clones ]
-      ctx = Ctx byId caps (ownCtx caps clones) Map.empty Map.empty Set.empty Set.empty (SplitFacts caps byId) leafSplitOn
+      ctx = Ctx byId caps (ownCtx (freshClones clones) caps clones) Map.empty Map.empty Set.empty Set.empty (SplitFacts caps byId) leafSplitOn
       (clones', errs, splits) =
         evalState (do { cs <- mapM (\(d0, d) -> rcDef ctx (mpMain program) (if Map.member (mdClone d) moved then mdBody d0 else Nothing) d) (zip clones0 clones); es <- gets rsErrors; sp <- gets rsSplits; return (cs, es, sp) })
                   (RS 0 [] "" (CloneId 0) 0 [])

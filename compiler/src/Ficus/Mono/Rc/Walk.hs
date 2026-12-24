@@ -28,6 +28,7 @@ import Ficus.Mono.Rc.Base (Env, Live, RS(..), RM, Ctx(..), failRc, fresh, fvOf, 
 import Ficus.Mono.Rc.Reuse (lateOk, renameLocal, takeCall)
 import Ficus.Mono.Rc.Tree (specTree)
 import Ficus.Mono.ReuseTree (treesOn)
+import Ficus.Mono.ReuseYield (placeYield)
 
 
 
@@ -100,7 +101,7 @@ lateSpec ctx env live e r cell =
           usedRef = [ (i, v, c) | (i, v, c) <- cellVars cell, refClass c, Set.member v usedNames ]
           binders = [ v | (_, v, c) <- cellVars cell, refClass c ]
           ctx' = ctx { cLate = Map.delete r (cLate ctx), cDeferred = foldr Set.delete (cDeferred ctx) binders, cViews = foldr Map.delete (cViews ctx) binders }
-          placed t = if reuseOn then objSizeClass (cellFields cell) >>= \k -> placeToken t k e else Nothing
+          placed t = if reuseOn then objSizeClass (cellFields cell) >>= \k -> placeYield (ocFresh (cOwn ctx)) (cCaps ctx) t k e else Nothing
       tok <- if isJust (placed "?") then fmap Just fresh else return Nothing
       let e1 = maybe e id (tok >>= placed)
           env' = Map.union (Map.fromList [ (v, c) | (_, v, c) <- usedRef ]) (Map.delete r env)
