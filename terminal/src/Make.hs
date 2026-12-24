@@ -446,6 +446,9 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                                  maybe (Left ["FICUS_RC_MUTATE: there is no kept field fault number " ++ show k]) Right (Rc.rcMutateKeep False k prog)
                                                Just ('c' : digits) | Just k <- readMaybeInt digits ->
                                                  maybe (Left ["FICUS_RC_MUTATE: there is no kept field fault number " ++ show k]) Right (Rc.rcMutateKeep True k prog)
+                                               -- "lN" (REUSE-2 2e): a late specialization in the wrong arm (Rc.rcMutateLate)
+                                               Just ('l' : digits) | Just k <- readMaybeInt digits ->
+                                                 maybe (Left ["FICUS_RC_MUTATE: there is no late arm fault number " ++ show k]) Right (Rc.rcMutateLate k prog)
                                                -- "pN" (E1p): the faults at the split sites (Rc.rcMutateSplit)
                                                Just ('p' : digits) | Just k <- readMaybeInt digits ->
                                                  maybe (Left ["FICUS_RC_MUTATE: there is no split fault number " ++ show k]) Right (Rc.rcMutateSplit k prog)

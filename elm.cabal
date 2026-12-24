@@ -404,6 +404,8 @@ executable ficus
         Ficus.Mono.Rc.MutateTree
         Ficus.Mono.Rc.MutateIndex
         Ficus.Mono.Rc.MutateKeep
+        Ficus.Mono.Rc.MutateLate
+        Ficus.Mono.Rc.LateArms
         Ficus.Mono.Rc.Tree
         Ficus.Mono.Rc.Walk
         Ficus.Mono.Rc.Top

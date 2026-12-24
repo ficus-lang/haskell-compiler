@@ -12,6 +12,7 @@ module Ficus.Mono.Rc
   , rcMutateTree
   , rcMutateIndex
   , rcMutateKeep
+  , rcMutateLate
   )
   where
 
@@ -53,5 +54,6 @@ import Ficus.Mono.Rc.Mutate (rcMutate, rcMutateS6, rcMutateSplit, rcMutateView, 
 import Ficus.Mono.Rc.MutateDrop (rcMutateDrop)
 import Ficus.Mono.Rc.MutateIndex (rcMutateIndex)
 import Ficus.Mono.Rc.MutateKeep (rcMutateKeep)
+import Ficus.Mono.Rc.MutateLate (rcMutateLate)
 import Ficus.Mono.Rc.MutateTree (rcMutateTree)
 import Ficus.Mono.Rc.Top (rcProgram, rcProgramStats)
