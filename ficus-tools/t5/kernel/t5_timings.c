@@ -11,6 +11,8 @@
 static struct { char name[64]; int64_t us, n; } t5_rows[T5_ROWS];
 static int t5_nrows;
 static int64_t t5_mark, t5_first;
+static int64_t t5_stack[32];      /* the start times of the running `timed` calls */
+static int t5_depth;
 
 static int64_t t5_us(void) {
     struct timespec t;
@@ -40,6 +42,19 @@ int64_t t5_timing_now(const char *name, size_t n) {
 
 int64_t t5_timing_add(const char *name, size_t n, int64_t from) {
     t5_row(name, n, t5_us() - from);
+    return 0;
+}
+
+int64_t t5_timing_push(const char *name, size_t n) {
+    (void)name; (void)n;
+    if (t5_depth < 32) t5_stack[t5_depth] = t5_us();
+    t5_depth++;
+    return 0;
+}
+
+int64_t t5_timing_pop(const char *name, size_t n) {
+    t5_depth--;
+    if (t5_depth < 32) t5_row(name, n, t5_us() - t5_stack[t5_depth]);
     return 0;
 }
 

@@ -15,6 +15,12 @@ extern "t5_timing_now" nowRaw : String -> Int
 extern "t5_timing_add" addRaw : String -> Int -> Int
 
 
+extern "t5_timing_push" pushRaw : String -> Int
+
+
+extern "t5_timing_pop" popRaw : String -> Int
+
+
 extern "t5_timing_start" startRaw : String -> Int
 
 
@@ -69,17 +75,20 @@ report =
 timed : String -> (() -> a) -> a
 timed name f =
     if enabled then
-        let
-            from =
-                nowRaw name
+        -- the branch on `pushRaw` keeps the clock before the call: a `let` of an extern result is moved to its use
+        if pushRaw name == 0 then
+            popped name (f ())
 
-            value =
-                f ()
-        in
-        checked (addRaw name from) value
+        else
+            T5.Crash.error "Ficus.Timings"
 
     else
         f ()
+
+
+popped : String -> a -> a
+popped name value =
+    checked (popRaw name) value
 
 
 timedIO : String -> (() -> IO a) -> IO a
