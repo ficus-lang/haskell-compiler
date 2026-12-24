@@ -5,6 +5,7 @@
    sleep 0 yields to the loop, a timer order (deadline, then creation), kill of a sleeping process (its timer is cancelled and a late
    resume is a no-op), Time.every-like intervals. Counted (-DFIC_RC -DFIC_STATS): everything is freed at the end. Build and run: runtime/test.sh */
 #include "fic_rt.h"
+#include "fic_pool.h"
 #include "fic_base.h"
 #include "fic_string.h"
 #include "fic_closure.h"

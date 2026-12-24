@@ -2,6 +2,7 @@
    The fragments have no include guards: they are one text, included in this order, as in a generated file.
    Build and run: runtime/test.sh */
 #include "fic_rt.h"
+#include "fic_pool.h"
 #include "fic_base.h"
 #include "fic_string.h"
 #include "fic_num.h"

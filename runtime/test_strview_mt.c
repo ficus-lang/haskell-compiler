@@ -8,6 +8,7 @@
 #define FIC_COUNT_OBJECTS 1        /* RT-PERF2 3: this test reads the allocation counters */
 #endif
 #include "fic_rt.h"
+#include "fic_pool.h"
 #include "fic_mt_cross.h"
 #include "fic_base.h"
 #include "fic_string.h"

@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <time.h>
 #include "fic_rt.h"
+#include "fic_pool.h"
 #include "fic_base.h"
 #include "fic_vector.h"
 #include "fic_closure.h"

@@ -288,6 +288,12 @@ static fic_hdr *fic_huge_resize(fic_hdr *h, size_t bytes) {
 #ifndef FIC_MT
 #define FIC_SLAB_BYTES ((size_t)1 << 20)
 static void *fic_free_list[FIC_MAX_CLASS + 1];
+#if !defined(FIC_NO_BITMAP_POOL) && !defined(FIC_PAGE) && !defined(FIC_SMALL)
+#  define FIC_BITMAP_POOL 1                     /* AL-1: the pool of fic_pool.h, embedded after this file */
+static size_t fic_slab_count;
+static FIC_NOINLINE void *fic_pool_refill(size_t c);
+static void fic_pool_release(void);
+#else
 static unsigned char *fic_bump, *fic_bump_end;
 static void *fic_slabs;                         /* chain of slabs: the first word links to the next */
 static size_t fic_slab_count;
@@ -309,6 +315,7 @@ static void fic_pool_release(void) {            /* give every slab back (all obj
   memset(fic_free_list, 0, sizeof fic_free_list);
   fic_bump = fic_bump_end = NULL; fic_slab_count = 0;
 }
+#endif
 #else
 #include "fic_mt_pool.h"
 #endif
@@ -414,7 +421,11 @@ static inline FIC_ALWAYS_INLINE void *fic_alloc(size_t bytes, uint16_t tag, uint
     if (c <= FIC_MAX_CLASS) {
       h = (fic_hdr *)fic_free_list[c];
       if (h != NULL) { fic_free_list[c] = *(void **)h; FIC_UNPOISON((char *)h + 8, c * 8 - 8); }
+#ifdef FIC_BITMAP_POOL
+      else h = (fic_hdr *)fic_pool_refill(c);
+#else
       else { h = (fic_hdr *)fic_bump_alloc(c * 8); FIC_UNPOISON(h, c * 8); }
+#endif
       h->cls = (uint8_t)c;
     }
     else h = (fic_hdr *)fic_alloc_large(bytes);
@@ -639,11 +650,23 @@ static inline int fic_is_leaf(const fic_hdr *k) {
     } \
   } while (0)
 
+#ifdef FIC_BITMAP_POOL
+static FIC_NOINLINE void fic_free_bulk(fic_ref o, size_t base);
+#  ifndef FIC_BULK_N
+#    define FIC_BULK_N 4096                     /* AL-1: the objects of one walk that go on the class lists, not counting leaves; the rest is marked in the pages (AL-0: 1024 the same, 16384 worse) */
+#  endif
+#endif
 static void fic_free_slow(fic_ref o) {            /* o->rc has just reached 0 */
   size_t base = fic_dtop;
+#ifdef FIC_BITMAP_POOL
+  size_t left = FIC_BULK_N;
+#endif
   FIC_STAT(fic_n_free_slow++);
   for (;;) {
     fic_ref next = NULL;                           /* continue with the last child that dies */
+#ifdef FIC_BITMAP_POOL
+    if (left-- == 0) { fic_free_bulk(o, base); return; }
+#endif
     /* PERF-free: a plain cell (a tag below the runtime's 0xFFC0 block: the default case below, reference stride one word) with one
        or two reference fields (a cons cell of scalars or of boxed elements, a tree node) skips the dispatch and the field loop. The
        same releases and frees in the same order as the default case: a leaf child before its parent, the parent before a dying

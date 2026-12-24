@@ -4,6 +4,7 @@
    power of two, INT64_MIN, INT64_MAX and 200,000 pseudo random values. Also fic_remby stays as it was (truncated). */
 #include <stdio.h>
 #include "fic_rt.h"
+#include "fic_pool.h"
 #include "fic_base.h"
 #include "fic_string.h"
 #include "fic_num.h"

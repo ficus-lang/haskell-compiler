@@ -8,6 +8,7 @@
 #define FIC_COUNT_OBJECTS 1      /* RT-PERF2 3: this test reads fic_live_objects itself */
 #include <stdio.h>
 #include "fic_rt.h"
+#include "fic_pool.h"
 #include "fic_base.h"
 #include "fic_vector.h"
 #include "fic_vector_view.h"
