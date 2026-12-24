@@ -447,6 +447,11 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                                -- "iN" (REUSE-2 2c): two field indices of one cell swapped in a drop specialization (Rc.rcMutateIndex)
                                                Just ('i' : digits) | Just k <- readMaybeInt digits ->
                                                  maybe (Left ["FICUS_RC_MUTATE: there is no field index fault number " ++ show k]) Right (Rc.rcMutateIndex k prog)
+                                               -- "kN", "cN" (REUSE-2 2c): a wrong keep list of a reuse (Rc.rcMutateKeep)
+                                               Just ('k' : digits) | Just k <- readMaybeInt digits ->
+                                                 maybe (Left ["FICUS_RC_MUTATE: there is no kept field fault number " ++ show k]) Right (Rc.rcMutateKeep False k prog)
+                                               Just ('c' : digits) | Just k <- readMaybeInt digits ->
+                                                 maybe (Left ["FICUS_RC_MUTATE: there is no kept field fault number " ++ show k]) Right (Rc.rcMutateKeep True k prog)
                                                -- "pN" (E1p): the faults at the split sites (Rc.rcMutateSplit)
                                                Just ('p' : digits) | Just k <- readMaybeInt digits ->
                                                  maybe (Left ["FICUS_RC_MUTATE: there is no split fault number " ++ show k]) Right (Rc.rcMutateSplit k prog)

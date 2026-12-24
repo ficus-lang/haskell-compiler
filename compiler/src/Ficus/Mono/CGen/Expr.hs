@@ -44,6 +44,7 @@ import Ficus.Mono.CGen.VectorHelpers (vecTag, UpdateCheck(..), updateCheck, chec
 import Ficus.Mono.CGen.Compare (eqExpr, cmpExpr, hashExpr)
 import Ficus.Mono.CGen.Pattern (compilePat)
 import qualified Ficus.Mono.CGen.PatLoad as PatLoad
+import Ficus.Mono.CGen.KeepCell (reuseKept)
 import Ficus.Mono.CGen.SpecTree (specChain)
 import Ficus.Mono.CGen.Closures (closureValue)
 import Ficus.Mono.CGen.KnownFn (knownMap)
@@ -80,19 +81,19 @@ genExpr info e =
     MUnpack s c bs b -> do { unpackDrops s c bs; genExpr info b }
     MSpec s fcs bs mt b -> scoped (do { b' <- specChain s fcs bs mt b; genExpr info b' })       -- REUSE-2 2a: with the specializations of its inner cells
     MFreeTok t b -> do { freeToken t; genExpr info b }
-    MReuse t x ->
+    MReuse t kept x ->
       case mNode x of
         MCall (MExpr _ (MCtor nm tag (Key parts))) args ->
           do  let cs = [ c | ByClass c <- parts ]
               vals <- atomsTo info (zip args cs)
               setWhat ("ctor " ++ nm ++ " (reuse)")
               token <- local t
-              allocObjAt (Just token) cs (show tag ++ "u") vals
+              if null kept then allocObjAt (Just token) cs (show tag ++ "u") vals else reuseKept token kept cs (show tag ++ "u") vals
         MCall (MExpr _ (MKernel "elm/core:List.cons" (Key [ByClass c]))) [h, tl] ->
           do  vals <- atomsTo info [(h, c), (tl, CRef)]
               setWhat "list cell (reuse)"
               token <- local t
-              allocObjAt (Just token) [c, CRef] "1u" vals
+              if null kept then allocObjAt (Just token) [c, CRef] "1u" vals else reuseKept token kept [c, CRef] "1u" vals
         _ -> failWith "internal: a reuse of something that is not a constructor application"
     MOwn b ->
       do  -- R2b 5: `adapt` would put a struct (a global value, a field) into a new box here, and the count added below would go on that

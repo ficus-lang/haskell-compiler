@@ -1057,7 +1057,7 @@ mapChildrenM f e =
         MDrop vs x -> MDrop vs <$> f x
         MUnpack a c ps x -> MUnpack a c ps <$> f x
         MSpec a cs ps t x -> MSpec a cs ps t <$> f x
-        MReuse t x -> MReuse t <$> f x
+        MReuse t kept x -> MReuse t kept <$> f x
         MFreeTok t x -> MFreeTok t <$> f x
         MOwn x -> MOwn <$> f x
       return e { mNode = node }

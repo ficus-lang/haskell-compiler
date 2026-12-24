@@ -24,7 +24,7 @@ module Ficus.Mono.ReuseYield
 -- arguments, or the result of a tail call of a fresh clone (`freshClones`, a greatest fixed point over the bodies). Before a token
 -- is placed in a branch, `holdFresh` gives every case on the result of a fresh clone (or on a constructor application), inside the
 -- branch, its own token first, under the name `heldName`: exactly the application that the Rc pass will give it when it gets there.
--- `placeOver` steps over an application that has a token, so the outer token takes another one or none; then `release` takes the held
+-- `placeFor` steps over an application that has a token, so the outer token takes another one or none; then `release` takes the held
 -- marks out again. An inner case comes before the one around it, as each of them yields too.
 --
 -- Only the choice between two tokens changes, never a count: Ficus.Mono.RcCheck sees the result like any other placement.
@@ -38,9 +38,10 @@ import Ficus.Mono.Class
 import Ficus.Mono.Free (freeVars, patBinders)
 import Ficus.Mono.Ir
 import Ficus.Mono.IterState (mapNode)
+import Ficus.Mono.Keep (cellOfVars, keepCell, keepOn)
 import Ficus.Mono.Layout (objSizeClass)
-import Ficus.Mono.Reuse (appCell, placeToken)
-import Ficus.Mono.ReuseTree (cellArgs, placeOver, planTree, treesOn)
+import Ficus.Mono.Reuse (Cell, appCell, placeToken)
+import Ficus.Mono.ReuseTree (cellArgs, placeFor, planTree, treesOn)
 import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
@@ -109,7 +110,7 @@ holdFresh fresh caps e0 = if yieldOn && hasCase e0 then go Set.empty e0 else e0
     holdCell p b =
       case cellArgs p of
         Just (fcs, _)
-          | Just k <- objSizeClass fcs, Just b' <- placeOver heldName k b
+          | Just k <- objSizeClass fcs, Just b' <- placeFor (keepCell p) heldName k b
           , isJust (planTree False (Map.keysSet (freeVars caps b)) 0 "" p b) -> b'
         _ -> b
 
@@ -119,15 +120,15 @@ release :: MExpr -> MExpr
 release e =
   if not yieldOn then e else
   case mNode e of
-    MReuse t x | t == heldName -> release x
+    MReuse t _ x | t == heldName -> release x
     MFreeTok t x | t == heldName -> release x
     node -> e { mNode = mapNode release node }
 
 
 -- | `Ficus.Mono.Reuse.placeToken` for a token that yields (the late specialization, S6)
-placeYield :: Set.Set CloneId -> Map.Map CloneId [(String, Class)] -> String -> Int -> MExpr -> Maybe MExpr
-placeYield fresh caps tok k e =
+placeYield :: Set.Set CloneId -> Map.Map CloneId [(String, Class)] -> Cell -> String -> Int -> MExpr -> Maybe MExpr
+placeYield fresh caps cell tok k e =
   let held = holdFresh fresh caps e
-  in if yieldOn && hasHeld held then fmap release (placeOver tok k held) else placeToken tok k e
+  in if keepOn || (yieldOn && hasHeld held) then fmap release (placeFor (Just (cellOfVars cell)) tok k held) else placeToken tok k e
   where
-    hasHeld x = case mNode x of { MReuse t _ | t == heldName -> True; _ -> any hasHeld (children x) }
+    hasHeld x = case mNode x of { MReuse t _ _ | t == heldName -> True; _ -> any hasHeld (children x) }

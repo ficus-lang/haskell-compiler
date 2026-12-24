@@ -8,7 +8,7 @@ module Ficus.Mono.ReuseTree
   , TreePlan(..)
   , cellArgs
   , planTree
-  , placeOver
+  , placeFor
   , treeReuses
   )
   where
@@ -58,6 +58,7 @@ import qualified Data.Set as Set
 import Ficus.Mono.Class
 import Ficus.Mono.Free (patBinders, refClass)
 import Ficus.Mono.Ir
+import Ficus.Mono.Keep (KeepCell, keepCell, keepOn, placeBest)
 import Ficus.Mono.Layout (objSizeClass)
 import Ficus.Mono.Reuse (appCell)
 import System.Environment (lookupEnv)
@@ -156,7 +157,7 @@ planCell reuse used name p ps0 =
   case cellArgs p of
     Nothing -> Nothing
     Just (fcs, args) ->
-      let (tok, ps1) = takeToken reuse fcs ps0
+      let (tok, ps1) = takeToken reuse (keepCell p) fcs ps0
       in
       case planArgs reuse used (zip3 [0 ..] fcs args) ps1 of
         Nothing -> Nothing
@@ -166,13 +167,13 @@ planCell reuse used name p ps0 =
                , ps2 )
 
 
-takeToken :: Bool -> [Class] -> PS -> (Maybe String, PS)
-takeToken reuse fcs ps =
+takeToken :: Bool -> Maybe KeepCell -> [Class] -> PS -> (Maybe String, PS)
+takeToken reuse cell fcs ps =
   let tok = "rc_" ++ show (psN ps)
       sizeClass = if reuse then objSizeClass fcs else Nothing
   in
   case sizeClass of
-    Just k | Just b' <- placeOver tok k (psBody ps) -> (Just tok, PS (psN ps + 1) b')
+    Just k | Just b' <- placeFor cell tok k (psBody ps) -> (Just tok, PS (psN ps + 1) b')
     _ -> (Nothing, ps)
 
 
@@ -217,6 +218,11 @@ planArg reuse used i fc q ps =
     usedRefs = [ v | (v, c) <- patBinders q, refClass c, Set.member v used ]
 
 
+-- | the placement of one token, of the cell `cell`: by kept fields (slice 2c, Ficus.Mono.Keep), else the first fitting application
+placeFor :: Maybe KeepCell -> String -> Int -> MExpr -> Maybe MExpr
+placeFor cell tok k = if keepOn then placeBest tok k cell else placeOver tok k
+
+
 -- | `Ficus.Mono.Reuse.placeToken` for one more token: the body with the token (named `tok`, size class `k`) used by the first
 -- fitting application on every path that has no token yet; `Nothing` when no path has one. An application that has a token
 -- (`MReuse`) is stepped over: its arguments are searched, it is not.
@@ -224,7 +230,7 @@ placeOver :: String -> Int -> MExpr -> Maybe MExpr
 placeOver tok k = go True
   where
     fits e = case appCell e of { Just cs -> objSizeClass cs == Just k; Nothing -> False }
-    wrap e = MExpr (mRep e) (MReuse tok e)
+    wrap e = MExpr (mRep e) (MReuse tok [] e)
     firstOf :: [MExpr] -> Maybe [MExpr]
     firstOf [] = Nothing
     firstOf (x : xs) =
@@ -246,9 +252,9 @@ placeOver tok k = go True
                 Just args' -> Just (node (MCall h args'))
                 Nothing | fits e -> Just (wrap e)
                         | otherwise -> Nothing
-        MReuse t x ->
+        MReuse t kept x ->
           case mNode x of
-            MCall h args -> (\args' -> node (MReuse t (MExpr (mRep x) (MCall h args')))) <$> firstOf args
+            MCall h args -> (\args' -> node (MReuse t kept (MExpr (mRep x) (MCall h args')))) <$> firstOf args
             _ -> Nothing
         MLetVal n v b ->
           case go False v of

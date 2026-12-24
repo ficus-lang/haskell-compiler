@@ -166,7 +166,7 @@ ownedVars ctx e0 = Set.union (owned e0) (if stealRule then calledOnce e0 else Se
         MOwn b -> borrowed b
         MUnpack _ _ _ b -> owned b
         MSpec _ _ _ _ b -> owned b
-        MReuse _ b -> owned b
+        MReuse _ _ b -> owned b
         MFreeTok _ b -> owned b
     -- an argument that is only looked at: a variable or a projection of one is used as it is, anything else is evaluated into a
     -- temporary that the call drops afterwards

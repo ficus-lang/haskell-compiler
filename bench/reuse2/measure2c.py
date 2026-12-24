@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""REUSE-2 2c: cycles:u and instructions:u of the morphic programs, a base compiler against a new one and each rule of it alone.
+"""REUSE-2 2c: cycles:u and instructions:u of the morphic programs and dict-insert, dict-remove, a base compiler against a new one and each rule of it alone.
 
     python3 bench/reuse2/measure2c.py --base BIN --new BIN --work DIR [--only a,b] [--rounds 5] [--configs base,new,yield,callers,arms]
 
@@ -11,8 +11,9 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__)); REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import measure                                                             # the inputs
+K = {"FICUS_NO_REUSE_KEEP": "1"}
 Y, C, V = {"FICUS_NO_REUSE_YIELD": "1"}, {"FICUS_NO_REUSE_CALLERS": "1"}, {"FICUS_NO_VOLATILE_ARMS": "1"}
-CONFIGS = {"base": {}, "new": {}, "off": {**Y, **C, **V}, "yield": {**C, **V}, "callers": {**Y, **V}, "arms": {**Y, **C}, "reuse0": {"FICUS_BORROW_REUSE": "0"}}
+CONFIGS = {"base": {}, "new": {}, "off": {**Y, **C, **V}, "yield": {**C, **V}, "callers": {**Y, **V}, "arms": {**Y, **C}, "nokeep": K, "reuse0": {"FICUS_BORROW_REUSE": "0"}}
 
 
 def main():
@@ -27,6 +28,8 @@ def main():
         src, home = os.path.join(work, "src-" + cfg), os.path.join(work, "home-" + cfg)
         if a.rebuild: shutil.rmtree(src, ignore_errors=True)
         if not os.path.isdir(src): shutil.copytree(os.path.join(REPO, "bench", "morphic"), src, ignore=shutil.ignore_patterns("elm-stuff"))
+        for x in measure.OTHER:
+            if x.startswith("dict-") and not os.path.isdir(os.path.join(src, x)): shutil.copytree(os.path.join(HERE, x), os.path.join(src, x), ignore=shutil.ignore_patterns("elm-stuff"))
         if not os.path.isdir(home): subprocess.run(["cp", "-r", "--reflink=auto", home0, home], check=True)
         for n in names:
             exe = os.path.join(work, n + "-" + cfg)
@@ -37,7 +40,7 @@ def main():
     with ThreadPoolExecutor(2) as ex: list(ex.map(build, cfgs))
     print("load %s" % open("/proc/loadavg").read().split()[0]); bad = 0
     for n in names:
-        stdin = os.path.join(work, n + ".stdin"); measure.morphic_stdin(n, stdin)
+        stdin = os.path.join(work, n + ".stdin"); open(stdin, "wb").close() if n in measure.OTHER else measure.morphic_stdin(n, stdin)
         vals = {c: [] for c in cfgs}; outs = {}
         for _ in range(a.rounds):
             for c in cfgs:

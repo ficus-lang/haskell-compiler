@@ -65,7 +65,7 @@ renameLocal a n = go
         MRecord fs -> MRecord [ (f, go v) | (f, v) <- fs ]
         MTuple xs -> MTuple (map go xs)
         MList xs -> MList (map go xs)
-        MReuse t b -> MReuse t (go b)
+        MReuse t kept b -> MReuse t kept (go b)
         MFreeTok t b -> MFreeTok t (go b)
         other -> other
 

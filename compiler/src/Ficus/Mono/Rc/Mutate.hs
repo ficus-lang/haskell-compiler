@@ -52,7 +52,7 @@ rcMutate reuseOnly n program =
       case mNode e of
         MDup vs b -> site False (MDup vs) b e
         MDrop vs b -> site False (MDrop vs) b e
-        MReuse t b -> do { h <- hit True; b' <- mut b; return (if h then b' else e { mNode = MReuse t b' }) }
+        MReuse t kept b -> do { h <- hit True; b' <- mut b; return (if h then b' else e { mNode = MReuse t kept b' }) }
         MFreeTok t b -> do { h <- hit True; b' <- mut b; return (if h then b' else e { mNode = MFreeTok t b' }) }
         MSpec s fcs bs mt b ->
           do  gone <- hit True
@@ -124,7 +124,7 @@ rcMutateS6 n program =
         MOwn b -> MOwn <$> mut b
         MUnpack sv c bs b -> MUnpack sv c bs <$> mut b
         MSpec sv fcs bs mt b -> MSpec sv fcs bs mt <$> mut b
-        MReuse t b -> MReuse t <$> mut b
+        MReuse t kept b -> MReuse t kept <$> mut b
         MFreeTok t b -> MFreeTok t <$> mut b
         other -> return other
 
@@ -188,7 +188,7 @@ rcMutateSplit n program =
         MOwn b -> MOwn <$> mut b
         MUnpack sv c bs b -> MUnpack sv c bs <$> mut b
         MSpec sv fcs bs mt b -> MSpec sv fcs bs mt <$> mut b
-        MReuse t b -> MReuse t <$> mut b
+        MReuse t kept b -> MReuse t kept <$> mut b
         MFreeTok t b -> MFreeTok t <$> mut b
         other -> return other
 
@@ -307,7 +307,7 @@ descendRc go node =
     MDrop vs b -> MDrop vs <$> go b
     MUnpack s c bs b -> MUnpack s c bs <$> go b
     MSpec s fcs bs mt b -> MSpec s fcs bs mt <$> go b
-    MReuse t b -> MReuse t <$> go b
+    MReuse t kept b -> MReuse t kept <$> go b
     MFreeTok t b -> MFreeTok t <$> go b
     MOwn b -> MOwn <$> go b
     other -> pure other

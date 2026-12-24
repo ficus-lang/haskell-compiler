@@ -278,6 +278,6 @@ mapChildren f x@(MExpr c node) =
     MRecord fs -> MExpr c (MRecord [ (n, f v) | (n, v) <- fs ])
     MTuple xs -> MExpr c (MTuple (map f xs))
     MList xs -> MExpr c (MList (map f xs))
-    MReuse t b -> MExpr c (MReuse t (f b))
+    MReuse t kept b -> MExpr c (MReuse t kept (f b))
     MFreeTok t b -> MExpr c (MFreeTok t (f b))
     _ -> x

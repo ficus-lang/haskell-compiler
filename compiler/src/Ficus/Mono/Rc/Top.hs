@@ -21,6 +21,7 @@ import Ficus.Mono.Borrow
 import Ficus.Mono.Class (Class)
 import Ficus.Mono.Free
 import Ficus.Mono.Ir
+import Ficus.Mono.Keep (keepProgram)
 import Ficus.Mono.LeafSplit (SplitFacts(..), leafSplitOn)
 import Ficus.Mono.ReadOrder (readOrder, readOrderOn)
 import Ficus.Mono.ReadOrderCheck (readOrderCheck)
@@ -68,7 +69,7 @@ insertCounts program0 caps clones0 moved =
         evalState (do { cs <- mapM (\(d0, d) -> rcDef ctx (mpMain program) (if Map.member (mdClone d) moved then mdBody d0 else Nothing) d) (zip clones0 clones); es <- gets rsErrors; sp <- gets rsSplits; return (cs, es, sp) })
                   (RS 0 [] "" (CloneId 0) 0 [])
       stats = [ (c, n, length g) | g@((c, n) : _) <- List.group (reverse splits) ]
-  in (if null errs then Right program { mpClones = clones' } else Left (reverse errs), stats)
+  in (if null errs then Right (keepProgram program { mpClones = clones' }) else Left (reverse errs), stats)
 
 
 -- | `unmoved`: the body before reads were moved in it (Ficus.Mono.ReadOrder), if they were

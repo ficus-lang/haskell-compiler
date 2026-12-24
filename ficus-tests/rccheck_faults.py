@@ -26,6 +26,9 @@ size classes exchanged, an MFreeTok of such a branch removed. The program reuset
 REUSE-2 2c (FICUS_RC_MUTATE=iK), also always in full: two variables of the same class in one drop specialization (MSpec) exchange their
 field indices (Rc.rcMutateIndex): the counts balance, but each variable stands for the other's field.
 
+REUSE-2 2c, keep lists (FICUS_RC_MUTATE=kK and cK), also always in full: k puts a field on the keep list of a reuse that its cell does not
+hold; c claims the header of another constructor, replaces a kept argument, or binds a kept variable again (Rc.rcMutateKeep).
+
 PERF-borrow (FICUS_RC_MUTATE=dK), also always in full: the owner of a lent view (a field of a record, a pattern variable) is dropped
 before the call that reads the view instead of after it (Rc.rcMutateDrop), a use after free with balanced counts. `borrowpath` has them.
 
@@ -88,11 +91,12 @@ def main():
         tree_n = 0
         read_n = 0
         index_n = 0
+        keep_n = 0
         dsts = [dst]           # one project copy per parallel compile (made after the first compile: elm-stuff is warm)
         for k in range(1, J):
             dsts.append(os.path.join(work, "j%d" % k, d)); shutil.copytree(dst, dsts[-1])
         homes = dict(zip(dsts, homes_list))
-        for prefix in (("p",) if one else ("", "r", "s", "p", "v", "u", "d", "n", "o", "q", "i")):
+        for prefix in (("p",) if one else ("", "r", "s", "p", "v", "u", "d", "n", "o", "q", "i", "k", "c")):
             def sites():       # the site numbers to try, in order (the sample draws one random number per site, as before)
                 n = 0
                 while True:
@@ -106,7 +110,7 @@ def main():
                     rc, text = f.result()
                     if done: continue
                     if any(t in text for t in ("there is no dup or drop number", "there is no reset or reuse number", "there is no S6 site number",
-                                               "there is no split fault number", "there is no view root number", "there is no lent view number", "there is no unpack swap number", "there is no tree fault number", "there is no moved read", "there is no field index fault number")): done = True; continue
+                                               "there is no split fault number", "there is no view root number", "there is no lent view number", "there is no unpack swap number", "there is no tree fault number", "there is no moved read", "there is no field index fault number", "there is no kept field fault number")): done = True; continue
                     if rc != 0 and "rc check:" in text: caught += 1
                     else:
                         missed += 1; print("MISSED %s: removing %ssite %d was accepted (exit %d) %s" % (name, prefix, n, rc, text[-200:]))
@@ -114,9 +118,10 @@ def main():
                     if prefix == "n": tree_n += 1
                     if prefix in ("o", "q"): read_n += 1
                     if prefix == "i": index_n += 1
+                    if prefix in ("k", "c"): keep_n += 1
                     if prefix == "p": split_n += 1
         total += caught + missed; bad += missed
-        print("%-8s %d mutations (%d reset/reuse/S6/root/unpack/lent, %d split, %d tree, %d read, %d index): %d caught, %d missed" % (name, caught + missed, reuse_n, split_n, tree_n, read_n, index_n, caught, missed), flush=True)
+        print("%-8s %d mutations (%d reset/reuse/S6/root/unpack/lent, %d split, %d tree, %d read, %d index, %d keep): %d caught, %d missed" % (name, caught + missed, reuse_n, split_n, tree_n, read_n, index_n, keep_n, caught, missed), flush=True)
         shutil.rmtree(work, ignore_errors=True)
     shutil.rmtree(hroot, ignore_errors=True)
     print("total %d mutations, %d missed" % (total, bad))
