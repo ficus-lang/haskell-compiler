@@ -13,7 +13,7 @@ sys.path.insert(0, HERE)
 import measure                                                             # the inputs
 K = {"FICUS_NO_REUSE_KEEP": "1"}
 Y, C, V = {"FICUS_NO_REUSE_YIELD": "1"}, {"FICUS_NO_REUSE_CALLERS": "1"}, {"FICUS_NO_VOLATILE_ARMS": "1"}
-CONFIGS = {"base": {}, "new": {}, "off": {**Y, **C, **V}, "yield": {**C, **V}, "callers": {**Y, **V}, "arms": {**Y, **C}, "nokeep": K, "nocall": {"FICUS_NO_REUSE_CALL": "1"}, "reuse0": {"FICUS_BORROW_REUSE": "0"}}
+CONFIGS = {"base": {}, "new": {}, "off": {**Y, **C, **V}, "yield": {**C, **V}, "callers": {**Y, **V}, "arms": {**Y, **C}, "nokeep": K, "nocall": {"FICUS_NO_REUSE_CALL": "1"}, "noarms": {"FICUS_NO_REUSE_ARMS": "1"}, "reuse0": {"FICUS_BORROW_REUSE": "0"}}
 
 
 def main():

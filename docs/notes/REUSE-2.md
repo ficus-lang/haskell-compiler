@@ -193,3 +193,37 @@ G cycles/G instructions against perf/reuse2c (bench/reuse2/results/late2e.txt, l
 not change; Dict insert, the same C, measured +1.1% in cycles, so the change in cycles is within the noise of 5 rounds. Compile time,
 instructions: Dict remove +0.3%, lisp and rbtree 0. Tests: `late-arms` (3,259 allocations to 256) and `late-arms-shared` in fbip_check.py;
 kind `l` in rccheck_faults.py.
+
+## 13. Slice 2f as built: the token goes to the callee (REUSE-2F, 24 Dec 2026)
+
+Off: `FICUS_NO_REUSE_CALL=1`, which gives the C of perf/reuse2e byte for byte (ten programs compared).
+
+- **Rule** (`Ficus.Mono.Rc.TokenCall`, a pass after the counts are in). Where a branch frees its token, or takes a cell apart without making
+  it one, and calls a function that builds an object of that size class, the call goes to a copy of the function with a token parameter:
+  `MReuse token [] (call)`. In the copy the token goes to an application that has none yet, or to a further call of this kind; each other
+  arm frees it at its start. Counts do not change.
+- **Place.** First a use that is evaluated on every path, by a callee that uses the token on every path; then the tail arms, each by itself;
+  then a callee that uses it on some paths.
+- **Bounds.** The callee is not recursive, has no captured variables and at most 400 nodes; one copy for each function and size class, at
+  most 256 for a program. An original that nothing calls any more goes. `FICUS_TOKEN_STATS=1` lists the copies: Dict and Set programs 1
+  (`balance`; its original goes), rbtree, rbtree_ck and deriv 2, lisp 7, the self-hosted compiler 152 (20 originals gone).
+- **No kept fields** in the copy: it does not know what the caller's cell holds.
+- **Checker.** `mdToken` gives the size class of the parameter. A copy is only the callee of an `MReuse` whose token has that class, never a
+  value or a plain call; the parameter is consumed exactly once on every path.
+- **Fault kind `fK`** (`Rc.MutateToken`): the call without its token, a token freed before the call, a callee without the parameter, a
+  parameter of another size class, a parameter freed before its use.
+
+G cycles/G instructions against perf/reuse2e, 5 interleaved rounds, median, load 1.2 to 2.0 (bench/reuse2/results/token2f.txt). set-window:
+a Set of 2,000,000 keys, then 1,500,000 times one key in and one out.
+
+| | Dict insert | Dict remove | set-window | rbtree | rbtree_ck | deriv | lisp |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| perf/reuse2e | 1.16/1.54 | 3.92/3.95 | 15.13/10.61 | 2.08/5.87 | 14.39/6.83 | 0.233/0.625 | 16.64/53.02 |
+| 2f | 0.71/1.47 | 3.05/3.79 | 7.37/10.16 | 2.12/5.43 | 14.24/6.46 | 0.232/0.624 | 16.69/53.37 |
+| change | -38.7/-4.7% | -22.2/-4.0% | -51.3/-4.2% | +1.9/-7.6% | -1.0/-5.5% | -0.4/-0.3% | +0.3/+0.7% |
+
+The cycles that 2e did not save show here: with 2f on, switching 2e off costs Dict remove 3.17 to 3.69 G cycles and set-window 7.20 to 10.58
+(2e saves 14% and 32%, 9 rounds). lisp loses 0.7% of its instructions, most of it in `allOk`, whose two-word cell is held while the arguments are
+evaluated. Compile time, instructions: lisp +1.1%, rbtree +0.2%, Dict remove +0.1%. Tests: `reuse-call` (27,318 allocations to 1,010) and
+`reuse-call-shared` in fbip_check.py; kind `f` in rccheck_faults.py. Left: `balance` inlined (its kept fields), and
+`removeHelpPrepEQGT`, which still receives a node and its fields (question 5).

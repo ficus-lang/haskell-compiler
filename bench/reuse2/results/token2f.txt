@@ -1,0 +1,35 @@
+REUSE-2 2f against 2e: base = elmficREUSE2E (157e2d3a7), new = elmficREUSE2F; median of 5 interleaved rounds, under gatelock -x
+load 2.00
+dict-insert base        1.158 Gc  +0.00%     1.543 Gi  +0.00%   0.251 s
+dict-insert new         0.710 Gc -38.68%     1.471 Gi  -4.71%   0.161 s
+dict-remove base        3.919 Gc  +0.00%     3.948 Gi  +0.00%   0.798 s
+dict-remove new         3.050 Gc -22.18%     3.793 Gi  -3.95%   0.627 s
+set-window base       15.127 Gc  +0.00%    10.614 Gi  +0.00%   3.032 s
+set-window new         7.372 Gc -51.27%    10.164 Gi  -4.25%   1.503 s
+rbtree     base        2.079 Gc  +0.00%     5.874 Gi  +0.00%   0.423 s
+rbtree     new         2.118 Gc  +1.89%     5.428 Gi  -7.59%   0.432 s
+rbtree_ck  base       14.390 Gc  +0.00%     6.827 Gi  +0.00%   2.892 s
+rbtree_ck  new        14.240 Gc  -1.04%     6.455 Gi  -5.45%   2.853 s
+deriv      base        0.233 Gc  +0.00%     0.625 Gi  +0.00%   0.052 s
+deriv      new         0.232 Gc  -0.45%     0.624 Gi  -0.27%   0.052 s
+lisp       base       16.636 Gc  +0.00%    53.017 Gi  +0.00%   3.343 s
+lisp       new        16.688 Gc  +0.32%    53.368 Gi  +0.66%   3.343 s
+load 1.21; 0 problems
+
+2f with 2e off (noarms = FICUS_NO_REUSE_ARMS=1) against 2f with 2e on, 9 rounds:
+load 3.57
+dict-remove noarms      3.686 Gc  +0.00%     4.284 Gi  +0.00%   0.768 s
+dict-remove new         3.169 Gc -14.00%     3.793 Gi -11.46%   0.663 s
+set-window noarms     10.579 Gc  +0.00%    10.850 Gi  +0.00%   2.174 s
+set-window new         7.204 Gc -31.90%    10.164 Gi  -6.33%   1.493 s
+load 2.21; 0 problems
+
+Compile time, G instructions (--optimize):
+dict-remove base  4.608
+dict-remove new  4.614 4.614
+lisp base  5.521
+lisp new  5.581 5.582
+rbtree base  2.899
+rbtree new  2.904 2.904
+
+Copies (FICUS_TOKEN_STATS=1): the Dict and Set programs 1, rbtree 2, rbtree_ck 2, deriv 2, lisp 7, the self-hosted compiler 152 (limit 256; 20 originals gone; 85,380,918 bytes of C)
