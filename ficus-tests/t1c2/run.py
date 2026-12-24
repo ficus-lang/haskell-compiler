@@ -59,7 +59,7 @@ def main():
 
     def compile_c(n, flag, mode, out, binary=None, erase=True):
         env = dict(os.environ, ELM_HOME=a.elm_home)
-        if not erase: env["FICUS_NO_ERASE"] = env["FICUS_NO_LIFT"] = env["FICUS_NO_CTE"] = env["FICUS_NO_STRIDEGUARD"] = env["FICUS_NO_REUSE_TREES"] = env["FICUS_NO_READORDER"] = env["FICUS_NO_CLORET"] = env["FICUS_NO_VOLATILE_LOADS"] = "1"      # the identity part: ERASE-1 and LIFT-const change the C on purpose
+        if not erase: env["FICUS_NO_ERASE"] = env["FICUS_NO_LIFT"] = env["FICUS_NO_CTE"] = env["FICUS_NO_STRIDEGUARD"] = env["FICUS_NO_REUSE_TREES"] = env["FICUS_NO_READORDER"] = env["FICUS_NO_CLORET"] = env["FICUS_NO_VOLATILE_LOADS"] = env["FICUS_NO_REUSE_YIELD"] = env["FICUS_NO_REUSE_CALLERS"] = env["FICUS_NO_VOLATILE_ARMS"] = "1"      # the identity part: ERASE-1 and LIFT-const change the C on purpose
         if not erase: env["FICUS_BORROW_REUSE"] = "0"
         env.pop("FICUS_MT", None)
         if mode == "ST": env["FICUS_MT"] = "0"
@@ -192,7 +192,7 @@ def main():
                     for b in (a.ref, a.elm):
                         o = os.path.join(tmp, "id.c")
                         if os.path.exists(o): os.remove(o)
-                        env = dict(os.environ, ELM_HOME=a.elm_home, FICUS_NO_ERASE="1", FICUS_NO_LIFT="1", FICUS_NO_CTE="1", FICUS_NO_STRIDEGUARD="1", FICUS_BORROW_REUSE="0", FICUS_NO_CLORET="1", FICUS_NO_REUSE_TREES="1", FICUS_NO_READORDER="1", FICUS_NO_VOLATILE_LOADS="1"); env.pop("FICUS_MT", None)     # ERASE-1 and LIFT-const change the C on purpose
+                        env = dict(os.environ, ELM_HOME=a.elm_home, FICUS_NO_ERASE="1", FICUS_NO_LIFT="1", FICUS_NO_CTE="1", FICUS_NO_STRIDEGUARD="1", FICUS_BORROW_REUSE="0", FICUS_NO_CLORET="1", FICUS_NO_REUSE_TREES="1", FICUS_NO_READORDER="1", FICUS_NO_VOLATILE_LOADS="1", FICUS_NO_REUSE_YIELD="1", FICUS_NO_REUSE_CALLERS="1", FICUS_NO_VOLATILE_ARMS="1"); env.pop("FICUS_MT", None)     # ERASE-1 and LIFT-const change the C on purpose
                         p = run([os.path.abspath(b), "make", "src/" + m, "--output=" + o, flag], cwd=pd, env=env)
                         texts.append(runtime_cut.cut(open(o).read(), runtime_cut.label(b)) if p.returncode == 0 and os.path.exists(o) else "COMPILE FAILED " + (p.stdout + p.stderr).decode()[-200:])
                     if texts[0] == texts[1]: same += 1
