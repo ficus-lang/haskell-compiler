@@ -1112,7 +1112,7 @@ sum t =
 
         Node h l k r ->
             (3 * sum l + h + 7 * k + 5 * sum r) |> modBy 1000003
-''', "sum (fill 3000 Leaf)", None, "allocs <= 1100 and 'token: ' in ctext"),
+''', "sum (fill 3000 Leaf)", "544265", "allocs <= 1100 and 'token: ' in ctext"),
     # the same with trees and cells that the caller keeps; `pick` uses the token on some paths, passes it on to `turned` on others and frees
     # it on the rest; the cells of `Triple` and `Pair` have different size classes
     ("reuse-call-shared", '''type Tree
@@ -1292,7 +1292,7 @@ walk i acc kept s =
 
     else
         walk (i - 1) (modBy 1000003 (acc * 5 + value s)) kept (step s)
-''', "( rounds 60 0 (fill 300 Leaf), walk 3000 0 (Pair 1 2) (Pair 3 4), List.map value [ turned 1 2 3, pick 3 4 5 ] )", None, "live == 0 and 'token: ' in ctext"),
+''', "( rounds 60 0 (fill 300 Leaf), walk 3000 0 (Pair 1 2) (Pair 3 4), List.map value [ turned 1 2 3, pick 3 4 5 ] )", "(319966,173408,[-11,142])", "live == 0 and 'token: ' in ctext"),
 ]
 
 
