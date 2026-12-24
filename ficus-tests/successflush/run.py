@@ -4,7 +4,7 @@ expects exit status 0 and "Success! Compiled 2 modules." each time (ThreadSafe.P
 run.py --elm COMPILER [--elm-home HOME] [--runs N]"""
 import argparse, os, shutil, subprocess, sys, tempfile
 
-ELM_JSON = """{"type": "application", "source-directories": ["src"], "elm-version": "0.19.1",
+ELM_JSON = """{"type": "application", "source-directories": ["src"], "elm-version": "0.19.3",
   "dependencies": {"direct": {"elm/core": "1.0.5", "elm/json": "1.1.3"}, "indirect": {}},
   "test-dependencies": {"direct": {}, "indirect": {}}}
 """
