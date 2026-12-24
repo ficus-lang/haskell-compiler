@@ -1,0 +1,14 @@
+ok   own cells, N objects: none marked
+ok   own cells, N + 1 objects: one marked
+ok   own cells that crossed and came back: marked
+ok   another thread's walk marks nothing
+ok   and gives every cell to its owner
+ok   the owner drains: N cells on the class list, the rest marked
+ok   20 rounds: contents hold, no new slab
+ok   a walk over cells of two owners marks its own only
+ok   the other half went to its owner
+ok   an ended thread's cells that never crossed: on this thread's list, not marked
+ok   used again and dropped: only cells of this thread's slabs marked
+ok   four threads drop each other's trees: sums, bitmaps and slab counts
+ok   nothing live
+ok   every slab given back

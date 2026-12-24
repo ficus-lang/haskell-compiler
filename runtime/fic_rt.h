@@ -317,6 +317,7 @@ static void fic_pool_release(void) {            /* give every slab back (all obj
 }
 #endif
 #else
+#include "fic_mt_slab.h"
 #include "fic_mt_pool.h"
 #endif
 #endif
@@ -733,6 +734,7 @@ static void fic_free_slow(fic_ref o) {            /* o->rc has just reached 0 */
 }
 #else
 #include "fic_mt_drop.h"
+#include "fic_mt_bulk.h"
 #endif
 
 /* ---- the end of a program: FIC_DROP_ALL check, FIC_STATS report ---- */

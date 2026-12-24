@@ -19,11 +19,20 @@ static int fic_release_flagged(fic_ref k) {
     } \
   } while (0)
 
+#ifdef FIC_BITMAP_POOL
+static FIC_NOINLINE void fic_free_bulk(fic_ref o, size_t base);      /* AL-2: fic_mt_bulk.h */
+#endif
 static void fic_free_slow(fic_ref o) {            /* o has just lost its last count */
   size_t base = fic_dtop;
+#ifdef FIC_BITMAP_POOL
+  size_t left = FIC_BULK_N;
+#endif
   FIC_STAT(fic_n_free_slow++);
   for (;;) {
     fic_ref next = NULL;                           /* continue with the last child that dies */
+#ifdef FIC_BITMAP_POOL
+    if (left-- == 0) { fic_free_bulk(o, base); return; }
+#endif
     /* PERF-free's chain fast path, with the flag test of the child */
     if (o->tag < 0xFFC0u && o->nptr == 1) {
       fic_ref k = *(fic_ref *)(void *)(o + 1);
