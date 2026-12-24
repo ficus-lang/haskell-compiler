@@ -157,7 +157,7 @@ def main():
                     for b in (a.ref, a.elm):
                         o = os.path.join(tmp, "id.c")
                         if os.path.exists(o): os.remove(o)
-                        p = run([os.path.abspath(b), "make", "src/" + m, "--output=" + o, flag], cwd=pd, env=dict(os.environ, ELM_HOME=a.elm_home, FICUS_NO_ERASE="1", FICUS_NO_LIFT="1", FICUS_NO_CTE="1", FICUS_NO_STRIDEGUARD="1", FICUS_BORROW_REUSE="0", FICUS_NO_CLORET="1", FICUS_NO_REUSE_TREES="1", FICUS_NO_READORDER="1", FICUS_NO_VOLATILE_LOADS="1", FICUS_NO_REUSE_YIELD="1", FICUS_NO_REUSE_CALLERS="1", FICUS_NO_VOLATILE_ARMS="1"))
+                        p = run([os.path.abspath(b), "make", "src/" + m, "--output=" + o, flag], cwd=pd, env=dict(os.environ, ELM_HOME=a.elm_home, FICUS_NO_ERASE="1", FICUS_NO_LIFT="1", FICUS_NO_CTE="1", FICUS_NO_STRIDEGUARD="1", FICUS_BORROW_REUSE="0", FICUS_NO_CLORET="1", FICUS_NO_REUSE_TREES="1", FICUS_NO_READORDER="1", FICUS_NO_VOLATILE_LOADS="1", FICUS_NO_REUSE_YIELD="1", FICUS_NO_REUSE_CALLERS="1", FICUS_NO_VOLATILE_ARMS="1", FICUS_NO_REUSE_KEEP="1"))
                         texts.append(runtime_cut.cut(open(o).read(), runtime_cut.label(b)) if p.returncode == 0 and os.path.exists(o) else "COMPILE FAILED " + (p.stdout + p.stderr).decode()[-200:])     # RT-inline: `* * RUNTIME`
                     texts[0] = r1_names(texts[0])
                     if texts[0] == texts[1] and not texts[0].startswith("COMPILE FAILED"): same += 1
