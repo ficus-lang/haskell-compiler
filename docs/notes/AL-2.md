@@ -40,19 +40,25 @@ C of ficusE1INTEG30, new the same C with this runtime (`splice.py`), equal to th
 |---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
 | pool-scatter | 1 | 47.400 (47.302 .. 48.125) | 8.833 (8.785 .. 8.863) | -81.4% | 20.608 | 22.845 | +10.9% | 9.41 | 1.82 | 119.4 | 120.9 |
 | pool-scatter | 8 | 20.735 (20.577 .. 21.102) | 11.451 (11.391 .. 11.553) | -44.8% | 21.011 | 22.705 | +8.1% | 0.70 | 0.44 | 937.0 | 949.8 |
-| rbtree_ck | 1 | 47.587 (47.358 .. 48.154) | 8.924 (8.855 .. 8.953) | -81.2% | 20.646 | 22.883 | +10.8% | 9.46 | 1.83 | 119.1 | 120.9 |
-| rbtree_ck | 8 | 20.800 (20.713 .. 20.828) | 11.539 (11.463 .. 11.577) | -44.5% | 21.049 | 22.743 | +8.0% | 0.70 | 0.44 | 937.0 | 949.8 |
 | binary-trees | 1 | 4.790 (4.742 .. 4.846) | 5.461 (5.456 .. 5.482) | +14.0% | 17.410 | 19.843 | +14.0% | 0.99 | 1.13 | 98.8 | 100.3 |
 | binary-trees | 8 | 6.233 (6.181 .. 6.324) | 6.641 (6.580 .. 6.812) | +6.5% | 17.542 | 19.788 | +12.8% | 0.28 | 0.30 | 267.2 | 271.6 |
+| binary-trees | 16 | 11.569 (11.366 .. 11.883) | 11.856 (11.735 .. 11.955) | +2.5% | 17.693 | 19.725 | +11.5% | 0.31 | 0.31 | 459.9 | 467.1 |
 | cross | 1 | 12.109 (12.084 .. 12.185) | 11.364 (11.356 .. 11.398) | -6.2% | 27.492 | 28.045 | +2.0% | 2.75 | 2.62 | 933.0 | 944.7 |
 | cross | 8 | 19.797 (18.999 .. 19.999) | 17.018 (16.838 .. 17.596) | -14.0% | 27.939 | 29.274 | +4.8% | 0.71 | 0.63 | 942.1 | 955.1 |
+| cross | 16 | 18.868 (18.507 .. 19.003) | 17.821 (17.281 .. 18.208) | -5.5% | 28.291 | 28.789 | +1.8% | 0.81 | 0.76 | 1875.4 | 1901.4 |
 
-pool-scatter, rbtree_ck, cross: `ficus-tests/al2/src/Al2.fic`, 8 processes with 3 repetitions of 420000 each. In `cross` a child process builds the
+pool-scatter, cross: `ficus-tests/al2/src/Al2.fic`, 8 processes with 3 repetitions of 420000 each. In `cross` a child process builds the
 trees and sends them, so with 8 workers every cell dies on another thread than its owner's. binary-trees: `bench/clbg`, 20.
+
+**Corrected on 24 December (AL-1b)**: this table had two more rows, rbtree_ck, with the same figures as pool-scatter. The kernels `scatter` and `ck` of
+Al2.fic build and drop the same trees and differ only in what the last fold counts, so they are one result, not two. `ck` is not the
+program `bench/morphic/rbtree_ck`, which is single threaded and is measured in AL-1.md and AL-1b.md.
+
+The rows with 16 workers were added then: the same script and programs, every CPU of the 8 cores (two threads a core).
 
 **binary-trees is slower**, and the condition of ALLOC-LOC.md for this step ("no speed lost at 1, 8, 16 workers") is not met there. It frees its
 trees in the order of their addresses, so the old pool already gives the cells back in order, and what is left is the count at each
-object and the marks. AL-1 has the same loss on bintree, and lists what was tried against it. 16 workers were not measured.
+object and the marks. AL-1 has the same loss on bintree, and lists what was tried against it. AL-1b.md has what was done about it.
 
 The order of the frees decides how much there is to gain: a version of pool-scatter that gave its trees to a function, which took the
 last one out before it dropped them, scattered little, and gained 8 to 15% in place of 81% (1 worker, single rounds).
