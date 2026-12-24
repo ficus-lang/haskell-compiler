@@ -1016,6 +1016,283 @@ rounds i acc t =
     else
         rounds (i - 1) (modBy 1000003 (acc * 7 + sum (turn i t))) t
 ''', "( rounds 50 0 (build 6 1), sum (turn 1 (turn 2 (build 6 1))) )", "(489585,28980)", "live == 0"),
+    # REUSE-2 2f (Ficus.Mono.Rc.TokenCall): `insert` takes a node apart and `mend` builds it again, in the cell that its token parameter
+    # brings: one allocation for each key, not one for each level
+    ("reuse-call", '''type Tree
+    = Leaf
+    | Node Int Tree Int Tree
+
+
+height : Tree -> Int
+height t =
+    case t of
+        Leaf ->
+            0
+
+        Node h _ _ _ ->
+            h
+
+
+node : Tree -> Int -> Tree -> Tree
+node l k r =
+    Node (1 + max (height l) (height r)) l k r
+
+
+mend : Tree -> Int -> Tree -> Tree
+mend l k r =
+    if height l > height r + 1 then
+        case l of
+            Node _ ll lk lr ->
+                if height ll >= height lr then
+                    node ll lk (node lr k r)
+
+                else
+                    case lr of
+                        Node _ a x b ->
+                            node (node ll lk a) x (node b k r)
+
+                        Leaf ->
+                            Leaf
+
+            Leaf ->
+                Leaf
+
+    else if height r > height l + 1 then
+        case r of
+            Node _ rl rk rr ->
+                if height rr >= height rl then
+                    node (node l k rl) rk rr
+
+                else
+                    case rl of
+                        Node _ a x b ->
+                            node (node l k a) x (node b rk rr)
+
+                        Leaf ->
+                            Leaf
+
+            Leaf ->
+                Leaf
+
+    else
+        node l k r
+
+
+insert : Int -> Tree -> Tree
+insert k t =
+    case t of
+        Leaf ->
+            Node 1 Leaf k Leaf
+
+        Node h l x r ->
+            if k < x then
+                mend (insert k l) x r
+
+            else if k > x then
+                mend l x (insert k r)
+
+            else
+                Node h l k r
+
+
+fill : Int -> Tree -> Tree
+fill n t =
+    if n <= 0 then
+        t
+
+    else
+        fill (n - 1) (insert (modBy 1009 (n * 367)) t)
+
+
+sum : Tree -> Int
+sum t =
+    case t of
+        Leaf ->
+            1
+
+        Node h l k r ->
+            (3 * sum l + h + 7 * k + 5 * sum r) |> modBy 1000003
+''', "sum (fill 3000 Leaf)", None, "allocs <= 1100 and 'token: ' in ctext"),
+    # the same with trees and cells that the caller keeps; `pick` uses the token on some paths, passes it on to `turned` on others and frees
+    # it on the rest; the cells of `Triple` and `Pair` have different size classes
+    ("reuse-call-shared", '''type Tree
+    = Leaf
+    | Node Int Tree Int Tree
+
+
+height : Tree -> Int
+height t =
+    case t of
+        Leaf ->
+            0
+
+        Node h _ _ _ ->
+            h
+
+
+node : Tree -> Int -> Tree -> Tree
+node l k r =
+    Node (1 + max (height l) (height r)) l k r
+
+
+mend : Tree -> Int -> Tree -> Tree
+mend l k r =
+    if height l > height r + 1 then
+        case l of
+            Node _ ll lk lr ->
+                if height ll >= height lr then
+                    node ll lk (node lr k r)
+
+                else
+                    case lr of
+                        Node _ a x b ->
+                            node (node ll lk a) x (node b k r)
+
+                        Leaf ->
+                            Leaf
+
+            Leaf ->
+                Leaf
+
+    else if height r > height l + 1 then
+        case r of
+            Node _ rl rk rr ->
+                if height rr >= height rl then
+                    node (node l k rl) rk rr
+
+                else
+                    case rl of
+                        Node _ a x b ->
+                            node (node l k a) x (node b rk rr)
+
+                        Leaf ->
+                            Leaf
+
+            Leaf ->
+                Leaf
+
+    else
+        node l k r
+
+
+insert : Int -> Tree -> Tree
+insert k t =
+    case t of
+        Leaf ->
+            Node 1 Leaf k Leaf
+
+        Node h l x r ->
+            if k < x then
+                mend (insert k l) x r
+
+            else if k > x then
+                mend l x (insert k r)
+
+            else
+                Node h l k r
+
+
+fill : Int -> Tree -> Tree
+fill n t =
+    if n <= 0 then
+        t
+
+    else
+        fill (n - 1) (insert (modBy 1009 (n * 367)) t)
+
+
+sum : Tree -> Int
+sum t =
+    case t of
+        Leaf ->
+            1
+
+        Node h l k r ->
+            (3 * sum l + h + 7 * k + 5 * sum r) |> modBy 1000003
+
+
+rounds : Int -> Int -> Tree -> Int
+rounds i acc t =
+    if i <= 0 then
+        acc + sum t
+
+    else
+        rounds (i - 1) (modBy 1000003 (acc * 7 + sum (insert (2000 + i) t) + sum (insert (0 - i) (insert (3 * i) t)))) t
+
+
+type Shape
+    = Pair Int Int
+    | Triple Tree Int Int
+    | None
+
+
+pick : Int -> Int -> Int -> Shape
+pick a b c =
+    if modBy 3 a == 0 then
+        turned (a + 1) b c
+
+    else if modBy 3 a == 1 then
+        Pair (a * b + c) (modBy 17 (a + b * c))
+
+    else if a > 500 && modBy 5 (b + c) == 2 then
+        turned b (c + 1) (modBy 11 (a * c))
+
+    else
+        None
+
+
+turned : Int -> Int -> Int -> Shape
+turned a b c =
+    if modBy 7 (a + b) == 3 then
+        Triple Leaf (a - b) (b - c)
+
+    else if modBy 7 (a + b) > 4 && c > 3 then
+        Pair (b * 3 - a) (c + a)
+
+    else if modBy 2 (a * c + b) == 0 then
+        Triple (Node a Leaf b Leaf) c (a * b - c)
+
+    else
+        Pair c (a - 2 * b)
+
+
+step : Shape -> Shape
+step s =
+    case s of
+        Pair a b ->
+            pick (modBy 1009 a) (modBy 101 b) (modBy 13 (a + b))
+
+        Triple t a b ->
+            pick (modBy 1009 (a + sum t)) (modBy 101 b) (modBy 13 b)
+
+        None ->
+            Pair 5 6
+
+
+value : Shape -> Int
+value s =
+    case s of
+        Pair a b ->
+            a + 3 * b
+
+        Triple t a b ->
+            sum t + 5 * a + 7 * b
+
+        None ->
+            1
+
+
+walk : Int -> Int -> Shape -> Shape -> Int
+walk i acc kept s =
+    if i <= 0 then
+        acc + value kept
+
+    else if modBy 10 i == 0 then
+        walk (i - 1) (modBy 1000003 (acc * 5 + value s + value (step kept))) s (step s)
+
+    else
+        walk (i - 1) (modBy 1000003 (acc * 5 + value s)) kept (step s)
+''', "( rounds 60 0 (fill 300 Leaf), walk 3000 0 (Pair 1 2) (Pair 3 4), List.map value [ turned 1 2 3, pick 3 4 5 ] )", None, "live == 0 and 'token: ' in ctext"),
 ]
 
 

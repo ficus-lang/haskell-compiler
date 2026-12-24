@@ -13,7 +13,7 @@ sys.path.insert(0, HERE)
 import measure                                                             # the inputs
 K = {"FICUS_NO_REUSE_KEEP": "1"}
 Y, C, V = {"FICUS_NO_REUSE_YIELD": "1"}, {"FICUS_NO_REUSE_CALLERS": "1"}, {"FICUS_NO_VOLATILE_ARMS": "1"}
-CONFIGS = {"base": {}, "new": {}, "off": {**Y, **C, **V}, "yield": {**C, **V}, "callers": {**Y, **V}, "arms": {**Y, **C}, "nokeep": K, "reuse0": {"FICUS_BORROW_REUSE": "0"}}
+CONFIGS = {"base": {}, "new": {}, "off": {**Y, **C, **V}, "yield": {**C, **V}, "callers": {**Y, **V}, "arms": {**Y, **C}, "nokeep": K, "nocall": {"FICUS_NO_REUSE_CALL": "1"}, "reuse0": {"FICUS_BORROW_REUSE": "0"}}
 
 
 def main():
@@ -29,7 +29,7 @@ def main():
         if a.rebuild: shutil.rmtree(src, ignore_errors=True)
         if not os.path.isdir(src): shutil.copytree(os.path.join(REPO, "bench", "morphic"), src, ignore=shutil.ignore_patterns("elm-stuff"))
         for x in measure.OTHER:
-            if x.startswith("dict-") and not os.path.isdir(os.path.join(src, x)): shutil.copytree(os.path.join(HERE, x), os.path.join(src, x), ignore=shutil.ignore_patterns("elm-stuff"))
+            if x.startswith(("dict-", "set-")) and not os.path.isdir(os.path.join(src, x)): shutil.copytree(os.path.join(HERE, x), os.path.join(src, x), ignore=shutil.ignore_patterns("elm-stuff"))
         if not os.path.isdir(home): subprocess.run(["cp", "-r", "--reflink=auto", home0, home], check=True)
         for n in names:
             exe = os.path.join(work, n + "-" + cfg)

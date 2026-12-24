@@ -91,7 +91,7 @@ genBody info d =
       modify' (\g -> g { gOut = [], gIndent = savedIndent + 1, gLooped = False, gJumps = jumpsOf d })
       let usedNames = maybe Set.empty usedLocals (mdBody d)
       -- FIX-samename with RANGE-3: each copy of the body starts from the parameters' names, whatever the copy before it declared
-      openFunction (map fst (Map.findWithDefault [] (mdClone d) (iCaptured info) ++ mdParams d))
+      openFunction ([ t | Just (t, _) <- [mdToken d] ] ++ map fst (Map.findWithDefault [] (mdClone d) (iCaptured info) ++ mdParams d))
       forM_ (mdParams d) $ \(n, _) ->
         when (not (Set.member n usedNames)) (emit ("(void)" ++ localName n ++ ";"))
       forM_ (mdBody d) (genRet info)

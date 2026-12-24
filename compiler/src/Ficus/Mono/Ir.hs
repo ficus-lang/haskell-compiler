@@ -82,6 +82,7 @@ data MNode
       -- unique the other reference fields are dropped and the cell becomes the reuse token of the given name (it is freed at once when there
       -- is no token); when it is shared every listed variable gets a count of its own and the object loses one
   | MReuse String [Int] MExpr              -- S4: the expression is a constructor application (or a cons): it is built in the cell of the token
+                                           -- (REUSE-2 2f: or a call of a clone with a token parameter, `mdToken`, which gets the token)
                                            -- (a fresh cell when the token is empty); consumes the token. The list (REUSE-2 2c, Ficus.Mono.Keep):
                                            -- the fields that the token's cell holds already, and -1 when it has the same constructor
   | MFreeTok String MExpr                  -- S4: the token is not used on this path: free its cell, then the expression
@@ -140,6 +141,8 @@ data MDef =
     , mdTwin :: Maybe CloneId              -- S7 part 3 (Ficus.Mono.Twin): the copy of this lifted clone that OWNS its captured variables; the
                                            -- closure object enters it when the call consumes a closure that nobody else holds
     , mdCapsOwned :: Bool                  -- this clone is such a copy: its captured variables are owned (they are borrowed in every other clone)
+    , mdToken :: Maybe (String, Int)       -- REUSE-2 2f (Ficus.Mono.Rc.TokenCall): the token parameter of a copy, and the size class of its cell.
+                                           -- Every call of the copy is the expression of an `MReuse`, whose token it gets
     }
   deriving (Show)
 

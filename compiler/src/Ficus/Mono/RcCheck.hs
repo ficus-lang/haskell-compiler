@@ -122,7 +122,10 @@ checkDef d caps body =
       -- an owned parameter has one count; a borrowed one is readable for the whole call and has none
       modify' (\s -> s { cxScope = Map.fromList ([ (n, if o == Owned then V True 1 Nothing else V False 0 Nothing) | (n, o) <- params ]
                                                  -- a captured variable is readable for the whole call; in a twin (Ficus.Mono.Twin) it is owned
-                                                 ++ [ (n, if mdCapsOwned d then V True 1 Nothing else V False 0 Nothing) | n <- capVars ]) })
+                                                 ++ [ (n, if mdCapsOwned d then V True 1 Nothing else V False 0 Nothing) | n <- capVars ]
+                                                 -- REUSE-2 2f: the token parameter, used or freed exactly once like the token of a branch
+                                                 ++ [ (t, V True 1 Nothing) | Just (t, _) <- [mdToken d] ])
+                        , cxTokens = Map.fromList [ (t, Just k) | Just (t, k) <- [mdToken d] ] })
       owned body
       sc <- gets cxScope
       forM_ (Map.toList sc) $ \(n, v) ->
@@ -207,6 +210,7 @@ owned e =
           case Map.lookup c (cxClones cx) of
             Nothing -> bad "an unknown clone"
             Just d
+              | hasToken (cxClones cx) c -> bad "a function with a token parameter is used as a value"
               | mdKind d == Value -> when (refClass (mdResult d) || refClass cls) (bad "a global value without a count in an owned position (not wrapped in Own)")
               | null (Map.findWithDefault [] c (cxCaps cx)) -> bad "a static closure without a count in an owned position (not wrapped in Own)"
               | otherwise -> forM_ [ n | (n, cc) <- Map.findWithDefault [] c (cxCaps cx), refClass cc ] consume       -- the closure takes a count on each captured reference
@@ -244,9 +248,8 @@ owned e =
             Nothing -> bad ("the reuse token " ++ t ++ " is not in scope")
             Just k ->
               case appCell x of
-                Just cs | k /= Nothing, objSizeClass cs == k -> return ()
-                _ -> bad ("the reuse token " ++ t ++ " is used by something that is not a constructor application of the size class of its cell")
-          owned x
+                Just cs | k /= Nothing, objSizeClass cs == k -> owned x
+                _ -> tokenCall t k x                             -- REUSE-2 2f
           consume t
     MFreeTok t b ->
       do  tokens <- gets cxTokens
@@ -299,6 +302,31 @@ view e =
 
 call :: MExpr -> MExpr -> [MExpr] -> CK ()
 call e h args =
+  do  -- REUSE-2 2f: a clone with a token parameter is only the callee of an `MReuse` (`tokenCall`), never called or used without one
+      clones <- gets cxClones
+      forM_ [ c | x <- h : args, MGlobal c <- [mNode x], hasToken clones c ] (\_ -> bad "a function with a token parameter is called without a token, or used as a value")
+      callChecked e h args
+
+
+hasToken :: Map.Map CloneId MDef -> CloneId -> Bool
+hasToken clones c = case Map.lookup c clones >>= mdToken of { Just _ -> True; Nothing -> False }
+
+
+-- | REUSE-2 2f: a call that gets the token `t` of size class `k`: a full call of a clone whose token parameter has that size class
+tokenCall :: String -> Maybe Int -> MExpr -> CK ()
+tokenCall t k x =
+  do  clones <- gets cxClones
+      case mNode x of
+        MCall h args | MGlobal c <- mNode h, Just d <- Map.lookup c clones, Just (_, pk) <- mdToken d ->
+          do  when (k /= Just pk) (bad ("the reuse token " ++ t ++ " goes to a token parameter of another size class"))
+              when (mdKind d /= Function || length args /= length (mdParams d)) (bad ("the reuse token " ++ t ++ " goes to something that is not a full call"))
+              forM_ [ a | a <- args, MGlobal g <- [mNode a], hasToken clones g ] (\_ -> bad "a function with a token parameter is used as a value")
+              callChecked x h args
+        _ -> bad ("the reuse token " ++ t ++ " is used by something that is not a constructor application of the size class of its cell")
+
+
+callChecked :: MExpr -> MExpr -> [MExpr] -> CK ()
+callChecked e h args =
   case mNode h of
     MKernel name _
       | name == applyOwnKernel ->                    -- S6: a call of a function value that consumes the function and every argument

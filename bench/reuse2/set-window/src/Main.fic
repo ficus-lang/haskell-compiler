@@ -1,0 +1,47 @@
+module Main exposing (main)
+
+import Cli
+import Console
+import Io
+import Set exposing (Set)
+import Task
+
+
+key : Int -> Int
+key n =
+    modBy 16777213 (n * 7919 + modBy 1009 n * 104729)
+
+
+fill : Int -> Set Int -> Set Int
+fill n s =
+    if n <= 0 then
+        s
+
+    else
+        fill (n - 1) (Set.insert (key n) s)
+
+
+{-| a window of `width` keys: each step puts one in and takes the oldest out
+-}
+slide : Int -> Int -> Int -> Set Int -> Set Int
+slide width n end s =
+    if n > end then
+        s
+
+    else
+        slide width (n + 1) end (Set.remove (key (n - width)) (Set.insert (key n) s))
+
+
+main : Cli.Program
+main =
+    let
+        width =
+            2000000
+
+        rest =
+            slide width (width + 1) (width + 1500000) (fill width Set.empty)
+    in
+    Cli.program Io.errorToString
+        (Console.print (String.fromInt (Set.size rest) ++ " " ++ String.fromInt (Set.foldl (\k a -> modBy 1000007 (a * 31 + k)) 0 rest) ++ "\n")
+            |> Task.map (\_ -> 0)
+        )

@@ -13,6 +13,8 @@ module Ficus.Mono.Rc
   , rcMutateIndex
   , rcMutateKeep
   , rcMutateLate
+  , rcMutateToken
+  , tokenCallProgram
   )
   where
 
@@ -47,7 +49,8 @@ module Ficus.Mono.Rc
 --   * Mutate     the deliberate faults that test Ficus.Mono.RcCheck;
 --   * MutateDrop the owner of a lent view dropped before the call (the same purpose);
 --   * Walk       the walk that inserts the counts (one mutually recursive group);
---   * Top        the pass over a program and its definitions.
+--   * Top        the pass over a program and its definitions;
+--   * TokenCall  REUSE-2 2f, after the pass: a reuse token goes to the callee that builds the node.
 
 
 import Ficus.Mono.Rc.Mutate (rcMutate, rcMutateS6, rcMutateSplit, rcMutateView, rcMutateUnpack)
@@ -55,5 +58,7 @@ import Ficus.Mono.Rc.MutateDrop (rcMutateDrop)
 import Ficus.Mono.Rc.MutateIndex (rcMutateIndex)
 import Ficus.Mono.Rc.MutateKeep (rcMutateKeep)
 import Ficus.Mono.Rc.MutateLate (rcMutateLate)
+import Ficus.Mono.Rc.MutateToken (rcMutateToken)
 import Ficus.Mono.Rc.MutateTree (rcMutateTree)
+import Ficus.Mono.Rc.TokenCall (tokenCallProgram)
 import Ficus.Mono.Rc.Top (rcProgram, rcProgramStats)

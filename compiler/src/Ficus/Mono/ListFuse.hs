@@ -359,7 +359,7 @@ loopClone ch =
                                 (loc acc "_lf_acc"))
           d = MDef { mdClone = self, mdName = "ficus:ListFuse.listFuseLoop", mdKey = Key [], mdKind = Function, mdParams = params
                    , mdResult = acc, mdBody = Just body, mdInit = Nothing, mdNeeds = [], mdLifted = Nothing, mdVars = [], mdOwn = []
-                   , mdTwin = Nothing, mdCapsOwned = False }
+                   , mdTwin = Nothing, mdCapsOwned = False, mdToken = Nothing }
       put (next + 1, d : new)
       return self
 

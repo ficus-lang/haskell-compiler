@@ -68,6 +68,14 @@ atom e =
     _ -> False
 
 
+-- a full call of a clone; `first`: the token
+directCall :: Info -> Class -> MDef -> [String] -> [MExpr] -> CG String
+directCall info cls d first args =
+  do  vals <- atomsTo info (zip args (map snd (mdParams d)))
+      caps <- mapM (local . fst) (Map.findWithDefault [] (mdClone d) (iCaptured info))
+      adaptOwn (mdResult d) cls (functionName d ++ "(" ++ List.intercalate ", " (first ++ caps ++ vals) ++ ")")
+
+
 -- a C expression for the value; statements it needs are emitted first
 genExpr :: Info -> MExpr -> CG String
 genExpr info e =
@@ -92,6 +100,10 @@ genExpr info e =
               setWhat "list cell (reuse)"
               token <- local t
               if null kept then allocObjAt (Just token) [c, CRef] "1u" vals else reuseKept token kept [c, CRef] "1u" vals
+        -- REUSE-2 2f (Ficus.Mono.Rc.TokenCall): a call of a copy with a token parameter
+        MCall (MExpr _ (MGlobal c)) args | Just d <- Map.lookup c (iClones info), Just _ <- mdToken d, length args == length (mdParams d) ->
+          do  token <- local t
+              directCall info (mRep x) d [token] args
         _ -> failWith "internal: a reuse of something that is not a constructor application"
     MOwn b ->
       do  -- R2b 5: `adapt` would put a struct (a global value, a field) into a new box here, and the count added below would go on that
@@ -114,9 +126,7 @@ genExpr info e =
     MKernel name key -> kernelValue info name key
     MCall (MExpr _ (MKernel name key)) args -> kernelCall info (mRep e) name key args
     MCall (MExpr _ (MGlobal c)) args | Just d <- Map.lookup c (iClones info), isFunction d, length args == length (mdParams d) ->
-      do  vals <- atomsTo info (zip args (map snd (mdParams d)))
-          caps <- mapM (local . fst) (Map.findWithDefault [] c (iCaptured info))
-          adaptOwn (mdResult d) (mRep e) (functionName d ++ "(" ++ List.intercalate ", " (caps ++ vals) ++ ")")
+      directCall info (mRep e) d [] args
     MCall (MExpr _ (MCtor nm tag (Key parts))) args ->
       do  let cs = [ c | ByClass c <- parts ]
           vals <- atomsTo info (zip args cs)
