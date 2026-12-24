@@ -20,77 +20,90 @@ static int fic_release_flagged(fic_ref k) {
   } while (0)
 
 #ifdef FIC_BITMAP_POOL
-static FIC_NOINLINE void fic_free_bulk(fic_ref o, size_t base);      /* AL-2: fic_mt_bulk.h */
+static FIC_NOINLINE void fic_free_large(fic_ref o, size_t base);     /* AL-1b: fic_mt_hist.h */
 #endif
+/* the walk from the dead object o, as in fic_rt.h */
+#define FIC_FREE_WALK(STEP) \
+  for (;;) { \
+    fic_ref next = NULL;                           /* continue with the last child that dies */ \
+    STEP; \
+    /* PERF-free's chain fast path, with the flag test of the child */ \
+    if (o->tag < 0xFFC0u && o->nptr == 1) { \
+      fic_ref k = *(fic_ref *)(void *)(o + 1); \
+      uint32_t r = FIC_RC_READ(k); \
+      if (FIC_MT_RELEASES(k, r)) { \
+        if (!fic_is_leaf(k)) { fic_free_obj(o); o = k; continue; } \
+        fic_free_obj(k); \
+      } \
+      fic_free_obj(o); \
+      goto pop; \
+    } \
+    if (o->tag < 0xFFC0u && o->nptr == 2) { \
+      FIC_RELEASE_CHILD(((fic_ref *)(void *)(o + 1))[0]); \
+      FIC_RELEASE_CHILD(((fic_ref *)(void *)(o + 1))[1]); \
+    } else \
+    switch (o->tag) { \
+    case FIC_TAG_VEC_REF: { \
+      fic_vec *v = FIC_VEC(o); \
+      int64_t i; \
+      for (i = 0; i < v->len; i++) FIC_RELEASE_CHILD(*(fic_ref *)(void *)(v->data + (size_t)i * v->esize)); \
+      break; } \
+    case FIC_TAG_VEC_RAW: \
+      break; \
+    case FIC_TAG_STRING:                           /* a view: its parent (STR-3) */ \
+      if (o->nptr != 0) FIC_RELEASE_CHILD(FIC_STRVIEW(o)->parent); \
+      break; \
+    case FIC_TAG_VECTOR: { \
+      fic_vector *v = FIC_VECTOR(o); \
+      const fic_vdesc *d = v->desc; \
+      if (d != NULL) { \
+        unsigned char *e = v->data; \
+        int64_t i; \
+        uint32_t k; \
+        for (i = 0; i < v->len; i++, e += v->esize) \
+          for (k = 0; k < d->nref; k++) FIC_RELEASE_CHILD(*(fic_ref *)(void *)(e + d->off[k])); \
+      } \
+      break; } \
+    case FIC_TAG_PAP: { \
+      fic_pap *p = (fic_pap *)o; \
+      uint32_t i; \
+      FIC_RELEASE_CHILD(p->fun); \
+      for (i = 0; i < p->nargs; i++) if ((p->mask >> i) & 1u) FIC_RELEASE_CHILD(p->args[i].p); \
+      break; } \
+    default: { \
+      char *kid = (char *)(o + 1); \
+      unsigned i, n = o->nptr; \
+      size_t stride = FIC_KID_STRIDE(o); \
+      if (o->tag == FIC_TAG_CLOSURE) kid += sizeof(void *); \
+      for (i = 0; i < n; i++) FIC_RELEASE_CHILD(*(fic_ref *)(void *)(kid + i * stride)); \
+      break; } \
+    } \
+    fic_free_obj(o); \
+    if (next != NULL) { o = next; continue; } \
+  pop: \
+    if (fic_dtop > base) o = fic_dstack[--fic_dtop]; \
+    else break; \
+  }
+#ifdef FIC_BITMAP_POOL
+static FIC_TLS int fic_walk_hist;                       /* AL-1b: the thread's history of its large walks, see fic_mt_hist.h */
+static inline int fic_walk_turn(void);
+static FIC_NOINLINE void fic_free_plain(fic_ref o, size_t base) { FIC_FREE_WALK((void)0) }
+static FIC_NOINLINE void fic_free_counted(fic_ref o) {
+  size_t base = fic_dtop, left = FIC_BULK_N;
+  FIC_FREE_WALK(if (left-- == 0) { fic_free_large(o, base); return; })
+}
+static void fic_free_slow(fic_ref o) {            /* o has just lost its last count */
+  FIC_STAT(fic_n_free_slow++);
+  if (fic_walk_hist != 0 && fic_walk_turn()) fic_free_plain(o, fic_dtop);
+  else fic_free_counted(o);
+}
+#else
 static void fic_free_slow(fic_ref o) {            /* o has just lost its last count */
   size_t base = fic_dtop;
-#ifdef FIC_BITMAP_POOL
-  size_t left = FIC_BULK_N;
-#endif
   FIC_STAT(fic_n_free_slow++);
-  for (;;) {
-    fic_ref next = NULL;                           /* continue with the last child that dies */
-#ifdef FIC_BITMAP_POOL
-    if (left-- == 0) { fic_free_bulk(o, base); return; }
-#endif
-    /* PERF-free's chain fast path, with the flag test of the child */
-    if (o->tag < 0xFFC0u && o->nptr == 1) {
-      fic_ref k = *(fic_ref *)(void *)(o + 1);
-      uint32_t r = FIC_RC_READ(k);
-      if (FIC_MT_RELEASES(k, r)) {
-        if (!fic_is_leaf(k)) { fic_free_obj(o); o = k; continue; }
-        fic_free_obj(k);
-      }
-      fic_free_obj(o);
-      goto pop;
-    }
-    if (o->tag < 0xFFC0u && o->nptr == 2) {
-      FIC_RELEASE_CHILD(((fic_ref *)(void *)(o + 1))[0]);
-      FIC_RELEASE_CHILD(((fic_ref *)(void *)(o + 1))[1]);
-    } else
-    switch (o->tag) {
-    case FIC_TAG_VEC_REF: {
-      fic_vec *v = FIC_VEC(o);
-      int64_t i;
-      for (i = 0; i < v->len; i++) FIC_RELEASE_CHILD(*(fic_ref *)(void *)(v->data + (size_t)i * v->esize));
-      break; }
-    case FIC_TAG_VEC_RAW:
-      break;
-    case FIC_TAG_STRING:                           /* a view: its parent (STR-3) */
-      if (o->nptr != 0) FIC_RELEASE_CHILD(FIC_STRVIEW(o)->parent);
-      break;
-    case FIC_TAG_VECTOR: {
-      fic_vector *v = FIC_VECTOR(o);
-      const fic_vdesc *d = v->desc;
-      if (d != NULL) {
-        unsigned char *e = v->data;
-        int64_t i;
-        uint32_t k;
-        for (i = 0; i < v->len; i++, e += v->esize)
-          for (k = 0; k < d->nref; k++) FIC_RELEASE_CHILD(*(fic_ref *)(void *)(e + d->off[k]));
-      }
-      break; }
-    case FIC_TAG_PAP: {
-      fic_pap *p = (fic_pap *)o;
-      uint32_t i;
-      FIC_RELEASE_CHILD(p->fun);
-      for (i = 0; i < p->nargs; i++) if ((p->mask >> i) & 1u) FIC_RELEASE_CHILD(p->args[i].p);
-      break; }
-    default: {
-      char *kid = (char *)(o + 1);
-      unsigned i, n = o->nptr;
-      size_t stride = FIC_KID_STRIDE(o);
-      if (o->tag == FIC_TAG_CLOSURE) kid += sizeof(void *);
-      for (i = 0; i < n; i++) FIC_RELEASE_CHILD(*(fic_ref *)(void *)(kid + i * stride));
-      break; }
-    }
-    fic_free_obj(o);
-    if (next != NULL) { o = next; continue; }
-  pop:
-    if (fic_dtop > base) o = fic_dstack[--fic_dtop];
-    else break;
-  }
+  FIC_FREE_WALK((void)0)
 }
+#endif
 
 /* a flagged object loses one count (sticky: nothing); the last one frees it */
 static void fic_drop_flagged(fic_ref p) {

@@ -1,5 +1,5 @@
 /* fic_mt_bulk.h -- AL-2 (docs/notes/AL-2.md): the rest of a large drop walk, MT runtime. Not a header of its own: fic_rt.h includes it after
- * fic_mt_drop.h when FIC_MT is defined. fic_free_slow goes on here after FIC_BULK_N objects, with the object it is at and the bottom of
+ * fic_mt_drop.h when FIC_MT is defined. fic_free_large (fic_mt_hist.h) goes on here with the object the walk is at and the bottom of
  * its part of the drop stack; the releases are those of its general case, in the same order. What differs is where a dead cell goes:
  *   - a cell of a slab of this thread, crossed or not: marked in its page's bitmap (fic_mt_slab.h);
  *   - any other: the path of fic_mt_free.h, unchanged. A crossed cell of another thread's slab goes on its owner's remote list, and the
