@@ -892,6 +892,130 @@ sum t =
         Node l k v r ->
             3 * sum l + 5 * k + 7 * v + 11 * sum r
 ''', "sum (grow 3 (build 3 1))", "26171577", "'!= NULL) {' in fn('grow') and hit('grow').count('->') == 0"),
+    # REUSE-2 2e (Ficus.Mono.Rc.LateArms): `join` gets the node and its fields, so one arm of `walk` needs both. The other arms still
+    # rebuild the node in its own cell: every level but the last is a reuse, and nothing is counted on the way down
+    ("late-arms", '''type Tree
+    = Leaf
+    | Node Tree Int Tree
+
+
+build : Int -> Int -> Tree
+build n x =
+    if n <= 0 then
+        Leaf
+
+    else
+        Node (build (n - 1) (2 * x)) x (build (n - 1) (2 * x + 1))
+
+
+sum : Tree -> Int
+sum t =
+    case t of
+        Leaf ->
+            1
+
+        Node l x r ->
+            (3 * sum l + x + 5 * sum r) |> modBy 1000003
+
+
+walk : Int -> Int -> Tree -> Tree
+walk n k t =
+    case t of
+        Node l x r ->
+            if n <= 0 then
+                join t l r
+
+            else if modBy 2 k == 0 then
+                Node (walk (n - 1) (k // 2) l) x r
+
+            else
+                Node l (x + 1) (walk (n - 1) (k // 2) r)
+
+        Leaf ->
+            Leaf
+
+
+join : Tree -> Tree -> Tree -> Tree
+join t l r =
+    case t of
+        Node _ x _ ->
+            Node r x l
+
+        Leaf ->
+            if sum l > sum r then
+                l
+
+            else
+                r
+
+
+rounds : Int -> Tree -> Tree
+rounds i t =
+    if i <= 0 then
+        t
+
+    else
+        rounds (i - 1) (walk (modBy 7 i) i t)
+''', "sum (rounds 1000 (build 8 1))", "209577", "allocs <= 300 and dup <= 2500"),
+    # the same with the node kept by the caller: nothing may be taken out of a shared cell; and the value of a `let` or a condition that
+    # uses the node makes the arm settle before it
+    ("late-arms-shared", '''type Tree
+    = Leaf
+    | Node Tree Int Tree
+
+
+build : Int -> Int -> Tree
+build n x =
+    if n <= 0 then
+        Leaf
+
+    else
+        Node (build (n - 1) (2 * x)) x (build (n - 1) (2 * x + 1))
+
+
+sum : Tree -> Int
+sum t =
+    case t of
+        Leaf ->
+            1
+
+        Node l x r ->
+            (3 * sum l + x + 5 * sum r) |> modBy 1000003
+
+
+turn : Int -> Tree -> Tree
+turn k t =
+    case t of
+        Node l x r ->
+            if modBy 3 (x + k) == 0 then
+                Node r (sum t) l
+
+            else if modBy 3 (x + k) == 1 then
+                Node (turn k l) x (turn (k + 1) r)
+
+            else
+                let
+                    s =
+                        turn (k + 2) l
+                in
+                if sum s > sum t then
+                    Node s x l
+
+                else
+                    Node l x (Node s k r)
+
+        Leaf ->
+            Leaf
+
+
+rounds : Int -> Int -> Tree -> Int
+rounds i acc t =
+    if i <= 0 then
+        acc + sum t
+
+    else
+        rounds (i - 1) (modBy 1000003 (acc * 7 + sum (turn i t))) t
+''', "( rounds 50 0 (build 6 1), sum (turn 1 (turn 2 (build 6 1))) )", "(489585,28980)", "live == 0"),
 ]
 
 
