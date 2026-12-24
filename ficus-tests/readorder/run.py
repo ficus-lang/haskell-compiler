@@ -18,6 +18,8 @@ MOVES = {"mTuple": 1, "mSum": 2, "mCtor": 1, "mGet": 1, "mGetRef": 1, "mDefault"
          "mArray": 1, "mTwo": 2, "mCase": 1, "mCrash": 1, "mLog": 1, "mHeld": 1, "mAnd": 1}
 WARN = ["-std=c99", "-pedantic", "-Wall", "-Wextra", "-Wno-unused-function", "-ffp-contract=off"]
 SAN = ["-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-DFIC_NO_POOL", "-Wno-maybe-uninitialized"]
+# the run fails when fewer checks than this are made: compile, one per entry of MOVES (17), off, 4 outputs, 2 of the copies
+CHECKS = 25
 
 
 def main():
@@ -67,6 +69,9 @@ def main():
         say(res["con"][0] is not None and res["con"][0] == res["coff"][0], "copies: output", str(res)[-300:])
         copied = [int((re.search(r"^FIC_STATS: .* copied (\d+)", r[1] or "", re.M) or [0, -1])[1]) for r in (res["con"], res["coff"])]
         say(0 <= copied[0] < 50 and copied[1] >= 5 * 2000, "copies", "%d with the pass, %d without" % tuple(copied))
+
+        ran = len(ok) + len(bad)
+        if ran < CHECKS: say(False, "checks", "%d run, at least %d expected" % (ran, CHECKS))
 
         print("readorder: %d ok, %d failures; copies %d, %d without the pass" % (len(ok), len(bad), *copied))
     finally:
