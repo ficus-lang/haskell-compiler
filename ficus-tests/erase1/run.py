@@ -106,7 +106,7 @@ def one_case(a, work, f):
         if out == "e.c": check_types(c, msg)
         if out == "n.c" and "FICUS_ERASE_STATS: erased" in msg: c.bad.append("erased with FICUS_NO_ERASE=1")
     if c.ext == ".elm" and a.ref: c.same("Elm", c.node(a.ref, a.elm_home), want)
-    one = {"FIC_WORKERS": "0"}      # the registry of FIC_DROP_ALL has no lock
+    one = {"FIC_WORKERS": "0"}      # the registry of FIC_DROP_ALL had no lock before DROPALL-MT (runtime/fic_mt_dropall.h)
     runs = {}
     for what, file, cc, flags, env in (("rc gcc san", "e.c", "gcc", SAN, {}), ("rc clang san", "e.c", "clang", SAN, {}), ("rc gcc drop-all", "e.c", "gcc", SAN + ["-DFIC_DROP_ALL"], one),
                                        ("rc gcc", "e.c", "gcc", WARN, {}), ("unerased", "n.c", "gcc", SAN, {}), ("no-rc gcc", "p.c", "gcc", ["-O2", "-w"], {}),

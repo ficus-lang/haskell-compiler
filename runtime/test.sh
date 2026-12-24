@@ -67,6 +67,7 @@ for cc in gcc clang; do
   mt_test test_mt test_mt $cc $san
   mt_test test_conc test_conc $cc $san
   mt_test test_strview_mt test_strview_mt $cc $san          # STR-3: views across threads
+  mt_test test_dropall_mt test_dropall_mt $cc $san -DFIC_DROP_ALL      # DROPALL-MT: the registry of live objects with several threads
   mt_test test_rt2_count_mt test_rt2_count $cc $san -DEXPECT_COUNTING=0       # RT-PERF2 3: no counters in an MT build either
   mt_test test_rt2_count_mt_stats test_rt2_count $cc $san -DEXPECT_COUNTING=1 -DFIC_STATS
   mt_test test_rt2_slice_mt test_rt2_slice $cc $san -DFIC_STATS
@@ -76,6 +77,7 @@ for cc in gcc clang; do
   if echo 'int main(void){return 0;}' | $cc -x c -fsanitize=thread - -o "$tmp/tsan_probe.$cc" 2>/dev/null; then
     mt_test test_conc_tsan test_conc $cc -O1 -g -fsanitize=thread
     mt_test test_strview_mt_tsan test_strview_mt $cc -O1 -g -fsanitize=thread
+    mt_test test_dropall_mt_tsan test_dropall_mt $cc -O1 -g -fsanitize=thread -DFIC_DROP_ALL
   else echo "skip test_conc_tsan ($cc: no ThreadSanitizer runtime)"; fi
 done
 exit $bad

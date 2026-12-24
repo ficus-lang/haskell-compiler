@@ -365,6 +365,10 @@ static void fic_reg_del(void *o) {
   }
   fprintf(stderr, "FIC_DROP_ALL: free of an object that is not live (double free) %p\n", o); abort();
 }
+#ifndef FIC_MT
+#else
+#include "fic_mt_dropall.h"
+#endif
 #endif
 
 /* W1: the byte size n * esize + extra of a buffer or object whose counts are 64 bit. On a 4 byte size_t (wasm32) a size that does
