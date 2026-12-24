@@ -196,7 +196,8 @@ kind `l` in rccheck_faults.py.
 
 ## 13. Slice 2f as built: the token goes to the callee (REUSE-2F, 24 Dec 2026)
 
-Off: `FICUS_NO_REUSE_CALL=1`, which gives the C of perf/reuse2e byte for byte (ten programs compared).
+Off: `FICUS_NO_REUSE_CALL=1`, which gives the C of perf/reuse2e byte for byte (ten programs compared); also off with
+`FICUS_NO_REUSE_TREES=1`, which the identity gates set (`iterbid`: 236 of 236 identical, none by way of identity-expect.txt).
 
 - **Rule** (`Ficus.Mono.Rc.TokenCall`, a pass after the counts are in). Where a branch frees its token, or takes a cell apart without making
   it one, and calls a function that builds an object of that size class, the call goes to a copy of the function with a token parameter:

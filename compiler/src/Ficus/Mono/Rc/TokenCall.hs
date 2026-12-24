@@ -26,7 +26,8 @@ module Ficus.Mono.Rc.TokenCall
 --     a loop never leaves its function, and the copies of copies end.
 --   * One copy for each function and size class, at most `cloneLimit` for a program. An original that nothing calls afterwards goes.
 --
--- `FICUS_NO_REUSE_CALL=1` turns it off; `FICUS_TOKEN_STATS=1` prints the copies.
+-- `FICUS_NO_REUSE_CALL=1` turns it off, and so does `FICUS_NO_REUSE_TREES=1`, the switch of slice 2a that the identity gates use for all of
+-- REUSE-2; `FICUS_TOKEN_STATS=1` prints the copies.
 
 
 import Control.Monad.State.Strict (State, gets, modify', runState)
@@ -40,6 +41,7 @@ import Ficus.Mono.Free (captures)
 import Ficus.Mono.Ir
 import Ficus.Mono.Layout (objSizeClass)
 import Ficus.Mono.Reuse (appCell)
+import Ficus.Mono.ReuseTree (treesOn)
 
 import Ficus.Mono.Rc.Base (reuseOn, specOn)
 import Ficus.Mono.Rc.Mutate (descendRc)
@@ -88,7 +90,7 @@ type T a = State TS a
 -- | the program with the tokens passed on, and the lines of FICUS_TOKEN_STATS
 tokenCallProgram :: MProgram -> (MProgram, [String])
 tokenCallProgram program
-  | not (tokenCallOn && reuseOn && specOn) = (program, [])
+  | not (tokenCallOn && treesOn && reuseOn && specOn) = (program, [])
   | otherwise =
       let clones = mpClones program
           caps = captures clones
