@@ -1,7 +1,8 @@
 #!/bin/bash
 # check.sh OUTDIR: CR-1 on the two state-function programs (state, record) and on bench/notes/repro/closure-maybe.
 #   NEW (default bin/elmficCR1) against BASE (default bin/elmficH20e8e885, ficus 20e8e885):
-#   - with FICUS_NO_CLORET=1 the C of NEW equals that of BASE byte for byte;
+#   - with FICUS_NO_CLORET=1 the program text of NEW equals that of BASE byte for byte (the runtime text is cut out,
+#     ficus-tests/runtime_cut.py: fic_code in fic_rt.h has the CR-1 fields);
 #   - gcc and clang -Wall -Wextra -pedantic without a warning, gcc ASan+UBSan with 0 live objects, --no-rc C;
 #   - the output of every build equals BASE's.
 # Run it inside one memory-capped scope:
@@ -24,10 +25,11 @@ for p in state record closure-maybe; do
   make "$NEW" new.c --optimize FICUS_X=
   make "$NEW" norc.c "--optimize --no-rc" FICUS_X=
   make "$BASE" basenorc.c "--optimize --no-rc" FICUS_X=
-  cmp -s "$d/base.c" "$d/off.c" && say "ok   $p: switch off = base C" || say "FAIL $p: switch off differs from base C"
+  same() { python3 "$R/ficus-tests/runtime_cut.py" cut "$d/$1" "$d/$1.prog" > /dev/null && python3 "$R/ficus-tests/runtime_cut.py" cut "$d/$2" "$d/$2.prog" > /dev/null && cmp -s "$d/$1.prog" "$d/$2.prog"; }
+  same base.c off.c && say "ok   $p: switch off = base program text" || say "FAIL $p: switch off differs from base program text"
   say "     $p: tested calls $(grep -c -- '->rsig == ' "$d/new.c"), typed entries $(grep -Ec '^static fic_s_[A-Za-z]+ entry[0-9_a-z]*r\(fic_ref self' "$d/new.c"), own entries typed $(grep -c -- '->ownr != 0' "$d/new.c")"
   if [ "$(grep -c -- '->rsig == ' "$d/new.c")" = 0 ]; then
-    cmp -s "$d/base.c" "$d/new.c" && say "ok   $p: nothing to type, C = base C" || say "FAIL $p: nothing to type, but the C differs"
+    same base.c new.c && say "ok   $p: nothing to type, program text = base" || say "FAIL $p: nothing to type, but the program text differs"
   fi
   # small size for the checks
   n=20000

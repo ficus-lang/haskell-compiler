@@ -14,7 +14,7 @@ Checks: stdout against `bench/morphic/calc-adapted/expected.txt`; `-DFIC_STATS` 
 
 ## CR-1 (23 December 2026, perf/cr1)
 
-The pass is `Ficus.Mono.CGen.ClosureRet`; `FICUS_NO_CLORET=1` gives the C of ficus 20e8e885 byte for byte.
+The pass is `Ficus.Mono.CGen.ClosureRet`; `FICUS_NO_CLORET=1` gives the program text of ficus 20e8e885 byte for byte; `fic_code` in `runtime/fic_rt.h` has the new fields in every program.
 
 - `check.sh DIR`: `state`, `record` and closure-maybe: switch off = base C, gcc and clang without warnings, ASan+UBSan
   with 0 live objects, `--no-rc`.

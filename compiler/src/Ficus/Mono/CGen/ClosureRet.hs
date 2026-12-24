@@ -4,7 +4,6 @@ module Ficus.Mono.CGen.ClosureRet
   ( Sigs
   , signatures
   , sigOf
-  , patchPrelude
   , descriptor
   , boxEntry
   , testedCall
@@ -15,7 +14,7 @@ module Ficus.Mono.CGen.ClosureRet
 -- CLO-RET slice 1 (docs/notes/CLO-RET.md): a closure whose result is a tuple or a record also has a typed entry that returns
 -- the C struct, and a call of a function value with such a result tests for it:
 --
---   fic_code { fn, arity, own, rsig, fnr, ownr }       (without counts: { fn, arity, rsig, fnr })
+--   fic_code { fn, arity, own, rsig, fnr, ownr }       (without counts: { fn, arity, rsig, fnr }; runtime/fic_rt.h, always)
 --
 --   if (c->rsig == N) s = ((T (*)(fic_ref, fic_word, ..))c->fnr)(f, a0, ..);   else   s = the struct out of fic_ap<n>'s box
 --
@@ -23,7 +22,8 @@ module Ficus.Mono.CGen.ClosureRet
 -- function value that expects it; 0 (every other initialiser) means no typed entry. Equal numbers mean one C type. `fn` is
 -- the box of `fnr` by construction (boxEntry), so both ways give the same value. Arguments stay fic_word.
 --
--- A program without such a pair gets the C of before, byte for byte; so does every program with FICUS_NO_CLORET=1.
+-- A program without such a pair gets the program text of before, byte for byte; so does every program with FICUS_NO_CLORET=1.
+-- (The fields are in the runtime text of every program; initialisers that stop at `own` leave them 0.)
 
 
 import Control.Monad.State.Strict (gets)
@@ -103,58 +103,18 @@ sigOf :: Int -> Class -> Sigs -> Maybe Int
 sigOf n c = Map.lookup (n, c)
 
 
--- | the fields of `fic_code` in the prelude (runtime/fic_rt.h), and the zeros of the initialisers that go through
--- FIC_CODE_OWN0 (partial applications, closures of the runtime): rsig 0
-patchPrelude :: String -> String
-patchPrelude text =
-  either (\e -> "#error \"" ++ e ++ "\"\n" ++ text) id $
-    replaceOnce
-      (unlines
-        [ "typedef struct fic_code { void (*fn)(void); unsigned arity; void (*own)(void); } fic_code;"
-        , "#define FIC_CODE_OWN0 , 0"
-        , "#else"
-        , "typedef struct fic_code { void (*fn)(void); unsigned arity; } fic_code;"
-        , "#define FIC_CODE_OWN0"
-        ])
-      (unlines
-        [ "typedef struct fic_code { void (*fn)(void); unsigned arity; void (*own)(void); unsigned rsig; void (*fnr)(void); void (*ownr)(void); } fic_code;   /* CLO-RET */"
-        , "#define FIC_CODE_OWN0 , 0, 0, 0, 0"
-        , "#else"
-        , "typedef struct fic_code { void (*fn)(void); unsigned arity; unsigned rsig; void (*fnr)(void); } fic_code;   /* CLO-RET */"
-        , "#define FIC_CODE_OWN0 , 0, 0"
-        ])
-      text
-
-
-replaceOnce :: String -> String -> String -> Either String String
-replaceOnce old new text =
-  case breakOn text of
-    Just (a, b) | Nothing <- breakOn b -> Right (a ++ new ++ b)
-    _ -> Left "internal: ClosureRet.patchPrelude: the prelude has not exactly one fic_code"
-  where
-    n = length old
-    breakOn = go []
-      where
-        go _ [] = Nothing
-        go before s@(c : cs)
-          | old `List.isPrefixOf` s = Just (reverse before, drop n s)
-          | otherwise = go (c : before) cs
-
-
 -- | the static `fic_code` of a closure; `own` is "0" or the second entry; `typed` the rsig and the typed entries
-descriptor :: Sigs -> Bool -> String -> String -> Int -> String -> Maybe (Int, String, String) -> String
-descriptor sigs rcMode name fn arity own typed =
+descriptor :: Bool -> String -> String -> Int -> String -> Maybe (Int, String, String) -> String
+descriptor rcMode name fn arity own typed =
   "static const fic_code " ++ name ++ " = { " ++ ptr fn ++ ", " ++ show arity ++ "u" ++ (if rcMode then ", " ++ own else "")
   ++ rest ++ " };"
   where
     ptr f = "(void (*)(void))" ++ f
-    rest
-      | Map.null sigs = ""
-      | otherwise =
-          case typed of
-            Nothing -> ", 0, 0" ++ (if rcMode then ", 0" else "")
-            Just (sig, fnr, ownr) ->
-              ", " ++ show sig ++ "u, " ++ ptr fnr ++ (if rcMode then ", " ++ (if ownr == "0" then "0" else ptr ownr) else "")
+    rest =
+      case typed of
+        Nothing -> ""
+        Just (sig, fnr, ownr) ->
+          ", " ++ show sig ++ "u, " ++ ptr fnr ++ (if rcMode then ", " ++ (if ownr == "0" then "0" else ptr ownr) else "")
 
 
 -- | the entry `name` of the uniform ABI: the typed entry `typedName`, its struct put in a box (so `fn` = box of `fnr`)

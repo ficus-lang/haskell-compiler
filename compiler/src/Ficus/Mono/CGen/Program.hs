@@ -159,7 +159,7 @@ generateFor native order rcMode program =
              -- the C step of the translated compiler (82 MB of C, a String of 24 bytes a character) peaked at 9.8 GB
              extra `seq` lazyOut `seq` pkUsed `seq`
              Right ((if usesSched then "#define _POSIX_C_SOURCE 200809L      /* E2: the clock and the timers of runtime/fic_sched.h */\n" else "")
-                    ++ (if rcMode then "#define FIC_RC 1\n" else "") ++ MtMode.mtDefine mt ++ MtExit.exitRuntime mtConc ++ (if Map.null (gRets final) then id else ClosureRet.patchPrelude) (MtMode.pick mt prelude preludeMt) ++ "\n"     -- T1c-1, T1c-2: MT by the reachability of spawn; CLO-RET
+                    ++ (if rcMode then "#define FIC_RC 1\n" else "") ++ MtMode.mtDefine mt ++ MtExit.exitRuntime mtConc ++ MtMode.pick mt prelude preludeMt ++ "\n"     -- T1c-1, T1c-2: MT by the reachability of spawn
                     ++ (if MonoExtern.protoMarker `List.isInfixOf` body || usesIoRt then builderCheck (MtMode.pick mtConc ffiRuntime ffiRuntimeMt) ++ "\n" else "")     -- FFI-a1; IO-b: fic_io.h's strings
                     ++ (if MonoExtern.userExterns body then builderCheck (MtMode.pick mtConc ffiVecRuntime ffiVecRuntimeMt) ++ "\n" else "")     -- FFI-b
                     ++ (if MonoExtern.userExterns body || FileSystem.bodyUsesFs body || Stdin.bodyUsesStdin body then builderCheck FileSystem.ffiBytesRuntime ++ "\n" else "")     -- IO-d: FFI-D2's Bytes row

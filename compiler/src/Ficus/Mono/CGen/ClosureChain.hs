@@ -87,8 +87,7 @@ emitChain tyName d full base =
             let new = [ "b" ++ show i | i <- [0 .. arityOf n - 1] ]
             emit ("return " ++ full ++ "(" ++ List.intercalate ", " (fieldRead classType fcs 0 "s" : ws ++ new) ++ ");")
       emit "}"
-      sigs <- gets gRets
-      emit (ClosureRet.descriptor sigs rcMode (codeK n) (entryK n) (arityOf n) "0" Nothing)     -- CLO-RET: a chain has no typed entry
+      emit (ClosureRet.descriptor rcMode (codeK n) (entryK n) (arityOf n) "0" Nothing)     -- CLO-RET: a chain has no typed entry
       -- rest objects n-1 .. 0 (0: the closure itself) build rest object k+1
       forM_ (reverse [0 .. n - 1]) $ \k ->
         do  header k
@@ -118,7 +117,7 @@ emitChain tyName d full base =
                   emit "return fic_w_p(&o->h);"
             emit "}"
             when (k > 0) $
-              emit (ClosureRet.descriptor sigs rcMode (codeK k) (entryK k) (arityOf k) "0" Nothing)
+              emit (ClosureRet.descriptor rcMode (codeK k) (entryK k) (arityOf k) "0" Nothing)
       return (entryK (0 :: Int))
 
 

@@ -67,16 +67,6 @@ SAN_FLAGS = {"gcc": ["-fsanitize=address,undefined", "-fno-sanitize-recover=unde
              "clang": ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g", "-DFIC_NO_POOL", "-fuse-ld=bfd"]}
 
 
-def cloret(pre):
-    """CR-1: the runtime text of a program with typed closure entries: the fields CGen.ClosureRet.patchPrelude adds to fic_code"""
-    old = ("typedef struct fic_code { void (*fn)(void); unsigned arity; void (*own)(void); } fic_code;\n#define FIC_CODE_OWN0 , 0\n#else\n"
-           "typedef struct fic_code { void (*fn)(void); unsigned arity; } fic_code;\n#define FIC_CODE_OWN0\n")
-    new = ("typedef struct fic_code { void (*fn)(void); unsigned arity; void (*own)(void); unsigned rsig; void (*fnr)(void); void (*ownr)(void); } fic_code;   /* CLO-RET */\n"
-           "#define FIC_CODE_OWN0 , 0, 0, 0, 0\n#else\n"
-           "typedef struct fic_code { void (*fn)(void); unsigned arity; unsigned rsig; void (*fnr)(void); } fic_code;   /* CLO-RET */\n#define FIC_CODE_OWN0 , 0, 0\n")
-    return pre.replace(old, new, 1)
-
-
 def run_c(a, dst, name, mod):
     """--output=x.c, build with gcc and clang (the flags of targets/suite.json), run, compare with expected/<name>.out"""
     env = dict(os.environ, ELM_HOME=a.elm_home)
@@ -86,7 +76,7 @@ def run_c(a, dst, name, mod):
     # T1c-1: the runtime text of the program's mode (runtime/mt_select.py: the ST or MT branches of the FIC_MT groups)
     pre = "".join(mt_select.select(open(os.path.join(HERE, "..", "runtime", f), encoding="utf-8").read(), MT)
                   for f in ("fic_win.h", "fic_win_out.h", "fic_rt.h", "fic_base.h", "fic_string.h", "fic_num.h", "fic_format.h", "fic_debug.h"))
-    if not open(os.path.join(dst, "x.c"), encoding="utf-8").read().removeprefix("#define FIC_RC 1\n").removeprefix("#define FIC_MT 1\n" if MT else "").startswith((pre, cloret(pre))):
+    if not open(os.path.join(dst, "x.c"), encoding="utf-8").read().removeprefix("#define FIC_RC 1\n").removeprefix("#define FIC_MT 1\n" if MT else "").startswith(pre):
         print("FAIL %s.c: the file does not start with the runtime/ files" % name); return 1
     want = open(os.path.join(HERE, "expected", name + ".out"), encoding="utf-8").read()
     rt = os.path.join(HERE, "..", "..", "targets", "c")

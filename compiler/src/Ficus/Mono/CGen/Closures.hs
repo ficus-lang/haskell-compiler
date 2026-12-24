@@ -183,7 +183,7 @@ closureSection info ds =
               else do { e <- emitChain capType d (stubName d) (stubName d); return (e, maxArity) }
             let ownWord = if ownEntry == "0" then "0" else "(void (*)(void))" ++ ownEntry
                 typedEntries = fmap (\s -> (s, typed (stubName d), if ownEntry == "0" then "0" else typed ownEntry)) sig
-            emit (ClosureRet.descriptor sigs rcMode (codeName d) entry arity ownWord typedEntries)
+            emit (ClosureRet.descriptor rcMode (codeName d) entry arity ownWord typedEntries)
             when (null layout) $
               emit ("static fic_clo " ++ cloName d ++ " = { { FIC_IMMORTAL, FIC_TAG_CLOSURE, 0, 0 }, &" ++ codeName d ++ " };")
             emit ""
