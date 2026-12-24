@@ -371,6 +371,9 @@ executable ficus
         Ficus.Mono.CapsInc
         Ficus.Mono.CapsOf
         Ficus.Mono.Reach
+        Ficus.Mono.ReadOrder
+        Ficus.Mono.ReadOrderCheck
+        Ficus.Mono.ReadOrderFault
         Ficus.Mono.Free
         Ficus.Mono.Hoist
         Ficus.Mono.Erase
