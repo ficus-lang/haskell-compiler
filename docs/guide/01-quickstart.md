@@ -93,3 +93,8 @@ ficus run src/Hello.fic -- one "two words"
 `ficus make src/Hello.fic --output=hello.wasm` builds a WASI command. It needs wasi-sdk 34.x: in `WASI_SDK_PATH` when that
 is set, else in `<bin>/../share/ficus/wasi-sdk`, else in `/opt/wasi-sdk`. Without it you get a "NO WASI SDK" message; C and
 JavaScript output do not need it.
+
+Run it with `wasmtime hello.wasm`, or under node with a script that uses `node:wasi`, such as `ficus-tools/wasm/run_wasi.mjs` in the
+compiler's repository. In your own script, start node with `--no-turbo-fast-api-calls`: without it node (seen with 20.20 and 21.5) can crash
+with a segmentation fault once the program uses more than about 32 MB of WebAssembly memory. This is a bug in node's WASI, not in your
+program. `run_wasi.mjs` sets the flag itself; wasmtime does not need it.
