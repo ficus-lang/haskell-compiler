@@ -81,3 +81,25 @@ one at hand; a little newer than either binary). Medians:
 | change | -31.8% | +1.6% | -30.8% | -30.4% | +1.5% |
 
 The program text of the C written is equal in all six runs.
+
+## node's crash in wasm-bench (ficus-post-47, 24 Dec)
+
+node (run_wasi.mjs, WordFreq) ended with SIGSEGV. **A bug of node's WASI, not of the pool**: V8 calls `fd_write` from wasm as a fast API call,
+`uvwasi_fd_write` reports a malloc to V8 (AdjustAmountOfExternalAllocatedMemory), and over about 32 MB that finishes a Mark-Compact inside the
+call, which does not see the stack: the core has forwarding addresses behind every moved object of the JavaScript frames, and
+`WASI.start` then reads its `this` (KeyedLoadIC_Megamorphic). The pool only makes WordFreq large enough: its blocks are 2 MB on wasm32 for the
+first slabs (one slab and up to one for the alignment), so its memory grows to 36 MB in place of 26 MB (13 grows either way).
+
+| WordFreq, runs that crashed | node 21.5 | node 20.20 | wasmtime |
+|---|---|---|---|
+| elmficINTEG29 | 0 of 420 | - | 0 of 5 |
+| elmficINTEG30 | 21 of 420 | 65 of 200 | 0 of 5 |
+| elmficINTEG30, `-DFIC_NO_BITMAP_POOL` | 0 of 420 | - | 0 of 5 |
+| plain C, 40 MB, writes between the grows | 100 of 100 | 80 of 80 | - |
+| plain C, 20 MB | - | 0 of 80 | - |
+
+Peak RSS under node 72 to 80 MB for all three, wasmtime 37 to 40 MB. **Fix**: run_wasi.mjs turns the fast API calls off. **Test**: `ficus-tests/runall/node_gc.py`
+(the plain C program, 3 runs under node) at the end of the wasm step; it fails with the old runner under both nodes.
+
+The two WORSE ratios of node/wasmtime are not the pool's (best of 10, INTEG29 / INTEG30 / no pool: BinaryTrees 0.98 / 1.05 / 1.04, Spectral
+1.42 / 1.40 / 1.36), and ficus-post-45 and earlier jobs have them too: the baseline of 29 Nov is old.

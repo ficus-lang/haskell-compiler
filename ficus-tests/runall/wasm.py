@@ -14,6 +14,7 @@ import argparse, os, re, shutil, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import node_gc  # noqa: E402  (the leg under node: node_gc.py)
 import run_all  # noqa: E402  (normalize_c; run_all.py is the link to targets/run_all.py)
 
 NODE_RUNNER = os.path.join(HERE, "..", "..", "ficus-tools", "wasm", "run_wasi.mjs")
@@ -140,9 +141,12 @@ def main():
             if st == "SAME" and t["name"] in KNOWN: detail = "listed in KNOWN but passes: remove it"
             counts[st] += 1
             print("%-7s %-22s %s" % (st, t["name"], detail), flush=True)
+        nok, nmsg = node_gc.run(node_cmd)
+        print("%-7s %-22s %s" % ("SAME" if nok else "FAIL", "node_gc (node)", nmsg), flush=True)
     finally:
         if not a.work: shutil.rmtree(work, ignore_errors=True)
     total = sum(counts.values())
+    if not nok: counts["FAIL"] += 1                    # node_gc is not one of the programs counted
     tail = "wasm: %d programs, %d same, %d known" % (total, counts["SAME"], counts["KNOWN"])
     print(tail + (", %d failed" % counts["FAIL"] if counts["FAIL"] else ", all same or known"))
     return 1 if counts["FAIL"] else 0
