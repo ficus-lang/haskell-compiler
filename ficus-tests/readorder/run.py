@@ -15,7 +15,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MOVES = {"mTuple": 1, "mSum": 2, "mCtor": 1, "mGet": 1, "mGetRef": 1, "mDefault": 1, "mRecord": 1, "mField": 2, "mNested": 1, "mCall": 1,
-         "mArray": 1, "mTwo": 2, "mCase": 1, "mCrash": 1, "mLog": 1, "mHeld": 1, "mAnd": 1}
+         "mArray": 1, "mTwo": 2, "mCase": 0, "mCrash": 1, "mLog": 1, "mHeld": 1, "mAnd": 1}
+# mCase is 0, not 1: REUSE-2B (BorrowCalls) borrows flip's parameter, since no call passes an owned value before the reads move, so
+# `flip s` no longer consumes `s` and there is no read to move (FICUS_NO_REUSE_CALLERS=1 gives 1; INTEG-31)
 WARN = ["-std=c99", "-pedantic", "-Wall", "-Wextra", "-Wno-unused-function", "-ffp-contract=off"]
 SAN = ["-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-DFIC_NO_POOL", "-Wno-maybe-uninitialized"]
 # the run fails when fewer checks than this are made: compile, one per entry of MOVES (17), off, 4 outputs, 2 of the copies
@@ -52,7 +54,7 @@ def main():
         say(p.returncode == 0, "compile", (p.stdout + p.stderr)[-600:])
         got = {}
         for name, n in re.findall(r"^FICUS_READORDER_STATS: author/project:Readorder\.(\S+) (\d+)$", p.stderr, re.M): got[name] = max(got.get(name, 0), int(n))
-        for name in sorted(set(MOVES) | set(got)): say(MOVES.get(name) == got.get(name), "moves of " + name, "%s, not %s" % (got.get(name), MOVES.get(name)))
+        for name in sorted(set(MOVES) | set(got)): say(MOVES.get(name) == got.get(name, 0), "moves of " + name, "%s, not %s" % (got.get(name, 0), MOVES.get(name)))
         p = make(d, "Readorder", "off.c", FICUS_READORDER_STATS="1", FICUS_NO_READORDER="1")
         say(p.returncode == 0 and "READORDER_STATS: " not in p.stderr, "off", (p.stdout + p.stderr)[-600:])
         want = open(os.path.join(HERE, "..", "expected", "readorder.out"), encoding="utf-8").read()
