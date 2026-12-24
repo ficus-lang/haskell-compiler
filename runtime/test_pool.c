@@ -2,6 +2,8 @@
  * refilled from the bitmaps, against a model. Each line of the output is one check. Also built by TinyC and for wasm32. */
 #undef FIC_NO_POOL                  /* test.sh with SAN=1, or with RT_FLAGS=-DFIC_NO_BITMAP_POOL: this test needs the pool, which poisons its free cells */
 #undef FIC_NO_BITMAP_POOL
+#undef FIC_WALK_PLAIN
+#define FIC_WALK_PLAIN 0           /* every large walk marks; the history of AL-1b has test_pool_hist.c */
 #define FIC_COUNT_OBJECTS 1
 #define FIC_BULK_STATS 1
 #ifndef FIC_BULK_N

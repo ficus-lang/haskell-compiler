@@ -4,6 +4,8 @@
  * sums, also under ThreadSanitizer. Each line of the output is one check. */
 #define _POSIX_C_SOURCE 200809L
 #undef FIC_NO_BITMAP_POOL           /* this test needs the pool */
+#undef FIC_WALK_PLAIN
+#define FIC_WALK_PLAIN 0           /* every large walk marks; the history of AL-1b has test_pool_hist.c */
 #define FIC_COUNT_OBJECTS 1
 #define FIC_BULK_STATS 1
 #ifndef FIC_BULK_N

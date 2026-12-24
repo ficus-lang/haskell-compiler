@@ -239,14 +239,17 @@ static FIC_NOINLINE void fic_free_bulk(fic_ref o, size_t base) {
  *    0       nothing known, or the last large walk judged was not in order: every walk is counted, a large one marks its cells;
  *   > 0      in order: so many walks more, of any size, take the plain path: no count, no marks;
  *   < 0      so many walks more are counted; a large one among them is judged again, and if there is none the next FIC_WALK_PLAIN are plain.
- * A walk is judged when it has freed FIC_BULK_N objects, and takes the path of the verdict from there on. */
+ * A walk is judged when it has freed FIC_BULK_N objects, and takes the path of the verdict from there on.
+ * -DFIC_WALK_PLAIN=0: no history, every large walk marks (AL-1, AL-2). */
 #ifndef FIC_WALK_PLAIN
 #  define FIC_WALK_PLAIN  16
 #endif
 #ifndef FIC_WALK_SAMPLE
 #  define FIC_WALK_SAMPLE 2
 #endif
-#define FIC_WALK_LOOK   256u                    /* the cells looked at; more than a refill (FIC_REFILL) leaves on a list in address order */
+#ifndef FIC_WALK_LOOK
+#  define FIC_WALK_LOOK   256u                  /* the cells looked at; more than a refill (FIC_REFILL) leaves on a list in address order */
+#endif
 
 /* the history is not 0: whether this walk is plain, and a step on */
 static inline int fic_walk_turn(void) {
@@ -273,7 +276,7 @@ static int fic_walk_ordered(fic_ref o) {
 
 /* a counted walk goes on here after FIC_BULK_N objects, with the object it is at */
 static FIC_NOINLINE void fic_free_large(fic_ref o, size_t base) {
-  if (fic_walk_ordered(o)) { fic_walk_hist = FIC_WALK_PLAIN; fic_free_plain(o, base); }
+  if (FIC_WALK_PLAIN > 0 && fic_walk_ordered(o)) { fic_walk_hist = FIC_WALK_PLAIN; fic_free_plain(o, base); }
   else { fic_walk_hist = 0; fic_free_bulk(o, base); }
 }
 #endif
