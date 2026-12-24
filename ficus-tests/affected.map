@@ -201,6 +201,7 @@ ficus-tests/dbg1/** : dbg1
 ficus-tests/test1/** : test1
 ficus-tests/lazy1/** : lazy1 t1c2
 ficus-tests/bitops/** : bitops     # BITOPS
+ficus-tests/successflush/** : successflush     # FLUSH
 ficus-tests/vecview/** : vecview     # H22-8
 ficus-tests/lazyrc/** : rcfaults
 ficus-tests/iter/** : iter k4 goldens     # k4/run.py imports iter/run.py
