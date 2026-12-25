@@ -755,7 +755,7 @@ unboxProgram base prog0
       do  let lay = cnLayout cn
               slotDef c what p res body = MDef { mdClone = c, mdName = "slots." ++ what ++ "." ++ fst (cnKey cn) ++ workerSuffix, mdKey = Key [], mdKind = Function, mdParams = [p]
                                                , mdResult = res, mdBody = Just body, mdInit = Nothing, mdNeeds = [], mdLifted = Nothing, mdVars = [], mdOwn = []
-                                               , mdTwin = Nothing, mdCapsOwned = False, mdResType = Nothing }
+                                               , mdTwin = Nothing, mdCapsOwned = False, mdToken = Nothing, mdResType = Nothing }
               ctorAlt ct =
                 do  vs <- mapM (\c -> (,) c <$> freshN "ubf") (cFields ct)
                     leaf <- leafCtor cx lay emptyEnv (cName ct) (cTag ct) (cKey ct) [ local c v | (c, v) <- vs ]

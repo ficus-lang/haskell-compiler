@@ -128,7 +128,7 @@ bind owner name v st =
     _ ->
       let c = CloneId (stNext st)
           base = maybe "main" mdName (Map.lookup owner (stDone st))
-          d = MDef c (base ++ "$" ++ name) (Key []) Value [] (mRep v) (Just v) Nothing [] Nothing [] [] Nothing False Nothing
+          d = MDef c (base ++ "$" ++ name) (Key []) Value [] (mRep v) (Just v) Nothing [] Nothing [] [] Nothing False Nothing Nothing
       in (MExpr (mRep v) (MGlobal c), st { stNext = stNext st + 1, stDone = Map.insert c d (stDone st) })
 
 
