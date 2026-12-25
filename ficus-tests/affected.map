@@ -269,7 +269,7 @@ ficus-tests/a3b_identity.py : a3b-identity
 ficus-tests/e2_review.py ficus-tests/e2review/** : e2review t1a t1c2
 ficus-tests/rccheck_faults.py : rcfaults rcfaults-big
 ficus-tests/rc_gate.py ficus-tests/fannkuch/** ficus-tests/fic/** : rcgate-san
-ficus-tests/runall/** : a3b-identity e1p-identity rcgate-san tcc
+ficus-tests/runall/** : a3b-identity e1p-identity rcgate-san tcc devbuild
 ficus-tests/typed_check.py : typed
 ficus-tests/libsuite.sh ficus-tests/libexpect.json ficus-tests/libcases/** : lib-rcsan
 ficus-tests/libshape.py : borrowpath lib-rcsan
