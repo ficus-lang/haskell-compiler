@@ -15,6 +15,7 @@ module Ficus.JsElab.Facts
 -- Ficus.JsElab: the facts for the whole program check of Ficus.JsEqCheck.
 
 
+import Control.Monad (foldM)
 import Control.Monad.State.Strict (modify')
 import qualified Data.Map as Map
 import qualified Data.Maybe as Maybe
@@ -87,28 +88,27 @@ data EqF
   | Cannot String         -- ^ neither (why)
 
 
--- | the first type with its own `eq` that a value of the type `t` can hold (through the constructors of custom types)
+-- | the first type with its own `eq` that a value of the type `t` can hold (through the constructors of custom types).  The
+-- constructors of a custom type are searched once in all, not once per path to it: a second search could only find what the
+-- first one found (its arguments are searched each time, before its constructors)
 eqTypeIn :: Env -> R.TType -> Maybe String
-eqTypeIn env =
-  go Set.empty
+eqTypeIn env t0 =
+  either Just (const Nothing) (go Set.empty t0)
   where
+    go :: Set.Set String -> R.TType -> Either String (Set.Set String)
     go seen t =
       case R.strip t of
         t'@(R.TCon h n args)
-          | hasMember env h n "eq" -> Just (typeText t')
+          | hasMember env h n "eq" -> Left (typeText t')
           | otherwise ->
-              let
-                tid = Members.typeId h n
-                fields =
+              do  seen1 <- foldM go seen args
+                  let tid = Members.typeId h n
                   case Map.lookup tid (_unions env) of
-                    Just (vars, ctors) | Set.notMember tid seen ->
+                    Just (vars, ctors) | Set.notMember tid seen1 ->
                       let s = Map.fromList (zip vars args) in
-                      [ substT s (R.canToTType ct) | ct <- concat ctors ]
-                    _ -> []
-              in
-              firstJust (map (go seen) args ++ map (go (Set.insert tid seen)) fields)
-        R.TPair a b -> firstJust [go seen a, go seen b]
-        R.TTriple a b c -> firstJust [go seen a, go seen b, go seen c]
-        R.TRecord fs e -> firstJust (map (go seen) (Map.elems fs ++ Maybe.maybeToList e))
-        _ -> Nothing
-    firstJust = Maybe.listToMaybe . Maybe.catMaybes
+                      foldM go (Set.insert tid seen1) [ substT s (R.canToTType ct) | ct <- concat ctors ]
+                    _ -> Right seen1
+        R.TPair a b -> foldM go seen [a, b]
+        R.TTriple a b c -> foldM go seen [a, b, c]
+        R.TRecord fs e -> foldM go seen (Map.elems fs ++ Maybe.maybeToList e)
+        _ -> Right seen
