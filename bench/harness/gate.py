@@ -9,7 +9,8 @@
       time one set of benchtime.txt: build every program of the set, wait until the machine is quiet
       (quiet.sh, whose lines are printed), run.py, results in DIR/<job>/ (the job: the last part of
       GATE_LOGS). The set is that of --set, else of the job name benchtime-<set> (nq/submit.sh passes a
-      step nothing else). A machine that does not get quiet prints SKIPPED-noisy and exits 0.
+      step nothing else). Rows named ann-* (the set [js]) and compile-* ([compile]) are made by jsset.py and
+      compileset.py; `layouts=K` times a Ficus or clbg C row over K code layouts (layouts.py). A machine that does not get quiet prints SKIPPED-noisy and exits 0.
       Needs bench/ref (C references, Morphic, Koka). Refuses to time inside a run with other gate steps.
 """
 import argparse, datetime, importlib.util, json, os, re, shutil, subprocess, sys, tempfile
@@ -18,6 +19,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BENCH = os.path.dirname(HERE)
 REPO = os.path.dirname(BENCH)
 WORK = os.path.dirname(REPO)
+sys.path.insert(0, HERE)
+sys.dont_write_bytecode = True
+import layouts
+
+# rows that a script of their own builds: name prefix -> (script, seconds)
+MADE = {"ann-": ("jsset.py", 3600), "compile-": ("compileset.py", 7200)}
 CASE_FILES = {"gourdon": os.path.join(HERE, "gourdon.json"),
               "clbg": os.path.join(BENCH, "clbg", "cases.json"),
               "morphic": os.path.join(BENCH, "morphic", "cases.json")}
@@ -87,14 +94,57 @@ def build(suite, prog, elm, out):
     if os.path.exists(exe):
         return
     if suite == "gourdon":
-        src = {"countprimes": "CountPrimes", "countsplit": "CountSplit"}.get(prog)
+        where, src = {"countprimes": ("gourdon", "CountPrimes"), "countsplit": ("gourdon", "CountSplit"),
+                      "pagesieve": ("pagesieve", "PageSieve")}.get(prog, (None, None))
         if src is None:
             raise Broken("no source for the Gourdon program %s (gate.py)" % prog)
-        capped([elm, "make", "src/%s.fic" % src, "--output=%s.c" % exe], 900, os.path.join(BENCH, "gourdon"))
+        capped([elm, "make", "src/%s.fic" % src, "--output=%s.c" % exe], 900, os.path.join(BENCH, where))
         capped(["gcc", "-std=c99", "-O2", "-mpopcnt", "-ffp-contract=off", exe + ".c", "-o", exe, "-lm", "-lpthread"], 900)
     else:
         name = prog if suite == "clbg" else prog[:-len("-ficus")]
         capped([elm, "make", "src/Main.fic", "--optimize", "--output=" + exe], 900, os.path.join(BENCH, suite, name))
+
+
+def made_cases(names, elm, out):
+    """{row name of benchtime.txt: [cases]} of the rows that jsset.py and compileset.py build"""
+    res = {}
+    for prefix, (script, limit) in MADE.items():
+        wanted = [n for n in names if n.startswith(prefix)]
+        if not wanted:
+            continue
+        work = os.path.join(out, script[:-3])
+        capped([sys.executable, "-B", os.path.join(HERE, script), "--dir", work, "--compiler", elm, "--only",
+                ",".join(wanted)], limit)
+        with open(os.path.join(work, "cases.json")) as f:
+            res.update(json.load(f))
+    return res
+
+
+def c_file(suite, prog, out):
+    """the C that build() (morphic: morphic/build.py) had `ficus make` write for out/prog"""
+    if suite == "gourdon":
+        return os.path.join(out, prog + ".c")
+    if suite not in ("clbg", "morphic"):
+        raise Broken("%s: no layouts for the suite %s" % (prog, suite))
+    name = prog if suite == "clbg" else prog[:-len("-ficus")]
+    return os.path.join(BENCH, suite, name, "elm-stuff", "ficus-native", prog + ".c")
+
+
+def layout_exes(suite, case, k, out):
+    """the k binaries of a Ficus case, or of a C reference of clbg"""
+    prog = os.path.basename(case["cmd"][0])
+    stem = os.path.join(out, "layouts-" + prog)
+    if os.path.exists("%s.%d" % (stem, k - 1)):
+        return ["%s.%d" % (stem, i) for i in range(k)]
+    run = lambda cmd: capped(cmd, 900)
+    try:
+        if case["cmd"][0].startswith("{dir}/") and is_ficus(suite, case):
+            return layouts.ficus_layouts(c_file(suite, prog, out), prog, k, stem, run)
+        if case["cmd"][0].startswith("{ref}/clbg/build/") and case.get("lang") == "c":
+            return layouts.c_ref_layouts(os.path.join(WORK, "bench", "ref", "clbg"), prog, k, stem, run)
+    except (ValueError, subprocess.CalledProcessError) as e:
+        raise Broken("layouts of %s: %s" % (case["name"], e))
+    raise Broken("%s: layouts are for Ficus programs and the clbg C references" % case["name"])
 
 
 def small_case(suite, case, out):
@@ -102,6 +152,10 @@ def small_case(suite, case, out):
     prog = program_of(case)
     c = {k: case[k] for k in ("lang", "threads", "metric", "label") if k in case}
     c["name"] = case["name"]
+    if suite == "gourdon" and prog == "pagesieve":     # LIMIT PAGEBYTES THREADS
+        arg, c["expect"] = GOURDON_SMALL["-s"]
+        c["cmd"] = ["{dir}/" + prog, arg] + case["cmd"][2:]
+        return (suite, prog), c
     if suite == "gourdon":
         mode = next((w for w in case["cmd"][1:] if w.startswith("-")), None)
         if mode not in GOURDON_SMALL:
@@ -213,7 +267,12 @@ def benchtime(a, out):
     job = os.path.basename(a.logs.rstrip("/")) if a.logs else ""
     wanted = a.set or (job[len("benchtime-"):] if job.startswith("benchtime-") else "")
     cases, morphic = [], []
-    for name, n, opts in selection(wanted):
+    rows = selection(wanted)
+    made = made_cases([name for name, _, _ in rows], a.elm, out)
+    for name, n, opts in rows:
+        if name in made:     # the file's runs and timeout hold, else the generator's
+            cases += [dict(c, **opts) for c in made[name]]
+            continue
         if name not in by_name:
             raise Broken("benchtime.txt: no case %s" % name)
         suite, case = by_name[name]
@@ -231,6 +290,9 @@ def benchtime(a, out):
     if morphic:     # inputs, the Ficus and Koka programs, one checked run of each
         capped([sys.executable, "-B", os.path.join(BENCH, "morphic", "build.py"), "--dir", out, "--only",
                 ",".join(dict.fromkeys(morphic)), "--compiler", a.elm, "--ref", os.path.join(WORK, "bench", "ref")], 3600)
+    for case in cases:
+        if "layouts" in case:
+            case["exes"] = layout_exes(by_name[case["name"]][0], case, case["layouts"], out)
     print("benchtime: set %s, %d cases, all programs built" % (wanted, len(cases)), flush=True)
     if not a.dry:
         rc, last = wait_quiet(a.logs)

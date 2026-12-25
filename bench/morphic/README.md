@@ -37,6 +37,8 @@ them are the same. What differs:
   constants; those in a recursive group are functions of `()`. parse_json walks vectors by index in its state monad
   where Morphic walks a lazy `Iter`.
 - nqueens_functional: `pop` is `get` and `slice` in the program (in place on an unshared vector).
+- nql: the same program with lists, as Koka writes it (shared tails); a row of its own beside the vector port, Morphic and Koka
+  (OUTLIERS-3). Compared with the same Morphic output.
 - words_trie: the key of the trie is the bytes and a position where Morphic has a lazy iterator of nybbles.
 - unify, lisp: iterators and `Array` helpers are index loops; `Array Byte` is `Vector Word8`; the hash map is
   `lisp/src/HashMap.fic`. Where Morphic panics, the port gives a wrong value that the output check would catch.

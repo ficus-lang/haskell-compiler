@@ -5,6 +5,7 @@ and each length is counted in a process of its own with an open addressing table
 -}
 
 import Bench
+import Bitwise64
 import Cli
 import Console
 import Io
@@ -128,119 +129,129 @@ push c codes =
 
 
 
--- TABLE: keys (-1 is a free slot) and counts; the capacity is a power of two
+-- TABLE: slot s holds its key (-1 is a free slot) at 2 s and its count at 2 s + 1; the capacity is a power of two
+
+
+capacity : Vector Int -> Int
+capacity slots =
+    Vector.length slots // 2
 
 
 slot : Int -> Int -> Vector Int -> Int
-slot key i keys =
+slot key i slots =
     let
         k =
-            at i keys
+            at i slots
     in
     if k == key || k == -1 then
         i
 
     else
-        slot key (modBy (Vector.length keys) (i + 1)) keys
+        slot key (Bitwise64.and (Vector.length slots - 1) (i + 2)) slots
 
 
-home : Int -> Int -> Int
-home key capacity =
-    modBy capacity (key * 1000003 + key // 65536)
+home : Int -> Vector Int -> Int
+home key slots =
+    Bitwise64.and (Vector.length slots - 1) (2 * (key * 1000003 + Bitwise64.shiftRightBy 16 key))
 
 
-count : Int -> Int -> Int -> Int -> Vector Word8 -> Vector Int -> Vector Int -> Int -> ( Vector Int, Vector Int )
-count i key mask lengthLeft codes keys counts used =
+empty : Int -> Vector Int
+empty size =
+    Vector.initialize (2 * size) (\i -> Bitwise64.and 1 i - 1)
+
+
+count : Int -> Int -> Int -> Int -> Vector Word8 -> Vector Int -> Int -> Vector Int
+count i key mask lengthLeft codes slots used =
     case Vector.get i codes of
         Nothing ->
-            ( keys, counts )
+            slots
 
         Just w ->
             let
                 key2 =
-                    modBy mask (key * 4 + Word8.toInt w)
+                    Bitwise64.and (mask - 1) (key * 4 + Word8.toInt w)
             in
             if lengthLeft > 1 then
-                count (i + 1) key2 mask (lengthLeft - 1) codes keys counts used
+                count (i + 1) key2 mask (lengthLeft - 1) codes slots used
 
             else
                 let
                     s =
-                        slot key2 (home key2 (Vector.length keys)) keys
+                        slot key2 (home key2 slots) slots
                 in
-                if at s keys == key2 then
-                    count (i + 1) key2 mask 0 codes keys (Vector.set s (at s counts + 1) counts) used
+                if at s slots == key2 then
+                    count (i + 1) key2 mask 0 codes (Vector.set (s + 1) (at (s + 1) slots + 1) slots) used
 
-                else if 2 * (used + 1) < Vector.length keys then
-                    count (i + 1) key2 mask 0 codes (Vector.set s key2 keys) (Vector.set s 1 counts) (used + 1)
+                else if 4 * (used + 1) < Vector.length slots then
+                    count (i + 1) key2 mask 0 codes (Vector.set (s + 1) 1 (Vector.set s key2 slots)) (used + 1)
 
                 else
                     let
-                        ( bigKeys, bigCounts ) =
-                            rehash 0 keys counts (Vector.repeat (2 * Vector.length keys) -1) (Vector.repeat (2 * Vector.length keys) 0)
+                        big =
+                            rehash 0 slots (empty (2 * capacity slots))
 
                         t =
-                            slot key2 (home key2 (Vector.length bigKeys)) bigKeys
+                            slot key2 (home key2 big) big
                     in
-                    count (i + 1) key2 mask 0 codes (Vector.set t key2 bigKeys) (Vector.set t 1 bigCounts) (used + 1)
+                    count (i + 1) key2 mask 0 codes (Vector.set (t + 1) 1 (Vector.set t key2 big)) (used + 1)
 
 
-rehash : Int -> Vector Int -> Vector Int -> Vector Int -> Vector Int -> ( Vector Int, Vector Int )
-rehash i keys counts newKeys newCounts =
-    if i >= Vector.length keys then
-        ( newKeys, newCounts )
+rehash : Int -> Vector Int -> Vector Int -> Vector Int
+rehash i slots new =
+    if i >= Vector.length slots then
+        new
 
     else
         let
             key =
-                at i keys
+                at i slots
         in
         if key == -1 then
-            rehash (i + 1) keys counts newKeys newCounts
+            rehash (i + 2) slots new
 
         else
             let
                 s =
-                    slot key (home key (Vector.length newKeys)) newKeys
+                    slot key (home key new) new
             in
-            rehash (i + 1) keys counts (Vector.set s key newKeys) (Vector.set s (at i counts) newCounts)
+            rehash (i + 2) slots (Vector.set (s + 1) (at (i + 1) slots) (Vector.set s key new))
 
 
-table : Vector Word8 -> Int -> ( Vector Int, Vector Int )
+table : Vector Word8 -> Int -> Vector Int
 table codes length =
-    count 0 0 (4 ^ length) length codes (Vector.repeat 1024 -1) (Vector.repeat 1024 0) 0
+    count 0 0 (4 ^ length) length codes (empty 1024) 0
 
 
 
 -- OUTPUT
 
 
-entries : Int -> Vector Int -> Vector Int -> List ( Int, String ) -> List ( Int, String )
-entries i keys counts acc =
-    if i >= Vector.length keys then
+entries : Int -> Vector Int -> List ( Int, String ) -> List ( Int, String )
+entries i slots acc =
+    if i >= Vector.length slots then
         acc
 
-    else if at i keys == -1 then
-        entries (i + 1) keys counts acc
+    else if at i slots == -1 then
+        entries (i + 2) slots acc
 
     else
-        entries (i + 1) keys counts (( at i keys, "" ) :: acc)
+        entries (i + 2) slots (( at i slots, "" ) :: acc)
 
 
 frequencies : Vector Word8 -> Int -> String
 frequencies codes length =
     let
-        ( keys, counts ) =
+        slots =
             table codes length
 
         total =
             Vector.length codes - length + 1
 
         all =
-            entries 0 keys counts []
+            entries 0 slots []
                 |> List.map
                     (\( key, _ ) ->
-                        ( negate (at (slot key (home key (Vector.length keys)) keys) counts), name length key )
+                        ( negate (at (slot key (home key slots) slots + 1) slots), name length key )
                     )
                 |> List.sort
     in
@@ -252,18 +263,18 @@ frequencies codes length =
 occurrences : Vector Word8 -> String -> String
 occurrences codes word =
     let
-        ( keys, counts ) =
+        slots =
             table codes (String.length word)
 
         key =
             keyOf word
 
         s =
-            slot key (home key (Vector.length keys)) keys
+            slot key (home key slots) slots
 
         n =
-            if at s keys == key then
-                at s counts
+            if at s slots == key then
+                at (s + 1) slots
 
             else
                 0

@@ -1,0 +1,72 @@
+module Main exposing (main)
+
+{-| `nql`: `nqueens-functional` as Koka writes it, with lists (`list<list<int32>>`, `Cons`, shared tails) instead of the
+vectors of `../nqueens_functional`, which is the port of Morphic's program. A row of its own beside that one and Koka.
+Input: repetitions, the benchmark's name, the number of queens.
+-}
+
+import Cli
+import Kernel
+
+
+safe : Int -> Int -> List Int -> Bool
+safe queen diag xs =
+    case xs of
+        q :: qs ->
+            queen /= q && queen /= (q + diag) && queen /= (q - diag) && safe queen (diag + 1) qs
+
+        [] ->
+            True
+
+
+appendSafe : Int -> List Int -> List (List Int) -> List (List Int)
+appendSafe queen xs xss =
+    if queen <= 0 then
+        xss
+
+    else if safe queen 1 xs then
+        appendSafe (queen - 1) xs ((queen :: xs) :: xss)
+
+    else
+        appendSafe (queen - 1) xs xss
+
+
+extend : Int -> List (List Int) -> List (List Int) -> List (List Int)
+extend queen acc xss =
+    case xss of
+        xs :: rest ->
+            extend queen (appendSafe queen xs acc) rest
+
+        [] ->
+            acc
+
+
+findSolutions : Int -> Int -> List (List Int)
+findSolutions n queen =
+    if queen == 0 then
+        [ [] ]
+
+    else
+        extend n [] (findSolutions n (queen - 1))
+
+
+nqueens : Int -> Int
+nqueens n =
+    List.length (findSolutions n n)
+
+
+main : Cli.Program
+main =
+    Kernel.main_
+        (\input ->
+            let
+                n =
+                    case input of
+                        _ :: text :: _ ->
+                            Kernel.int text
+
+                        _ ->
+                            0
+            in
+            ( \_ -> nqueens n, \count -> String.fromInt count ++ "\n" )
+        )

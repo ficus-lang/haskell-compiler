@@ -17,6 +17,9 @@ A cases file is a JSON list of objects:
                          min, max, spread and noisy status are of it, the wall time is recorded beside it
     label                a remark for the reader, shown after the name in the table
     runs, timeout        this case's number of runs and seconds per run, instead of --runs and --timeout
+    cpus [..]            pin the runs to these CPUs (a case with threads is pinned by threads.py)
+    prepare [...]        a command run before every run, outside the timing (a fresh folder for a build)
+    layouts, exes        K and the K binaries of a case timed over K code layouts (layouts.py); exes replace cmd[0]
 In cmd, stdin, expect_file and env values "{dir}" is --dir, "{ref}" is --ref and "{threads}" the count.
 
 stdout goes to a file in TMPDIR, which is compared after the run and removed.
@@ -31,13 +34,18 @@ that in mind.
 
 Noise: around each run /proc/stat is read, and the run's own CPU (rusage of the child, and of this
 harness) is subtracted from the busy time of all CPUs: the rest is what other processes used. A run
-where that is more than --noise (5%) of one core is "noisy". Median, min, max and spread are of the
+where that is more than the case's limit of one core is "noisy": --noise (5%) for one thread, and
+max(--noise, 2% x t) for a case on t > 1 threads (noise.py). Median, min, max and spread are of the
 clean runs only; every run is in the JSON ("samples"). /proc/stat counts in ticks (10 ms), so less
 than NOISE_TICKS ticks is never noisy: below 0.4 s the check is coarser than 5%. A program with no
 clean run has status "noisy" and no median; that does not change the exit status.
 
 --no-load-check: the caller has waited for a quiet machine (gate.py, quiet.sh); the noise check of each
 run stays.
+
+Every row also has the CPU time (user + system, the child's rusage) and the cores busy (CPU time /
+wall time), medians like the times: "CPU ms" and "cores busy" in the table, cpu_ms and cores_busy in the
+JSON, cpu_ms of each run in "samples".
 
 --json and --md are written again after every program, so a stopped run keeps its results.
 
@@ -49,6 +57,8 @@ Exit status: 0 all ok, 1 a program failed, 2 usage, 3 load too high.
 import argparse, datetime, filecmp, hashlib, json, os, platform, resource, shutil, signal, statistics, subprocess, sys, tempfile, time
 
 import kernel
+import layouts
+import noise
 import threads
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -57,7 +67,7 @@ GNU_TIME = "/usr/bin/time"
 RSS_KEY = "Maximum resident set size (kbytes):"
 CPU_KEY = "Percent of CPU this job got:"
 TICK = 1.0 / os.sysconf("SC_CLK_TCK")
-NOISE_TICKS = 2       # /proc/stat truncates each counter: smaller differences mean nothing
+NOISE_TICKS = noise.NOISE_TICKS
 
 
 class Failed(Exception):
@@ -84,12 +94,13 @@ def sha8(path):
         return hashlib.sha256(f.read()).hexdigest()[:8]
 
 
-def environment(ficus):
+def environment(ficus, node=False):
     return {
         "date": datetime.datetime.now().isoformat(timespec="seconds"),
         "cpu": cpu_model(), "logical_cpus": os.cpu_count(), "kernel": platform.release(),
         "gcc": version(["gcc", "--version"]), "clang": version(["clang", "--version"]),
         "tcc": version(["tcc", "-v"]),
+        **({"node": version(["node", "--version"])} if node else {}),
         "ficus": {"path": os.path.realpath(ficus), "sha8": sha8(ficus)},
     }
 
@@ -107,8 +118,14 @@ def own_seconds():
                (resource.getrusage(w) for w in (resource.RUSAGE_SELF, resource.RUSAGE_CHILDREN)))
 
 
+def child_seconds():
+    """user + system time of the children this process has waited for"""
+    u = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return u.ru_utime + u.ru_stime
+
+
 def run_once(case, meas, outpath, timeout):
-    """(wall ms, max RSS KiB, CPU percent, CPU ms used by others, kernel ms or None) of one run under
+    """(wall ms, max RSS KiB, CPU percent, CPU ms used by others, kernel ms or None, CPU ms of the run) of one run under
     /usr/bin/time -v; stdout is left in `outpath`"""
     cpus = case.get("cpus")
     env = dict(os.environ, **case.get("env", {}))
@@ -119,7 +136,7 @@ def run_once(case, meas, outpath, timeout):
             os.remove(meas + ".prof")
     stdin = open(case.get("stdin") or os.devnull, "rb")
     stdout = open(outpath, "wb")
-    busy0, own0 = busy_seconds(), own_seconds()
+    busy0, own0, child0 = busy_seconds(), own_seconds(), child_seconds()
     t0 = time.monotonic()
     with stdin, stdout:
         p = subprocess.Popen([GNU_TIME, "-v", "-o", meas] + case["cmd"], stdin=stdin, stdout=stdout,
@@ -136,6 +153,7 @@ def run_once(case, meas, outpath, timeout):
         raise
     ms = (time.monotonic() - t0) * 1e3
     others = max(0.0, (busy_seconds() - busy0) - (own_seconds() - own0)) * 1e3
+    cpu_ms = (child_seconds() - child0) * 1e3     # the child is reaped: communicate() has waited for it
     if p.returncode != 0:
         raise Failed("exit %d: %s" % (p.returncode, err.decode("utf-8", "replace").strip()[-300:]))
     with open(meas) as f:
@@ -146,7 +164,7 @@ def run_once(case, meas, outpath, timeout):
         inner = kernel.read(meas + ".prof", err) if timed_kernel else None
     except ValueError as e:
         raise Failed(str(e))
-    return ms, rss, cpu, others, inner
+    return ms, rss, cpu, others, inner, cpu_ms
 
 
 def file_hash(path):
@@ -177,14 +195,28 @@ def measure(case, a, meas):
     for key in ("metric", "label"):
         if key in case:
             res[key] = case[key]
-    samples, rss, cpu, first = [], [], [], None
+    samples, rss, cpu, times, first = [], [], [], [], None
+    limit = noise.limit_pct(a.noise, case.get("threads"))
     if "threads" in case:
         res["threads"] = case["threads"]
     outpath = meas + ".out"
+    exes = case.get("exes")
+    if exes:
+        res.update(layouts=len(exes), label=" ".join(x for x in (case.get("label"), "%d layouts" % len(exes)) if x))
+        res.pop("metric", None)     # the layouts are timed by the wall
+        case = {k: v for k, v in case.items() if k != "metric"}
+        plan = layouts.plan(case.get("runs", a.runs), len(exes), a.dry)
+    else:
+        plan = [None] * (1 if a.dry else case.get("runs", a.runs))
     res["load_before"] = round(os.getloadavg()[0], 2)
     try:
-        for _ in range(1 if a.dry else case.get("runs", a.runs)):
-            wall, kib, pct, others, inner = run_once(case, meas, outpath, case.get("timeout", a.timeout))
+        for layout in plan:
+            if "prepare" in case:
+                p = subprocess.run(case["prepare"], capture_output=True, text=True, errors="replace")
+                if p.returncode:
+                    raise Failed("prepare: %s" % (p.stdout + p.stderr).strip()[-300:])
+            this = case if layout is None else dict(case, cmd=[exes[layout]] + case["cmd"][1:])
+            wall, kib, pct, others, inner, cpu_ms = run_once(this, meas, outpath, case.get("timeout", a.timeout))
             out = check_output(case, outpath)
             os.remove(outpath)
             if first is not None and out != first:
@@ -193,7 +225,11 @@ def measure(case, a, meas):
             # others_ms is over the whole run, so it is noisy by its share of the run, whatever is timed
             samples.append({"ms": round(wall if inner is None else inner, 3), "others_ms": round(others, 1),
                             "others_pct": round(100 * others / wall, 1),
-                            "noisy": others > max(a.noise / 100 * wall, NOISE_TICKS * TICK * 1e3)})
+                            "noisy": noise.is_noisy(others, wall, limit, TICK * 1e3),
+                            "cpu_ms": round(cpu_ms, 1)})
+            times.append((cpu_ms, wall))
+            if layout is not None:
+                samples[-1]["layout"] = layout
             if inner is not None:
                 samples[-1]["wall_ms"] = round(wall, 3)
             rss.append(kib)
@@ -207,11 +243,16 @@ def measure(case, a, meas):
         res["cpu_pct"] = max(cpu)
     if samples and not a.dry:
         res["samples"] = samples
+        res["noise_limit_pct"] = limit
+        res.update(noise.cpu_fields(samples, times))
         clean = [x["ms"] for x in samples if not x["noisy"]]
         res["clean_runs"] = len(clean)
         res["others_max_pct"] = max(x["others_pct"] for x in samples)
-        if res["status"] == "ok" and not clean:
+        over = layouts.summarize(samples, len(exes)) if exes and res["status"] == "ok" else None
+        if res["status"] == "ok" and (not clean or (exes and over is None)):
             res["status"] = "noisy"
+        elif res["status"] == "ok" and exes:
+            res.update(zip(("median_ms", "min_ms", "max_ms", "spread_pct"), over))
         elif res["status"] == "ok":
             med = statistics.median(clean)
             res.update(median_ms=round(med, 3), min_ms=min(clean), max_ms=max(clean),
@@ -224,7 +265,8 @@ def measure(case, a, meas):
 
 def expand(cases, dirname, ref):
     """one run case per thread count, placeholders filled in"""
-    known = {"name", "cmd", "expect", "expect_file", "stdin", "env", "lang", "threads", "pool_min", "metric", "label", "runs", "timeout"}
+    known = {"name", "cmd", "expect", "expect_file", "stdin", "env", "lang", "threads", "pool_min", "metric", "label", "runs", "timeout",
+             "cpus", "prepare", "layouts", "exes"}
     out = []
     for case in cases:
         if set(case) - known:
@@ -255,15 +297,18 @@ def markdown(doc):
            env["date"], env["cpu"], env["logical_cpus"], env["kernel"]),
            "gcc: %s. clang: %s. tcc: %s. Ficus: %s (sha8 %s)." % (
                tool("gcc"), tool("clang"), tool("tcc"), os.path.basename(env["ficus"]["path"]), env["ficus"]["sha8"]),
+           *(["Node: %s." % tool("node")] if "node" in env else []),
+           *(["", layouts.NOTE] if any("layouts" in r for r in doc["programs"]) else []),
            "",
-           "| program | metric | runs | clean | others max % | median ms | min ms | max ms | spread % | wall median ms | peak RSS MB | CPU % | load before | load after | status |",
-           "|---|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|---|"]
+           "| program | metric | runs | clean | others max % | median ms | min ms | max ms | spread % | wall median ms | CPU ms | cores busy | peak RSS MB | CPU % | load before | load after | status |",
+           "|---|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|---|"]
     for r in doc["programs"]:
         mb = "%.1f" % (r["peak_rss_kib"] / 1024) if "peak_rss_kib" in r else "-"
-        out.append("| %s | %s | %d | %s | %s | %s | %s | %s | %s | %s | %s | %s | %.2f | %.2f | %s |" % (
+        out.append("| %s | %s | %d | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %.2f | %.2f | %s |" % (
             r["name"] + (" (%s)" % r["label"] if "label" in r else ""), r.get("metric", "wall"), r["runs"], cell(r, "clean_runs", "%d"), cell(r, "others_max_pct", "%.1f"),
             cell(r, "median_ms", "%.1f"), cell(r, "min_ms", "%.1f"), cell(r, "max_ms", "%.1f"), cell(r, "spread_pct", "%.1f"),
-            cell(r, "wall_median_ms", "%.1f"), mb, cell(r, "cpu_pct", "%d"), r["load_before"], r["load_after"], r["status"]))
+            cell(r, "wall_median_ms", "%.1f"),
+            cell(r, "cpu_ms", "%.1f"), cell(r, "cores_busy", "%.2f"), mb, cell(r, "cpu_pct", "%d"), r["load_before"], r["load_after"], r["status"]))
     return "\n".join(out) + "\n"
 
 
@@ -292,7 +337,7 @@ def main():
     ap.add_argument("--only", help="comma separated: cases whose name holds one of these")
     ap.add_argument("--runs", type=int, default=7)
     ap.add_argument("--max-load", type=float, default=0.5)
-    ap.add_argument("--noise", type=float, default=5.0, help="percent of one core others may use")
+    ap.add_argument("--noise", type=float, default=5.0, help="percent of one core others may use (one thread; see noise.py)")
     ap.add_argument("--timeout", type=float, default=600, help="seconds, per run")
     ap.add_argument("--dry", action="store_true")
     ap.add_argument("--no-load-check", action="store_true")
@@ -326,7 +371,8 @@ def main():
 
     with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR") or os.environ.get("CLAUDE_CODE_TMPDIR")) as tmp:
         meas = os.path.join(tmp, "time.txt")
-        doc = {"dry": a.dry, "environment": environment(a.ficus), "programs": []}
+        doc = {"dry": a.dry, "environment": environment(a.ficus, any(os.path.basename(c["cmd"][0]) == "node" for c in cases)),
+               "programs": []}
         for c in cases:
             doc["programs"].append(measure(c, a, meas))
             write_results(a, doc)
