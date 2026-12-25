@@ -50,7 +50,7 @@ import Ficus.Mono.Spec.Base (CKey(..), Src(..), srcAllLocals, S(..), SM, SEnv(..
 import qualified Ficus.Mono.Spec.DestructPoly as DestructPoly
 import Ficus.Mono.Spec.KernelResult (overrideKernelClass)
 import Ficus.Mono.Unescape (unescape)
-import Ficus.Mono.Spec.Types (sizedOfNode, shapeType, patClass, nodeType, classOfTy, rowFieldsT, boxed, mtypeOf, customTypeOf, floatLiteralAt, exprClass, ownFields, keyOfType, peelFun)
+import Ficus.Mono.Spec.Types (sizedOfNode, shapeType, patClass, nodeType, classOfTy, customResult, resultTypeOf, rowFieldsT, boxed, mtypeOf, customTypeOf, floatLiteralAt, exprClass, ownFields, keyOfType, peelFun)
 import Ficus.Mono.Spec.Growth (growthCurrent, setGrowthCurrent)
 import Ficus.Mono.Spec.Keys (requestClone, param, keyFor)
 import Ficus.Mono.Spec.Inference (deadByMembers)
@@ -112,11 +112,13 @@ genClone cid (CKey did _ key@(Key parts)) src =
       params <- forM (zip [0 :: Int ..] args') (param se)
       body0 <- specExpr se body
       body' <- wrapParams se (zip args' params) body0
+      resType <- resultTypeOf se body
       return MDef
         { mdClone = cid, mdName = did, mdKey = key
         , mdKind = if null args && srcOwner src == Nothing then Value else Function     -- (a constrained value is a function without parameters)
         , mdParams = params, mdResult = mRep body', mdBody = Just body'
-        , mdInit = Nothing, mdNeeds = [], mdLifted = srcOwner src, mdVars = map snd ownIx, mdOwn = [], mdTwin = Nothing, mdCapsOwned = False, mdToken = Nothing }
+        , mdInit = Nothing, mdNeeds = [], mdLifted = srcOwner src, mdVars = map snd ownIx, mdOwn = [], mdTwin = Nothing, mdCapsOwned = False, mdToken = Nothing
+        , mdResType = resType }
 
 
 -- the patterns of the parameters of a definition become cases on the parameter, outermost first
@@ -650,7 +652,8 @@ specLambda se region pats body =
       ps <- forM (zip [0 :: Int ..] pats) (param se')
       body0 <- specExpr se' body
       body' <- wrapParams se' (zip pats ps) body0
-      modify' (\st -> st { sDone = Map.insert lamId (MDef lamId (lambdaName se region) (Key []) Function ps (mRep body') (Just body') Nothing [] (Just (seClone se)) [] [] Nothing False Nothing) (sDone st) })
+      resType <- resultTypeOf se' body
+      modify' (\st -> st { sDone = Map.insert lamId (MDef lamId (lambdaName se region) (Key []) Function ps (mRep body') (Just body') Nothing [] (Just (seClone se)) [] [] Nothing False Nothing resType) (sDone st) })
       return (MExpr CRef (MGlobal lamId))
 
 
@@ -664,10 +667,11 @@ appliedFn se name arity fieldExpr@(A.At region e) =
           let se' = se { seClone = fid }
           pcls <- mapM (classOfTy se) ptys
           rcls <- classOfTy se rty
+          resType <- customResult se rty
           f <- specExpr se' fieldExpr
           let ps = [ ("_w" ++ show i, c) | (i, c) <- zip [0 :: Int ..] pcls ]
           let body = MExpr rcls (MCall f [ MExpr c (MLocal p) | (p, c) <- ps ])
-          modify' (\st -> st { sDone = Map.insert fid (MDef fid name (Key []) Function ps rcls (Just body) Nothing [] (Just (seClone se)) [] [] Nothing False Nothing) (sDone st) })
+          modify' (\st -> st { sDone = Map.insert fid (MDef fid name (Key []) Function ps rcls (Just body) Nothing [] (Just (seClone se)) [] [] Nothing False Nothing resType) (sDone st) })
           return fid
 
 

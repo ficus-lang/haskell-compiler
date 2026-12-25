@@ -43,3 +43,77 @@ The pass is `Ficus.Mono.CGen.ClosureRet`; `FICUS_NO_CLORET=1` gives the program 
 | `ficus-e1` instructions (G) | 728.2 | 693.4 | -4.8% |
 | `ficus-e1` cycles (G) | 614.9 | 597.0 | -2.9% |
 | Haskell compiler making the C: peak (MB), one run | 8908 | 7946 | noise |
+
+## CR-2 and CR-3 (24 December 2026, perf/cr23)
+
+CR-2 is `Ficus.Mono.UnboxClosure` (`FICUS_NO_CLOSLOTS=1`: the C of 775dfa876), CR-3 `Ficus.Mono.UnboxVersionC`
+(`FICUS_NO_UNBOXC=1`: the C of CR-2). `measure5.py` with `elmficINTEG31` (775dfa876) and `elmficCR23`, gcc 16.2.1
+`-O2 -mpopcnt`, 5 interleaved rounds pinned to one CPU, medians, nothing else running (load 0.8 to 1.0).
+
+| program | cycles (G) | | instructions (G) | | seconds | | tested calls |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| calc | 13.322 | 13.241 | 39.523 | 39.523 | 2.717 | 2.699 | 0 |
+| parse_json | 9.393 | 9.409 | 29.334 | 29.334 | 1.931 | 1.936 | 1 |
+| state | 0.738 | 0.738 | 2.894 | 2.894 | 0.170 | 0.170 | 3 |
+| record | 0.256 | 0.256 | 0.912 | 0.912 | 0.072 | 0.072 | 5 |
+| closure-maybe | 0.501 | 0.161 | 2.401 | 0.601 | 0.122 | 0.053 | 1 |
+| calc-case | 7.337 | 6.541 | 20.853 | 14.927 | 1.510 | 1.340 | 3 |
+| parse_json-case | 4.932 | 4.564 | 15.238 | 11.466 | 1.036 | 0.957 | 6 |
+
+- calc and parse_json do not gain: their parser results are given to `Maybe.andThen` and `Maybe.map`, which need the
+  cell. With slots there anyway calc was 19% slower (3.216 against 2.709 G on a smaller input), so a type gets slots
+  only when at least two calls take them for each call that needs the cell.
+- `-case`: both sides with `case` in place of those two functions in the parser library (`case_lib.py`), as in the
+  note's trial; that edit alone takes calc from 13.3 to 7.3 G. CR-4 would do it in the compiler.
+- GCC copied returned slots of 24 bytes with a 16 byte load over two 8 byte stores (a store forwarding stall, up to 35%
+  of calc's cycles); such slots are now returned field by field and `unflat` is not inlined.
+
+`e1.py --off FICUS_NO_CLOSLOTS`, the same sources, 3 rounds in turn, medians:
+
+| E1 | off | on | |
+|---|--:|--:|--:|
+| own C (bytes) | 90 116 892 | 91 913 206 | +2.0% |
+| executable (bytes) | 31 618 680 | 31 732 512 | +0.4% |
+| tested calls | 584 | 847 | |
+| `ficus-e1` peak memory (MB) | 2018 | 2018 | 0 |
+| `ficus-e1` instructions (G) | 870.2 | 859.7 | -1.2% |
+| `ficus-e1` cycles (G) | 517.0 | 514.3 | -0.5% (within the spread of the rounds) |
+
+## CR-4 (24 December 2026, perf/cr4)
+
+CR-4 is `Ficus.Mono.InlineMatch` (`FICUS_NO_INLINEMATCH=1`: the C of 556e30199). A call `f .. (g ..) ..` is replaced by
+the body of `f` when `f` does not call itself, its body is a `case` on a parameter used nowhere else, and the argument
+is a call whose result can come as slots. Size limit: 24 nodes for `f`, and 24 for a function put in a branch (200 if
+that is its only use). The call stays when an argument after the matched one needs evaluation (Elm's order).
+`measure5.py` with `elmficINTEG31` (775dfa876) and `elmficCR4`, as above (load 0.8 to 1.1).
+
+| program | cycles (G) | | instructions (G) | | seconds | | tested calls |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| calc | 13.220 | 6.466 | 39.523 | 14.927 | 2.711 | 1.335 | 3 |
+| parse_json | 9.318 | 4.684 | 29.334 | 11.466 | 1.916 | 0.980 | 6 |
+| closure-maybe | 0.502 | 0.162 | 2.401 | 0.601 | 0.123 | 0.052 | 1 |
+| state | 0.729 | 0.738 | 2.894 | 2.894 | 0.169 | 0.169 | 3 |
+| record | 0.255 | 0.255 | 0.912 | 0.912 | 0.072 | 0.071 | 5 |
+| lisp | 16.594 | 15.315 | 53.435 | 51.082 | 3.399 | 3.140 | 0 |
+| unify | 1.062 | 0.775 | 2.936 | 1.764 | 0.249 | 0.190 | 6 |
+
+- calc and parse_json now run the instructions of the `-case` programs above (14.927 and 11.466 G) from the unchanged
+  library.
+- CR-3's rule (slots only when at least two calls take them for each call that needs the cell) stays. In calc the types
+  with slots are now 17:0, 6:0 and 19:0; two types are refused at 0:1. Ratios 1 and 2 give the same C; no rule gives
+  597 bytes more.
+- Limits of 12, 24 and 60 nodes give the same C for calc and parse_json.
+
+`e1.py --off FICUS_NO_INLINEMATCH`, the same sources, 3 rounds in turn, medians:
+
+| E1 | off | on | |
+|---|--:|--:|--:|
+| own C (bytes) | 92 741 643 | 93 118 296 | +0.4% |
+| executable (bytes) | 32 000 048 | 31 815 944 | -0.6% |
+| tested calls | 849 | 879 | |
+| `ficus-e1` peak memory (MB) | 2036 | 2035 | 0 |
+| `ficus-e1` instructions (G) | 868.7 | 868.2 | -0.1% |
+| `ficus-e1` cycles (G) | 525.7 | 526.3 | +0.1% (within the spread of the rounds) |
+
+Against the own C of perf/cr23 (91 913 206 bytes) the total is +1.3%: 0.9% is the C of the pass's own source, which is
+in both columns here.

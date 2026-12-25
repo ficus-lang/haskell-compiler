@@ -61,6 +61,7 @@ import qualified Ficus.Mono.Print as Print
 import qualified Ficus.Mono.PortsHeader as PortsHeader
 import qualified Ficus.Mono.Rc as Rc
 import qualified Ficus.Mono.Inline as Inline
+import qualified Ficus.Mono.InlineMatch as InlineMatch
 import qualified Ficus.Mono.Known as Known
 import qualified Ficus.Mono.KnownAlt as KnownAlt
 import qualified Ficus.Mono.ListFuse as ListFuse
@@ -68,6 +69,7 @@ import qualified Ficus.Mono.IterState as IterState
 import qualified Ficus.Mono.RecAbi as RecAbi
 import qualified Ficus.Mono.Twin as Twin
 import qualified Ficus.Mono.Unbox as Unbox
+import qualified Ficus.Mono.UnboxClosureCheck as UnboxClosureCheck
 import qualified Ficus.Mono.RcCheck as RcCheck
 import qualified Ficus.Mono.ReprCheck as ReprCheck
 import qualified Ficus.Mono.Cte as Cte
@@ -444,6 +446,9 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                                -- "dN" (PERF-borrow): the owner of a lent view is dropped before the call (Rc.rcMutateDrop)
                                                Just ('d' : digits) | Just k <- readMaybeInt digits ->
                                                  maybe (Left ["FICUS_RC_MUTATE: there is no lent view number " ++ show k]) Right (Rc.rcMutateDrop k prog)
+                                               -- "wN" (CLO-RET 2): the faults in the closures that return slots (Ficus.Mono.UnboxClosureCheck.slotsMutate)
+                                               Just ('w' : digits) | Just k <- readMaybeInt digits ->
+                                                 maybe (Left ["FICUS_RC_MUTATE: there is no closure slots fault number " ++ show k]) Right (UnboxClosureCheck.slotsMutate k prog)
                                                -- "nN" (REUSE-2 2a): the faults in the specializations of nested patterns (Rc.rcMutateTree)
                                                Just ('n' : digits) | Just k <- readMaybeInt digits ->
                                                  maybe (Left ["FICUS_RC_MUTATE: there is no tree fault number " ++ show k]) Right (Rc.rcMutateTree k prog)
@@ -484,7 +489,10 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                           case listFuseStats of
                             Just "1" | rcMode -> Task.io (hPutStrLn stderr ("FICUS_LISTFUSE_STATS: " ++ show listFused))
                             _ -> return ()
-                          let (knownResult, knownCounters) = Known.knownRun fused
+                          -- CLO-RET 4: `Maybe.andThen f (g x)` and its like as a `case` on the call (Ficus.Mono.InlineMatch; FICUS_NO_INLINEMATCH=1 off)
+                          let (matched, matchCounters) = InlineMatch.inlineMatches fused
+                          Task.io (Timings.lap "inline match" (Timings.program matched))
+                          let (knownResult, knownCounters) = Known.knownRun matched
                           Task.io (Timings.lap "known functions" (either (const ()) Timings.program knownResult))
                           -- H16 W7a (rule 2): unboxed results of Known clones, between Inline and Twin; `base` = the first clone id Known can hand out
                           let unboxBase = 1 + maximum (0 : [ n | d <- Mono.mpClones fused, let Mono.CloneId n = Mono.mdClone d ])
@@ -575,7 +583,7 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                             Just "1" -> Task.io (mapM_ (hPutStrLn stderr . ("FICUS_ERASE_STATS: " ++)) (Erase.eraseStats (Mono.mpUnions program)))
                             _ -> return ()
                           case knownStatsOn of
-                            Just "1" | rcMode -> Task.io (hPutStrLn stderr ("FICUS_KNOWN_STATS: " ++ show (altCounters ++ knownCounters ++ either (const []) snd iterStated ++ either (const []) snd guarded ++ either (const []) snd strided)))
+                            Just "1" | rcMode -> Task.io (hPutStrLn stderr ("FICUS_KNOWN_STATS: " ++ show (altCounters ++ matchCounters ++ knownCounters ++ either (const []) snd iterStated ++ either (const []) snd guarded ++ either (const []) snd strided)))
                             _ -> return ()
                           -- E1p: FICUS_SPLIT_STATS=1 prints the leaf splits per clone (Ficus.Mono.LeafSplit)
                           case rcRun of

@@ -1028,7 +1028,7 @@ floatData :: MExpr -> K (MExpr, Kind)
 floatData a =
   do  cid <- freshId
       let d = MDef { mdClone = cid, mdName = "known$float", mdKey = Key [], mdKind = Value, mdParams = [], mdResult = mRep a, mdBody = Just a
-                   , mdInit = Nothing, mdNeeds = [], mdLifted = Nothing, mdVars = [], mdOwn = [], mdTwin = Nothing, mdCapsOwned = False, mdToken = Nothing }
+                   , mdInit = Nothing, mdNeeds = [], mdLifted = Nothing, mdVars = [], mdOwn = [], mdTwin = Nothing, mdCapsOwned = False, mdToken = Nothing, mdResType = Nothing }
       modify' (\s -> s { sFloated = d : sFloated s, sDefs = Map.insert cid d (sDefs s), sIdx = markChanged [cid] (sIdx s) })
       bump "floated"
       return (a { mNode = MGlobal cid }, KStatic)

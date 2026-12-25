@@ -143,6 +143,7 @@ deriving instance Generic DefKind
 deriving instance Generic Own
 deriving instance Generic MDef
 deriving instance Generic UnionShape
+deriving instance Generic SlotClosures
 deriving instance Generic MProgram
 deriving instance Generic UniqueClaim
 deriving instance Generic RangeClaim
@@ -169,6 +170,7 @@ instance NFData DefKind
 instance NFData Own
 instance NFData MDef
 instance NFData UnionShape
+instance NFData SlotClosures
 instance NFData MProgram
 instance NFData UniqueClaim
 instance NFData RangeClaim

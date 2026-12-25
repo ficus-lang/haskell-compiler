@@ -368,6 +368,7 @@ executable ficus
         Ficus.JsVecElab
         Ficus.Mono.Layout
         Ficus.Mono.Fixed
+        Ficus.Mono.InlineMatch
         Ficus.Mono.InlineScope
         Ficus.Mono.CapsInc
         Ficus.Mono.CapsOf
@@ -436,6 +437,10 @@ executable ficus
         Ficus.Mono.Unbox
         Ficus.Mono.UnboxBoxedField
         Ficus.Mono.UnboxCapture
+        Ficus.Mono.UnboxClosure
+        Ficus.Mono.UnboxClosureCheck
+        Ficus.Mono.UnboxLayout
+        Ficus.Mono.UnboxVersionC
         Ficus.Mono.RcCheck
         Ficus.Mono.ReprCheck
         Ficus.Mono.Ir
@@ -523,6 +528,7 @@ executable ficus
         Ficus.Mono.CGen.Closures
         Ficus.Mono.CGen.ClosureChain
         Ficus.Mono.CGen.ClosureRet
+        Ficus.Mono.CGen.ClosureSlots
         Ficus.Mono.CGen.Ports
         Ficus.Mono.CGen.Helpers
         Ficus.Mono.CGen.Expr

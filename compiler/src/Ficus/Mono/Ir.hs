@@ -15,6 +15,8 @@ module Ficus.Mono.Ir
   , UniqueClaim(..)
   , RangeClaim(..)
   , StrideClaim(..)
+  , SlotClosures(..)
+  , noSlots
   , StrideTerm(..)
   , StrideTest(..)
   , BoundAtom(..)
@@ -147,6 +149,8 @@ data MDef =
     , mdCapsOwned :: Bool                  -- this clone is such a copy: its captured variables are owned (they are borrowed in every other clone)
     , mdToken :: Maybe (String, Int)       -- REUSE-2 2f (Ficus.Mono.Rc.TokenCall): the token parameter of a copy, and the size class of its cell.
                                            -- Every call of the copy is the expression of an `MReuse`, whose token it gets
+    , mdResType :: Maybe (String, [Class]) -- CLO-RET 2 (Ficus.Mono.UnboxClosure): the result's type when it is a custom type: its id and the
+                                           -- classes of its arguments; Nothing: another type, or not known
     }
   deriving (Show)
 
@@ -180,8 +184,29 @@ data MProgram =
                                                     -- without bounds tests; verified by Ficus.Mono.RangeGuardCheck
     , mpStrides :: Map.Map CloneId StrideClaim      -- PT-1 (Ficus.Mono.StrideGuard): the plain tail loops that get one; verified by
                                                     -- Ficus.Mono.StrideGuardCheck
+    , mpSlots :: SlotClosures                       -- CLO-RET 2 (Ficus.Mono.UnboxClosure): the closures with an entry that returns slots;
+                                                    -- verified by Ficus.Mono.UnboxClosureCheck, used by Twin and the C generator
     }
   deriving (Show)
+
+
+-- | CLO-RET 2 (docs/notes/CLO-RET.md): the closures whose result, a custom type, is also returned as slots (rule 2's flat struct in the
+-- one layout of its type). A type is named by a number here. `scUnflat`: the clones that take a cell of the type apart into slots; a call
+-- of one with the call of a function value as its argument is a slots call: the generator enters the closure's typed entry, when it has
+-- one, and `unflat` is only for the others (in a worker of version C, Ficus.Mono.UnboxVersionC, the result may also be `unflat` of a cell). `scBox`: the clones that build the cell from the slots (the entry that returns a word).
+data SlotClosures =
+  SlotClosures
+    { scTypes :: Map.Map Int (String, [Class])      -- the types: the id, and the classes of the arguments
+    , scWorkers :: Map.Map CloneId (CloneId, Int)   -- a clone used as a closure value: its worker, and the type
+    , scUnflat :: Map.Map CloneId Int
+    , scBox :: Map.Map Int CloneId
+    , scFlat :: Set.Set Class                       -- version C: the slots structs of its workers (CGen.ClosureSlots.returned)
+    }
+  deriving (Eq, Show)
+
+
+noSlots :: SlotClosures
+noSlots = SlotClosures Map.empty Map.empty Map.empty Map.empty Set.empty
 
 
 -- | HOIST-1 (S6 elisions i and ii): what a clone knows about the uniqueness of its vectors. The locals in `ucNames` hold a vector whose

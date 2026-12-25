@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """e1.py --compiler FICUS --work DIR: the size of the self-hosted compiler's C and the peak memory of running it, with the typed
-closure entries of CLO-RET off (FICUS_NO_CLORET=1) and on, from the same translated sources. Run it under the exclusive gate lock:
+closure entries of CLO-RET off (FICUS_NO_CLORET=1, or the switch given by --off) and on, from the same translated sources. Run it under the exclusive gate lock:
 
     bash ficus-tests/gatelock.sh run -x cr1-e1 python3 bench/clo-ret/e1.py --compiler ABS --work DIR
 
@@ -21,6 +21,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--compiler", required=True)
     ap.add_argument("--work", required=True)
+    ap.add_argument("--off", default="FICUS_NO_CLORET", help="the switch that makes the first C (CR-2 and CR-3: FICUS_NO_CLOSLOTS)")
     a = ap.parse_args()
     work = os.path.abspath(a.work); os.makedirs(work, exist_ok=True)
     compiler = os.path.abspath(a.compiler)
@@ -61,7 +62,7 @@ def main():
         step(name, cmd, d, dict(os.environ))
 
     off, env = fresh("off")
-    step("off_c", [compiler, "make", "src/Terminal/SelfMain.fic", "--output=ficus-e1.c"], off, dict(env, FICUS_NO_CLORET="1"))
+    step("off_c", [compiler, "make", "src/Terminal/SelfMain.fic", "--output=ficus-e1.c"], off, dict(env, **{a.off: "1"}))
     gcc("off_gcc", off)
     on = os.path.join(s1, "project")
     exes = {"off": os.path.join(off, "ficus-e1"), "on": os.path.join(on, "ficus-e1")}

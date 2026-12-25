@@ -49,7 +49,7 @@ import Type.Readout
 import qualified Type.Recorder as Recorder
 
 import Ficus.Mono.Spec.Base (CKey(..), Src(..), S(..), SM, SEnv(..), report, freshId, sizedModuleFunction, unsupported, uniqLocal, polyValue, defArgs, Ref(..))
-import Ficus.Mono.Spec.Types (nodeType, classOfTy, boxed, mtypeOf, peelFun, typeArg)
+import Ficus.Mono.Spec.Types (nodeType, classOfTy, customResult, boxed, mtypeOf, peelFun, typeArg)
 import Ficus.Mono.Spec.Keys (requestClone, keyFor)
 import Ficus.Mono.Spec.Inference (determinedByMembers)
 import Ficus.Mono.Spec.Externs (externWhat, externPolyMsg)
@@ -68,12 +68,13 @@ partialApp se region resNode remaining mk supplied =
     Just (ptys, rty) ->
       do  pcls <- mapM (classOfTy se) ptys
           rcls <- classOfTy se rty
+          resType <- customResult se rty
           lamId <- freshId
           let CloneId k = lamId
           let sup = [ ("_pa" ++ show k ++ "_" ++ show i, a) | (i, a) <- zip [0 :: Int ..] supplied ]
           let ps = [ ("_pb" ++ show k ++ "_" ++ show i, c) | (i, c) <- zip [0 :: Int ..] pcls ]
           let body = MExpr rcls (mk ([ MExpr (mRep a) (MLocal t) | (t, a) <- sup ] ++ [ MExpr c (MLocal p) | (p, c) <- ps ]))
-          modify' (\st -> st { sDone = Map.insert lamId (MDef lamId (lambdaName se region) (Key []) Function ps rcls (Just body) Nothing [] (Just (seClone se)) [] [] Nothing False Nothing) (sDone st) })
+          modify' (\st -> st { sDone = Map.insert lamId (MDef lamId (lambdaName se region) (Key []) Function ps rcls (Just body) Nothing [] (Just (seClone se)) [] [] Nothing False Nothing resType) (sDone st) })
           return (foldr (\(t, a) acc -> MExpr CRef (MLetVal t a acc)) (MExpr CRef (MGlobal lamId)) sup)
 
 

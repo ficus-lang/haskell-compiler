@@ -6,6 +6,7 @@ module Ficus.Mono.Borrow
   , inferBorrow
   , ownedVars
   , viewExpr
+  , recursiveTypes
   , viewRoot
   )
   where

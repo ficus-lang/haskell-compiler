@@ -359,7 +359,7 @@ etaMember tid member st c arity isVal =
       modify' (\s -> s { sDone = Map.insert w
                          (MDef { mdClone = w, mdName = tid ++ "$$" ++ member ++ "$eta", mdKey = Key [], mdKind = Function
                                , mdParams = params, mdResult = res, mdBody = Just body, mdInit = Nothing, mdNeeds = []
-                               , mdLifted = Nothing, mdVars = [], mdOwn = [], mdTwin = Nothing, mdCapsOwned = False, mdToken = Nothing })
+                               , mdLifted = Nothing, mdVars = [], mdOwn = [], mdTwin = Nothing, mdCapsOwned = False, mdToken = Nothing, mdResType = Nothing })
                          (sDone s) })
       return w
 
