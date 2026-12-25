@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """AL-1b: the pool of this tree's runtime in the C of a compiler built from the base 8790a1acf (bin/ficusE1INTEG30), ST or MT program.
 
-  python3 ficus-tests/al1b/splice.py IN.c OUT.c [--runtime DIR] [-DNAME[=VALUE] ...]
+  python3 ficus-tests/al1b/splice.py IN.c OUT.c [--runtime DIR] [--base COMMIT] [-DNAME[=VALUE] ...]
 --runtime: another directory than this tree's runtime/, such as the one of perf/al2. With no -D the C is what a compiler built from
-that tree writes."""
+that tree writes. --base: the commit whose runtime is in IN.c, when it is another one."""
 import argparse, os, re, subprocess, sys
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 sys.path.insert(0, os.path.join(REPO, "runtime"))
@@ -25,6 +25,7 @@ def splice(text, rt, defines=()):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("src"); ap.add_argument("out"); ap.add_argument("--runtime", default=os.path.join(REPO, "runtime"))
     ap.add_argument("-D", action="append", default=[], dest="d")
-    a = ap.parse_args()
+    ap.add_argument("--base", default=BASE)
+    a = ap.parse_args(); BASE = a.base
     t = splice(open(a.src, encoding="utf-8").read(), a.runtime, a.d)
     open(a.out, "w", encoding="utf-8").write(t)
