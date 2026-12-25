@@ -29,6 +29,7 @@ import qualified Data.Set as Set
 import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
+import Ficus.DevBuild (production)
 import Ficus.Mono.Free (captures)
 import Ficus.Mono.Ir
 import Ficus.Mono.Known (nodeCount)
@@ -40,9 +41,14 @@ import Ficus.Mono.QueryBound (queryBoundEnabled, udivEnabled)
 import Ficus.Mono.Tail (selfTailCalls)
 
 
-strideGuardEnabled :: Bool
-strideGuardEnabled = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_STRIDEGUARD"))
-{-# NOINLINE strideGuardEnabled #-}
+strideGuardEnabled :: () -> Bool
+strideGuardEnabled () =
+  production () && strideGuardEnabledEnv
+
+
+{-# NOINLINE strideGuardEnabledEnv #-}
+strideGuardEnabledEnv :: Bool
+strideGuardEnabledEnv = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_STRIDEGUARD"))
 
 
 -- | the greatest size of F with the copies made for it; VEC-LOOP: of a loop with followers or a flipped exit (an unrolled loop over
@@ -59,7 +65,7 @@ data Found = Found [(CloneId, Either String StrideClaim)] [Copy] Int
 -- | the program with its claims and the copies, and the counters. `unswitched`: Ficus.Mono.KnownAlt has copied loops in this program
 strideGuardProgram :: Bool -> MProgram -> (MProgram, [(String, Int)])
 strideGuardProgram unswitched program
-  | not strideGuardEnabled || null loops = (program, [])
+  | not (strideGuardEnabled ()) || null loops = (program, [])
   | otherwise =
       ( program { mpClones = concat [ d : Map.findWithDefault [] (mdClone d) newDefs | d <- clones ]
                 , mpUnique = Map.union (mpUnique program) newClaims
@@ -103,7 +109,7 @@ strideGuardProgram unswitched program
           else if null (sgBounds u) then Right r
           else either (const (Right r)) Right (attempt False made next d)
         Left _ -> attempt False made next d
-    boundsUsed = queryBoundEnabled || udivEnabled
+    boundsUsed = queryBoundEnabled () || udivEnabled ()
 
     attempt ranges made next d =
       do  sh <- shapeOf hs byId d

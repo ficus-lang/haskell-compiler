@@ -31,13 +31,19 @@ module Ficus.Mono.Unroll
 import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
+import Ficus.DevBuild (production)
 import Ficus.Mono.Ir
 import Ficus.Mono.Known (nodeCount)
 
 
-unrollEnabled :: Bool
-unrollEnabled = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_UNROLL"))
-{-# NOINLINE unrollEnabled #-}
+unrollEnabled :: () -> Bool
+unrollEnabled () =
+  production () && unrollEnabledEnv
+
+
+{-# NOINLINE unrollEnabledEnv #-}
+unrollEnabledEnv :: Bool
+unrollEnabledEnv = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_UNROLL"))
 
 
 unrollBy :: Int
@@ -55,7 +61,7 @@ data Plan = Plan { upCounter :: Int, upStep :: Integer, upEnd :: StrideTerm, upT
 -- | the plan for F (the body after the claim's strip) of a claimed loop
 unrollPlan :: MDef -> StrideClaim -> Maybe Plan
 unrollPlan fast u
-  | not unrollEnabled || not (sgUp u) = Nothing
+  | not (unrollEnabled ()) || not (sgUp u) = Nothing
   | otherwise =
       case (sgStep u, mdBody fast >>= turnOf) of
         (StrideLit s, Just t) | s >= 1, s <= 1024, nodeCount t <= maxTurn, plain t -> Just (Plan (sgCounter u) s (sgEnd u) t)

@@ -42,6 +42,7 @@ module Ficus.Mono.BorrowCalls
 import qualified Data.Map.Strict as Map
 import Data.Maybe (isJust)
 import qualified Data.Set as Set
+import Ficus.DevBuild (production)
 import Ficus.Mono.Class
 import Ficus.Mono.Free (freeVars, patBinders, refClass)
 import Ficus.Mono.Ir
@@ -51,9 +52,14 @@ import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
 
-{-# NOINLINE callerRule #-}
-callerRule :: Bool
-callerRule = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_REUSE_CALLERS"))
+callerRule :: () -> Bool
+callerRule () =
+  production () && callerRuleEnv
+
+
+{-# NOINLINE callerRuleEnv #-}
+callerRuleEnv :: Bool
+callerRuleEnv = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_REUSE_CALLERS"))
 
 
 -- | the levels above 0 of the parameters (clone, position) and of the results

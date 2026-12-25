@@ -212,7 +212,7 @@ def gate(a, ficus, env, tmp):
                 want = run(["node", "-e", NODE], e, env).strip()
                 d = os.path.join(tmp, "%s-%s-%d" % (loop, kind, n)); project(d, n, texts(loop)[kind], LOOP[loop])
                 for leg, out, cmd in [("C", "prog", ["./prog"])] + ([("WASM", "prog.wasm", ["wasmtime", "run", "prog.wasm"])] if wasm else []):
-                    run([os.path.abspath(ficus), "make", "src/Main.elm", "--output=" + out], d, env)
+                    run([os.path.abspath(ficus), "make", "src/Main.elm", "--optimize", "--output=" + out], d, env)
                     ms, o = timed(cmd, d, env, a.runs)
                     t[leg, n] = (ms, cmd, d)
                     checks += 1
@@ -226,7 +226,7 @@ def gate(a, ficus, env, tmp):
                 else: print("%-24s +%.1f ms" % ("%s %s %s" % (loop, kind, leg), grow))
     for name, (loop, want, limit) in MEMORY.items():
         d = os.path.join(tmp, name); project(d, 0, "", loop)
-        run([os.path.abspath(ficus), "make", "src/Main.elm", "--output=prog"], d, env)
+        run([os.path.abspath(ficus), "make", "src/Main.elm", "--optimize", "--output=prog"], d, env)
         o, mb = peak(["./prog"], d, env)
         checks += 1
         if mb > limit or (want is not None and want not in o): bad += 1; print("FAIL %s: output %r (expected %r), peak %.0f MB (limit %d)" % (name, o, want, mb, limit))
@@ -257,7 +257,7 @@ def main():
                 run([os.path.abspath(a.elm_ref), "make", "src/Main.elm", "--optimize", "--output=elm.js"], d, env)
                 cmds = [["node", "-e", NODE]]
                 for name, b in bins:
-                    run([os.path.abspath(b), "make", "src/Main.elm", "--output=" + name], d, env)
+                    run([os.path.abspath(b), "make", "src/Main.elm", "--optimize", "--output=" + name], d, env)
                     run([os.path.abspath(b), "make", "src/Main.elm", "--output=" + name + ".wasm"], d, env)
                     cmds += [["./" + name], ["wasmtime", "run", name + ".wasm"]]
                 row, want = [], None

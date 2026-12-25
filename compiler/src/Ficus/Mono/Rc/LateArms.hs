@@ -29,6 +29,7 @@ module Ficus.Mono.Rc.LateArms
 
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import Ficus.DevBuild (production)
 import Ficus.Mono.Borrow
 import Ficus.Mono.Class
 import Ficus.Mono.Free (refClass)
@@ -41,9 +42,14 @@ import System.IO.Unsafe (unsafePerformIO)
 import Ficus.Mono.Rc.Base (Env, Live, Ctx(..), fvOf, fvNames)
 
 
-{-# NOINLINE armsOn #-}
-armsOn :: Bool
-armsOn = unsafePerformIO (fmap (\v -> v /= Just "1" && treesOn) (lookupEnv "FICUS_NO_REUSE_ARMS"))
+armsOn :: () -> Bool
+armsOn () =
+  treesOn () && production () && armsOnEnv
+
+
+{-# NOINLINE armsOnEnv #-}
+armsOnEnv :: Bool
+armsOnEnv = unsafePerformIO (fmap (\v -> v /= Just "1") (lookupEnv "FICUS_NO_REUSE_ARMS"))
 
 
 -- the reference variables of the cell's pattern
@@ -82,7 +88,7 @@ passes ctx r bset e =
 
 -- | is it worth it to specialize the drop of the scrutinee `r` (of the cell `cell`) in the arms of `body` where it is dead?
 lateArms :: Ctx -> String -> Cell -> MExpr -> Bool
-lateArms ctx r cell body = armsOn && worth body
+lateArms ctx r cell body = armsOn () && worth body
   where
     bset = Set.fromList (map fst (bindersOf cell))
     worth e
@@ -102,7 +108,7 @@ lateArms ctx r cell body = armsOn && worth body
 -- together with its pattern variables and cannot leave it to its arms. (`r` is needed too when only a view of a view is used.)
 settle :: Ctx -> Env -> Live -> MExpr -> Maybe (Ctx, [(String, Class)])
 settle ctx env live e
-  | not armsOn || Map.null (cLate ctx) = Nothing
+  | not (armsOn ()) || Map.null (cLate ctx) = Nothing
   | otherwise =
       case [ (r, cell) | (r, cell) <- Map.toList (cLate ctx), Map.member r env, not (Set.member r live), Set.member r needed, here r cell ] of
         [] -> Nothing

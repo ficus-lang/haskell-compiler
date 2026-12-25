@@ -111,7 +111,7 @@ def main():
         proj = os.path.join(work, "p_" + name)
         io.setup(case_dir, proj)
         # WIN-A: built by the compiler's own Windows recipe; the Linux reference is built from the same C
-        sh([elm, "make", "src/Main.fic", "--output=" + name, "--target=win64", "--cc=" + mingw, "+RTS", "-M6g", "-RTS"], cwd=proj, env=env)
+        sh([elm, "make", "src/Main.fic", "--optimize", "--output=" + name, "--target=win64", "--cc=" + mingw, "+RTS", "-M6g", "-RTS"], cwd=proj, env=env)
         c = os.path.join(proj, "elm-stuff", "ficus-native", name + ".exe.c")
         add(name, c, built=os.path.join(proj, name + ".exe"), **kw)
 

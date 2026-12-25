@@ -41,6 +41,7 @@ import qualified Data.Set as Set
 import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
+import Ficus.DevBuild (production)
 import Ficus.Mono.Class
 import Ficus.Mono.Cte (isVerifyCopy, verifySuffix)
 import Ficus.Mono.Ir
@@ -52,9 +53,14 @@ import Ficus.Mono.CGen.Closures (closureClonesOf)
 import Ficus.Mono.CGen.Values (nullary)
 
 
-{-# NOINLINE staticOn #-}
-staticOn :: Bool
-staticOn = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_CTE"))
+staticOn :: () -> Bool
+staticOn () =
+  production () && staticOnEnv
+
+
+{-# NOINLINE staticOnEnv #-}
+staticOnEnv :: Bool
+staticOnEnv = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_CTE"))
 
 
 
@@ -82,7 +88,7 @@ data ObjKind
 -- | the static values of the program (in the order of the clones): their data, at the value's class
 staticIds :: Info -> CloneId -> [MDef] -> Map.Map CloneId SV
 staticIds info root clones
-  | not staticOn = Map.empty
+  | not (staticOn ()) = Map.empty
   | otherwise = List.foldl' visit Map.empty clones
   where
     visit acc d

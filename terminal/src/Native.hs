@@ -6,6 +6,7 @@ module Native
   , compileUnit
   , runCc
   , ccFlags
+  , buildFlags
   , resolve
   , findProg
   )
@@ -25,6 +26,7 @@ import qualified System.Process as Proc
 
 import Terminal (Parser(..))
 
+import qualified Ficus.DevBuild as DevBuild
 import qualified NativePopcnt
 import qualified WinHost
 
@@ -51,6 +53,19 @@ cPathFor exe =
 ccFlags :: Bool -> [String]
 ccFlags debug =
   ["-std=c99", "-ffp-contract=off"] ++ (if debug then ["-O0", "-g"] else ["-O2"])
+
+
+-- | DEV-1: the flags of a development build
+devCcFlags :: [String]
+devCcFlags =
+  ["-std=c99", "-ffp-contract=off", "-O0"]
+
+
+-- | the flags of this build: a development build (Ficus.DevBuild), else those of `ccFlags`
+buildFlags :: Bool -> IO [String]
+buildFlags debug =
+  do  dev <- DevBuild.get
+      return (if dev then devCcFlags else ccFlags debug)
 
 
 -- | the C compiler, its extra words and where the name came from
@@ -102,7 +117,8 @@ compile :: Maybe String -> Bool -> FilePath -> FilePath -> [FilePath] -> [String
 compile flag debug cFile exe objects linkFlags =
   do  (prog, more, from) <- resolve flag
       popcnt <- NativePopcnt.flags prog more (cFile ++ ".popcnt.c")      -- RT-PERF1: -mpopcnt for an x86-64 gcc or clang
-      let args = more ++ ccFlags debug ++ popcnt ++ [cFile] ++ objects ++ ["-o", exe] ++ linkFlags ++ ["-lm"]
+      flags <- buildFlags debug
+      let args = more ++ flags ++ popcnt ++ [cFile] ++ objects ++ ["-o", exe] ++ linkFlags ++ ["-lm"]
       Dir.createDirectoryIfMissing True (FP.takeDirectory exe)
       result <- E.try (Proc.withCreateProcess (Proc.proc prog args) (\_ _ _ p -> Proc.waitForProcess p))
       return $

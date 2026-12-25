@@ -47,6 +47,7 @@ import qualified Data.Map.Strict as Map
 import System.Environment (lookupEnv)
 import System.IO (hPutStrLn, stderr)
 
+import qualified Ficus.DevBuild as DevBuild
 import Ficus.Mono.Class (Class(..), Key(..), KeyPart(..))
 import Ficus.Mono.Eval (Outcome(..), budgetsFromEnv, evalValues, outcomeLines)
 import Ficus.Mono.Eval.Value (Value(..))
@@ -80,6 +81,7 @@ isVerifyCopy d = verifySuffix `List.isSuffixOf` mdName d
 ctePass :: MProgram -> IO MProgram
 ctePass prog =
   do  off <- lookupEnv "FICUS_NO_CTE"
+      dev <- DevBuild.get     -- DEV-1
       stats <- lookupEnv "FICUS_CTE_STATS"
       verify <- lookupEnv "FICUS_CTE_VERIFY"
       bytes <- lookupEnv "FICUS_CTE_BYTES"
@@ -89,7 +91,7 @@ ctePass prog =
           opts = CteOpts (verify == Just "1") (maybe 1048576 id (bytes >>= digits)) statsOn (clos == Just "1")
           (outs, used) = evalValues budgets prog
       if statsOn then mapM_ (hPutStrLn stderr) (outcomeLines budgets outs used) else return ()
-      if off == Just "1"
+      if off == Just "1" || dev
         then return prog
         else
           do  let (prog', lines') = cteProgram opts outs prog

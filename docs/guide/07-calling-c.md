@@ -64,7 +64,8 @@ Add a `"ficus"` member to `elm.json`, after the other members (mind the comma be
 42
 ```
 
-`--output=app` with `ficus make` writes a native program.
+`--output=app` with `ficus make` writes a native program (`--optimize` for the fast production build). A project with C sources of
+its own is never compiled by `tcc` unless you ask for it with `--cc=tcc`: your C may need more than `tcc` offers.
 
 ## 7.2 The project file
 

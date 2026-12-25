@@ -5,7 +5,8 @@ quiet machine, median of 5 whole-process runs.
 
 ## 5.1 Build and run
 
-Chapter 1 shows the usual commands. `ficus make --output=main` writes the C and compiles it for you. To compile it yourself:
+Chapter 1 shows the usual commands. `ficus make --optimize --output=main` writes the C and compiles it for you. Without `--optimize` you get a
+development build, which is made faster and runs several times slower; everything in this chapter is about production builds. To compile it yourself:
 the compiler writes one C99 file that contains the whole runtime.
 
 ```sh
@@ -23,7 +24,7 @@ gcc -std=c99 -O2 -ffp-contract=off main.c -o main -lm
 ## 5.2 What you can set
 
 Compiler flags (`ficus make`): **`--rc`** (reference counting, the default, so the flag changes nothing) and **`--no-rc`**
-(no counting, 5.3) with `--output=x.c`.
+(no counting, 5.3) with `--output=x.c`. **`--dev`** writes the C of a development build.
 
 Build options of the generated C (all optional; names are provisional and may be renamed):
 

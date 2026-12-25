@@ -401,7 +401,7 @@ rcCase ctx env live cls s bs =
                       b' <- rc ctx env' live b
                       return (p, MExpr (mRep b) (MUnpack r sc bound b'))
                 Nothing ->
-                  do  spec <- if treesOn then treeBranch self envB p b else specBranch self envB p b
+                  do  spec <- if treesOn () then treeBranch self envB p b else specBranch self envB p b
                       case spec of
                         Just r -> return r
                         Nothing ->

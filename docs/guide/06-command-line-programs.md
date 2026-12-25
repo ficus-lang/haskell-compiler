@@ -220,7 +220,7 @@ task to end with another code from anywhere.
 
 ## 6.4 The same program on Windows
 
-`ficus make src/Main.fic --output=app --target=win64` builds `app.exe` for 64-bit Windows 10 or later. It is built on Linux, with the C
+`ficus make src/Main.fic --optimize --output=app --target=win64` builds `app.exe` for 64-bit Windows 10 or later. It is built on Linux, with the C
 compiler of llvm-mingw (`--cc` or `FICUS_CC` names it). Everything in this chapter works there, and `FileSystem` too, with the same results
 and the same errors. Output lines end in `\n`, and the exit code is 141 when the reader of the output goes away. At a console the end of
 input is Ctrl-Z and Enter at the start of a line.

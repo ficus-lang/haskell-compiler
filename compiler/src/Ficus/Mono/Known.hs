@@ -46,6 +46,7 @@ import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 import Text.Read (readMaybe)
 
+import Ficus.DevBuild (production)
 import Ficus.Mono.Class
 import Ficus.Mono.CapsInc (CapsIdx, capsEqual, capsIdx, markChanged, syncCaps)
 import Ficus.Mono.Free (captures, patVars)
@@ -53,9 +54,14 @@ import Ficus.Mono.Ir
 import Ficus.Mono.KnownIter
 
 
-{-# NOINLINE knownOn #-}
-knownOn :: Bool
-knownOn = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_KNOWN"))
+knownOn :: () -> Bool
+knownOn () =
+  production () && knownOnEnv
+
+
+{-# NOINLINE knownOnEnv #-}
+knownOnEnv :: Bool
+knownOnEnv = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_KNOWN"))
 
 {-# NOINLINE checkOn #-}
 checkOn :: Bool
@@ -186,7 +192,7 @@ mkInfo prog = Info recs (builders byId) (mpMain prog) (sum [ nodeCount b | d <- 
                    (if iterOn then iterPositions (captures clones) byId else Map.empty)
   where
     iterMod = Set.fromList [ mdClone d | d <- clones, isIterModule (mdName d) ]
-    iterOn = iterFuseOn && expandOn && not (Set.null iterMod)
+    iterOn = iterFuseOn () && expandOn && not (Set.null iterMod)
     clones = mpClones prog
     byId = Map.fromList [ (mdClone d, d) | d <- clones ]
     comps = Graph.stronglyConnComp [ (mdClone d, mdClone d, maybe [] exprRefs (mdBody d)) | d <- clones ]
@@ -213,7 +219,7 @@ builders byId = grow direct
 -- | the pass and its counters (empty when the pass is off)
 knownRun :: MProgram -> (Either [String] MProgram, [(String, Int)])
 knownRun prog
-  | not knownOn = (Right prog, [])
+  | not (knownOn ()) = (Right prog, [])
   | otherwise = (if null errs then Right prog { mpClones = if safe then out else clones } else Left errs,
                  Map.toList (sStats st) ++ [ ("closed-check-fallback", 1) | not safe ])
   where

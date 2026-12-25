@@ -7,7 +7,7 @@ index.html) and loaded in jsdom by ficus-tools/dom/drive.mjs (mode page); then
   - js: the .elm project built by Ficus gives Elm's index.html byte for byte, or differs only as listed in
     ficus-tests/jsid-expect.txt (compat/NAME);
   - page: the project with .fic files, `make` (the embedded WASM page): the same trace as Elm's page;
-  - native: the .fic project, `make --output=out/prog`: it builds; a worker prints Elm's console lines, a static view prints Elm's
+  - native: the .fic project, `make --output=out/prog.c` and gcc -O2 (production code; --optimize refuses Debug): it builds; a worker prints Elm's console lines, a static view prints Elm's
     DOM; a browser program is built only (no page natively); COMPAT-FIX1: one marked "gui" (elm/file: no native executable) is
     built as a native .gui app, linked with a stub gui-native directory (as the guiapp step does).
 Cases with a module in `deny` must give Elm's MODULE NOT FOUND report in a .fic project (C1: Parser.Advanced of elm/parser 1.0.0).
@@ -140,7 +140,8 @@ def case(name, kind, tree, sub, entry, script, elm, home, work, native="exe"):
     if native == "gui":
         rc, out, err = sh([gui_ficus(elm, work), "make", entry + ".fic", "--output=out/prog.gui"], df, env)
     else:
-        rc, out, err = sh([elm, "make", entry + ".fic", "--output=out/prog"], df, env)
+        rc, out, err = sh([elm, "make", entry + ".fic", "--output=out/prog.c"], df, env)
+        if rc == 0: rc, out, err = sh(["gcc", "-std=c99", "-ffp-contract=off", "-O2", "out/prog.c", "-o", "out/prog", "-lm"], df, env)
     if rc != 0: bad.append("native: make failed: " + (out + err)[-1500:])
     elif kind != "browser":
         rc, out, err = sh(CAP + [os.path.join(df, "out", "prog")], df, timeout=60)

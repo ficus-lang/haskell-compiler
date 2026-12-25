@@ -38,7 +38,7 @@ import Ficus.Mono.KnownIter (isIterModule, iterFuseOn)
 -- | the program with the state parameters unboxed, and the counters (for FICUS_KNOWN_STATS; empty when nothing changed)
 iterStateProgram :: Int -> MProgram -> (MProgram, [(String, Int)])
 iterStateProgram base prog
-  | not iterFuseOn || not (any (isIterModule . mdName) (mpClones prog)) = (prog, [])
+  | not (iterFuseOn ()) || not (any (isIterModule . mdName) (mpClones prog)) = (prog, [])
   | otherwise = stateProgramWith (isIterModule . mdName) "iter-state" base prog
 
 

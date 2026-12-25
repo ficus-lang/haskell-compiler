@@ -31,6 +31,7 @@ import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import Data.Maybe (isJust)
 import qualified Data.Set as Set
+import Ficus.DevBuild (production)
 import Ficus.Mono.Class
 import Ficus.Mono.Ir
 import Ficus.Mono.Layout (classType)
@@ -39,9 +40,14 @@ import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
 
-{-# NOINLINE volatileOn #-}
-volatileOn :: Bool
-volatileOn = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_VOLATILE_LOADS"))
+volatileOn :: () -> Bool
+volatileOn () =
+  production () && volatileOnEnv
+
+
+{-# NOINLINE volatileOnEnv #-}
+volatileOnEnv :: Bool
+volatileOnEnv = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_VOLATILE_LOADS"))
 
 
 -- | the C expression that reads a field of class `fc` of a matched cell for the argument pattern `q`; `path` is the plain read.
@@ -49,7 +55,7 @@ volatileOn = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_VOLATILE_L
 -- a struct taken out of its box) and reads it more than once.
 fieldLoad :: Class -> MPat -> String -> String
 fieldLoad fc q path =
-  if volatileOn && wide fc && mpRep q == fc && isVar (mpNode q)
+  if volatileOn () && wide fc && mpRep q == fc && isVar (mpNode q)
     then volatileHead ++ classType fc ++ volatileCast ++ path ++ ")"
     else path
   where
@@ -71,16 +77,21 @@ skipLoad used n path =
   List.isPrefixOf volatileHead path && List.isInfixOf volatileCast path && not (Set.member n used)
 
 
-{-# NOINLINE armsOn #-}
-armsOn :: Bool
-armsOn = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_VOLATILE_ARMS"))
+armsOn :: () -> Bool
+armsOn () =
+  production () && armsOnEnv
+
+
+{-# NOINLINE armsOnEnv #-}
+armsOnEnv :: Bool
+armsOnEnv = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_VOLATILE_ARMS"))
 
 
 -- | the load as the branch `body` with the pattern variables `ns` makes it: a volatile one becomes the plain read again when the branch
 -- builds no cell from them. (Applied to `ns` and `body` it is asked once for each variable: `building` is computed once.)
 armLoad :: [String] -> MExpr -> String -> String
 armLoad ns body =
-  if not volatileOn || not armsOn || building then id else plain
+  if not (volatileOn ()) || not (armsOn ()) || building then id else plain
   where
     building = stores (Set.fromList ns) body
     plain path =

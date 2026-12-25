@@ -37,6 +37,7 @@ import qualified Data.Set as Set
 import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
+import Ficus.DevBuild (production)
 import Ficus.Mono.Class
 import qualified Ficus.Mono.Erase as Erase
 import Ficus.Mono.Fixed (shrinkTo)
@@ -46,9 +47,14 @@ import Ficus.Mono.Ir
 import Ficus.Mono.Spec.Types (classOfM)
 
 
-{-# NOINLINE listFuseOn #-}
-listFuseOn :: Bool
-listFuseOn = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_LISTFUSE"))
+listFuseOn :: () -> Bool
+listFuseOn () =
+  production () && listFuseOnEnv
+
+
+{-# NOINLINE listFuseOnEnv #-}
+listFuseOnEnv :: Bool
+listFuseOnEnv = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_LISTFUSE"))
 
 
 -- | the program with the chains rewritten
@@ -59,7 +65,7 @@ listFuseProgram = fst . listFuseStats
 -- | the same, with the number of chains rewritten
 listFuseStats :: MProgram -> (MProgram, Int)
 listFuseStats prog
-  | not listFuseOn = (prog, 0)
+  | not (listFuseOn ()) = (prog, 0)
   | otherwise =
       let clones = mpClones prog
           env = mkEnv prog

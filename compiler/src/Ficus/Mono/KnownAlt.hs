@@ -48,6 +48,7 @@ import qualified Data.Set as Set
 import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
+import Ficus.DevBuild (production)
 import Ficus.Mono.Class
 import Ficus.Mono.Free (captures, patVars)
 import Ficus.Mono.Ir
@@ -55,9 +56,14 @@ import Ficus.Mono.Known (family, headOrSelf, knownOn, mapChildrenM, nodeCount, p
 import Ficus.Mono.KnownIter (isIterModule)
 
 
-{-# NOINLINE knownAltOn #-}
-knownAltOn :: Bool
-knownAltOn = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_K4"))
+knownAltOn :: () -> Bool
+knownAltOn () =
+  production () && knownAltOnEnv
+
+
+{-# NOINLINE knownAltOnEnv #-}
+knownAltOnEnv :: Bool
+knownAltOnEnv = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_K4"))
 
 
 maxAlts, maxCopy, loopDepth :: Int
@@ -106,7 +112,7 @@ bump key = modify' (\s -> s { sStats = Map.insertWith (+) key 1 (sStats s) })
 -- | the program with its choices unswitched, and the counters (empty when no site was found: the program is then the input)
 knownAltProgram :: MProgram -> (MProgram, [(String, Int)])
 knownAltProgram prog
-  | not (knownAltOn && knownOn) = (prog, [])
+  | not (knownAltOn () && knownOn ()) = (prog, [])
   | Map.findWithDefault 0 "k4-sites" (sStats st) == 0 = (prog, Map.toList (sStats st))
   | otherwise = (prog { mpClones = out }, Map.toList (sStats st))
   where

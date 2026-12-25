@@ -37,6 +37,7 @@ import qualified Data.Set as Set
 import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
+import Ficus.DevBuild (production)
 import Ficus.Mono.Free (captures)
 import Ficus.Mono.Ir
 import Ficus.Mono.Layout (objSizeClass)
@@ -47,9 +48,14 @@ import Ficus.Mono.Rc.Base (reuseOn, specOn)
 import Ficus.Mono.Rc.Mutate (descendRc)
 
 
-{-# NOINLINE tokenCallOn #-}
-tokenCallOn :: Bool
-tokenCallOn = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_REUSE_CALL"))
+tokenCallOn :: () -> Bool
+tokenCallOn () =
+  production () && tokenCallOnEnv
+
+
+{-# NOINLINE tokenCallOnEnv #-}
+tokenCallOnEnv :: Bool
+tokenCallOnEnv = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_REUSE_CALL"))
 
 
 -- | the largest number of copies in a program
@@ -90,7 +96,7 @@ type T a = State TS a
 -- | the program with the tokens passed on, and the lines of FICUS_TOKEN_STATS
 tokenCallProgram :: MProgram -> (MProgram, [String])
 tokenCallProgram program
-  | not (tokenCallOn && treesOn && reuseOn && specOn) = (program, [])
+  | not (tokenCallOn () && treesOn () && reuseOn && specOn) = (program, [])
   | otherwise =
       let clones = mpClones program
           caps = captures clones

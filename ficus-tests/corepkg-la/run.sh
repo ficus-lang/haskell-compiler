@@ -28,6 +28,8 @@ leg() {
   while [ "$1" != -- ]; do args+=("$1"); shift; done; shift
   project "$d" fic "$p"
   if ! build "$d" "$W/home/fic" "$d/build.log" "$NEW" make "src/$p.fic" "${args[@]}"; then fail "$p $t" "build failed"; head -20 "$d/build.log"; return; fi
+  # DEV-1: production C: --output=prog would be a development build, and --optimize refuses the programs' Debug
+  if [ "$t" = c ] && ! build "$d" "$W/home/fic" "$d/cc.log" gcc -std=c99 -ffp-contract=off -O2 prog.c -o prog -lm; then fail "$p $t" "gcc failed"; head -20 "$d/cc.log"; return; fi
   if ! grep -qF "$SAID" "$d/build.log"; then fail "$p $t" "the package was not replaced by the core package"; return; fi
   (cd "$d" && "${CAP[@]}" "$@" > out 2> err); rc=$?
   cat "$d/err" "$d/out" > "$d/trace"
@@ -39,7 +41,7 @@ for p in V3Basic M4Inverse VecSweep; do
   d=$W/$p/ref; project "$d" elm "$p"
   if build "$d" "$W/home/elm" "$d/build.log" "$OLD" make "src/$p.elm" --output=ref.js &&
      (cd "$d" && "${CAP[@]}" node -e 'require("./ref.js").Elm[process.argv[1]].init()' "$p" > trace 2> err) && [ -s "$d/trace" ]; then
-    leg "$p" c --output=prog -- ./prog
+    leg "$p" c --output=prog.c -- ./prog
     leg "$p" wasm --target=wasm --output=prog.wasm -- "$wasmtime" run prog.wasm
   else n=$((n+2)); fail "$p" "reference build or run failed"; failed=$((failed+1)); head -20 "$d/build.log" "$d/err" 2>/dev/null; fi
 done

@@ -45,19 +45,30 @@ import qualified Data.Set as Set
 import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
+import Ficus.DevBuild (production)
 import Ficus.Mono.Class
 import Ficus.Mono.Ir
 import qualified Ficus.Mono.Sized as Sized
 
 
-queryBoundEnabled :: Bool
-queryBoundEnabled = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_QUERYBOUND"))
-{-# NOINLINE queryBoundEnabled #-}
+queryBoundEnabled :: () -> Bool
+queryBoundEnabled () =
+  production () && queryBoundEnabledEnv
 
 
-udivEnabled :: Bool
-udivEnabled = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_UDIV"))
-{-# NOINLINE udivEnabled #-}
+{-# NOINLINE queryBoundEnabledEnv #-}
+queryBoundEnabledEnv :: Bool
+queryBoundEnabledEnv = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_QUERYBOUND"))
+
+
+udivEnabled :: () -> Bool
+udivEnabled () =
+  production () && udivEnabledEnv
+
+
+{-# NOINLINE udivEnabledEnv #-}
+udivEnabledEnv :: Bool
+udivEnabledEnv = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_UDIV"))
 
 
 -- `rLoose`: sup stands on a division whose divisor may be 0 or 1 (the dividend's own sup): true, but far above what the program reads

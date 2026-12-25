@@ -43,6 +43,7 @@ import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 import Text.Read (readMaybe)
 
+import Ficus.DevBuild (production)
 import Ficus.Mono.Class
 import Ficus.Mono.Free (captures, freeVars, patVars, refClass)
 import Ficus.Mono.Ir
@@ -52,9 +53,14 @@ import Ficus.Mono.LiftPlace (placeAfter)
 import qualified Ficus.Mono.Sized as Sized
 
 
-{-# NOINLINE liftOn #-}
-liftOn :: Bool
-liftOn = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_LIFT"))
+liftOn :: () -> Bool
+liftOn () =
+  production () && liftOnEnv
+
+
+{-# NOINLINE liftOnEnv #-}
+liftOnEnv :: Bool
+liftOnEnv = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_LIFT"))
 
 {-# NOINLINE workLimit #-}
 workLimit :: Int
@@ -69,7 +75,7 @@ liftProgram = fst . liftRun
 -- | the pass and its report (lines for FICUS_LIFT_STATS; empty when the pass is off)
 liftRun :: MProgram -> (MProgram, [String])
 liftRun prog
-  | not liftOn = (prog, [])
+  | not (liftOn ()) = (prog, [])
   | otherwise = rounds (1 :: Int) Set.empty
   where
     -- equal rule F values first: one of each

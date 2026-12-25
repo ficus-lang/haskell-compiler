@@ -17,6 +17,7 @@ import qualified System.Exit as Exit
 import qualified System.IO as IO
 import qualified System.Process as Proc
 
+import qualified Ficus.DevBuild as DevBuild
 import qualified NullDevice
 
 
@@ -25,7 +26,9 @@ import qualified NullDevice
 flags :: String -> [String] -> FilePath -> IO [String]
 flags prog more probeFile =
   do  off <- Env.lookupEnv "FICUS_NO_POPCNT"
+      dev <- DevBuild.get     -- DEV-1: a development build asks no question
       case off of
+        _ | dev -> return []
         Just "1" -> return []
         _ ->
           do  written <- E.try (writeFile probeFile probeProgram) :: IO (Either E.IOException ())

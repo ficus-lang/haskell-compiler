@@ -417,7 +417,8 @@ compileTo flag debug cFile exe objects linkFlags =
                 Left problem -> return (Left problem)
                 Right resource ->
                   do  popcnt <- NativePopcnt.flags (_prog cc) (_more cc) (cFile ++ ".popcnt.c")      -- RT-PERF1
-                      let args = _more cc ++ Native.ccFlags debug ++ popcnt ++ NativeHarden._compile h ++ [cFile] ++ objects ++ [resource, "-o", exe]
+                      flags <- Native.buildFlags debug
+                      let args = _more cc ++ flags ++ popcnt ++ NativeHarden._compile h ++ [cFile] ++ objects ++ [resource, "-o", exe]
                                  ++ linkFlags ++ ["-lm", "-static"] ++ systemLibs ++ NativeHarden._link h
                       Dir.createDirectoryIfMissing True (FP.takeDirectory exe)
                       run cc args "@@ C COMPILER FAILED"

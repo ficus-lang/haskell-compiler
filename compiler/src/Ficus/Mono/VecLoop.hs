@@ -28,6 +28,7 @@ import qualified Data.Set as Set
 import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
+import Ficus.DevBuild (production)
 import Ficus.Mono.Class
 import Ficus.Mono.Free (patVars)
 import Ficus.Mono.Ir
@@ -35,9 +36,14 @@ import Ficus.Mono.RangeGuardCheck (intKernel)
 import Ficus.Mono.Tail (selfCall, selfTailCalls)
 
 
-vecLoopEnabled :: Bool
-vecLoopEnabled = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_VECLOOP"))
-{-# NOINLINE vecLoopEnabled #-}
+vecLoopEnabled :: () -> Bool
+vecLoopEnabled () =
+  production () && vecLoopEnabledEnv
+
+
+{-# NOINLINE vecLoopEnabledEnv #-}
+vecLoopEnabledEnv :: Bool
+vecLoopEnabledEnv = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_VECLOOP"))
 
 
 -- | how deep calls are followed
@@ -76,7 +82,7 @@ hasSelfCall d e = Maybe.isJust (selfCall d e) || any (hasSelfCall d) (children e
 -- parameter.
 creepersOf :: Map.Map CloneId MDef -> MDef -> Int -> Set.Set Int
 creepersOf fns d counter
-  | not vecLoopEnabled = Set.empty
+  | not (vecLoopEnabled ()) = Set.empty
   | otherwise =
       case mdBody d of
         Just b -> creeping (turns Set.empty Set.empty b)

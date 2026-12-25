@@ -14,7 +14,7 @@ that needs more memory than any machine has when built with `--no-rc`.
 
 ## On several threads
 
-    ELM_HOME=<package cache> ficus make src/CountSplit.fic --output=countsplit
+    ELM_HOME=<package cache> ficus make src/CountSplit.fic --optimize --output=countsplit
     FIC_WORKERS=8 ./countsplit 10000000000000000      # 279238341033925
     FIC_WORKERS=8 ./countsplit -s 100000000000        # 4118054813, by sieving
 

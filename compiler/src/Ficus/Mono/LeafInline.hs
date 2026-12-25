@@ -32,14 +32,20 @@ import qualified Data.Set as Set
 import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
+import Ficus.DevBuild (production)
 import Ficus.Mono.Ir
 import Ficus.Mono.Known (nodeCount)
 import Ficus.Mono.Tail (selfTailCalls)
 
 
-leafInlineEnabled :: Bool
-leafInlineEnabled = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_LEAFINLINE"))
-{-# NOINLINE leafInlineEnabled #-}
+leafInlineEnabled :: () -> Bool
+leafInlineEnabled () =
+  production () && leafInlineEnabledEnv
+
+
+{-# NOINLINE leafInlineEnabledEnv #-}
+leafInlineEnabledEnv :: Bool
+leafInlineEnabledEnv = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_LEAFINLINE"))
 
 
 maxLeaf, maxDepth, maxBudget :: Int
@@ -51,7 +57,7 @@ maxBudget = 240
 -- | the leaves of the hot loops. `clones`: all of the program; `hot`: the bodies of the hot loops
 hotLeaves :: [MDef] -> Maybe CloneId -> [[MExpr]] -> Set.Set CloneId
 hotLeaves clones root hot
-  | not leafInlineEnabled = Set.empty
+  | not (leafInlineEnabled ()) = Set.empty
   | otherwise = Set.unions (map (fst . List.foldl' visit (Set.empty, 0) . calls) hot)
   where
     byId = Map.fromList [ (mdClone d, d) | d <- clones ]

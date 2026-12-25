@@ -71,7 +71,7 @@ def add_all(kit, work, elm, mingw, env, register, full=False, only=None):
 
     def build(proj, main, name, shims=(), cc=None):
         """(Windows executable, Linux executable) of one program, both from the C of the Windows build"""
-        sh([elm, "make", main, "--output=" + name, "--target=win64", "--cc=" + (cc or mingw), "+RTS", "-M6g", "-RTS"], cwd=proj, env=env)
+        sh([elm, "make", main, "--optimize", "--output=" + name, "--target=win64", "--cc=" + (cc or mingw), "+RTS", "-M6g", "-RTS"], cwd=proj, env=env)
         lin = os.path.join(proj, name + ".linux")
         sh(["gcc", "-std=c99", "-ffp-contract=off", "-O2", "-w", "-I" + RUNTIME, os.path.join(proj, "elm-stuff", "ficus-native", name + ".exe.c")] + list(shims)
            + ["-o", lin, "-lm", "-lpthread"])
@@ -172,5 +172,5 @@ def reactor(kit, work, elm, mingw, env, case, settings):
     settings(proj, [os.path.join(HERE, "cases", "win-watch", "shim.c")])
     e = dict(env, PATH=os.path.dirname(mingw) + os.pathsep + env.get("PATH", ""))
     for out, target in (("win-reactor-linux.gui", "native"), ("win-reactor.gui", "win64")):
-        sh([ficus, "make", "src/Main.fic", "--output=" + out, "--target=" + target] + (["--cc=" + mingw] if target == "win64" else []) + ["+RTS", "-M6g", "-RTS"], cwd=proj, env=e)
+        sh([ficus, "make", "src/Main.fic", "--optimize", "--output=" + out, "--target=" + target] + (["--cc=" + mingw] if target == "win64" else []) + ["+RTS", "-M6g", "-RTS"], cwd=proj, env=e)
     case("win-reactor", (proj + "/win-reactor.exe", proj + "/win-reactor-linux.gui"), {"exit": 0, "timeout": 60})

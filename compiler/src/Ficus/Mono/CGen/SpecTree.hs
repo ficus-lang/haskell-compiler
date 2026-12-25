@@ -52,7 +52,7 @@ spTakes (Sp _ _ bs _) = bs
 -- one of them) gives a count to; the result is what is left of `body`
 specChain :: String -> [Class] -> [(String, Class, Int)] -> Maybe String -> MExpr -> CG MExpr
 specChain s fcs bs mt body =
-  let (inner, rest) = if treesOn then chainOf [ v | (v, _, _) <- bs ] body else ([], body)
+  let (inner, rest) = if treesOn () then chainOf [ v | (v, _, _) <- bs ] body else ([], body)
   in
   if null inner
     then do { specCode s fcs bs mt; return body }

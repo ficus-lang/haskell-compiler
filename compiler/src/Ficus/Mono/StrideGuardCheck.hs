@@ -116,8 +116,8 @@ noEnv = Env Map.empty Map.empty Map.empty Map.empty Map.empty
 
 
 -- GG-1: ranges are followed only when a rule uses them
-boundsOn :: Bool
-boundsOn = QB.queryBoundEnabled || QB.udivEnabled
+boundsOn :: () -> Bool
+boundsOn () = QB.queryBoundEnabled () || QB.udivEnabled ()
 
 
 type Clones = Map.Map CloneId MDef
@@ -229,7 +229,7 @@ structOf env e = case mNode e of { MLocal n -> Map.lookup n (enStructs env); _ -
 -- | GG-1: the vector parameter, or the vector field of a struct parameter, that an expression is
 refOf :: Env -> MExpr -> Maybe BoundVec
 refOf env e
-  | not boundsOn = Nothing
+  | not (boundsOn ()) = Nothing
   | otherwise =
       case mNode e of
         MLocal n -> Map.lookup n (enRefs env)
@@ -240,7 +240,7 @@ refOf env e
 -- | GG-1: the range of an Int expression (Ficus.Mono.QueryBound). `path`: the helpers that this expression is in
 rangeOf :: Helpers -> [CloneId] -> Env -> MExpr -> Maybe QB.Range
 rangeOf hs path env e
-  | not boundsOn = Nothing
+  | not (boundsOn ()) = Nothing
   | otherwise =
       case mNode e of
         MLit (LInt n) | mRep e == CI64 -> QB.litRange n
@@ -290,7 +290,7 @@ helpersOf program caps =
   Map.fromList
     [ (mdClone d, d)
     | d <- mpClones program, mdKind d == Function, Just (mdClone d) /= mpMain program, not (mdCapsOwned d), Just b <- [mdBody d]
-    , null (Map.findWithDefault [] (mdClone d) caps) || (hoisted d && unrollEnabled), atMost maxHelper b >= 0, null (selfTailCalls d), distinctParams d ]
+    , null (Map.findWithDefault [] (mdClone d) caps) || (hoisted d && unrollEnabled ()), atMost maxHelper b >= 0, null (selfTailCalls d), distinctParams d ]
 
 
 -- | GG-1 rule 3 (FICUS_NO_UNROLL=1 off): a local value of a polymorphic type (`step = if .. then 1 else 0`: a `number`), which the
@@ -339,8 +339,8 @@ data Shape =
 headEnv :: MDef -> Env
 headEnv d =
   Env (Map.fromList [ (n, parameter i) | (i, (n, CI64)) <- params ]) (Map.fromList [ (n, i) | (i, (n, CRef)) <- params ])
-      (if boundsOn then Map.fromList [ (n, QB.atomRange (BoundParam i)) | (i, (n, CI64)) <- params ] else Map.empty)
-      (if boundsOn then Map.fromList [ (n, BVecParam i) | (i, (n, CRef)) <- params ] else Map.empty)
+      (if boundsOn () then Map.fromList [ (n, QB.atomRange (BoundParam i)) | (i, (n, CI64)) <- params ] else Map.empty)
+      (if boundsOn () then Map.fromList [ (n, BVecParam i) | (i, (n, CRef)) <- params ] else Map.empty)
       (Map.fromList [ (n, i) | (i, (n, CStruct _)) <- params ])
   where params = zip [0 ..] (mdParams d)
 
@@ -366,7 +366,7 @@ shapeOf hs fns d =
         case List.nub (forms x) of
           [Just f] | Just s <- stepOf x up f, fixed s ->
             let follows i = all (== Just (plusStep i s)) (forms i)
-                followers = if up && vecLoopEnabled then Set.fromList [ i | i <- ints, i /= x, not (Set.member i steady), follows i ] else Set.empty
+                followers = if up && vecLoopEnabled () then Set.fromList [ i | i <- ints, i /= x, not (Set.member i steady), follows i ] else Set.empty
                 creepers = if up then Set.difference (creepersOf fns d x) (Set.union steady followers) else Set.empty
             in Right (Shape x up end s steady vecs flipped followers creepers structs)
           _ -> Left "step"
@@ -404,7 +404,7 @@ exitOf hs d env e =
 -- VEC-LOOP R1: `x < end` (or `end > x`) with the turns behind it and none in the else branch
 flippedTest :: Helpers -> MDef -> Env -> MExpr -> MExpr -> MExpr -> Maybe (Int, StrideTerm)
 flippedTest hs d env c t f
-  | not vecLoopEnabled || not (hasSelfCall d t) || hasSelfCall d f = Nothing
+  | not (vecLoopEnabled ()) || not (hasSelfCall d t) || hasSelfCall d f = Nothing
   | otherwise =
       case exitTest hs env c of
         Just (x, False, end) | Just _ <- intKernel "lt" c -> Just (x, end)
@@ -515,7 +515,7 @@ stripLoop :: Helpers -> MDef -> Shape -> Bool -> [StrideTest] -> [BoundTest] -> 
 stripLoop hs d sh ranges tests bounds copies next =
   runState (top (headEnv d) (Maybe.fromMaybe (MExpr CUnit (MLit LUnit)) (mdBody d))) (walk copies next)
   where
-    cx = Cx hs sh tests bounds (ranges && boundsOn)
+    cx = Cx hs sh tests bounds (ranges && boundsOn ())
     top env e =
       case mNode e of
         MLetVal n v b -> do { b' <- top (bind hs [] env n v) b; return e { mNode = MLetVal n v b' } }
@@ -565,7 +565,7 @@ strip cx path env e =
       do  gone <- maybe (return False) (\(is, v) -> proved is v) (updateTests e)
           args' <- mapM (go env) args
           -- GG-1 rule 2: an unsigned division of a value >= 0
-          let unsigned = if QB.udivEnabled && cxRanges cx && not gone then QB.unsignedKernel (rangeOf hs path env) e else Nothing
+          let unsigned = if QB.udivEnabled () && cxRanges cx && not gone then QB.unsignedKernel (rangeOf hs path env) e else Nothing
           case unsigned of
             Just (k', needs) | steadyAtoms needs ->
               do  modify' (\s -> s { srRewrites = srRewrites s + 1, srNeeds = Set.union needs (srNeeds s) })
@@ -617,7 +617,7 @@ strip cx path env e =
 
     -- GG-1: the names that the branches of a condition know more of
     narrow held c
-      | not QB.queryBoundEnabled || not (cxRanges cx) = env
+      | not (QB.queryBoundEnabled ()) || not (cxRanges cx) = env
       | otherwise = env { enRanges = foldr (uncurry Map.insert) (enRanges env) (QB.narrowed (\n -> Map.lookup n (enRanges env)) held c) }
 
     -- GG-1: atoms that are the same in every turn (by the shape of the loop)
@@ -636,7 +636,7 @@ strip cx path env e =
               byForms = and [ case k of { Right _ -> True; Left _ -> False } | k <- known ]
           modify' (\s -> s { srSeen = (forms, vec) : srSeen s, srGone = if ok then ts ++ srGone s else srGone s })
           -- GG-1 rule 4: a test that no form proves, by the range of its indices
-          case (if byForms || not QB.queryBoundEnabled || not (cxRanges cx) then Nothing else boundsOf is v) of
+          case (if byForms || not (QB.queryBoundEnabled ()) || not (cxRanges cx) then Nothing else boundsOf is v) of
             Just (bts, needs) ->
               do  let claimed = all (`elem` cxBounds cx) bts
                   modify' (\s -> s { srSeenB = bts ++ srSeenB s

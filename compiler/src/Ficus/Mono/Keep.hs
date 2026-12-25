@@ -34,6 +34,7 @@ module Ficus.Mono.Keep
 
 
 import qualified Data.Map.Strict as Map
+import Ficus.DevBuild (production)
 import Ficus.Mono.Class
 import Ficus.Mono.Free (patBinders)
 import Ficus.Mono.Ir
@@ -44,9 +45,14 @@ import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
 
-{-# NOINLINE keepOn #-}
-keepOn :: Bool
-keepOn = unsafePerformIO (do { a <- lookupEnv "FICUS_NO_REUSE_KEEP"; b <- lookupEnv "FICUS_NO_REUSE_TREES"; return (a /= Just "1" && b /= Just "1") })
+keepOn :: () -> Bool
+keepOn () =
+  production () && keepOnEnv
+
+
+{-# NOINLINE keepOnEnv #-}
+keepOnEnv :: Bool
+keepOnEnv = unsafePerformIO (do { a <- lookupEnv "FICUS_NO_REUSE_KEEP"; b <- lookupEnv "FICUS_NO_REUSE_TREES"; return (a /= Just "1" && b /= Just "1") })
 
 
 -- | the entry of a keep list that stands for the header
@@ -229,7 +235,7 @@ data Env =
 -- | the counted program with the keep list of every `MReuse`
 keepProgram :: MProgram -> MProgram
 keepProgram program =
-  if keepOn then program { mpClones = map def (mpClones program) } else program
+  if keepOn () then program { mpClones = map def (mpClones program) } else program
   where
     def d = case mdBody d of { Just b | hasReuse b -> d { mdBody = Just (go (Env 0 Map.empty Map.empty Map.empty) b) }; _ -> d }
     hasReuse e = case mNode e of { MReuse _ _ _ -> True; _ -> any hasReuse (children e) }

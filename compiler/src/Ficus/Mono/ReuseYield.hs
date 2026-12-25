@@ -34,6 +34,7 @@ module Ficus.Mono.ReuseYield
 import qualified Data.Map.Strict as Map
 import Data.Maybe (isJust)
 import qualified Data.Set as Set
+import Ficus.DevBuild (production)
 import Ficus.Mono.Class
 import Ficus.Mono.Free (freeVars, patBinders)
 import Ficus.Mono.Ir
@@ -46,15 +47,20 @@ import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
 
-{-# NOINLINE yieldOn #-}
-yieldOn :: Bool
-yieldOn = treesOn && unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_REUSE_YIELD"))
+yieldOn :: () -> Bool
+yieldOn () =
+  treesOn () && production () && yieldOnEnv
+
+
+{-# NOINLINE yieldOnEnv #-}
+yieldOnEnv :: Bool
+yieldOnEnv = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_REUSE_YIELD"))
 
 
 -- | the clones whose result is always a new object (or a constructor without arguments); empty when the rule is off
 freshClones :: [MDef] -> Set.Set CloneId
 freshClones clones =
-  if yieldOn then shrink (Map.keysSet needs) else Set.empty
+  if yieldOn () then shrink (Map.keysSet needs) else Set.empty
   where
     byId = Map.fromList [ (mdClone d, d) | d <- clones ]
     -- the clones whose freshness each candidate needs
@@ -93,7 +99,7 @@ heldName = "_held"
 
 -- | the expression with the tokens of the cases on fresh results in it placed, as `heldName`
 holdFresh :: Set.Set CloneId -> Map.Map CloneId [(String, Class)] -> MExpr -> MExpr
-holdFresh fresh caps e0 = if yieldOn && hasCase e0 then go Set.empty e0 else e0
+holdFresh fresh caps e0 = if yieldOn () && hasCase e0 then go Set.empty e0 else e0
   where
     hasCase e = case mNode e of { MCase _ _ -> True; _ -> any hasCase (children e) }
     -- `names`: the variables that a `let` binds to a fresh result
@@ -118,7 +124,7 @@ holdFresh fresh caps e0 = if yieldOn && hasCase e0 then go Set.empty e0 else e0
 -- | the expression without the held tokens
 release :: MExpr -> MExpr
 release e =
-  if not yieldOn then e else
+  if not (yieldOn ()) then e else
   case mNode e of
     MReuse t _ x | t == heldName -> release x
     MFreeTok t x | t == heldName -> release x
@@ -129,6 +135,6 @@ release e =
 placeYield :: Set.Set CloneId -> Map.Map CloneId [(String, Class)] -> Cell -> String -> Int -> MExpr -> Maybe MExpr
 placeYield fresh caps cell tok k e =
   let held = holdFresh fresh caps e
-  in if keepOn || (yieldOn && hasHeld held) then fmap release (placeFor (Just (cellOfVars cell)) tok k held) else placeToken tok k e
+  in if keepOn () || (yieldOn () && hasHeld held) then fmap release (placeFor (Just (cellOfVars cell)) tok k held) else placeToken tok k e
   where
     hasHeld x = case mNode x of { MReuse t _ _ | t == heldName -> True; _ -> any hasHeld (children x) }

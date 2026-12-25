@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """W1 (docs/WASM-DESIGN.md section 4): do the library kernels recurse on data size on wasm32?
 
-One small program per check (a Platform.worker that prints one Debug.log line), built native (`make --output=x`, the big
-stack: the reference) and with --target=wasm, run under wasmtime with its default max-wasm-stack. Each check is SAME (wasm
+One small program per check (a Platform.worker that prints one Debug.log line), built native (`make --output=x.c` and gcc -O2, the big
+stack: the reference; DEV-1: `--output=x` is a development build, and --optimize refuses Debug) and with --target=wasm, run under wasmtime with its default max-wasm-stack. Each check is SAME (wasm
 output = native output), or STACK with the engine stack it needs (smallest max-wasm-stack that passes), or FAIL.
 Expected STACK rows are listed in KNOWN with the reason; anything else is a failure.
 
@@ -127,7 +127,8 @@ def one(name, expr, elm, work, expect=None):
     json.dump({"type": "application", "source-directories": ["src"], "elm-version": "0.19.3",
                "dependencies": {"direct": {"elm/core": "1.0.5", "elm/json": "1.1.3"}, "indirect": {}},
                "test-dependencies": {"direct": {}, "indirect": {}}}, open(os.path.join(d, "elm.json"), "w"))
-    rc, so, se = sh([elm, "make", "src/Main.fic", "--output=native"], cwd=d)
+    rc, so, se = sh([elm, "make", "src/Main.fic", "--output=native.c"], cwd=d)
+    if rc == 0: rc, so, se = sh(["gcc", "-std=c99", "-ffp-contract=off", "-O2", "native.c", "-o", "native", "-lm"], cwd=d)
     if rc != 0: return "FAIL", "native build: " + (se or so).strip()[-300:]
     rc, want, se = sh([os.path.join(d, "native")])
     if rc != 0: return "FAIL", "native run: exit %d %s" % (rc, se.strip()[-200:])

@@ -69,8 +69,19 @@ ficus make src/Hello.fic --output=hello
 ```
 
 This prints `Hello from Ficus!`. An output name without an extension asks for an executable. Ficus writes the C to
-`elm-stuff/ficus-native/hello.c` and compiles it with `$CC` (default `cc`) at `-O2`. Add `--cc=clang` to pick a different
-compiler, or `--debug` to build with `-O0 -g`. `--output=hello.c` writes only the C.
+`elm-stuff/ficus-native/hello.c` and compiles it.
+
+This is a **development build**: it is made quickly, but the program runs several times slower than it could. When you want
+speed, or give the program to somebody, make the production build:
+
+```
+ficus make src/Hello.fic --optimize --output=hello
+```
+
+`--optimize` refuses programs that use `Debug`. A development build uses `$CC` if it is set, else `tcc`, `clang` or `gcc`, the
+first one it finds (`tcc` is by far the fastest compiler); a production build uses `$CC`, else `cc`. Add `--cc=clang` to pick a
+different compiler, or `--debug` to build with `-O0 -g`. `--output=hello.c` writes only the C, of the production build (with
+`--dev`, of the development build).
 
 ## Run it
 
@@ -78,7 +89,8 @@ compiler, or `--debug` to build with `-O0 -g`. `--output=hello.c` writes only th
 ficus run src/Hello.fic
 ```
 
-This builds a temporary executable, runs it, deletes it and exits with the program's exit code. Build messages go to stderr.
+This builds a temporary executable (a development build; `ficus run --optimize` for production), runs it, deletes it and exits
+with the program's exit code. Build messages go to stderr.
 A browser program is refused: build it with `ficus make` and open the page.
 Arguments after `--` go to the program as its flags, as a JSON list of strings, for a `Program (List String) ...`:
 

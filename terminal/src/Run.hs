@@ -25,6 +25,7 @@ import qualified WinHost
 data Flags =
   Flags
     { _debug :: Bool
+    , _optimize :: Bool     -- DEV-1: the production build (DevMode)
     , _cc :: Maybe String
     }
 
@@ -38,7 +39,7 @@ splitArgs args =
 
 
 run :: [String] -> FilePath -> Flags -> IO ()
-run progArgs path (Flags debug cc) =
+run progArgs path (Flags debug optimize cc) =
   do  tmp <- Dir.getTemporaryDirectory
       (exe, h) <- IO.openTempFile tmp (WinHost.withExe "ficus-run")     -- WIN-D3: Windows starts NAME.exe only
       IO.hClose h
@@ -49,7 +50,7 @@ run progArgs path (Flags debug cc) =
                   Just root -> removeQuietly (R.toAbsolutePath root (R.Relative (Native.cPathFor exe)))
                   Nothing -> return ()
       code <- flip E.finally cleanup $
-        do  CommandIO.toStderr (Make.run [path] (Make.Flags debug False (Just (Make.Exe exe False)) Nothing Nothing False False cc Nothing Nothing Nothing False False False))
+        do  CommandIO.toStderr (Make.run [path] (Make.Flags debug optimize (Just (Make.Exe exe False)) Nothing Nothing False False cc Nothing Nothing Nothing False False False False))
             Proc.withCreateProcess ((Proc.proc exe progArgs) { Proc.delegate_ctlc = True })
               (\_ _ _ p -> Proc.waitForProcess p)
       CommandIO.exitAsProgram code

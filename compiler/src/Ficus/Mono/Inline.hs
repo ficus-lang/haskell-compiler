@@ -115,7 +115,7 @@ sizeLimit = 80
 inlineProgram :: MProgram -> MProgram
 inlineProgram program =
   let p1 = fst (inlineStats program)
-  in if knownOn && inline2On && inlineOn then fst (inlineStats p1) else p1
+  in if knownOn () && inline2On && inlineOn then fst (inlineStats p1) else p1
 
 
 -- | the same, with the number of applications of rule (A) and of rule (B)
@@ -137,13 +137,13 @@ table clones =
   let owners = Set.fromList [ o | d <- clones, Just o <- [mdLifted d] ]
       lifted = Set.fromList [ mdClone d | d <- clones, mdLifted d /= Nothing ]
       -- H16 W3: with the Known pass on, a reference to a lifted clone that captures nothing does not disqualify a body (it needs no scope)
-      caps = if knownOn then captures clones else Map.empty
-      liftedCap = Set.fromList [ mdClone d | d <- clones, mdLifted d /= Nothing, not (knownOn && null (Map.findWithDefault [("", CRef)] (mdClone d) caps)) ]
+      caps = if knownOn () then captures clones else Map.empty
+      liftedCap = Set.fromList [ mdClone d | d <- clones, mdLifted d /= Nothing, not (knownOn () && null (Map.findWithDefault [("", CRef)] (mdClone d) caps)) ]
       -- H16 W5: a lifted clone that captures nothing (the Known pass's copies of the parser combinators' lambdas) may be inlined like a global
       -- function. A clone with captures stays out (its body names its owner's variables). A clone is never put in place of a call inside its own
       -- call cycle (`inlineDef` drops it from the table there; a self call is refused below).
       sccs = Map.fromList [ (c, i) | (i, Graph.CyclicSCC cs) <- zip [0 :: Int ..] (Graph.stronglyConnComp [ (mdClone d, mdClone d, maybe [] exprRefs (mdBody d)) | d <- clones ]), c <- cs ]
-      liftedFree d = knownOn && liftedInlineOn && mdLifted d /= Nothing && null (Map.findWithDefault [("", CRef)] (mdClone d) caps)
+      liftedFree d = knownOn () && liftedInlineOn && mdLifted d /= Nothing && null (Map.findWithDefault [("", CRef)] (mdClone d) caps)
       ok d = mdKind d == Function && (mdLifted d == Nothing || liftedFree d) && not (Set.member (mdClone d) owners)
              && case mdBody d of
                   Just b -> sizeAtMost sizeLimit b && mdClone d `notElem` exprRefs b && not (hasLam b) && not (hasRecordPat b) && not (any (`Set.member` liftedCap) (exprRefs b))
@@ -301,7 +301,7 @@ rw tab (MExpr cls node) =
                 Just e' -> do { (n, a, b) <- get; put (n, a, b + 1); return e' }
                 Nothing -> put saved >> return e
         -- rule (I), H16 W5 rule 1c: `case x of C y1 .. yn -> C y1 .. yn` returns `x` (also retyped, `Bad c m` at `Step a` rebuilt at `Step b`)
-        MCase scrut bs | knownOn && identOn, Just mk <- caseIdentity cls scrut bs -> mk
+        MCase scrut bs | knownOn () && identOn, Just mk <- caseIdentity cls scrut bs -> mk
         _ -> return e
   where
     sub = descend (rw tab)

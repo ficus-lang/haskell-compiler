@@ -66,7 +66,7 @@ ownCtx fresh caps clones = OwnCtx (Map.fromList [ (mdClone d, d) | d <- clones ]
 -- | the clones with `mdOwn` inferred; `root` (the `main` value) is left alone
 inferBorrow :: Map.Map String UnionShape -> Maybe CloneId -> [MDef] -> [MDef]
 inferBorrow unions root clones0
-  | hybridRule && pathRule =
+  | hybridRule && pathRule () =
       -- PERF-borrow: the fixed point with the path rule lies below the one without it, which is therefore found by going on from there
       -- REUSE-2 2c: and it is the one without the two rules of that slice, so that `keepTails` sees what any of the three made borrowed
       let narrow = go byCalls cands True everyClone (map start clones0)
@@ -102,7 +102,7 @@ inferBorrow unions root clones0
     cands = candsWith fresh
     candsBefore = if Set.null fresh then cands else candsWith Set.empty          -- no token yields (Ficus.Mono.ReuseYield)
     candsWith fr = if reuseRule then Map.fromList [ (mdClone d, ns) | d <- clones0, mdKind d == Function, let ns = reuseOwned fr caps d, not (Set.null ns) ] else Map.empty
-    byCalls = callerRule && not (Map.null cands)
+    byCalls = callerRule () && not (Map.null cands)
     facts = callFacts caps clones0
     -- `able`: the candidates to go by. One round after another until no parameter changes; `changed`: the clones that the round before changed. What `step` finds for a
     -- clone depends on the clone, on those its body names and on what its callers pass, so a clone for which none of it changed keeps
@@ -334,7 +334,7 @@ reuseOwned fresh caps d =
         | (n, p, b) <- reuseCandidates body, n `elem` map fst (mdParams d)
         , let free = freeVars caps b
         , Map.notMember n free
-        , if treesOn then isJust (cellArgs p) && treeReuses (Map.keysSet free) p (holdFresh fresh caps b) else flatReuses p b ]
+        , if treesOn () then isJust (cellArgs p) && treeReuses (Map.keysSet free) p (holdFresh fresh caps b) else flatReuses p b ]
   where
     flatReuses p b = not (null [ () | Just cell <- [cellOfPat p], Just k <- [objSizeClass (cellFields cell)], Just _ <- [placeToken "tok" k b] ])
 

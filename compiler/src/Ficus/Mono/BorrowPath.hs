@@ -25,14 +25,20 @@ import qualified Data.Set as Set
 import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
+import Ficus.DevBuild (production)
 import Ficus.Mono.Free (patBinders)
 import Ficus.Mono.Ir
 
 
-{-# NOINLINE pathRule #-}
 -- | on unless `FICUS_NO_BORROW_PATH=1` (the C is then that of the compiler before this rule, byte for byte)
-pathRule :: Bool
-pathRule = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_BORROW_PATH"))
+pathRule :: () -> Bool
+pathRule () =
+  production () && pathRuleEnv
+
+
+{-# NOINLINE pathRuleEnv #-}
+pathRuleEnv :: Bool
+pathRuleEnv = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_BORROW_PATH"))
 
 
 -- | what a path does with the parts of a parameter, a sum: 1 consumes one, 2 gives one to a recursion. An Int and no pair of Bool: the

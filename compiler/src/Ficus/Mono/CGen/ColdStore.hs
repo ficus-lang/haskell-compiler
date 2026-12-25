@@ -19,12 +19,18 @@ module Ficus.Mono.CGen.ColdStore
 import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
+import Ficus.DevBuild (production)
 import Ficus.Mono.VecStore (Store(..))
 
 
-coldOn :: Bool
-coldOn = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_COLD_STORE"))
-{-# NOINLINE coldOn #-}
+coldOn :: () -> Bool
+coldOn () =
+  production () && coldOnEnv
+
+
+{-# NOINLINE coldOnEnv #-}
+coldOnEnv :: Bool
+coldOnEnv = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_COLD_STORE"))
 
 
 -- | the slow path statement (starting with `else`) of a checked update: store, C type of the element, the vector's variable, the
@@ -32,7 +38,7 @@ coldOn = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_COLD_STORE"))
 coldSet :: Store -> String -> String -> String -> String -> String -> String
 coldSet st ty t i val wh =
   case st of
-    Narrow _ | coldOn ->
+    Narrow _ | coldOn () ->
       "else { " ++ ty ++ " c_" ++ val ++ " = " ++ val ++ "; " ++ t ++ " = fic_vector_set(" ++ i ++ ", &c_" ++ val ++ ", " ++ t ++ ", " ++ wh ++ "); }"
     _ ->
       "else " ++ t ++ " = fic_vector_set(" ++ i ++ ", &" ++ val ++ ", " ++ t ++ ", " ++ wh ++ ");"

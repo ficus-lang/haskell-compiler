@@ -24,20 +24,26 @@ module Ficus.Mono.RecAbi
 import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
+import Ficus.DevBuild (production)
 import Ficus.Mono.Ir
 import Ficus.Mono.IterState (stateProgramWith)
 import Ficus.Mono.KnownIter (isIterModule)
 
 
-{-# NOINLINE recAbiOn #-}
-recAbiOn :: Bool
-recAbiOn = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_RECABI"))
+recAbiOn :: () -> Bool
+recAbiOn () =
+  production () && recAbiOnEnv
+
+
+{-# NOINLINE recAbiOnEnv #-}
+recAbiOnEnv :: Bool
+recAbiOnEnv = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_RECABI"))
 
 
 -- | `base`: the first clone id Known could hand out (as for IterState and Unbox)
 recAbiProgram :: Int -> MProgram -> (MProgram, [(String, Int)])
 recAbiProgram base prog
-  | not recAbiOn = (prog, [])
+  | not (recAbiOn ()) = (prog, [])
   | otherwise = stateProgramWith loop "recabi" base prog
   where
     loop d = not (isIterModule (mdName d)) && maybe False (elem (mdClone d) . exprRefs) (mdBody d)

@@ -39,6 +39,7 @@ import qualified Data.Set as Set
 import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
+import Ficus.DevBuild (production)
 import Ficus.Mono.Class
 import Ficus.Mono.Free (captures, freeVars, patVars)
 import Ficus.Mono.Tail (selfTailCalls)
@@ -55,9 +56,14 @@ hoistCopy = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_HOIST_DISPATCH
 
 
 -- | FICUS_NO_HOIST=1: no claims, no unique clones (every update tests the count, as before HOIST-1)
-hoistEnabled :: Bool
-hoistEnabled = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_HOIST"))
-{-# NOINLINE hoistEnabled #-}
+hoistEnabled :: () -> Bool
+hoistEnabled () =
+  production () && hoistEnabledEnv
+
+
+{-# NOINLINE hoistEnabledEnv #-}
+hoistEnabledEnv :: Bool
+hoistEnabledEnv = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_HOIST"))
 
 
 data Root = RParam Int | RFresh String
@@ -113,7 +119,7 @@ type W a = State St a
 -- | the program with its uniqueness claims and unique clones (unchanged when the pass is off or finds nothing)
 hoistProgram :: MProgram -> MProgram
 hoistProgram program
-  | not hoistEnabled = program
+  | not (hoistEnabled ()) = program
   | otherwise =
       let clones = mpClones program
           caps = captures clones

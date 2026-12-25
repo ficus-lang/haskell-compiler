@@ -55,6 +55,7 @@ module Ficus.Mono.ReuseTree
 import Data.Maybe (isJust)
 import qualified Data.List as List
 import qualified Data.Set as Set
+import Ficus.DevBuild (production)
 import Ficus.Mono.Class
 import Ficus.Mono.Free (patBinders, refClass)
 import Ficus.Mono.Ir
@@ -65,9 +66,14 @@ import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
 
-{-# NOINLINE treesOn #-}
-treesOn :: Bool
-treesOn = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_REUSE_TREES"))
+treesOn :: () -> Bool
+treesOn () =
+  production () && treesOnEnv
+
+
+{-# NOINLINE treesOnEnv #-}
+treesOnEnv :: Bool
+treesOnEnv = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_REUSE_TREES"))
 
 
 -- | the variable that is the n-th named inner cell. No name of a program starts with an underscore, and no other pass makes this one
@@ -220,7 +226,7 @@ planArg reuse used i fc q ps =
 
 -- | the placement of one token, of the cell `cell`: by kept fields (slice 2c, Ficus.Mono.Keep), else the first fitting application
 placeFor :: Maybe KeepCell -> String -> Int -> MExpr -> Maybe MExpr
-placeFor cell tok k = if keepOn then placeBest tok k cell else placeOver tok k
+placeFor cell tok k = if keepOn () then placeBest tok k cell else placeOver tok k
 
 
 -- | `Ficus.Mono.Reuse.placeToken` for one more token: the body with the token (named `tok`, size class `k`) used by the first

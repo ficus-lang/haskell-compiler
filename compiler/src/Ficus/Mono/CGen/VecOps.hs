@@ -28,6 +28,7 @@ import qualified Data.Map as Map
 import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
+import Ficus.DevBuild (production)
 import Ficus.Mono.CGen.CText (localName)
 import Ficus.Mono.Class
 import Ficus.Mono.Ir
@@ -35,15 +36,20 @@ import Ficus.Mono.Kernel (vectorKernelId)
 import Ficus.Mono.RangeGuardCheck (indexTest, intKernel)
 
 
-{-# NOINLINE vecOpsEnabled #-}
-vecOpsEnabled :: Bool
-vecOpsEnabled = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_VECOPS"))
+vecOpsEnabled :: () -> Bool
+vecOpsEnabled () =
+  production () && vecOpsEnabledEnv
+
+
+{-# NOINLINE vecOpsEnabledEnv #-}
+vecOpsEnabledEnv :: Bool
+vecOpsEnabledEnv = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_VECOPS"))
 
 
 -- | the index and the length of a range test that one unsigned comparison makes
 unsignedTest :: MExpr -> Maybe (MExpr, MExpr)
 unsignedTest e
-  | vecOpsEnabled
+  | vecOpsEnabled ()
   , Just (i, _) <- indexTest e
   , MIf [(_, b)] _ <- mNode e
   , Just [_, len] <- intKernel "lt" b = Just (i, len)
@@ -53,7 +59,7 @@ unsignedTest e
 -- | the lines that stand before the head of a copy loop
 copyLoop :: Map.Map CloneId MDef -> MDef -> Maybe [String]
 copyLoop clones d
-  | vecOpsEnabled
+  | vecOpsEnabled ()
   , mdKind d == Function
   , Just (MExpr _ (MIf [(test, again)] _)) <- mdBody d
   , Just [MExpr _ (MLocal n), zero] <- intKernel "gt" test

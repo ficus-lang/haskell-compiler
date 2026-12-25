@@ -26,6 +26,7 @@ import qualified Data.Set as Set
 import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
+import Ficus.DevBuild (production)
 import Ficus.Mono.Class
 import Ficus.Mono.Free (captures)
 import Ficus.Mono.Ir
@@ -35,9 +36,14 @@ import Ficus.Mono.Reenter (comesBack)
 import Ficus.Mono.Tail (selfTailCalls)
 
 
-rangeGuardEnabled :: Bool
-rangeGuardEnabled = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_RANGEGUARD"))
-{-# NOINLINE rangeGuardEnabled #-}
+rangeGuardEnabled :: () -> Bool
+rangeGuardEnabled () =
+  production () && rangeGuardEnabledEnv
+
+
+{-# NOINLINE rangeGuardEnabledEnv #-}
+rangeGuardEnabledEnv :: Bool
+rangeGuardEnabledEnv = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_RANGEGUARD"))
 
 
 -- | the greatest size of F
@@ -48,7 +54,7 @@ maxNodes = 80
 -- | the program with its claims, and the counters. `unswitched`: Ficus.Mono.KnownAlt has copied loops in this program
 rangeGuardProgram :: Bool -> MProgram -> (MProgram, [(String, Int)])
 rangeGuardProgram unswitched program
-  | not rangeGuardEnabled = (program, [])
+  | not (rangeGuardEnabled ()) = (program, [])
   | otherwise =
       ( program { mpGuards = Map.fromList [ (c, u) | (c, Right u) <- results ] }
       , Map.toList (Map.fromListWith (+) [ (either ("range-guard-refused-" ++) (const "range-guard") r, 1) | (_, r) <- results ]) )

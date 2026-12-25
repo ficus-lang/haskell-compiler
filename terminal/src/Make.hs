@@ -30,6 +30,7 @@ import qualified Elm.ModuleName as ModuleName
 import qualified Build
 import qualified Elm.Details as Details
 import qualified Ficus.CorePackages as CorePackages
+import qualified Ficus.DevBuild as DevBuild
 import qualified Ficus.Flags as Flags
 import qualified GitCommands
 import qualified Ficus.Mono.CGen as CGen
@@ -46,6 +47,7 @@ import qualified Ficus.Mono.ModelUnpack as ModelUnpack
 import qualified Ficus.Mono.ManagerTable as ManagerTable
 import qualified Ficus.Mono.Markdown as Markdown
 import qualified Ficus.Mono.Marks as Marks
+import qualified Ficus.Mono.MtSelect as MtSelect
 import qualified Ficus.Mono.Modules as Modules
 import qualified Ficus.Mono.Overlay as Overlay
 import qualified Ficus.Mono.Concurrent as Conc
@@ -89,6 +91,7 @@ import qualified Generate
 import qualified Generate.Html as Html
 import qualified Ficus.Ports as Ports
 import qualified MakeRefusals as Refusals
+import qualified DevMode
 import qualified GuiApp
 import qualified HostReactor
 import qualified Ficus.Dist as Dist
@@ -138,6 +141,7 @@ data Flags =
     , _offline :: Bool           -- REG-R1: `--offline`: no server, git packages from the cache only
     , _locked :: Bool            -- REG-R1: `--locked`: ficus.lock must not change
     , _small :: Bool             -- WASM-SIZE-1: `--small`: the smallest WebAssembly page (WasmSize); other outputs ignore it
+    , _dev :: Bool               -- DEV-1: `--dev`: a development build (DevMode); an executable is one without it, unless --optimize
     }
 
 
@@ -180,7 +184,7 @@ run paths flags =
 
 
 runFor :: [FilePath] -> Flags -> IO ()
-runFor paths flags1@(Flags debug _ maybeOutput1 report _ _ _ ccFlag target1 idFlag _ _ _ _) =
+runFor paths flags1@(Flags debug optimize maybeOutput1 report _ _ _ ccFlag target1 idFlag _ _ _ _ dev) =
   do  style <- getStyle report
       -- WEB-html: the output of a page (--output=NAME.html --target=wasm) and of `make` without --output (WebHtml.defaultOutput)
       maybeRoot <- R.findRoot
@@ -207,6 +211,8 @@ runFor paths flags1@(Flags debug _ maybeOutput1 report _ _ _ ccFlag target1 idFl
       let exeOut = case maybeOutput of { Just (Exe exe shown) -> Just (exe, shown); Just (Page html _ _) -> Just (FP.replaceExtension html "mjs", True); _ -> Nothing }
       ccProblem <- case (Wasm.checkOutput target exeOut, maybeOutput) of
                      (Just problem, _) -> return (Just problem)
+                     _ | Just problem <- DevMode.refusal dev optimize debug -> return (Just problem)     -- DEV-1
+                       | dev && Maybe.isJust maybeOutput1 && not (nativeOutput (target == Just Wasm.TargetWasm) maybeOutput) -> return (Just DevMode.notFor)
                      (Nothing, Just (FicC cOut)) | debug -> return (Just (debugCProblem cOut))
                      -- R4b: a native .gui needs the C compiler, not the wasi-sdk
                      (Nothing, Just (Page _ _ _))
@@ -216,6 +222,7 @@ runFor paths flags1@(Flags debug _ maybeOutput1 report _ _ _ ccFlag target1 idFl
                        | otherwise -> Wasm.precheck
                      (Nothing, Just (Exe exe _)) | target == Just Wasm.TargetWasm -> Wasm.precheck
                                                  | Win64.isWindows target -> Win64.precheck ccFlag
+                                                 | DevMode.chosen dev optimize debug True -> DevMode.compiler ccFlag False False >>= \cc -> Native.precheck cc exe
                                                  | otherwise -> Native.precheck ccFlag exe
                      _ -> return Nothing
       again <- Reporting.attemptWithStyle style Exit.makeToReport $
@@ -289,7 +296,7 @@ debugCProblem cOut =
 
 
 runHelp :: R.Root -> [FilePath] -> Reporting.Style -> Maybe GuiApp.Plan -> Flags -> IO (Either Exit.Make (Maybe FilePath))
-runHelp root paths style gui flags@(Flags _ _ maybeOutput _ _ _ _ _ _ _ _ _ _ _) =
+runHelp root paths style gui flags@(Flags _ _ maybeOutput _ _ _ _ _ _ _ _ _ _ _ _) =
   -- Ficus (G43): the setting and the stuff directory of a build that may use a core package are decided before the root is locked
   do  let elmJsonPath = R.elm_json root   -- FFI-a2: elm.json or ficus.json
       setting <- CorePackages.readSetting elmJsonPath
@@ -308,7 +315,7 @@ runHelp root paths style gui flags@(Flags _ _ maybeOutput _ _ _ _ _ _ _ _ _ _ _)
 
 -- | the result: the executable to build in a second run (resolveOutput), if any
 runLocked :: R.Root -> [FilePath] -> Reporting.Style -> Maybe GuiApp.Plan -> Flags -> IO (Either Exit.Make (Maybe FilePath))
-runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rcFlag noRcFlag ccFlag targetFlag _ domRecover offlineFlag lockedFlag small) =
+runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rcFlag noRcFlag ccFlag0 targetFlag _ domRecover offlineFlag lockedFlag small devFlag) =
   let wasm0 = targetFlag == Just Wasm.TargetWasm in
   let rcMode = not noRcFlag && (rcFlag || rcDefault) in
   R.withRootLock root $ \writer stuff ->
@@ -359,6 +366,10 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                 _ -> return ()
               -- WEB-html: main's type decides the output of `make` without --output (a Cli.program: its executable)
               (maybeOutput, wasm, again) <- resolveOutput stuff artifacts paths gui maybeOutput0 wasm0 (Win64.isWindows targetFlag)
+              -- DEV-1: the one setting of a development build, before the program goes through the passes (Ficus.DevBuild)
+              if devFlag && Maybe.isNothing again && not (nativeOutput wasm maybeOutput) then failWith [DevMode.notFor] else return ()
+              let dev = DevMode.chosen devFlag optimize debug (case maybeOutput of { Just (Exe _ _) -> not wasm; _ -> False })
+              Task.io (DevBuild.set dev)
               case maybeOutput of
                 Nothing ->
                   case getMains artifacts of
@@ -640,6 +651,11 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                     Right text | Exe _ False <- out, entry : _ <- paths, Just why <- Dist.browserRunRefusal entry text -> failWith [why]
                                     Right text ->
                                       do  Task.io (Timings.lap "C generation" (Timings.text text))
+                                          -- DEV-1: a development build looks for a fast C compiler
+                                          shims <- if dev then Task.io (DevMode.hasShims root) else return False
+                                          let onHost = not (Win64.isWindows targetFlag || Win64.isWindows (Win64.hostTarget (windowsOut maybeOutput) Nothing))     -- Win64 finds its own
+                                          ccFlag <- if dev && onHost then Task.io (DevMode.compiler ccFlag0 (MtSelect.spawnReachable program') shims) else return ccFlag0
+                                          Task.io (if dev then Reporting.note style DevMode.note else return ())
                                           Task.io (Threads.noteC style (wasm && not (GuiApp.nativeBuild guiApp)) ccFlag (Maybe.isJust maybeExe) program')     -- T1c-4
                                           case maybeExe of
                                             Nothing -> generate writer style target (B.stringUtf8 text) (Build.getRootNames artifacts)
@@ -727,6 +743,15 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
 
               return again
 
+
+
+-- | DEV-1: C or a native executable (`wasm`: the build is for WebAssembly)
+nativeOutput :: Bool -> Maybe Output -> Bool
+nativeOutput wasm maybeOutput =
+  case maybeOutput of
+    Just (FicC _) -> True
+    Just (Exe _ _) -> not wasm
+    _ -> False
 
 
 -- | WIN-A: --output as Win64.outputProblem sees it

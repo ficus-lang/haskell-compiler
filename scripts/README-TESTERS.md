@@ -53,7 +53,8 @@ Without `--output`:
 `--debug` and `--target=native` give the JavaScript `index.html` for a page program. Several page entry files give `elm.js`.
 
 With `--output`, the name decides: `x.js` and `x.html` are JavaScript (`x.html --target=wasm` is a WebAssembly page);
-a name without an extension is a native executable; `x.c` is C; `x.wasm` is a WASI command; `x.mjs` is a WebAssembly module
+a name without an extension is a native executable (a development build: quick to make, slow to run; `--optimize` makes the
+production build); `x.c` is C; `x.wasm` is a WASI command; `x.mjs` is a WebAssembly module
 with its JavaScript.
 
 `x.gui` is a desktop app: one executable that shows the page of a browser program in its own window
@@ -93,7 +94,7 @@ program's own C can open any file.
 
 `ficus` runs on Linux only, but it can build programs for 64-bit Windows:
 
-    ficus make src/Main.fic --output=app --target=win64              # a command line or worker program: app.exe
+    ficus make src/Main.fic --optimize --output=app --target=win64   # a command line or worker program: app.exe
     ficus make src/Main.fic --output=app.gui --target=win64          # a desktop app, native code: app.exe
     ficus make src/Main.fic --output=app.gui --target=win64-wasm     # a desktop app, the WebAssembly page (needs wasi-sdk too)
 

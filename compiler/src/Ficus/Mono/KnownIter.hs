@@ -35,13 +35,19 @@ import qualified Data.Set as Set
 import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
+import Ficus.DevBuild (production)
 import Ficus.Mono.Class
 import Ficus.Mono.Ir
 
 
-{-# NOINLINE iterFuseOn #-}
-iterFuseOn :: Bool
-iterFuseOn = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_ITERFUSE"))
+iterFuseOn :: () -> Bool
+iterFuseOn () =
+  production () && iterFuseOnEnv
+
+
+{-# NOINLINE iterFuseOnEnv #-}
+iterFuseOnEnv :: Bool
+iterFuseOnEnv = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_ITERFUSE"))
 
 
 -- | (tests) FICUS_ITERFUSE_NO_K3=1: no K3, the steps stay functions of their own
