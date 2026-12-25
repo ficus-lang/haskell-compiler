@@ -479,3 +479,27 @@ count-1e16-ficus@8 runs=10   # 1.2 s
 count-1e16-rust-safe@8 runs=10   # 0.54 s
 count-1e17-ficus@8 runs=10   # 3.9 s
 count-1e17-rust-safe@8 runs=10   # 2.3 s
+
+[js]    # 13 lines, 52 rows, about 12 min (the programs of ficus-tests/bench/ann.py: each line gives elm-js, ficus-js, ficus-wasm and ficus-native; jsset.py; two pinned CPUs)
+ann-fibonacci runs=10
+ann-hamming runs=10
+ann-hamvec runs=10
+ann-hamheap runs=10
+ann-sieve runs=10
+ann-bintree runs=10
+ann-sievestream runs=10
+ann-sievepq runs=10
+ann-wordfreq runs=10
+ann-mandel runs=10
+ann-nbody runs=10
+ann-fannkuch runs=10
+ann-spectral runs=10
+
+[compile]    # 17 rows, about 35 min, and about 15 min untimed before it (HIE files and translator for self); compileset.py: the compiler itself, time to C apart from the C compiler, cold builds
+compile-test1 runs=5
+compile-dx0 runs=5
+compile-self runs=3 timeout=1800   # about 100 s to C each compiler; gcc -O1 160 s, clang 220 s (SELF-PROF)
+
+[layouts]    # 2 rows, about 1 min (the form of a row over 6 code layouts; layouts.py)
+clbg-spectral-norm-ficus@1 runs=10 layouts=6   # 1.37 s
+clbg-spectral-norm-c@1 runs=10 layouts=6   # 0.8 s

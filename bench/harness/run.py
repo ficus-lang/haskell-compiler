@@ -17,6 +17,9 @@ A cases file is a JSON list of objects:
                          min, max, spread and noisy status are of it, the wall time is recorded beside it
     label                a remark for the reader, shown after the name in the table
     runs, timeout        this case's number of runs and seconds per run, instead of --runs and --timeout
+    cpus [..]            pin the runs to these CPUs (a case with threads is pinned by threads.py)
+    prepare [...]        a command run before every run, outside the timing (a fresh folder for a build)
+    layouts, exes        K and the K binaries of a case timed over K code layouts (layouts.py); exes replace cmd[0]
 In cmd, stdin, expect_file and env values "{dir}" is --dir, "{ref}" is --ref and "{threads}" the count.
 
 stdout goes to a file in TMPDIR, which is compared after the run and removed.
@@ -54,6 +57,7 @@ Exit status: 0 all ok, 1 a program failed, 2 usage, 3 load too high.
 import argparse, datetime, filecmp, hashlib, json, os, platform, resource, shutil, signal, statistics, subprocess, sys, tempfile, time
 
 import kernel
+import layouts
 import noise
 import threads
 
@@ -90,12 +94,13 @@ def sha8(path):
         return hashlib.sha256(f.read()).hexdigest()[:8]
 
 
-def environment(ficus):
+def environment(ficus, node=False):
     return {
         "date": datetime.datetime.now().isoformat(timespec="seconds"),
         "cpu": cpu_model(), "logical_cpus": os.cpu_count(), "kernel": platform.release(),
         "gcc": version(["gcc", "--version"]), "clang": version(["clang", "--version"]),
         "tcc": version(["tcc", "-v"]),
+        **({"node": version(["node", "--version"])} if node else {}),
         "ficus": {"path": os.path.realpath(ficus), "sha8": sha8(ficus)},
     }
 
@@ -195,10 +200,23 @@ def measure(case, a, meas):
     if "threads" in case:
         res["threads"] = case["threads"]
     outpath = meas + ".out"
+    exes = case.get("exes")
+    if exes:
+        res.update(layouts=len(exes), label=" ".join(x for x in (case.get("label"), "%d layouts" % len(exes)) if x))
+        res.pop("metric", None)     # the layouts are timed by the wall
+        case = {k: v for k, v in case.items() if k != "metric"}
+        plan = layouts.plan(case.get("runs", a.runs), len(exes), a.dry)
+    else:
+        plan = [None] * (1 if a.dry else case.get("runs", a.runs))
     res["load_before"] = round(os.getloadavg()[0], 2)
     try:
-        for _ in range(1 if a.dry else case.get("runs", a.runs)):
-            wall, kib, pct, others, inner, cpu_ms = run_once(case, meas, outpath, case.get("timeout", a.timeout))
+        for layout in plan:
+            if "prepare" in case:
+                p = subprocess.run(case["prepare"], capture_output=True, text=True, errors="replace")
+                if p.returncode:
+                    raise Failed("prepare: %s" % (p.stdout + p.stderr).strip()[-300:])
+            this = case if layout is None else dict(case, cmd=[exes[layout]] + case["cmd"][1:])
+            wall, kib, pct, others, inner, cpu_ms = run_once(this, meas, outpath, case.get("timeout", a.timeout))
             out = check_output(case, outpath)
             os.remove(outpath)
             if first is not None and out != first:
@@ -210,6 +228,8 @@ def measure(case, a, meas):
                             "noisy": noise.is_noisy(others, wall, limit, TICK * 1e3),
                             "cpu_ms": round(cpu_ms, 1)})
             times.append((cpu_ms, wall))
+            if layout is not None:
+                samples[-1]["layout"] = layout
             if inner is not None:
                 samples[-1]["wall_ms"] = round(wall, 3)
             rss.append(kib)
@@ -228,8 +248,11 @@ def measure(case, a, meas):
         clean = [x["ms"] for x in samples if not x["noisy"]]
         res["clean_runs"] = len(clean)
         res["others_max_pct"] = max(x["others_pct"] for x in samples)
-        if res["status"] == "ok" and not clean:
+        over = layouts.summarize(samples, len(exes)) if exes and res["status"] == "ok" else None
+        if res["status"] == "ok" and (not clean or (exes and over is None)):
             res["status"] = "noisy"
+        elif res["status"] == "ok" and exes:
+            res.update(zip(("median_ms", "min_ms", "max_ms", "spread_pct"), over))
         elif res["status"] == "ok":
             med = statistics.median(clean)
             res.update(median_ms=round(med, 3), min_ms=min(clean), max_ms=max(clean),
@@ -242,7 +265,8 @@ def measure(case, a, meas):
 
 def expand(cases, dirname, ref):
     """one run case per thread count, placeholders filled in"""
-    known = {"name", "cmd", "expect", "expect_file", "stdin", "env", "lang", "threads", "pool_min", "metric", "label", "runs", "timeout"}
+    known = {"name", "cmd", "expect", "expect_file", "stdin", "env", "lang", "threads", "pool_min", "metric", "label", "runs", "timeout",
+             "cpus", "prepare", "layouts", "exes"}
     out = []
     for case in cases:
         if set(case) - known:
@@ -273,6 +297,8 @@ def markdown(doc):
            env["date"], env["cpu"], env["logical_cpus"], env["kernel"]),
            "gcc: %s. clang: %s. tcc: %s. Ficus: %s (sha8 %s)." % (
                tool("gcc"), tool("clang"), tool("tcc"), os.path.basename(env["ficus"]["path"]), env["ficus"]["sha8"]),
+           *(["Node: %s." % tool("node")] if "node" in env else []),
+           *(["", layouts.NOTE] if any("layouts" in r for r in doc["programs"]) else []),
            "",
            "| program | metric | runs | clean | others max % | median ms | min ms | max ms | spread % | wall median ms | CPU ms | cores busy | peak RSS MB | CPU % | load before | load after | status |",
            "|---|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|---|"]
@@ -345,7 +371,8 @@ def main():
 
     with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR") or os.environ.get("CLAUDE_CODE_TMPDIR")) as tmp:
         meas = os.path.join(tmp, "time.txt")
-        doc = {"dry": a.dry, "environment": environment(a.ficus), "programs": []}
+        doc = {"dry": a.dry, "environment": environment(a.ficus, any(os.path.basename(c["cmd"][0]) == "node" for c in cases)),
+               "programs": []}
         for c in cases:
             doc["programs"].append(measure(c, a, meas))
             write_results(a, doc)

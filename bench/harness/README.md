@@ -33,3 +33,19 @@ The gate steps `jsvec-bench` and `wasm-bench` are not covered here.
 
 Reference programs on this machine (18 December 2026): primecount 8.6 and primesieve 12.15 (Fedora packages).
 Newer upstream: primecount 9.1, primesieve 13.0.
+
+## Layouts, JavaScript and compile time (BENCH-PREP)
+
+    nq/submit.sh benchtime-js WORKTREE COMMIT benchtime        # also benchtime-compile, benchtime-layouts
+    python3 -B bench/harness/gate.py benchtime --set js --elm BIN --work DIR --results DIR [--dry]
+    python3 -B bench/harness/test_layouts.py
+
+`--dry`: one run per row (per layout), outputs checked, no times, no wait for a quiet machine.
+
+- `layouts=K` on a line of `benchtime.txt` (a Ficus program of the suites, or a clbg C reference): K code layouts,
+  interleaved, at least 3 runs each; median and spread are over the layouts' median wall times. Other rows are one layout.
+- `[js]` (`jsset.py`): the programs of `ann.py` as `ann-NAME-{elm-js,ficus-js,ficus-wasm,ficus-native}`; needs Node,
+  `bin/elm0193`, wasi-sdk (`WASI_SDK_PATH`, default /opt/wasi-sdk).
+- `[compile]` (`compileset.py`): `compile-CASE-{haskell,selfhost}` is the time to C by BIN and by the pinned
+  `PINNED`; `compile-CASE-{gcc,clang,tcc}` that C to an executable. Peak RSS is the largest process. `MODES` and `CASES`
+  at the top are the data: a new mode is one line.
