@@ -1,0 +1,20 @@
+{
+ "rbtree": {
+  "program": "rbtree",
+  "input": "10\nrbtree\n420000\n"
+ },
+ "binary-trees 1": {
+  "program": "bt",
+  "args": [
+   "20"
+  ],
+  "workers": 1
+ },
+ "binary-trees 8": {
+  "program": "bt",
+  "args": [
+   "20"
+  ],
+  "workers": 8
+ }
+}
