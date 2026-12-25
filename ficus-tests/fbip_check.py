@@ -1328,6 +1328,42 @@ GROWTH = [
 ]
 
 
+# VEC-TASK (docs/notes/VEC-TASK.md): loops of tasks whose callbacks hold the state (fbip/task), at GROWTH_N, 2 and 4 times that: Main in the
+# single threaded runtime, Conc in the one with threads. A callback whose Task was run and dropped hands its captured values over.
+# The outputs equal those of sums that Python computes, so a Task that is run twice must give its result twice.
+PUSHED = "vec_copy == 0 and copied <= 16 and peak <= 80"      # `copied`: the vector grows by doubling
+TASKS = [
+    ("push", PUSHED), ("set", "vec_copy == 0 and copied <= 1 and peak <= 80"), ("rec", PUSHED), ("map", PUSHED), ("map2", PUSHED), ("sleep", PUSHED),
+    ("onError", PUSHED), ("nested", PUSHED),
+    ("list", "allocs <= 4 * n + 400 and peak <= 260"),                                            # a List of 100, its cells reused
+    ("dict", "allocs <= 4 * n + 500 and peak <= 360"),                                            # a Dict of 100 keys, its nodes reused
+    ("twice", "vec_copy <= 2 and copied <= 40 and peak <= 80"),                                   # the loop run twice: only the first step of a run finds the first callback held
+    ("twiceHeld", "1 <= vec_copy <= 2 and allocs <= 300 and peak <= 80"),                         # three writes of a held vector, twice: one copy for the run that must keep it
+    ("twiceList", "allocs <= 2 * n + 400"),
+]
+TASKS_CONC = [ ("spawn", PUSHED), ("server", "vec_copy == 0 and copied <= 16"),                    # peak: the messages that wait
+               ("twiceSpawn", "vec_copy <= 2 and allocs <= 400") ]                                 # one Task given to two processes
+
+
+def task_result(mode, n):
+    """what fbip/task prints for a mode"""
+    def total(xs, a):
+        for x in xs: a = (a * 7 + x) % 1000003
+        return a
+    vec = lambda xs: total(xs, len(xs))
+    down = list(range(n, 0, -1))
+    if mode == "set": return vec(list(range(1, n + 1)))
+    if mode == "list": return total([ x + n for x in range(1, 101) ], 0)
+    if mode == "dict": return total([ v for _, v in sorted({ k % 100: k for k in down }.items()) ], 0)
+    if mode == "rec": return vec(down) + n
+    if mode == "nested": return vec([ 3 * k for k in down ])
+    if mode == "twice": return 4 * vec(down)
+    if mode == "twiceHeld": return 4 * vec([1, 2, 3] + [0] * (n - 3))
+    if mode == "twiceList": return 4 * total([ x + 3 for x in range(1, n + 1) ], 0)
+    if mode == "twiceSpawn": return 4 * vec([1] * n + [5, 4, 3, 2, 1])
+    return vec(down)
+
+
 def sh(cmd, cwd=None, env=None):
     p = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, timeout=600)
     return p.returncode, p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
@@ -1379,8 +1415,35 @@ def check(a, only, work):
                                                          ("" if want is None or got == want else "   output %s, expected %s" % (got, want)) + ("   no function " + ", ".join(missing) if missing else "")))
         bad += 0 if ok else 1
     bad += growth(elm, safe, a.elm_home, only, work)
+    bad += tasks(elm, safe, a.elm_home, only, work)
     print("%d failure(s)" % bad)
     return 1 if bad else 0
+
+
+def tasks(elm, safe, home, only, work):
+    bad = 0
+    for prog, prefix, rows in (("Main", "task-", TASKS), ("Conc", "taskmt-", [ t for t in TASKS if t[0] in ("push", "set", "twice", "twiceHeld") ] + TASKS_CONC)):
+        rows = [ (m, b) for m, b in rows if not only or prefix + m in only or "task" in only ]
+        if not rows: continue
+        d = os.path.join(work, prefix + "x")
+        shutil.rmtree(d, ignore_errors=True); shutil.copytree(os.path.join(HERE, "fbip", "task"), d)
+        rc, so, se = sh([safe, elm, "make", "src/%s.fic" % prog, "--output=x.c", "--rc"], cwd=d, env=dict(os.environ, ELM_HOME=home))
+        if rc == 0: rc, so, se = sh(["gcc", "-std=c99", "-O2", "-ffp-contract=off", "-w", "-DFIC_STATS", "-I", os.path.join(ROOT, "targets", "c"), "x.c", "-o", "x", "-lm", "-lpthread"], cwd=d)
+        if rc != 0: print("FAIL %s%s: build: %s" % (prefix, prog, (so + se)[-400:])); bad += 1; continue
+        for mode, bounds in rows:
+            ok, shown = True, []
+            for n in (GROWTH_N, 2 * GROWTH_N, 4 * GROWTH_N):
+                rc, so, se = sh([safe, "./x", mode, str(n)], cwd=d)
+                m = STATS.search(se)
+                if rc != 0 or not m: ok = False; shown.append("exit %d %s" % (rc, se[-200:])); break
+                g = [ int(x or 0) for x in m.groups() ]
+                v = dict(n=n, allocs=g[0], live=g[1], peak=g[2], copied=g[8], vec_copy=g[11])
+                want = str(task_result(mode, n))
+                ok = ok and v["live"] == 0 and so.strip() == want and bool(eval(bounds, {}, v))
+                shown.append("%d/%d/%d/%d%s" % (v["allocs"], v["copied"], v["vec_copy"], v["peak"], "" if so.strip() == want else " OUTPUT %s, NOT %s" % (so.strip(), want)))
+            print("%-20s %-5s allocs/copied/vec_copy/peak at n, 2n, 4n: %s   %s" % (prefix + mode, "ok" if ok else "FAIL", "  ".join(shown), bounds))
+            bad += 0 if ok else 1
+    return bad
 
 
 def growth(elm, safe, home, only, work):

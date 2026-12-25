@@ -1,0 +1,66 @@
+module Conc exposing (main)
+
+import Cli
+import Concurrent exposing (Exit(..), Mailbox)
+import Loops exposing (push, sum)
+import Task exposing (Task)
+import Vector exposing (Vector)
+
+
+-- VEC-TASK: the loops in the runtime with threads, which a program with Concurrent gets
+
+
+server : Int -> Vector Int -> Mailbox Int -> Task x (Vector Int)
+server i v box =
+    if i <= 0 then
+        Task.succeed v
+
+    else
+        Concurrent.receive box |> Task.andThen (\k -> server (i - 1) (Vector.push k v) box)
+
+
+sender : Int -> Concurrent.Address Int -> Task x ()
+sender i to =
+    if i <= 0 then
+        Task.succeed ()
+
+    else
+        Concurrent.send to i |> Task.andThen (\_ -> sender (i - 1) to)
+
+
+exit : Exit x (Vector Int) -> Int
+exit e =
+    case e of
+        Done v ->
+            sum v
+
+        _ ->
+            -1
+
+
+run : String -> Int -> Task x Int
+run mode n =
+    case mode of
+        "spawn" ->
+            Concurrent.spawn (push n Vector.empty) |> Task.andThen Concurrent.await |> Task.map exit
+
+        "server" ->
+            Concurrent.spawnWith (server n Vector.empty)
+                |> Task.andThen (\pid -> sender n (Concurrent.address pid) |> Task.andThen (\_ -> Concurrent.await pid))
+                |> Task.map exit
+
+        "twiceSpawn" ->
+            let
+                t =
+                    push 5 (Vector.repeat n 1)
+            in
+            Concurrent.spawn t
+                |> Task.andThen (\p -> Concurrent.spawn t |> Task.andThen (\q -> Task.map2 (\a b -> exit a * 3 + exit b) (Concurrent.await p) (Concurrent.await q)))
+
+        _ ->
+            Loops.run mode n
+
+
+main : Cli.Program
+main =
+    Loops.program run

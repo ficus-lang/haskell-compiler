@@ -1,0 +1,12 @@
+module Main exposing (main)
+
+import Cli
+import Loops
+
+
+-- VEC-TASK: the loops in the single threaded runtime
+
+
+main : Cli.Program
+main =
+    Loops.program Loops.run

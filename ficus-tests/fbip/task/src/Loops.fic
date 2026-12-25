@@ -1,0 +1,201 @@
+module Loops exposing (program, push, run, sum)
+
+import Cli
+import Console
+import Dict exposing (Dict)
+import Io
+import Process
+import Task exposing (Task)
+import Vector exposing (Vector)
+
+
+-- VEC-TASK (docs/notes/VEC-TASK.md): loops of tasks whose callbacks hold the state, run by fbip_check.py at n, 2n and 4n (TASKS there)
+
+
+sum : Vector Int -> Int
+sum v =
+    Vector.foldl (\x acc -> modBy 1000003 (acc * 7 + x)) (Vector.length v) v
+
+
+sumList : List Int -> Int
+sumList xs =
+    List.foldl (\x acc -> modBy 1000003 (acc * 7 + x)) 0 xs
+
+
+bump : List Int -> List Int
+bump xs =
+    case xs of
+        [] ->
+            []
+
+        x :: rest ->
+            x + 1 :: bump rest
+
+
+push : Int -> Vector Int -> Task x (Vector Int)
+push i v =
+    if i <= 0 then
+        Task.succeed v
+
+    else
+        Task.succeed i |> Task.andThen (\k -> push (i - 1) (Vector.push k v))
+
+
+set : Int -> Vector Int -> Task x (Vector Int)
+set i v =
+    if i <= 0 then
+        Task.succeed v
+
+    else
+        Task.succeed i |> Task.andThen (\k -> set (i - 1) (Vector.set (k - 1) k v))
+
+
+list : Int -> List Int -> Task x (List Int)
+list i xs =
+    if i <= 0 then
+        Task.succeed xs
+
+    else
+        Task.succeed () |> Task.andThen (\_ -> list (i - 1) (bump xs))
+
+
+dict : Int -> Dict Int Int -> Task x (Dict Int Int)
+dict i d =
+    if i <= 0 then
+        Task.succeed d
+
+    else
+        Task.succeed i |> Task.andThen (\k -> dict (i - 1) (Dict.insert (modBy 100 k) k d))
+
+
+type alias Rec =
+    { v : Vector Int, n : Int }
+
+
+rec : Int -> Rec -> Task x Rec
+rec i r =
+    if i <= 0 then
+        Task.succeed r
+
+    else
+        Task.succeed i |> Task.andThen (\k -> rec (i - 1) { r | v = Vector.push k r.v, n = r.n + 1 })
+
+
+{-| the callback of `map` holds the vector, the next step gets it as the value -}
+mapped : Int -> Vector Int -> Task x (Vector Int)
+mapped i v =
+    if i <= 0 then
+        Task.succeed v
+
+    else
+        Task.succeed i |> Task.map (\k -> Vector.push k v) |> Task.andThen (mapped (i - 1))
+
+
+{-| `map2` holds the first value while the second task runs -}
+mapped2 : Int -> Vector Int -> Task x (Vector Int)
+mapped2 i v =
+    if i <= 0 then
+        Task.succeed v
+
+    else
+        Task.map2 (\w k -> Vector.push k w) (Task.succeed v) (Task.succeed i) |> Task.andThen (mapped2 (i - 1))
+
+
+{-| the step waits for the runtime (a binding) -}
+sleep : Int -> Vector Int -> Task x (Vector Int)
+sleep i v =
+    if i <= 0 then
+        Task.succeed v
+
+    else
+        Process.sleep 0 |> Task.andThen (\_ -> sleep (i - 1) (Vector.push i v))
+
+
+onError : Int -> Vector Int -> Task x (Vector Int)
+onError i v =
+    if i <= 0 then
+        Task.succeed v
+
+    else
+        Task.fail i |> Task.onError (\k -> onError (i - 1) (Vector.push k v))
+
+
+{-| a step of two tasks, the loop as a partial application -}
+nested : Int -> Vector Int -> Task x (Vector Int)
+nested i v =
+    if i <= 0 then
+        Task.succeed v
+
+    else
+        Task.succeed i
+            |> Task.andThen (\a -> Task.succeed (a * 2) |> Task.andThen (\b -> Task.succeed (Vector.push (a + b) v)))
+            |> Task.andThen (nested (i - 1))
+
+
+{-| a task that is run twice: each run gives the same result -}
+twice : Task x a -> (a -> Int) -> Task x Int
+twice t f =
+    t |> Task.andThen (\a -> t |> Task.map (\b -> f a * 3 + f b))
+
+
+run : String -> Int -> Task x Int
+run mode n =
+    case mode of
+        "push" ->
+            push n Vector.empty |> Task.map sum
+
+        "set" ->
+            set n (Vector.repeat n 0) |> Task.map sum
+
+        "list" ->
+            list n (List.range 1 100) |> Task.map sumList
+
+        "dict" ->
+            dict n Dict.empty |> Task.map (\d -> sumList (Dict.values d))
+
+        "rec" ->
+            rec n { v = Vector.empty, n = 0 } |> Task.map (\r -> sum r.v + r.n)
+
+        "map" ->
+            mapped n Vector.empty |> Task.map sum
+
+        "map2" ->
+            mapped2 n Vector.empty |> Task.map sum
+
+        "sleep" ->
+            sleep n Vector.empty |> Task.map sum
+
+        "onError" ->
+            onError n Vector.empty |> Task.map sum
+
+        "nested" ->
+            nested n Vector.empty |> Task.map sum
+
+        "twice" ->
+            twice (push n Vector.empty) sum
+
+        "twiceHeld" ->
+            twice (set 3 (Vector.repeat n 0)) sum
+
+        "twiceList" ->
+            twice (list 3 (List.range 1 n)) sumList
+
+        _ ->
+            Task.succeed -1
+
+
+program : (String -> Int -> Task Io.Error Int) -> Cli.Program
+program start =
+    Cli.program Io.errorToString
+        (Cli.arguments
+            |> Task.andThen
+                (\args ->
+                    case args of
+                        [ mode, n ] ->
+                            start mode (Maybe.withDefault 0 (String.toInt n)) |> Task.andThen (\r -> Console.print (String.fromInt r ++ "\n"))
+
+                        _ ->
+                            Console.print "usage\n"
+                )
+            |> Task.map (\_ -> 0)
+        )
