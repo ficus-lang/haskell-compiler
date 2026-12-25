@@ -64,6 +64,7 @@ static void history(void) {
   int i, ok;
   size_t s, r, m;
   fic_ref xs;
+  CHECK("at the start one in order is enough: plain", walk(up) == 0 && fic_walk_hist == K);
   fresh(); fic_drop(linked(5, 5, FIC_BULK_N, up, 1)); CHECK("N objects: not judged", fic_walk_hist == 0);
   CHECK("up and down are in order", verdict(5, 5, up) == 1 && verdict(5, 5, down) == 1 && verdict(12, 12, up) == 1);
   CHECK("two classes, each in order", verdict(4, 7, up) == 1);
@@ -110,7 +111,7 @@ static void history(void) {
 static int th_ok;
 static void *other(void *arg) {
   (void)arg;
-  th_ok = fic_walk_hist == 0 && fic_walk_run == 0;
+  th_ok = fic_walk_hist == 0 && fic_walk_run == R - 1;
   fic_drop(linked(5, 5, L, mixed, 1)); th_ok &= fic_walk_hist == 0 && fic_n_bulk == L - FIC_BULK_N;
   fic_mt_thread_end();
   return NULL;

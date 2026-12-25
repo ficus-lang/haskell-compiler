@@ -239,9 +239,9 @@ static FIC_NOINLINE void fic_free_bulk(fic_ref o, size_t base) {
  *    0       nothing known, or not (yet) in order: every walk is counted, a large one marks its cells;
  *   > 0      in order: so many walks more, of any size, take the plain path: no count, no marks;
  *   < 0      so many walks more are counted; a large one among them is judged again, and if there is none the next FIC_WALK_PLAIN are plain.
- * A walk is judged when it has freed FIC_BULK_N objects, and takes the path of the verdict from there on. AL-1c: "in order" takes
- * FIC_WALK_RUN verdicts in a row (fic_walk_run counts them); one verdict "not in order" ends it. A program with a few ordered walks among
- * many that are not, such as the compiler, so keeps its marks (docs/notes/AL-1c.md).
+ * A walk is judged when it has freed FIC_BULK_N objects, and takes the path of the verdict from there on. AL-1c: after a verdict "not in
+ * order" it takes FIC_WALK_RUN verdicts "in order" in a row (fic_walk_run counts them) for plain walks; before the first such verdict, one.
+ * So a program with a few ordered walks among many that are not, such as the compiler, keeps its marks (docs/notes/AL-1c.md).
  * -DFIC_WALK_PLAIN=0: no history, every large walk marks (AL-1, AL-2). */
 #ifndef FIC_WALK_PLAIN
 #  define FIC_WALK_PLAIN  16
@@ -279,7 +279,7 @@ static int fic_walk_ordered(fic_ref o) {
   return 1;
 }
 
-static int fic_walk_run;                      /* large walks judged in order, in a row; up to FIC_WALK_RUN */
+static int fic_walk_run = FIC_WALK_RUN - 1;   /* large walks judged in order since the last one that was not; up to FIC_WALK_RUN */
 
 /* a counted walk goes on here after FIC_BULK_N objects, with the object it is at */
 static FIC_NOINLINE void fic_free_large(fic_ref o, size_t base) {
