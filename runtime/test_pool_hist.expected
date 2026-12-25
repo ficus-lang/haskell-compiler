@@ -1,3 +1,4 @@
+ok   at the start one in order is enough: plain
 ok   N objects: not judged
 ok   up and down are in order
 ok   two classes, each in order
@@ -8,5 +9,10 @@ ok   then S counted ones; none large: K plain ones again
 ok   a plain large walk marks nothing
 ok   a counted one out of order marks, and ends the plain walks
 ok   small walks do not begin them again
+ok   fewer than R in order: they mark
+ok   one out of order: counted from the start again
+ok   the R-th in a row is plain
+ok   judged again and in order: K plain ones at once
+ok   judged again and not: R in a row are needed again
 ok   60 rounds of both kinds: contents hold, no growth
 ok   nothing live
