@@ -35,6 +35,8 @@ import System.IO.Unsafe (unsafePerformIO)
 import Ficus.Mono.Class
 import Ficus.Mono.Free
 import Ficus.Mono.Ir
+import Ficus.Mono.Known (knownOn)
+import Ficus.Mono.KnownCaps (liftTwinCaptures)
 import Ficus.Mono.Layout (objSizeClass)
 import Ficus.Mono.Reuse (placeToken)
 
@@ -63,7 +65,8 @@ twinProgram program
           twinOf = Map.fromList [ (mdClone d, CloneId n) | (d, n) <- picked ]
           originals = [ d { mdTwin = Map.lookup (mdClone d) twinOf } | d <- clones ]
           twins = [ d { mdClone = CloneId n, mdTwin = Nothing, mdCapsOwned = True } | (d, n) <- picked ]
-      in program { mpClones = originals ++ twins }
+      -- KNOWN-CLO: a twin owns its captured variables, so it can hand them over to the functions it calls directly
+      in program { mpClones = (if knownOn then liftTwinCaptures else id) (originals ++ twins) }
 
 
 -- | the function clones an expression uses as values (not as the head of a call)
