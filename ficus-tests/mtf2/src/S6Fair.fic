@@ -1,0 +1,94 @@
+module S6Fair exposing (main)
+
+-- MT-F2: a worker that always has something to run takes new processes too. 40 pairs of processes play ping-pong until they are told to stop, on every
+-- worker; the process that stops them is spawned after they have begun. Without the rule it would never start and the program never end.
+
+import Concurrent exposing (Address, Exit(..), Mailbox)
+import Task exposing (Task)
+
+
+loop : Int -> Int -> Int
+loop i acc =
+    if i <= 0 then
+        acc
+
+    else
+        loop (i - 1) (acc + modBy 7 (i * i + acc))
+
+
+{-| a step of about k microseconds -}
+work : Int -> Task x Int
+work k =
+    Task.succeed () |> Task.map (\_ -> loop (k * 300) 0)
+
+
+each : (a -> Task Never b) -> List a -> List b -> Task Never (List b)
+each f xs acc =
+    case xs of
+        [] ->
+            Task.succeed (List.reverse acc)
+
+        x :: rest ->
+            f x |> Task.andThen (\y -> each f rest (y :: acc))
+
+
+type Ball
+    = Ball (Address Ball)
+    | Stop
+
+
+player : Mailbox Ball -> Task Never Int
+player box =
+    Concurrent.receive box
+        |> Task.andThen
+            (\b ->
+                case b of
+                    Ball back ->
+                        Concurrent.send back (Ball (Concurrent.self box)) |> Task.andThen (\_ -> player box)
+
+                    Stop ->
+                        Task.succeed 1
+            )
+
+
+all : Task Never (List (Exit Never Int))
+all =
+    each (\_ -> Concurrent.spawnWith player) (List.range 1 80) []
+        |> Task.andThen
+            (\ps ->
+                each (\i -> serve i (List.map Concurrent.address ps)) (List.range 0 39) []
+                    |> Task.andThen (\_ -> work 3000)
+                    |> Task.andThen (\_ -> Concurrent.spawn (each (\p -> Concurrent.send (Concurrent.address p) Stop) ps []))
+                    |> Task.andThen Concurrent.await
+                    |> Task.andThen (\_ -> each Concurrent.await ps [])
+            )
+
+
+serve : Int -> List (Address Ball) -> Task Never ()
+serve i players =
+    case List.drop (2 * i) players of
+        a :: b :: _ ->
+            Concurrent.send a (Ball b)
+
+        _ ->
+            Task.succeed ()
+
+
+type Msg
+    = Got (List (Exit Never Int))
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case Debug.log "update" msg of
+        Got _ ->
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got all )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

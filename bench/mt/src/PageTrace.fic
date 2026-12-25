@@ -1,11 +1,11 @@
 module PageTrace exposing (main)
 
 {-| `pagetrace g LIMIT` or `pagetrace s LIMIT`: the work of `countsplit` (`g`) or `countsplit -s` (`s`),
-with the start and the end of every piece. The pieces, their order, the window (24) and the placement
-are those of `Farm.inOrder`; each piece also reads the monotonic clock before and after its work.
+with the spawn, the start and the end of every piece. The pieces (Gourdon.Split's graded pages), their
+order, the window (24) and the placement are those of `Farm.inOrder`; each piece also reads the monotonic clock before and after its work.
 
 Output: the count, then `phase NAME MS` lines (begin, ready: the tables are built, merged, end), then
-`piece I START END` for each piece, all in ms of the monotonic clock. MT-MEASURE (docs/notes/MT-MEASURE.md).
+`piece I SPAWNED START END` for each piece, all in ms of the monotonic clock. MT-MEASURE (docs/notes/MT-MEASURE.md).
 
 -}
 
@@ -15,6 +15,7 @@ import Console
 import TaskFarm
 import Gourdon.Bounds as Bounds
 import Gourdon.Count as Count
+import Gourdon.Grades as Grades
 import Gourdon.Page as Page
 import Sieve.Count
 import Sieve.Wheel as Wheel
@@ -24,23 +25,23 @@ import Word64 exposing (Word64)
 
 
 type alias Traced a =
-    { value : a, begun : Float, ended : Float }
+    { value : a, spawned : Float, begun : Float, ended : Float }
 
 
 {-| What a traced farm gives: the merged value and the times of the pieces, last piece first.
 -}
 type alias Run acc =
-    { acc : acc, times : List ( Float, Float ) }
+    { acc : acc, times : List ( Float, Float, Float ) }
 
 
-traced : (Int -> a) -> Int -> Task Never (Traced a)
-traced work i =
+traced : (Int -> a) -> Float -> Int -> Task Never (Traced a)
+traced work spawned i =
     Clock.monotonic
         |> Task.andThen
             (\begun ->
                 Task.succeed i
                     |> Task.map work
-                    |> Task.andThen (\value -> Task.map (Traced value begun) Clock.monotonic)
+                    |> Task.andThen (\value -> Task.map (Traced value spawned begun) Clock.monotonic)
             )
 
 
@@ -49,7 +50,7 @@ farm items work merge acc =
     TaskFarm.inOrder 24
         items
         (traced work)
-        (\t sofar -> { acc = merge t.value sofar.acc, times = ( t.begun, t.ended ) :: sofar.times })
+        (\t sofar -> { acc = merge t.value sofar.acc, times = ( t.spawned, t.begun, t.ended ) :: sofar.times })
         { acc = acc, times = [] }
 
 
@@ -59,15 +60,19 @@ gourdon limit =
         |> Task.andThen
             (\begin ->
                 Task.succeed limit
-                    |> Task.map (\l -> Count.prepareFrom (Bounds.makeWithPages 16384 (Bounds.defaultAlpha l) l))
+                    |> Task.map (\l -> Count.prepareFrom (Bounds.make (Bounds.defaultAlpha l) l))
                     |> Task.andThen
                         (\( plan, merged ) ->
+                            let
+                                starts =
+                                    Grades.pageStarts plan.bounds.pageBytes plan.bounds.sieveBytes
+                            in
                             Clock.monotonic
                                 |> Task.andThen
                                     (\ready ->
                                         farm
-                                            ((plan.bounds.sieveBytes + plan.bounds.pageBytes - 1) // plan.bounds.pageBytes)
-                                            (page plan)
+                                            (Vector.length starts)
+                                            (\i -> page plan (Maybe.withDefault 0 (Vector.get i starts)))
                                             (Count.merge plan.carriers)
                                             merged
                                             |> Task.andThen (finish begin ready (Count.sumOfTerms plan))
@@ -77,8 +82,15 @@ gourdon limit =
 
 
 page : Count.Plan -> Int -> Page.Totals
-page plan i =
-    Tuple.first (Page.runPage plan.bounds plan.tables plan.carriers (i * plan.bounds.pageBytes) (Page.newBuffers plan.bounds))
+page plan lowByte =
+    let
+        whole =
+            plan.bounds
+
+        bounds =
+            { whole | pageBytes = Grades.sizeAt whole.pageBytes lowByte }
+    in
+    Tuple.first (Page.runPage bounds plan.tables plan.carriers lowByte (Page.newBuffers bounds))
 
 
 sieve : Word64 -> Task String (List String)
@@ -128,7 +140,7 @@ finish begin ready total farmed =
             )
 
 
-report : Float -> Float -> Float -> List ( Float, Float ) -> Int -> Float -> List String
+report : Float -> Float -> Float -> List ( Float, Float, Float ) -> Int -> Float -> List String
 report begin ready merged times n end =
     [ String.fromInt n
     , "phase begin " ++ String.fromFloat begin
@@ -137,7 +149,7 @@ report begin ready merged times n end =
     , "phase end " ++ String.fromFloat end
     ]
         ++ List.indexedMap
-            (\i ( a, b ) -> "piece " ++ String.fromInt i ++ " " ++ String.fromFloat a ++ " " ++ String.fromFloat b)
+            (\i ( s, a, b ) -> "piece " ++ String.fromInt i ++ " " ++ String.fromFloat s ++ " " ++ String.fromFloat a ++ " " ++ String.fromFloat b)
             (List.reverse times)
 
 

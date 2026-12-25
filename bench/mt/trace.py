@@ -26,7 +26,7 @@ def read(path):
             if w and w[0] == "phase":
                 phase[w[1]] = float(w[2])
             elif w and w[0] == "piece":
-                pieces.append((float(w[2]), float(w[3])))
+                pieces.append((float(w[3]), float(w[4]), float(w[2])))     # start, end, spawned
     return count, phase, pieces
 
 
@@ -113,9 +113,26 @@ def shared(cost, n, window):
     return end
 
 
+def waste(pieces, n, end):
+    """MT-F2: idle worker time of the farm in ms, split: while a spawned piece waited to start behind a busy worker (an idle
+    worker could have taken it), and while no spawned piece waited (the window, the ordered merge, the last pieces)"""
+    ev = []
+    for a, b, s in pieces:
+        ev += [(s, 0, 1), (a, 0, -1), (a, 1, 0), (b, -1, 0)]
+    ev.sort()
+    t, run, queued, waiting, nothing = ev[0][0], 0, 0, 0.0, 0.0
+    for at, dr, dq in ev + [(end, 0, 0)]:
+        idle = max(0, n - run)
+        could = min(idle, queued)
+        waiting += could * (at - t)
+        nothing += (idle - could) * (at - t)
+        t, run, queued = at, run + dr, queued + dq
+    return waiting, nothing
+
+
 def main():
     count, p1, pieces1 = read(sys.argv[1])
-    cost = [b - a for a, b in pieces1]
+    cost = [b - a for a, b, _ in pieces1]
     before, after = p1["ready"] - p1["begin"], p1["end"] - p1["merged"]
     total = p1["end"] - p1["begin"]
     work = sum(cost)
@@ -135,21 +152,24 @@ def main():
             sys.exit(1)
         t = p["end"] - p["begin"]
         farm = p["merged"] - p["ready"]
-        busy = sum(b - a for a, b in pieces)
+        busy = sum(b - a for a, b, _ in pieces)
         per = [0.0] * n
-        for i, (a, b) in enumerate(pieces):
+        for i, (a, b, _) in enumerate(pieces):
             per[i % n] += b - a
         head = pieces[0][1] - p["ready"]
         print("%2d workers: total %.0f ms, speed-up %.2f; serial %.1f%% of the time, idle %.1f%% of the workers' farm time, "
-              "pieces cost %.2f times one thread's; busiest worker %.0f ms, least busy %.0f; piece 0 ends %.0f ms into the farm"
+              "pieces cost %.2f times one thread's; pinned (FIC_MT_PIN=1): busiest worker %.0f ms, least busy %.0f; piece 0 ends %.0f ms into the farm"
               % (n, t, total / t, 100 * (t - farm) / t, 100 * (1 - busy / (n * farm)), busy / work, max(per), min(per), head))
+        w, z = waste(pieces, n, p["merged"])
+        print("   idle worker time %.0f ms: %.0f ms (%.0f%%) while a spawned piece waited behind a busy worker, %.0f ms while none waited; "
+              "farm %.0f ms, with that work shared about %.0f ms" % (w + z, w, 100 * w / (w + z), z, farm, farm - w / n))
     print("simulated speed-up (one-thread piece costs, no overhead):")
-    print("| workers | today | inbox read after each piece | await answered at once | both | both, window 4N | shared, window 4N | shared, no window |")
-    print("|---|---|---|---|---|---|---|---|")
+    print("| workers | today | inbox read after each piece | await answered at once | both | both, window 4N | shared, window 24 | shared, window 4N | shared, no window |")
+    print("|---|---|---|---|---|---|---|---|---|")
     fixed = total - work        # stays on the loop thread
     for n in (1, 2, 4, 6, 8, 12, 16):
         r = [pinned(cost, n, 24, False, True), pinned(cost, n, 24, False, False), pinned(cost, n, 24, True, True),
-             pinned(cost, n, 24, True, False), pinned(cost, n, 4 * n, True, False), shared(cost, n, 4 * n), shared(cost, n, 0)]
+             pinned(cost, n, 24, True, False), pinned(cost, n, 4 * n, True, False), shared(cost, n, 24), shared(cost, n, 4 * n), shared(cost, n, 0)]
         print("| %d | %s |" % (n, " | ".join("%.2f" % (total / (fixed + x)) for x in r)))
 
 

@@ -135,6 +135,7 @@ static void fic_mt_workers_stop(void) {
 #endif
   FIC_MT_DOM_ALL();
   for (i = 0; i < fic_mt_nw; i++) fic_mt_left_drop(&fic_mt_ws[i]);
+  fic_mt_sh_drop();                                                /* MT-F2: the processes that never started */
   for (i = 0; i < fic_mt_nw; i++) {
     fic_mt_item *it = fic_mt_ws[i].head;
     while (it != NULL) { fic_mt_item *next = it->next; fic_mt_item_drop(it); it = next; }

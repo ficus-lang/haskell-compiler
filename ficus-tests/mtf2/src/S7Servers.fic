@@ -1,0 +1,94 @@
+module S7Servers exposing (main)
+
+-- MT-F2: processes that live long and block at once are spread over the workers. 64 servers are spawned in one go, then each is asked twice; run.py
+-- counts, in the generated C, how many of them each worker is the home of.
+
+import Concurrent exposing (Address, Exit(..), Mailbox)
+import Process
+import Task exposing (Task)
+
+
+loop : Int -> Int -> Int
+loop i acc =
+    if i <= 0 then
+        acc
+
+    else
+        loop (i - 1) (acc + modBy 7 (i * i + acc))
+
+
+{-| a step of about k microseconds -}
+work : Int -> Task x Int
+work k =
+    Task.succeed () |> Task.map (\_ -> loop (k * 300) 0)
+
+
+each : (a -> Task Never b) -> List a -> List b -> Task Never (List b)
+each f xs acc =
+    case xs of
+        [] ->
+            Task.succeed (List.reverse acc)
+
+        x :: rest ->
+            f x |> Task.andThen (\y -> each f rest (y :: acc))
+
+
+type Ask
+    = Ask Int (Address Int)
+    | Stop
+
+
+server : Int -> Mailbox Ask -> Task Never Int
+server served box =
+    Concurrent.receive box
+        |> Task.andThen
+            (\a ->
+                case a of
+                    Ask n to ->
+                        work 20 |> Task.andThen (\_ -> Concurrent.send to (n * n)) |> Task.andThen (\_ -> server (served + 1) box)
+
+                    Stop ->
+                        Task.succeed served
+            )
+
+
+client : Mailbox Int -> Task Never Int
+client box =
+    each (\_ -> Concurrent.spawnWith (server 0)) (List.range 1 64) []
+        |> Task.andThen
+            (\ss ->
+                Process.sleep 20
+                    |> Task.andThen (\_ -> each (\s -> Concurrent.send (Concurrent.address s) (Ask 3 (Concurrent.self box))) (ss ++ ss) [])
+                    |> Task.andThen (\_ -> each (\_ -> Concurrent.receive box) (List.range 1 128) [])
+                    |> Task.andThen
+                        (\answers ->
+                            each (\s -> Concurrent.send (Concurrent.address s) Stop) ss []
+                                |> Task.andThen (\_ -> each Concurrent.await ss [])
+                                |> Task.map (\es -> List.sum answers + List.length (List.filter ((==) (Done 2)) es))
+                        )
+            )
+
+
+all : Task Never (List (Exit Never Int))
+all =
+    Concurrent.spawnWith client |> Task.andThen Concurrent.await |> Task.map List.singleton
+
+
+type Msg
+    = Got (List (Exit Never Int))
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case Debug.log "update" msg of
+        Got _ ->
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got all )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

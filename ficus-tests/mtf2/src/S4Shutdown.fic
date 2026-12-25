@@ -1,0 +1,74 @@
+module S4Shutdown exposing (main)
+
+-- MT-F2: the end with processes that have not started. Workers are held by steps of a few ms; 200 more processes wait in the queue, with Strings in
+-- their bodies, messages kept for them, kills and waiters; then Cli.exit comes from the loop thread's domain (after the spawns) or from a
+-- worker, whichever is first: exit code 7 both ways. Nothing is lost (live 0, no leak).
+
+import Cli
+import Concurrent exposing (Exit(..), Mailbox)
+import Io
+import Task exposing (Task)
+
+
+loop : Int -> Int -> Int
+loop i acc =
+    if i <= 0 then
+        acc
+
+    else
+        loop (i - 1) (acc + modBy 7 (i * i + acc))
+
+
+{-| a step of about k microseconds -}
+work : Int -> Task x Int
+work k =
+    Task.succeed () |> Task.map (\_ -> loop (k * 300) 0)
+
+
+each : (a -> Task Never b) -> List a -> List b -> Task Never (List b)
+each f xs acc =
+    case xs of
+        [] ->
+            Task.succeed (List.reverse acc)
+
+        x :: rest ->
+            f x |> Task.andThen (\y -> each f rest (y :: acc))
+
+
+waiter : String -> Mailbox String -> Task Never Int
+waiter text box =
+    Concurrent.receive box |> Task.andThen (\m -> work (String.length m + String.length text) |> Task.andThen (\_ -> waiter text box))
+
+
+fill : Int -> Task Never ()
+fill i =
+    Concurrent.spawnWith (waiter (String.repeat 20 (String.fromInt i)))
+        |> Task.andThen
+            (\p ->
+                Concurrent.send (Concurrent.address p) (String.repeat 30 "m")
+                    |> Task.andThen (\_ -> Concurrent.send (Concurrent.address p) (String.fromInt i))
+                    |> Task.andThen (\_ -> Concurrent.spawn (Concurrent.await p))
+                    |> Task.andThen
+                        (\_ ->
+                            if modBy 5 i == 0 then
+                                Concurrent.kill p
+
+                            else
+                                Task.succeed ()
+                        )
+            )
+
+
+all : Task Io.Error Int
+all =
+    each (\_ -> Concurrent.spawn (work 5000)) (List.range 1 32) []
+        |> Task.andThen (\_ -> each fill (List.range 1 40) [])
+        |> Task.andThen (\_ -> Concurrent.spawn (Cli.exit 7))
+        |> Task.andThen (\_ -> each fill (List.range 41 100) [])
+        |> Task.andThen (\_ -> Cli.exit 7)
+        |> Task.mapError never
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString all

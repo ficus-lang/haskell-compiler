@@ -60,8 +60,9 @@ typedef struct {
   uint32_t timed_out, epoch;
 #ifndef FIC_MT
 #else
-  uint32_t home;                 /* T1c-3: the thread of its domain (0: the loop thread; fic_mt_work.h) */
+  uint32_t home;                 /* T1c-3: the thread of its domain (0: the loop thread; fic_mt_work.h); MT-F2: atomic, FIC_MT_UNSTARTED in the shared queue */
   struct fic_mt_waiter *waiters; /* MT-F1: the processes blocked in await of it, or the closed mark (atomic; fic_mt_await.h; awaiters stays none) */
+  struct fic_mt_item *unstarted; /* MT-F2: its item in the shared queue, then NULL (under fic_mt_sh.mu; fic_mt_shared.h) */
 #endif
 } fic_cproc;
 
@@ -218,6 +219,7 @@ static fic_mail *fic_conc_pop(fic_cproc *c) {
 #include "fic_mt_clock.h"
 #include "fic_mt_win.h"
 #include "fic_mt_work.h"
+#include "fic_mt_shared.h"
 #include "fic_mt_call.h"
 #include "fic_mt_rx.h"
 #include "fic_mt_stop.h"

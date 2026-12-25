@@ -5,7 +5,8 @@
  * Threads. The loop thread (number 0) runs main, the app's domain (update, every effect manager, ports, every Elm process of the app)
  * and fic_loop.h's wait; FIC_WORKERS=n worker threads (1..n; default: cores minus one; 0 runs every domain on the loop thread, as T1c-2)
  * are made at the first spawn. FIC_TIME (the virtual clock) and tcc force 0. A domain (a Concurrent process with the Elm processes it
- * starts) is pinned at its spawn, round robin over the workers (fic_mt_place), and never moves. The scheduler state (run queue, timer
+ * starts) gets its thread at its first step and never moves: until then it waits in the shared queue, from which idle workers take the
+ * oldest (MT-F2, fic_mt_shared.h; FIC_MT_PIN=1: pinned at its spawn, round robin over the workers, fic_mt_place). The scheduler state (run queue, timer
  * heap, the process being stepped, the drop and walk stacks, the pool) is thread local (Ficus.Mono.MtSched's TLS patch), so each worker
  * runs fic_sched.h's own stepping code on its own queue. An E2 process's id says its thread: id = guid * FIC_MT_HOMES + thread.
  *
@@ -21,7 +22,8 @@
  * thread is done at once, as in T1c-2 (FIC_WORKERS=0 does everything at once).
  *
  * A worker's turn: take every item of the inbox (run with fic_sched_working set, so a wake only queues), fire the due timers, then run
- * the queue for at most FIC_MT_BUDGET steps (the budget patch: fic_mt_more) and look at the inbox again. No preemption inside a step.
+ * the queue for at most FIC_MT_BUDGET steps (the budget patch: fic_mt_more) and look at the inbox again. Between the timers and the run it
+ * takes a process from the shared queue when it has nothing to run. No preemption inside a step.
  * With nothing to do it waits on its condition variable, until its next timer if it has one.
  *
  * The end (T1-D13). fic_mt_busy_n = the workers that are active (an item taken and not yet idle again, a queued process or a timer)
@@ -64,7 +66,8 @@ typedef struct fic_mt_item {
   fic_ref p;          /* a process (wake, bind, resume, ekill) or the body of a spawn */
   fic_ref t;          /* the task of a posted binding */
   fic_word w;         /* a message, an exit value, a binding's result */
-  void *key;          /* cancel: the waiting process (the proxy table holds its count) */
+  void *key;          /* cancel: the waiting process (the proxy table holds its count); a spawn in the shared queue: fic_mt_shared.h */
+  double at;          /* a spawn in the shared queue: when a worker first left it to others, or 0 */
 } fic_mt_item;
 
 typedef struct {
@@ -72,6 +75,8 @@ typedef struct {
   pthread_mutex_t mu; pthread_cond_t cv;
   fic_mt_item *head, *tail;
   int waiting;
+  uint32_t idle, live;                           /* MT-F2 (fic_mt_shared.h), atomic: 0, FIC_MT_IDLE or FIC_MT_WOKEN; the living processes at home here */
+  size_t ran;                                    /* MT-F2: the steps run while a process waited in the shared queue */
   fic_ref *rq; size_t rq_head, rq_len, rq_cap;   /* left by a worker that stopped: its run queue and its timers, dropped by the loop */
   fic_timer *tm; size_t tm_len;                  /* thread after the join (fic_mt_left_drop) */
 } fic_mt_worker;
@@ -85,6 +90,14 @@ static size_t fic_mt_n_spawned, fic_mt_n_sent, fic_mt_n_dropped;   /* atomic; fo
 static pthread_mutex_t fic_mt_left_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t fic_mt_left_cv;
 static uint32_t fic_mt_left_n;                   /* under fic_mt_left_mu: the workers that have left (fic_mt_stop.h) */
+
+/* MT-F2 (fic_mt_shared.h) */
+#define FIC_MT_UNSTARTED 0xFFFFFFFFu     /* fic_cproc.home of a process that no worker has taken yet */
+#define FIC_MT_HOME(c) __atomic_load_n(&(c)->home, __ATOMIC_ACQUIRE)
+static void fic_mt_sh_init(long workers);
+static double fic_mt_sh_sleep(fic_mt_worker *w);
+static void fic_mt_sh_awake(fic_mt_worker *w);
+static int fic_mt_sh_run(fic_mt_worker *w, int active);
 
 static void fic_mt_deliver(fic_mt_item *it);
 static void fic_mt_do_send(fic_cproc *c, fic_word m, int isref);
@@ -147,7 +160,7 @@ static void fic_mt_post_to(uint32_t t, fic_mt_item *it) {
   w = &fic_mt_ws[t - 1];
   __atomic_add_fetch(&fic_mt_busy_n, 1, __ATOMIC_ACQ_REL);         /* before it can be seen: the count never misses an item */
   pthread_mutex_lock(&w->mu);
-  if (w->tail != NULL) w->tail->next = it; else w->head = it;
+  if (w->tail != NULL) w->tail->next = it; else __atomic_store_n(&w->head, it, __ATOMIC_RELAXED);   /* atomic: fic_mt_sh_run looks without the mutex */
   w->tail = it;
   if (w->waiting) pthread_cond_signal(&w->cv);
   pthread_mutex_unlock(&w->mu);
@@ -212,11 +225,18 @@ static void *fic_mt_worker_main(void *arg) {
     fic_mt_item *it;
     pthread_mutex_lock(&w->mu);
     for (;;) {
+      double from;
       if (__atomic_load_n(&fic_mt_stop_flag, __ATOMIC_ACQUIRE)) break;
       if (w->head != NULL || fic_rq_len != 0) break;
+      from = fic_mt_sh_sleep(w);                                   /* MT-F2: marked idle; is there a process to take? */
+      if (from < 0) break;
       if (fic_tm_len != 0) {
-        if (fic_tm[0].deadline <= fic_loop_now()) break;
-        w->waiting = 1; fic_mt_wait_until(w, fic_tm[0].deadline); w->waiting = 0;
+        double due = fic_tm[0].deadline;
+        if (due <= fic_loop_now()) break;
+        if (from != 0 && from - fic_clock_base < due) due = from - fic_clock_base;
+        w->waiting = 1; fic_mt_wait_until(w, due); w->waiting = 0;
+      } else if (from != 0) {
+        w->waiting = 1; fic_mt_wait_until(w, from - fic_clock_base); w->waiting = 0;
       } else {
         if (active) {                                              /* idle: nothing queued, no timer, an empty inbox */
           active = 0;
@@ -228,12 +248,15 @@ static void *fic_mt_worker_main(void *arg) {
     if (__atomic_load_n(&fic_mt_stop_flag, __ATOMIC_ACQUIRE)) { pthread_mutex_unlock(&w->mu); break; }   /* the inbox is the stopper's */
     it = w->head; w->head = w->tail = NULL;
     pthread_mutex_unlock(&w->mu);
+    fic_mt_sh_awake(w);
     if (it != NULL) {
       if (!active) { active = 1; __atomic_add_fetch(&fic_mt_busy_n, 1, __ATOMIC_ACQ_REL); }
       fic_mt_run_items(it, 1);
     }
     fic_mt_timers();
-    if (fic_rq_len != 0) { fic_mt_left = FIC_MT_BUDGET; fic_sched_enqueue(NULL); fic_mt_left = (size_t)-1; }
+    fic_mt_left = FIC_MT_BUDGET;
+    active |= fic_mt_sh_run(w, active);                            /* MT-F2: the queue, and processes from the shared queue */
+    fic_mt_left = (size_t)-1;
   }
   /* stopped: what is still queued or timed is left to the loop thread (T1c-3 review RM1). While any worker runs, a process that is only
      abandoned keeps its home's count, so a holder of its id on another thread is never the last one: that one would walk its root and
@@ -361,6 +384,7 @@ static void fic_mt_workers_start(void) {
   if (n == 0) return;
   fic_mt_ws = (fic_mt_worker *)calloc((size_t)n, sizeof *fic_mt_ws);
   if (fic_mt_ws == NULL) abort();
+  fic_mt_sh_init(n);
   fic_mt_cond_init(&fic_mt_left_cv);
   for (i = 0; i < (uint32_t)n; i++) { fic_mt_cond_init(&fic_mt_ws[i].cv); pthread_mutex_init(&fic_mt_ws[i].mu, NULL); }
   fic_mt_nw = (uint32_t)n;

@@ -247,8 +247,9 @@ ficus-tests/effects3/** : effects-e3 t1a e2review t1c2
 ficus-tests/t1a/** : t1a t1c2 t1c3
 ficus-tests/t1c2/** : t1c2 t1c3
 ficus-tests/t1c3/** : t1c3
-ficus-tests/t1c3r/run.py : t1c4 t1c4r mtf1     # t1c4/run.py, t1c4r/run.py and mtf1/run.py run their cases in this loop
-ficus-tests/mtf1/** : mtf1     # MT-F1
+ficus-tests/t1c3r/run.py : t1c4 t1c4r mtf1 mtf2     # t1c4/run.py, t1c4r/run.py, mtf1/run.py and mtf2/run.py run their cases in this loop
+ficus-tests/mtf1/** : mtf1 mtf2     # MT-F1; mtf2/run.py loads mtf1/run.py
+ficus-tests/mtf2/** : mtf2     # MT-F2
 ficus-tests/al2/** : -     # AL-2: the benchmark programs of docs/notes/AL-2.md
 ficus-tests/al1b/** : -    # AL-1b: benchmark scripts of docs/notes/AL-1b.md
 ficus-tests/t1c4/shim.c : t1c4 t1c4r

@@ -44,7 +44,7 @@ static fic_cproc *fic_conc_record(uint32_t kind) {
   c->wjust = fic_none(); c->wnothing = fic_none();
   c->qtail = NULL; c->id = __atomic_add_fetch(&fic_conc_ids, 1, __ATOMIC_RELAXED); c->owner = 0;
   c->state = FIC_CONC_RUNNING; c->kind = kind; c->waiting = 0; c->timed_out = 0; c->epoch = 0;
-  c->home = 0; c->waiters = NULL;
+  c->home = 0; c->waiters = NULL; c->unstarted = NULL;
   FIC_RC_DUP(&c->h);
   fic_mt_conc_born(&c->h);
   pthread_mutex_lock(&fic_conc_reg_mu);

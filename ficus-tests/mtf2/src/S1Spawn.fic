@@ -1,0 +1,100 @@
+module S1Spawn exposing (main)
+
+-- MT-F2: spawns in every shape. (a) 300 pieces of uneven length from one process, awaited in order; (b) a tree of processes: every
+-- node spawns its two children and awaits them, so blocked parents and unstarted children fill the workers; (c) 200 processes that end at
+-- once, awaited last first. The sums do not depend on who runs what.
+
+import Concurrent exposing (Exit(..))
+import Task exposing (Task)
+
+
+loop : Int -> Int -> Int
+loop i acc =
+    if i <= 0 then
+        acc
+
+    else
+        loop (i - 1) (acc + modBy 7 (i * i + acc))
+
+
+{-| a step of about k microseconds -}
+work : Int -> Task x Int
+work k =
+    Task.succeed () |> Task.map (\_ -> loop (k * 300) 0)
+
+
+each : (a -> Task Never b) -> List a -> List b -> Task Never (List b)
+each f xs acc =
+    case xs of
+        [] ->
+            Task.succeed (List.reverse acc)
+
+        x :: rest ->
+            f x |> Task.andThen (\y -> each f rest (y :: acc))
+
+
+value : Exit Never Int -> Int
+value e =
+    case e of
+        Done n ->
+            n
+
+        _ ->
+            -1000000
+
+
+awaitSum : List (Concurrent.Pid (Exit Never Int) Never) -> Task Never Int
+awaitSum ps =
+    each Concurrent.await ps [] |> Task.map (List.map value >> List.sum)
+
+
+pieces : Task Never Int
+pieces =
+    each (\i -> Concurrent.spawn (work (modBy 7 i * modBy 5 i * 4) |> Task.map (\_ -> i))) (List.range 1 300) []
+        |> Task.andThen awaitSum
+
+
+tree : Int -> Task Never Int
+tree depth =
+    if depth == 0 then
+        work 10 |> Task.map (\_ -> 1)
+
+    else
+        Concurrent.spawn (tree (depth - 1))
+            |> Task.andThen
+                (\l ->
+                    Concurrent.spawn (tree (depth - 1))
+                        |> Task.andThen (\r -> awaitSum [ l, r ])
+                )
+
+
+tiny : Task Never Int
+tiny =
+    each (\i -> Concurrent.spawn (Task.succeed i)) (List.range 1 200) []
+        |> Task.andThen (\ps -> awaitSum (List.reverse ps))
+
+
+all : Task Never (List (Exit Never Int))
+all =
+    each Concurrent.spawn [ pieces, tree 7, tiny, tree 6, pieces ] []
+        |> Task.andThen (\ps -> each Concurrent.await ps [])
+
+
+type Msg
+    = Got (List (Exit Never Int))
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case Debug.log "update" msg of
+        Got _ ->
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got all )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }
