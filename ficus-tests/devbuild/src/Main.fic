@@ -1,0 +1,626 @@
+module Main exposing (main)
+
+import Array exposing (Array)
+import Cli
+import Console
+import Dict exposing (Dict)
+import Io
+import Iter
+import Parser exposing ((|.), (|=), Parser)
+import Set
+import Task
+import Vector exposing (Vector)
+
+
+md : Int
+md =
+    1000003
+
+
+-- LOOPS
+
+loopInt : Int -> Int -> Int
+loopInt n a =
+    if n <= 0 then
+        a
+
+    else
+        loopInt (n - 1) (modBy md (a * 31 + n))
+
+
+type alias St =
+    { a : Int, b : Int, k : Int }
+
+
+loopRecord : St -> Int
+loopRecord s =
+    if s.k <= 0 then
+        s.a + s.b
+
+    else
+        loopRecord { s | a = modBy md (s.a + s.b), b = s.a, k = s.k - 1 }
+
+
+even : Int -> Bool
+even n =
+    if n == 0 then
+        True
+
+    else
+        odd (n - 1)
+
+
+odd : Int -> Bool
+odd n =
+    if n == 0 then
+        False
+
+    else
+        even (n - 1)
+
+
+stepMaybe : Int -> Int -> Maybe Int
+stepMaybe n a =
+    if n <= 0 then
+        Just a
+
+    else
+        checked n a |> Maybe.andThen (\b -> stepMaybe (n - 1) b)
+
+
+checked : Int -> Int -> Maybe Int
+checked n a =
+    if a < 0 then
+        Nothing
+
+    else
+        Just (modBy md (a * 31 + n))
+
+
+stepCase : Int -> Int -> Maybe Int
+stepCase n a =
+    if n <= 0 then
+        Just a
+
+    else
+        case checked n a of
+            Nothing ->
+                Nothing
+
+            Just b ->
+                stepCase (n - 1) b
+
+
+stepResult : Int -> Result String Int -> Result String Int
+stepResult n r =
+    if n <= 0 then
+        r
+
+    else
+        stepResult (n - 1) (Result.andThen (\a -> Result.fromMaybe "x" (checked n a)) r)
+
+
+pipeTail : Int -> Int -> Int
+pipeTail n a =
+    if n <= 0 then
+        a
+
+    else
+        modBy md (a * 31 + n) |> pipeTail (n - 1)
+
+
+applyTail : Int -> Int -> Int
+applyTail n a =
+    if n <= 0 then
+        a
+
+    else
+        applyTail (n - 1) <| modBy md (a * 31 + n)
+
+
+lastOf : Int -> List Int -> Int
+lastOf d xs =
+    case xs of
+        [] ->
+            d
+
+        x :: rest ->
+            lastOf x rest
+
+
+bools : Int -> Bool
+bools n =
+    n <= 0 || (n > 0 && bools (n - 1))
+
+
+-- A STATE MONAD
+
+type alias State a =
+    Int -> ( a, Int )
+
+
+andThen : (a -> State b) -> State a -> State b
+andThen f m =
+    \s ->
+        let
+            ( a, s1 ) =
+                m s
+        in
+        f a s1
+
+
+tick : State Int
+tick =
+    \s -> ( s, modBy md (s * 31 + 7) )
+
+
+stateLoop : Int -> Int -> State Int
+stateLoop n acc =
+    if n <= 0 then
+        \s -> ( acc, s )
+
+    else
+        tick |> andThen (\x -> stateLoop (n - 1) (modBy md (acc + x)))
+
+
+-- CONTINUATIONS
+
+cps : Int -> (Int -> Int) -> Int
+cps n k =
+    if n <= 0 then
+        k 0
+
+    else
+        cps (n - 1) (\x -> k (modBy md (x + n)))
+
+
+-- LISTS
+
+mapRec : (a -> b) -> List a -> List b
+mapRec f xs =
+    case xs of
+        [] ->
+            []
+
+        x :: rest ->
+            f x :: mapRec f rest
+
+
+rev : List a -> List a -> List a
+rev acc xs =
+    case xs of
+        [] ->
+            acc
+
+        x :: rest ->
+            rev (x :: acc) rest
+
+
+bump : Int -> List Int -> List Int
+bump k xs =
+    if k <= 0 then
+        xs
+
+    else
+        bump (k - 1) (List.map (\x -> x + 1) xs)
+
+
+-- VECTORS
+
+vpush : Int -> Vector Int -> Vector Int
+vpush n v =
+    if n <= 0 then
+        v
+
+    else
+        vpush (n - 1) (Vector.push n v)
+
+
+vset : Int -> Vector Int -> Vector Int
+vset i v =
+    if i < 0 then
+        v
+
+    else
+        vset (i - 1) (Vector.set i (at (i + 1) v + 1) v)
+
+
+at : Int -> Vector Int -> Int
+at i v =
+    Maybe.withDefault 0 (Vector.get i v)
+
+
+type alias Model =
+    { v : Vector Int, sum : Int, k : Int }
+
+
+vrecord : Model -> Model
+vrecord m =
+    if m.k <= 0 then
+        m
+
+    else
+        vrecord { m | v = Vector.set (m.k - 1) (m.sum + 1) m.v, sum = modBy md (m.sum + at (m.k - 1) m.v), k = m.k - 1 }
+
+
+vread : Int -> Vector Int -> ( Vector Int, Int )
+vread i v =
+    if i <= 0 then
+        ( v, Vector.length v )
+
+    else
+        let
+            ( w, l ) =
+                ( Vector.push i v, Vector.length v )
+        in
+        vread (i - 1) (Vector.set 0 l w)
+
+
+vmaybe : Int -> Maybe (Vector Int) -> Maybe (Vector Int)
+vmaybe i m =
+    if i <= 0 then
+        m
+
+    else
+        vmaybe (i - 1) (Maybe.map (\v -> Vector.set (i - 1) i v) m)
+
+
+type alias VState a =
+    Vector Int -> ( a, Vector Int )
+
+
+vAndThen : (a -> VState b) -> VState a -> VState b
+vAndThen f m =
+    \s ->
+        let
+            ( a, s1 ) =
+                m s
+        in
+        f a s1
+
+
+vput : Int -> VState ()
+vput i =
+    \v -> ( (), Vector.set i (i + 1) v )
+
+
+vmonad : Int -> VState Int
+vmonad i =
+    if i <= 0 then
+        \v -> ( at 0 v, v )
+
+    else
+        vput (i - 1) |> vAndThen (\_ -> vmonad (i - 1))
+
+
+vfold : Int -> Vector Int
+vfold n =
+    List.foldl (\i v -> Vector.set (i - 1) (at (i - 1) v + i) v) (Vector.repeat n 0) (List.range 1 n)
+
+
+vfoldPair : Int -> ( Vector Int, Int )
+vfoldPair n =
+    List.foldl (\i ( v, s ) -> ( Vector.set (i - 1) (at (i - 1) v + i) v, modBy md (s + at (i - 1) v) )) ( Vector.repeat n 0, 0 ) (List.range 1 n)
+
+
+type Box
+    = Box (Vector Int) Int
+
+
+vbox : Int -> Box -> Box
+vbox i b =
+    if i <= 0 then
+        b
+
+    else
+        case b of
+            Box v s ->
+                vbox (i - 1) (Box (Vector.set (i - 1) s v) (modBy md (s + at (i - 1) v)))
+
+
+vhelper : Int -> Vector Int -> Vector Int
+vhelper i v =
+    if i <= 0 then
+        v
+
+    else
+        vhelper (i - 1) (mark (i - 1) (swapIf i v))
+
+
+swapIf : Int -> Vector Int -> Vector Int
+swapIf i v =
+    if modBy 3 i == 0 then
+        Vector.swap (i - 1) 0 v
+
+    else
+        v
+
+
+mark : Int -> Vector Int -> Vector Int
+mark i v =
+    if at i v > i then
+        v
+
+    else
+        Vector.update i (\x -> x + i) v
+
+
+aset : Int -> Array Int -> Array Int
+aset i v =
+    if i < 0 then
+        v
+
+    else
+        aset (i - 1) (Array.set i (Maybe.withDefault 0 (Array.get (i + 1) v) + 1) v)
+
+
+viter : Int -> Vector Int
+viter n =
+    Iter.range 1 n |> Iter.map (\x -> x * 3) |> Iter.foldl (\x v -> Vector.set (modBy n x) x v) (Vector.repeat n 0)
+
+
+-- VECTORS IN CLOSURES
+
+vclo : Int -> (Int -> Vector Int) -> Vector Int
+vclo i f =
+    if i <= 0 then
+        f 0
+
+    else
+        let
+            w =
+                Vector.set (i - 1) i (f i)
+        in
+        vclo (i - 1) (\_ -> w)
+
+
+keepV : Vector Int -> Int -> Vector Int
+keepV v i =
+    Vector.set 0 i v
+
+
+vpap : Int -> (Int -> Vector Int) -> Vector Int
+vpap i f =
+    if i <= 0 then
+        f 0
+
+    else
+        vpap (i - 1) (keepV (f i))
+
+
+vlazyState : Int -> Vector Int -> VState Int
+vlazyState i w =
+    if i <= 0 then
+        \v -> ( at 0 w + at 0 v, v )
+
+    else
+        vput (i - 1) |> vAndThen (\_ -> vlazyState (i - 1) (Vector.set (i - 1) i w))
+
+
+bumpRec : Int -> List Int -> List Int
+bumpRec k xs =
+    if k <= 0 then
+        xs
+
+    else
+        bumpRec (k - 1) (mapRec (\x -> x + 1) xs)
+
+
+-- DICT
+
+dinsert : Int -> Dict Int Int -> Dict Int Int
+dinsert n d =
+    if n <= 0 then
+        d
+
+    else
+        dinsert (n - 1) (Dict.insert (modBy md (n * 7919)) n d)
+
+
+dupdate : Int -> Dict Int Int -> Dict Int Int
+dupdate n d =
+    if n <= 0 then
+        d
+
+    else
+        dupdate (n - 1) (Dict.update (modBy 5000 (n * 7919)) (\m -> Just (Maybe.withDefault 0 m + 1)) d)
+
+
+dvec : Int -> Dict Int (Vector Int) -> Dict Int (Vector Int)
+dvec n d =
+    if n <= 0 then
+        d
+
+    else
+        dvec (n - 1) (Dict.update (modBy 4 n) (\m -> Just (Vector.push n (Maybe.withDefault Vector.empty m))) d)
+
+
+-- STRINGS
+
+sappend : Int -> String -> String
+sappend n s =
+    if n <= 0 then
+        s
+
+    else
+        sappend (n - 1) (s ++ String.fromInt (modBy 10 n))
+
+
+sappend3 : Int -> String -> String
+sappend3 n s =
+    if n <= 0 then
+        s
+
+    else
+        sappend3 (n - 1) (s ++ "a" ++ String.fromInt (modBy 10 n) ++ ",")
+
+
+type alias Out =
+    { text : String, lines : Int }
+
+
+srecord : Int -> Out -> Out
+srecord n o =
+    if n <= 0 then
+        o
+
+    else
+        srecord (n - 1) { o | text = o.text ++ "ab", lines = o.lines + 1 }
+
+
+sfold : Int -> String
+sfold n =
+    List.foldl (\i s -> s ++ String.fromInt i) "" (List.range 1 n)
+
+
+schars : String -> Int -> Int
+schars s a =
+    case String.uncons s of
+        Nothing ->
+            a
+
+        Just ( c, rest ) ->
+            schars rest (modBy md (a * 31 + Char.toCode c))
+
+
+-- PARSERS
+
+ints : Parser (List Int)
+ints =
+    Parser.loop [] intsHelp
+
+
+intsHelp : List Int -> Parser (Parser.Step (List Int) (List Int))
+intsHelp acc =
+    Parser.oneOf
+        [ Parser.succeed (\i -> Parser.Loop (i :: acc))
+            |= Parser.int
+            |. Parser.symbol ","
+        , Parser.succeed () |> Parser.map (\_ -> Parser.Done acc)
+        ]
+
+
+type Expr
+    = Num Int
+    | Add Expr Expr
+
+
+intsRec : Parser Int
+intsRec =
+    Parser.oneOf
+        [ Parser.succeed (\i r -> modBy md (i + r))
+            |= Parser.int
+            |. Parser.symbol ","
+            |= Parser.lazy (\_ -> intsRec)
+        , Parser.succeed 0
+        ]
+
+
+intsBind : Int -> Parser Int
+intsBind acc =
+    Parser.oneOf
+        [ (Parser.int |. Parser.symbol ",") |> Parser.andThen (\i -> intsBind (modBy md (acc + i)))
+        , Parser.succeed acc
+        ]
+
+
+input : Int -> String
+input n =
+    String.repeat n "17,"
+
+
+type alias P =
+    { src : Vector Char, pos : Int, out : List Int }
+
+
+many : P -> P
+many p =
+    case digit p of
+        Just q ->
+            many q
+
+        Nothing ->
+            p
+
+
+digit : P -> Maybe P
+digit p =
+    case Vector.get p.pos p.src of
+        Just c ->
+            Just { p | pos = p.pos + 1, out = Char.toCode c :: p.out }
+
+        Nothing ->
+            Nothing
+
+
+run : String -> Int -> String
+run mode n =
+    case mode of
+        "loopInt" -> String.fromInt (loopInt n 1)
+        "loopRecord" -> String.fromInt (loopRecord { a = 1, b = 2, k = n })
+        "mutual" -> if even n then "even" else "odd"
+        "stepMaybe" -> String.fromInt (Maybe.withDefault 0 (stepMaybe n 1))
+        "stepCase" -> String.fromInt (Maybe.withDefault 0 (stepCase n 1))
+        "stepResult" -> String.fromInt (Result.withDefault 0 (stepResult n (Ok 1)))
+        "pipeTail" -> String.fromInt (pipeTail n 1)
+        "applyTail" -> String.fromInt (applyTail n 1)
+        "lastOf" -> String.fromInt (lastOf 0 (List.range 1 n))
+        "bools" -> if bools n then "yes" else "no"
+        "state" -> String.fromInt (Tuple.first (stateLoop n 1 5))
+        "cps" -> String.fromInt (cps n identity)
+        "mapRec" -> String.fromInt (List.sum (mapRec (\x -> x + 1) (List.range 1 n)))
+        "rev" -> String.fromInt (List.sum (rev [] (List.range 1 n)))
+        "bump" -> String.fromInt (List.sum (bump 20 (List.range 1 n)))
+        "pipeline" -> String.fromInt (List.range 1 n |> List.map (\x -> x * 3) |> List.filter (\x -> modBy 2 x == 0) |> List.foldl (\x a -> modBy md (a + x)) 0)
+        "iter" -> String.fromInt (Iter.range 1 n |> Iter.map (\x -> x * 3) |> Iter.filter (\x -> modBy 2 x == 0) |> Iter.foldl (\x a -> modBy md (a + x)) 0)
+        "iterList" -> String.fromInt (List.length (Iter.range 1 n |> Iter.map (\x -> x * 3) |> Iter.toList))
+        "vpush" -> String.fromInt (Vector.length (vpush n Vector.empty))
+        "vset" -> String.fromInt (at 0 (vset (n - 1) (Vector.repeat n 0)))
+        "vrecord" -> String.fromInt (vrecord { v = Vector.repeat n 1, sum = 0, k = n }).sum
+        "vread" -> String.fromInt (Tuple.second (vread n (Vector.singleton 0)))
+        "vmaybe" -> String.fromInt (Maybe.withDefault 0 (Maybe.map (at 0) (vmaybe n (Just (Vector.repeat n 0)))))
+        "vmonad" -> String.fromInt (Tuple.first (vmonad n (Vector.repeat n 0)))
+        "vfold" -> String.fromInt (at 0 (vfold n))
+        "vfoldPair" -> String.fromInt (Tuple.second (vfoldPair n))
+        "vbox" -> (case vbox n (Box (Vector.repeat n 1) 1) of Box v s -> String.fromInt (s + at 0 v))
+        "vhelper" -> String.fromInt (at 0 (vhelper n (Vector.repeat n 0)))
+        "viter" -> String.fromInt (at 0 (viter n))
+        "vmap" -> String.fromInt (Vector.foldl (+) 0 (Vector.map (\x -> x + 1) (Vector.repeat n 1)))
+        "vclo" -> (let r = Vector.repeat n 0 in String.fromInt (at 0 (vclo n (\_ -> r))))
+        "vpap" -> (let r = Vector.repeat n 0 in String.fromInt (at 0 (vpap n (keepV r))))
+        "vlazy" -> String.fromInt (Tuple.first (vlazyState n (Vector.repeat n 0) (Vector.repeat n 0)))
+        "bumpRec" -> String.fromInt (List.sum (bumpRec 20 (List.range 1 n)))
+        "aset" -> String.fromInt (Maybe.withDefault 0 (Array.get 0 (aset (n - 1) (Array.repeat n 0))))
+        "dinsert" -> String.fromInt (Dict.foldl (\k v a -> modBy md (a + k * v)) 0 (dinsert n Dict.empty))
+        "dupdate" -> String.fromInt (Dict.foldl (\k v a -> modBy md (a + k * v)) 0 (dupdate n Dict.empty))
+        "dvec" -> String.fromInt (Dict.foldl (\_ v a -> a + Vector.length v) 0 (dvec n Dict.empty))
+        "dset" -> String.fromInt (Set.size (List.foldl (\i s -> Set.insert (modBy md (i * 31)) s) Set.empty (List.range 1 n)))
+        "sappend" -> String.fromInt (String.length (sappend n ""))
+        "sappend3" -> String.fromInt (String.length (sappend3 n ""))
+        "srecord" -> String.fromInt (String.length (srecord n { text = "", lines = 0 }).text)
+        "sfold" -> String.fromInt (String.length (sfold n))
+        "sconcat" -> String.fromInt (String.length (String.concat (List.map String.fromInt (List.range 1 n))))
+        "schars" -> String.fromInt (schars (String.repeat n "a") 0)
+        "smap" -> String.fromInt (String.length (String.map Char.toUpper (String.repeat n "a")))
+        "ploop" -> String.fromInt (Result.withDefault 0 (Result.mapError (\_ -> 0) (Parser.run (Parser.map List.sum ints) (input n))))
+        "prec" -> String.fromInt (Result.withDefault 0 (Parser.run intsRec (input n)))
+        "pbind" -> String.fromInt (Result.withDefault 0 (Parser.run (intsBind 0) (input n)))
+        "phand" -> String.fromInt (List.length (many { src = Vector.repeat n 'a', pos = 0, out = [] }).out)
+        _ -> "?"
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString
+        (Cli.arguments
+            |> Task.andThen
+                (\args ->
+                    case args of
+                        [ mode, n ] ->
+                            Console.print (run mode (Maybe.withDefault 0 (String.toInt n)) ++ "\n")
+
+                        _ ->
+                            Console.print "usage\n"
+                )
+            |> Task.map (\_ -> 0)
+        )
