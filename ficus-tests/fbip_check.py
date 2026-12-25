@@ -1303,6 +1303,29 @@ CHECKS += [(n + "-flat",) + _BY[n][1:4] + (bounds,) for n, bounds in (
     ("reuse-yield", "allocs <= 6100"),
     ("reuse-views", "allocs <= 1100 and dup <= 2000 and 'volatile' not in fn('walk') + fn('tag') and 'volatile' in fn('flip')"))]
 
+# KNOWN-CLO (docs/notes/KNOWN-CLO.md): the modes of fbip/known, loops that hold their state in a closure, each run at n, 2n and 4n. The
+# bounds hold for each run (`n` is its size, `stack` the touched KB of the program's stack, fbip/stackprobe.c). With FICUS_NO_KNOWN_CAPS=1
+# every row fails: the state is copied in nearly every step, or all the states stay alive until the recursion returns. The output must be that of
+# FICUS_NO_KNOWN=1
+GROWTH_N = 1000
+FLAT = "vec_copy == 0 and copied <= 1 and allocs <= 300 and peak <= 60 and stack <= 24"
+GROWTH = [
+    ("vclo", FLAT),                                   # `\_ -> w`, w a Vector
+    ("vclorep", FLAT),                                # the first closure makes the vector itself
+    ("rclo", FLAT),                                   # a record that holds a Vector
+    ("lclo", "allocs <= 300 and peak <= 160 and stack <= 24"),                                    # a List of 100, its cells reused
+    ("dclo", "allocs <= 300 and peak <= 160 and stack <= 24"),                                    # a Dict of 100 keys, its nodes reused
+    ("dvclo", "vec_copy <= n and peak <= 70 and stack <= 24"),                                    # a Dict of Vectors: Dict.update copies (also without Known), nothing stays alive
+    ("sclo", "allocs <= n + 300 and peak <= 60 and stack <= 24"),                                 # a String
+    ("mutual", FLAT.replace("stack <= 24", "stack <= 130")),                                      # two functions: gcc keeps their calls (the address of the stored value is taken), 24 bytes a step
+    ("cclo", "vec_copy == 0 and copied == 0 and peak <= 60 and stack <= 24"),                     # a closure that returns a closure
+    ("two", FLAT),                                    # two closures that change places
+    ("twocap", FLAT),                                 # one closure over two Vectors, called once
+    ("vloc", FLAT),                                   # the loop is a local function
+    ("vhelp", FLAT),                                  # no loop: a closure passed to a function that calls it
+    ("keepOld", "vec_copy == n and peak <= 60 and stack <= 24"),                                  # called twice: the first call must copy, nothing stays alive
+]
+
 
 def sh(cmd, cwd=None, env=None):
     p = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, timeout=600)
@@ -1354,8 +1377,40 @@ def check(a, only, work):
                                                          "   (dup %d, reuse_hit %d, reuse_miss %d)" % (dup, reuse_hit, reuse_miss) if name.startswith(("path-", "reuse-")) else "",
                                                          ("" if want is None or got == want else "   output %s, expected %s" % (got, want)) + ("   no function " + ", ".join(missing) if missing else "")))
         bad += 0 if ok else 1
+    bad += growth(elm, safe, a.elm_home, only, work)
     print("%d failure(s)" % bad)
     return 1 if bad else 0
+
+
+def growth(elm, safe, home, only, work):
+    rows = [ (m, b) for m, b in GROWTH if not only or "known-" + m in only or "known" in only ]
+    if not rows: return 0
+    d = os.path.join(work, "known")
+    shutil.rmtree(d, ignore_errors=True); shutil.copytree(os.path.join(HERE, "fbip", "known"), d)
+    exes = []
+    for name, env in (("x", {}), ("ref", {"FICUS_NO_KNOWN": "1"})):
+        rc, so, se = sh([safe, elm, "make", "src/Main.fic", "--output=%s.c" % name, "--rc"], cwd=d, env=dict(os.environ, ELM_HOME=home, **env))
+        if rc == 0: rc, so, se = sh(["gcc", "-std=c99", "-O2", "-ffp-contract=off", "-w", "-DFIC_STATS", "-I", os.path.join(ROOT, "targets", "c"), name + ".c", "-o", name, "-lm", "-lpthread"], cwd=d)
+        if rc != 0: print("FAIL known (%s): build: %s" % (name, (so + se)[-400:])); return 1
+        exes.append("./" + name)
+    rc, so, se = sh(["gcc", "-shared", "-fPIC", "-O1", os.path.join(HERE, "fbip", "stackprobe.c"), "-o", "probe.so", "-ldl"], cwd=d)
+    if rc != 0: print("FAIL known: stackprobe.c: %s" % se[-300:]); return 1
+    bad = 0
+    for mode, bounds in rows:
+        ok, shown = True, []
+        for n in (GROWTH_N, 2 * GROWTH_N, 4 * GROWTH_N):
+            rc, so, se = sh([safe, "env", "LD_PRELOAD=" + os.path.join(d, "probe.so"), exes[0], mode, str(n)], cwd=d)
+            ref = sh([safe, exes[1], mode, str(n)], cwd=d)
+            m, k = STATS.search(se), re.search(r"STACK_KB (\d+)", se)
+            if rc != 0 or not m or not k: ok = False; shown.append("exit %d %s" % (rc, se[-200:])); break
+            g = [ int(x or 0) for x in m.groups() ]
+            v = dict(n=n, allocs=g[0], live=g[1], peak=g[2], copied=g[8], vec_copy=g[11], stack=int(k.group(1)))
+            same = so == ref[1] and so.strip() not in ("", "?")
+            ok = ok and v["live"] == 0 and same and eval(bounds, {}, v)
+            shown.append("%d/%d/%d/%d%s" % (v["allocs"], v["copied"], v["peak"], v["stack"], "" if same else " OUTPUT DIFFERS"))
+        print("%-20s %-5s allocs/copied/peak/stack KB at n, 2n, 4n: %s   %s" % ("known-" + mode, "ok" if ok else "FAIL", "  ".join(shown), bounds))
+        bad += 0 if ok else 1
+    return bad
 
 
 if __name__ == "__main__":
