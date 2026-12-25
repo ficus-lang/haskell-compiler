@@ -1,5 +1,5 @@
-/* AL-1b: the history of the large drop walks (fic_walk_hist; fic_pool.h, and fic_mt_hist.h with -DFIC_MT): which walks count as in address
- * order, when walks are plain (no marks), when they are judged again, and that the pool neither grows nor mixes cells up when plain and
+/* AL-1b, AL-1c: the history of the large drop walks (fic_walk_hist; fic_pool.h, and fic_mt_hist.h with -DFIC_MT): which walks count as in address
+ * order, how many in a row make the walks plain (no marks), when they are judged again, and that the pool neither grows nor mixes cells up when plain and
  * marking walks take turns. Each line of the output is one check. Also built by TinyC, and as an MT program, where each thread has its own. */
 #define _POSIX_C_SOURCE 200809L
 #undef FIC_NO_POOL
@@ -14,6 +14,7 @@
 #endif
 #define K FIC_WALK_PLAIN
 #define S FIC_WALK_SAMPLE
+#define R FIC_WALK_RUN
 #define L (10 * FIC_BULK_N)
 
 static int bad;
@@ -36,16 +37,19 @@ static size_t third(size_t i, size_t n) { size_t m = n / 3; return i < 3 * m ? i
 static uint64_t sum(fic_ref xs) { uint64_t s = 0; for (; xs->nptr == 1; xs = *(fic_ref *)(void *)(xs + 1)) s += ((uint64_t *)(void *)xs)[2]; return s; }
 static uint64_t want(size_t n, uint64_t v) { return n * v + (uint64_t)n * (n - 1) / 2; }
 
-/* forget the lists and the history: the next cells are fresh ones, in address order */
-static void fresh(void) {
+/* forget the lists: the next cells are fresh ones, in address order */
+static void lists(void) {
   unsigned c;
   for (c = 0; c <= FIC_MAX_CLASS; c++) {
     fic_free_list[c] = NULL;
     while (fic_pool_queue[c] != NULL) { fic_pg *g = fic_pool_queue[c]; g->low = FIC_PG_NONE; fic_pool_queue[c] = g->next; }
     if (fic_pool_bump[c] != NULL) fic_pool_page(c);
   }
-  fic_walk_hist = 0; fic_n_bulk = 0;
 }
+/* and the history, so that one walk in order is enough for plain ones */
+static void fresh(void) { lists(); fic_walk_hist = 0; fic_walk_run = R - 1; fic_n_bulk = 0; }
+/* a large walk; the cells that it marked */
+static size_t walk(size_t (*at)(size_t, size_t)) { size_t m = fic_n_bulk; lists(); fic_drop(linked(5, 5, L, at, 1)); return fic_n_bulk - m; }
 static void small(void) { fic_drop(linked(9, 9, 3, up, 0)); }
 
 static int verdict(unsigned c, unsigned b, size_t (*at)(size_t, size_t)) {      /* 1: judged in order and nothing marked, 0: not and marked */
@@ -80,6 +84,18 @@ static void history(void) {
   for (i = 0; i < 3 * K; i++) small();
   CHECK("small walks do not begin them again", fic_walk_hist == 0);
 
+  fresh(); fic_walk_run = 0;
+  for (i = 1, ok = 1; i < R; i++) { ok &= walk(i & 1 ? up : down) == L - FIC_BULK_N && fic_walk_hist == 0; small(); }
+  CHECK("fewer than R in order: they mark", ok);
+  ok = walk(mixed) == L - FIC_BULK_N && fic_walk_hist == 0;
+  for (i = 1; i < R; i++) ok &= walk(up) == L - FIC_BULK_N && fic_walk_hist == 0;
+  CHECK("one out of order: counted from the start again", ok);
+  CHECK("the R-th in a row is plain", walk(up) == 0 && fic_walk_hist == K);
+  while (fic_walk_hist > 0) small();
+  CHECK("judged again and in order: K plain ones at once", walk(down) == 0 && fic_walk_hist == K);
+  while (fic_walk_hist > 0) small();
+  CHECK("judged again and not: R in a row are needed again", walk(mixed) == L - FIC_BULK_N && fic_walk_hist == 0 && (R == 1 || (walk(up) == L - FIC_BULK_N && fic_walk_hist == 0)));
+
   fresh(); s = fic_slab_count;
   for (r = 0, ok = 1; r < 60; r++) {
     fic_ref ys;
@@ -94,7 +110,7 @@ static void history(void) {
 static int th_ok;
 static void *other(void *arg) {
   (void)arg;
-  th_ok = fic_walk_hist == 0;
+  th_ok = fic_walk_hist == 0 && fic_walk_run == 0;
   fic_drop(linked(5, 5, L, mixed, 1)); th_ok &= fic_walk_hist == 0 && fic_n_bulk == L - FIC_BULK_N;
   fic_mt_thread_end();
   return NULL;
