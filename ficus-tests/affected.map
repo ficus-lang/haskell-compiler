@@ -251,6 +251,7 @@ ficus-tests/t1c3r/run.py : t1c4 t1c4r mtf1     # t1c4/run.py, t1c4r/run.py and m
 ficus-tests/mtf1/** : mtf1     # MT-F1
 ficus-tests/al2/** : -     # AL-2: the benchmark programs of docs/notes/AL-2.md
 ficus-tests/al1b/** : -    # AL-1b: benchmark scripts of docs/notes/AL-1b.md
+ficus-tests/al1c/** : -    # AL-1c: the stress loop of its job
 ficus-tests/t1c4/shim.c : t1c4 t1c4r
 ficus-tests/t1c4/** : t1c4
 ficus-tests/t1c4r/** : t1c4r     # T1c-4 review
