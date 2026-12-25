@@ -58,6 +58,39 @@ the runtimes spliced in (equal to elmficAL1B's C in the four programs compared).
   the drop loops alone placed at 0, 16, 32 and 48 bytes of a line (`place.py`), scatter-mt is within 1% of AL-2 at each place. So it is
   where the changed runtime moves the program's own functions, not the pool. The same effect works the other way in rbtree_ck (-3.7%).
 
+## The compiler's own time: 4.1% slower than AL-1
+
+25 December 2026. Limit: within 2% of AL-1. **Missed.** The C is CR-4's stage 1 (from INTEG-31 775dfa876, whose pool is AL-1's), with AL-1b's
+runtime as merged on INTEG-31 spliced in (`splice.py --base`); gcc -O1. Each compiler writes the compiler's own C, under the exclusive gate
+lock, medians of 3 interleaved rounds. The C written is equal in all runs.
+
+| runtime | G cycles | G instr. | s wall | s CPU | peak MB |
+|---|--:|--:|--:|--:|--:|
+| AL-1 | 526.3 | 868.3 | 107.3 | 105.7 | 2036 |
+| AL-1b | 547.9 | 880.2 | 111.3 | 109.9 | 2036 |
+| change | +4.1% | +1.4% | +3.7% | +4.0% | 0% |
+
+**Why: the history, not code placement.** One binary, with the history switched by an environment variable (3 interleaved rounds): 553.4 G
+cycles with it, 535.7 without, +3.3%, at +0.1% instructions. In a second run (2 rounds) a build with `-DFIC_WALK_PLAIN=0` was 0.6% slower than AL-1;
+it has the 1.4% more instructions too, so those are the test and the call in each of 1833 million walks, and cost little.
+
+A probe counted the walks:
+
+| | history on | off |
+|---|--:|--:|
+| large walks judged in order / not in order | 149 / 3177 | - / 4430 |
+| large plain walks | 1219 | 0 |
+| cells marked, millions | 107.3 | 175.0 |
+| cells given out again from the bitmaps, millions | 72.6 | 122.3 |
+
+Large walks are 1 in 400,000 here. After one verdict "in order" the small walks use up the 16 plain turns, and only a large walk that falls on one
+of the 2 counted turns of 18 can change the verdict. So 149 verdicts let about 1,100 to 1,200 large walks, a quarter of all, go plain
+unjudged; 39% fewer cells are marked, and the rest come back in the order they were freed. The extra cycles come at equal instructions and
+are spread over the program's functions, which fits cache misses (not counted).
+
+**Proposal, not tried**: one verdict is too weak in a program with both kinds of walk. Go plain only after several verdicts "in order" in a
+row (bintree and binary-trees give nothing else), or let a large plain walk be seen, so that it is judged. The runtime is unchanged.
+
 ## What it does not do
 
 - **A program that never drops a large structure** has history 0 and still pays for the count.
@@ -65,7 +98,7 @@ the runtimes spliced in (equal to elmficAL1B's C in the four programs compared).
   the objects).
 - **A program that changes from ordered to scattered** is seen when a large walk falls on one of the 2 counted walks of 18. If every walk
   is large, that is after 16 at most; if large walks are rare among small ones, after 9 on average.
-- The compiler's own time (AL-1: -31.8% cycles) was not measured again.
+- **The compiler keeps not all of AL-1's gain**: 4.1% slower than with AL-1's runtime, see above.
 
 ## Tests
 
