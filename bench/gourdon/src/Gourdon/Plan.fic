@@ -170,31 +170,87 @@ whole lowByte pageBytes =
 
 
 {-| The pieces of the pages at `starts` (`sizeAt lowByte` bytes each), in page order: a page whose
-cost is above `total / pieces` is cut into chunks of about that cost. A chunk includes the culling
+cost is above `total / pieces` is cut into chunks of about that cost. Only the pages that hold A
+queries (below `sqrt x`) are costed unit by unit and can be cut; the total of the others is estimated
+from one page in 32 (planning all pages took 180 ms of the loop thread at 10^17). A chunk includes the culling
 of the base primes below it, and no chunk is cut below `floor` times what a page costs before its
 queries (the Haskell's 3; 0 lets tests cut every unit apart).
 -}
 chunks : Constants -> Bounds -> Tables -> Int -> (Int -> Int) -> Vector Int -> Float -> Float -> List Chunk
 chunks k whole_ tables carriers sizeAt starts pieces floor =
     let
-        costed =
+        boundsAt lowByte =
+            { whole_ | pageBytes = sizeAt lowByte }
+
+        unitsOf bounds lowByte =
+            Vector.map (unitCost k) (pageUnits bounds tables carriers (Page.pageBounds bounds tables lowByte))
+
+        pageCost bounds units =
+            baseCost k bounds + Vector.foldl (+) 0 units
+
+        n =
+            Vector.length starts
+
+        -- the pages that hold A queries come first; only they are ever cut
+        low =
+            countLow whole_ starts 0
+
+        lows =
             Vector.map
                 (\lowByte ->
                     let
                         bounds =
-                            { whole_ | pageBytes = sizeAt lowByte }
+                            boundsAt lowByte
 
                         units =
-                            Vector.map (unitCost k) (pageUnits bounds tables carriers (Page.pageBounds bounds tables lowByte))
+                            unitsOf bounds lowByte
                     in
-                    { lowByte = lowByte, bounds = bounds, units = units, total = baseCost k bounds + Vector.foldl (+) 0 units }
+                    { lowByte = lowByte, bounds = bounds, units = units, total = pageCost bounds units }
                 )
-                starts
+                (Vector.slice 0 low starts)
+
+        -- the others only add to the total: one in `sample` is costed and counted for its group
+        highTotal =
+            List.foldl
+                (\i sum ->
+                    let
+                        lowByte =
+                            Maybe.withDefault 0 (Vector.get i starts)
+
+                        bounds =
+                            boundsAt lowByte
+                    in
+                    sum + toFloat (min sample (n - i)) * pageCost bounds (unitsOf bounds lowByte)
+                )
+                0
+                (List.map (\j -> low + sample * j) (List.range 0 ((n - low - 1) // sample)))
 
         target =
-            Vector.foldl (\p sum -> sum + p.total) 0 costed / max 1 pieces
+            (Vector.foldl (\p sum -> sum + p.total) 0 lows + highTotal) / max 1 pieces
+
+        highs =
+            Vector.slice low n starts |> Vector.toList |> List.map (\lowByte -> whole lowByte (sizeAt lowByte))
     in
-    Vector.foldr (\p rest -> planPage k tables carriers floor target p.lowByte p.bounds p.units p.total ++ rest) [] costed
+    Vector.foldr (\p rest -> planPage k tables carriers floor target p.lowByte p.bounds p.units p.total ++ rest) highs lows
+
+
+sample : Int
+sample =
+    32
+
+
+countLow : Bounds -> Vector Int -> Int -> Int
+countLow bounds starts i =
+    case Vector.get i starts of
+        Just lowByte ->
+            if 30 * lowByte <= bounds.sqrtLimit then
+                countLow bounds starts (i + 1)
+
+            else
+                i
+
+        Nothing ->
+            i
 
 
 planPage : Constants -> Tables -> Int -> Float -> Float -> Int -> Bounds -> Vector Float -> Float -> List Chunk
