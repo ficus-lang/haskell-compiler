@@ -32,7 +32,7 @@ module Ficus.Mono.CGen.Pieces
 
 
 import qualified Data.ByteString.Builder as B
-import Data.Char (isAlphaNum, isAscii, isDigit)
+import Data.Char (isAlphaNum, isDigit)
 import qualified Data.List as List
 import qualified Data.Set as Set
 
@@ -82,7 +82,7 @@ word s =
   case s of
     c : rest
       | isDigit c -> '0' : word (dropWhile isDigit rest)
-      | c == '_' || (isAscii c && isAlphaNum c) -> c : word rest
+      | c == '_' || (c <= 'z' && isAlphaNum c) -> c : word rest     -- the ASCII ones
     _ -> takeWhile (`elem` "();") (take 3 s)
 
 
