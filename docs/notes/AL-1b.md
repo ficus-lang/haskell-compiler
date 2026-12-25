@@ -88,7 +88,7 @@ of the 2 counted turns of 18 can change the verdict. So 149 verdicts let about 1
 unjudged; 39% fewer cells are marked, and the rest come back in the order they were freed. The extra cycles come at equal instructions and
 are spread over the program's functions, which fits cache misses (not counted).
 
-**Proposal, not tried**: one verdict is too weak in a program with both kinds of walk. Go plain only after several verdicts "in order" in a
+**Proposal** (done in AL-1c.md): one verdict is too weak in a program with both kinds of walk. Go plain only after several verdicts "in order" in a
 row (bintree and binary-trees give nothing else), or let a large plain walk be seen, so that it is judged. The runtime is unchanged.
 
 ## What it does not do
