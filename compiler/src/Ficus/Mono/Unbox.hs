@@ -44,11 +44,10 @@ import Ficus.Mono.Class
 import Ficus.Mono.Effects (kernelTypeIds)
 import Ficus.Mono.Free (captures, refClass)
 import Ficus.Mono.Ir
-import Ficus.Mono.IterState (mapNode, reclassLocals)
-import Ficus.Mono.KnownIter (argOnly)
+import Ficus.Mono.IterState (reclassLocals)
 
 import Ficus.Mono.UnboxCapture (Caps, capturedRefFields, demoteFields, usedIn)
-import Ficus.Mono.UnboxBoxedField (bindsStructFromRef)
+import Ficus.Mono.UnboxBoxedField (bindsStructFromRef, boxedUsesOnly, dropAliasesOf)
 import Ficus.Mono.UnboxClosure
 import Ficus.Mono.UnboxLayout
 import Ficus.Mono.UnboxVersionC
@@ -655,7 +654,7 @@ site cx rec env cls fwdVar lay slotsCall alts =
                 -- the fields: the pattern variables take the slots of the constructor
                 let binds = [ (x, c, fc, leaves) | (((Just x, c), leaves), fc) <- zip (zip (akVars ak) fieldLeaves) (cFields ct), usedIn (cxCaps cx) x b ]
                     b' = foldr bindField b binds
-                when (any (\(x, c, fc, _) -> boxedStruct c fc && not (argOnly x (dropAliasesOf x b))) binds)
+                when (any (\(x, c, fc, _) -> boxedStruct c fc && not (boxedUsesOnly x b)) binds)
                      (bump "ERROR reference pattern variable of a struct field")
                 return [(Just t, b')]
           Just _ -> return []
@@ -677,17 +676,6 @@ bindField :: (String, Class, Class, [MExpr]) -> MExpr -> MExpr
 bindField (x, c, fc, leaves) acc
   | boxedStruct c fc = MExpr (mRep acc) (MLetVal x (rebuild fc leaves) (reclassLocals (Map.singleton x fc) (dropAliasesOf x acc)))
   | otherwise = MExpr (mRep acc) (MLetVal x (rebuild c leaves) acc)
-
-
--- | `let y = x in b` (an alias that Inline left) becomes b with x for y, transitively
-dropAliasesOf :: String -> MExpr -> MExpr
-dropAliasesOf x = go Set.empty
-  where
-    go as e =
-      case mNode e of
-        MLetVal y v b | MLocal z <- mNode v, z == x || Set.member z as -> go (Set.insert y as) b
-        MLocal y | Set.member y as -> e { mNode = MLocal x }
-        _ -> e { mNode = mapNode (go as) (mNode e) }
 
 
 boxedStruct :: Class -> Class -> Bool

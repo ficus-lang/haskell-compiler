@@ -30,6 +30,7 @@ import qualified Data.Set as Set
 
 import Ficus.Mono.Class
 import Ficus.Mono.Ir
+import Ficus.Mono.UnboxBoxedField (boxedUsesOnly, matchSwitch)
 
 
 -- | the captured variables of each lifted clone (Ficus.Mono.Free.captures)
@@ -48,7 +49,7 @@ capturedBy caps x e = any (\r -> any ((== x) . fst) (Map.findWithDefault [] r ca
 
 
 -- | the fields (callee, tag, field index) that a site of the program binds to a reference pattern variable that a closure in the
--- alternative captures (or an alias of it): a case on a saturated call of a clone, directly or through `let v = g args in case v of ..`
+-- alternative captures (or an alias of it), or (CLO-RET 4) that it uses where the variable cannot be a struct: a case on a saturated call of a clone, directly or through `let v = g args in case v of ..`
 capturedRefFields :: Caps -> [MDef] -> Set.Set (CloneId, Int, Int)
 capturedRefFields caps defs
   | Map.null caps = Set.empty
@@ -69,7 +70,7 @@ capturedRefFields caps defs
       [ (g, t, i)
       | (MPat _ (PCtor _ t ps), b) <- alts
       , (i, MPat CRef (PVar x)) <- zip [0 ..] ps
-      , any (\y -> capturedBy caps y b) (aliasesOf x b) ]
+      , any (\y -> capturedBy caps y b) (aliasesOf x b) || matchSwitch && not (boxedUsesOnly x b) ]
 
 
 -- | the variable and its aliases (`let y = x`, transitively: a lifted partial application `inside step next` binds its arguments so,

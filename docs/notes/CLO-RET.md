@@ -104,7 +104,7 @@ it needs more layouts than the script has.
 | CR-1 | `fic_code` fields, `gen_closure.py`; typed entries and tested calls for tuple and record results; new module `CGen/ClosureRet.hs` | 1 |
 | CR-2 | canonical layout per type; workers for closure clones; `case f x of` and tail closure calls as slots sites; `box`/`unflat`; RcCheck and structure rules; new module `Mono/UnboxClosure.hs` | 2 |
 | CR-3 | rule 2 version C: call cycles, variable leaves, clones below Known's base | 2 |
-| CR-4 | inline `Maybe.andThen`, `Maybe.map` on a call result | 1 |
+| CR-4 | inline `Maybe.andThen`, `Maybe.map` on a call result; built as a general rule, any small function that takes a call's result apart (`Mono/InlineMatch.hs`) | 1 |
 
 CR-1 alone serves state functions; calc and parse_json need CR-2 and CR-3 together. Each slice: full gates, and the
 own sources (fixedpoint) for size and heap.

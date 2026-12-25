@@ -1,0 +1,302 @@
+default: (7,"d")
+pair: 7
+half: 7
+yes: 8
+no: 7
+k: 8
+s: 7
+half: 7
+ignored: 7
+half: 7
+half: 7
+half: 6
+half: 5
+half: 4
+half: 3
+half: 2
+half: 1
+default: (4,"d")
+pair: 4
+half: 4
+yes: 5
+no: 4
+k: 5
+s: 4
+half: 4
+ignored: 4
+half: 4
+half: 2
+half: 4
+half: 3
+half: 2
+half: 1
+default: (3,"d")
+pair: 3
+half: 3
+yes: 4
+no: 3
+k: 4
+s: 3
+half: 3
+ignored: 3
+half: 3
+half: 3
+half: 2
+half: 1
+default: (2,"d")
+pair: 2
+half: 2
+yes: 3
+no: 2
+k: 3
+s: 2
+check: 2
+check: 2
+check: 2
+check: 2
+check: 2
+check: 2
+half: 2
+ignored: 2
+half: 2
+half: 1
+half: 2
+half: 1
+default: (1,"d")
+pair: 1
+half: 1
+yes: 2
+no: 1
+k: 2
+s: 1
+check: 1
+check: 1
+check: 1
+check: 1
+check: 1
+check: 1
+half: 1
+ignored: 1
+half: 1
+half: 1
+default: (0,"d")
+pair: 0
+half: 0
+yes: 1
+no: 0
+k: 1
+s: 0
+check: 0
+check: 0
+check: 0
+check: 0
+check: 0
+check: 0
+half: 0
+ignored: 0
+half: 0
+half: 0
+line: "Nothing"
+line: "Just (\"w10a10w10+z20a20z20\",55)"
+line: "Just (\"v9a9v924a24v9a9v924\",56)"
+line: "Just (\"u8a8u8\",24)"
+line: "6"
+line: "(90,\"790\")"
+line: "{ at = 7, name = \"p7\" }"
+line: "Just [(7,\"77\")]"
+line: "[(7,\"77\")]"
+line: "[{ at = 7, name = \"p7\" },{ at = 6, name = \"p6\" }]"
+line: "{ a = 5, s = \"p75\", x = 8 }"
+line: "Just \"p7\""
+line: "Just (\"7\",8)"
+line: "Nothing"
+line: "Just (15,\"77\")"
+line: "True"
+line: "Nothing"
+line: "Just (7,49)"
+line: "Ok (7,49)"
+line: "(7,49)"
+line: "Ok 42"
+line: "Ok { x = 8, sum = 56 }"
+line: "Err (7,49)"
+line: "128"
+line: "114"
+line: "2"
+line: "30"
+line: "Just 57"
+line: "(8,1)"
+line: "(7,0)"
+line: "p7@7"
+line: "p7@7"
+line: "76/6"
+line: "77/7"
+line: "Nothing"
+line: "Just (\"w7a7w7+z14a14z14\",37)"
+line: "Just (\"v6a6v618a18v6a6v618\",41)"
+line: "Just (\"u5a5u5\",15)"
+line: "3"
+line: "(90,\"490\")"
+line: "{ at = 4, name = \"p4\" }"
+line: "Just [(4,\"44\")]"
+line: "[(4,\"44\")]"
+line: "[{ at = 4, name = \"p4\" },{ at = 3, name = \"p3\" }]"
+line: "{ a = 2, s = \"p42\", x = 5 }"
+line: "Just \"p4\""
+line: "Just (\"4\",5)"
+line: "Just 1"
+line: "Just (9,\"44\")"
+line: "True"
+line: "Just (6,\"44\")"
+line: "Just (4,16)"
+line: "Ok (4,16)"
+line: "(4,16)"
+line: "Ok 12"
+line: "Ok { x = 5, sum = 20 }"
+line: "Err (4,16)"
+line: "50"
+line: "42"
+line: "2"
+line: "18"
+line: "Just 21"
+line: "(5,1)"
+line: "(5,1)"
+line: "p4@4"
+line: "p4@4"
+line: "43/3"
+line: "44/4"
+line: "Nothing"
+line: "Just (\"w6a6w6+z12a12z12\",31)"
+line: "Just (\"v5a5v516a16v5a5v516\",36)"
+line: "Just (\"u4a4u4\",12)"
+line: "1"
+line: "(90,\"390\")"
+line: "{ at = 3, name = \"p3\" }"
+line: "Just [(3,\"33\")]"
+line: "[(3,\"33\")]"
+line: "[{ at = 3, name = \"p3\" },{ at = 2, name = \"p2\" }]"
+line: "{ a = 1, s = \"p31\", x = 4 }"
+line: "Just \"p3\""
+line: "Just (\"3\",4)"
+line: "Nothing"
+line: "Just (7,\"33\")"
+line: "True"
+line: "Nothing"
+line: "Just (3,9)"
+line: "Ok (3,9)"
+line: "(3,9)"
+line: "Err \"three\""
+line: "Ok { x = 4, sum = 12 }"
+line: "Err (3,9)"
+line: "4"
+line: "26"
+line: "2"
+line: "14"
+line: "Just 13"
+line: "(4,1)"
+line: "(3,0)"
+line: "p3@3"
+line: "p3@3"
+line: "32/2"
+line: "33/3"
+line: "Nothing"
+line: "Just (\"w5a5w5+z10a10z10\",25)"
+line: "Just (\"v4a4v414a14v4a4v414\",31)"
+line: "Just (\"u3a3u3\",9)"
+line: "1"
+line: "(90,\"290\")"
+line: "{ at = 2, name = \"p2\" }"
+line: "Just [(2,\"22\")]"
+line: "[(2,\"22\")]"
+line: "[{ at = 2, name = \"p2\" }]"
+line: "{ a = 3, s = \"2\", x = 2 }"
+line: "Just \"p2\""
+line: "Just (\"2\",3)"
+line: "Nothing"
+line: "Just (5,\"22\")"
+line: "True"
+line: "Just (3,\"22\")"
+line: "Nothing"
+line: "Err 7"
+line: "(0,0)"
+line: "Err \"small 2\""
+line: "Err \"small 2\""
+line: "Ok \"small 2\""
+line: "6"
+line: "14"
+line: "2"
+line: "10"
+line: "Just 7"
+line: "(3,1)"
+line: "(3,1)"
+line: "p2@2"
+line: "p2@2"
+line: "21/1"
+line: "22/2"
+line: "Nothing"
+line: "Just (\"w4a4w4+z8a8z8\",19)"
+line: "Just (\"v3a3v312a12v3a3v312\",26)"
+line: "Just (\"u2a2u2\",6)"
+line: "0"
+line: "(90,\"190\")"
+line: "{ at = 2, name = \"p2\" }"
+line: "Just [(1,\"11\")]"
+line: "[(1,\"11\")]"
+line: "[]"
+line: "{ a = 2, s = \"1\", x = 1 }"
+line: "Nothing"
+line: "Nothing"
+line: "Nothing"
+line: "Just (3,\"11\")"
+line: "False"
+line: "Nothing"
+line: "Nothing"
+line: "Err 7"
+line: "(0,0)"
+line: "Err \"small 1\""
+line: "Err \"small 1\""
+line: "Ok \"small 1\""
+line: "8"
+line: "6"
+line: "2"
+line: "0"
+line: "Nothing"
+line: "(1,0)"
+line: "(1,0)"
+line: "no person 1"
+line: "nobody@0"
+line: "none/0"
+line: "11/1"
+line: "Nothing"
+line: "Just (\"w3a3w3+z6a6z6\",13)"
+line: "Just (\"v2a2v210a10v2a2v210\",21)"
+line: "Just (\"u1a1u1\",3)"
+line: "0"
+line: "(90,\"090\")"
+line: "{ at = 0, name = \"0\" }"
+line: "Nothing"
+line: "[]"
+line: "[]"
+line: "{ a = 1, s = \"0\", x = 0 }"
+line: "Nothing"
+line: "Nothing"
+line: "Just 0"
+line: "Nothing"
+line: "False"
+line: "Nothing"
+line: "Nothing"
+line: "Err 7"
+line: "(0,0)"
+line: "Err \"small 0\""
+line: "Err \"small 0\""
+line: "Ok \"small 0\""
+line: "1"
+line: "1"
+line: "1"
+line: "0"
+line: "Nothing"
+line: "(0,0)"
+line: "(1,1)"
+line: "no person 0"
+line: "nobody@0"
+line: "none/0"
+line: "d/0"

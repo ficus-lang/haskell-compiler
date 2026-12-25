@@ -4,6 +4,18 @@ module Ficus.Mono.Inline
   ( inlineProgram
   , inlineStats
   , quietClones
+    -- CLO-RET 4 (Ficus.Mono.InlineMatch) puts functions in place with the same tools
+  , M
+  , atom
+  , binders
+  , descend
+  , fresh
+  , freshPat
+  , freshen
+  , hasLam
+  , isStruct
+  , sizeAtMost
+  , uses
   )
   where
 

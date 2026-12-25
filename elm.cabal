@@ -367,6 +367,7 @@ executable ficus
         Ficus.JsVecElab
         Ficus.Mono.Layout
         Ficus.Mono.Fixed
+        Ficus.Mono.InlineMatch
         Ficus.Mono.InlineScope
         Ficus.Mono.CapsInc
         Ficus.Mono.CapsOf
