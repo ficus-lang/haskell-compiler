@@ -3,6 +3,7 @@
    builds it only on x86-64, with -mpopcnt -DFIC_TEST_NO_POPCNT. */
 #include <stdio.h>
 #include "fic_rt.h"
+#include "fic_pool.h"
 
 int main(void) {
   printf("FAIL main ran on a processor without POPCNT\n");

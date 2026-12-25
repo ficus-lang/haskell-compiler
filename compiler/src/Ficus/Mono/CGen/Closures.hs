@@ -27,6 +27,7 @@ import Ficus.Mono.CGen.CText (functionName, cloneComment, abiClass, wordSel, wor
 import Ficus.Mono.CGen.Values (sitePre, sitePost, adapt, adaptOwn, siteName)
 import Ficus.Mono.CGen.ClosureChain (chainLayouts, emitChain)
 import Ficus.Mono.CGen.KnownFn (closureArgs)
+import qualified Ficus.Mono.CGen.ClosureRet as ClosureRet
 
 
 
@@ -107,7 +108,13 @@ closureSection info ds =
             when (null ps) $
               void' (failWith "a closure of 0 parameters")
             emit (cloneComment d)
-            emit ("static fic_word " ++ stubName d ++ "(fic_ref self" ++ concat [ ", fic_word a" ++ show i | (i, _) <- zip [0 :: Int ..] ps ] ++ ") {")
+            -- CLO-RET: with a typed entry, the body below is that entry's and `stubName` boxes its struct (ClosureRet.boxEntry)
+            sigs <- gets gRets
+            let sig = ClosureRet.sigOf (length ps) (mdResult d) sigs
+                typed n = if sig == Nothing then n else n ++ "r"
+                retType = if sig == Nothing then "fic_word " else classType (mdResult d) ++ " "
+                params = concat [ ", fic_word a" ++ show i | (i, _) <- zip [0 :: Int ..] ps ]
+            emit ("static " ++ retType ++ typed (stubName d) ++ "(fic_ref self" ++ params ++ ") {")
             indented $
               do  emit "(void)self;"
                   capVals <-
@@ -128,16 +135,21 @@ closureSection info ds =
                   res <-
                     if null drops then return call
                     else do { rv <- fresh "rv"; emit (classType (mdResult d) ++ " " ++ rv ++ " = " ++ call ++ ";"); mapM_ emit drops; return rv }
-                  r <- adaptOwn (mdResult d) (abiClass (mdResult d)) res
-                  emit ("return " ++ wordMk (mdResult d) r ++ ";")
+                  if sig == Nothing
+                    then
+                      do  r <- adaptOwn (mdResult d) (abiClass (mdResult d)) res
+                          emit ("return " ++ wordMk (mdResult d) r ++ ";")
+                    else emit ("return " ++ res ++ ";")
             emit "}"
+            when (sig /= Nothing) $
+              ClosureRet.boxEntry (stubName d) (typed (stubName d)) (length ps) (mdResult d)
             rcMode <- gets gRc
             -- S7 part 3 (Ficus.Mono.Twin): the entry of a call that consumes a closure object nobody else holds: the captured values are
             -- taken out of the object (their counts pass to the twin, which owns them), the object is freed (its shell only), the twin runs
             ownEntry <-
               case mdTwin d >>= \t -> Map.lookup t (iClones info) of
                 Just twin | rcMode, not (null layout), length ps <= maxArity ->
-                  do  emit ("static fic_word " ++ stubName d ++ "_own(fic_ref self" ++ concat [ ", fic_word a" ++ show i | (i, _) <- zip [0 :: Int ..] ps ] ++ ") {")
+                  do  emit ("static " ++ retType ++ typed (stubName d ++ "_own") ++ "(fic_ref self" ++ params ++ ") {")
                       indented $
                         do  emit (capType layout ++ " *s = (" ++ capType layout ++ " *)self;")
                             capVals <- forM caps $ \(n, cc) ->
@@ -155,16 +167,23 @@ closureSection info ds =
                             res <-
                               if null drops then return call
                               else do { rv <- fresh "rv"; emit (classType (mdResult twin) ++ " " ++ rv ++ " = " ++ call ++ ";"); mapM_ emit drops; return rv }
-                            r <- adaptOwn (mdResult twin) (abiClass (mdResult twin)) res
-                            emit ("return " ++ wordMk (mdResult twin) r ++ ";")
+                            if sig == Nothing
+                              then
+                                do  r <- adaptOwn (mdResult twin) (abiClass (mdResult twin)) res
+                                    emit ("return " ++ wordMk (mdResult twin) r ++ ";")
+                              else emit ("return " ++ res ++ ";")
                       emit "}"
-                      return ("(void (*)(void))" ++ stubName d ++ "_own")
+                      when (sig /= Nothing) $
+                        ClosureRet.boxEntry (stubName d ++ "_own") (typed (stubName d ++ "_own")) (length ps) (mdResult twin)
+                      return (stubName d ++ "_own")
                 _ -> return "0"
             -- CLOSURE-N: a closure of more than 9 parameters has code of arity 9 that returns the closure of the rest (ClosureChain)
             (entry, arity) <-
               if length ps <= maxArity then return (stubName d, length ps)
               else do { e <- emitChain capType d (stubName d) (stubName d); return (e, maxArity) }
-            emit ("static const fic_code " ++ codeName d ++ " = { (void (*)(void))" ++ entry ++ ", " ++ show arity ++ "u" ++ (if rcMode then ", " ++ ownEntry else "") ++ " };")
+            let ownWord = if ownEntry == "0" then "0" else "(void (*)(void))" ++ ownEntry
+                typedEntries = fmap (\s -> (s, typed (stubName d), if ownEntry == "0" then "0" else typed ownEntry)) sig
+            emit (ClosureRet.descriptor rcMode (codeName d) entry arity ownWord typedEntries)
             when (null layout) $
               emit ("static fic_clo " ++ cloName d ++ " = { { FIC_IMMORTAL, FIC_TAG_CLOSURE, 0, 0 }, &" ++ codeName d ++ " };")
             emit ""

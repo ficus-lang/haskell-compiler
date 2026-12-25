@@ -491,7 +491,7 @@ node env cx d pos e =
     MTuple xs -> do { xs' <- mapM (sub True) xs; return (e { mNode = MTuple (map fst xs') }, Nothing) }
     MList xs -> do { xs' <- mapM (sub True) xs; return (e { mNode = MList (map fst xs') }, Nothing) }
     MOwn x -> do { failLocal x; (x', _) <- walk env cx d PNo x; return (e { mNode = MOwn x' }, Nothing) }
-    MReuse t b -> do { failName t; (b', _) <- walk env cx d POk b; return (e { mNode = MReuse t b' }, Nothing) }
+    MReuse t kept b -> do { failName t; (b', _) <- walk env cx d POk b; return (e { mNode = MReuse t kept b' }, Nothing) }
     _ -> walk env cx d PNo e
   where
     sub ok x = walk env cx d (if ok then POk else PNo) x

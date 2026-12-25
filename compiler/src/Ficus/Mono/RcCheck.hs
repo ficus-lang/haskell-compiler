@@ -41,6 +41,7 @@ import Ficus.Mono.Tail (hasTails)
 import qualified Ficus.Mono.RangeGuardCheck as RangeGuardCheck
 import qualified Ficus.Mono.StrideGuardCheck as StrideGuardCheck
 import Ficus.Mono.Ir
+import Ficus.Mono.KeepCheck (keepCheck)
 import Ficus.Mono.Kernel (applyOwnKernel, kernelResultBorrowed, kernelSig, isTakeKernel, setOfTake)
 import Ficus.Mono.Layout (leavesOf, objSizeClass)
 import Ficus.Mono.Reuse
@@ -103,6 +104,9 @@ bodyCheck wanted program =
         | d <- clones, wanted (mdClone d), Just (mdClone d) /= mpMain program, Just body <- [mdBody d], err <- tailCheck byId d body ]
      ++ [ "rc check: " ++ mdName d ++ ": " ++ err
         | d <- clones, wanted (mdClone d), Just (mdClone d) /= mpMain program, Just body <- [mdBody d], err <- takeCheck caps body ]
+     -- REUSE-2 2c: the fields that a reuse does not write (Ficus.Mono.KeepCheck)
+     ++ [ "rc check: " ++ mdName d ++ ": " ++ err
+        | d <- clones, wanted (mdClone d), Just (mdClone d) /= mpMain program, Just body <- [mdBody d], err <- keepCheck body ]
      -- HOIST-1: the uniqueness claims (Ficus.Mono.HoistCheck)
      ++ HoistCheck.hoistCheck program caps
 
@@ -234,7 +238,7 @@ owned e =
           owned b
     MOwn b -> view b
     MSpec s fcs bs mt body -> specOf s fcs bs mt body
-    MReuse t x ->
+    MReuse t _ x ->
       do  tokens <- gets cxTokens
           case Map.lookup t tokens of
             Nothing -> bad ("the reuse token " ++ t ++ " is not in scope")

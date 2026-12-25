@@ -1,0 +1,70 @@
+module Main exposing (main)
+
+{-| W64-LIT: Word64 literals of 2^63 and above.
+-}
+
+import Word64 exposing (Word64)
+
+
+top : Word64
+top =
+    18446744073709551615
+
+
+half : Word64
+half =
+    9223372036854775808
+
+
+hexTop : Word64
+hexTop =
+    0xFFFFFFFFFFFFFFFF
+
+
+inverse : Word64
+inverse =
+    14757395258967641293
+
+
+third : Word64 -> Word64
+third w =
+    w * 12297829382473034411
+
+
+both : ( Word64, Word64 )
+both =
+    ( 0x8000000000000000, 0xF0F0F0F0F0F0F0F0 )
+
+
+values : List Word64
+values =
+    [ 0, 9223372036854775807, half, 9223372036854775809, top, hexTop, inverse, third 9, Word64.and 0xFF00000000000000 top ]
+
+
+lines : List String
+lines =
+    let
+        local =
+            Word64.or 18446744073709551614 1
+    in
+    List.map Debug.toString values
+        ++ [ Debug.toString both
+           , Debug.toString local
+           , Debug.toString (half == 0x8000000000000000)
+           , Debug.toString (compare top half)
+           , Debug.toString (Word64.shiftRightBy 63 top)
+           , Debug.toString { big = Word64.or 17293822569162956800 0 }
+           ]
+
+
+main : Program () () ()
+main =
+    let
+        _ =
+            List.map (Debug.log "w") lines
+    in
+    Platform.worker
+        { init = \_ -> ( (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

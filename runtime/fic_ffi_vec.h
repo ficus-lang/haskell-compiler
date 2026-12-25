@@ -18,7 +18,7 @@ fic_ref fic_ffi_vector_alloc(int elem, size_t n, void **data) {
   fic_vector *v;
   if (elem < 0 || elem > 9 || data == NULL) fic_ffi_crash("fic_ffi_vector_alloc: the element kind is not one of enum fic_el, or data is NULL");
   if (n > (size_t)(INT64_MAX / 16) || n > (SIZE_MAX - sizeof(fic_vector)) / 16u) fic_ffi_crash("fic_ffi_vector_alloc: too many elements");
-  v = (fic_vector *)fic_alloc(sizeof(fic_vector) + n * fic_ffi_el_size[elem], FIC_TAG_VECTOR, 0);
+  v = (fic_vector *)fic_alloc(FIC_VECTOR_BYTES(n, fic_ffi_el_size[elem]), FIC_TAG_VECTOR, 0);      /* H22-8: data padded */
   v->esize = fic_ffi_el_size[elem]; v->spare = (uint32_t)elem + 1u; v->len = (int64_t)n; v->cap = (int64_t)n; v->desc = NULL;
   *data = (void *)v->data;
   return &v->h;

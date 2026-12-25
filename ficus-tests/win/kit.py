@@ -101,7 +101,10 @@ def main():
     entries = re.search(r'^tests="(.*)"$', open(os.path.join(rt, "test.sh")).read(), re.M).group(1).split()
     for e in [] if a.only else entries:
         name, src, flags = e.split(":")
-        add(name, os.path.join(rt, src + ".c"), expected=os.path.join(rt, name + ".expected"),
+        exp = os.path.join(rt, name + ".expected")
+        if not os.path.isfile(exp):     # as runtime/test.sh: variants of one source may share its expected file
+            exp = os.path.join(rt, src + ".expected")
+        add(name, os.path.join(rt, src + ".c"), expected=exp,
             extra=["-include", os.path.join(rt, "fic_win.h"), "-I", TARGETS_C, "-I", rt] + [f for f in flags.split("+") if f])
 
     def program(name, case_dir, **kw):

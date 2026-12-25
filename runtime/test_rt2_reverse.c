@@ -12,6 +12,7 @@
 #endif
 #include <stdio.h>
 #include "fic_rt.h"
+#include "fic_pool.h"
 #include "fic_base.h"
 #ifdef FIC_MT
 #include "fic_mt_cross.h"

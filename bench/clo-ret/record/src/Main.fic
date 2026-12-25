@@ -1,0 +1,82 @@
+module Main exposing (main)
+
+{-| CLO-RET: function values that return a record with a reference in it, one of them built for a single call.
+`record N` makes N steps over a list of steppers and prints a checksum.
+-}
+
+import Cli
+import Console
+import Task
+
+
+type alias Out =
+    { value : Int, seed : Int, tag : String }
+
+
+type alias Stepper =
+    Int -> Out
+
+
+linear : Int -> String -> Stepper
+linear k name s =
+    { value = modBy 1000 (s * k), seed = modBy 1000003 (s * 31 + k), tag = name }
+
+
+shift : Int -> Stepper -> Stepper
+shift d p =
+    \s ->
+        let
+            o =
+                p (s + d)
+        in
+        { o | value = o.value + d }
+
+
+once : Int -> Int -> Stepper
+once k d =
+    shift d (linear k "once")
+
+
+loop : Stepper -> Stepper -> Int -> Int -> Int -> Int
+loop p q n s acc =
+    if n == 0 then
+        acc
+
+    else
+        let
+            a =
+                p s
+
+            b =
+                q a.seed
+
+            c =
+                once (modBy 7 n + 1) 3 b.seed
+        in
+        loop p q (n - 1) c.seed (modBy 1000000007 (acc + a.value + b.value + c.value + String.length b.tag + String.length c.tag))
+
+
+main : Cli.Program
+main =
+    Cli.program identity
+        (Cli.arguments
+            |> Task.andThen
+                (\args ->
+                    let
+                        n =
+                            args |> List.head |> Maybe.andThen String.toInt |> Maybe.withDefault 3000000
+
+                        p =
+                            linear 17 (String.fromInt n)
+
+                        q =
+                            if n > 0 then
+                                shift 5 p
+
+                            else
+                                p
+                    in
+                    Console.printLine (String.fromInt (loop p q n 1 0))
+                )
+            |> Task.map (\_ -> 0)
+        )

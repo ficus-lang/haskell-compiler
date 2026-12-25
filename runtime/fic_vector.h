@@ -44,6 +44,12 @@
 #else
 #define FIC_VECTOR_UNIQUE_ROOM(v)    (FIC_RC_EXCL(v) && FIC_VECTOR_ROOM(v))
 #endif
+/* H22-8: the vector has one owner (the test of the consuming views of runtime/fic_vector_view.h; the rule of fic_vector_own) */
+#ifndef FIC_MT
+#define FIC_VECTOR_SOLE(v)           ((v)->rc == 1)
+#else
+#define FIC_VECTOR_SOLE(v)           FIC_RC_EXCL(v)
+#endif
 
 /* a read at an index that the Elm code has tested (`Vector.get`); with -DFIC_CHECK the runtime tests it again */
 #ifdef FIC_CHECK
@@ -65,7 +71,7 @@ static fic_ref fic_vector_new(int64_t cap, uint32_t esize, const fic_vdesc *desc
   fic_vector *v;
   if (cap < 0) cap = 0;
   if (esize == 0 || (uint64_t)cap > (uint64_t)(SIZE_MAX / 2 - sizeof(fic_vector)) / esize) abort();
-  v = (fic_vector *)fic_alloc(sizeof(fic_vector) + (size_t)cap * esize, FIC_TAG_VECTOR, desc != NULL ? 1 : 0);
+  v = (fic_vector *)fic_alloc(FIC_VECTOR_BYTES(cap, esize), FIC_TAG_VECTOR, desc != NULL ? 1 : 0);      /* H22-8: data padded to 8 bytes */
   v->esize = esize; v->spare = 0; v->len = 0; v->cap = cap; v->desc = desc;
   return &v->h;
 }
@@ -189,7 +195,7 @@ static fic_ref fic_vector_regrow(fic_ref v, int64_t cap) {
   if (p->h.cls != 0) return fic_vector_move(v, cap);
 #endif
   if (p->esize == 0 || (uint64_t)cap > (uint64_t)(SIZE_MAX / 2 - sizeof(fic_vector)) / p->esize) abort();
-  bytes = sizeof(fic_vector) + (size_t)cap * p->esize;
+  bytes = FIC_VECTOR_BYTES(cap, p->esize);      /* H22-8: data padded to 8 bytes */
 #ifdef FIC_HUGE
   if (p->h.cls == 0 && bytes >= FIC_HUGE_MIN) return fic_vector_move(v, cap);   /* PERF-thp: malloc block to a huge one, one copy */
 #endif

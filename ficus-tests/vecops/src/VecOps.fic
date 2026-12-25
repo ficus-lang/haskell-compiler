@@ -1,0 +1,140 @@
+module VecOps exposing (main)
+
+{-| VEC-OPS: the unsigned range test of get and update, and the copy loop as one memcpy. Every line is compared with the build
+under FICUS_NO_VECOPS=1.
+-}
+
+import Cli
+import Console
+import Task exposing (Task)
+import Vector
+import Word8 exposing (Word8)
+
+
+byteAt : Int -> Vector Word8 -> Word8
+byteAt i v =
+    Maybe.withDefault 7 (Vector.get i v)
+
+
+copyBytes : Vector Word8 -> Int -> Int -> Int -> Vector Word8 -> Vector Word8
+copyBytes src si di n dst =
+    if n > 0 then
+        copyBytes src (si + 1) (di + 1) (n - 1) (Vector.set di (byteAt si src) dst)
+
+    else
+        dst
+
+
+copyInts : Int -> Vector Int -> Int -> String -> Int -> Vector Int -> ( Vector Int, String )
+copyInts n dst di tag si src =
+    if n > 0 then
+        copyInts (n - 1) (Vector.set di (Maybe.withDefault -1 (Vector.get si src)) dst) (di + 1) tag (si + 1) src
+
+    else
+        ( dst, tag )
+
+
+bytes : Vector Word8 -> String
+bytes v =
+    String.join "," (List.map (Word8.toInt >> String.fromInt) (Vector.toList v))
+
+
+ints : Vector Int -> String
+ints v =
+    String.join "," (List.map String.fromInt (Vector.toList v))
+
+
+from : Int -> Int -> Vector Word8
+from k n =
+    Vector.initialize n (\i -> Word8.fromInt (k + i))
+
+
+copyCase : ( Int, Int, Int ) -> String
+copyCase ( si, di, n ) =
+    bytes (copyBytes (from 10 12) si di n (from 100 10))
+
+
+intCase : ( Int, Int, Int ) -> String
+intCase ( si, di, n ) =
+    let
+        ( v, tag ) =
+            copyInts n (Vector.repeat 8 0) di "t" si (Vector.initialize 9 (\i -> i * 1000000000000))
+    in
+    tag ++ " " ++ ints v
+
+
+shared : Int -> String
+shared n =
+    let
+        dst =
+            from 100 10
+
+        copied =
+            copyBytes (from 10 12) 1 2 n dst
+    in
+    bytes copied ++ " | " ++ bytes dst
+
+
+itself : Int -> String
+itself n =
+    let
+        v =
+            from 1 10
+    in
+    bytes (copyBytes v 0 1 n v) ++ " | " ++ bytes v
+
+
+rangeCase : Int -> String
+rangeCase i =
+    let
+        v =
+            Vector.initialize 5 (\k -> k * 3)
+
+        shown =
+            case Vector.get i v of
+                Just x ->
+                    String.fromInt x
+
+                Nothing ->
+                    "-"
+    in
+    String.fromInt i ++ " " ++ shown ++ " " ++ ints (Vector.update i (\x -> x + 1) v) ++ " " ++ ints (Vector.set i 9 v)
+
+
+emptyCase : Int -> String
+emptyCase i =
+    String.fromInt (Maybe.withDefault -5 (Vector.get i (Vector.repeat 0 1))) ++ " " ++ ints (Vector.update i (\x -> x + 1) Vector.empty)
+
+
+lines : List String
+lines =
+    let
+        spans =
+            [ ( 0, 0, 10 ), ( 2, 0, 10 ), ( 3, 0, 10 ), ( 0, 1, 10 ), ( -1, 0, 4 ), ( 0, -1, 4 ), ( 11, 0, 3 ), ( 12, 3, 2 ), ( 0, 10, 2 ), ( 5, 5, 0 ), ( 5, 5, -3 ), ( 4, 4, 1 ) ]
+
+        points =
+            [ -9223372036854775807 - 1, -9223372036854775807, -5, -1, 0, 1, 4, 5, 6, 4294967296, 9223372036854775807 ]
+    in
+    List.concat
+        [ List.map copyCase spans
+        , List.map intCase spans
+        , List.map shared [ 0, 1, 8, 20 ]
+        , List.map itself [ 0, 1, 9, 15 ]
+        , List.map rangeCase points
+        , List.map emptyCase points
+        ]
+
+
+printAll : List String -> Task x ()
+printAll ls =
+    case ls of
+        [] ->
+            Task.succeed ()
+
+        l :: rest ->
+            Console.printLine l |> Task.andThen (\_ -> printAll rest)
+
+
+main : Cli.Program
+main =
+    Cli.program identity (printAll lines |> Task.map (\_ -> 0))

@@ -2,6 +2,7 @@
    and a list that is used again after the reverse is not changed (the examples of the suite run without counts first). */
 #include <stdio.h>
 #include "fic_rt.h"
+#include "fic_pool.h"
 #include "fic_base.h"
 #include "fic_list.h"
 

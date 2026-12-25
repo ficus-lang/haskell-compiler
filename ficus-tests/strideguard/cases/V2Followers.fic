@@ -1,0 +1,91 @@
+module Main exposing (main)
+
+-- VEC-LOOP R2: cursors that follow the counter (each passed on plus the counter's step) index the vectors in place of it, as Sieve.Cull8's
+-- turns: three cursors and the highest as the counter; a follower that is the base of a shifted index into a second vector; called with
+-- each cursor at the counter, below 0, above the counter, and the end at the length and past it; the second loop with a literal step.
+-- Refused for the index: a cursor that steps by more than the counter (no follower).
+-- EXPECT stride-guard 2
+-- EXPECT stride-guard-copies 1
+-- EXPECT stride-guard-refused-index 1
+-- TAKEN 4
+
+import Bitwise64
+import Vector exposing (Vector)
+
+
+show : String -> a -> ()
+show name value =
+    always () (Debug.log name value)
+
+
+all : List () -> ()
+all _ =
+    ()
+
+
+vec : Int -> Vector Int
+vec n =
+    Vector.initialize n (\i -> i * 7 + 1)
+
+
+at : Int -> Vector Int -> Int
+at i v =
+    Maybe.withDefault 1000 (Vector.get i v)
+
+
+turns : Int -> Int -> Int -> Int -> Int -> Int -> Vector Int -> Vector Int
+turns p to hi a b c v =
+    if hi < to then
+        let
+            v1 =
+                Vector.set a (at a v + 1) v
+
+            v2 =
+                Vector.set b (at b v1 + 10) v1
+
+            v3 =
+                Vector.set c (at c v2 + 100) v2
+        in
+        turns p to (hi + p) (a + p) (b + p) (c + p) v3
+
+    else
+        v
+
+
+blocks : Int -> Int -> Int -> Vector Int -> Vector Int -> ( Vector Int, Vector Int )
+blocks to hi a bytes counts =
+    if hi >= to then
+        ( bytes, counts )
+
+    else
+        blocks to (hi + 5) (a + 5) (Vector.set a (at a bytes + 1) bytes) (Vector.set (Bitwise64.shiftRightBy 2 a) (at (Bitwise64.shiftRightBy 2 a) counts + 1) counts)
+
+
+faster : Int -> Int -> Int -> Int -> Vector Int -> Vector Int
+faster p to hi a v =
+    if hi < to then
+        faster p to (hi + p) (a + p + 1) (Vector.set a (at a v + 1) v)
+
+    else
+        v
+
+
+report : () -> ()
+report _ =
+    all
+        [ show "turns"
+            (List.map (\( hi, ( a, b, c ), to ) -> Vector.toList (turns 4 to hi a b c (vec 12)))
+                [ ( 2, ( 0, 1, 2 ), 12 ), ( 3, ( 3, 3, 3 ), 13 ), ( 3, ( 0, -1, 2 ), 12 ), ( 2, ( 0, 3, 2 ), 12 ), ( 11, ( 9, 10, 11 ), 12 ), ( 12, ( 1, 2, 3 ), 12 ) ]
+            )
+        , show "blocks" (List.map (\( hi, a, to ) -> Tuple.mapBoth Vector.toList Vector.toList (blocks to hi a (vec 16) (vec 4))) [ ( 3, 1, 16 ), ( 3, 3, 17 ), ( 0, 0, 16 ), ( 2, 4, 16 ) ])
+        , show "faster" (List.map (\to -> Vector.toList (faster 2 to 1 0 (vec 9))) [ 9, 5 ])
+        ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

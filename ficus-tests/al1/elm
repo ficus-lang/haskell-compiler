@@ -1,0 +1,18 @@
+#!/usr/bin/env python3
+"""AL-1: bin/elmficHead (or $AL1_ELM), whose C output (--output=X.c) then gets this tree's runtime (splice.py; more defines in
+$AL1_DEFS). Give it to a gate as BIN=<this path>. Only C output: an executable (--output=X), .wasm or .mjs has the old runtime, so
+it stops with an error there instead of testing the wrong pool."""
+import os, subprocess, sys
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import splice
+ELM = os.environ.get("AL1_ELM") or os.path.join(splice.REPO, "..", "bin", "elmficHead")
+outs = [x[9:] for x in sys.argv[1:] if x.startswith("--output=")]
+for o in outs:
+    if os.path.splitext(o)[1] not in (".c", ".js", ".html", ".mono") and o != "/dev/null":
+        raise SystemExit("al1/elm: --output=%s would have the runtime of elmficHead, not of this tree" % o)
+r = subprocess.run([ELM] + sys.argv[1:]).returncode
+for o in outs:
+    if r == 0 and o.endswith(".c"):
+        t = splice.splice(open(o, encoding="utf-8").read(), os.environ.get("AL1_DEFS", "").split())
+        open(o, "w", encoding="utf-8").write(t)
+sys.exit(r)

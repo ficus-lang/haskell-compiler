@@ -1,11 +1,12 @@
 module Main exposing (main)
 
--- REFUSED, a loop for each reason: the exit test (an up loop that goes on behind `i < end`; a jump in front of the test), an end that moves, a step that
+-- REFUSED, a loop for each reason: the exit test (a jump in front of the test), an end that moves, a step that
 -- changes or is no sum, an index that is no a * i + c with 1 <= a <= 64, a vector of another length, an offset that is never in range, a body that
--- is too large, a loop that is called again from its own body, a loop over a range (RangeGuard has it).
--- EXPECT stride-guard 1
+-- is too large, a loop that is called again from its own body, a loop over a range (RangeGuard has it). VEC-LOOP: the up loop that goes on
+-- behind `i < end` (goesOn) is claimed now (R1, the flipped exit; cases/V1Flipped.fic).
+-- EXPECT stride-guard 2
 -- EXPECT stride-guard-copies 1
--- EXPECT stride-guard-refused-exit 3
+-- EXPECT stride-guard-refused-exit 2
 -- EXPECT stride-guard-refused-end 1
 -- EXPECT stride-guard-refused-step 3
 -- EXPECT stride-guard-refused-index 3

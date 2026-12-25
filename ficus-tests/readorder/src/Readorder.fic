@@ -1,0 +1,384 @@
+module Readorder exposing (main)
+
+-- READ-ORDER (Ficus.Mono.ReadOrder, docs/notes/READ-ORDER.md): the reads of a value before the use that consumes it, within one expression.
+-- The functions named `m...` have reads that move (run.py has how many), those named `n...` have none that may. Every function gets a value
+-- that nothing else holds and one that is printed again afterwards, so an update in place of a value that is still held shows.
+-- Output equal to Elm's (expected/readorder.out: Elm 0.19.3 with ficus-tests/vecshim for Vector, ficus-tests/goldens.py).
+
+import Array exposing (Array)
+import Vector exposing (Vector)
+
+
+type alias Model =
+    { count : Int, extra : Vector String, name : String, terms : Vector Int, zlength : Int }
+
+
+type Terms
+    = Terms (Vector String) Int
+
+
+type VarId
+    = VarId Int
+    | NoVar
+
+
+type Shape
+    = Dot Int
+    | Pair Shape Shape
+
+
+
+-- READS THAT MOVE
+
+
+mTuple : Int -> Vector Int -> ( Vector Int, Int )
+mTuple x v =
+    ( Vector.push x v, Vector.length v )
+
+
+mSum : Int -> Vector Int -> ( Vector Int, Int )
+mSum x v =
+    ( Vector.push x v, 10 * Vector.length v + Vector.length v * x )
+
+
+mCtor : String -> Terms -> ( Terms, VarId )
+mCtor s (Terms ts n) =
+    ( Terms (Vector.push s ts) (n + 1), VarId (Vector.length ts) )
+
+
+mGet : Int -> Vector Int -> ( Vector Int, Maybe Int )
+mGet i v =
+    ( Vector.push i v, Vector.get i v )
+
+
+mGetRef : Int -> Vector String -> ( Vector String, Maybe String )
+mGetRef i v =
+    ( Vector.set 0 "new" v, Vector.get i v )
+
+
+mDefault : Int -> Vector Int -> ( Vector Int, Int )
+mDefault i v =
+    ( Vector.set i 77 v, Maybe.withDefault 7 (Vector.get i v) )
+
+
+mRecord : Int -> Model -> Model
+mRecord x m =
+    { m | terms = Vector.push x m.terms, zlength = Vector.length m.terms }
+
+
+mField : Int -> Model -> ( Model, Int )
+mField x m =
+    ( { m | terms = Vector.push x m.terms }, Vector.length m.terms + m.count )
+
+
+mNested : Int -> Vector Int -> ( ( Int, Vector Int ), List Int )
+mNested x v =
+    ( ( x, Vector.set 0 x (Vector.push x v) ), [ x, negate (Vector.length v), 3 ] )
+
+
+grow : Vector Int -> Int -> Int -> Vector Int
+grow v a b =
+    if a > 5 then
+        Vector.push (a + b) v
+
+    else
+        Vector.push b (Vector.push a v)
+
+
+mCall : Int -> Vector Int -> Vector Int
+mCall x v =
+    grow (Vector.push x v) (Vector.length v) x
+
+
+mArray : Int -> Array Int -> ( Array Int, Int )
+mArray x a =
+    ( Array.push x a, Array.length a )
+
+
+mTwo : Vector Int -> Vector Int -> List ( Vector Int, Int )
+mTwo v w =
+    [ ( Vector.push 1 v, 0 ), ( Vector.push 2 w, Vector.length v ), ( Vector.empty, Vector.length w ) ]
+
+
+flip : Shape -> Shape
+flip s =
+    case s of
+        Pair a b ->
+            Pair (flip b) (flip a)
+
+        Dot n ->
+            Dot (n + 1)
+
+
+mCase : Shape -> ( Shape, Int )
+mCase s =
+    ( flip s
+    , case s of
+        Dot n ->
+            n
+
+        Pair _ _ ->
+            -1
+    )
+
+
+
+-- only the length moves: `modBy` stays, and is not reached early
+
+
+mCrash : Int -> Vector Int -> ( Vector Int, Int )
+mCrash x v =
+    ( Vector.push x v, modBy x (Vector.length v) )
+
+
+-- the same: the two lines of Debug.log stay in order
+
+
+mLog : Int -> Vector Int -> ( Vector Int, Int )
+mLog x v =
+    ( Vector.push (Debug.log "first" x) v, Debug.log "second" (Vector.length v) )
+
+
+-- `&&` as a whole
+
+
+mAnd : Int -> Vector Int -> ( Vector Int, Bool )
+mAnd x v =
+    ( Vector.push x v, x > 3 && Vector.length v > 2 )
+
+
+-- the last use of `v` is the second operand: the push copies in any case
+
+
+mHeld : Int -> Vector Int -> ( Vector Int, Vector Int, Int )
+mHeld x v =
+    ( Vector.push x v, v, Vector.length v )
+
+
+
+-- READS THAT DO NOT
+
+
+nFirst : Int -> Vector Int -> ( Int, Vector Int )
+nFirst x v =
+    ( Vector.length v, Vector.push x v )
+
+
+nBranch : Int -> Vector Int -> ( Vector Int, Int )
+nBranch x v =
+    ( Vector.push x v
+    , if x > 3 then
+        modBy (x - 3) (Vector.length v)
+
+      else
+        0
+    )
+
+
+nLater : Int -> Vector Int -> ( Vector Int, Int )
+nLater x v =
+    let
+        ( w, n ) =
+            ( Vector.push x v, Vector.length v ) |> Tuple.mapSecond (\k -> k + x)
+    in
+    ( Vector.append w v, n )
+
+
+total : Int -> Vector Int -> Int
+total i v =
+    case Vector.get i v of
+        Just x ->
+            x + total (i + 1) v
+
+        Nothing ->
+            0
+
+
+nLoop : Int -> Vector Int -> ( Vector Int, Int )
+nLoop x v =
+    ( Vector.push x v, total 0 v )
+
+
+nOther : Int -> Model -> ( Vector Int, Int )
+nOther x m =
+    ( Vector.push x m.terms, Vector.length m.extra )
+
+
+
+nAnd : Int -> Vector Int -> ( Vector Int, Bool )
+nAnd x v =
+    ( Vector.push x v, x > 3 && modBy (x - 3) (Vector.length v) == 0 )
+
+
+spread : Vector Int -> Vector Int -> Int -> Int
+spread a b n =
+    if n > 100 then
+        spread a b (n - 100)
+
+    else
+        1000 * Vector.length a + 100 * Vector.length b + n
+
+
+nHeld : Int -> Vector Int -> ( Int, List Int )
+nHeld x v =
+    ( spread (Vector.push x v) v (Vector.length v), [] )
+
+
+-- THE PROGRAM
+
+
+vec : Int -> Vector Int
+vec n =
+    Vector.initialize n (\i -> i * i)
+
+
+both : (a -> b) -> a -> a -> ( b, b, a )
+both f fresh held =
+    ( f fresh, f held, held )
+
+
+ints : ( Vector Int, b ) -> ( List Int, b )
+ints ( v, b ) =
+    ( Vector.toList v, b )
+
+
+vecs : (Vector Int -> b) -> Int -> ( b, b, List Int )
+vecs f n =
+    let
+        ( a, b, c ) =
+            both f (vec n) (vec n)
+    in
+    ( a, b, Vector.toList c )
+
+
+model : Int -> Model
+model n =
+    { count = n, extra = Vector.fromList [ "e" ], name = "m", terms = vec n, zlength = 0 }
+
+
+strings : Vector String
+strings =
+    Vector.fromList [ "a", "b", "c" ]
+
+
+loop : Int -> Vector Int -> Model -> Terms -> Int -> Int
+loop n v m ts acc =
+    if n == 0 then
+        acc + m.zlength + Vector.length v + Vector.length m.terms
+
+    else
+        let
+            ( v1, a ) =
+                mTuple n v
+
+            ( v2, b ) =
+                mDefault (n // 2) v1
+
+            ( m1, c ) =
+                mField n (mRecord n m)
+
+            ( t1, d ) =
+                mCtor "x" ts
+
+            e =
+                case d of
+                    VarId k ->
+                        k
+
+                    NoVar ->
+                        0
+        in
+        loop (n - 1) v2 m1 t1 (acc + a + b + c + e)
+
+
+run : () -> Int
+run () =
+    let
+        _ =
+            Debug.log "tuple" (vecs (mTuple 9 >> ints) 3)
+
+        _ =
+            Debug.log "sum" (vecs (mSum 9 >> ints) 4)
+
+        _ =
+            Debug.log "ctor" (both (mCtor "z") (Terms (Vector.fromList [ "q" ]) 1) (Terms strings 2))
+
+        _ =
+            Debug.log "get" ( vecs (mGet 2 >> ints) 3, vecs (mGet 3 >> ints) 3, vecs (mGet -1 >> ints) 3 )
+
+        _ =
+            Debug.log "getref" ( mGetRef 0 (Vector.fromList [ "x", "y" ]), mGetRef 0 strings, mGetRef 3 strings )
+
+        _ =
+            Debug.log "default" ( vecs (mDefault 2 >> ints) 3, vecs (mDefault 5 >> ints) 3 )
+
+        _ =
+            Debug.log "record" (both (mRecord 5) (model 2) (model 3))
+
+        _ =
+            Debug.log "field" (both (mField 5) (model 2) (model 3))
+
+        _ =
+            Debug.log "nested" (vecs (mNested 6) 3)
+
+        _ =
+            Debug.log "call" ( vecs (mCall 6) 3, vecs (mCall 6) 7 )
+
+        _ =
+            Debug.log "array" (both (mArray 6) (Array.fromList [ 1, 2 ]) (Array.initialize 40 identity))
+
+        _ =
+            Debug.log "two" ( mTwo (vec 2) (vec 3), vecs (\v -> mTwo v v) 2 )
+
+        _ =
+            Debug.log "case" ( mCase (Dot 3), mCase (Pair (Dot 1) (Pair (Dot 2) (Dot 3))) )
+
+        _ =
+            Debug.log "first" (vecs (nFirst 6) 3)
+
+        _ =
+            Debug.log "branch" ( vecs (nBranch 6 >> ints) 4, vecs (nBranch 2 >> ints) 4 )
+
+        _ =
+            Debug.log "crash" (vecs (mCrash 2 >> ints) 5)
+
+        _ =
+            Debug.log "log" (vecs (mLog 2 >> ints) 5)
+
+        _ =
+            Debug.log "and" ( vecs (mAnd 4 >> ints) 3, vecs (mAnd 2 >> ints) 3 )
+
+        _ =
+            Debug.log "held" (vecs (mHeld 4) 2)
+
+        _ =
+            Debug.log "later" (vecs (nLater 4 >> ints) 2)
+
+        _ =
+            Debug.log "loop" (vecs (nLoop 4 >> ints) 5)
+
+        _ =
+            Debug.log "not and" ( vecs (nAnd 4 >> ints) 3, vecs (nAnd 2 >> ints) 3, vecs (nAnd 5 >> ints) 3 )
+
+        _ =
+            Debug.log "not held" (vecs (nHeld 4) 2)
+
+        _ =
+            Debug.log "other" (both (nOther 4) (model 2) (model 3))
+    in
+    Debug.log "sum of all" (loop 300 Vector.empty (model 0) (Terms Vector.empty 0) 0)
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                if run () == 0 then
+                    ( (), Cmd.none )
+
+                else
+                    ( (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

@@ -33,6 +33,7 @@ import qualified Ficus.CorePackages as CorePackages
 import qualified Ficus.Flags as Flags
 import qualified GitCommands
 import qualified Ficus.Mono.CGen as CGen
+import qualified Ficus.Mono.VecView as VecView
 import qualified Ficus.Mono.Stdin as Stdin
 import qualified Ficus.Mono.WebHttp as WebHttp
 import qualified Ficus.Mono.WebFile as WebFile
@@ -75,6 +76,8 @@ import qualified Ficus.Mono.LiftConst as LiftConst
 import qualified Ficus.Mono.HoistCheck as HoistCheck
 import qualified Ficus.Mono.RangeGuard as RangeGuard
 import qualified Ficus.Mono.RangeGuardCheck as RangeGuardCheck
+import qualified Ficus.Mono.ReadOrder as ReadOrder
+import qualified Ficus.Mono.ReadOrderFault as ReadOrderFault
 import qualified Ficus.Mono.StrideGuard as StrideGuard
 import qualified Ficus.Mono.StrideGuardCheck as StrideGuardCheck
 import qualified Ficus.Mono.Spec as Spec
@@ -437,6 +440,18 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                                -- "nN" (REUSE-2 2a): the faults in the specializations of nested patterns (Rc.rcMutateTree)
                                                Just ('n' : digits) | Just k <- readMaybeInt digits ->
                                                  maybe (Left ["FICUS_RC_MUTATE: there is no tree fault number " ++ show k]) Right (Rc.rcMutateTree k prog)
+                                               -- "qN" (READ-ORDER): a moved read back behind the use that consumes the value (ReadOrderFault.rcMutateRead);
+                                               -- "oN", the faults in the moved reads themselves, are made where they are moved (Rc.rcProgramStatsWith)
+                                               Just ('q' : digits) | Just k <- readMaybeInt digits ->
+                                                 maybe (Left ["FICUS_RC_MUTATE: there is no moved read number " ++ show k]) Right (ReadOrderFault.rcMutateRead k prog)
+                                               -- "iN" (REUSE-2 2c): two field indices of one cell swapped in a drop specialization (Rc.rcMutateIndex)
+                                               Just ('i' : digits) | Just k <- readMaybeInt digits ->
+                                                 maybe (Left ["FICUS_RC_MUTATE: there is no field index fault number " ++ show k]) Right (Rc.rcMutateIndex k prog)
+                                               -- "kN", "cN" (REUSE-2 2c): a wrong keep list of a reuse (Rc.rcMutateKeep)
+                                               Just ('k' : digits) | Just k <- readMaybeInt digits ->
+                                                 maybe (Left ["FICUS_RC_MUTATE: there is no kept field fault number " ++ show k]) Right (Rc.rcMutateKeep False k prog)
+                                               Just ('c' : digits) | Just k <- readMaybeInt digits ->
+                                                 maybe (Left ["FICUS_RC_MUTATE: there is no kept field fault number " ++ show k]) Right (Rc.rcMutateKeep True k prog)
                                                -- "pN" (E1p): the faults at the split sites (Rc.rcMutateSplit)
                                                Just ('p' : digits) | Just k <- readMaybeInt digits ->
                                                  maybe (Left ["FICUS_RC_MUTATE: there is no split fault number " ++ show k]) Right (Rc.rcMutateSplit k prog)
@@ -495,7 +510,8 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                           case liftStatsOn of
                             Just "1" -> Task.io (mapM_ (hPutStrLn stderr . ("FICUS_LIFT_STATS: " ++)) (if rcMode then either (const []) snd liftedRc else snd liftedNoRc))
                             _ -> return ()
-                          let rcRun = fmap (\(lp, _) -> Rc.rcProgramStats (ModelUnpack.unpackModel (Twin.twinProgram lp))) liftedRc
+                          let readFault = case mutation of { Just ('o' : digits) -> readMaybeInt digits; _ -> Nothing }
+                          let rcRun = fmap (\(lp, _) -> Rc.rcProgramStatsWith readFault (ModelUnpack.unpackModel (Twin.twinProgram lp))) liftedRc
                           -- HOIST-1: the uniqueness test lifted out of loops (Ficus.Mono.Hoist; FICUS_NO_HOIST=1 turns it off), checked by RcCheck;
                           -- FICUS_RC_MUTATE=hN: the n-th fault of its claims (Ficus.Mono.HoistCheck.hoistMutate), which the checker must reject
                           let hoistFault prog = case mutation of
@@ -531,6 +547,11 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                           case rcRun of
                             Right (_, splits) | rcMode, LeafSplit.splitStatsOn ->
                               Task.io (mapM_ (\(Mono.CloneId c, name, k) -> hPutStrLn stderr ("FICUS_SPLIT_STATS: c" ++ show c ++ " " ++ name ++ " " ++ show k)) splits)
+                            _ -> return ()
+                          -- READ-ORDER: FICUS_READORDER_STATS=1 prints the clones with moved reads (Ficus.Mono.ReadOrder)
+                          readStatsOn <- Task.io (System.Environment.lookupEnv "FICUS_READORDER_STATS")
+                          case (readStatsOn, rced) of
+                            (Just "1", Right prog) | rcMode -> Task.io (mapM_ (hPutStrLn stderr . ("FICUS_READORDER_STATS: " ++)) (ReadOrder.readOrderStats prog))
                             _ -> return ()
                           twinStatsOn <- Task.io (System.Environment.lookupEnv "FICUS_TWIN_STATS")
                           case (twinStatsOn, rced) of
@@ -721,6 +742,8 @@ writeOverlay root =
       if same then return () else writeFile file Overlay.overlaySource
       writeFile (dir FP.</> Overlay.bitwise64FileName) Overlay.bitwise64Source
       writeFile (dir FP.</> Overlay.vectorFileName) Overlay.vectorSource
+      Dir.createDirectoryIfMissing True (FP.takeDirectory (dir FP.</> VecView.wordsFileName))
+      writeFile (dir FP.</> VecView.wordsFileName) VecView.wordsSource     -- H22-8: Vector.Words (compiled only when imported)
       mapM_ (\(n, src) -> writeFile (dir FP.</> n) src) Overlay.bitsSources     -- BITOPS
       writeFile (dir FP.</> Conc.concFileName) Conc.concSource     -- T1a: the Concurrent module (Ficus.Mono.Concurrent)
       writeFile (dir FP.</> Lazy.lazyFileName) Lazy.lazySource     -- LAZY-1a: the Lazy module (Ficus.Mono.Lazy)

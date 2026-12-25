@@ -1,0 +1,2 @@
+FIC_STATS: allocs 1508 live 0 peak 4 dup 427 drop 1926 free_slow 1499 reuse_hit 0 reuse_miss 0 inplace 635 copied 862 pap_steal 0 clo_steal 0 vec_copy 853
+ok   toWord64s, fromWord64s, countBits

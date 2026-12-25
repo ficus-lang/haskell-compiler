@@ -1,0 +1,2 @@
+ok   lists freed by another thread, vectors grown
+FIC_DROP_ALL: 100 objects checked, 0 bad, 0 live after the free

@@ -82,6 +82,7 @@ data G =
     , gNames :: Map.Map String String  -- FIX-samename: the C name of every local variable in scope
     , gLive :: Set.Set String          -- these C names
     , gBlock :: Set.Set String         -- the C names declared so far in the C block being written
+    , gRets :: Map.Map (Int, Class) Int     -- CLO-RET: the typed closure entries, (arguments, result) to rsig (CGen.ClosureRet)
     }
 
 
@@ -107,6 +108,7 @@ data Info =
     , iGuards :: Map.Map CloneId RangeClaim         -- RANGE-3: the loops with a fast loop F (Ficus.Mono.RangeGuard, checked by RangeGuardCheck)
     , iStrides :: Map.Map CloneId (StrideClaim, MDef)   -- PT-1: the plain tail loops with one, and F (Ficus.Mono.StrideGuard, StrideGuardCheck)
     , iStrideCopies :: Set.Set CloneId              -- PT-1: the helper functions without a bounds test, called by those only
+    , iHot :: Set.Set CloneId                       -- GG-1 rule 1: the leaves of the hot loops, written always inline (Ficus.Mono.LeafInline)
     }
 
 

@@ -146,12 +146,17 @@ static size_t fic_n_vcopy;          /* V1 (decision D3): updates of a Vector tha
 /* ---- the words of a closure, shared by the closure runtime and the generic drop ---- */
 typedef union fic_word { int64_t i; double d; uint32_t c; uint8_t b; fic_ref p; } fic_word;
 /* `own` (counted programs only, S7 part 3): the entry of a call that consumes a closure object nobody else holds (it takes the
-   captured values out of the object and frees it), or 0 */
+   captured values out of the object and frees it), or 0.
+   `rsig`, `fnr`, `ownr` (CLO-RET, CGen.ClosureRet): the typed entries of a closure that returns a tuple or record, which give the
+   C struct; rsig 0: none. An initialiser may stop before them (they are then 0), so that warning is off. */
+#if defined(__GNUC__) && !defined(__TINYC__)
+#  pragma GCC diagnostic ignored "-Wmissing-field-initializers"
+#endif
 #ifdef FIC_RC
-typedef struct fic_code { void (*fn)(void); unsigned arity; void (*own)(void); } fic_code;
+typedef struct fic_code { void (*fn)(void); unsigned arity; void (*own)(void); unsigned rsig; void (*fnr)(void); void (*ownr)(void); } fic_code;
 #define FIC_CODE_OWN0 , 0
 #else
-typedef struct fic_code { void (*fn)(void); unsigned arity; } fic_code;
+typedef struct fic_code { void (*fn)(void); unsigned arity; unsigned rsig; void (*fnr)(void); } fic_code;
 #define FIC_CODE_OWN0
 #endif
 typedef struct fic_clo { fic_hdr h; const fic_code *code; } fic_clo;
@@ -288,6 +293,12 @@ static fic_hdr *fic_huge_resize(fic_hdr *h, size_t bytes) {
 #ifndef FIC_MT
 #define FIC_SLAB_BYTES ((size_t)1 << 20)
 static void *fic_free_list[FIC_MAX_CLASS + 1];
+#if !defined(FIC_NO_BITMAP_POOL) && !defined(FIC_PAGE) && !defined(FIC_SMALL)
+#  define FIC_BITMAP_POOL 1                     /* AL-1: the pool of fic_pool.h, embedded after this file */
+static size_t fic_slab_count;
+static FIC_NOINLINE void *fic_pool_refill(size_t c);
+static void fic_pool_release(void);
+#else
 static unsigned char *fic_bump, *fic_bump_end;
 static void *fic_slabs;                         /* chain of slabs: the first word links to the next */
 static size_t fic_slab_count;
@@ -309,6 +320,7 @@ static void fic_pool_release(void) {            /* give every slab back (all obj
   memset(fic_free_list, 0, sizeof fic_free_list);
   fic_bump = fic_bump_end = NULL; fic_slab_count = 0;
 }
+#endif
 #else
 #include "fic_mt_pool.h"
 #endif
@@ -358,6 +370,10 @@ static void fic_reg_del(void *o) {
   }
   fprintf(stderr, "FIC_DROP_ALL: free of an object that is not live (double free) %p\n", o); abort();
 }
+#ifndef FIC_MT
+#else
+#include "fic_mt_dropall.h"
+#endif
 #endif
 
 /* W1: the byte size n * esize + extra of a buffer or object whose counts are 64 bit. On a 4 byte size_t (wasm32) a size that does
@@ -414,7 +430,11 @@ static inline FIC_ALWAYS_INLINE void *fic_alloc(size_t bytes, uint16_t tag, uint
     if (c <= FIC_MAX_CLASS) {
       h = (fic_hdr *)fic_free_list[c];
       if (h != NULL) { fic_free_list[c] = *(void **)h; FIC_UNPOISON((char *)h + 8, c * 8 - 8); }
+#ifdef FIC_BITMAP_POOL
+      else h = (fic_hdr *)fic_pool_refill(c);
+#else
       else { h = (fic_hdr *)fic_bump_alloc(c * 8); FIC_UNPOISON(h, c * 8); }
+#endif
       h->cls = (uint8_t)c;
     }
     else h = (fic_hdr *)fic_alloc_large(bytes);
@@ -525,6 +545,10 @@ typedef struct fic_vdesc { uint32_t nref; const uint16_t *off; } fic_vdesc;
 typedef struct fic_vector { fic_hdr h; uint32_t esize; uint32_t spare; int64_t len; int64_t cap; const fic_vdesc *desc; FIC_PAD32(pad) unsigned char data[]; } fic_vector;
 FIC_STATIC_ASSERT(offsetof(fic_vec, data) == 32 && offsetof(fic_vector, data) == 40, vec_data);   /* element data at an 8 byte offset (W1) */
 #define FIC_VECTOR(r) ((fic_vector *)(r))
+/* H22-8: the bytes of a Vector object with room for n elements of es bytes. The data is rounded up to a whole number of 8 byte words in
+   every allocation (fic_vector_new, the port and FFI vectors, the MT copy), so the word view of a byte vector (Vector.toWord64s,
+   runtime/fic_vector_view.h) and Vector.countBits may read the last word whole. The caller has bounded n * es. */
+#define FIC_VECTOR_BYTES(n, es) (sizeof(fic_vector) + (((size_t)(n) * (size_t)(es) + 7u) & ~(size_t)7u))
 
 /* The String of the language (UTF-8, never changed once another function has seen it). `data` points to the text, which a NUL follows.
    Two kinds with the same tag (STR-3, docs/notes/STR-3.md):
@@ -635,11 +659,23 @@ static inline int fic_is_leaf(const fic_hdr *k) {
     } \
   } while (0)
 
+#ifdef FIC_BITMAP_POOL
+static FIC_NOINLINE void fic_free_bulk(fic_ref o, size_t base);
+#  ifndef FIC_BULK_N
+#    define FIC_BULK_N 4096                     /* AL-1: the objects of one walk that go on the class lists, not counting leaves; the rest is marked in the pages (AL-0: 1024 the same, 16384 worse) */
+#  endif
+#endif
 static void fic_free_slow(fic_ref o) {            /* o->rc has just reached 0 */
   size_t base = fic_dtop;
+#ifdef FIC_BITMAP_POOL
+  size_t left = FIC_BULK_N;
+#endif
   FIC_STAT(fic_n_free_slow++);
   for (;;) {
     fic_ref next = NULL;                           /* continue with the last child that dies */
+#ifdef FIC_BITMAP_POOL
+    if (left-- == 0) { fic_free_bulk(o, base); return; }
+#endif
     /* PERF-free: a plain cell (a tag below the runtime's 0xFFC0 block: the default case below, reference stride one word) with one
        or two reference fields (a cons cell of scalars or of boxed elements, a tree node) skips the dispatch and the field loop. The
        same releases and frees in the same order as the default case: a leaf child before its parent, the parent before a dying

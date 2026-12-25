@@ -79,6 +79,7 @@ runtime/fic_transport_*.js : @jsrt wasm-ports wasmyield webhtml webhttp webfile 
 runtime/fic_wasm_dom*.js : @jsrt wasm-ports wasmyield webhtml webhttp webfile guir5 guiapp compat compat3 site     # COMPAT-3: the DOM layer (guards, outside changes)
 runtime/fic_wasm_*.js : @jsrt wasm-ports wasmyield webhtml webhttp webfile guir5 site     # the reactor's shim and DOM glue (WASM-yield)
 runtime/fic_lazy.js : lazy1 @jsrt site     # LAZY-1b: the JavaScript cells
+runtime/fic_vector_view.js : @jsrt vecview site     # H22-8: the JavaScript views
 runtime/*.js : @jsrt site
 runtime/test* runtime/gen_* runtime/fdlibm_diff* : runtime effects-e2 effects-e3 site
 runtime/fic_ffi.h : @c eco-native guide site     # FFI-GUIDE: the guide's shims are compiled against it
@@ -185,6 +186,7 @@ ficus-tests/strloop/** : strloop     # STR-1, STR-3
 ficus-tests/corepkg-la/** : corepkg-la
 ficus-tests/elmmode/** : elmmode
 ficus-tests/dx0/** : dx0
+ficus-tests/w64lit/** : w64lit     # W64-LIT
 ficus-tests/sized/** : sized-fuzz
 ficus-tests/g30/** : g30 attach attach-wasm     # G30: run.py, and gen_cases.py writes attach cases
 ficus-tests/stringdiff.py ficus-tests/strunits.py ficus-tests/strunits/** : stringdiff
@@ -200,6 +202,9 @@ ficus-tests/dbg1/** : dbg1
 ficus-tests/test1/** : test1
 ficus-tests/lazy1/** : lazy1 t1c2
 ficus-tests/bitops/** : bitops     # BITOPS
+ficus-tests/successflush/** : successflush     # FLUSH
+ficus-tests/vecview/** : vecview     # H22-8
+ficus-tests/vecops/** : vecops     # VEC-OPS
 ficus-tests/lazyrc/** : rcfaults
 ficus-tests/iter/** : iter k4 goldens     # k4/run.py imports iter/run.py
 ficus-tests/iterfuse/** : iterfuse goldens     # ITER-b
@@ -272,6 +277,7 @@ ficus-tests/indirectbytes/** ficus-tests/indirectjson/** ficus-tests/indirectreg
 ficus-tests/initlazy/** ficus-tests/inl/** ficus-tests/jsondeep/** ficus-tests/jsondeep1m/** ficus-tests/known*/** : @prog
 ficus-tests/rcalias/** ficus-tests/rcroots/** : @prog
 ficus-tests/reusetree/** : @prog     # REUSE-2 2a
+ficus-tests/readorder/** : @prog readorder     # READ-ORDER
 ficus-tests/reuserev/** ficus-tests/reuserev2/** : @prog     # REUSE2-REV
 ficus-tests/letnum/** ficus-tests/numlet/** ficus-tests/letop/** ficus-tests/letunused/** ficus-tests/lists/** ficus-tests/lit/** ficus-tests/log/** : @prog
 ficus-tests/marks/** ficus-tests/nan/** ficus-tests/num/** ficus-tests/order/** ficus-tests/ovl/** ficus-tests/parse/** : @prog

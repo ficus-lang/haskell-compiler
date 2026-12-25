@@ -2,6 +2,7 @@
    partial applications of partial applications, every mix of scalars and references in the words.
    Build and run: runtime/test.sh */
 #include "fic_rt.h"
+#include "fic_pool.h"
 #include "fic_base.h"
 #include "fic_closure.h"
 

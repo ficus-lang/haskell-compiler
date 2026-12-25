@@ -73,7 +73,7 @@ placeToken :: String -> Int -> MExpr -> Maybe MExpr
 placeToken tok k = go True
   where
     fits e = case appCell e of { Just cs -> objSizeClass cs == Just k; Nothing -> False }
-    wrap e = MExpr (mRep e) (MReuse tok e)
+    wrap e = MExpr (mRep e) (MReuse tok [] e)
     -- the first element (in evaluation order) that uses the token; the others are left alone
     firstOf :: [MExpr] -> Maybe [MExpr]
     firstOf [] = Nothing

@@ -15,7 +15,9 @@ import Control.Monad (forM_, unless, when)
 import Control.Monad.State.Strict (execState, gets, modify')
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
+import qualified Ficus.Mono.LeafInline as LeafInline
 import qualified Ficus.Mono.Erase as Erase
 import qualified Ficus.Mono.Extern as MonoExtern
 import qualified Ficus.Mono.ExternAsync as ExternAsync
@@ -29,10 +31,11 @@ import qualified Ficus.Mono.Io as Io
 import qualified Ficus.Mono.WebMisc as WebMisc
 import qualified Ficus.Mono.MtExit as MtExit
 import qualified Ficus.Mono.MtMode as MtMode
+import qualified Ficus.Mono.VecView as VecView
 import qualified Ficus.Mono.MtSelect as MtSelect
 import qualified Ficus.Mono.MtSched as MtSched
 import qualified Ficus.Mono.MtSites as MtSites
-import Ficus.Mono.CRuntime (bytesRuntime, closureRuntime, closureRuntimeMt, fdlibmRuntime, ffiRuntime, ffiRuntimeMt, ffiVecRuntime, ffiVecRuntimeMt, jsArrayRuntime, jsArrayRuntimeMt, jsonRuntime, listRuntime, platformRuntime, portsRuntime, prelude, preludeMt, schedRuntime, regexRuntime, vdomRuntime, vdomDiffRuntime, vdomDiffRuntimeMt, sizedRuntime, sortRuntime, sortRuntimeMt, stringRuntime, stringRuntimeMt, vectorRuntime, vectorRuntimeMt)
+import Ficus.Mono.CRuntime (bytesRuntime, closureRuntime, closureRuntimeMt, fdlibmRuntime, ffiRuntime, ffiRuntimeMt, ffiVecRuntime, ffiVecRuntimeMt, jsArrayRuntime, jsArrayRuntimeMt, jsonRuntime, listRuntime, platformRuntime, portsRuntime, prelude, preludeMt, schedRuntime, regexRuntime, vdomRuntime, vdomDiffRuntime, vdomDiffRuntimeMt, sizedRuntime, sortRuntime, sortRuntimeMt, stringRuntime, stringRuntimeMt, vectorRuntime, vectorRuntimeMt, vectorViewRuntime)
 import Ficus.Mono.Program (Shape(..), programShape)
 import Ficus.Mono.ManagerOrder (Entry)
 import Ficus.Mono.ManagerTable (Slot(..), managerSlots, mapPairs)
@@ -66,6 +69,7 @@ import Ficus.Mono.CGen.Helpers (genHelpers)
 import Ficus.Mono.CGen.Functions (genFunction, genValue)
 import qualified Ficus.Mono.CGen.StaticData as StaticData
 import qualified Ficus.Mono.CGen.ReplayStub as ReplayStub
+import qualified Ficus.Mono.CGen.ClosureRet as ClosureRet
 import Ficus.Mono.CGen.Entry (workerInit, stepperSection, stepperMain, appStart, hostMain, outPorts, inPorts, hasPorts, workerFlags)
 
 
@@ -99,13 +103,16 @@ generateFor native order rcMode program =
                     (Set.fromList (allObjects clones)) (Set.fromList (structsOf clones)) mgrs (mapPairs clones) (mpMembers program)
                     (mpDerived program) (mpOwnMembers program) (BrowserProgram.viewOf byId0 root)
                     (BrowserProgram.extraOf BrowserProgram.urlChangeId byId0 root, BrowserProgram.extraOf BrowserProgram.urlRequestId byId0 root) (mpUnique program) (Erase.repsOf (Map.union (Sized.sizedEnums (mpUnions program)) (Map.map usEnum (mpUnions program))) (mpUnions program)) (if rcMode then mpGuards program else Map.empty)
-                    (if rcMode then Map.intersectionWith (,) (mpStrides program) (StrideGuardCheck.strideFastDefs program (captures clones)) else Map.empty) (StrideGuardCheck.strideCopies program)
+                    strided (StrideGuardCheck.strideCopies program)
+                    -- GG-1 rule 1: the fast loops F of the stride guards (the loop as it is runs when F does not)
+                    (LeafInline.hotLeaves clones (mpMain program) [ Maybe.maybeToList (mdBody f) | (_, f) <- Map.elems strided ])
+        strided = if rcMode then Map.intersectionWith (,) (mpStrides program) (StrideGuardCheck.strideFastDefs program (captures clones)) else Map.empty
         -- by name: gFast and gMt are both Bool (RANGE-3 review, N1), and a field left out is an error (see the top)
         g0 = G { gOut = [], gIndent = 0, gTmp = 0, gErrors = [], gSelf = Nothing, gSelfParams = [], gLooped = False, gWhere = ""
                , gHelpers = Map.empty, gPending = [], gProtos = [], gExtraObjs = Set.empty, gExtraStructs = Set.empty, gNullary = Set.empty
                , gRc = rcMode, gStrings = Map.empty, gVecDescs = Set.empty, gSite = "", gSiteTab = [], gSiteN = 0, gWhat = ""
                , gSwitch = False, gUniq = Set.empty, gDispatch = Nothing, gFast = False, gJumps = Map.empty, gMt = mt
-               , gNames = Map.empty, gLive = Set.empty, gBlock = Set.empty }
+               , gNames = Map.empty, gLive = Set.empty, gBlock = Set.empty, gRets = Map.empty }
         final = execState (program' info root clones) g0
       in
       case reverse (gErrors final) of
@@ -166,6 +173,7 @@ generateFor native order rcMode program =
                     ++ (if "fic_hash_" `List.isInfixOf` body then Derived.hashRuntime ++ "\n" else "")
                     ++ (if any (`List.isInfixOf` body) ["fic_vector_", "FIC_VECTOR_"] then MtMode.pick mt vectorRuntime vectorRuntimeMt ++ "\n" else "")
                     ++ (if "fic_list_reverse" `List.isInfixOf` body then listRuntime ++ "\n" else "")     -- RT-PERF2 4
+                    ++ (if VecView.viewRuntimeUsed body then vectorViewRuntime ++ "\n" else "")     -- H22-8, after the Vector runtime
                     ++ (if any (`List.isInfixOf` body) ["fic_word", "fic_task_", "fic_bag_leaf", "fic_bag_batch", "fic_bag_map", "fic_mgr_def", "fic_port_", "fic_ja_", "fic_us_", "fic_pk_", "fic_json_", "fic_jd_", "fic_bytes_", "fic_re_", "fic_vsort", "fic_vdom_", "fic_file_", "fic_lazy_"] then MtMode.pick mt closureRuntime closureRuntimeMt ++ "\n" else "")
                     ++ (if lazyUsed body then MtMode.pick mt lazyRuntime lazyRuntimeMt ++ "\n" else "")     -- LAZY-1a: the cells of Lazy, after the closure runtime
                     ++ (if cellUsed body then cellRuntime ++ "\n" else "")     -- T5-rules4: the write of Kernel.IORef
@@ -227,7 +235,10 @@ program' info root clones =
       emit ""
       emit helperMark
       emit CaseSwitch.pragmaMark
-      closureSection info (StaticData.staticClosureClones info statics clones)
+      let closures = StaticData.staticClosureClones info statics clones
+      -- CLO-RET: decided before any closure or call is written
+      modify' (\g -> g { gRets = ClosureRet.signatures (iClones info) closures clones })
+      closureSection info closures
       staticChecks <- StaticData.staticSection info clones statics
       forM_ funs (genFunction info)
       forM_ values (genValue info)

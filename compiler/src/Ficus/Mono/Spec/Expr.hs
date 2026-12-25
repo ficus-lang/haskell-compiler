@@ -55,6 +55,7 @@ import Ficus.Mono.Spec.Growth (growthCurrent, setGrowthCurrent)
 import Ficus.Mono.Spec.Keys (requestClone, param, keyFor)
 import Ficus.Mono.Spec.Inference (deadByMembers)
 import Ficus.Mono.Spec.Members (hiddenMembers, memberClone, sizedLiteral)
+import qualified Ficus.WideLit as WideLit
 import Ficus.Mono.Spec.Resolve (partialApp, lambdaName, resolve)
 import qualified Ficus.Mono.Spec.WorkerWindow as WorkerWindow
 import qualified Ficus.Mono.Spec.WorkerPick as WorkerPick
@@ -143,7 +144,7 @@ specExpr se (A.At region e) =
           sz <- sizedOfNode se (Recorder.exprKey region e)
           custom <- customTypeOf se (Recorder.exprKey region e)
           case custom of
-            _ | Just s <- sz -> sizedLiteral se s False (toInteger n) region cls
+            _ | Just s <- sz -> sizedLiteral se s False (WideLit.value n) region cls
             -- (ATTACH A3) an integer literal at a custom type is `fromInt` of it
             Just t@(TyCon tid _) ->
               do  r <- memberClone tid "fromInt" (shapeType WK.FromInt t)
@@ -174,7 +175,7 @@ specExpr se (A.At region e) =
     Can.Negate (A.At ir (Can.Int n)) ->
       do  sz <- sizedOfNode se (Recorder.exprKey region e)
           case sz of
-            Just s -> exprClass se region e >>= sizedLiteral se s True (toInteger n) region
+            Just s -> exprClass se region e >>= sizedLiteral se s True (WideLit.value n) region
             Nothing -> specNegate se region e (A.At ir (Can.Int n))
     Can.Negate x -> specNegate se region e x
     Can.Pair a b ->

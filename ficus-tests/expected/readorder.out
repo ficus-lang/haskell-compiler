@@ -1,0 +1,29 @@
+tuple: (([0,1,4,9],3),([0,1,4,9],3),[0,1,4])
+sum: (([0,1,4,9,9],76),([0,1,4,9,9],76),[0,1,4,9])
+ctor: ((Terms (Vector.fromList ["q","z"]) 2,VarId 1),(Terms (Vector.fromList ["a","b","c","z"]) 3,VarId 3),Terms (Vector.fromList ["a","b","c"]) 2)
+get: ((([0,1,4,2],Just 4),([0,1,4,2],Just 4),[0,1,4]),(([0,1,4,3],Nothing),([0,1,4,3],Nothing),[0,1,4]),(([0,1,4,-1],Nothing),([0,1,4,-1],Nothing),[0,1,4]))
+getref: ((Vector.fromList ["new","y"],Just "x"),(Vector.fromList ["new","b","c"],Just "a"),(Vector.fromList ["new","b","c"],Nothing))
+default: ((([0,1,77],4),([0,1,77],4),[0,1,4]),(([0,1,4],7),([0,1,4],7),[0,1,4]))
+record: ({ name = "m", count = 2, extra = Vector.fromList ["e"], terms = Vector.fromList [0,1,5], zlength = 2 },{ name = "m", count = 3, extra = Vector.fromList ["e"], terms = Vector.fromList [0,1,4,5], zlength = 3 },{ name = "m", count = 3, extra = Vector.fromList ["e"], terms = Vector.fromList [0,1,4], zlength = 0 })
+field: (({ name = "m", count = 2, extra = Vector.fromList ["e"], terms = Vector.fromList [0,1,5], zlength = 0 },4),({ name = "m", count = 3, extra = Vector.fromList ["e"], terms = Vector.fromList [0,1,4,5], zlength = 0 },6),{ name = "m", count = 3, extra = Vector.fromList ["e"], terms = Vector.fromList [0,1,4], zlength = 0 })
+nested: (((6,Vector.fromList [6,1,4,6]),[6,-3,3]),((6,Vector.fromList [6,1,4,6]),[6,-3,3]),[0,1,4])
+call: ((Vector.fromList [0,1,4,6,3,6],Vector.fromList [0,1,4,6,3,6],[0,1,4]),(Vector.fromList [0,1,4,9,16,25,36,6,13],Vector.fromList [0,1,4,9,16,25,36,6,13],[0,1,4,9,16,25,36]))
+array: ((Array.fromList [1,2,6],2),(Array.fromList [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,6],40),Array.fromList [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39])
+two: ([(Vector.fromList [0,1,1],0),(Vector.fromList [0,1,4,2],2),(Vector.fromList [],3)],([(Vector.fromList [0,1,1],0),(Vector.fromList [0,1,2],2),(Vector.fromList [],2)],[(Vector.fromList [0,1,1],0),(Vector.fromList [0,1,2],2),(Vector.fromList [],2)],[0,1]))
+case: ((Dot 4,3),(Pair (Pair (Dot 4) (Dot 3)) (Dot 2),-1))
+first: ((3,Vector.fromList [0,1,4,6]),(3,Vector.fromList [0,1,4,6]),[0,1,4])
+branch: ((([0,1,4,9,6],1),([0,1,4,9,6],1),[0,1,4,9]),(([0,1,4,9,2],0),([0,1,4,9,2],0),[0,1,4,9]))
+crash: (([0,1,4,9,16,2],1),([0,1,4,9,16,2],1),[0,1,4,9,16])
+first: 2
+second: 5
+first: 2
+second: 5
+log: (([0,1,4,9,16,2],5),([0,1,4,9,16,2],5),[0,1,4,9,16])
+and: ((([0,1,4,4],True),([0,1,4,4],True),[0,1,4]),(([0,1,4,2],False),([0,1,4,2],False),[0,1,4]))
+held: ((Vector.fromList [0,1,4],Vector.fromList [0,1],2),(Vector.fromList [0,1,4],Vector.fromList [0,1],2),[0,1])
+later: (([0,1,4,0,1],6),([0,1,4,0,1],6),[0,1])
+loop: (([0,1,4,9,16,4],30),([0,1,4,9,16,4],30),[0,1,4,9,16])
+not and: ((([0,1,4,4],True),([0,1,4,4],True),[0,1,4]),(([0,1,4,2],False),([0,1,4,2],False),[0,1,4]),(([0,1,4,5],False),([0,1,4,5],False),[0,1,4]))
+not held: ((3202,[]),(3202,[]),[0,1])
+other: ((Vector.fromList [0,1,4],1),(Vector.fromList [0,1,4,4],1),{ name = "m", count = 3, extra = Vector.fromList ["e"], terms = Vector.fromList [0,1,4], zlength = 0 })
+sum of all: 214771

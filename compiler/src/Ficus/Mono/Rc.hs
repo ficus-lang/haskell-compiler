@@ -3,6 +3,7 @@
 module Ficus.Mono.Rc
   ( rcProgram
   , rcProgramStats
+  , rcProgramStatsWith
   , rcMutate
   , rcMutateSplit
   , rcMutateS6
@@ -10,6 +11,8 @@ module Ficus.Mono.Rc
   , rcMutateUnpack
   , rcMutateDrop
   , rcMutateTree
+  , rcMutateIndex
+  , rcMutateKeep
   )
   where
 
@@ -49,5 +52,7 @@ module Ficus.Mono.Rc
 
 import Ficus.Mono.Rc.Mutate (rcMutate, rcMutateS6, rcMutateSplit, rcMutateView, rcMutateUnpack)
 import Ficus.Mono.Rc.MutateDrop (rcMutateDrop)
+import Ficus.Mono.Rc.MutateIndex (rcMutateIndex)
+import Ficus.Mono.Rc.MutateKeep (rcMutateKeep)
 import Ficus.Mono.Rc.MutateTree (rcMutateTree)
-import Ficus.Mono.Rc.Top (rcProgram, rcProgramStats)
+import Ficus.Mono.Rc.Top (rcProgram, rcProgramStats, rcProgramStatsWith)

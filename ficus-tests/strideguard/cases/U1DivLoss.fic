@@ -1,0 +1,49 @@
+module Main exposing (main)
+
+-- GG1-LOOP2 (open item): a fast loop lost through the entry terms of an unsigned division. `from` is divided as a Word64 in the fast
+-- loop, so the condition has 0 <= from <= 2^56; the call with a negative `from` fails it and runs in the plain loop, although all its
+-- indices are in range (with FICUS_NO_UDIV=1 both calls take the fast loop: TAKEN 2). A second fast loop, without the division, would
+-- make this TAKEN 2.
+-- EXPECT stride-guard 1
+-- EXPECT stride-guard-facts 1
+-- TAKEN 1
+
+import Vector exposing (Vector)
+import Word64
+
+
+show : String -> a -> ()
+show name value =
+    always () (Debug.log name value)
+
+
+all : List () -> ()
+all _ =
+    ()
+
+
+sumDiv : Int -> Int -> Int -> Vector Int -> Int -> Int
+sumDiv i end from v acc =
+    if i >= end then
+        acc
+
+    else
+        sumDiv (i + 1) end from v (acc * 3 + Maybe.withDefault 1000 (Vector.get i v) + from // 7)
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                ( all
+                    [ -- a Word64 of the program's own: the C has the runtime of the sized integers with and without the pass
+                      show "word" (Word64.toInt (Word64.fromInt 50 // Word64.fromInt 7))
+                    , show "above" (sumDiv 0 9 50 (Vector.initialize 9 (\i -> i * 7 + 1)) 0)
+                    , show "below" (sumDiv 0 9 (0 - 50) (Vector.initialize 9 (\i -> i * 7 + 1)) 0)
+                    ]
+                , Cmd.none
+                )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

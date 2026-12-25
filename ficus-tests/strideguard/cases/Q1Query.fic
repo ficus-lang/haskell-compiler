@@ -1,0 +1,256 @@
+module Main exposing (main)
+
+-- GG-1 (Ficus.Mono.QueryBound, Unroll, LeafInline): Gourdon's query loop (Gourdon.Queries.aLoop): the index of two tests comes from a
+-- Word64 division by an element of a vector, through a struct, a case and four helpers. Rule 4 takes both tests out (the condition has
+-- len > sup and the facts 0 <= a <= 2^56 of the limit and of the struct's lowByte), rule 2 makes `// 30` and `remainderBy 30` unsigned in
+-- the copies. Called at the far bound (the last word and one past it, both views), with a negative limit, a negative lowByte, a lowByte
+-- above the values, and an empty range. The bound of aLoop's index is the limit (a prime may be 1, for all the compiler knows): loose, so
+-- aLoop keeps those tests (its claim has the primes and the unsigned division). cLoop's divisor i + 2 stands on the counter, no atom:
+-- refused, as bLoop, whose limit changes. eLoop's query of limit // 7 has a tight bound: its tests go (3 bounds: wordAt's is the same in
+-- both views), at the bound and one past it.
+-- The compaction (Gourdon.Queries.compact) is unrolled (rule 3): every length from 0 to 9, so each remainder of the 4 is met; its test
+-- of `at` stands in `step`, a value of type number, which the specializer hoists into a clone with captures: claimed (rule 3).
+-- EXPECT stride-guard 3
+-- EXPECT stride-guard-bounds 3
+-- EXPECT stride-guard-copies 12
+-- EXPECT stride-guard-facts 3
+-- EXPECT stride-guard-refused-index 2
+-- TAKEN 24
+
+import Bitwise64
+import Vector exposing (Vector)
+import Word32 exposing (Word32)
+import Word64 exposing (Word64)
+
+
+show : String -> a -> ()
+show name value =
+    always () (Debug.log name value)
+
+
+all : List () -> ()
+all _ =
+    ()
+
+
+type Counting
+    = ByBlocks
+    | ByWords
+
+
+type alias View =
+    { counting : Counting, lowByte : Int, prefixes : Vector Word32, words : Vector Int }
+
+
+wheelPosition : Int -> Int
+wheelPosition r =
+    Bitwise64.and 15 (Bitwise64.shiftRightZfBy (4 * Bitwise64.shiftRightZfBy 1 (r + 1)) (-8685360844271120112)) - 1
+
+
+wheelIndex : Int -> Int
+wheelIndex x =
+    8 * (x // 30) + wheelPosition (remainderBy 30 x)
+
+
+prefixAt : Int -> Vector Word32 -> Int
+prefixAt i prefixes =
+    Word32.toInt (Maybe.withDefault 0 (Vector.get i prefixes))
+
+
+wordAt : Int -> Vector Int -> Int
+wordAt i words =
+    Maybe.withDefault 0 (Vector.get i words)
+
+
+countByWords : Int -> Vector Word32 -> Vector Int -> Int -> Int
+countByWords lowByte prefixes words value =
+    let
+        relative =
+            wheelIndex value - 8 * lowByte
+    in
+    if relative < 0 then
+        0
+
+    else
+        let
+            w =
+                Bitwise64.shiftRightBy 6 relative
+        in
+        prefixAt w prefixes + wordAt w words * Bitwise64.and 63 relative
+
+
+countByBlocks : Int -> Vector Word32 -> Vector Int -> Int -> Int
+countByBlocks lowByte prefixes words value =
+    let
+        relative =
+            wheelIndex value - 8 * lowByte
+    in
+    if relative < 0 then
+        0
+
+    else
+        let
+            w =
+                Bitwise64.shiftRightBy 6 relative
+        in
+        prefixAt (Bitwise64.shiftRightBy 3 w) prefixes + 3 * wordAt w words
+
+
+countAt : View -> Int -> Int
+countAt view value =
+    case view.counting of
+        ByBlocks ->
+            countByBlocks view.lowByte view.prefixes view.words value
+
+        ByWords ->
+            countByWords view.lowByte view.prefixes view.words value
+
+
+primeAt : Int -> Vector Word32 -> Int
+primeAt i primes =
+    Word32.toInt (Maybe.withDefault 0 (Vector.get i primes))
+
+
+aLoop : Vector Word32 -> View -> Int -> Int -> Int -> Int -> Int
+aLoop primes view limit i low acc =
+    if i < low then
+        acc
+
+    else
+        let
+            value =
+                Word64.toInt (Word64.fromInt limit // Word64.fromInt (primeAt i primes))
+        in
+        aLoop primes view limit (i - 1) low (acc * 31 + countAt view value)
+
+
+-- the index from a division by the counter: bound tests alone
+cLoop : View -> Int -> Int -> Int -> Int -> Int
+cLoop view limit i end acc =
+    if i >= end then
+        acc
+
+    else
+        cLoop view limit (i + 1) end (acc * 7 + countAt view (Word64.toInt (Word64.fromInt limit // Word64.fromInt (i + 2))))
+
+
+-- a query of a value the loop does not change, through a division by a literal: bound tests alone, claimed
+eLoop : View -> Int -> Int -> Int -> Int -> Int
+eLoop view limit i end acc =
+    if i >= end then
+        acc
+
+    else
+        eLoop view limit (i + 1) end (acc * 7 + i + countAt view (limit // 7))
+
+
+-- refused: the limit changes in every turn
+bLoop : View -> Int -> Int -> Int -> Int -> Int
+bLoop view limit i end acc =
+    if i >= end then
+        acc
+
+    else
+        bLoop view (limit - 1) (i + 1) end (acc * 7 + countAt view (Word64.toInt (Word64.fromInt limit // Word64.fromInt (i + 2))))
+
+
+at : Int -> Vector Int -> Int
+at i v =
+    Maybe.withDefault 1000 (Vector.get i v)
+
+
+compact : Vector Int -> Int -> Int -> Int -> Int -> Int -> Vector Int -> ( Int, Vector Int )
+compact factors prime first length t found selected =
+    if t >= length then
+        ( found, selected )
+
+    else
+        let
+            i =
+                first + t
+
+            step =
+                if at i factors > prime then
+                    1
+
+                else
+                    0
+        in
+        compact factors prime first length (t + 1) (found + step) (Vector.set found i selected)
+
+
+mkView : Counting -> Int -> Int -> Int -> View
+mkView counting lowByte np nw =
+    { counting = counting
+    , lowByte = lowByte
+    , prefixes = Vector.initialize np (\k -> Word32.fromInt (k * 5 + 1))
+    , words = Vector.initialize nw (\k -> k * 3 + 2)
+    }
+
+
+somePrimes : Vector Word32
+somePrimes =
+    Vector.fromList (List.map Word32.fromInt [ 1, 2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37 ])
+
+
+report : () -> ()
+report _ =
+    let
+        words8 =
+            mkView ByWords 0 8 8
+
+        blocks8 =
+            mkView ByBlocks 0 1 8
+
+        a v limit i low =
+            show ("a " ++ String.fromInt limit ++ " " ++ String.fromInt i ++ " " ++ String.fromInt low) (aLoop somePrimes v limit i low 0)
+    in
+    all
+        [ -- the last word is 7: (8 * (limit // 30) + 14) >> 6 < 8 holds up to limit 1889; at 1890 the condition fails
+          a words8 1889 12 0
+        , a words8 1890 12 0
+        , a words8 1890 12 1
+        , a blocks8 1889 12 0
+        , a blocks8 1890 12 1
+        , a (mkView ByWords 0 7 8) 1889 12 1
+        , a (mkView ByWords 0 8 7) 1889 12 1
+        , a words8 (-30) 12 0
+        , a words8 (2 ^ 56) 12 3
+        , a words8 (2 ^ 56 + 1) 12 3
+        , a (mkView ByWords (-1) 8 8) 400 12 0
+        , a (mkView ByWords 3 8 8) 1889 12 0
+        , a (mkView ByWords 3 8 8) 2609 12 0
+        , a (mkView ByWords 3 8 8) 2610 12 0
+        , a (mkView ByWords 1000 8 8) 1889 12 0
+        , a words8 1889 3 4
+        , show "c 1889" (cLoop words8 1889 0 9 0)
+        , show "c 3779" (cLoop words8 3779 0 9 0)
+        , show "c 3780" (cLoop words8 3780 0 9 0)
+        , show "b 1889" (bLoop words8 1889 0 9 0)
+          -- (limit // 7 = 1889 is the last value of the last word)
+        , show "e 13229" (eLoop words8 13229 0 5 0)
+        , show "e 13230" (eLoop words8 13230 0 5 0)
+        , show "e blocks 13229" (eLoop blocks8 13229 0 5 0)
+        , show "e -7" (eLoop words8 (-7) 0 5 0)
+        , show "e lowByte 2" (eLoop (mkView ByWords 2 8 8) 13229 0 5 0)
+        , all
+            (List.map
+                (\n ->
+                    let
+                        ( found, selected ) =
+                            compact (Vector.initialize 12 (\k -> k * 37 |> modBy 11)) 4 1 n 0 0 (Vector.repeat 12 0)
+                    in
+                    show ("compact " ++ String.fromInt n) ( found, Vector.toList selected )
+                )
+                (List.range 0 9)
+            )
+        ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

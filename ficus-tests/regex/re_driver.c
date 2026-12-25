@@ -3,6 +3,7 @@
    "N" for an invalid pattern, else the list of "start,end,startindex|g1s,g1e|..." joined by ";". Build: see run_diff.py. */
 #include <stdio.h>
 #include "fic_rt.h"
+#include "fic_pool.h"
 #include "fic_base.h"
 #include "fic_string.h"
 #include "fic_num.h"

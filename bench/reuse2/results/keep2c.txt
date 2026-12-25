@@ -1,0 +1,20 @@
+load 2.22
+rbtree     base        2.895 Gc  +0.00%     7.546 Gi  +0.00%   0.618 s
+rbtree     new         2.216 Gc -23.47%     5.874 Gi -22.15%   0.468 s
+rbtree_ck  base       15.288 Gc  +0.00%     8.243 Gi  +0.00%   3.179 s
+rbtree_ck  new        15.004 Gc  -1.86%     6.827 Gi -17.18%   3.128 s
+dict-insert base        1.533 Gc  +0.00%     1.625 Gi  +0.00%   0.333 s
+dict-insert new         1.545 Gc  +0.79%     1.543 Gi  -5.01%   0.345 s
+dict-remove base        5.564 Gc  +0.00%     5.061 Gi  +0.00%   1.170 s
+dict-remove new         5.272 Gc  -5.25%     4.434 Gi -12.40%   1.097 s
+lisp       base       16.705 Gc  +0.00%    53.379 Gi  +0.00%   3.491 s
+lisp       new        16.989 Gc  +1.70%    53.017 Gi  -0.68%   3.536 s
+cfold      base        0.239 Gc  +0.00%     0.296 Gi  +0.00%   0.057 s
+cfold      new         0.221 Gc  -7.58%     0.241 Gi -18.59%   0.050 s
+load 2.42; 0 problems
+
+dict-insert again, 41 rounds (one run of the same program varies between 1.26 and 1.65 Gc):
+load 2.42
+dict-insert base        1.647 Gc  +0.00%     1.625 Gi  +0.00%   0.362 s
+dict-insert new         1.573 Gc  -4.53%     1.543 Gi  -5.01%   0.343 s
+load 2.43; 0 problems

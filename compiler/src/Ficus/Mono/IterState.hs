@@ -180,7 +180,7 @@ rebuildFrom node cs =
     (MDrop vs _, [x]) -> MDrop vs x
     (MUnpack a c ps _, [x]) -> MUnpack a c ps x
     (MSpec a c ps t _, [x]) -> MSpec a c ps t x
-    (MReuse t _, [x]) -> MReuse t x
+    (MReuse t kept _, [x]) -> MReuse t kept x
     (MFreeTok t _, [x]) -> MFreeTok t x
     (MOwn _, [x]) -> MOwn x
     _ -> node
@@ -284,7 +284,7 @@ mapNode f n =
     MDrop vs x -> MDrop vs (f x)
     MUnpack a c ps x -> MUnpack a c ps (f x)
     MSpec a cs ps t x -> MSpec a cs ps t (f x)
-    MReuse t x -> MReuse t (f x)
+    MReuse t kept x -> MReuse t kept (f x)
     MFreeTok t x -> MFreeTok t (f x)
     MOwn x -> MOwn (f x)
     other -> other

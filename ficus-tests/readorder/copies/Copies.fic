@@ -1,0 +1,77 @@
+module Copies exposing (main)
+
+-- READ-ORDER: 2,000 updates for each form; run.py reads how many of them copied (FIC_STATS). Copied into src/ by run.py (the examples
+-- step takes the first program of src/).
+
+import Array exposing (Array)
+import Vector exposing (Vector)
+
+
+type alias Model =
+    { name : String, terms : Vector Int, zlength : Int }
+
+
+type Terms
+    = Terms (Vector Int)
+
+
+tuple : Int -> Vector Int -> ( Vector Int, Int )
+tuple x v =
+    ( Vector.push x v, Vector.length v )
+
+
+get : Int -> Vector Int -> ( Vector Int, Maybe Int )
+get x v =
+    ( Vector.push x v, Vector.get (x // 2) v )
+
+
+ctor : Int -> Terms -> ( Terms, Int )
+ctor x (Terms ts) =
+    ( Terms (Vector.push x ts), Vector.length ts )
+
+
+record : Int -> Model -> Model
+record x m =
+    { m | terms = Vector.push x m.terms, zlength = Vector.length m.terms }
+
+
+array : Int -> Array Int -> ( Array Int, Int )
+array x a =
+    ( Array.set 0 x a, Array.length a )
+
+
+loop : Int -> Vector Int -> Vector Int -> Terms -> Model -> Array Int -> Int -> Int
+loop n v w ts m r acc =
+    if n == 0 then
+        acc + m.zlength
+
+    else
+        let
+            ( v1, a ) =
+                tuple n v
+
+            ( w1, b ) =
+                get n w
+
+            ( t1, c ) =
+                ctor n ts
+
+            ( r1, d ) =
+                array n r
+        in
+        loop (n - 1) v1 w1 t1 (record n m) r1 (acc + a + Maybe.withDefault 0 b + c + d)
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                if Debug.log "sum" (loop 2000 Vector.empty Vector.empty (Terms Vector.empty) { name = "m", terms = Vector.empty, zlength = 0 } (Array.repeat 1000 1) 0) == 0 then
+                    ( (), Cmd.none )
+
+                else
+                    ( (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

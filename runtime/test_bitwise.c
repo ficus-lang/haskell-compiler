@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdint.h>
 #include "fic_rt.h"
+#include "fic_pool.h"
 #include "fic_base.h"
 #include "fic_num.h"
 

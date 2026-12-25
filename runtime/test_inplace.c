@@ -6,6 +6,7 @@
 #endif
 #include <stdio.h>
 #include "fic_rt.h"
+#include "fic_pool.h"
 #include "fic_base.h"
 #include "fic_closure.h"
 #include "fic_jsarray.h"

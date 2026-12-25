@@ -19,6 +19,7 @@ module Ficus.Mono.CRuntime
   , vdomDiffRuntimeMt
   , vectorRuntime
   , vectorRuntimeMt
+  , vectorViewRuntime
   , sizedRuntime
   , sortRuntime
   , sortRuntimeMt
@@ -56,6 +57,7 @@ prelude =
       [ "runtime/fic_win.h"        -- WIN-1: Windows only, first (it defines fic_run_main there); empty elsewhere
       , "runtime/fic_win_out.h"    -- WIN-C: Windows only (a closed output pipe)
       , "runtime/fic_rt.h"
+      , "runtime/fic_pool.h"       -- AL-1: the pool with page bitmaps (single threaded programs only)
       , "runtime/fic_base.h"
       , "runtime/fic_string.h"
       , "runtime/fic_num.h"
@@ -174,6 +176,13 @@ vectorRuntime =
 vectorRuntimeMt :: String
 vectorRuntimeMt =
   $(embedFilesMt [ "runtime/fic_vector.h" ])
+
+
+-- H22-8: the byte and word views of a Vector and countBits (needs the Vector runtime; no FIC_MT groups): emitted only by programs that
+-- call them (Ficus.Mono.VecView)
+vectorViewRuntime :: String
+vectorViewRuntime =
+  $(embedFiles [ "runtime/fic_vector_view.h" ])
 
 
 -- the sized integers and Float32 (docs/SIZED-PLAN.md; needs only the prelude): emitted only by programs that use them

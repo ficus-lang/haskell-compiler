@@ -21,6 +21,8 @@ import qualified Ficus.Mono.ExternTask as ExternTask
 import qualified Ficus.Mono.Cell as Cell
 import qualified Ficus.Mono.FfiMap as FfiMap
 import qualified Ficus.Mono.VecStore as VecStore
+import qualified Ficus.Mono.VecView as VecView
+import qualified Ficus.Mono.CGen.ColdStore as ColdStore
 import Ficus.Mono.Effects (Direction(..), leafHome, portOf)
 import Ficus.Mono.ManagerTable (pairIndex, mgrIndex)
 import Ficus.Mono.WasmHost (isHostKernel)
@@ -42,12 +44,15 @@ import Ficus.Mono.CGen.VectorHelpers (vecTag, UpdateCheck(..), updateCheck, chec
 import Ficus.Mono.CGen.Compare (eqExpr, cmpExpr, hashExpr)
 import Ficus.Mono.CGen.Pattern (compilePat)
 import qualified Ficus.Mono.CGen.PatLoad as PatLoad
+import Ficus.Mono.CGen.KeepCell (reuseKept)
 import Ficus.Mono.CGen.SpecTree (specChain)
 import Ficus.Mono.CGen.Closures (closureValue)
 import Ficus.Mono.CGen.KnownFn (knownMap)
 import Ficus.Mono.CGen.ClosureChain (chainedApply)
+import qualified Ficus.Mono.CGen.ClosureRet as ClosureRet
 import Ficus.Mono.CGen.Ports (portEncode, justOf)
 import qualified Ficus.Mono.CGen.IfChain as IfChain
+import qualified Ficus.Mono.CGen.VecOps as VecOps
 import Ficus.Mono.CGen.Helpers (showStmt)
 import qualified Ficus.Mono.MtMode as MtMode
 
@@ -76,19 +81,19 @@ genExpr info e =
     MUnpack s c bs b -> do { unpackDrops s c bs; genExpr info b }
     MSpec s fcs bs mt b -> scoped (do { b' <- specChain s fcs bs mt b; genExpr info b' })       -- REUSE-2 2a: with the specializations of its inner cells
     MFreeTok t b -> do { freeToken t; genExpr info b }
-    MReuse t x ->
+    MReuse t kept x ->
       case mNode x of
         MCall (MExpr _ (MCtor nm tag (Key parts))) args ->
           do  let cs = [ c | ByClass c <- parts ]
               vals <- atomsTo info (zip args cs)
               setWhat ("ctor " ++ nm ++ " (reuse)")
               token <- local t
-              allocObjAt (Just token) cs (show tag ++ "u") vals
+              if null kept then allocObjAt (Just token) cs (show tag ++ "u") vals else reuseKept token kept cs (show tag ++ "u") vals
         MCall (MExpr _ (MKernel "elm/core:List.cons" (Key [ByClass c]))) [h, tl] ->
           do  vals <- atomsTo info [(h, c), (tl, CRef)]
               setWhat "list cell (reuse)"
               token <- local t
-              allocObjAt (Just token) [c, CRef] "1u" vals
+              if null kept then allocObjAt (Just token) [c, CRef] "1u" vals else reuseKept token kept [c, CRef] "1u" vals
         _ -> failWith "internal: a reuse of something that is not a constructor application"
     MOwn b ->
       do  -- R2b 5: `adapt` would put a struct (a global value, a field) into a new box here, and the count added below would go on that
@@ -140,6 +145,13 @@ genExpr info e =
           do  r' <- genExpr info r
               adapt (fs !! i) (mRep e) ("(" ++ r' ++ ").f" ++ show i)
         _ -> failWith "internal: a field access on a value that is not a struct"
+    -- VEC-OPS: the range test of `get` and `update` as one unsigned comparison
+    MIf _ _ | Just (i, len) <- VecOps.unsignedTest e ->
+      do  i' <- genExpr info i
+          len' <- genExpr info len
+          t <- fresh "t"
+          emit (classType (mRep e) ++ " " ++ t ++ " = ((uint64_t)(" ++ i' ++ ") < (uint64_t)(" ++ len' ++ "));")
+          return t
     MIf bs final ->
       do  t <- fresh "t"
           emit (classType (mRep e) ++ " " ++ t ++ ";")
@@ -192,9 +204,15 @@ closureCall own info cls h args =
                       emit ("fic_ref " ++ t ++ " = " ++ hv ++ ";")
                       return t
           vals <- atomsTo info [ (a, abiClass (mRep a)) | a <- args ]
+          -- CLO-RET: does the closure have a typed entry for this number of arguments and this struct?
+          sig <- gets (ClosureRet.sigOf (length args) cls . gRets)
+          fn <- if sig == Nothing then return hr else variable CRef hr     -- the tested call reads it several times
           -- CLOSURE-N: more than 9 arguments are applied in chunks of 9 (ClosureChain)
-          let call = chainedApply own hr [ (abiClass (mRep a) == CRef, wordMk (mRep a) v) | (a, v) <- zip args vals ]
-          adaptOwn (abiClass cls) cls (call ++ wordSel cls)
+          let call = chainedApply own fn [ (abiClass (mRep a) == CRef, wordMk (mRep a) v) | (a, v) <- zip args vals ]
+              boxed = adaptOwn (abiClass cls) cls (call ++ wordSel cls)
+          case sig of
+            Just n -> ClosureRet.testedCall own cls n fn [ wordMk (mRep a) v | (a, v) <- zip args vals ] boxed
+            Nothing -> boxed
 
 
 -- arguments in order, each converted to the class the receiver holds it in (`adapt`);
@@ -234,10 +252,11 @@ genCase info ends finish scrut branches =
           (conds, binds) <- compilePat s (mRep scrut) pat
           return ( if dropTop then drop 1 conds else conds
                  , do  let used = PatLoad.usedNames (iCaptured info) body       -- REUSE-2 2d: a volatile load only for a variable the branch uses
+                           armLoad = PatLoad.armLoad [ n | (n, _, _) <- binds ] body       -- 2c: and only in a branch that builds a cell from them
                        forM_ binds $ \(n, c, path) ->
                          unless (PatLoad.skipLoad used n path) $
                          do  x <- declare n
-                             emit (classType c ++ " " ++ x ++ " = " ++ path ++ ";")
+                             emit (classType c ++ " " ++ x ++ " = " ++ armLoad path ++ ";")
                              emit ("(void)" ++ x ++ ";")
                        finish body )
     -- COMPAT-1: one depth for the whole chain (Ficus.Mono.CGen.IfChain)
@@ -247,10 +266,11 @@ genCase info ends finish scrut branches =
       do  (conds, binds) <- compilePat s (mRep scrut) pat
           return ( if null conds then "1" else List.intercalate " && " conds
                  , do  let used = PatLoad.usedNames (iCaptured info) body       -- REUSE-2 2d: a volatile load only for a variable the branch uses
+                           armLoad = PatLoad.armLoad [ n | (n, _, _) <- binds ] body       -- 2c: and only in a branch that builds a cell from them
                        forM_ binds $ \(n, c, path) ->
                          unless (PatLoad.skipLoad used n path) $
                          do  x <- declare n
-                             emit (classType c ++ " " ++ x ++ " = " ++ path ++ ";")
+                             emit (classType c ++ " " ++ x ++ " = " ++ armLoad path ++ ";")
                              emit ("(void)" ++ x ++ ";")
                        finish body )
 
@@ -390,7 +410,7 @@ vectorCall info cls op key args =
                                    ++ concat [ "fic_drop(" ++ p ++ "); " | p <- refPaths c ("old_" ++ t) ]
                               else at t i' ++ " = " ++ val ++ "; "
                       emit ("if (" ++ unique check t ++ "FIC_VECTOR_IN_RANGE(" ++ subject check t ++ ", " ++ i' ++ ")) { " ++ write ++ "FIC_STAT(fic_n_inplace++); }")
-                      emit ("else " ++ t ++ " = fic_vector_set(" ++ i' ++ ", &" ++ val ++ ", " ++ t ++ ", " ++ wh ++ ");")
+                      emit (ColdStore.coldSet st ty t i' val wh)      -- H22-8: a narrow element's slow path stores a copy
                 else emit (t ++ " = fic_vector_set(" ++ i' ++ ", &" ++ val ++ ", " ++ t ++ ", " ++ wh ++ ");")     -- no counts: every update copies
               return t
         -- FIX3: the same as `set` and `swap` for an index that the overlay has tested: no range test on the fast path (the slow
@@ -416,7 +436,7 @@ vectorCall info cls op key args =
                         KnownUnique -> emit ("{ (void)" ++ uniq ++ "; " ++ write ++ "FIC_STAT(fic_n_inplace++); }")     -- HOIST-1: no test
                         CheckCount ->
                           do  emit ("if (" ++ uniq ++ ") { " ++ write ++ "FIC_STAT(fic_n_inplace++); }")
-                              emit ("else " ++ t ++ " = fic_vector_set(" ++ i' ++ ", &" ++ val ++ ", " ++ t ++ ", " ++ wh ++ ");")
+                              emit (ColdStore.coldSet st ty t i' val wh)      -- H22-8
                 else emit (t ++ " = fic_vector_set(" ++ i' ++ ", &" ++ val ++ ", " ++ t ++ ", " ++ wh ++ ");")
               return t
         ("unsafeSwap", [i, j, v]) ->
@@ -902,6 +922,10 @@ kernelCall info cls name key args =
           vs <- atomsTo info [(c, CRef), (v, vc)]
           return (Cell.cellCall (vs !! 0) (wordMk vc (vs !! 1)) (vc == CRef))
     _ | Just op <- List.stripPrefix "elm/core:Elm.JsArray." name -> jsArrayCall info cls op key args
+    -- H22-8: the byte and word views and countBits (Ficus.Mono.VecView, runtime/fic_vector_view.h); no element key
+    _ | Just op <- List.stripPrefix "elm/core:Vector." name, Just acs <- VecView.viewArgClasses op, length acs == length args ->
+      do  vs <- atomsTo info (zip args acs)
+          return (VecView.viewCText op vs)
     _ | Just op <- List.stripPrefix "elm/core:Vector." name -> vectorCall info cls op key args
     -- SIZED: the operations of the sized integers and Float32 (runtime/fic_sized.h)
     _ | Just _ <- Sized.parseKernelId name ->
