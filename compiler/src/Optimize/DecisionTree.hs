@@ -38,6 +38,7 @@ import qualified AST.Prim.Name as N
 import qualified Data.Index as Index
 import qualified Elm.ModuleName as ModuleName
 import qualified Elm.String as ES
+import qualified Ficus.Mono.Distinct as Distinct
 import qualified Reporting.Annotation as A
 
 
@@ -92,7 +93,7 @@ data Path
   = Index Index.ZeroBased Path
   | Unbox Path
   | Empty
-  deriving (Eq)
+  deriving (Eq, Ord)
 
 
 
@@ -380,10 +381,12 @@ needsTests (A.At _ pattern) =
 -- PICK A PATH
 
 
+-- Ficus JS-BIG1: each path is weighed once, not once per branch that has it (cubic in the self-hosted compiler, whose lists are
+-- strict). Of the paths with the least weights the one that comes first in the branches is picked, so its other places never counted.
 pickPath :: [Branch] -> Path
 pickPath branches =
   let
-    allPaths = Maybe.mapMaybe isChoicePath (concatMap _patterns branches)
+    allPaths = Distinct.distinctOn id (Maybe.mapMaybe isChoicePath (concatMap _patterns branches))
   in
   case bests (addWeights (smallDefaults branches) allPaths) of
     [path]    -> path

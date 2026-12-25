@@ -19,6 +19,7 @@ import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import Ficus.Mono.Effects (managerHome)
 import Ficus.Mono.Class
+import Ficus.Mono.Distinct (distinctOn)
 import Ficus.Mono.Ir
 import Ficus.Mono.Layout
 
@@ -54,7 +55,7 @@ closureClones info = closureClonesOf info (const Nothing)
 -- body (a static value has no initialiser: the body is not compiled)
 closureClonesOf :: Info -> (MDef -> Maybe [CloneId]) -> [MDef] -> [MDef]
 closureClonesOf info named clones =
-  List.nubBy (\a b -> mdClone a == mdClone b)
+  distinctOn mdClone
     [ d | x <- clones, c <- maybe (maybe [] (closureRefs info) (mdBody x)) id (named x), Just d <- [Map.lookup c (iClones info)], isFunction d ]
 
 
@@ -93,13 +94,13 @@ capType layout = "fic_k_" ++ concatMap (\(_, _, fc) -> classTag fc) layout
 
 capLayouts :: Info -> [MDef] -> [[(String, Class, Class)]]
 capLayouts info ds =
-  List.nubBy (\a b -> capType a == capType b) [ l | d <- ds, let l = capLayout (Map.findWithDefault [] (mdClone d) (iCaptured info)), not (null l) ]
+  distinctOn capType [ l | d <- ds, let l = capLayout (Map.findWithDefault [] (mdClone d) (iCaptured info)), not (null l) ]
 
 
 -- the stubs, code descriptors and static closures, after the prototypes of the clones they call
 closureSection :: Info -> [MDef] -> CG ()
 closureSection info ds =
-  do  forM_ (List.nubBy (\a b -> capType a == capType b) (capLayouts info ds ++ chainLayouts ds)) $ \l ->
+  do  forM_ (distinctOn capType (capLayouts info ds ++ chainLayouts ds)) $ \l ->
         emit (objectDefWith "const fic_code *code; " (capType l) [ fc | (_, _, fc) <- l ])
       forM_ ds $ \d ->
         do  modify' (\g -> g { gWhere = functionName d, gSite = siteName d })
