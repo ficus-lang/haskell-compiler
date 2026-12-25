@@ -48,6 +48,7 @@ import Ficus.Mono.Free (captures, freeVars, patVars, refClass)
 import Ficus.Mono.Ir
 import Ficus.Mono.LiftBytes (heldSize, sizeLimit)
 import Ficus.Mono.LiftFloat (floatClones, hasFloat)
+import Ficus.Mono.LiftPlace (placeAfter)
 import qualified Ficus.Mono.Sized as Sized
 
 
@@ -438,17 +439,12 @@ evalReads byId builders = go
 
 -- the lifted values put in place: each right after the last value its evaluation reads (lifted ones first, in their own order)
 placeAll :: [MDef] -> [MDef] -> Map.Map CloneId Int -> [MDef]
-placeAll clones news builders = foldl insert clones ordered
+placeAll clones news builders = placeAfter readsOf clones ordered
   where
     byId = Map.fromList [ (mdClone d, d) | d <- clones ++ news ]
     newSet = Set.fromList (map mdClone news)
     readsOf d = maybe Set.empty (evalReads byId builders) (mdBody d)
     ordered = [ d | Graph.AcyclicSCC d <- Graph.stronglyConnComp [ (d, mdClone d, Set.toList (Set.intersection newSet (readsOf d))) | d <- news ] ]
-    insert acc d =
-      let rs = readsOf d
-          lastAt = maximum ((-1) : [ i | (i, x) <- zip [0 :: Int ..] acc, Set.member (mdClone x) rs ])
-          (before, after) = splitAt (lastAt + 1) acc
-      in before ++ [d] ++ after
 
 
 -- | the lifted values that cannot be placed: a value that may reach one (through any reference) comes before the last value it reads.
