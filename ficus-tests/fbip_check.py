@@ -1295,6 +1295,14 @@ walk i acc kept s =
 ''', "( rounds 60 0 (fill 300 Leaf), walk 3000 0 (Pair 1 2) (Pair 3 4), List.map value [ turned 1 2 3, pick 3 4 5 ] )", "(319966,173408,[-11,142])", "live == 0 and 'token: ' in ctext"),
 ]
 
+# CR-3 (version C, INTEG-33): the results of these two are slots now, so the cells that REUSE-2 2c is about are not built. The old
+# bounds run with version C off; the "-flat" rows are the default build.
+ENV = {"reuse-yield": {"FICUS_NO_UNBOXC": "1"}, "reuse-views": {"FICUS_NO_UNBOXC": "1"}}
+_BY = {c[0]: c for c in CHECKS}
+CHECKS += [(n + "-flat",) + _BY[n][1:4] + (bounds,) for n, bounds in (
+    ("reuse-yield", "allocs <= 6100"),
+    ("reuse-views", "allocs <= 1100 and dup <= 2000 and 'volatile' not in fn('walk') + fn('tag') and 'volatile' in fn('flip')"))]
+
 
 def sh(cmd, cwd=None, env=None):
     p = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, timeout=600)
@@ -1324,7 +1332,7 @@ def check(a, only, work):
         shutil.rmtree(d, ignore_errors=True); os.makedirs(os.path.join(d, "src"))
         shutil.copy(os.path.join(HERE, "fbip", "elm.json"), d)
         open(os.path.join(d, "src", "Main.fic"), "w").write(HEAD % (decls, expr))
-        rc, so, se = sh([safe, elm, "make", "src/Main.fic", "--output=x.c", "--rc"], cwd=d, env=dict(os.environ, ELM_HOME=a.elm_home))
+        rc, so, se = sh([safe, elm, "make", "src/Main.fic", "--output=x.c", "--rc"], cwd=d, env=dict(os.environ, ELM_HOME=a.elm_home, **ENV.get(name, {})))
         if rc != 0: print("FAIL %s: compile: %s" % (name, (so + se)[-400:])); bad += 1; continue
         rc, so, se = sh(["gcc", "-std=c99", "-O2", "-ffp-contract=off", "-w", "-DFIC_STATS", "-I", os.path.join(ROOT, "targets", "c"), "x.c", "-o", "x", "-lm"], cwd=d)
         if rc != 0: print("FAIL %s: C build: %s" % (name, se[-300:])); bad += 1; continue
@@ -1333,14 +1341,18 @@ def check(a, only, work):
         if rc != 0 or not m: print("FAIL %s: exit %d %s" % (name, rc, se[-300:])); bad += 1; continue
         allocs, live, peak, dup, drop, reuse_hit, reuse_miss, inplace, copied, pap_steal, clo_steal, vec_copy = [ int(g or 0) for g in m.groups() ]
         ctext = open(os.path.join(d, "x.c")).read()
-        def fn(f): return "".join(re.findall(r"^[^\n;]*\bf\d+_%s\([^\n;]*\)\s*\{\n.*?^\}" % f, ctext, re.S | re.M)) or "volatile no function " + f      # its C
+        missing = []
+        def fn(f):                                                                                        # its C (or that of f~unbox)
+            text = "".join(re.findall(r"^[^\n;]*\bf\d+_%s(?:_unbox)?\([^\n;]*\)\s*\{\n.*?^\}" % f, ctext, re.S | re.M))
+            if not text: missing.append(f)
+            return text
         def hit(f):                                                                                       # the stores of its first reuse that keeps fields
             return re.sub(r"(?m)^ *#ifdef FIC_CHECK\n(.*\n)*? *#endif\n", "", (re.findall(r"!= NULL\) \{\n(.*?)\} else \{", fn(f), re.S) or ["->->->->"])[0])
         got = so.strip().split("result: ", 1)[-1]
-        ok = live == 0 and eval(bounds, dict(locals())) and (want is None or got == want)
+        ok = live == 0 and eval(bounds, dict(locals())) and not missing and (want is None or got == want)
         print("%-20s %-5s %10d %10d %10d %10d %10d %9d %8d   %s%s%s" % (name, "ok" if ok else "FAIL", allocs, inplace, copied, pap_steal, clo_steal, vec_copy, peak, bounds,
                                                          "   (dup %d, reuse_hit %d, reuse_miss %d)" % (dup, reuse_hit, reuse_miss) if name.startswith(("path-", "reuse-")) else "",
-                                                         "" if want is None or got == want else "   output %s, expected %s" % (got, want)))
+                                                         ("" if want is None or got == want else "   output %s, expected %s" % (got, want)) + ("   no function " + ", ".join(missing) if missing else "")))
         bad += 0 if ok else 1
     print("%d failure(s)" % bad)
     return 1 if bad else 0

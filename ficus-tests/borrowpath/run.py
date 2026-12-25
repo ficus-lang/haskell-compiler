@@ -89,7 +89,7 @@ def main():
                 execute(c, "%s, %s, %s = Elm, live 0" % (name, tag, what), want, flags)
         if norc: execute(norc, "%s, --no-rc = Elm" % name, want, ["-O2"], live=False)
         if off:
-            gets = [re.findall(r"^/\* c\d+ elm/core:Dict\.get +key: [^\n]*?(borrowed: [^*\n]*)?\*/", open(os.path.join(proj, c)).read(), re.M) for c in (new, off)]
+            gets = [re.findall(r"^/\* c\d+ elm/core:Dict\.get(?:~unbox)? +key: [^\n]*?(borrowed: [^*\n]*)?\*/", open(os.path.join(proj, c)).read(), re.M) for c in (new, off)]
             lent = [sum("dict" in g.replace("targetKey", "") for g in gs) for gs in gets]
             report(len(gets[0]) > 0 and lent[0] == len(gets[0]) and lent[1] < lent[0],
                    "%s: every Dict.get borrows its dictionary, not so with the switch" % name, "%s of %d and %s" % (lent[0], len(gets[0]), lent[1]))
