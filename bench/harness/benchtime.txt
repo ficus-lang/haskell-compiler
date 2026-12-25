@@ -461,3 +461,21 @@ clbg-binary-trees-ficus@8 runs=10   # 0.56 s
 clbg-binary-trees-c@8 runs=10   # 0.51 s
 clbg-binary-trees-rust@8 runs=10   # 0.33 s
 clbg-binary-trees-haskell@8 runs=10   # 1.24 s
+
+[gate8]    # 16 cases, about 14 min  # the 8 thread comparison (BENCH-FAIR8): the page sieve with the safe Rust port with and without the in-order wait, Gourdon at 8 threads
+pagesieve-1e10-ficushs@1 runs=10   # 1.4 s
+pagesieve-1e10-rust-safe@1 runs=10   # 1.06 s
+pagesieve-1e10-rust-safe-nowait@1 runs=10   # 1.06 s
+pagesieve-1e10-ficushs@8 runs=10   # 0.3 s
+pagesieve-1e10-rust-safe@8 runs=10   # 0.22 s
+pagesieve-1e10-rust-safe-nowait@8 runs=10   # 0.2 s
+pagesieve-1e11-ficushs@1 runs=10   # 20 s
+pagesieve-1e11-rust-safe@1 runs=10   # 14 s
+pagesieve-1e11-rust-safe-nowait@1 runs=10   # 14 s
+pagesieve-1e11-ficushs@8 runs=10   # 4 s
+pagesieve-1e11-rust-safe@8 runs=10   # 2.6 s
+pagesieve-1e11-rust-safe-nowait@8 runs=10   # 2.3 s
+count-1e16-ficus@8 runs=10   # 1.2 s
+count-1e16-rust-safe@8 runs=10   # 0.54 s
+count-1e17-ficus@8 runs=10   # 3.9 s
+count-1e17-rust-safe@8 runs=10   # 2.3 s

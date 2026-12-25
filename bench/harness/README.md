@@ -11,6 +11,10 @@ each run is pinned to that many cores and the language's own setting is passed.
 `"metric": "kernel"` times the program's own kernel (`kernel.py`): a `kernel_ms T` line on stderr, or
 Morphic's report in `MORPHIC_PROFILE_PATH`. Median, spread and noise rules then apply to it.
 
+Noise (`noise.py`): a run is noisy when other processes used more than `--noise` (5%) of one core; for a case on t > 1
+threads the limit is max(`--noise`, 2% x t) (16% at 8 threads). Every row has the median CPU time (user + system) and
+cores busy (CPU / wall). Tests: `python3 -B bench/harness/test_run.py`.
+
 Gate steps (`gate.py`): `bench` builds and dry runs every Ficus program at a small size (no `bench/ref`
 needed). `benchtime` times the cases of `benchtime.txt` once the machine is quiet (`quiet.sh`), results in the
 workspace's `bench/results/<job>/`: `nq/submit.sh NAME WORKTREE COMMIT benchtime`, as a job of its own.
