@@ -50,6 +50,7 @@ import Ficus.Mono.Class
 import Ficus.Mono.CapsInc (CapsIdx, capsEqual, capsIdx, markChanged, syncCaps)
 import Ficus.Mono.Free (captures, patVars)
 import Ficus.Mono.Ir
+import Ficus.Mono.KnownCaps
 import Ficus.Mono.KnownIter
 
 
@@ -116,6 +117,10 @@ data St = St
       -- W3: specializations by key (the function, the known function of each argument); the clone and its extra parameters (captured variables)
   , sTails :: Map.Map CloneId CloneId    -- rule 1b: a static list value -> the static list value of its tail
   , sSpineN :: Map.Map CloneId Int       -- rule 1b: spine copies per original function
+  , sLine :: Lineage                     -- KNOWN-CLO: which copies of lifted clones do the same as the clone they come from (Ficus.Mono.KnownCaps)
+  , sOther :: Set.Set CloneId            -- KNOWN-CLO: the first clones of the lineages in which a member was changed (iterCase)
+  , sSpecLine :: Map.Map (CloneId, [String]) (CloneId, [(Class, [(Int, String)])])      -- KNOWN-CLO: sSpec by lineage
+  , sKnownCap :: Set.Set CloneId         -- KNOWN-CLO: the closures with captured variables that were put in place of a parameter (lineages)
   , sIdx :: CapsIdx                      -- T5-E3: what sCaps is made right from (Ficus.Mono.CapsInc): the clones that changed since
   }
 
@@ -223,17 +228,35 @@ knownRun prog
     byId0 = Map.fromList [ (mdClone d, d) | d <- clones ]
     info = mkInfo prog
     start = St 0 (1 + maximum (0 : [ n | d <- clones, let CloneId n = mdClone d ])) Map.empty byId0 [] [] Map.empty Map.empty Map.empty
-              (captures clones) Map.empty 0 [] Map.empty (CloneId 0) Map.empty Map.empty Map.empty (capsIdx clones)
+              (captures clones) Map.empty 0 [] Map.empty (CloneId 0) Map.empty Map.empty Map.empty Map.empty Set.empty Map.empty Set.empty (capsIdx clones)
     ((out, testErrs), st) = runState go start
     go =
       do  terrs <- if copyTestOn then copyTest byId0 (sCaps start) clones else return []
           rounds info 1
           when (iIter info && iterK3On) (iterInlineOnce info prog)
-          kept <- finalize info prog
+          kept0 <- finalize info prog
+          kept <- if knownCapsOn then liftKnown kept0 else return kept0
           nNew <- gets (\s -> length (sNew s) + length (sFloated s))
-          bumpN (length clones + nNew - length kept) "removed"
+          bumpN (length clones + nNew - length kept0) "removed"
           return (kept, terrs)
     errs = testErrs ++ (if checkOn then checkScope out ++ checkClosed (iMain info) clones out else [])
+
+
+-- KNOWN-CLO: the direct calls of closures that the pass made hand the captured values over (Ficus.Mono.KnownCaps)
+liftKnown :: [MDef] -> K [MDef]
+liftKnown kept =
+  do  st <- get
+      let known = Set.fromList [ mdClone d | d <- kept, mdLifted d /= Nothing, Set.member (canonOf (sLine st) (mdClone d)) (sKnownCap st) ]
+          (out, n) = liftCaptures (\f -> runIdentity . mapChildrenM (Identity . f)) family known kept
+      when (n > 0) (bumpN n "captures-lifted")
+      return out
+
+
+-- KNOWN-CLO: these closures were put in place of parameters
+noteKnownCaps :: [MExpr] -> K ()
+noteKnownCaps as =
+  modify' (\s -> s { sKnownCap = List.foldl' (flip Set.insert) (sKnownCap s)
+                                   [ canonOf (sLine s) l | a <- as, MGlobal l <- [mNode a], not (null (Map.findWithDefault [] l (sCaps s))) ] })
 
 
 rounds :: Info -> Int -> K ()
@@ -644,6 +667,7 @@ tryExpandIter info env e c d args =
                 bump "iter-expansions"
                 bump ("iter-expand:" ++ mdName d)
                 registerCopies origin c size copies
+                noteKnownCaps (map (snd . snd) parts)
                 modify' (\s -> s { sStack = c : sStack s })
                 mapM_ (rewriteClone info . mdClone) copies
                 body' <- rw info env body
@@ -684,6 +708,7 @@ iterCase info s bs =
               else if any (\v -> not (argOnly v b) || any (\k -> v `elem` capOf k) kids) mismatched then refuse "class"
               else do
                 modify' (\s' -> s' { sDefs = foldr (\k m -> Map.adjust (\kd -> kd { mdBody = fmap (substLocals (Map.filterWithKey (\v _ -> v `elem` capOf k) sub)) (mdBody kd) }) k m) (sDefs s') kids
+                                    , sOther = List.foldl' (\o k -> Set.insert (canonOf (sLine s') k) o) (sOther s') kids
                                     , sIdx = markChanged kids (sIdx s') })
                 syncCapsK
                 mapM_ (rewriteClone info) kids
@@ -883,6 +908,7 @@ tryExpand info env e c d args =
                       bump "expansions"
                       bump ("expand:" ++ mdName d)
                       registerCopies origin c size copies
+                      noteKnownCaps atoms
                       modify' (\s -> s { sStack = c : sStack s })
                       mapM_ (rewriteClone info . mdClone) copies
                       body' <- rw info env body
@@ -954,6 +980,10 @@ trySpecialize info env e h c d args
           size = sum (map nodeCount bodies)
           shape = maybe "_" (\a -> case mNode a of { MGlobal (CloneId n) -> "F" ++ show n; _ -> "?" })
           key = (c, map shape picks)
+          closures = [ case fmap mNode a of { Just (MGlobal l) -> Just l; _ -> Nothing } | a <- picks ]
+          firsts = map (fmap (canonOf (sLine st0))) closures
+          lineOk = not (any (maybe False (`Set.member` sOther st0)) firsts)
+          lineKey = (c, map (maybe "_" (\(CloneId n) -> "F" ++ show n)) firsts)
           extras = List.nubBy (\x y -> fst x == fst y)
                      [ nc | Just a <- picks, MGlobal l <- [mNode a], nc <- Map.findWithDefault [] l (sCaps st0) ]
           isSpine = or [ True | Just a <- picks, Just _ <- [spineOf info st0 a] ]
@@ -963,7 +993,10 @@ trySpecialize info env e h c d args
       if all (== Nothing) (map (fmap (const ())) picks) then return Nothing
       else case Map.lookup key (sSpec st0) of
         Just (sid, ex) -> do { bump "spec-memo-hits"; return (Just (callOf sid ex)) }
+        -- KNOWN-CLO: the closure is a renamed copy of one that has a specialization (the copy of a loop holds a copy of its closure)
         Nothing
+          | knownCapsOn, lineOk, Just (sid, stands) <- Map.lookup lineKey (sSpecLine st0)
+          , Just ex <- extrasFor (sLine st0) (sCaps st0) closures stands -> do { bump "spec-lineage-hits"; return (Just (callOf sid ex)) }
           | isSpine && spineUsed >= spinePerOriginMax -> refuse "spine-per-origin-budget"
           | not isSpine && used >= perOriginMax -> refuse "spec-per-origin-budget"
           | size > specBudget -> refuse "spec-family-size"
@@ -983,7 +1016,9 @@ trySpecialize info env e h c d args
                           when isSpine (do { bump "spine-specializations"; modify' (\s -> s { sSpineN = Map.insertWith (+) origin 1 (sSpineN s) }) })
                           bump ("specialize:" ++ mdName d)
                           registerCopies origin c size (nd : copies)
-                          modify' (\s -> s { sSpec = Map.insert key (sid, extras) (sSpec s) })
+                          noteKnownCaps [ a | Just a <- picks ]
+                          modify' (\s -> s { sSpec = Map.insert key (sid, extras) (sSpec s)
+                                           , sSpecLine = Map.insertWith (\_ old -> old) lineKey (sid, extrasOf (sLine st0) (sCaps st0) closures extras) (sSpecLine s) })
                           mapM_ (rewriteClone info . mdClone) copies
                           rewriteClone info sid
                           return (Just (callOf sid extras))
@@ -1202,6 +1237,7 @@ copyFamilyWith classFree limit byId caps sub root newOwner =
                      x { mdClone = c, mdParams = params x, mdBody = fmap (cp x) (mdBody x), mdLifted = fmap owner (mdLifted x)
                        , mdOwn = [], mdTwin = Nothing, mdCapsOwned = False, mdInit = Nothing, mdNeeds = [] }
                bump "copies"
+               modify' (\s -> s { sLine = copyLineage caps (Map.keysSet sub) (\n -> if n `elem` names then rn n else n) (zip (map mdClone fam) ids) (sLine s) })
                return (Just ([ (rn n, c) | (n, c) <- mdParams d, not (Map.member n sub) ], cp d body, zipWith copyDef fam ids))
     _ -> return Nothing
 
