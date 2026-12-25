@@ -18,6 +18,7 @@ module Ficus.ElmStrict
 
 import Control.Monad (filterM)
 import qualified Data.ByteString as B
+import qualified Ficus.Timings as Timings
 import qualified Data.List as List
 
 import qualified AST.Prim.Module as Module
@@ -37,7 +38,7 @@ isElmModule ficCode =
 -- | parse a module; `fic` gives `extern` (a .fic file), `elm` the Elm mode (isElmModule)
 parse :: Bool -> Bool -> Parse.ProjectType -> B.ByteString -> IO (Either Syntax.Error Src.Module)
 parse fic elm projectType source =
-  do  result <- Parse.fromByteStringMode fic elm projectType source
+  do  result <- Timings.timedIO "module: parse" (\_ -> Parse.fromByteStringMode fic elm projectType source)
       case result of
         Left err | elm ->
           -- FFI-e1: the Ficus parse has `extern` too, so an `extern` or `extern task` declaration in a .elm file gets the hint

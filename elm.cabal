@@ -63,6 +63,7 @@ executable ficus
         bytestring,
         case-insensitive,
         containers,
+        deepseq,
         crypton < 2.0,
         directory,
         edit-distance,
@@ -438,6 +439,7 @@ executable ficus
         Ficus.Mono.RcCheck
         Ficus.Mono.ReprCheck
         Ficus.Mono.Ir
+        Ficus.Timings
         Ficus.Mono.Print
         Ficus.Mono.Modules
         Ficus.Mono.RowShape

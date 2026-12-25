@@ -14,6 +14,7 @@ module Ficus.Mono.Rc.Top
 import Control.Monad (when)
 import Control.Monad.State.Strict (evalState, execState, get, gets, modify', put)
 import qualified Data.List as List
+import qualified Ficus.Timings as Timings
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, isJust)
 import qualified Data.Set as Set
@@ -46,7 +47,7 @@ rcProgramStats = rcProgramStatsWith Nothing
 -- | the same, with the n-th fault in the moved reads (`FICUS_RC_MUTATE=oN`, Ficus.Mono.ReadOrderFault), which the checker must reject
 rcProgramStatsWith :: Maybe Int -> MProgram -> (Either [String] MProgram, [(CloneId, String, Int)])
 rcProgramStatsWith fault program0 =
-  let clones0 = inferBorrow (mpUnions program0) (mpMain program0) (mpClones program0)
+  let clones0 = Timings.timed "rc: borrow inference" (\_ -> inferBorrow (mpUnions program0) (mpMain program0) (mpClones program0))
       caps = captures clones0
       -- READ-ORDER: reads before the use that consumes the value, within one expression (Ficus.Mono.ReadOrder), and their checker
       reordered = if readOrderOn then readOrder (mpMain program0) caps (ownCtx Set.empty caps clones0) clones0 else Map.empty

@@ -18,6 +18,7 @@ module Elm.Details
 import Control.Monad (liftM, liftM2, liftM3)
 import Data.Coerce (coerce)
 import qualified Data.Either as Either
+import qualified Ficus.Timings as Timings
 import qualified Data.Map as Map
 import qualified Data.Map.Utils as Map
 import qualified Data.Map.Merge.Strict as Map
@@ -691,7 +692,7 @@ crawlOverlay foreignDeps mvar pkg src docsStatus name =
                 then return Nothing
                 else
                   do  bytes <- File.readUtf8 path
-                      result <- Parse.fromByteString Parse.Application bytes
+                      result <- Timings.timedIO "module: parse" (\_ -> Parse.fromByteString Parse.Application bytes)
                       case result of
                         Right modul@(Src.Module (Just (A.At _ actualName)) _ _ imports _ _ _ _ _) | name == actualName ->
                           do  deps <- crawlImports foreignDeps mvar pkg src imports
@@ -704,7 +705,7 @@ crawlOverlay foreignDeps mvar pkg src docsStatus name =
 crawlFile :: Map.Map Module.Name ForeignInterface -> Cell.Cell StatusDict -> Pkg.Name -> FilePath -> DocsStatus -> Module.Name -> FilePath -> IO (Maybe Status)
 crawlFile foreignDeps mvar pkg src docsStatus expectedName path =
   do  bytes <- File.readUtf8 path
-      result <- Parse.fromByteString (Parse.Package pkg) bytes
+      result <- Timings.timedIO "module: parse" (\_ -> Parse.fromByteString (Parse.Package pkg) bytes)
       case result of
         Right modul@(Src.Module (Just (A.At _ actualName)) _ _ imports _ _ _ _ _) | expectedName == actualName ->
           do  deps <- crawlImports foreignDeps mvar pkg src imports
