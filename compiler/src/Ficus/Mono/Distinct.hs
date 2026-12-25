@@ -1,6 +1,7 @@
 {-# OPTIONS_GHC -Wall #-}
 -- | CS-1 (docs/notes/COMPILE-SPEED.md): `List.nubBy` for elements that have an ordered key. `nubBy` compares each element with every
--- one kept so far; on the compiler's own 21,003 closures that was 17 of the 29 s of C generation.
+-- one kept so far; on the compiler's own 21,003 closures that was 25 of the 38 s of C generation of the self-hosted compiler (4 of 56 s of
+-- the Haskell one).
 module Ficus.Mono.Distinct
   ( distinctOn
   )
