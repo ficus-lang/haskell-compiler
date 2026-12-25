@@ -47,6 +47,7 @@
 #  define __ATOMIC_ACQUIRE 2
 #  define __ATOMIC_RELEASE 3
 #  define __ATOMIC_ACQ_REL 4
+#  define __ATOMIC_SEQ_CST 5
 #  define __atomic_load_n(p, o)                         (*(p))
 #  define __atomic_store_n(p, v, o)                     ((void)(*(p) = (v)))
 #  define __atomic_fetch_add(p, v, o)                   ({ __typeof__(*(p)) fic_o_ = *(p); *(p) = fic_o_ + (v); fic_o_; })

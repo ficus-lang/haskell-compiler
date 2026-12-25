@@ -1,0 +1,104 @@
+module S5Order exposing (main)
+
+-- MT-F2: messages to a process that may or may not have started. Four senders, each in a process of its own, send 50 numbered messages to each of
+-- 12 receivers that were spawned just before; the parent sends the first of all. Every receiver sees the parent's message first and the
+-- numbers of each sender in order. Long steps beside them move the start of the receivers into the middle of the sends.
+
+import Concurrent exposing (Address, Exit(..), Mailbox)
+import Task exposing (Task)
+
+
+loop : Int -> Int -> Int
+loop i acc =
+    if i <= 0 then
+        acc
+
+    else
+        loop (i - 1) (acc + modBy 7 (i * i + acc))
+
+
+{-| a step of about k microseconds -}
+work : Int -> Task x Int
+work k =
+    Task.succeed () |> Task.map (\_ -> loop (k * 300) 0)
+
+
+each : (a -> Task Never b) -> List a -> List b -> Task Never (List b)
+each f xs acc =
+    case xs of
+        [] ->
+            Task.succeed (List.reverse acc)
+
+        x :: rest ->
+            f x |> Task.andThen (\y -> each f rest (y :: acc))
+
+
+type alias Seen =
+    { count : Int, next : List Int, good : Bool }
+
+
+see : ( Int, Int ) -> Seen -> Seen
+see ( from, n ) seen =
+    if from == 0 then
+        { seen | count = seen.count + 1, good = seen.good && seen.count == 0 }
+
+    else
+        { count = seen.count + 1
+        , next =
+            List.indexedMap
+                (\i k ->
+                    if i + 1 == from then
+                        k + 1
+
+                    else
+                        k
+                )
+                seen.next
+        , good = seen.good && List.head (List.drop (from - 1) seen.next) == Just n
+        }
+
+
+receiver : Seen -> Mailbox ( Int, Int ) -> Task Never Bool
+receiver seen box =
+    if seen.count == 201 then
+        Task.succeed seen.good
+
+    else
+        Concurrent.receive box |> Task.andThen (\m -> receiver (see m seen) box)
+
+
+sender : Int -> List (Address ( Int, Int )) -> Task Never Int
+sender from tos =
+    each (\n -> each (\to -> Concurrent.send to ( from, n )) tos []) (List.range 0 49) [] |> Task.map List.length
+
+
+all : Task Never (List (Exit Never Bool))
+all =
+    each (\i -> Concurrent.spawn (work (300 * modBy 5 i))) (List.range 1 12) []
+        |> Task.andThen (\_ -> each (\_ -> Concurrent.spawnWith (receiver { count = 0, next = [ 0, 0, 0, 0 ], good = True })) (List.range 1 12) [])
+        |> Task.andThen
+            (\rs ->
+                each (\r -> Concurrent.send (Concurrent.address r) ( 0, 0 )) rs []
+                    |> Task.andThen (\_ -> each (\k -> Concurrent.spawn (sender k (List.map Concurrent.address rs))) [ 1, 2, 3, 4 ] [])
+                    |> Task.andThen (\_ -> each Concurrent.await rs [])
+            )
+
+
+type Msg
+    = Got (List (Exit Never Bool))
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case Debug.log "update" msg of
+        Got _ ->
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got all )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

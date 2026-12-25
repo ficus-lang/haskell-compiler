@@ -42,7 +42,7 @@ static int fic_mt_waiter_push(fic_cproc *c, fic_ref p) {
 /* await c by the running process (R5); the caller holds a count of c */
 static fic_word fic_mt_await(fic_cproc *c) {
   fic_ref p;
-  if (c->home == fic_mt_self && c->state != FIC_CONC_RUNNING) { FIC_RC_DUP(c->exitv); return fic_w_p(fic_task_succeed(fic_w_p(c->exitv), 1)); }
+  if (FIC_MT_HOME(c) == fic_mt_self && c->state != FIC_CONC_RUNNING) { FIC_RC_DUP(c->exitv); return fic_w_p(fic_task_succeed(fic_w_p(c->exitv), 1)); }
   p = fic_conc_cur();
   FIC_RC_DUP(p);
   if (!fic_mt_waiter_push(c, p)) fic_mt_wake_post(c, p, fic_mt_self);   /* the order rule */
@@ -65,4 +65,5 @@ static void fic_mt_waiters_close(fic_cproc *c) {
     } else fic_mt_wake_post(c, n->p, n->from);
     free(n);
   }
+  fic_mt_sh_ended();                                               /* MT-F2: one living process less on this worker */
 }

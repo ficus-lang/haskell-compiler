@@ -1,0 +1,134 @@
+module S3Await exposing (main)
+
+-- MT-F2: an await before the start. (a) 16 processes with long steps hold the workers; a chain of 60 processes is spawned behind them, each awaits
+-- the one before it, and three waiters await each link, most of them before it has started. (b) A process awaits one that is spawned later
+-- and whose Pid it gets as a message, so on one worker the older one must give way. (c) Messages from the awaited process, sent before its end,
+-- are there when the await returns.
+
+import Concurrent exposing (Address, Exit(..), Mailbox, Pid)
+import Task exposing (Task)
+
+
+loop : Int -> Int -> Int
+loop i acc =
+    if i <= 0 then
+        acc
+
+    else
+        loop (i - 1) (acc + modBy 7 (i * i + acc))
+
+
+{-| a step of about k microseconds -}
+work : Int -> Task x Int
+work k =
+    Task.succeed () |> Task.map (\_ -> loop (k * 300) 0)
+
+
+each : (a -> Task Never b) -> List a -> List b -> Task Never (List b)
+each f xs acc =
+    case xs of
+        [] ->
+            Task.succeed (List.reverse acc)
+
+        x :: rest ->
+            f x |> Task.andThen (\y -> each f rest (y :: acc))
+
+
+value : Exit Never Int -> Int
+value e =
+    case e of
+        Done n ->
+            n
+
+        _ ->
+            -1000000
+
+
+chain : Int -> Pid (Exit Never Int) Never -> List (Pid (Exit Never Int) Never) -> Task Never (List (Pid (Exit Never Int) Never))
+chain n before acc =
+    if n == 0 then
+        Task.succeed acc
+
+    else
+        Concurrent.spawn (Concurrent.await before |> Task.andThen (\e -> work 5 |> Task.map (\_ -> value e + 1)))
+            |> Task.andThen
+                (\link ->
+                    each (\_ -> Concurrent.spawn (Concurrent.await link |> Task.map value)) [ 1, 2, 3 ] []
+                        |> Task.andThen (\ws -> chain (n - 1) link (ws ++ acc))
+                )
+
+
+links : Task Never Int
+links =
+    Concurrent.spawn (work 300 |> Task.map (\_ -> 0))
+        |> Task.andThen (\p -> chain 60 p [])
+        |> Task.andThen (\ws -> each Concurrent.await ws [])
+        |> Task.map (List.map value >> List.sum)
+
+
+type Later
+    = Later (Pid (Exit Never Int) Never)
+
+
+older : Mailbox Later -> Task Never Int
+older box =
+    Concurrent.receive box |> Task.andThen (\(Later p) -> Concurrent.await p |> Task.map value)
+
+
+later : Int -> Task Never Int
+later i =
+    Concurrent.spawnWith older
+        |> Task.andThen
+            (\o ->
+                Concurrent.spawn (work 20 |> Task.map (\_ -> i))
+                    |> Task.andThen (\p -> Concurrent.send (Concurrent.address o) (Later p))
+                    |> Task.andThen (\_ -> Concurrent.await o |> Task.map value)
+            )
+
+
+talker : Int -> Address Int -> Task Never Int
+talker i to =
+    each (\k -> Concurrent.send to (i * k)) [ 1, 2, 3 ] [] |> Task.map (\_ -> i)
+
+
+listener : Int -> Mailbox Int -> Task Never Int
+listener i box =
+    Concurrent.spawn (talker i (Concurrent.self box))
+        |> Task.andThen Concurrent.await
+        |> Task.andThen (\_ -> each (\_ -> Concurrent.receiveWithin 0 box) [ 1, 2, 3 ] [])
+        |> Task.map (\ms -> List.sum (List.filterMap identity ms))
+
+
+all : Task Never (List (Exit Never Int))
+all =
+    each (\i -> Concurrent.spawn (work (2000 + 100 * i) |> Task.map (\_ -> i))) (List.range 1 16) []
+        |> Task.andThen
+            (\hogs ->
+                each Concurrent.spawn [ links, later 1, later 2, later 3, links ] []
+                    |> Task.andThen
+                        (\ps ->
+                            each (\i -> Concurrent.spawnWith (listener i)) (List.range 1 40) []
+                                |> Task.andThen (\ls -> each Concurrent.await ls [])
+                                |> Task.andThen (\ls -> each Concurrent.await (hogs ++ ps) [] |> Task.map (\es -> es ++ ls))
+                        )
+            )
+
+
+type Msg
+    = Got (List (Exit Never Int))
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case Debug.log "update" msg of
+        Got _ ->
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got all )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }
