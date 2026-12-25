@@ -214,6 +214,44 @@ vhelp i v =
         vhelp (i - 1) (apply (\_ -> v) i)
 
 
+mapV : (Vector Int -> Vector Int) -> (Int -> Vector Int) -> (Int -> Vector Int)
+mapV h f =
+    \k -> h (f k)
+
+
+pick : Int -> Vector Int -> (Int -> Vector Int)
+pick n z =
+    if n > 0 then
+        \_ -> z
+
+    else
+        \_ -> Vector.empty
+
+
+run1 : (Int -> Vector Int) -> Vector Int
+run1 f =
+    case List.head [ f ] of
+        Just g ->
+            g 1
+
+        Nothing ->
+            Vector.empty
+
+
+stage : Int -> (Int -> Vector Int) -> Vector Int
+stage i f =
+    run1 (mapV (Vector.set (i - 1) i) (mapV (\v -> Vector.set 0 i v) (mapV (\v -> Vector.set (i // 2) i v) f)))
+
+
+staged : Int -> Vector Int -> Vector Int
+staged i z =
+    if i <= 0 then
+        z
+
+    else
+        staged (i - 1) (stage i (pick i z))
+
+
 keepOld : Int -> (Int -> Vector Int) -> Int -> Int
 keepOld i f a =
     if i <= 0 then
@@ -257,6 +295,7 @@ run mode n =
         "twocap" -> String.fromInt (twocap n (\_ -> ( z, Vector.repeat n 1 )))
         "vloc" -> sumV (vloc n z)
         "vhelp" -> sumV (vhelp n z)
+        "staged" -> sumV (staged n z)
         "keepOld" -> String.fromInt (keepOld n (\_ -> z) 0)
         _ -> "?"
 

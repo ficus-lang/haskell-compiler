@@ -247,7 +247,7 @@ liftKnown :: [MDef] -> K [MDef]
 liftKnown kept =
   do  st <- get
       let known = Set.fromList [ mdClone d | d <- kept, mdLifted d /= Nothing, Set.member (canonOf (sLine st) (mdClone d)) (sKnownCap st) ]
-          (out, n) = liftCaptures (\f -> runIdentity . mapChildrenM (Identity . f)) family known kept
+          (out, n) = liftCaptures family known kept
       when (n > 0) (bumpN n "captures-lifted")
       return out
 
@@ -1067,36 +1067,6 @@ floatData a =
       modify' (\s -> s { sFloated = d : sFloated s, sDefs = Map.insert cid d (sDefs s), sIdx = markChanged [cid] (sIdx s) })
       bump "floated"
       return (a { mNode = MGlobal cid }, KStatic)
-
-
-mapChildrenM :: Monad m => (MExpr -> m MExpr) -> MExpr -> m MExpr
-mapChildrenM f e =
-  do  node <- case mNode e of
-        MLit _ -> same
-        MLocal _ -> same
-        MGlobal _ -> same
-        MKernel _ _ -> same
-        MCtor _ _ _ -> same
-        MCall h as -> MCall <$> f h <*> mapM f as
-        MLam ps b -> MLam ps <$> f b
-        MIf bs el -> MIf <$> mapM (\(c, b) -> (,) <$> f c <*> f b) bs <*> f el
-        MLetVal n v b -> MLetVal n <$> f v <*> f b
-        MSeq a b -> MSeq <$> f a <*> f b
-        MCase s bs -> MCase <$> f s <*> mapM (\(p, b) -> (,) p <$> f b) bs
-        MAccess x n i -> (\x' -> MAccess x' n i) <$> f x
-        MUpdate x fs -> MUpdate <$> f x <*> mapM (\(n, v) -> (,) n <$> f v) fs
-        MRecord fs -> MRecord <$> mapM (\(n, v) -> (,) n <$> f v) fs
-        MTuple xs -> MTuple <$> mapM f xs
-        MList xs -> MList <$> mapM f xs
-        MDup vs x -> MDup vs <$> f x
-        MDrop vs x -> MDrop vs <$> f x
-        MUnpack a c ps x -> MUnpack a c ps <$> f x
-        MSpec a cs ps t x -> MSpec a cs ps t <$> f x
-        MReuse t kept x -> MReuse t kept <$> f x
-        MFreeTok t x -> MFreeTok t <$> f x
-        MOwn x -> MOwn <$> f x
-      return e { mNode = node }
-  where same = return (mNode e)
 
 
 -- THE SCOPE CHECKER (invariant S)

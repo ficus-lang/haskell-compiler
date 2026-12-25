@@ -1323,6 +1323,7 @@ GROWTH = [
     ("twocap", FLAT),                                 # one closure over two Vectors, called once
     ("vloc", FLAT),                                   # the loop is a local function
     ("vhelp", FLAT),                                  # no loop: a closure passed to a function that calls it
+    ("staged", "vec_copy == 0 and copied <= 1 and allocs <= 4 * n + 300 and peak <= 60 and stack <= 24"),      # a chain of closures over one another (\\k -> h (f k)): handed over in the twins
     ("keepOld", "vec_copy == n and peak <= 60 and stack <= 24"),                                  # called twice: the first call must copy, nothing stays alive
 ]
 

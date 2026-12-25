@@ -9,6 +9,8 @@ module Ficus.Mono.KnownCaps
   , extrasFor
   , knownCapsOn
   , liftCaptures
+  , liftTwinCaptures
+  , mapChildrenM
   )
   where
 
@@ -29,11 +31,15 @@ module Ficus.Mono.KnownCaps
 --    count, `Vector.set` copied it, and `w` was dropped after the recursive call, which was then no tail call. The call of a closure
 --    object that nobody else holds hands the captured values over (S6, S7). LIFTED CAPTURES: a direct call that Known made is a call of
 --    a version of the function with its captured variables as parameters, for which the borrow inference finds what is consumed.
---    Only for a function that may consume a captured value; one that only looks at them stays as it was.
+--    Only for a function that may consume a captured value, and only where its caller can give one up: the caller owns it (its parameter,
+--    a let or a pattern variable) and does not use it again. Every other call stays as it was. The caller's own captured variables
+--    are borrowed, except in its twin (Ficus.Mono.Twin), the copy that is entered when nobody else holds the closure object: Twin asks
+--    for the same change in the bodies of the twins (`liftTwinCaptures`), so the ordinary entry of a closure stays as it was too.
 --
 -- FICUS_NO_KNOWN_CAPS=1 turns both off.
 
 
+import Control.Monad.State.Strict (evalState, get, put)
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
@@ -42,7 +48,7 @@ import System.IO.Unsafe (unsafePerformIO)
 
 import Ficus.Mono.Borrow (ownCtx, ownedVars)
 import Ficus.Mono.Class
-import Ficus.Mono.Free (captures, refClass, usedAndBound)
+import Ficus.Mono.Free (captures, patVars, refClass, usedAndBound)
 import Ficus.Mono.Ir
 
 
@@ -115,26 +121,48 @@ extrasFor m caps picks = mapM one
 -- LIFTED CAPTURES
 
 
--- | the program with the direct calls of the closures `known` turned into calls of versions that take the captured variables as parameters,
--- and the number of versions. `familyOf`: the lifted clones that belong to a clone; `rebuild`: maps the children of an expression
-liftCaptures :: ((MExpr -> MExpr) -> MExpr -> MExpr) -> (Map.Map CloneId MDef -> CloneId -> [MDef]) -> Set.Set CloneId -> [MDef] -> ([MDef], Int)
-liftCaptures rebuild familyOf known clones
-  | Map.null versions = (clones, 0)
-  | otherwise = (filter used (concatMap place clones), Map.size versions)
+-- | the clones with the direct calls of the closures `known` turned into calls of versions that take the captured variables as parameters
+-- (where the caller can give one up), and the number of versions. `familyOf`: the lifted clones that belong to a clone; a version gets a
+-- copy of them, so that a later pass can rename its variables
+liftCaptures :: (Map.Map CloneId MDef -> CloneId -> [MDef]) -> Set.Set CloneId -> [MDef] -> ([MDef], Int)
+liftCaptures familyOf known clones = lift False familyOf (`Set.member` known) clones
+
+
+-- | the same in the bodies of the twins, for every lifted function they call. The versions share the lifted clones of the original (they
+-- find the captured variables by the same names; nothing renames them after this)
+liftTwinCaptures :: [MDef] -> [MDef]
+liftTwinCaptures clones
+  | knownCapsOn = fst (lift True (\_ _ -> []) (const True) clones)
+  | otherwise = clones
+
+
+lift :: Bool -> (Map.Map CloneId MDef -> CloneId -> [MDef]) -> (CloneId -> Bool) -> [MDef] -> ([MDef], Int)
+lift inTwins familyOf known clones
+  | Map.null versions || Set.null usedVersions = (clones, 0)
+  | otherwise = (filter used placed, Set.size usedVersions)
   where
     byId = Map.fromList [ (mdClone d, d) | d <- clones ]
     caps = captures clones
     ctx = ownCtx Set.empty caps clones
-    called = Set.fromList [ l | d <- clones, Just b <- [mdBody d], l <- directCalls b, Set.member l known ]
-    chosen = [ (d, familyOf byId (mdClone d)) | l <- Set.toList called, Just d <- [Map.lookup l byId], suits d ]
-    suits d
-      | Just b <- mdBody d, mdKind d == Function, mdLifted d /= Nothing =
-          let held = Map.findWithDefault [] (mdClone d) caps
-              eaten = ownedVars ctx b
-              bound = Set.unions [ boundIn x | x <- d : familyOf byId (mdClone d) ]
-          in any (\(n, c) -> refClass c && Set.member n eaten) held && not (any (\(n, _) -> Set.member n bound) held)
-      | otherwise = False
+    hosts d = not inTwins || mdCapsOwned d
+    -- what a host cannot give up
+    lent d = if mdCapsOwned d then Set.empty else Set.fromList (map fst (held d))
+    held d = Map.findWithDefault [] (mdClone d) caps
+    -- the lifted functions with captured references that are called directly, and which of these each may consume, itself or through
+    -- another of them
+    candidates = Map.fromList [ (l, d) | l <- Set.toList (Set.fromList (concat [ directCalls b | d <- clones, Just b <- [mdBody d] ])), known l
+                                       , Just d <- [Map.lookup l byId], mdKind d == Function, mdLifted d /= Nothing, not (mdCapsOwned d)
+                                       , any (refClass . snd) (held d), unbound d ]
+    calls = Map.map (\d -> maybe [] (filter (`Map.member` candidates) . directCalls) (mdBody d)) candidates
+    refsHeld d = Set.fromList [ n | (n, c) <- held d, refClass c ]
+    eaten = grow (Map.map (\d -> maybe Set.empty (Set.intersection (refsHeld d) . ownedVars ctx) (mdBody d)) candidates)
+    grow m =
+      let m' = Map.mapWithKey (\l d -> Set.union (m Map.! l) (Set.intersection (refsHeld d) (Set.unions [ m Map.! c | c <- calls Map.! l ]))) candidates
+      in if m' == m then m else grow m'
+    unbound d = let bound = Set.unions [ boundIn x | x <- d : familyOf byId (mdClone d) ] in not (any (\(n, _) -> Set.member n bound) (held d))
     boundIn x = Set.union (Set.fromList (map fst (mdParams x))) (maybe Set.empty (snd . usedAndBound) (mdBody x))
+    gives = Map.filter (not . Set.null) eaten
+    chosen = [ (d, familyOf byId l) | (l, d) <- Map.toList candidates, Map.member l gives ]
     firstId = 1 + maximum (0 : [ n | d <- clones, let CloneId n = mdClone d ])
     -- the version comes first, then the copies of the lifted clones of its family (they capture its variables by the same names)
     numbered = snd (List.mapAccumL (\k (d, fam) -> (k + 1 + length fam, (d, fam, k))) firstId chosen)
@@ -143,13 +171,15 @@ liftCaptures rebuild familyOf known clones
     version d fam k =
       let ids = Map.fromList (zip (map mdClone fam) (map CloneId [k + 1 ..]))
           owner o = if o == mdClone d then CloneId k else Map.findWithDefault o o ids
-          copy x = x { mdBody = fmap (remap ids . redirect) (mdBody x), mdOwn = [], mdTwin = Nothing, mdCapsOwned = False, mdInit = Nothing, mdNeeds = [] }
-      in (copy d) { mdClone = CloneId k, mdParams = Map.findWithDefault [] (mdClone d) caps ++ mdParams d, mdLifted = Nothing }
-         : [ (copy x) { mdClone = Map.findWithDefault (mdClone x) (mdClone x) ids, mdLifted = fmap owner (mdLifted x) } | x <- fam ]
-    place d = Map.findWithDefault [] (mdClone d) made ++ [ d { mdBody = fmap redirect (mdBody d) } ]
-    -- a closure (or a member of its family) that no call and no closure object refers to any more is removed
-    spare = Set.fromList (concat [ mdClone d : map mdClone fam | (d, fam, _) <- numbered ] ++ map mdClone (concat (Map.elems made)))
+          copy x mine = x { mdBody = fmap (remap ids . redirect mine Set.empty) (mdBody x), mdOwn = [], mdTwin = Nothing, mdCapsOwned = False, mdInit = Nothing, mdNeeds = [] }
+      in (copy d Set.empty) { mdClone = CloneId k, mdParams = held d ++ mdParams d, mdLifted = Nothing }
+         : [ (copy x (lent x)) { mdClone = Map.findWithDefault (mdClone x) (mdClone x) ids, mdLifted = fmap owner (mdLifted x) } | x <- fam ]
+    place d = Map.findWithDefault [] (mdClone d) made ++ [ if hosts d && any (`Map.member` versions) (maybe [] directCalls (mdBody d))
+                                                            then d { mdBody = fmap (redirect (lent d) Set.empty) (mdBody d) } else d ]
+    -- a version that no call uses is removed, and in Known also a closure (or a member of its family) that nothing refers to any more
+    spare = Set.fromList ((if inTwins then [] else concat [ mdClone d : map mdClone fam | (d, fam, _) <- numbered ]) ++ map mdClone (concat (Map.elems made)))
     used d = not (Set.member (mdClone d) spare) || Set.member (mdClone d) reached
+    usedVersions = Set.filter (`Set.member` reached) (Set.fromList (Map.elems versions))
     placed = concatMap place clones
     refsIn = Map.fromList [ (mdClone d, maybe [] exprRefs (mdBody d) ++ mdNeeds d) | d <- placed ]
     reached = walk Set.empty (concat [ Map.findWithDefault [] (mdClone d) refsIn | d <- placed, not (Set.member (mdClone d) spare) ])
@@ -161,15 +191,67 @@ liftCaptures rebuild familyOf known clones
     remap ids e =
       case mNode e of
         MGlobal c | Just c' <- Map.lookup c ids -> e { mNode = MGlobal c' }
-        _ -> rebuild (remap ids) e
-    redirect e =
+        _ -> mapNumbered (const (remap ids)) e
+    -- `mine`: the variables that the host cannot give up; `live`: those that are used after the expression
+    redirect mine live e =
       case mNode e of
-        MCall h as | MGlobal l <- mNode h, Just v <- Map.lookup l versions, full l as ->
-          e { mNode = MCall h { mNode = MGlobal v } ([ MExpr c (MLocal n) | (n, c) <- Map.findWithDefault [] l caps ] ++ map redirect as) }
-        _ -> rebuild redirect e
+        MCall h as | MGlobal l <- mNode h, Just v <- Map.lookup l versions, full l as
+                   , not (Map.findWithDefault Set.empty l gives `Set.isSubsetOf` Set.union mine live) ->
+          let as' = [ redirect mine (Set.union live (usesOf (drop (i + 1) as))) a | (i, a) <- zip [0 ..] as ]
+          in e { mNode = MCall h { mNode = MGlobal v } ([ MExpr c (MLocal n) | (n, c) <- Map.findWithDefault [] l caps ] ++ as') }
+        MLetVal n x b -> e { mNode = MLetVal n (redirect mine (Set.union live (Set.delete n (usesOf [b]))) x) (redirect mine live b) }
+        MCase x bs ->
+          let after = Set.unions (live : [ Set.difference (usesOf [b]) (Set.fromList (patVars p)) | (p, b) <- bs ])
+          in e { mNode = MCase (redirect mine after x) [ (p, redirect mine live b) | (p, b) <- bs ] }
+        MIf bs f ->
+          let after i = Set.unions [ live, usesOf (map snd (drop i bs)), usesOf (map fst (drop (i + 1) bs)), usesOf [f] ]
+          in e { mNode = MIf [ (redirect mine (after i) c, redirect mine live b) | (i, (c, b)) <- zip [0 ..] bs ] (redirect mine live f) }
+        MLam _ _ -> e
+        _ -> let cs = children e in mapNumbered (\i -> redirect mine (Set.union live (usesOf (drop (i + 1) cs)))) e
+    -- the variables that expressions use, also as captured variables of the closures they refer to
+    usesOf es = Set.unions (map uses es)
+    uses e = case mNode e of
+      MLocal n -> Set.singleton n
+      MGlobal c -> maybe Set.empty (Set.fromList . map fst) (Map.lookup c caps)
+      _ -> usesOf (children e)
     full l as = fmap (length . mdParams) (Map.lookup l byId) == Just (length as)
     directCalls e =
       (case mNode e of
          MCall h as | MGlobal l <- mNode h, full l as -> [l]
          _ -> [])
       ++ concatMap directCalls (children e)
+
+
+-- the children of an expression mapped, with their positions (the order of `children`)
+mapNumbered :: (Int -> MExpr -> MExpr) -> MExpr -> MExpr
+mapNumbered f e = evalState (mapChildrenM (\x -> do { i <- get; put (i + 1); return (f i x) }) e) 0
+
+
+mapChildrenM :: Monad m => (MExpr -> m MExpr) -> MExpr -> m MExpr
+mapChildrenM f e =
+  do  node <- case mNode e of
+        MLit _ -> same
+        MLocal _ -> same
+        MGlobal _ -> same
+        MKernel _ _ -> same
+        MCtor _ _ _ -> same
+        MCall h as -> MCall <$> f h <*> mapM f as
+        MLam ps b -> MLam ps <$> f b
+        MIf bs el -> MIf <$> mapM (\(c, b) -> (,) <$> f c <*> f b) bs <*> f el
+        MLetVal n v b -> MLetVal n <$> f v <*> f b
+        MSeq a b -> MSeq <$> f a <*> f b
+        MCase s bs -> MCase <$> f s <*> mapM (\(p, b) -> (,) p <$> f b) bs
+        MAccess x n i -> (\x' -> MAccess x' n i) <$> f x
+        MUpdate x fs -> MUpdate <$> f x <*> mapM (\(n, v) -> (,) n <$> f v) fs
+        MRecord fs -> MRecord <$> mapM (\(n, v) -> (,) n <$> f v) fs
+        MTuple xs -> MTuple <$> mapM f xs
+        MList xs -> MList <$> mapM f xs
+        MDup vs x -> MDup vs <$> f x
+        MDrop vs x -> MDrop vs <$> f x
+        MUnpack a c ps x -> MUnpack a c ps <$> f x
+        MSpec a cs ps t x -> MSpec a cs ps t <$> f x
+        MReuse t kept x -> MReuse t kept <$> f x
+        MFreeTok t x -> MFreeTok t <$> f x
+        MOwn x -> MOwn <$> f x
+      return e { mNode = node }
+  where same = return (mNode e)
