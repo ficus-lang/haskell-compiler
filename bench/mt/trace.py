@@ -158,7 +158,7 @@ def main():
             per[i % n] += b - a
         head = pieces[0][1] - p["ready"]
         print("%2d workers: total %.0f ms, speed-up %.2f; serial %.1f%% of the time, idle %.1f%% of the workers' farm time, "
-              "pieces cost %.2f times one thread's; busiest worker %.0f ms, least busy %.0f; piece 0 ends %.0f ms into the farm"
+              "pieces cost %.2f times one thread's; pinned (FIC_MT_PIN=1): busiest worker %.0f ms, least busy %.0f; piece 0 ends %.0f ms into the farm"
               % (n, t, total / t, 100 * (t - farm) / t, 100 * (1 - busy / (n * farm)), busy / work, max(per), min(per), head))
         w, z = waste(pieces, n, p["merged"])
         print("   idle worker time %.0f ms: %.0f ms (%.0f%%) while a spawned piece waited behind a busy worker, %.0f ms while none waited; "
