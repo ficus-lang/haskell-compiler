@@ -11,10 +11,9 @@
 - `Page.runRange`: units u0 to u1 (the Haskell's `runTask`). A range first plain-culls the base primes below it. `runPage` is unchanged.
 - `Gourdon.Planned`: the chunked farm. The chunks of a page are added up, then `Count.merge` merges the page once, as the Haskell's
   merge does. One worker cuts nothing. `Gourdon.Split` is unchanged and is the unsplit reference.
-- `countplan` options: `-w` window, `-k`, `-m` floor, `-u` unsplit, `-f` fixed pages, `-l` plan, `-T` time the pieces, `-W` workers.
+- `countplan`: the count with these options and the unsplit one (`-u`); `-T` times the pieces alone.
 - Constants: `planfit` times every stage of every page on one thread (1e14, 1e16, 400 pages of 1e17), keeping the least of three runs;
-  `bench/gg-plan/fit.py` fits them. The largest pages are estimated within 1 to 3%. In ns per query: D1 1.7, D2 10.5, C2 2.9, A 2.9.
-  The graded page sizes are kept.
+  `bench/gg-plan/fit.py` fits them. The largest pages are estimated within 1 to 3%. Graded page sizes kept.
 
 ## Tests
 
@@ -34,7 +33,7 @@ chunk (11478 one-unit chunks at 1e12). Also fixed pages, no window, and unsplit.
 | safe Rust | 557 | | 21 | 2245 | | 39 |
 
 - Window, unsplit, 1e16: 24 819, 48 765, 64 749, 128 704, no limit 624 ms. At 1e17 every window from 48 up gives 2245 to 2259 ms.
-- Cycles at 8 workers are within 0.8% of before in every variant. `-k 8` gains nothing.
+- 8-worker cycles within 0.8% of before throughout; `-k 8` gains nothing.
 - Longest piece (alone, one thread): 116 ms at 1e16, where the longest whole page took 493 ms; 499 ms at 1e17, against 1162.
 - Added culling on the cut pages: +0.1% at 1e16, +0.8% at 1e17.
 - One thread: `countprimes`' C equals the base's apart from local variable names. One worker, planner against before: +0.5% cycles at
@@ -45,4 +44,3 @@ chunk (11478 one-unit chunks at 1e12). Also fixed pages, no window, and unsplit.
 - The gate (1.10x safe Rust, 8 workers) is met at both sizes by the planner with the old window: 1.01 and 0.99. The window alone
   reaches 1.09 at 1e16 and needs 60% more memory at 1e17. Recommended: the planner, window unchanged.
 - The gain is the schedule; the work is the same. At 1e17 cutting matters less: the largest page is below total / workers.
-- Open: the 1-worker "both" variant (no window limit) is +0.8% cycles and +75% peak memory at 1e17. That is a reason more to keep 24.
