@@ -1,13 +1,25 @@
 module Gourdon.Page exposing
-    ( Buffers
+    ( ARange
+    , Buffers
+    , PageBounds
     , Step(..)
     , Totals
     , Work
+    , aRange
     , advance
+    , bHigh
+    , bLow
+    , c1Indices
+    , c2Indices
+    , d1Indices
+    , d2Indices
     , newBuffers
+    , pageBounds
     , runPage
+    , runRange
     , stageNumber
     , start
+    , unitCount
     )
 
 {-| One page of the counting's sieve as a work item: the D, C, A and B terms whose query points lie
@@ -451,6 +463,207 @@ type Step
 runPage : Bounds -> Tables -> Int -> Int -> Buffers -> ( Totals, Buffers )
 runPage bounds tables carriers lowByte buffers =
     finish bounds tables carriers (start bounds tables lowByte buffers)
+
+
+{-| The number of work units of a page: its base primes (those that carry a phi value first), the
+base primes of C1, the primes of C2 and of A, and B as one unit (GG-PLAN, `Gourdon.Plan`).
+-}
+unitCount : Tables -> PageBounds -> Int
+unitCount tables page =
+    page.basePrimes + c1Count tables + page.countC2 + page.countA + 1
+
+
+c1Count : Tables -> Int
+c1Count tables =
+    max 0 (tables.piSqrtY - tables.piCubeRootLimitDivY)
+
+
+{-| `runRange ... lowByte u0 u1 buffers`: the units `u0` to `u1 - 1` of the page (GG-PLAN, the
+`runTask` of the Haskell's threaded driver). The sums of all ranges of a page, added up, are those
+of `runPage`. A range first culls the base primes below it without counting. A range that holds only
+base primes needs no complete sieve; the others sieve the page completely. Only the range that holds
+the last unit (B) gives the survivors of the page and the increments of the base primes that the
+page does not cull.
+-}
+runRange : Bounds -> Tables -> Int -> Int -> Int -> Int -> Buffers -> ( Totals, Buffers )
+runRange bounds tables carriers lowByte u0 u1 buffers =
+    let
+        here =
+            pageBounds bounds tables lowByte
+
+        nD =
+            here.basePrimes
+
+        counted =
+            min nD carriers
+
+        isLast =
+            u1 >= unitCount tables here
+
+        b0 =
+            min u0 nD
+
+        span =
+            Segment.spanAt lowByte 0 bounds.pageBytes
+
+        plain i end partial =
+            if i >= end then
+                partial
+
+            else
+                { partial | page = Segment.cullPrimes tables.primes i end span partial.page }
+
+        empty =
+            { page = Pattern.fill tables.pattern lowByte (bounds.pageBytes // 8) buffers.page
+            , prefixes = buffers.prefixes
+            , blocks = buffers.blocks
+            , selected = buffers.selected
+            , window = buffers.window
+            , dFactors = Vector.repeat (max 1 carriers) 0
+            , increments = Vector.repeat (max 1 carriers) 0
+            , phi = 0
+            , sum = 0
+            }
+    in
+    if u1 <= nD then
+        -- base primes only: the page is not needed afterwards
+        let
+            partial =
+                if b0 < counted then
+                    plain 0 b0 empty
+                        |> countPage here counted
+                        |> dLoop bounds tables here b0 (min u1 counted)
+
+                else
+                    empty
+        in
+        ( { dSum = partial.sum
+          , restSum = 0
+          , restFactor = 0
+          , survivors = 0
+          , reversePrimes = 0
+          , dFactors = partial.dFactors
+          , increments = partial.increments
+          }
+        , release partial
+        )
+
+    else
+        let
+            dDone =
+                if b0 < counted then
+                    plain 0 b0 empty
+                        |> countPage here counted
+                        |> dLoop bounds tables here b0 counted
+
+                else
+                    let
+                        culled =
+                            plain 0 counted empty
+                    in
+                    if isLast then
+                        { culled | phi = Counts.countUnset culled.page }
+
+                    else
+                        culled
+
+            sieved =
+                plain counted nD dDone
+
+            increments =
+                if isLast then
+                    setRange nD carriers sieved.phi sieved.increments
+
+                else
+                    sieved.increments
+
+            prefixes =
+                Counts.syncWords lowByte here.next sieved.page sieved.prefixes
+
+            view =
+                { counting = ByWords, lowByte = lowByte, prefixes = prefixes, words = sieved.page }
+
+            i0 =
+                max 0 (u0 - nD)
+
+            i1 =
+                u1 - nD
+
+            nC1 =
+                c1Count tables
+
+            inC1 a =
+                clampTo 0 nC1 a
+
+            inC2 a =
+                clampTo 0 here.countC2 (a - nC1)
+
+            inA a =
+                clampTo 0 here.countA (a - nC1 - here.countC2)
+
+            ( c1Sum, c1Factor, selected ) =
+                c1Loop bounds
+                    tables
+                    here
+                    view
+                    (tables.piCubeRootLimitDivY + inC1 i0)
+                    (tables.piCubeRootLimitDivY + inC1 i1)
+                    0
+                    0
+                    sieved.selected
+
+            ( c2Sum, c2Factor ) =
+                c2Loop bounds tables here view (inC2 i0) (inC2 i1) c1Sum c1Factor
+
+            ( aSum, aFactor ) =
+                aItems bounds tables here view (inA i0) (inA i1) c2Sum c2Factor
+
+            ( ( bSum, bCount ), window ) =
+                if isLast then
+                    let
+                        ( _, sums, used ) =
+                            bWindows bounds tables view (bLow bounds here) (bHigh bounds here) 0x7FFFFFFF 0 0 sieved.window
+                    in
+                    ( sums, used )
+
+                else
+                    ( ( 0, 0 ), sieved.window )
+        in
+        ( { dSum = sieved.sum
+          , restSum = aSum - bSum
+          , restFactor = aFactor - bCount
+          , survivors =
+                if isLast then
+                    Counts.survivorsOfPage prefixes
+
+                else
+                    0
+          , reversePrimes = bCount
+          , dFactors = sieved.dFactors
+          , increments = increments
+          }
+        , { page = sieved.page
+          , prefixes = prefixes
+          , blocks = sieved.blocks
+          , selected = selected
+          , window = window
+          }
+        )
+
+
+clampTo : Int -> Int -> Int -> Int
+clampTo low high a =
+    max low (min high a)
+
+
+release : Partial -> Buffers
+release partial =
+    { page = partial.page
+    , prefixes = partial.prefixes
+    , blocks = partial.blocks
+    , selected = partial.selected
+    , window = partial.window
+    }
 
 
 finish : Bounds -> Tables -> Int -> Work -> ( Totals, Buffers )

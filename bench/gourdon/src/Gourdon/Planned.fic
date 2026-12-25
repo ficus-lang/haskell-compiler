@@ -1,0 +1,191 @@
+module Gourdon.Planned exposing (Options, Setup, defaults, pieces, primeCount, runPiece, setup)
+
+{-| `Gourdon.Split` with the expensive low pages cut into chunks of work units (`Gourdon.Plan`), so
+that the pieces cost about the same: at 10^16 the first pages alone take longer than the whole count
+should on 8 workers. The pieces run beside each other (`Farm`) and are merged in page and chunk
+order; the chunks of a page are added up before the page is merged, as in the Haskell's merge.
+
+GG-PLAN (docs/notes/GG-PLAN.md). MIT licence, see bench/gourdon/LICENSE.
+
+-}
+
+import Farm
+import Gourdon.Bounds as Bounds
+import Gourdon.Count as Count
+import Gourdon.Grades as Grades
+import Gourdon.Page as Page
+import Gourdon.Plan as Plan exposing (Chunk)
+import Task exposing (Task)
+import Vector exposing (Vector)
+import Word64 exposing (Word64)
+
+
+{-| `workers`: the worker threads (at most one: no page is cut). `perWorker`: pieces of work per
+worker that the planner aims at (the Haskell's 4); `floor`: see `Plan.chunks`. `window`: pieces under way at most. `graded`:
+page sizes from `Gourdon.Grades`; otherwise every page has the largest size, `pageBytes`.
+-}
+type alias Options =
+    { workers : Int, perWorker : Float, floor : Float, window : Int, graded : Bool, pageBytes : Int, alpha : Maybe Float }
+
+
+defaults : Int -> Options
+defaults workers =
+    { workers = workers, perWorker = 4, floor = 3, window = 24, graded = True, pageBytes = 0, alpha = Nothing }
+
+
+type alias Setup =
+    { plan : Count.Plan, merged : Count.Merged, chunks : Vector Chunk }
+
+
+setup : Options -> Word64 -> Setup
+setup options limit =
+    let
+        alpha =
+            Maybe.withDefault (Bounds.defaultAlpha limit) options.alpha
+
+        ( plan, merged ) =
+            Count.prepareFrom
+                (if options.pageBytes > 0 then
+                    Bounds.makeWithPages options.pageBytes alpha limit
+
+                 else
+                    Bounds.make alpha limit
+                )
+
+        b =
+            plan.bounds
+
+        sizeAt lowByte =
+            if options.graded then
+                Grades.sizeAt b.pageBytes lowByte
+
+            else
+                b.pageBytes
+
+        starts =
+            if options.graded then
+                Grades.pageStarts b.pageBytes b.sieveBytes
+
+            else
+                Vector.initialize ((b.sieveBytes + b.pageBytes - 1) // b.pageBytes) (\i -> i * b.pageBytes)
+
+        chunks =
+            if options.workers <= 1 then
+                Vector.map (\lowByte -> Plan.whole lowByte (sizeAt lowByte)) starts
+
+            else
+                Vector.fromList
+                    (Plan.chunks Plan.constants
+                        b
+                        plan.tables
+                        plan.carriers
+                        sizeAt
+                        starts
+                        (options.perWorker * toFloat options.workers)
+                        options.floor
+                    )
+    in
+    { plan = plan, merged = merged, chunks = chunks }
+
+
+{-| The pieces of the count: page start, size, first and end unit (for tests and the trace).
+-}
+pieces : Options -> Word64 -> List ( Int, Int, ( Int, Int ) )
+pieces options limit =
+    (setup options limit).chunks
+        |> Vector.toList
+        |> List.map (\c -> ( c.lowByte, c.pageBytes, ( c.from, c.to ) ))
+
+
+{-| The number of primes up to the limit.
+-}
+primeCount : Options -> Word64 -> Task String Int
+primeCount options limit =
+    if limit < 49 then
+        Task.succeed (Count.primeCount limit)
+
+    else
+        let
+            s =
+                setup options limit
+        in
+        Farm.inOrder options.window
+            (Vector.length s.chunks)
+            (\i -> runPiece s.plan (Vector.get i s.chunks))
+            (merge s.plan.carriers)
+            { merged = s.merged, pending = Nothing }
+            |> Task.map (\acc -> Count.sumOfTerms s.plan acc.merged)
+
+
+type alias Acc =
+    { merged : Count.Merged, pending : Maybe Page.Totals }
+
+
+{-| One piece; `Nothing` is page 0 whole (not reached).
+-}
+runPiece : Count.Plan -> Maybe Chunk -> ( Bool, Page.Totals )
+runPiece plan found =
+    case found of
+        Just chunk ->
+            let
+                whole =
+                    plan.bounds
+
+                bounds =
+                    { whole | pageBytes = chunk.pageBytes }
+
+                buffers =
+                    Page.newBuffers bounds
+            in
+            ( chunk.last
+            , if chunk.from == 0 && chunk.last then
+                Tuple.first (Page.runPage bounds plan.tables plan.carriers chunk.lowByte buffers)
+
+              else
+                Tuple.first (Page.runRange bounds plan.tables plan.carriers chunk.lowByte chunk.from chunk.to buffers)
+            )
+
+        Nothing ->
+            ( True, Tuple.first (Page.runPage plan.bounds plan.tables plan.carriers 0 (Page.newBuffers plan.bounds)) )
+
+
+merge : Int -> ( Bool, Page.Totals ) -> Acc -> Acc
+merge carriers ( last, totals ) acc =
+    let
+        sum =
+            case acc.pending of
+                Nothing ->
+                    totals
+
+                Just before ->
+                    add carriers before totals
+    in
+    if last then
+        { merged = Count.merge carriers sum acc.merged, pending = Nothing }
+
+    else
+        { merged = acc.merged, pending = Just sum }
+
+
+{-| The totals of two chunks of one page. Their factor and increment entries are those of different
+base primes (zero elsewhere), and only the last chunk counts survivors.
+-}
+add : Int -> Page.Totals -> Page.Totals -> Page.Totals
+add carriers a b =
+    { dSum = a.dSum + b.dSum
+    , restSum = a.restSum + b.restSum
+    , restFactor = a.restFactor + b.restFactor
+    , survivors = a.survivors + b.survivors
+    , reversePrimes = a.reversePrimes + b.reversePrimes
+    , dFactors = addVectors 0 carriers b.dFactors a.dFactors
+    , increments = addVectors 0 carriers b.increments a.increments
+    }
+
+
+addVectors : Int -> Int -> Vector Int -> Vector Int -> Vector Int
+addVectors i end from into =
+    if i >= end then
+        into
+
+    else
+        addVectors (i + 1) end from (Vector.update i (\v -> v + Maybe.withDefault 0 (Vector.get i from)) into)
