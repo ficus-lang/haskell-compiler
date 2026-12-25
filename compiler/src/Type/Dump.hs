@@ -36,6 +36,10 @@ module Type.Dump
 --
 -- The same walk is the completeness check: every node that the recorder should
 -- have a key for is looked up, and a missing one is counted as a problem.
+--
+-- CS-3: a build to C needs the facts (Ficus.Mono.Facts) and the count of the problems, not the text. Without `_showing` no
+-- type is rendered and no line is made; the counts that only the text shows (defaulted, equality uses) stay 0. What is not
+-- wanted is skipped by an `if` around it, not left to laziness: the self-hosted compiler evaluates arguments.
 
 
 import Control.Monad (forM_, when)
@@ -126,6 +130,7 @@ data Ctx =
     , _inGroups :: Set.Set String                    -- groups whose definitions are being walked
     , _owned :: Map.Map String String               -- scheme variable -> token naming its owner definition and index
     , _patOwned :: Map.Map String (String, Int)     -- (DESTRUCT-poly) a variable that a let pattern generalizes -> its owner `_d`, for the facts only
+    , _showing :: Bool                              -- CS-3: the text is wanted
     , _patNames :: Map.Map N.Name (String, Map.Map String Int, TType)   -- a name such a pattern binds -> `_d`, the index of each of its variables, the type of the name
     }
 
@@ -134,11 +139,11 @@ data Ctx =
 -- RENDER
 
 
-render :: Can.Module -> Typed -> Result
-render (Can.Module home _ _ decls unions _ _ _) typed =
+render :: Bool -> Can.Module -> Typed -> Result
+render showing (Can.Module home _ _ decls unions _ _ _) typed =
   let
     topDefs = declsToDefs decls
-    ctx = mkCtx home decls typed
+    ctx = (mkCtx home decls typed) { _showing = showing }
     start = W [] 0 0 0 0 0 [] Set.empty Map.empty Set.empty Map.empty [] [] []
     w = execState (walkModule ctx home unions topDefs) start
     unvisited = Map.size (_nodes typed) - Set.size (_seen w)
@@ -167,14 +172,14 @@ mkCtx home decls typed =
   let
     topDefs = declsToDefs decls
     vals = Map.fromList [ (defName d, Left (defKeyOf d)) | d <- topDefs ]
-    ctx0 = Ctx typed Set.empty vals 0 home (Set.fromList [ defKeyOf d | d <- topDefs ]) Map.empty "" Set.empty Map.empty Map.empty Map.empty
+    ctx0 = Ctx typed Set.empty vals 0 home (Set.fromList [ defKeyOf d | d <- topDefs ]) Map.empty "" Set.empty Map.empty Map.empty False Map.empty
   in
   ctx0 { _groups = groupsOfDecls ctx0 decls }
 
 
 walkModule :: Ctx -> ModuleName.Canonical -> Map.Map T.Name Can.Union -> [Can.Def] -> M ()
 walkModule ctx home unions defs =
-  do  emit (ctx { _depth = 0 }) ("module " ++ moduleChars home)
+  do  if _showing ctx then emit (ctx { _depth = 0 }) ("module " ++ moduleChars home) else return ()
       walkUnions ctx home unions
       forM_ defs $ \def ->
         do  modify' (\w -> w { _display = Map.empty, _usedNames = Set.empty })
@@ -231,7 +236,7 @@ packLine = BL.toStrict . BB.toLazyByteString . BB.stringUtf8
 problem :: Ctx -> String -> M ()
 problem ctx msg =
   do  modify' (\w -> w { _bad = _bad w + 1 })
-      emit ctx ("!! " ++ msg)
+      if _showing ctx then emit ctx ("!! " ++ msg) else return ()
 
 
 regionText :: A.Region -> String
@@ -265,11 +270,12 @@ walkDef ctx def =
       problem ctx ("no scheme recorded for definition " ++ N.toChars name ++ " at " ++ regionText region)
 
     Just scheme ->
-      do  shown <- showScheme ctx scheme
-          let did = defIdOf ctx (defKeyOf def)
-          sigText <- sigOf ctx scheme
-          emit ctx ("def " ++ N.toChars name ++ " :: " ++ shown ++ "    [" ++ regionText region ++ "]"
-                    ++ "   id: " ++ did ++ "   sig: " ++ sigText ++ "   kinds: " ++ kindsText scheme ++ groupText ctx def)
+      do  let did = defIdOf ctx (defKeyOf def)
+          if not (_showing ctx) then return () else
+            do  shown <- showScheme ctx scheme
+                sigText <- sigOf ctx scheme
+                emit ctx ("def " ++ N.toChars name ++ " :: " ++ shown ++ "    [" ++ regionText region ++ "]"
+                          ++ "   id: " ++ did ++ "   sig: " ++ sigText ++ "   kinds: " ++ kindsText scheme ++ groupText ctx def)
           modify' (\w -> w { _fDefs = Facts.DefFact did (kindList scheme) False : _fDefs w })
           let owned' = List.foldl' (\m (u, i) -> Map.insertWith (\_ old -> old) u (varToken did i) m) (_owned ctx) (canonVars scheme)
           let inner = ctx { _scope = Set.union (_scope ctx) (Set.fromList (map fst (tvars scheme))), _depth = _depth ctx + 1, _owned = owned'
@@ -469,6 +475,20 @@ groupText ctx def =
       ++ (case def of { Can.TypedDef {} -> " ann"; Can.Def {} -> " inferred" })
 
 
+-- is it a use inside the definitions of its own group (`use: rec`)?
+isGroupUse :: Ctx -> Can.Expr_ -> Bool
+isGroupUse ctx e =
+  case e of
+    Can.VarLocal name -> byName name
+    Can.VarTopLevel _ name -> byName name
+    _ -> False
+  where
+    byName name =
+      case Map.lookup name (_vals ctx) of
+        Just (Left key) -> maybe False (\(gid, _) -> Set.member gid (_inGroups ctx)) (Map.lookup key (_groups ctx))
+        _ -> False
+
+
 useGroupText :: Ctx -> Can.Expr_ -> String
 useGroupText ctx e =
   case e of
@@ -496,9 +516,12 @@ nodeLine ctx region e =
         Just raw ->
           do  noteTopRef ctx e
               destructUse ctx e raw
-              (shown, extra) <- typeText ctx raw
-              inst <- instanceText ctx e raw
-              emit ctx (regionText region ++ " " ++ Recorder.exprKind e ++ " :: " ++ shown ++ extra ++ calleeText ctx e ++ useGroupText ctx e ++ inst)
+              if _showing ctx
+                then
+                  do  (shown, extra) <- typeText ctx raw
+                      inst <- instanceText ctx e raw
+                      emit ctx (regionText region ++ " " ++ Recorder.exprKind e ++ " :: " ++ shown ++ extra ++ calleeText ctx e ++ useGroupText ctx e ++ inst)
+                else () <$ instanceText ctx e raw
 
 
 
@@ -514,8 +537,9 @@ walkPattern ctx (A.At region p) =
           problem ctx ("missing type for pattern " ++ Recorder.patKind p ++ " at " ++ regionText region)
 
         Just raw ->
-          do  (shown, extra) <- typeText ctx raw
-              emit ctx (regionText region ++ " " ++ Recorder.patKind p ++ varName p ++ " :: " ++ shown ++ extra)
+          if not (_showing ctx) then return () else
+            do  (shown, extra) <- typeText ctx raw
+                emit ctx (regionText region ++ " " ++ Recorder.patKind p ++ varName p ++ " :: " ++ shown ++ extra)
       let sub = ctx { _depth = _depth ctx + 1 }
       case p of
         Can.PAnything -> return ()
@@ -813,7 +837,12 @@ instanceText ctx e raw =
 
         Right subst ->
           do  modify' (\w -> w { _ok = _ok w + 1 })
-              let dead n = not (Set.member n (_scope ctx))
+              useFact scheme subst
+              if _showing ctx then shownInstance scheme subst else return ""
+  where
+    shownInstance :: TType -> Subst -> M String
+    shownInstance scheme subst =
+          do  let dead n = not (Set.member n (_scope ctx))
               parts <- mapM (bindingText dead) (Map.toList subst)
               let real = [ p | Just p <- parts ]
               case equalityUse e of
@@ -825,7 +854,21 @@ instanceText ctx e raw =
                                        , _eqFuns = if atFun then (opName ++ " " ++ List.intercalate "," shown) : _eqFuns w else _eqFuns w })
               substPart <- substText scheme subst
               return ((if null real then "" else "   instance: " ++ List.intercalate ", " real) ++ substPart)
-  where
+
+    -- the use as a fact: what each variable of the scheme that is not itself again is bound to
+    useFact :: TType -> Subst -> M ()
+    useFact scheme subst =
+      let factBinds =
+            [ (i, ownersOf ctx value)
+            | (u, i) <- canonVars scheme
+            , Just value <- [Map.lookup u subst]
+            , not (isIdentity u value && not isRecUse)
+            ]
+      in
+      case (calleeId ctx e, factBinds) of
+        (Just callee, _ : _) -> modify' (\w -> w { _fUses = Facts.UseFact callee factBinds : _fUses w })
+        _ -> return ()
+
     -- the substitution as data, in the callee's canonical variable names
     substText scheme subst =
       do  let ownedNames = [ (u, tok) | (u, tok) <- Map.toList (_owned ctx) ]
@@ -842,23 +885,13 @@ instanceText ctx e raw =
                           return (Just ("v" ++ show i ++ " := " ++ shown)))
               (canonVars scheme)
           let present = [ x | Just x <- entries ]
-          let factBinds =
-                [ (i, owners)
-                | (u, i) <- canonVars scheme
-                , Just value <- [Map.lookup u subst]
-                , not (isIdentity u value && not isRecUse)
-                , let owners = ownersOf ctx value
-                ]
-          case (calleeId ctx e, present) of
-            (Just callee, _ : _) -> modify' (\w -> w { _fUses = Facts.UseFact callee factBinds : _fUses w })
-            _ -> return ()
           return (if null present then "" else "   sig#: " ++ sigHash sig ++ "   subst: " ++ List.intercalate ", " present)
 
     -- A1: a use inside the callee's own group is at the group's own variables. Its subst is
     -- written in full (identity entries too): the callee's variable is the owner's (`<<owner|vK>>`).
     -- A variable of the group that the owner's signature does not contain is dead in the owner and
     -- is defaulted like any dead variable (`ref` or `Int`, by kind).
-    isRecUse = useGroupText ctx e == "   use: rec"
+    isRecUse = isGroupUse ctx e
 
     -- the signature is shown as on the callee's own `def` line: there the variables of the group's
     -- members were not yet owned by them, so inside the group they are v0, v1, ... again
@@ -1000,21 +1033,24 @@ walkUnions ctx home unions =
     do  modify' (\w -> w { _display = Map.empty, _usedNames = Set.empty })
         let typeName = N.toChars (T.nameToName tname)
         let layout = case opts of { Can.Normal -> "normal"; Can.Enum -> "enum"; Can.Unbox -> "unbox" }
-        emit ctx ("type " ++ typeName ++ "   id: " ++ moduleChars home ++ "." ++ typeName
-                  ++ "   params: " ++ show (length vars) ++ "   ctors: " ++ show numAlts ++ "   layout: " ++ layout)
+        if _showing ctx
+          then emit ctx ("type " ++ typeName ++ "   id: " ++ moduleChars home ++ "." ++ typeName
+                         ++ "   params: " ++ show (length vars) ++ "   ctors: " ++ show numAlts ++ "   layout: " ++ layout)
+          else return ()
         let result = canToTType (Can.TType home tname (map Can.TVar vars))
         forM_ alts $ \(Can.Ctor cname index arity fields) ->
           do  let fieldTypes = map canToTType fields
               let scheme = foldr TFun result fieldTypes
-              let names = [ (u, "v" ++ show i) | (u, i) <- canonVars scheme ]
-              shownFields <- withNames names (mapM showType fieldTypes)
-              sig <- withNames names (showType scheme)
               modify' (\w -> w { _fDefs = Facts.DefFact (moduleChars home ++ "." ++ N.toChars cname) (kindList scheme) True : _fDefs w })
-              emit (ctx { _depth = _depth ctx + 1 })
-                ("ctor " ++ N.toChars cname ++ "   id: " ++ moduleChars home ++ "." ++ N.toChars cname
-                 ++ "   tag: " ++ show (Index.toMachine index) ++ "   arity: " ++ show arity
-                 ++ "   fields: " ++ List.intercalate " ;; " shownFields
-                 ++ "   sig: " ++ sig ++ "   kinds: " ++ kindsText scheme)
+              if not (_showing ctx) then return () else
+                do  let names = [ (u, "v" ++ show i) | (u, i) <- canonVars scheme ]
+                    shownFields <- withNames names (mapM showType fieldTypes)
+                    sig <- withNames names (showType scheme)
+                    emit (ctx { _depth = _depth ctx + 1 })
+                      ("ctor " ++ N.toChars cname ++ "   id: " ++ moduleChars home ++ "." ++ N.toChars cname
+                       ++ "   tag: " ++ show (Index.toMachine index) ++ "   arity: " ++ show arity
+                       ++ "   fields: " ++ List.intercalate " ;; " shownFields
+                       ++ "   sig: " ++ sig ++ "   kinds: " ++ kindsText scheme)
 
 
 
@@ -1061,11 +1097,12 @@ emitInitOrder ctx defs =
         do  let needs = Set.filter (/= i) (Set.intersection valueIds (reach i))
             modify' (\w -> w { _fInits = Facts.InitFact i n value (byOrder needs) (value && not (Set.null needs))
                                          (case Map.lookup (defKeyOf d) (_groups ctx) of { Just (gid, True) -> Just gid; _ -> Nothing }) : _fInits w })
-            emit ctx ("init: " ++ show n ++ "   id: " ++ i ++ "   kind: " ++ (if value then "value" else "function")
-                      ++ "   reads: " ++ List.intercalate "," (byOrder (readsOf i))
-                      ++ "   needs: " ++ List.intercalate "," (byOrder needs)
-                      ++ (if value then "   init-dep: " ++ (if Set.null needs then "no" else "yes") else "")
-                      ++ groupSuffix d)
+            if not (_showing ctx) then return () else
+              emit ctx ("init: " ++ show n ++ "   id: " ++ i ++ "   kind: " ++ (if value then "value" else "function")
+                        ++ "   reads: " ++ List.intercalate "," (byOrder (readsOf i))
+                        ++ "   needs: " ++ List.intercalate "," (byOrder needs)
+                        ++ (if value then "   init-dep: " ++ (if Set.null needs then "no" else "yes") else "")
+                        ++ groupSuffix d)
   where
     isValue d = case d of { Can.Def _ args _ -> null args; Can.TypedDef _ _ args _ _ -> null args }
     groupSuffix d = case Map.lookup (defKeyOf d) (_groups ctx) of { Just (gid, True) -> "   group: " ++ gid; _ -> "" }

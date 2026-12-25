@@ -11,11 +11,17 @@ module Ficus.Mono.CGen.ReplayStub
   ) where
 
 
+import Ficus.Mono.CGen.Pieces (Piece(..))
+
+
 stubLine :: String
 stubLine = "static void fic_sched_run(void) { fic_browser_replay(); }     /* DOM-c: the reactor parks here; natively the test replay */"
 
 
--- | The C text without the stub line, when the scheduler is in the program (the first argument)
-dropStub :: Bool -> String -> String
+-- | The C without the stub line, when the scheduler is in the program (the first argument). The line is among those that stay lines
+-- (Ficus.Mono.CGen.Base.loosely: everything after the initialiser)
+dropStub :: Bool -> [Piece] -> [Piece]
 dropStub usesSched body =
-  if usesSched then unlines (filter (/= stubLine) (lines body)) else body
+  if usesSched then filter (not . isStub) body else body
+  where
+    isStub p = case p of { Loose l -> l == stubLine; Packed _ _ -> False }

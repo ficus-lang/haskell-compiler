@@ -34,6 +34,8 @@ import qualified Ficus.DevBuild as DevBuild
 import qualified Ficus.Flags as Flags
 import qualified GitCommands
 import qualified Ficus.Mono.CGen as CGen
+import Ficus.Mono.CGen.Pieces (CText(..))
+import qualified Ficus.Mono.CGen.Pieces as Pieces
 import qualified Ficus.Timings as Timings
 import qualified Ficus.Mono.VecView as VecView
 import qualified Ficus.Mono.Stdin as Stdin
@@ -323,8 +325,8 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
   do  desiredMode <- getMode debug optimize
       Task.io Timings.start
       case maybeOutput0 of
-        Just (Types _) -> Task.io (Flags.setTypedOutput True)
-        Just (Mono _)  -> Task.io (Flags.setTypedOutput True >> Flags.setKeepModules True)
+        Just (Types _) -> Task.io (Flags.setTypedOutput True >> Flags.setTypesText True)
+        Just (Mono _)  -> Task.io (Flags.setTypedOutput True >> Flags.setTypesText True >> Flags.setKeepModules True)
         Just (FicC _)  -> Task.io (Flags.setTypedOutput True >> Flags.setKeepModules True)
         Just (Exe _ _) -> Task.io (Flags.setTypedOutput True >> Flags.setKeepModules True)
         Just (Page _ _ _) -> Task.io (Flags.setTypedOutput True >> Flags.setKeepModules True)
@@ -643,14 +645,14 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                     Left errs -> failWith errs
                                     -- R4b: a native .gui is the reactor too, with the reactor's limits and its own words for them
                                     -- GUI-R4e: asynchronous extern tasks are allowed there (the GUI host polls fic_post's wake fd); Console reads are not
-                                    Right text | Just (plan, _) <- guiApp, Just _ <- GuiApp.nativeDir plan, Stdin.bodyUsesStdin text -> failWith [GuiApp.nativeUnsupportedProblem (GuiApp._out plan)]
-                                    Right text | wasm, not (GuiApp.nativeBuild guiApp), Just why <- Stdin.wasmRefusal text -> failWith [why]     -- FFI-e2; IO-c: Console reads
-                                    Right text | not wasm, Just why <- WebFile.nativeRefusal text, not (WebHttp.httpUsed text) -> failWith [why]     -- WEB-file
-                                    Right text | not wasm, Just why <- WebHttp.nativeRefusal text -> failWith [why]     -- WEB-http
+                                    Right cText | Just (plan, _) <- guiApp, Just _ <- GuiApp.nativeDir plan, Stdin.bodyUsesStdin (ctDigest cText) -> failWith [GuiApp.nativeUnsupportedProblem (GuiApp._out plan)]
+                                    Right cText | wasm, not (GuiApp.nativeBuild guiApp), Just why <- Stdin.wasmRefusal (ctDigest cText) -> failWith [why]     -- FFI-e2; IO-c: Console reads
+                                    Right cText | not wasm, Just why <- WebFile.nativeRefusal (ctDigest cText), not (WebHttp.httpUsed (ctDigest cText)) -> failWith [why]     -- WEB-file
+                                    Right cText | not wasm, Just why <- WebHttp.nativeRefusal (ctDigest cText) -> failWith [why]     -- WEB-http
                                     -- DIST-3: only `ficus run` builds an executable that is not shown (Run)
-                                    Right text | Exe _ False <- out, entry : _ <- paths, Just why <- Dist.browserRunRefusal entry text -> failWith [why]
-                                    Right text ->
-                                      do  Task.io (Timings.lap "C generation" (Timings.text text))
+                                    Right cText | Exe _ False <- out, entry : _ <- paths, Just why <- Dist.browserRunRefusal entry (ctDigest cText) -> failWith [why]
+                                    Right cText ->
+                                      do  Task.io (Timings.lap "C generation" (Timings.text (ctDigest cText)))
                                           -- DEV-1: a development build looks for a fast C compiler
                                           shims <- if dev then Task.io (DevMode.hasShims root) else return False
                                           let onHost = not (Win64.isWindows targetFlag || Win64.isWindows (Win64.hostTarget (windowsOut maybeOutput) Nothing))     -- Win64 finds its own
@@ -658,8 +660,8 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                           Task.io (if dev then Reporting.note style DevMode.note else return ())
                                           Task.io (Threads.noteC style (wasm && not (GuiApp.nativeBuild guiApp)) ccFlag (Maybe.isJust maybeExe) program')     -- T1c-4
                                           case maybeExe of
-                                            Nothing -> generate writer style target (B.stringUtf8 text) (Build.getRootNames artifacts)
-                                            Just _ -> Task.io (Dir.createDirectoryIfMissing True (FP.takeDirectory target) >> File.writeBuilder writer target (B.stringUtf8 text))
+                                            Nothing -> generate writer style target (Pieces.builder cText) (Build.getRootNames artifacts)
+                                            Just _ -> Task.io (Dir.createDirectoryIfMissing True (FP.takeDirectory target) >> File.writeBuilder writer target (Pieces.builder cText))
                                           Task.io (Timings.lap "C writing" ())
                                           -- E3a (D2): the host's header `<Module>_ports.h` beside the C, for a program with ports or flags
                                           let mainName = case Build.getRootNames artifacts of { NE.List m _ -> Module.toChars m }

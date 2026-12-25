@@ -25,7 +25,7 @@ import qualified Ficus.Mono.Sized as Sized
 import qualified Ficus.Mono.Derived as Derived
 import qualified Ficus.Mono.Erase as Erase
 
-import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, HKey(..), failUnit, helper, needObj, needClass, clsOf, ctorsOf)
+import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, settle, indented, HKey(..), failUnit, helper, needObj, needClass, clsOf, ctorsOf)
 import Ficus.Mono.CGen.CText (unusedOk, boxedClass, abiClass, wordSel, wordMk)
 import Ficus.Mono.CGen.Structs (isConcType, isLazyType, isVectorType)
 import Ficus.Mono.CGen.Values (sitePre, sitePost, adapt, adaptOwn, dupVars', allocObj, nullaryOwned, structField, tagOf, fl, readF)
@@ -78,6 +78,7 @@ genHelpers info =
         (k, n) : rest ->
           do  modify' (\g -> g { gPending = rest, gWhere = n })
               genHelper info k n
+              settle
               genHelpers info
 
 

@@ -1,6 +1,8 @@
 module Ficus.Flags
   ( setTypedOutput
   , getTypedOutput
+  , setTypesText
+  , getTypesText
   , setKeepModules
   , getKeepModules
   , setExtraSrcDir
@@ -44,6 +46,24 @@ setTypedOutput =
 getTypedOutput :: IO Bool
 getTypedOutput =
   readIORef typedOutputRef
+
+
+-- CS-3: the text of the type dumps is wanted (`--output=x.types`, and x.mono, which writes x.types beside it). A build to C reads
+-- only the facts found with it
+{-# NOINLINE typesTextRef #-}
+typesTextRef :: IORef Bool
+typesTextRef =
+  unsafePerformIO (newIORef False)
+
+
+setTypesText :: Bool -> IO ()
+setTypesText =
+  writeIORef typesTextRef
+
+
+getTypesText :: IO Bool
+getTypesText =
+  readIORef typesTextRef
 
 
 -- the canonical modules and their recorded types are kept for the specializer (`--output=x.c`)

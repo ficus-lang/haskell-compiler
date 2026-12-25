@@ -59,7 +59,7 @@ import qualified Ficus.Mono.StrideGuardCheck as StrideGuardCheck
 import qualified Ficus.Mono.Sized as Sized
 import qualified Ficus.Mono.CaseSwitch as CaseSwitch
 
-import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, failWith, isFunction, siteMark, HKey(..), helperMark, helper, isJustV)
+import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, settle, loosely, indented, failWith, isFunction, siteMark, HKey(..), helperMark, helper, isJustV)
 import Ficus.Mono.CGen.CText (constText, functionName, globalName, valueName, signature, staticString)
 import Ficus.Mono.CGen.Structs (structsOf, allObjects, structDef)
 import Ficus.Mono.CGen.Values (allocSitesOn, siteBlock)
@@ -68,6 +68,8 @@ import Ficus.Mono.CGen.Closures (closureSection)
 import Ficus.Mono.CGen.Helpers (genHelpers)
 import Ficus.Mono.CGen.Functions (genFunction, genValue)
 import qualified Ficus.Mono.CGen.StaticData as StaticData
+import qualified Ficus.Mono.CGen.Pieces as Pieces
+import Ficus.Mono.CGen.Pieces (CText(..), Piece(..))
 import qualified Ficus.Mono.CGen.ReplayStub as ReplayStub
 import qualified Ficus.Mono.CGen.ClosureRet as ClosureRet
 import qualified Ficus.Mono.CGen.ClosureSlots as ClosureSlots
@@ -79,18 +81,18 @@ import Ficus.Mono.CGen.Entry (workerInit, stepperSection, stepperMain, appStart,
 
 
 -- | the C text of a program, or the messages
-generate :: Bool -> MProgram -> Either [String] String
+generate :: Bool -> MProgram -> Either [String] CText
 generate = generateWith []
 
 
 -- | E2: with the order of the effect managers of Elm's JS output (Ficus.Mono.ManagerOrder; Make computes it when the program has managers)
-generateWith :: [Entry] -> Bool -> MProgram -> Either [String] String
+generateWith :: [Entry] -> Bool -> MProgram -> Either [String] CText
 generateWith = generateFor True
 
 
 -- | T1c-2: `native` says the build may run threads (a native executable, C file or .gui; not WASM): such a program is an MT
 -- program when it reaches Concurrent.spawn (Ficus.Mono.MtSelect)
-generateFor :: Bool -> [Entry] -> Bool -> MProgram -> Either [String] String
+generateFor :: Bool -> [Entry] -> Bool -> MProgram -> Either [String] CText
 generateFor native order rcMode program =
   let mt = MtSelect.select native program in
   case mpMain program of
@@ -110,16 +112,22 @@ generateFor native order rcMode program =
                     (LeafInline.hotLeaves clones (mpMain program) [ Maybe.maybeToList (mdBody f) | (_, f) <- Map.elems strided ])
         strided = if rcMode then Map.intersectionWith (,) (mpStrides program) (StrideGuardCheck.strideFastDefs program (captures clones)) else Map.empty
         -- by name: gFast and gMt are both Bool (RANGE-3 review, N1), and a field left out is an error (see the top)
-        g0 = G { gOut = [], gIndent = 0, gTmp = 0, gErrors = [], gSelf = Nothing, gSelfParams = [], gLooped = False, gWhere = ""
+        g0 = G { gOut = [], gDone = [], gWords = Pieces.noWords, gIndent = 0, gTmp = 0, gErrors = [], gSelf = Nothing, gSelfParams = [], gLooped = False, gWhere = ""
                , gHelpers = Map.empty, gPending = [], gProtos = [], gExtraObjs = Set.empty, gExtraStructs = Set.empty, gNullary = Set.empty
                , gRc = rcMode, gStrings = Map.empty, gVecDescs = Set.empty, gSite = "", gSiteTab = [], gSiteN = 0, gWhat = ""
                , gSwitch = False, gUniq = Set.empty, gDispatch = Nothing, gFast = False, gJumps = Map.empty, gMt = mt
                , gNames = Map.empty, gLive = Set.empty, gBlock = Set.empty, gRets = Map.empty, gSlots = Map.empty }
         final = execState (program' info root clones) g0
+        -- CS-3: the searches below read digests of the C (Ficus.Mono.CGen.Pieces): `written`, of what the generator wrote, and `body`,
+        -- of what is left of it with the lines that are put in here
+        done = reverse (gDone final)
+        digestOf known ps = Pieces.digest (List.foldl' Pieces.wordsOf known [ l | Loose l <- ps ]) (concatMap wholeOf ps)
+        wholeOf p = case p of { Packed _ ls -> ls; Loose l -> Pieces.kept l }
+        written = digestOf (gWords final) done
       in
       case reverse (gErrors final) of
         -- DOM-d: Browser.Events and Browser.Navigation need a page (their kernels use the browser program's runtime)
-        [] | null (BrowserProgram.viewOf byId0 root), any (\l -> "fic_bx_" `List.isInfixOf` l) (gOut final) ->
+        [] | null (BrowserProgram.viewOf byId0 root), "fic_bx_" `List.isInfixOf` written ->
           Left [ "This program uses Browser.Events or Browser.Navigation, which need a page: main must be Browser.element, "
                  ++ "Browser.document or Browser.application (Browser.sandbox has no subscriptions or commands)." ]
         [] ->
@@ -127,13 +135,27 @@ generateFor native order rcMode program =
                       ++ map objectDef (Set.toList (gExtraObjs final)) ++ concatMap vecDescDef (Set.toList (gVecDescs final)) ++ reverse (gProtos final)
                       ++ [ "static fic_hdr fic_nul" ++ show t ++ " = { FIC_IMMORTAL, " ++ show t ++ "u, 0, 0 };" | t <- Set.toList (gNullary final), t > 1 ]
                       ++ [ staticString str i | (str, i) <- Map.toList (gStrings final) ]
-              lazyOut = lazyUsed (unlines (filter (not . isLazyLine) (gOut final)))
+              lazyOut = lazyUsed (digestOf (gWords final) [ p | p <- done, not (isLazyPiece p) ])
               -- COMPAT-FIX1 (1): a browser program without managers that still gets the scheduler (elm/file) keeps fic_sched.h's loop only
-              body = if isJustV (iView info) && null (iMgrs info) then ReplayStub.dropStub usesSched body0 else body0
-              body0 = unlines (concatMap (\l -> if isLazyLine l then [ unLazy l | lazyOut ] else if l == helperMark then extra else if l == siteMark then (if mt then MtSites.siteBlockMt else siteBlock) (reverse (gSiteTab final)) else if l == CaseSwitch.pragmaMark then (if gSwitch final then CaseSwitch.gccPragma else []) else if l == "  /* PK_RELEASE */" then [ "  fic_us_release();" | pkUsed ] else [l]) (reverse (gOut final)))
+              pieces = if isJustV (iView info) && null (iMgrs info) then ReplayStub.dropStub usesSched pieces0 else pieces0
+              body = if isJustV (iView info) && null (iMgrs info) then digestOf bodyWords pieces else body0
+              (extraPiece, bodyWords) = Pieces.pack (gWords final) extra
+              pieces0 = concatMap finished done
+              finished p =
+                case p of
+                  Packed _ _ -> [p]
+                  Loose l
+                    | isLazyLine l -> [ Loose (unLazy l) | lazyOut ]
+                    | l == helperMark -> [extraPiece]
+                    | l == siteMark -> map Loose ((if mt then MtSites.siteBlockMt else siteBlock) (reverse (gSiteTab final)))
+                    | l == CaseSwitch.pragmaMark -> map Loose (if gSwitch final then CaseSwitch.gccPragma else [])
+                    | l == "  /* PK_RELEASE */" -> [ Loose "  fic_us_release();" | pkUsed ]
+                    | otherwise -> [p]
+              body0 = digestOf bodyWords pieces0
+              isLazyPiece p = case p of { Loose l -> isLazyLine l; Packed _ _ -> False }
               isLazyLine l = lazyMark `List.isPrefixOf` dropWhile (== ' ') l
               unLazy l = let (ind, rest) = span (== ' ') l in ind ++ drop (length lazyMark) rest
-              pkUsed = any (\l -> any (`List.isInfixOf` l) ["fic_pk_", "fic_us_slice("]) (gOut final)     -- the position cache of the string kernels (fic_us_at)
+              pkUsed = any (`List.isInfixOf` written) ["fic_pk_", "fic_us_slice("]     -- the position cache of the string kernels (fic_us_at)
               -- the closure runtime (words, apply functions) only for programs that use closures, the sort runtime for sorts
               usesSched = any (`List.isInfixOf` body0) ["fic_task_", "fic_bag_leaf", "fic_bag_batch", "fic_bag_map", "fic_mgr_def", "fic_file_"]     -- WEB-file: its tasks
               -- T1a: a program that calls a kernel of Concurrent gets the patched scheduler and runtime/fic_conc.h after it
@@ -162,11 +184,8 @@ generateFor native order rcMode program =
               schedText = if mtConc then either (\e -> "#error \"" ++ e ++ "\"\n") id (MtSched.patchSched schedText8) else schedText8
               usesPorts = any (`List.isInfixOf` body) ["fic_app_start", "fic_port_in_def", "fic_port_out_def"]
               builderCheck = FfiBuilderCheck.patchBuilders (ExternAsync.usesAsync body)     -- R2 #4: the builders' thread check
-          in -- T5-E2: what reads the generator's state (`final`, which holds every line of the C text) is evaluated before the result is
-             -- built, so that no unevaluated thunk keeps the lines alive while `body`, a second copy of the text, is made and written:
-             -- the C step of the translated compiler (82 MB of C, a String of 24 bytes a character) peaked at 9.8 GB
-             extra `seq` lazyOut `seq` pkUsed `seq`
-             Right ((if usesSched then "#define _POSIX_C_SOURCE 200809L      /* E2: the clock and the timers of runtime/fic_sched.h */\n" else "")
+              top =
+                   ((if usesSched then "#define _POSIX_C_SOURCE 200809L      /* E2: the clock and the timers of runtime/fic_sched.h */\n" else "")
                     ++ (if rcMode then "#define FIC_RC 1\n" else "") ++ MtMode.mtDefine mt ++ MtExit.exitRuntime mtConc ++ MtMode.pick mt prelude preludeMt ++ "\n"     -- T1c-1, T1c-2: MT by the reachability of spawn
                     ++ (if MonoExtern.protoMarker `List.isInfixOf` body || usesIoRt then builderCheck (MtMode.pick mtConc ffiRuntime ffiRuntimeMt) ++ "\n" else "")     -- FFI-a1; IO-b: fic_io.h's strings
                     ++ (if MonoExtern.userExterns body then builderCheck (MtMode.pick mtConc ffiVecRuntime ffiVecRuntimeMt) ++ "\n" else "")     -- FFI-b
@@ -213,7 +232,8 @@ generateFor native order rcMode program =
                     ++ ExternTask.runtimeAfterWith mtConc (ExternAsync.runtimeMid body) body usesPorts      -- FFI-e1 (FFI-e2: the thread check)
                     ++ ExternAsync.runtimeAfter mtConc body               -- FFI-e2
                     ++ (if Stdin.bodyUsesStdin body then Stdin.stdinRuntime ++ "\n" else "")     -- IO-c: Console's reads
-                    ++ "\n" ++ body)
+                    ++ "\n")
+          in Right (CText top pieces (top ++ body))
         errs -> Left errs
 
 
@@ -221,6 +241,7 @@ program' :: Info -> CloneId -> [MDef] -> CG ()
 program' info root clones =
   do  emit "/* generated by the Ficus compiler (stage iii, slice 3b): do not edit */"
       when allocSitesOn (emit siteMark)
+      loosely
       emit ""
       mapM_ emit (concatMap structDef (structsOf clones))
       mapM_ emit (map objectDef (allObjects clones))
@@ -235,16 +256,19 @@ program' info root clones =
       forM_ allValues (\d -> emit ("static " ++ classType (mdResult d) ++ " " ++ globalName d ++ ";"))
       forM_ values (\d -> emit ("static " ++ classType (mdResult d) ++ " " ++ valueName d ++ "(void);"))
       emit ""
+      settle
       emit helperMark
       emit CaseSwitch.pragmaMark
+      loosely
       let closures = StaticData.staticClosureClones info statics clones
       -- CLO-RET: decided before any closure or call is written
       let rets = ClosureRet.signatures (iClones info) closures clones
       modify' (\g -> g { gRets = rets, gSlots = ClosureSlots.signatures info (Map.size rets) closures })
       closureSection info closures
       staticChecks <- StaticData.staticSection info clones statics
-      forM_ funs (genFunction info)
-      forM_ values (genValue info)
+      settle
+      forM_ funs (\d -> genFunction info d >> settle)
+      forM_ values (\d -> genValue info d >> settle)
       -- E2 step 7: the decoders of the incoming ports, which fic_main names (helpers are generated here, before it)
       forM_ [ t | SPort False _ t <- iMgrs info ] (\t -> helper (HPortDecW t))
       -- E3b: and the decoder of the flags, which fic_app_start names
@@ -266,6 +290,7 @@ program' info root clones =
             emit ("fic_mt_globals(fic_mt_roots, " ++ show n ++ ");"))
       emit "}"
       emit ""
+      settle
       modify' (\g -> g { gWhere = "" })        -- the program shape is not inside a clone
       initFn <- workerInit info root
       -- E1 step 3: the typed stepper (D-fx-3 amended), after everything else so no temporary of the clones is renumbered
@@ -330,6 +355,7 @@ program' info root clones =
       emit (if ioUsed
               then "int main(int argc, char **argv) { fic_io_args(argc, argv); return fic_run_main(fic_main); }       /* IO-b: argv (fic_io.h); on a big stack (fic_rt.h, S6) */"
               else "int main(void) { return fic_run_main(fic_main); }       /* on a big stack (fic_rt.h, S6) */")
+      loosely
 
 
 -- | LAZY-1a: the prefix of the generated lines that only a program that uses Lazy keeps (the cut of the global cycles)

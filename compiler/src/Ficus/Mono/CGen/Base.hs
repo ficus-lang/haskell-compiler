@@ -5,6 +5,8 @@ module Ficus.Mono.CGen.Base
   , CG
   , Info(..)
   , emit
+  , settle
+  , loosely
   , indented
   , openFunction
   , scoped
@@ -39,6 +41,7 @@ import qualified Data.Set as Set
 import Ficus.Mono.VecStore (Store(..))
 import Ficus.Mono.ManagerTable (Slot(..), MapPairs(..))
 import Ficus.Mono.Class
+import qualified Ficus.Mono.CGen.Pieces as Pieces
 import qualified Ficus.Mono.Erase as Erase
 import Ficus.Mono.RowShape (substShape)
 import Ficus.Mono.Ir
@@ -52,7 +55,9 @@ import Ficus.Mono.Tail (Jumps)
 
 data G =
   G
-    { gOut :: [String]               -- reversed
+    { gOut :: [String]               -- reversed; since the last `settle` or `loosely`
+    , gDone :: [Pieces.Piece]        -- CS-3: the C before that, reversed
+    , gWords :: Pieces.Words         -- CS-3: the words of the packed pieces (Ficus.Mono.CGen.Pieces)
     , gIndent :: Int
     , gTmp :: Int
     , gErrors :: [String]
@@ -117,6 +122,21 @@ data Info =
 emit :: String -> CG ()
 emit l =
   modify' (\g -> g { gOut = (replicate (2 * gIndent g) ' ' ++ l) : gOut g })
+
+
+-- CS-3: the lines written since the last one are finished: they are packed. Not inside a body (genBodyWith keeps `gOut` for itself)
+settle :: CG ()
+settle =
+  do  (ls, known) <- gets (\g -> (gOut g, gWords g))
+      if null ls then return () else
+        case Pieces.pack known (reverse ls) of
+          (piece, found) -> modify' (\g -> g { gOut = [], gDone = piece : gDone g, gWords = found })
+
+
+-- the lines written since the last one stay lines: Ficus.Mono.CGen.Program replaces some of them at the end
+loosely :: CG ()
+loosely =
+  modify' (\g -> g { gOut = [], gDone = map Pieces.Loose (gOut g) ++ gDone g })
 
 
 -- every use writes the inside of a C block: its declarations end with it

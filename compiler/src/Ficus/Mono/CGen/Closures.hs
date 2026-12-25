@@ -23,7 +23,7 @@ import Ficus.Mono.Distinct (distinctOn)
 import Ficus.Mono.Ir
 import Ficus.Mono.Layout
 
-import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, local, failWith, fresh, isFunction)
+import Ficus.Mono.CGen.Base (G(..), CG, Info(..), emit, settle, indented, local, failWith, fresh, isFunction)
 import Ficus.Mono.CGen.CText (functionName, cloneComment, abiClass, wordSel, wordMk)
 import Ficus.Mono.CGen.Values (sitePre, sitePost, adapt, adaptOwn, siteName)
 import Ficus.Mono.CGen.ClosureChain (chainLayouts, emitChain)
@@ -193,6 +193,7 @@ closureSection info ds =
             when (null layout) $
               emit ("static fic_clo " ++ cloName d ++ " = { { FIC_IMMORTAL, FIC_TAG_CLOSURE, 0, 0 }, &" ++ codeName d ++ " };")
             emit ""
+            settle
   where void' act = act >> return ()
 
 
