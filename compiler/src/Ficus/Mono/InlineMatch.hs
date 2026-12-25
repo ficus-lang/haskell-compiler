@@ -20,6 +20,8 @@ module Ficus.Mono.InlineMatch
 --   * `f` does not call itself, its body is the `case`, and `pk` is used nowhere else in it;
 --   * `g ..` is a call of a known function whose result type has a layout (Ficus.Mono.UnboxClosure.canonOf), or of a function value,
 --     where the patterns tell the layout;
+--   * that type is not a recipe (Ficus.Mono.Recipe: one constructor, with a function in it): Known needs the call of `f` to put the
+--     maker's function into it (Iter fusion);
 --   * the arguments after `pk` need no evaluation (a variable, a literal, a function, a constructor without arguments). Those before it are
 --     bound by `let` in their order. So every argument is evaluated once and in the order of the call;
 --   * the body has at most `matchLimit` nodes, or this is the only reference to `f` and it has at most `onceLimit`.
@@ -48,6 +50,7 @@ import Ficus.Mono.Free (captures, patVars)
 import Ficus.Mono.Inline (atom, binders, descend, fresh, freshPat, freshen, hasLam, isStruct, sizeAtMost, uses)
 import qualified Ficus.Mono.Inline as Inline
 import Ficus.Mono.Ir
+import Ficus.Mono.Recipe (recipeTypes)
 import Ficus.Mono.UnboxBoxedField (matchSwitch)
 import Ficus.Mono.UnboxClosure
 import Ficus.Mono.UnboxVersionC (versionCOn)
@@ -70,6 +73,7 @@ data Cx =
   Cx
     { cxDefs :: Map.Map CloneId MDef
     , cxTypes :: Types
+    , cxRecipes :: Set.Set String                -- the types whose values are recipes
     , cxCaps :: Map.Map CloneId [(String, Class)]
     , cxRefs :: Map.Map CloneId Int              -- the references to a clone in the program
     , cxMatch :: Map.Map CloneId Int             -- the functions of the rule: the position of the parameter they take apart
@@ -113,6 +117,7 @@ inlineMatches prog
     cx = Cx
       { cxDefs = Map.fromList [ (mdClone d, d) | d <- clones ]
       , cxTypes = typesOf prog
+      , cxRecipes = recipeTypes (mpUnions prog)
       , cxCaps = caps
       , cxRefs = Map.fromListWith (+) [ (c, 1) | c <- fixed ++ concat [ maybe [] exprRefs (mdBody d) ++ mdNeeds d | d <- clones ] ]
       , cxMatch = Map.fromList [ (mdClone d, k) | d <- clones, mdKind d == Function, Just (mdClone d) /= mpMain prog, Just b <- [mdBody d]
@@ -191,9 +196,10 @@ slotsCall cx d k e =
     MCall h as
       | mRep e /= CRef -> False
       | MGlobal g <- mNode h, Just gd <- Map.lookup g (cxDefs cx), mdKind gd == Function ->
-          length as == length (mdParams gd) && isJust (mdBody gd) && isJust (mdResType gd >>= canonOf (cxTypes cx))
-      | isJust (unknownArgs (cxDefs cx) e) -> isJust (mdBody d >>= matchOf (cxCaps cx) d >>= \(k', bs) -> if k' == k then siteCanon (cxTypes cx) bs else Nothing)
+          length as == length (mdParams gd) && isJust (mdBody gd) && slotted (mdResType gd >>= canonOf (cxTypes cx))
+      | isJust (unknownArgs (cxDefs cx) e) -> slotted (mdBody d >>= matchOf (cxCaps cx) d >>= \(k', bs) -> if k' == k then siteCanon (cxTypes cx) bs else Nothing)
     _ -> False
+  where slotted = maybe False (\cn -> not (Set.member (fst (cnKey cn)) (cxRecipes cx)))
 
 
 -- | an argument that needs no evaluation
