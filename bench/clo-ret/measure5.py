@@ -7,6 +7,8 @@ turn, pinned to one CPU: user space cycles and instructions and elapsed seconds,
 import argparse, json, os, shutil, statistics, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import case_lib
 ROOT = os.path.dirname(os.path.dirname(HERE))
 WORK = os.path.dirname(ROOT)
 SAMPLES = os.path.join(WORK, "bench", "ref", "morphic", "src", "samples", "sample-input")
@@ -19,6 +21,9 @@ CASES = {
     "closure-maybe": (os.path.join(WORK, "bench", "notes", "repro", "closure-maybe"), None),
     "calc": (os.path.join(MORPHIC, "calc"), (200, "calc_exprs.txt")),
     "parse_json": (os.path.join(MORPHIC, "parse_json"), (10, "citm_catalog.json")),
+    # the same with `case` for Maybe.andThen and Maybe.map in the parser library (case_lib.py)
+    "calc-case": (os.path.join(MORPHIC, "calc"), (200, "calc_exprs.txt")),
+    "parse_json-case": (os.path.join(MORPHIC, "parse_json"), (10, "citm_catalog.json")),
     "calc-adapted": (os.path.join(MORPHIC, "calc-adapted"), (200, "calc_exprs.txt")),
     "parse_json-adapted": (os.path.join(MORPHIC, "parse_json-adapted"), (10, "citm_catalog.json")),
 }
@@ -44,6 +49,7 @@ def main():
         src, stdin = CASES[name]
         d = os.path.join(out, name); shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
         shutil.copytree(os.path.join(MORPHIC, "common"), os.path.join(d, "common"))
+        if name.endswith("-case"): case_lib.edit(os.path.join(d, "common"))
         proj = os.path.join(d, "project"); os.makedirs(proj)
         shutil.copy(os.path.join(src, "elm.json"), proj)
         shutil.copytree(os.path.join(src, "src"), os.path.join(proj, "src"))
