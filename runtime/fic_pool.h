@@ -250,7 +250,7 @@ static FIC_NOINLINE void fic_free_bulk(fic_ref o, size_t base) {
 #  define FIC_WALK_SAMPLE 2
 #endif
 #ifndef FIC_WALK_RUN
-#  define FIC_WALK_RUN    4                     /* at least 1; 1 is AL-1b */
+#  define FIC_WALK_RUN    16                    /* at least 1; 1 is AL-1b. The compiler has up to 10 in a row, AL-1c.md */
 #endif
 #ifndef FIC_WALK_LOOK
 #  define FIC_WALK_LOOK   256u                  /* the cells looked at; more than a refill (FIC_REFILL) leaves on a list in address order */
