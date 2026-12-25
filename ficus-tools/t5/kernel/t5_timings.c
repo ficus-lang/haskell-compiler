@@ -1,5 +1,9 @@
 /* Compiler.Ficus.Timings (FICUS_TIMINGS=1): the rows of wall time per pass. The compiler calls these from one thread.
    Every function but t5_timing_now answers 0. */
+/* as t5_io.c: with -std=c99 wasi-libc hides clock_gettime */
+#if !defined(_WIN32) && !defined(__APPLE__)
+#define _GNU_SOURCE
+#endif
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>

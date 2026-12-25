@@ -60,7 +60,7 @@ def main():
         shutil.copytree(os.path.join(e1build.TOOL, "windows"), os.path.join(d, "src"), dirs_exist_ok=True)
         shutil.copy(os.path.join(work, "project", "elm.json"), d)
         env = dict(os.environ, FICUS_SELFHOST="1", ELM_HOME=os.path.join(work, "home-bytes")); env.pop("FICUS_HOME", None)
-        step("win-c", [compiler, "make", "src/Terminal/SelfMain.fic", "--output=ficus.c", "+RTS", "-xn", "-A16m", "-M8g", "-RTS"], env)
+        step("win-c", [compiler, "make", "src/Terminal/SelfMain.fic", "--output=ficus.c", "+RTS", "-xn", "-A16m", "-M9g", "-RTS"], env)
     zlib = os.path.abspath(a.zlib) if a.zlib else zlib_sources(work)
     open(os.path.join(d, "ficus.manifest"), "w").write(MANIFEST)
     open(os.path.join(d, "ficus.rc"), "w").write('1 24 "ficus.manifest"\n')
