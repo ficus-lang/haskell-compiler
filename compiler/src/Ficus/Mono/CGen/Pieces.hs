@@ -17,7 +17,7 @@ module Ficus.Mono.CGen.Pieces
 -- CS-3 (docs/notes/CS-3.md): the generated C while it is made, and what it uses.
 --
 -- The lines of a finished function are packed: UTF-8 bytes instead of a list of lines (95 MB of C for the compiler itself, 2 GB and
--- more as Haskell strings). A line that Ficus.Mono.CGen.Program still replaces or leaves out stays a line (`Loose`).
+-- more as Haskell strings; not as ByteStrings, whose pinned buffers took 1.5 GB for the many small pieces). A line that Ficus.Mono.CGen.Program still replaces or leaves out stays a line (`Loose`).
 --
 -- Which runtime files a program needs is decided by some 70 searches for a text such as `fic_task_` in the C. They read a DIGEST
 -- instead, which is made once, when the lines are packed. The digest of a text has
@@ -31,18 +31,17 @@ module Ficus.Mono.CGen.Pieces
 -- four names above in it. NEW SEARCHES MUST BE OF THESE KINDS.
 
 
-import qualified Data.ByteString as BS
 import qualified Data.ByteString.Builder as B
-import qualified Data.ByteString.Lazy as BL
 import Data.Char (isAlphaNum, isAscii, isDigit)
 import qualified Data.List as List
 import qualified Data.Set as Set
 
 import qualified Ficus.TextScan as TextScan
+import qualified String as S
 
 
 data Piece
-  = Packed !BS.ByteString [String]   -- lines with their ends; the whole lines of the digest
+  = Packed !S.String [String]   -- lines with their ends; the whole lines of the digest
   | Loose String                     -- one line, without its end
 
 
@@ -58,7 +57,7 @@ noWords =
 pack :: Words -> [String] -> (Piece, Words)
 pack known ls =
   let text = unlines ls
-      !bytes = BL.toStrict (B.toLazyByteString (B.stringUtf8 text))
+      !bytes = S.fromChars text
       !found = wordsOf known text
       !whole = kept text
   in
@@ -120,5 +119,5 @@ builder (CText top body _) =
   where
     piece p =
       case p of
-        Packed bytes _ -> B.byteString bytes
+        Packed bytes _ -> S.toBuilder bytes
         Loose l -> B.stringUtf8 l <> B.char7 '\n'

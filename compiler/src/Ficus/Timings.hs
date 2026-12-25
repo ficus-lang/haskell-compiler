@@ -1,7 +1,7 @@
 {-# OPTIONS_GHC -Wall -Wno-orphans #-}
 {-# LANGUAGE DeriveGeneric, StandaloneDeriving #-}
 -- | TIMING-1: FICUS_TIMINGS=1 prints, to standard error at the end of `make`, the wall time and the allocation of the compiler's
--- passes. Without the variable nothing is measured, nothing is forced and nothing is written. The self-hosted compiler has its own
+-- passes. Without the variable nothing is measured or written, and only `pass`, `settle` and `counts` force anything. The self-hosted compiler has its own
 -- module (ficus-tools/t5/kernel/Compiler/Ficus/Timings.fic).
 --
 --   * `start` sets the mark; `lap name forced` adds the time since the mark to the row `name`, after it has evaluated `forced`
@@ -14,6 +14,9 @@
 module Ficus.Timings
   ( start
   , lap
+  , pass
+  , settle
+  , counts
   , timed
   , timedIO
   , report
@@ -92,6 +95,27 @@ lap name forced =
         (m, _) <- readIORef marks
         add name m
         start
+
+
+-- | CS-3: `lap` that evaluates `forced` in every build: when a pass of the C pipeline ends its result is whole, and the program it
+-- was made from is garbage
+pass :: String -> () -> IO ()
+pass name forced =
+  do  evaluate forced
+      lap name forced
+
+
+-- | CS-3: a small value that comes of a program, evaluated so that it does not keep the program
+settle :: a -> IO ()
+settle x =
+  evaluate x >> return ()
+
+
+-- | CS-3: the counters of a pass when they will be printed, else nothing: a list not yet evaluated keeps the pass's program
+counts :: Bool -> [(String, Int)] -> IO [(String, Int)]
+counts wanted list
+  | wanted = evaluate (rnf list) >> return list
+  | otherwise = return []
 
 
 timed :: String -> (() -> a) -> a

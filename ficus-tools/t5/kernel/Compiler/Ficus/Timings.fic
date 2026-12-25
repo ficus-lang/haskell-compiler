@@ -1,4 +1,4 @@
-module Compiler.Ficus.Timings exposing (start, lap, timed, timedIO, report, program, text)
+module Compiler.Ficus.Timings exposing (start, lap, pass, settle, counts, timed, timedIO, report, program, text)
 
 -- compiler/src/Ficus/Timings.hs (kernel, by hand; C side: t5_timings.c): FICUS_TIMINGS=1, the wall time of the compiler's passes.
 -- There is no allocation count here. Values are strict, so there is nothing to force: `program` and `text` only take their
@@ -65,6 +65,27 @@ start =
 lap : String -> () -> IO ()
 lap name _ =
     effect (\_ -> lapRaw name)
+
+
+pass : String -> () -> IO ()
+pass name forced =
+    lap name forced
+
+
+settle : a -> IO ()
+settle _ =
+    T5.IO.ok ()
+
+
+counts : Bool -> List ( String, Int ) -> IO (List ( String, Int ))
+counts wanted list =
+    T5.IO.ok
+        (if wanted then
+            list
+
+         else
+            []
+        )
 
 
 report : IO ()

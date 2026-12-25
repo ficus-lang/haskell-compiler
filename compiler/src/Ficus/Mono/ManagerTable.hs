@@ -6,6 +6,7 @@ module Ficus.Mono.ManagerTable
   , slotName
   , managerSlots
   , hasManagers
+  , mayHaveManagers
   , MapPairs(..)
   , mapPairs
   , pairIndex
@@ -26,6 +27,7 @@ module Ficus.Mono.ManagerTable
 
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
+import Data.Maybe (isJust)
 
 import Ficus.Mono.Class
 import qualified Data.Set as Set
@@ -90,6 +92,12 @@ hasManagers program =
   case mpMain program of
     Nothing -> False
     Just root -> not (null (managerSlots [] (Map.fromList [ (mdClone d, d) | d <- mpClones program ]) root))
+
+
+-- | CS-3: `hasManagers` of this program or of one the passes make from it: the worker or a port occurs in any body
+mayHaveManagers :: MProgram -> Bool
+mayHaveManagers program =
+  or [ k == "elm/core:Platform.worker" || isJust (portOf k) | d <- mpClones program, Just b <- [mdBody d], (k, _) <- kernels b ]
 
 
 -- | the class pairs (a, b) of the program's `Cmd.map` and `Sub.map` nodes (sorted): a map node carries the index of its pair, and

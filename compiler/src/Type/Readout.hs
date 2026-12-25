@@ -93,8 +93,8 @@ readout recorder =
       counter <- Store.newCounter
       mapM_ (nameVars counter 0) (Map.elems nodeVars)
       mapM_ (nameVars counter 0) (Map.elems defVars)
-      nodes <- traverse (toType 0) nodeVars
-      defs <- traverse (toType 0) defVars
+      (nodes, shared) <- toTypes nodeVars Map.empty
+      (defs, _) <- toTypes defVars shared
       return (Typed nodes defs)
 
 
@@ -149,6 +149,7 @@ nameVars counter depth var =
             Pair1 a b -> go a >> go b
             Triple1 a b c -> go a >> go b >> go c
 
+        Alias _ _ [] _ -> return ()     -- CS-3: closed, see `Shared`
         Alias _ _ args real ->
           mapM_ (go . snd) args >> go real
 
@@ -203,44 +204,91 @@ superToKind super =
 -- CONVERT
 
 
-toType :: Int -> Variable -> Check TType
-toType depth var =
-  if depth > maxDepth then return TError else
+-- | CS-3: the types of the aliases without parameters that were read out already, one value for all the nodes of the module. Such an
+-- alias stands for a closed type (no variables) that is the same wherever it is used; written out at every node, the records of a big
+-- module (30 fields and more, with records in them) were most of the memory of the recorded types
+type Shared =
+  Map.Map (ModuleName.Canonical, T.Name) TType
+
+
+toTypes :: Ord k => Map.Map k Variable -> Shared -> Check (Map.Map k TType, Shared)
+toTypes vars shared0 =
+  do  (types, shared) <- toList 0 (Map.elems vars) shared0
+      return (Map.fromDistinctAscList (zip (Map.keys vars) types), shared)
+
+
+toList :: Int -> [Variable] -> Shared -> Check ([TType], Shared)
+toList depth vars shared0 =
+  Store.loop (toListStep depth) (vars, [], shared0)
+
+
+toListStep :: Int -> ([Variable], [TType], Shared) -> Check (Either ([Variable], [TType], Shared) ([TType], Shared))
+toListStep depth (vars, done, shared) =
+  case vars of
+    [] -> return (Right (reverse done, shared))
+    v : rest ->
+      do  (t, shared1) <- toType depth v shared
+          return (Left (rest, t : done, shared1))
+
+
+toType :: Int -> Variable -> Shared -> Check (TType, Shared)
+toType depth var shared =
+  if depth > maxDepth then return (TError, shared) else
   do  (Descriptor content _ _ _) <- UF.get var
       let go = toType (depth + 1)
       case content of
         FlexVar maybeName ->
-          return (named KAny False maybeName)
+          return (named KAny False maybeName, shared)
 
         FlexSuper super maybeName ->
-          return (named (superToKind super) False maybeName)
+          return (named (superToKind super) False maybeName, shared)
 
         RigidVar name ->
-          return (named KAny True (Just name))
+          return (named KAny True (Just name), shared)
 
         RigidSuper super name ->
-          return (named (superToKind super) True (Just name))
+          return (named (superToKind super) True (Just name), shared)
 
         Structure flat ->
           case flat of
-            App1 home name args -> TCon home name <$> traverse go args
-            Fun1 a b -> TFun <$> go a <*> toType depth b     -- COMPAT-1: the arrow chain at one depth
-            EmptyRecord1 -> return (TRecord Map.empty Nothing)
+            App1 home name args ->
+              do  (as, s1) <- toList (depth + 1) args shared
+                  return (TCon home name as, s1)
+            Fun1 a b ->
+              do  (x, s1) <- go a shared
+                  (y, s2) <- toType depth b s1     -- COMPAT-1: the arrow chain at one depth
+                  return (TFun x y, s2)
+            EmptyRecord1 -> return (TRecord Map.empty Nothing, shared)
             Record1 fields ext ->
-              do  fs <- traverse go fields
-                  e <- go ext
-                  return (mkRecord fs (Just e))
-            Unit1 -> return TUnit
-            Pair1 a b -> TPair <$> go a <*> go b
-            Triple1 a b c -> TTriple <$> go a <*> go b <*> go c
+              do  (fs, s1) <- toList (depth + 1) (Map.elems fields) shared
+                  (e, s2) <- go ext s1
+                  return (mkRecord (Map.fromDistinctAscList (zip (Map.keys fields) fs)) (Just e), s2)
+            Unit1 -> return (TUnit, shared)
+            Pair1 a b ->
+              do  (x, s1) <- go a shared
+                  (y, s2) <- go b s1
+                  return (TPair x y, s2)
+            Triple1 a b c ->
+              do  (x, s1) <- go a shared
+                  (y, s2) <- go b s1
+                  (z, s3) <- go c s2
+                  return (TTriple x y z, s3)
+
+        Alias home name [] real ->
+          case Map.lookup (home, name) shared of
+            Just t -> return (t, shared)
+            Nothing ->
+              do  (r, s1) <- toType 0 real shared     -- from depth 0: the same value at every node
+                  let t = TAlias home name [] r
+                  return (t, Map.insert (home, name) t s1)
 
         Alias home name args real ->
-          do  as <- traverse (\(n, v) -> (,) (T.varToChars n) <$> go v) args
-              r <- go real
-              return (TAlias home name as r)
+          do  (as, s1) <- toList (depth + 1) (map snd args) shared
+              (r, s2) <- go real s1
+              return (TAlias home name (zip (map (T.varToChars . fst) args) as) r, s2)
 
         Error ->
-          return TError
+          return (TError, shared)
   where
     named kind rigid maybeName =
       TVar (maybe "?" T.varToChars maybeName) kind rigid
