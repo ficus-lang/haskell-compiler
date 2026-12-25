@@ -5,7 +5,8 @@ The cases (src/S*.fic) are judged by ficus-tests/t1c3r/run.py's loop: O2, Thread
 16 workers, with and without random delays (six more points here); exit code and stdout equal the FIC_WORKERS=0 run, live 0, no report.
 Then, on the generated C with counters put in: the cases do reach the new paths (items kept for unstarted processes, kills among them, processes
 that never start), the servers of S7Servers are spread evenly; and the counter-proofs: without the balance rule they are not, without the
-fairness rule S6Fair never ends, without the kept list a message is lost. Last, every case with the off switch (FIC_MT_PIN=1).
+fairness rule S6Fair never ends, without the kept list a message is lost. Last, every case with the off switch (FIC_MT_PIN=1), and on one worker with
+the queue (FIC_MT_PIN=0; by default one worker does not use it).
 
   python3 ficus-tests/mtf2/run.py --elm B --elm-home H [--runs 10] [--only a,b] [--no-tsan] [--no-asan] [--keep DIR]"""
 import importlib.util, os, re, subprocess, sys
@@ -18,20 +19,20 @@ R = F1.R
 R.DELAY_POINTS = R.DELAY_POINTS + [
     ("shared: a sender has seen no home, before the mutex", "  if (FIC_MT_HOME(c) == FIC_MT_UNSTARTED && fic_mt_sh_pend(c, it)) return;\n",
      "  if (FIC_MT_HOME(c) == FIC_MT_UNSTARTED && (fic_r3_delay(20), fic_mt_sh_pend(c, it))) return;\n"),
-    ("shared: a spawn is in the queue, before it looks for an idle worker", "  pthread_mutex_unlock(&fic_mt_sh_mu);\n  fic_mt_sh_poke();\n",
-     "  pthread_mutex_unlock(&fic_mt_sh_mu);\n  fic_r3_delay(21);\n  fic_mt_sh_poke();\n"),
-    ("shared: a poke has claimed the mark, before the signal", "    __atomic_sub_fetch(&fic_mt_sh_idle, 1, __ATOMIC_SEQ_CST);\n    pthread_mutex_lock(&w->mu);\n",
-     "    __atomic_sub_fetch(&fic_mt_sh_idle, 1, __ATOMIC_SEQ_CST);\n    fic_r3_delay(22);\n    pthread_mutex_lock(&w->mu);\n"),
-    ("shared: a worker is marked idle, before it looks at the queue", "  if (__atomic_load_n(&fic_mt_sh_n, __ATOMIC_SEQ_CST) == 0) return 0;\n",
-     "  fic_r3_delay(23);\n  if (__atomic_load_n(&fic_mt_sh_n, __ATOMIC_SEQ_CST) == 0) return 0;\n"),
+    ("shared: a spawn is in the queue, before it looks for an idle worker", "  pthread_mutex_unlock(&fic_mt_sh.mu);\n  fic_mt_sh_poke();\n",
+     "  pthread_mutex_unlock(&fic_mt_sh.mu);\n  fic_r3_delay(21);\n  fic_mt_sh_poke();\n"),
+    ("shared: a poke has claimed the mark, before the signal", "    __atomic_sub_fetch(&fic_mt_sh.idle, 1, __ATOMIC_SEQ_CST);\n    pthread_mutex_lock(&w->mu);\n",
+     "    __atomic_sub_fetch(&fic_mt_sh.idle, 1, __ATOMIC_SEQ_CST);\n    fic_r3_delay(22);\n    pthread_mutex_lock(&w->mu);\n"),
+    ("shared: a worker is marked idle, before it looks at the queue", "  if (__atomic_load_n(&fic_mt_sh.n, __ATOMIC_SEQ_CST) == 0) return 0;\n",
+     "  fic_r3_delay(23);\n  if (__atomic_load_n(&fic_mt_sh.n, __ATOMIC_SEQ_CST) == 0) return 0;\n"),
     ("shared: a worker is awake, before it takes back the mark", "    fic_mt_sh_awake(w);\n", "    fic_r3_delay(24);\n    fic_mt_sh_awake(w);\n"),
     ("shared: the home is set, before the process is made", "  if ((it != NULL || fic_rq_len != 0) && fic_mt_sh_waits()) fic_mt_sh_poke();\n",
      "  if ((it != NULL || fic_rq_len != 0) && fic_mt_sh_waits()) fic_mt_sh_poke();\n  if (it != NULL) fic_r3_delay(25);\n"),
 ]
 KEPT = "    s->key = it;\n"
 TAKEN = "    w->ran = 0;\n  } else it = NULL;\n"
-NEVER = "    fic_mt_sh_head = s->next;\n"
-END = "  fic_mt_sh_tail = NULL; fic_mt_sh_n = 0; fic_mt_sh_idle = 0;\n"
+NEVER = "    fic_mt_sh.head = s->next;\n"
+END = "  fic_mt_sh.tail = NULL; fic_mt_sh.n = 0; fic_mt_sh.idle = fic_mt_sh.waking = 0;\n"
 COUNT = [
     ("static int fic_mt_sh_on; ", "static size_t zk, zd, zn, zh[256];\nstatic int fic_mt_sh_on; "),
     (KEPT, KEPT + "    zk++; if (it->kind == FIC_MI_KILL) zd++;\n"),
@@ -84,7 +85,7 @@ def after(a, elm, proj, tmp, cap):
         yield most["nobalance"][4] > most["count"][4], "S7Servers without the balance rule is worse: %s" % most["nobalance"], "the rule makes no difference"
     exe, why = variant(tmp, cap, "S6Fair", "nofair", [NO_FAIR])
     if why: yield False, "S6Fair without the fairness rule", why
-    if exe: yield R.execute(exe, {"FIC_WORKERS": "1"}, 5)[0] is None, "S6Fair N=1 without the fairness rule must hang", "it ended"
+    if exe: yield R.execute(exe, {"FIC_WORKERS": "1", "FIC_MT_PIN": "0"}, 5)[0] is None, "S6Fair N=1 without the fairness rule must hang", "it ended"
     exe, why = variant(tmp, cap, "S5Order", "nokept", [NO_KEPT])
     if why: yield False, "S5Order without the kept items", why
     if exe:
@@ -92,11 +93,14 @@ def after(a, elm, proj, tmp, cap):
         yield all(c is None or "True,Done True,Done True,Done True,Done True,Done True,Done True,Done True,Done True,Done True" not in o for c, o in bad), \
             "S5Order N=2 without the kept items must lose messages", str(bad)[:300]
     for c in R.CASES:
-        exe = os.path.join(tmp, c["name"], "o2")
-        if not os.path.exists(exe): continue
-        ref = R.execute(exe, {"FIC_WORKERS": "0"}, 60)
-        runs = [R.execute(exe, {"FIC_WORKERS": str(w), "FIC_MT_PIN": "1"}, 60) for w in (1, 2, 8, 16)]
-        yield all(r[:2] == ref[:2] and "live 0" in r[2] for r in runs), c["name"] + " FIC_MT_PIN=1 (the off switch), N=1, 2, 8, 16", str([(r[0], r[1][:80]) for r in runs])
+        for flav, pin, ws, what in (("o2", "1", (1, 2, 8, 16), "the off switch"), ("o2", "0", (1, 1, 1), "one worker with the queue"),
+                                    ("tsand", "0", (1, 1), "one worker with the queue"), ("asand", "0", (1, 1), "one worker with the queue")):
+            exe = os.path.join(tmp, c["name"], flav)
+            if not os.path.exists(exe): continue
+            ref = R.execute(exe, {"FIC_WORKERS": "0"}, 60)
+            runs = [R.execute(exe, {"FIC_WORKERS": str(w), "FIC_MT_PIN": pin, "FIC_R3_DELAY": "300"}, 60) for w in ws]
+            yield all(r[:2] == ref[:2] and "live 0" in r[2] and "Sanitizer" not in r[2] and "runtime error" not in r[2] for r in runs), \
+                "%s %s FIC_MT_PIN=%s (%s), N=%s" % (c["name"], flav, pin, what, ", ".join(map(str, ws))), str([(r[0], r[1][:80], r[2][:400]) for r in runs])
 
 
 R.HERE = HERE; R.NAME = "mtf2"; R.AFTER = after

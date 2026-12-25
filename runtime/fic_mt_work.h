@@ -67,7 +67,7 @@ typedef struct fic_mt_item {
   fic_ref t;          /* the task of a posted binding */
   fic_word w;         /* a message, an exit value, a binding's result */
   void *key;          /* cancel: the waiting process (the proxy table holds its count); a spawn in the shared queue: fic_mt_shared.h */
-  double at;          /* a spawn in the shared queue: when it came */
+  double at;          /* a spawn in the shared queue: when a worker first left it to others, or 0 */
 } fic_mt_item;
 
 typedef struct {
@@ -75,7 +75,7 @@ typedef struct {
   pthread_mutex_t mu; pthread_cond_t cv;
   fic_mt_item *head, *tail;
   int waiting;
-  uint32_t idle, live;                           /* MT-F2 (fic_mt_shared.h), atomic: marked idle; the living processes at home here */
+  uint32_t idle, live;                           /* MT-F2 (fic_mt_shared.h), atomic: 0, FIC_MT_IDLE or FIC_MT_WOKEN; the living processes at home here */
   size_t ran;                                    /* MT-F2: the steps run while a process waited in the shared queue */
   fic_ref *rq; size_t rq_head, rq_len, rq_cap;   /* left by a worker that stopped: its run queue and its timers, dropped by the loop */
   fic_timer *tm; size_t tm_len;                  /* thread after the join (fic_mt_left_drop) */
@@ -94,11 +94,10 @@ static uint32_t fic_mt_left_n;                   /* under fic_mt_left_mu: the wo
 /* MT-F2 (fic_mt_shared.h) */
 #define FIC_MT_UNSTARTED 0xFFFFFFFFu     /* fic_cproc.home of a process that no worker has taken yet */
 #define FIC_MT_HOME(c) __atomic_load_n(&(c)->home, __ATOMIC_ACQUIRE)
-static void fic_mt_sh_init(void);
-static int fic_mt_sh_waits(void);
+static void fic_mt_sh_init(long workers);
 static double fic_mt_sh_sleep(fic_mt_worker *w);
 static void fic_mt_sh_awake(fic_mt_worker *w);
-static fic_mt_item *fic_mt_sh_take(fic_mt_worker *w, fic_mt_item **kept);
+static int fic_mt_sh_run(fic_mt_worker *w, int active);
 
 static void fic_mt_deliver(fic_mt_item *it);
 static void fic_mt_do_send(fic_cproc *c, fic_word m, int isref);
@@ -161,7 +160,7 @@ static void fic_mt_post_to(uint32_t t, fic_mt_item *it) {
   w = &fic_mt_ws[t - 1];
   __atomic_add_fetch(&fic_mt_busy_n, 1, __ATOMIC_ACQ_REL);         /* before it can be seen: the count never misses an item */
   pthread_mutex_lock(&w->mu);
-  if (w->tail != NULL) w->tail->next = it; else w->head = it;
+  if (w->tail != NULL) w->tail->next = it; else __atomic_store_n(&w->head, it, __ATOMIC_RELAXED);   /* atomic: fic_mt_sh_run looks without the mutex */
   w->tail = it;
   if (w->waiting) pthread_cond_signal(&w->cv);
   pthread_mutex_unlock(&w->mu);
@@ -223,7 +222,7 @@ static void *fic_mt_worker_main(void *arg) {
   FIC_MT_LAZY_ME_SET(me);                                          /* fic_mt_lazy.h */
 #endif
   for (;;) {
-    fic_mt_item *it, *kept = NULL;
+    fic_mt_item *it;
     pthread_mutex_lock(&w->mu);
     for (;;) {
       double from;
@@ -255,16 +254,9 @@ static void *fic_mt_worker_main(void *arg) {
       fic_mt_run_items(it, 1);
     }
     fic_mt_timers();
-    if (!fic_mt_sh_waits()) w->ran = 0;
-    else if ((it = fic_mt_sh_take(w, &kept)) != NULL) {            /* MT-F2: this thread is the home of the process from now on */
-      if (!active) { active = 1; __atomic_add_fetch(&fic_mt_busy_n, 1, __ATOMIC_ACQ_REL); }
-      fic_mt_run_items(it, 1);                                     /* made, and counted off */
-      fic_mt_run_items(kept, 0);                                   /* what was sent to it before, and a kill */
-    }
-    if (fic_rq_len != 0) {
-      fic_mt_left = FIC_MT_BUDGET; fic_sched_enqueue(NULL);
-      w->ran += FIC_MT_BUDGET - fic_mt_left; fic_mt_left = (size_t)-1;
-    }
+    fic_mt_left = FIC_MT_BUDGET;
+    active |= fic_mt_sh_run(w, active);                            /* MT-F2: the queue, and processes from the shared queue */
+    fic_mt_left = (size_t)-1;
   }
   /* stopped: what is still queued or timed is left to the loop thread (T1c-3 review RM1). While any worker runs, a process that is only
      abandoned keeps its home's count, so a holder of its id on another thread is never the last one: that one would walk its root and
@@ -392,7 +384,7 @@ static void fic_mt_workers_start(void) {
   if (n == 0) return;
   fic_mt_ws = (fic_mt_worker *)calloc((size_t)n, sizeof *fic_mt_ws);
   if (fic_mt_ws == NULL) abort();
-  fic_mt_sh_init();
+  fic_mt_sh_init(n);
   fic_mt_cond_init(&fic_mt_left_cv);
   for (i = 0; i < (uint32_t)n; i++) { fic_mt_cond_init(&fic_mt_ws[i].cv); pthread_mutex_init(&fic_mt_ws[i].mu, NULL); }
   fic_mt_nw = (uint32_t)n;
