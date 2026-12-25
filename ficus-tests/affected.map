@@ -15,7 +15,7 @@
 # SITE-GATE: site (the website to WebAssembly) goes with runtime/, the C back end (which writes the WASM) and Wasm.hs
 # INTEG-23: pgwasm (PG-1) reuses fixedpoint's stage 1, so it is left out wherever fixedpoint is: full runs only
 # INTEG-24: playground and help (PG-3) are left out of the broad rules too; their own files take them (rules below)
-@c       = * -fixedpoint -pgwasm -pgpkgs -site -winself -playground -help -jsid -jsc-identity -elmdiff -types -wasm-bench -goldens -eco-js -eco-native
+@c       = * -fixedpoint -devself -pgwasm -pgpkgs -site -winself -playground -help -jsid -jsc-identity -elmdiff -types -wasm-bench -goldens -eco-js -eco-native
 @jsrt    = attach jsc jsc-resolve io t1a dx0 effects-e2 effects-e3 dom webmisc jsvec-ports jsvec-bench jsfeat
 @js      = @jsrt @jsonly elmmode listamb lettime
 @shared  = @c @jsrt jsid jsc-identity elmmode listamb
@@ -235,7 +235,7 @@ ficus-tests/err7/** : err7     # ERR-7
 ficus-tests/bigmod/** : bigmod     # PERF-big
 ficus-tests/tyext/** : tyext     # FIX-tyext
 ficus-tests/k4/** : k4 goldens     # PERF-K4
-ficus-tests/devbuild/** : devbuild     # DEV-1
+ficus-tests/devbuild/** : devbuild     # DEV-1; devself needs fixedpoint: full runs only
 ficus-tests/tcc/** : tcc     # ANN-tcc
 ficus-tests/jsid-expect.txt ficus-tests/jsid_diff.py : jsid jsc-identity elmdiff webhttp compat summary
 ficus-tests/hoist1/** : hoist1 iterhoist range3r     # range3r/tails.py reads a case

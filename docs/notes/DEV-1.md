@@ -21,4 +21,6 @@ A development build prints one line that says so and names `--optimize`. `ficus 
 
 **Gate `devbuild`** (`ficus-tests/devbuild/run.py`): the table above; `--dev` C equals the C with all the switches set; 50 small loops at n, 2n and 4n against the production build (output, vector copies, instructions, stack); the acceptance suite and `ficus-tests/programs` as development builds.
 
+**Step `devself`**, after `fixedpoint`: the self-hosted compiler writes the same C, production and `--dev`, and builds the suite as development builds.
+
 **Known limits.** tcc makes no tail calls: mutual recursion takes 32 bytes of stack a step, continuations 400, a recursive parser 3.4 to 4.3 KB an item.

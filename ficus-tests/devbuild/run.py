@@ -8,7 +8,9 @@ growth    src/Main.fic, one small loop per mode, each at N, 2N and 4N: output eq
 suite     the programs of ../runall/suite.json against their goldens, built by the development build
 programs  ../programs against their production builds
 
-usage: run.py --elm BIN --elm-home DIR [--only command,growth,suite,programs] [--modes vset,vclo] [--keep]
+same      (with --against BIN; step `devself`: BIN is the self-hosted compiler) the --dev C and the production C of BIN are those of --elm
+
+usage: run.py --elm BIN --elm-home DIR [--only command,growth,suite,programs,same] [--against BIN] [--modes vset,vclo] [--keep]
 last line: devbuild: N ok, 0 failed
 """
 import argparse, concurrent.futures as cf, glob, json, os, re, shutil, subprocess, sys, tempfile
@@ -267,17 +269,36 @@ def programs(a, t, tmp):
         for n, r in zip(names, ex.map(one, names)): t.check("program " + n, r)
 
 
+def same(a, t, tmp):
+    here = os.path.join(TESTS, "programs")
+    dirs = [("growth", HERE)] + [(n, os.path.join(here, n)) for n in sorted(os.listdir(here)) if n[:2].isdigit()]
+
+    def one(x):
+        got = []
+        for k, elm in enumerate((a.elm, a.against)):
+            d = project(os.path.join(tmp, "same-%d-%s" % (k, x[0])), os.path.join(x[1], "src"), os.path.join(x[1], "elm.json"))
+            for flags in ([], ["--dev"]):
+                rc, o, e = sh([elm, "make", "src/Main.fic", "--output=x.c", *flags], d, a.env)
+                if rc: return "%s %s: %s" % (elm, flags, o + e)
+                got.append(read(d, "x.c"))
+        return None if got[:2] == got[2:] else "production C %s, development C %s" % tuple("equal" if got[i] == got[i + 2] else "differs" for i in (0, 1))
+    with cf.ThreadPoolExecutor(2) as ex:
+        for x, r in zip(dirs, ex.map(one, dirs)): t.check("same C " + x[0], r)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--elm", required=True); ap.add_argument("--elm-home", required=True)
-    ap.add_argument("--only", default="command,growth,suite,programs"); ap.add_argument("--modes"); ap.add_argument("--keep", action="store_true")
+    ap.add_argument("--only", default="command,growth,suite,programs"); ap.add_argument("--modes"); ap.add_argument("--against"); ap.add_argument("--keep", action="store_true")
     a = ap.parse_args()
     a.elm = os.path.abspath(a.elm)
+    if a.against: a.against = os.path.abspath(a.against)
+    elif "same" in a.only.split(","): ap.error("same needs --against")
     a.env = {k: v for k, v in os.environ.items() if k != "FICUS_HOME" and not k.startswith("FICUS_NO_") and k != "CC"}
     a.env["ELM_HOME"] = os.path.abspath(a.elm_home)
     t, tmp = T(), tempfile.mkdtemp(prefix="devbuild.")
     try:
-        for part in a.only.split(","): {"command": command, "growth": growth, "suite": suite, "programs": programs}[part](a, t, tmp)
+        for part in a.only.split(","): {"command": command, "growth": growth, "suite": suite, "programs": programs, "same": same}[part](a, t, tmp)
     finally:
         if a.keep: print("kept " + tmp)
         else: shutil.rmtree(tmp, ignore_errors=True)
