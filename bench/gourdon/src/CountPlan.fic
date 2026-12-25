@@ -1,0 +1,217 @@
+module CountPlan exposing (main)
+
+{-| `countplan [OPTION...] LIMIT`: the count of `countsplit`, with the low pages cut into chunks of
+about the same cost (`Gourdon.Planned`). The planner reads the number of workers from FIC_WORKERS
+(unset: 15, the runtime's default on 16 hardware threads).
+
+    -w N    at most N pieces under way (default 24; 0: no limit)
+    -k F    pieces per worker that the planner aims at (default 4)
+    -m F    no chunk below F times a page's cost before its queries (default 3)
+    -u      unsplit: every page a piece (`Gourdon.Split`), for comparison
+    -f      every page of the largest size (no graded sizes)
+    -P B    the largest page in bytes (a multiple of 64)
+    -a A    alpha
+    -l      print the pieces (page start, size, units) instead of counting
+    -T      one thread: run every piece alone, timed, and every page that is cut also whole; print the
+            longest piece and the cost of the cutting (instead of counting)
+    -W N    the planner plans for N workers (default FIC_WORKERS)
+
+GG-PLAN (docs/notes/GG-PLAN.md). MIT licence, see bench/gourdon/LICENSE.
+
+-}
+
+import Cli
+import Clock
+import Console
+import Gourdon.Page as Page
+import Gourdon.Plan as Plan exposing (Chunk)
+import Gourdon.Planned as Planned
+import Vector
+import Gourdon.Split
+import Task exposing (Task)
+import Word64 exposing (Word64)
+
+
+type alias Args =
+    { options : Planned.Options, unsplit : Bool, list : Bool, time : Bool }
+
+
+parse : List String -> Args -> Result String ( Args, String )
+parse arguments args =
+    let
+        o =
+            args.options
+
+        number text set rest =
+            case String.toFloat text of
+                Just v ->
+                    parse rest (set v)
+
+                Nothing ->
+                    Err ("not a number: " ++ text)
+    in
+    case arguments of
+        "-w" :: n :: rest ->
+            number n (\v -> { args | options = { o | window = round v } }) rest
+
+        "-k" :: n :: rest ->
+            number n (\v -> { args | options = { o | perWorker = v } }) rest
+
+        "-m" :: n :: rest ->
+            number n (\v -> { args | options = { o | floor = v } }) rest
+
+        "-P" :: n :: rest ->
+            number n (\v -> { args | options = { o | pageBytes = round v } }) rest
+
+        "-a" :: n :: rest ->
+            number n (\v -> { args | options = { o | alpha = Just v } }) rest
+
+        "-u" :: rest ->
+            parse rest { args | unsplit = True }
+
+        "-f" :: rest ->
+            parse rest { args | options = { o | graded = False } }
+
+        "-T" :: rest ->
+            parse rest { args | time = True }
+
+        "-W" :: n :: rest ->
+            number n (\v -> { args | options = { o | workers = round v } }) rest
+
+        "-l" :: rest ->
+            parse rest { args | list = True }
+
+        [ text ] ->
+            Ok ( args, text )
+
+        _ ->
+            Err "usage: countplan [-w N] [-k F] [-m F] [-u] [-f] [-P BYTES] [-a ALPHA] [-l] [-T] [-W N] LIMIT"
+
+
+run : Int -> List String -> Task String Int
+run workers arguments =
+    case parse arguments { options = Planned.defaults workers, unsplit = False, list = False, time = False } of
+        Err message ->
+            Task.fail message
+
+        Ok ( args, text ) ->
+            case Word64.fromString text of
+                Nothing ->
+                    Task.fail "LIMIT is a number from 0 to 18446744073709551615"
+
+                Just limit ->
+                    let
+                        o =
+                            args.options
+
+                        window =
+                            if o.window <= 0 then
+                                0x7FFFFFFF
+
+                            else
+                                o.window
+                    in
+                    if args.time then
+                        timePieces (Planned.setup o limit)
+
+                    else if args.list then
+                        Planned.pieces o limit
+                            |> List.map (\( low, size, ( from, to ) ) -> String.join " " (List.map String.fromInt [ low, size, from, to ]))
+                            |> String.join "\n"
+                            |> Console.printLine
+                            |> Task.map (\_ -> 0)
+
+                    else
+                        (if args.unsplit then
+                            case o.alpha of
+                                Just a ->
+                                    Gourdon.Split.primeCountWith window a limit
+
+                                Nothing ->
+                                    Gourdon.Split.primeCount window limit
+
+                         else
+                            Planned.primeCount { o | window = window } limit
+                        )
+                            |> Task.andThen (\n -> Console.printLine (String.fromInt n))
+                            |> Task.map (\_ -> 0)
+
+
+main : Cli.Program
+main =
+    Cli.program identity
+        (Cli.getEnv "FIC_WORKERS"
+            |> Task.andThen
+                (\w ->
+                    Cli.arguments
+                        |> Task.andThen (run (Maybe.withDefault 15 (Maybe.andThen String.toInt w)))
+                )
+        )
+
+
+{-| Time every piece alone and every cut page whole, on this thread.
+-}
+timePieces : Planned.Setup -> Task String Int
+timePieces s =
+    let
+        chunks =
+            Vector.toList s.chunks
+
+        cut =
+            List.filter (\c -> not (c.from == 0 && c.last)) chunks
+
+        wholes =
+            List.filter (\c -> c.from == 0) cut |> List.map (\c -> Plan.whole c.lowByte c.pageBytes)
+
+        piece c =
+            Clock.monotonic
+                |> Task.andThen
+                    (\t0 ->
+                        Task.succeed c
+                            |> Task.map (\x -> Planned.runPiece s.plan (Just x))
+                            |> Task.andThen (\( _, totals ) -> Clock.monotonic |> Task.map (\t1 -> ( c, t1 - t0 + 0 * toFloat totals.survivors )))
+                    )
+
+        all list =
+            List.foldr (\c rest -> piece c |> Task.andThen (\t -> Task.map ((::) t) rest)) (Task.succeed []) list
+
+        show ( c, ms ) =
+            String.fromFloat (toFloat (round (ms * 10)) / 10) ++ " ms (page " ++ String.fromInt c.lowByte ++ ", units " ++ String.fromInt c.from ++ " to " ++ String.fromInt c.to ++ ")"
+    in
+    all chunks
+        |> Task.andThen
+            (\times ->
+                all wholes
+                    |> Task.andThen
+                        (\whole ->
+                            let
+                                total =
+                                    List.foldl (\( _, ms ) sum -> sum + ms) 0
+
+                                longest =
+                                    List.foldl
+                                        (\( c, ms ) ( bc, bm ) ->
+                                            if ms > bm then
+                                                ( c, ms )
+
+                                            else
+                                                ( bc, bm )
+                                        )
+                                        ( Plan.whole 0 0, 0 )
+                                        times
+
+                                ofCut =
+                                    List.filter (\( c, _ ) -> not (c.from == 0 && c.last)) times
+                            in
+                            Console.printLine
+                                (String.join "\n"
+                                    [ "pieces " ++ String.fromInt (List.length times) ++ ", of " ++ String.fromInt (List.length wholes) ++ " cut pages"
+                                    , "longest piece " ++ show longest
+                                    , "all pieces " ++ String.fromFloat (total times) ++ " ms"
+                                    , "cut pages: pieces " ++ String.fromFloat (total ofCut) ++ " ms, whole " ++ String.fromFloat (total whole) ++ " ms"
+                                    , "longest whole page " ++ show (List.foldl (\( c, ms ) ( bc, bm ) -> if ms > bm then ( c, ms ) else ( bc, bm )) ( Plan.whole 0 0, 0 ) whole)
+                                    ]
+                                )
+                                |> Task.map (\_ -> 0)
+                        )
+            )

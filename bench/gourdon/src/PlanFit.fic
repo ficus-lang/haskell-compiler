@@ -1,0 +1,236 @@
+module PlanFit exposing (main)
+
+{-| `planfit LIMIT [PAGES [GROUP]]`: the data to fit the cost constants of `Gourdon.Plan` to. On one
+thread, for each of the first PAGES pages (default all, graded sizes), every stage of the page is run
+alone (`Gourdon.Page.advance`) between two reads of the monotonic clock; D, C2 and A in calls of at
+most GROUP units (default: all). Output, one line a call:
+
+    LOWBYTE BYTES STAGE UNITS SUM_A SUM_B NS FIRST_UNIT
+
+STAGE is that of `Gourdon.Plan.Unit` (0 D1, 1 D2, 2 plain cull, 3 C1, 4 C2, 5 A, 6 B), or 7 for the
+filling and counting of the page; UNITS, SUM_A and SUM_B are the planner's features of its units.
+The fit is bench/gg-plan/fit.py. GG-PLAN (docs/notes/GG-PLAN.md).
+
+-}
+
+import Cli
+import Clock
+import Console
+import Gourdon.Bounds as Bounds
+import Gourdon.Count as Count
+import Gourdon.Grades as Grades
+import Gourdon.Page as Page
+import Gourdon.Plan as Plan
+import Task exposing (Task)
+import Vector exposing (Vector)
+import Word64 exposing (Word64)
+
+
+type alias Line =
+    { stage : Int, from : Int, to : Int, ns : Float }
+
+
+{-| The unit index at which each stage of `Page.advance` ends: Starting, CountedCull, PlainCull, C1,
+C2, A, B (its stage number is the position in this list, but Starting is 6).
+-}
+type alias Ends =
+    { counted : Int, d1 : Int, plain : Int, c1 : Int, c2 : Int, a : Int, b : Int }
+
+
+{-| Run the stages of one page, each timed; D (below the end of D1 and above it), C2 and A in calls of
+at most `group` units.
+-}
+timed : Count.Plan -> Ends -> Int -> Int -> Page.Work -> List Line -> Task x (List Line)
+timed plan ends group pos work lines =
+    let
+        stage =
+            Page.stageNumber work
+
+        ( planStage, end, grouped ) =
+            case stage of
+                6 ->
+                    ( 7, pos, False )
+
+                0 ->
+                    if pos < ends.d1 then
+                        ( 0, ends.d1, True )
+
+                    else
+                        ( 1, ends.counted, True )
+
+                1 ->
+                    ( 2, ends.plain, False )
+
+                2 ->
+                    ( 3, ends.c1, False )
+
+                3 ->
+                    ( 4, ends.c2, True )
+
+                4 ->
+                    ( 5, ends.a, True )
+
+                _ ->
+                    ( 6, ends.b, False )
+
+        to =
+            if grouped then
+                min end (pos + group)
+
+            else
+                end
+
+        units =
+            if stage == 5 then
+                0x7FFFFFFF
+
+            else
+                max 1 (to - pos)
+    in
+    Clock.monotonic
+        |> Task.andThen
+            (\t0 ->
+                Task.succeed work
+                    |> Task.map (Page.advance plan.bounds plan.tables plan.carriers units)
+                    |> Task.andThen
+                        (\step ->
+                            Clock.monotonic
+                                |> Task.andThen
+                                    (\t1 ->
+                                        let
+                                            line =
+                                                { stage = planStage, from = pos, to = to, ns = 1.0e6 * (t1 - t0) }
+                                        in
+                                        case step of
+                                            Page.Working rest ->
+                                                timed plan ends group to rest (line :: lines)
+
+                                            Page.Done _ _ ->
+                                                Task.succeed (line :: lines)
+                                    )
+                        )
+            )
+
+
+pageLines : Int -> Count.Plan -> Int -> Task x (List String)
+pageLines group whole lowByte =
+    let
+        b =
+            whole.bounds
+
+        bounds =
+            { b | pageBytes = Grades.sizeAt b.pageBytes lowByte }
+
+        plan =
+            { whole | bounds = bounds }
+
+        here =
+            Page.pageBounds bounds plan.tables lowByte
+
+        units =
+            Plan.pageUnits bounds plan.tables plan.carriers here
+
+        count stage =
+            Vector.foldl
+                (\u n ->
+                    if u.stage == stage then
+                        n + 1
+
+                    else
+                        n
+                )
+                0
+                units
+
+        nD =
+            here.basePrimes
+
+        counted =
+            min nD plan.carriers
+
+        c1 =
+            nD + count 3
+
+        c2 =
+            c1 + here.countC2
+
+        a =
+            c2 + here.countA
+
+        ends =
+            { counted = counted, d1 = count 0, plain = nD, c1 = c1, c2 = c2, a = a, b = a + 1 }
+    in
+    timed plan ends group 0 (Page.start bounds plan.tables lowByte (Page.newBuffers bounds)) []
+        |> Task.map
+            (\lines ->
+                List.map
+                    (\l ->
+                        let
+                            ( sumA, sumB ) =
+                                Vector.foldl (\u ( x, y ) -> ( x + u.a, y + u.b )) ( 0, 0 ) (Vector.slice l.from l.to units)
+                        in
+                        String.join " "
+                            [ String.fromInt lowByte
+                            , String.fromInt bounds.pageBytes
+                            , String.fromInt l.stage
+                            , String.fromInt (l.to - l.from)
+                            , String.fromFloat sumA
+                            , String.fromFloat sumB
+                            , String.fromFloat l.ns
+                            , String.fromInt l.from
+                            ]
+                    )
+                    (List.reverse lines)
+            )
+
+
+each : Int -> Count.Plan -> List Int -> List String -> Task x (List String)
+each group plan starts out =
+    case starts of
+        [] ->
+            Task.succeed (List.reverse out)
+
+        lowByte :: rest ->
+            pageLines group plan lowByte
+                |> Task.andThen (\lines -> each group plan rest (List.reverse lines ++ out))
+
+
+run : List String -> Task String Int
+run arguments =
+    let
+        go text pages group =
+            case Word64.fromString text of
+                Just limit ->
+                    let
+                        ( plan, _ ) =
+                            Count.prepareFrom (Bounds.make (Bounds.defaultAlpha limit) limit)
+
+                        starts =
+                            Grades.pageStarts plan.bounds.pageBytes plan.bounds.sieveBytes
+                                |> Vector.toList
+                                |> List.take pages
+                    in
+                    each group plan starts []
+                        |> Task.andThen (\lines -> Console.printLine (String.join "\n" lines))
+                        |> Task.map (\_ -> 0)
+
+                Nothing ->
+                    Task.fail "LIMIT is a number"
+    in
+    case arguments of
+        [ text ] ->
+            go text 0x7FFFFFFF 0x7FFFFFFF
+
+        [ text, pages ] ->
+            go text (Maybe.withDefault 0x7FFFFFFF (String.toInt pages)) 0x7FFFFFFF
+
+        [ text, pages, group ] ->
+            go text (Maybe.withDefault 0x7FFFFFFF (String.toInt pages)) (Maybe.withDefault 0x7FFFFFFF (String.toInt group))
+
+        _ ->
+            Task.fail "usage: planfit LIMIT [PAGES [GROUP]]"
+
+
+main : Cli.Program
+main =
+    Cli.program identity (Cli.arguments |> Task.andThen run)
