@@ -1,0 +1,12 @@
+load 1.90
+dict-remove base        4.153 Gc  +0.00%     4.434 Gi  +0.00%   0.875 s
+dict-remove new         4.134 Gc  -0.45%     3.948 Gi -10.94%   0.860 s
+dict-insert base        1.250 Gc  +0.00%     1.543 Gi  +0.00%   0.273 s
+dict-insert new         1.264 Gc  +1.10%     1.543 Gi  +0.00%   0.277 s
+load 1.85; 0 problems
+
+dict-remove again, 21 rounds:
+load 1.85
+dict-remove base        3.911 Gc  +0.00%     4.434 Gi  +0.00%   0.796 s
+dict-remove new         3.857 Gc  -1.36%     3.948 Gi -10.94%   0.784 s
+load 1.56; 0 problems

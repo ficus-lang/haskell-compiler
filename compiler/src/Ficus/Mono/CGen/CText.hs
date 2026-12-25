@@ -153,7 +153,7 @@ boxedClass c = case c of { CStruct _ -> CRef; _ -> c }
 signature :: Info -> MDef -> String
 signature info d =
   let caps = Map.findWithDefault [] (mdClone d) (iCaptured info)
-      params = [ classType c ++ " " ++ localName n | (n, c) <- caps ++ mdParams d ]
+      params = [ "fic_ref " ++ localName t | Just (t, _) <- [mdToken d] ] ++ [ classType c ++ " " ++ localName n | (n, c) <- caps ++ mdParams d ]     -- REUSE-2 2f: the token is the first one
   in "static " ++ classType (mdResult d) ++ " " ++ functionName d ++ "(" ++ (if null params then "void" else List.intercalate ", " params) ++ ")"
 
 
@@ -163,6 +163,7 @@ cloneComment d =
   let CloneId n = mdClone d
   in "/* c" ++ show n ++ " " ++ safe (mdName d) ++ "   key: " ++ safe (keyTextIx (mdVars d) (mdKey d))
      ++ maybe "" (\(CloneId o) -> "   lifted-from: c" ++ show o) (mdLifted d)
+     ++ maybe "" (\(_, k) -> "   token: " ++ show k ++ " words") (mdToken d)
      ++ (case [ pn | ((pn, _), Borrowed) <- zip (mdParams d) (paramOwns d) ] of { [] -> ""; ns -> "   borrowed: " ++ unwords (map safe ns) }) ++ " */"
   where
     safe = concatMap (\c -> if c == '*' then "_" else [c])

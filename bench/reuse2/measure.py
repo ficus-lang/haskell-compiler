@@ -9,7 +9,8 @@ least of the rounds is printed. The output of every configuration must be equal 
 program has one. Run it inside one `systemd-run --user --scope -p MemoryMax=10G -p MemorySwapMax=0`.
 
 Programs: bench/morphic (the paper's inputs, from bench/ref in the workspace), binary-trees 18 and n-body 5000000 of bench/clbg,
-bench/reuse2/dict-insert (10^6 Dict.insert) and dict-remove (the same and 900,000 Dict.remove)."""
+bench/reuse2/dict-insert (10^6 Dict.insert), dict-remove (the same and 900,000 Dict.remove) and set-window (a Set of
+2,000,000 keys, then 1,500,000 times one in and one out)."""
 import argparse, hashlib, os, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -29,7 +30,8 @@ CONFIGS = {                                                               # the 
 MORPHIC = ["cfold", "deriv", "rbtree", "rbtree_ck", "nqueens_functional", "nqueens_iterative", "primes_sieve", "text_stats", "calc",
            "parse_json", "words_trie", "unify", "lisp"]
 OTHER = {"binary-trees": ("bench/clbg", "binary-trees", ["18"]), "n-body": ("bench/clbg", "n-body", ["5000000"]),
-         "dict-insert": ("bench/reuse2", "dict-insert", []), "dict-remove": ("bench/reuse2", "dict-remove", [])}
+         "dict-insert": ("bench/reuse2", "dict-insert", []), "dict-remove": ("bench/reuse2", "dict-remove", []),
+         "set-window": ("bench/reuse2", "set-window", [])}
 
 
 def morphic_stdin(name, path):

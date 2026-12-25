@@ -25,6 +25,7 @@ import Ficus.Mono.LeafSplit (Plan(..), planSplit, dealiasOnly, rewriteSplit)
 import Ficus.Mono.Reuse
 
 import Ficus.Mono.Rc.Base (Env, Live, RS(..), RM, Ctx(..), failRc, fresh, fvOf, fvNames, consumedAfter, closureValue, Use(..), useOf, staticValue, staticFn, isView, isAtom, aliasLetOn, stealOn, lateOn, specOn, reuseOn, leafRange)
+import Ficus.Mono.Rc.LateArms (lateArms, settle)
 import Ficus.Mono.Rc.Reuse (lateOk, renameLocal, takeCall)
 import Ficus.Mono.Rc.Tree (specTree)
 import Ficus.Mono.ReuseTree (treesOn)
@@ -41,6 +42,11 @@ rc ctx env live e =
       let env' = foldr (Map.delete . fst) env dead
       case [ (r, cell) | (r, _) <- dead, Just cell <- [Map.lookup r (cLate ctx)] ] of
         (r, cell) : _ -> lateSpec ctx env live e r cell
+        [] | Just (ctx', counted) <- settle ctx env' live e ->
+          -- REUSE-2 2e: the late scrutinee is used here together with its pattern variables: those that `e` consumes get a count
+          do  e' <- rc ctx' (Map.union (Map.fromList counted) env') live e
+              let e1 = if null counted then e' else MExpr (mRep e) (MDup counted e')
+              return (if null dead then e1 else MExpr (mRep e) (MDrop dead e1))
         [] ->
           do  split <- trySplit ctx env' live e
               -- the dealias may take the last use of a variable away (`let n = q in ..` with `n` not used): it is dead now, start again
@@ -459,7 +465,7 @@ rcCase ctx env live cls s bs =
           | specOn, lateOn, Map.member r envB, not (Set.member r live), Set.member r (fvNames ctx b)
           , all (\(i, _, c) -> c == cellFields cell !! i) usedRef
           , not (null [ v | (_, v, _) <- usedRef, Set.member v (ownedVars (cOwn ctx) b) ])
-          , lateOk ctx r (Set.fromList binders) b ->
+          , lateOk ctx r (Set.fromList binders) b || lateArms ctx r cell b ->
               Just ctx { cViews = foldr (\v m -> Map.insert v r m) (cViews ctx) binders
                        , cDeferred = foldr Set.insert (cDeferred ctx) binders
                        , cLate = Map.insert r cell (cLate ctx) }

@@ -116,7 +116,7 @@ genClone cid (CKey did _ key@(Key parts)) src =
         { mdClone = cid, mdName = did, mdKey = key
         , mdKind = if null args && srcOwner src == Nothing then Value else Function     -- (a constrained value is a function without parameters)
         , mdParams = params, mdResult = mRep body', mdBody = Just body'
-        , mdInit = Nothing, mdNeeds = [], mdLifted = srcOwner src, mdVars = map snd ownIx, mdOwn = [], mdTwin = Nothing, mdCapsOwned = False }
+        , mdInit = Nothing, mdNeeds = [], mdLifted = srcOwner src, mdVars = map snd ownIx, mdOwn = [], mdTwin = Nothing, mdCapsOwned = False, mdToken = Nothing }
 
 
 -- the patterns of the parameters of a definition become cases on the parameter, outermost first
@@ -267,7 +267,7 @@ specExpr se (A.At region e) =
                       fcls <- classOfTy se ft
                       let rcls = CStruct (map snd fl)
                           body = MExpr fcls (MAccess (MExpr rcls (MLocal "_r")) (N.toChars fld) i)
-                      modify' (\st -> st { sDone = Map.insert lamId (MDef lamId ("." ++ N.toChars fld) (Key []) Function [("_r", rcls)] fcls (Just body) Nothing [] (Just (seClone se)) [] [] Nothing False) (sDone st) })
+                      modify' (\st -> st { sDone = Map.insert lamId (MDef lamId ("." ++ N.toChars fld) (Key []) Function [("_r", rcls)] fcls (Just body) Nothing [] (Just (seClone se)) [] [] Nothing False Nothing) (sDone st) })
                       return (MExpr CRef (MGlobal lamId))
             _ -> unsupported "a field accessor on a record whose layout is not known" region
     Can.VarLocal _ -> specRef se region e
@@ -354,7 +354,7 @@ specDestructPoly se0 rw pat x body =
       do  cid <- freshId
           e' <- specExpr seP { seClone = cid } e
           let name = moduleChars (_home (seCtx seP)) ++ "." ++ "destruct@" ++ takeWhile (/= '-') (regionText (A.toRegion pat))
-          modify' (\st -> st { sDone = Map.insert cid (MDef cid name (Key (Map.elems entries)) Function [] (mRep e') (Just e') Nothing [] (Just (seClone se0)) [] [] Nothing False) (sDone st) })
+          modify' (\st -> st { sDone = Map.insert cid (MDef cid name (Key (Map.elems entries)) Function [] (mRep e') (Just e') Nothing [] (Just (seClone se0)) [] [] Nothing False Nothing) (sDone st) })
           return (MExpr (mRep e') (MCall (MExpr CRef (MGlobal cid)) []), Just cid)
 
     renameMPat m (MPat c n) =
@@ -636,7 +636,7 @@ kernelValue se region e name key arity =
                   let CloneId k = wid
                   let ps = [ ("_kv" ++ show k ++ "_" ++ show i, c) | (i, c) <- zip [0 :: Int ..] pcls ]
                   let body = MExpr rcls (MCall (MExpr CRef (MKernel name key)) [ MExpr c (MLocal p) | (p, c) <- ps ])
-                  modify' (\st -> st { sDone = Map.insert wid (MDef wid (name ++ "@value") (Key []) Function ps rcls (Just body) Nothing [] Nothing [] [] Nothing False) (sDone st)
+                  modify' (\st -> st { sDone = Map.insert wid (MDef wid (name ++ "@value") (Key []) Function ps rcls (Just body) Nothing [] Nothing [] [] Nothing False Nothing) (sDone st)
                                      , sKernelValues = Map.insert (name, key, pcls, rcls) wid (sKernelValues st) })
                   return (MExpr CRef (MGlobal wid))
 
@@ -650,7 +650,7 @@ specLambda se region pats body =
       ps <- forM (zip [0 :: Int ..] pats) (param se')
       body0 <- specExpr se' body
       body' <- wrapParams se' (zip pats ps) body0
-      modify' (\st -> st { sDone = Map.insert lamId (MDef lamId (lambdaName se region) (Key []) Function ps (mRep body') (Just body') Nothing [] (Just (seClone se)) [] [] Nothing False) (sDone st) })
+      modify' (\st -> st { sDone = Map.insert lamId (MDef lamId (lambdaName se region) (Key []) Function ps (mRep body') (Just body') Nothing [] (Just (seClone se)) [] [] Nothing False Nothing) (sDone st) })
       return (MExpr CRef (MGlobal lamId))
 
 
@@ -667,7 +667,7 @@ appliedFn se name arity fieldExpr@(A.At region e) =
           f <- specExpr se' fieldExpr
           let ps = [ ("_w" ++ show i, c) | (i, c) <- zip [0 :: Int ..] pcls ]
           let body = MExpr rcls (MCall f [ MExpr c (MLocal p) | (p, c) <- ps ])
-          modify' (\st -> st { sDone = Map.insert fid (MDef fid name (Key []) Function ps rcls (Just body) Nothing [] (Just (seClone se)) [] [] Nothing False) (sDone st) })
+          modify' (\st -> st { sDone = Map.insert fid (MDef fid name (Key []) Function ps rcls (Just body) Nothing [] (Just (seClone se)) [] [] Nothing False Nothing) (sDone st) })
           return fid
 
 
@@ -725,7 +725,7 @@ specWorker se region fregion f args =
               do  i <- freshId
                   p <- param se (0, pat)
                   body' <- specExpr (se { seClone = i }) initBody
-                  let def = MDef i "init" (Key []) Function [p] (mRep body') (Just body') Nothing [] (Just (seClone se)) [] [] Nothing False
+                  let def = MDef i "init" (Key []) Function [p] (mRep body') (Just body') Nothing [] (Just (seClone se)) [] [] Nothing False Nothing
                   modify' (\s -> s { sDone = Map.insert i def (sDone s) })
                   return i
             -- COMPAT-a E: any other function (`init = start 21`) is applied to the flags in a clone of its own
