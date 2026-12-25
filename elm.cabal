@@ -434,6 +434,8 @@ executable ficus
         Ficus.Mono.LiftFloat
         Ficus.Mono.LiftPlace
         Ficus.Mono.KnownAlt
+        Ficus.Mono.KnownCaps
+        Ficus.Mono.Recipe
         Ficus.Mono.KnownIter
         Ficus.Mono.IterState
         Ficus.Mono.RecAbi

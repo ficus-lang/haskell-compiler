@@ -106,6 +106,8 @@ it needs more layouts than the script has.
 | CR-3 | rule 2 version C: call cycles, variable leaves, clones below Known's base | 2 |
 | CR-4 | inline `Maybe.andThen`, `Maybe.map` on a call result; built as a general rule, any small function that takes a call's result apart (`Mono/InlineMatch.hs`) | 1 |
 
+INTEG-35: `InlineMatch` leaves a type with one constructor and a function field alone (`Mono/Recipe.hs`). It had put `Iter.foldl`, `find`, `nth` and `toVector` in place before `Known` ran, so `Known` no longer saw a call at an Iter position and did not fuse the loop (two cells for each element in iterfuse FuseCapture).
+
 CR-1 alone serves state functions; calc and parse_json need CR-2 and CR-3 together. Each slice: full gates, and the
 own sources (fixedpoint) for size and heap.
 

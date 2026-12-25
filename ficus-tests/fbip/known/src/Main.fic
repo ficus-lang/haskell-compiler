@@ -1,0 +1,317 @@
+module Main exposing (main)
+
+import Cli
+import Console
+import Dict exposing (Dict)
+import Io
+import Task
+import Vector exposing (Vector)
+
+
+-- KNOWN-CLO (docs/notes/KNOWN-CLO.md): loops that hold their state in a closure, run by fbip_check.py at n, 2n and 4n (GROWTH there)
+
+
+vclo : Int -> (Int -> Vector Int) -> Vector Int
+vclo i f =
+    if i <= 0 then
+        f 0
+
+    else
+        let
+            w =
+                Vector.set (i - 1) i (f i)
+        in
+        vclo (i - 1) (\_ -> w)
+
+
+type alias Rec =
+    { v : Vector Int, sum : Int }
+
+
+rclo : Int -> (Int -> Rec) -> Rec
+rclo i f =
+    if i <= 0 then
+        f 0
+
+    else
+        let
+            r =
+                f i
+
+            q =
+                { r | v = Vector.set (i - 1) r.sum r.v, sum = r.sum + 1 }
+        in
+        rclo (i - 1) (\_ -> q)
+
+
+bump : List Int -> List Int
+bump xs =
+    case xs of
+        [] ->
+            []
+
+        x :: rest ->
+            x + 1 :: bump rest
+
+
+lclo : Int -> (Int -> List Int) -> List Int
+lclo i f =
+    if i <= 0 then
+        f 0
+
+    else
+        let
+            w =
+                bump (f i)
+        in
+        lclo (i - 1) (\_ -> w)
+
+
+dclo : Int -> (Int -> Dict Int Int) -> Dict Int Int
+dclo i f =
+    if i <= 0 then
+        f 0
+
+    else
+        let
+            w =
+                Dict.insert (modBy 100 i) i (f i)
+        in
+        dclo (i - 1) (\_ -> w)
+
+
+dvclo : Int -> (Int -> Dict Int (Vector Int)) -> Dict Int (Vector Int)
+dvclo i f =
+    if i <= 0 then
+        f 0
+
+    else
+        let
+            w =
+                Dict.update (modBy 4 i) (Maybe.map (Vector.set (i - 1) i)) (f i)
+        in
+        dvclo (i - 1) (\_ -> w)
+
+
+sclo : Int -> (Int -> String) -> String
+sclo i f =
+    if i <= 0 then
+        f 0
+
+    else
+        let
+            w =
+                f i ++ "ab"
+        in
+        sclo (i - 1) (\_ -> w)
+
+
+ping : Int -> (Int -> Vector Int) -> Vector Int
+ping i f =
+    if i <= 0 then
+        f 0
+
+    else
+        let
+            w =
+                Vector.set (i - 1) i (f i)
+        in
+        pong (i - 1) (\_ -> w)
+
+
+pong : Int -> (Int -> Vector Int) -> Vector Int
+pong i g =
+    if i <= 0 then
+        g 1
+
+    else
+        let
+            u =
+                Vector.set (i - 1) (i + 1) (g i)
+        in
+        ping (i - 1) (\_ -> u)
+
+
+cclo : Int -> (Int -> (Int -> Vector Int)) -> Vector Int
+cclo i f =
+    if i <= 0 then
+        f 0 0
+
+    else
+        let
+            w =
+                Vector.set (i - 1) i (f i i)
+
+            g =
+                \_ -> w
+        in
+        cclo (i - 1) (\_ -> g)
+
+
+two : Int -> (Int -> Vector Int) -> (Int -> Vector Int) -> Vector Int
+two i f g =
+    if i <= 0 then
+        Vector.append (f 0) (g 0)
+
+    else
+        let
+            w =
+                Vector.set (i - 1) i (f i)
+
+            u =
+                Vector.set (i - 1) i (g i)
+        in
+        two (i - 1) (\_ -> u) (\_ -> w)
+
+
+twocap : Int -> (Int -> ( Vector Int, Vector Int )) -> Int
+twocap i f =
+    if i <= 0 then
+        Vector.length (Tuple.first (f 0)) + at 0 (Tuple.second (f 0))
+
+    else
+        let
+            ( a, b ) =
+                f i
+
+            c =
+                Vector.set (i - 1) i a
+
+            d =
+                Vector.set (i - 1) i b
+        in
+        twocap (i - 1) (\_ -> ( d, c ))
+
+
+vloc : Int -> Vector Int -> Vector Int
+vloc n v0 =
+    let
+        go i f =
+            if i <= 0 then
+                f ()
+
+            else
+                let
+                    w =
+                        Vector.set (modBy n i) i (f ())
+                in
+                go (i - 1) (\_ -> w)
+    in
+    go n (\_ -> v0)
+
+
+apply : (Int -> Vector Int) -> Int -> Vector Int
+apply f i =
+    Vector.set (i - 1) i (f i)
+
+
+vhelp : Int -> Vector Int -> Vector Int
+vhelp i v =
+    if i <= 0 then
+        v
+
+    else
+        vhelp (i - 1) (apply (\_ -> v) i)
+
+
+mapV : (Vector Int -> Vector Int) -> (Int -> Vector Int) -> (Int -> Vector Int)
+mapV h f =
+    \k -> h (f k)
+
+
+pick : Int -> Vector Int -> (Int -> Vector Int)
+pick n z =
+    if n > 0 then
+        \_ -> z
+
+    else
+        \_ -> Vector.empty
+
+
+run1 : (Int -> Vector Int) -> Vector Int
+run1 f =
+    case List.head [ f ] of
+        Just g ->
+            g 1
+
+        Nothing ->
+            Vector.empty
+
+
+stage : Int -> (Int -> Vector Int) -> Vector Int
+stage i f =
+    run1 (mapV (Vector.set (i - 1) i) (mapV (\v -> Vector.set 0 i v) (mapV (\v -> Vector.set (i // 2) i v) f)))
+
+
+staged : Int -> Vector Int -> Vector Int
+staged i z =
+    if i <= 0 then
+        z
+
+    else
+        staged (i - 1) (stage i (pick i z))
+
+
+keepOld : Int -> (Int -> Vector Int) -> Int -> Int
+keepOld i f a =
+    if i <= 0 then
+        a
+
+    else
+        let
+            w =
+                Vector.set 0 i (f i)
+        in
+        keepOld (i - 1) (\_ -> w) (a + at 0 (f 1))
+
+
+at : Int -> Vector Int -> Int
+at i v =
+    Maybe.withDefault 0 (Vector.get i v)
+
+
+sumV : Vector Int -> String
+sumV v =
+    String.fromInt (Vector.foldl (\x a -> modBy 1000003 (a * 31 + x)) 7 v)
+
+
+run : String -> Int -> String
+run mode n =
+    let
+        z =
+            Vector.repeat n 0
+    in
+    case mode of
+        "vclo" -> sumV (vclo n (\_ -> z))
+        "vclorep" -> sumV (vclo n (\_ -> Vector.repeat n 0))
+        "rclo" -> sumV (rclo n (\_ -> { v = z, sum = 1 })).v
+        "lclo" -> String.fromInt (List.sum (lclo n (\_ -> List.range 1 100)))
+        "dclo" -> String.fromInt (Dict.foldl (\k v a -> modBy 1000003 (a * 31 + k * v)) 0 (dclo n (\_ -> Dict.empty)))
+        "dvclo" -> String.fromInt (Dict.foldl (\_ v a -> a + at 0 v) 0 (dvclo n (\_ -> Dict.fromList [ ( 0, Vector.repeat n 0 ), ( 1, Vector.repeat n 0 ), ( 2, Vector.repeat n 0 ), ( 3, Vector.repeat n 0 ) ])))
+        "sclo" -> String.fromInt (String.length (sclo n (\_ -> "")))
+        "mutual" -> sumV (ping n (\_ -> z))
+        "cclo" -> sumV (cclo n (\_ -> \_ -> z))
+        "two" -> sumV (two n (\_ -> z) (\_ -> Vector.repeat n 1))
+        "twocap" -> String.fromInt (twocap n (\_ -> ( z, Vector.repeat n 1 )))
+        "vloc" -> sumV (vloc n z)
+        "vhelp" -> sumV (vhelp n z)
+        "staged" -> sumV (staged n z)
+        "keepOld" -> String.fromInt (keepOld n (\_ -> z) 0)
+        _ -> "?"
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString
+        (Cli.arguments
+            |> Task.andThen
+                (\args ->
+                    case args of
+                        [ mode, n ] ->
+                            Console.print (run mode (Maybe.withDefault 0 (String.toInt n)) ++ "\n")
+
+                        _ ->
+                            Console.print "usage\n"
+                )
+            |> Task.map (\_ -> 0)
+        )
