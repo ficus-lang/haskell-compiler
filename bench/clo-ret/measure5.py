@@ -24,6 +24,8 @@ CASES = {
     # the same with `case` for Maybe.andThen and Maybe.map in the parser library (case_lib.py)
     "calc-case": (os.path.join(MORPHIC, "calc"), (200, "calc_exprs.txt")),
     "parse_json-case": (os.path.join(MORPHIC, "parse_json"), (10, "citm_catalog.json")),
+    "lisp": (os.path.join(MORPHIC, "lisp"), (30, "lisp-interpreter.lisp")),
+    "unify": (os.path.join(MORPHIC, "unify"), (1, "unify_problems.txt")),
     "calc-adapted": (os.path.join(MORPHIC, "calc-adapted"), (200, "calc_exprs.txt")),
     "parse_json-adapted": (os.path.join(MORPHIC, "parse_json-adapted"), (10, "citm_catalog.json")),
 }
@@ -57,7 +59,7 @@ def main():
         with open(input_path, "wb") as f:
             if stdin:
                 with open(os.path.join(SAMPLES, stdin[1]), "rb") as g:
-                    f.write(b"%d\n" % stdin[0] + g.read() + b"\n")
+                    f.write(b"%d\n" % stdin[0] + g.read() + (b"" if name == "lisp" else b"\n"))
         for side, compiler in sides:
             c = os.path.join(d, side + ".c")
             p = subprocess.run([compiler, "make", "src/Main.fic", "--optimize", "--output=" + c], cwd=proj, env=env, capture_output=True)

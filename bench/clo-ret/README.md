@@ -78,3 +78,42 @@ CR-2 is `Ficus.Mono.UnboxClosure` (`FICUS_NO_CLOSLOTS=1`: the C of 775dfa876), C
 | `ficus-e1` peak memory (MB) | 2018 | 2018 | 0 |
 | `ficus-e1` instructions (G) | 870.2 | 859.7 | -1.2% |
 | `ficus-e1` cycles (G) | 517.0 | 514.3 | -0.5% (within the spread of the rounds) |
+
+## CR-4 (24 December 2026, perf/cr4)
+
+CR-4 is `Ficus.Mono.InlineMatch` (`FICUS_NO_INLINEMATCH=1`: the C of 556e30199). A call `f .. (g ..) ..` is replaced by
+the body of `f` when `f` does not call itself, its body is a `case` on a parameter used nowhere else, and the argument
+is a call whose result can come as slots. Size limit: 24 nodes for `f`, and 24 for a function put in a branch (200 if
+that is its only use). The call stays when an argument after the matched one needs evaluation (Elm's order).
+`measure5.py` with `elmficINTEG31` (775dfa876) and `elmficCR4`, as above (load 0.8 to 1.1).
+
+| program | cycles (G) | | instructions (G) | | seconds | | tested calls |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| calc | 13.220 | 6.466 | 39.523 | 14.927 | 2.711 | 1.335 | 3 |
+| parse_json | 9.318 | 4.684 | 29.334 | 11.466 | 1.916 | 0.980 | 6 |
+| closure-maybe | 0.502 | 0.162 | 2.401 | 0.601 | 0.123 | 0.052 | 1 |
+| state | 0.729 | 0.738 | 2.894 | 2.894 | 0.169 | 0.169 | 3 |
+| record | 0.255 | 0.255 | 0.912 | 0.912 | 0.072 | 0.071 | 5 |
+| lisp | 16.594 | 15.315 | 53.435 | 51.082 | 3.399 | 3.140 | 0 |
+| unify | 1.062 | 0.775 | 2.936 | 1.764 | 0.249 | 0.190 | 6 |
+
+- calc and parse_json now run the instructions of the `-case` programs above (14.927 and 11.466 G) from the unchanged
+  library.
+- CR-3's rule (slots only when at least two calls take them for each call that needs the cell) stays. In calc the types
+  with slots are now 17:0, 6:0 and 19:0; two types are refused at 0:1. Ratios 1 and 2 give the same C; no rule gives
+  597 bytes more.
+- Limits of 12, 24 and 60 nodes give the same C for calc and parse_json.
+
+`e1.py --off FICUS_NO_INLINEMATCH`, the same sources, 3 rounds in turn, medians:
+
+| E1 | off | on | |
+|---|--:|--:|--:|
+| own C (bytes) | 92 741 643 | 93 118 296 | +0.4% |
+| executable (bytes) | 32 000 048 | 31 815 944 | -0.6% |
+| tested calls | 849 | 879 | |
+| `ficus-e1` peak memory (MB) | 2036 | 2035 | 0 |
+| `ficus-e1` instructions (G) | 868.7 | 868.2 | -0.1% |
+| `ficus-e1` cycles (G) | 525.7 | 526.3 | +0.1% (within the spread of the rounds) |
+
+Against the own C of perf/cr23 (91 913 206 bytes) the total is +1.3%: 0.9% is the C of the pass's own source, which is
+in both columns here.
