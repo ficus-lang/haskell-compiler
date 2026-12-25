@@ -1,0 +1,177 @@
+module Al2 exposing (main)
+
+{-| AL-2, the MT pool: `al2 KERNEL PIECES REPS N`: PIECES processes run the kernel REPS times each, with size N, beside each other
+(FIC_WORKERS threads); prints the sum of their results.
+
+  - scatter: the pool-scatter of AL-1: a red-black tree with a snapshot every 5 inserts, dropped whole. Every cell stays on its thread.
+  - ck: the kernel of Morphic's rbtree-ck (bench/morphic/rbtree_ck), which counts the keys whose value is True.
+  - cross: the MT allocation benchmark: a child process, which gets the next worker, builds the trees of `scatter` and sends them to
+    the piece, which folds the last one and drops them all: with 8 workers every cell dies on another thread than its owner's.
+
+-}
+
+import Bench
+import Cli
+import Concurrent exposing (Exit(..), Mailbox)
+import Console
+import RbTree exposing (Tree(..))
+import Task exposing (Task)
+import Vector exposing (Vector)
+
+
+make : Int -> Tree -> Vector Tree -> Vector Tree
+make n t acc =
+    if n <= 0 then
+        Vector.push t acc
+
+    else
+        let
+            next =
+                RbTree.insert t n (RbTree.modulo n 10 == 0)
+        in
+        make (n - 1)
+            next
+            (if RbTree.modulo n 5 == 0 then
+                Vector.push next acc
+
+             else
+                acc
+            )
+
+
+{-| the kernel of pool-scatter as it is: the trees are dropped together after the fold, which leaves the cells in a scattered order.
+(A function that owns them and takes the last one out first gives another order of the frees, which hides what is measured.) -}
+once : Int -> Int
+once n =
+    let
+        trees =
+            make n Leaf Vector.empty
+    in
+    case Vector.get (Vector.length trees - 1) trees of
+        Just last ->
+            RbTree.fold last 0 (\_ _ r -> r + 1)
+
+        Nothing ->
+            0
+
+
+count : Vector Tree -> Int
+count trees =
+    case Vector.get (Vector.length trees - 1) trees of
+        Just last ->
+            RbTree.fold last 0 (\_ _ r -> r + 1)
+
+        Nothing ->
+            0
+
+
+{-| the kernel of rbtree-ck -}
+onceCk : Int -> Int
+onceCk n =
+    let
+        trees =
+            make n Leaf Vector.empty
+    in
+    case Vector.get (Vector.length trees - 1) trees of
+        Just last ->
+            RbTree.fold last
+                0
+                (\_ v r ->
+                    if v then
+                        r + 1
+
+                    else
+                        r
+                )
+
+        Nothing ->
+            -1
+
+
+repeat : Int -> Int -> Int -> Int
+repeat reps n acc =
+    if reps <= 0 then
+        acc
+
+    else
+        repeat (reps - 1) n (acc + once n)
+
+
+repeatCk : Int -> Int -> Int -> Int
+repeatCk reps n acc =
+    if reps <= 0 then
+        acc
+
+    else
+        repeatCk (reps - 1) n (acc + onceCk n)
+
+
+cross : Mailbox (Vector Tree) -> Int -> Int -> Int -> Task Never Int
+cross box reps n acc =
+    if reps <= 0 then
+        Task.succeed acc
+
+    else
+        Concurrent.spawn (Task.succeed n |> Task.andThen (\size -> Concurrent.send (Concurrent.self box) (make size Leaf Vector.empty)))
+            |> Task.andThen (\_ -> Concurrent.receive box)
+            |> Task.andThen (\trees -> cross box (reps - 1) n (acc + count trees))
+
+
+piece : String -> Int -> Int -> Int -> Mailbox (Vector Tree) -> Task Never Int
+piece kernel reps n i box =
+    case kernel of
+        "cross" ->
+            cross box reps n i
+
+        "ck" ->
+            Task.succeed i |> Task.map (repeatCk reps n)
+
+        _ ->
+            Task.succeed i |> Task.map (repeat reps n)
+
+
+pieces : Int -> (Int -> Mailbox (Vector Tree) -> Task Never Int) -> Task String Int
+pieces many work =
+    Task.sequence (List.map (\i -> Concurrent.spawnWith (work i)) (List.range 1 many))
+        |> Task.andThen
+            (\pids ->
+                Task.sequence
+                    (List.map
+                        (\pid ->
+                            Concurrent.await pid
+                                |> Task.andThen
+                                    (\exit ->
+                                        case exit of
+                                            Done r ->
+                                                Task.succeed r
+
+                                            _ ->
+                                                Task.fail "a piece ended without a result"
+                                    )
+                        )
+                        pids
+                    )
+            )
+        |> Task.map List.sum
+
+
+main : Cli.Program
+main =
+    Bench.program
+        (Cli.arguments
+            |> Task.andThen
+                (\args ->
+                    case args of
+                        kernel :: numbers ->
+                            case List.filterMap String.toInt numbers of
+                                [ many, reps, n ] ->
+                                    pieces many (piece kernel reps n)
+                                        |> Task.andThen (\r -> Console.printLine (kernel ++ " " ++ String.fromInt r))
+
+                                _ ->
+                                    Task.fail "al2 KERNEL PIECES REPS N"
+
+                        [] ->
+                            Task.fail "al2 KERNEL PIECES REPS N"
+                )
+        )

@@ -322,6 +322,7 @@ static void fic_pool_release(void) {            /* give every slab back (all obj
 }
 #endif
 #else
+#include "fic_mt_slab.h"
 #include "fic_mt_pool.h"
 #endif
 #endif
@@ -660,84 +661,100 @@ static inline int fic_is_leaf(const fic_hdr *k) {
   } while (0)
 
 #ifdef FIC_BITMAP_POOL
-static FIC_NOINLINE void fic_free_bulk(fic_ref o, size_t base);
+static FIC_NOINLINE void fic_free_large(fic_ref o, size_t base);
 #  ifndef FIC_BULK_N
 #    define FIC_BULK_N 4096                     /* AL-1: the objects of one walk that go on the class lists, not counting leaves; the rest is marked in the pages (AL-0: 1024 the same, 16384 worse) */
 #  endif
 #endif
-static void fic_free_slow(fic_ref o) {            /* o->rc has just reached 0 */
-  size_t base = fic_dtop;
-#ifdef FIC_BITMAP_POOL
-  size_t left = FIC_BULK_N;
-#endif
-  FIC_STAT(fic_n_free_slow++);
-  for (;;) {
-    fic_ref next = NULL;                           /* continue with the last child that dies */
-#ifdef FIC_BITMAP_POOL
-    if (left-- == 0) { fic_free_bulk(o, base); return; }
-#endif
-    /* PERF-free: a plain cell (a tag below the runtime's 0xFFC0 block: the default case below, reference stride one word) with one
-       or two reference fields (a cons cell of scalars or of boxed elements, a tree node) skips the dispatch and the field loop. The
-       same releases and frees in the same order as the default case: a leaf child before its parent, the parent before a dying
-       non-leaf child that is continued with, two dying non-leaf children as next and stack. */
-    if (o->tag < 0xFFC0u && o->nptr == 1) {
-      fic_ref k = *(fic_ref *)(void *)(o + 1);
-      if (--k->rc == 0) {
-        if (!fic_is_leaf(k)) { fic_free_obj(o); o = k; continue; }
-        fic_free_obj(k);
-      }
-      fic_free_obj(o);
-      goto pop;
-    }
-    if (o->tag < 0xFFC0u && o->nptr == 2) {
-      FIC_RELEASE_CHILD(((fic_ref *)(void *)(o + 1))[0]);
-      FIC_RELEASE_CHILD(((fic_ref *)(void *)(o + 1))[1]);
-    } else
-    switch (o->tag) {
-    case FIC_TAG_VEC_REF: {
-      fic_vec *v = FIC_VEC(o);
-      int64_t i;                                   /* W1: elements are esize apart (a fic_word each, 8 bytes, also on wasm32) */
-      for (i = 0; i < v->len; i++) FIC_RELEASE_CHILD(*(fic_ref *)(void *)(v->data + (size_t)i * v->esize));
-      break; }
-    case FIC_TAG_VEC_RAW:
-      break;
-    case FIC_TAG_STRING:                           /* a view: its parent owns its text, so it is a leaf (STR-3) */
-      if (o->nptr != 0) FIC_RELEASE_CHILD(FIC_STRVIEW(o)->parent);
-      break;
-    case FIC_TAG_VECTOR: {
-      fic_vector *v = FIC_VECTOR(o);
-      const fic_vdesc *d = v->desc;
-      if (d != NULL) {
-        unsigned char *e = v->data;
-        int64_t i;
-        uint32_t k;
-        for (i = 0; i < v->len; i++, e += v->esize)
-          for (k = 0; k < d->nref; k++) FIC_RELEASE_CHILD(*(fic_ref *)(void *)(e + d->off[k]));
-      }
-      break; }
-    case FIC_TAG_PAP: {
-      fic_pap *p = (fic_pap *)o;
-      uint32_t i;
-      FIC_RELEASE_CHILD(p->fun);
-      for (i = 0; i < p->nargs; i++) if ((p->mask >> i) & 1u) FIC_RELEASE_CHILD(p->args[i].p);
-      break; }
-    default: {
-      char *kid = (char *)(o + 1);
-      unsigned i, n = o->nptr;
-      size_t stride = FIC_KID_STRIDE(o);
-      if (o->tag == FIC_TAG_CLOSURE) kid += sizeof(void *);                              /* skip the code pointer */
-      for (i = 0; i < n; i++) FIC_RELEASE_CHILD(*(fic_ref *)(void *)(kid + i * stride));
-      break; }
-    }
-    fic_free_obj(o);
-    if (next != NULL) { o = next; continue; }
-  pop:
-    if (fic_dtop > base) o = fic_dstack[--fic_dtop];
-    else break;
+/* the walk from the dead object o, the body of the drop functions below (a macro, not an inline function: gcc 16 lays the blocks of an inlined
+   copy out worse, 6% of binary-trees). base: the bottom of its part of the drop stack; STEP: done at each object that is not a leaf */
+#define FIC_FREE_WALK(STEP) \
+  for (;;) { \
+    fic_ref next = NULL;                           /* continue with the last child that dies */ \
+    STEP; \
+    /* PERF-free: a plain cell (a tag below the runtime's 0xFFC0 block: the default case below, reference stride one word) with one \
+       or two reference fields (a cons cell of scalars or of boxed elements, a tree node) skips the dispatch and the field loop. The \
+       same releases and frees in the same order as the default case: a leaf child before its parent, the parent before a dying \
+       non-leaf child that is continued with, two dying non-leaf children as next and stack. */ \
+    if (o->tag < 0xFFC0u && o->nptr == 1) { \
+      fic_ref k = *(fic_ref *)(void *)(o + 1); \
+      if (--k->rc == 0) { \
+        if (!fic_is_leaf(k)) { fic_free_obj(o); o = k; continue; } \
+        fic_free_obj(k); \
+      } \
+      fic_free_obj(o); \
+      goto pop; \
+    } \
+    if (o->tag < 0xFFC0u && o->nptr == 2) { \
+      FIC_RELEASE_CHILD(((fic_ref *)(void *)(o + 1))[0]); \
+      FIC_RELEASE_CHILD(((fic_ref *)(void *)(o + 1))[1]); \
+    } else \
+    switch (o->tag) { \
+    case FIC_TAG_VEC_REF: { \
+      fic_vec *v = FIC_VEC(o); \
+      int64_t i;                                   /* W1: elements are esize apart (a fic_word each, 8 bytes, also on wasm32) */ \
+      for (i = 0; i < v->len; i++) FIC_RELEASE_CHILD(*(fic_ref *)(void *)(v->data + (size_t)i * v->esize)); \
+      break; } \
+    case FIC_TAG_VEC_RAW: \
+      break; \
+    case FIC_TAG_STRING:                           /* a view: its parent owns its text, so it is a leaf (STR-3) */ \
+      if (o->nptr != 0) FIC_RELEASE_CHILD(FIC_STRVIEW(o)->parent); \
+      break; \
+    case FIC_TAG_VECTOR: { \
+      fic_vector *v = FIC_VECTOR(o); \
+      const fic_vdesc *d = v->desc; \
+      if (d != NULL) { \
+        unsigned char *e = v->data; \
+        int64_t i; \
+        uint32_t k; \
+        for (i = 0; i < v->len; i++, e += v->esize) \
+          for (k = 0; k < d->nref; k++) FIC_RELEASE_CHILD(*(fic_ref *)(void *)(e + d->off[k])); \
+      } \
+      break; } \
+    case FIC_TAG_PAP: { \
+      fic_pap *p = (fic_pap *)o; \
+      uint32_t i; \
+      FIC_RELEASE_CHILD(p->fun); \
+      for (i = 0; i < p->nargs; i++) if ((p->mask >> i) & 1u) FIC_RELEASE_CHILD(p->args[i].p); \
+      break; } \
+    default: { \
+      char *kid = (char *)(o + 1); \
+      unsigned i, n = o->nptr; \
+      size_t stride = FIC_KID_STRIDE(o); \
+      if (o->tag == FIC_TAG_CLOSURE) kid += sizeof(void *);                              /* skip the code pointer */ \
+      for (i = 0; i < n; i++) FIC_RELEASE_CHILD(*(fic_ref *)(void *)(kid + i * stride)); \
+      break; } \
+    } \
+    fic_free_obj(o); \
+    if (next != NULL) { o = next; continue; } \
+  pop: \
+    if (fic_dtop > base) o = fic_dstack[--fic_dtop]; \
+    else break; \
   }
+#ifdef FIC_BITMAP_POOL
+static int fic_walk_hist;                         /* AL-1b: the history of the large walks, see fic_pool.h */
+static inline int fic_walk_turn(void);
+static FIC_NOINLINE void fic_free_plain(fic_ref o, size_t base) { FIC_FREE_WALK((void)0) }
+static FIC_NOINLINE void fic_free_counted(fic_ref o) {
+  size_t base = fic_dtop, left = FIC_BULK_N;
+  FIC_FREE_WALK(if (left-- == 0) { fic_free_large(o, base); return; })
+}
+static void fic_free_slow(fic_ref o) {            /* o->rc has just reached 0 */
+  FIC_STAT(fic_n_free_slow++);
+  if (fic_walk_hist != 0 && fic_walk_turn()) fic_free_plain(o, fic_dtop);
+  else fic_free_counted(o);
 }
 #else
+static void fic_free_slow(fic_ref o) {            /* o->rc has just reached 0 */
+  size_t base = fic_dtop;
+  FIC_STAT(fic_n_free_slow++);
+  FIC_FREE_WALK((void)0)
+}
+#endif
+#else
 #include "fic_mt_drop.h"
+#include "fic_mt_bulk.h"
+#include "fic_mt_hist.h"
 #endif
 
 /* ---- the end of a program: FIC_DROP_ALL check, FIC_STATS report ---- */

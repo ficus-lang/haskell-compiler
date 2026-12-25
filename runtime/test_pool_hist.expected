@@ -1,0 +1,12 @@
+ok   N objects: not judged
+ok   up and down are in order
+ok   two classes, each in order
+ok   mixed up, or every third cell: not in order
+ok   too few cells of the class at hand: not in order
+ok   K plain walks, small ones too
+ok   then S counted ones; none large: K plain ones again
+ok   a plain large walk marks nothing
+ok   a counted one out of order marks, and ends the plain walks
+ok   small walks do not begin them again
+ok   60 rounds of both kinds: contents hold, no growth
+ok   nothing live
