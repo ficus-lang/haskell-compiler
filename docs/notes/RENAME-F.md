@@ -3,14 +3,16 @@
 The script is `rename/firmiana.sh` (rules in `rename/firmiana.py`). The branch `rename/firmiana` it was tried on is
 throw-away; the script and this note are the result.
 
-## The real run (INTEG-37, branch `integ/dec37`)
+## The real run (INTEG-37, branch `integ/dec37b`)
 
-In the branch already:
+`integ/dec37` is the first attempt (command `firmiana`); it is kept and not used. In `integ/dec37b`:
 
-- **P** = `7b0ea3e6a`: integ/dec36 608a06ee3 + perf/cs5 + fix/stack-msg + `#define FIC_DEV 1` in development C + the
-  script (with `FIRMIGUI`). `bin/elmficINTEG37P` (built at b75d9ee05; only `rename/firmiana.py` differs).
-- **R** = `576242f6c`: `bash rename/firmiana.sh --apply` on P, nothing by hand.
-- After R, hand edits: the identity steps, `rename/outside.sh`, dx0/t1a labels and the al1c binary, `nq/post-steps.txt`.
+- **P** = `2f44b3d4c`: integ/dec36 608a06ee3 + perf/cs5 + fix/stack-msg + fix/lettime-limit + `#define FIC_DEV 1` in
+  development C + the script (with `FIRMIGUI` and the command `fmn`). `bin/elmficINTEG37P` (b75d9ee05) has the same
+  compiler sources.
+- **R** = `9b135aed6`: `bash rename/firmiana.sh --apply` on P, nothing by hand.
+- After R, hand edits: the identity steps, `rename/outside.sh`, labels and the al1c binary (`elmficINTEG37b`),
+  `nq/post-steps.txt`, two expected hashes, the include order in `float_format.py`.
 
 Still to do, after `ficus-post-54` has finished, in this order:
 
@@ -19,18 +21,18 @@ Still to do, after `ficus-post-54` has finished, in this order:
    renamed `nq/` until its worktree is converted.
 2. From the workspace: `bash ficcus-haskell-compiler-integ37/rename/outside.sh` (dry run), then with `--apply`.
 3. Run the commit commands it prints (six repositories, then `targets/run_all.py` and `tests/attach` in the workspace).
-4. `git -C ficcus-haskell-compiler merge --ff-only integ/dec37`.
+4. `git -C ficcus-haskell-compiler merge --ff-only integ/dec37b`.
 5. `make -C gui-host clean && make -C gui-host && make -C gui-host B=dist dist/gui-host dist/gui-native/link.txt dist/gui-host-services.txt`
 6. From the main tree (`ficcus-haskell-compiler`):
 
    ```sh
-   MERGE_REASON='INTEG-37: the rename to Firmiana on integ/dec36, with perf/cs5 and fix/stack-msg; every step' \
-   nq/submit.sh firmiana-post-55 ../ficcus-haskell-compiler-integ37 "$(git rev-parse integ/dec37)" \
+   MERGE_REASON='INTEG-37: the rename to Firmiana (command fmn) on integ/dec36, with perf/cs5, fix/stack-msg, fix/lettime-limit; every step' \
+   nq/submit.sh firmiana-post-55 ../ficcus-haskell-compiler-integ37 "$(git rev-parse integ/dec37b)" \
      $(cat nq/post-steps.txt) run:docs/notes/KNOWN-CLO/own.sh run:firmiana-tests/al1c/stress.sh
    ```
 
    then start `nq/run.sh` again. The list is that of `ficus-post-54` plus `stackmsg` (post-54 named `fixedpoint devself
-   winself` a second time after `summary`; here each step runs once). `stress.sh` takes `bin/elmficINTEG37`.
+   winself` a second time after `summary`; here each step runs once). `stress.sh` takes `bin/elmficINTEG37b`.
 
 ## What `rename/outside.sh` does
 
@@ -59,10 +61,10 @@ be built, the steps fail.
 On the branch, with a clean tree:
 
 ```sh
-git merge 7b0ea3e6a              # P: the last commit before the rename; resolve as usual
+git merge 2f44b3d4c              # P: the last commit before the rename; resolve as usual
 bash rename/firmiana.sh --apply
 git commit -m 'Rename Ficus to Firmiana (rename/firmiana.sh --apply)'
-git merge -s ours 576242f6c      # R: records it as merged; the tree already has its content
+git merge -s ours 9b135aed6      # R: records it as merged; the tree already has its content
 git merge ficus                  # whatever came after R
 ```
 
@@ -74,7 +76,12 @@ A worktree that has not been converted cannot be queued with the renamed `nq/` (
 
 ## What the script does
 
-- `Ficus`, `ficus`, `FICUS` to `Firmiana`, `firmiana`, `FIRMIANA`: modules and paths, the command, `firmiana.json`,
+- **The command is `fmn`** (`rename/command.py`): a lowercase `ficus` that stands alone becomes `fmn` (executable,
+  cabal target, `bin/fmn`, `fmn.exe`, `fmn.wasm`, every `fmn make` in messages, help, notes, scripts). It stays
+  `firmiana` in a longer name, a name in code, a quoted string that is not plainly a command (the `elm.json` key,
+  language labels, LSP `source` and server name), `share/firmiana`, package authors, `firmiana:` namespaces, the WASM
+  import module and the GUI host's scheme and handlers. The dry run lists every such place with its reason: read it.
+- `Ficus`, `ficus`, `FICUS` to `Firmiana`, `firmiana`, `FIRMIANA`: modules and paths, `firmiana.json`,
   `firmiana.lock`, the `elm.json` key, `FIRMIANA_*`, `firmiana-tests/`, `firmiana-tools/`, cache and overlay names,
   `share/firmiana`, the GitHub organization `firmiana-lang`.
 - The short prefix `fic`, `Fic`, `FIC` to `fmn`, `Fmn`, `FMN` everywhere else: `.fmn`, `fmn_`, `FMN_`, `fmnrt.h`,
@@ -93,7 +100,8 @@ A worktree that has not been converted cannot be queued with the renamed `nq/` (
   `--apply` stops if one no longer applies, or if a new letter-by-letter spelling is left.
 - Haskell and `.fic` layout blocks that a longer name would misalign are re-aligned (none at perf/cs3).
 
-`fmn_` and `FMN_` have the length of `fic_` and `FIC_`, and `.fmn` of `.fic`; only `Ficus` grows (by 3).
+`fmn_` and `FMN_` have the length of `fic_` and `FIC_`, and `.fmn` of `.fic`; `Ficus` grows by 3, the command shrinks
+by 2 (report headers are padded either way; hand-wrapped text and aligned columns are not re-wrapped).
 
 ## Left by hand
 
