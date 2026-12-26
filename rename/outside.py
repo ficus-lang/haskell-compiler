@@ -2,7 +2,8 @@
 
 Converts, under the workspace DIR, what the gates and the compiler share outside the compiler repository:
   1. the git repositories there, with the rules of firmiana.py (edits and `git mv`, staged, NOT committed);
-  2. targets/run_all.py, which reads the key of runall/suite.json that names a test's source (tracked by the workspace);
+  2. targets/run_all.py, which reads the key of runall/suite.json that names a test's source (tracked by the workspace,
+     as is the link tests/attach);
   3. the untracked tool directories of the main tree's ficus-tools/, moved to firmiana-tools/;
   4. the links of the workspace into the compiler repository (tools, tests/attach).
 It deletes nothing and commits nothing. A second run changes nothing.
@@ -121,7 +122,7 @@ def main():
         return
     print("== applied. Now commit, in each repository that changed:")
     for r in todo: print("   git -C %s commit -m 'Rename Ficus to Firmiana'" % r)
-    print("   git commit -m 'targets/run_all.py: Firmiana' -- targets/run_all.py")
+    print("   git commit -m 'Firmiana: targets/run_all.py, the tests/attach link' -- targets/run_all.py tests/attach")
     print("== then build the GUI host again (build/ and dist/ hold the old names, and the guiapp gate packs with dist/):")
     print("   make -C gui-host clean && make -C gui-host && make -C gui-host B=dist dist/gui-host dist/gui-native/link.txt dist/gui-host-services.txt")
 
