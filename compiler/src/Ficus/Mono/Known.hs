@@ -49,7 +49,7 @@ import Text.Read (readMaybe)
 import Ficus.DevBuild (production)
 import Ficus.Mono.Class
 import Ficus.Mono.CapsInc (CapsIdx, capsEqual, capsIdx, markChanged, syncCaps)
-import Ficus.Mono.Free (captures, patVars)
+import Ficus.Mono.Free (captures, patVars, usedAndBound)
 import Ficus.Mono.Ir
 import Ficus.Mono.KnownCaps
 import Ficus.Mono.KnownIter
@@ -191,10 +191,10 @@ data Info = Info
   }
 
 
-mkInfo :: MProgram -> Info
-mkInfo prog = Info recs (builders byId) (mpMain prog) (sum [ nodeCount b | d <- clones, Just b <- [mdBody d] ])
+mkInfo :: MProgram -> Map.Map CloneId [(String, Class)] -> Info
+mkInfo prog caps = Info recs (builders byId) (mpMain prog) (sum [ nodeCount b | d <- clones, Just b <- [mdBody d] ])
                    iterOn iterMod (if iterOn then iterBuilders byId else Set.empty)
-                   (if iterOn then iterPositions (captures clones) byId else Map.empty)
+                   (if iterOn then iterPositions caps byId else Map.empty)
   where
     iterMod = Set.fromList [ mdClone d | d <- clones, isIterModule (mdName d) ]
     iterOn = iterFuseOn () && expandOn && not (Set.null iterMod)
@@ -232,9 +232,10 @@ knownRun prog
     safe = checkOn || null (checkClosed (iMain info) clones out)
     clones = mpClones prog
     byId0 = Map.fromList [ (mdClone d, d) | d <- clones ]
-    info = mkInfo prog
+    caps0 = captures clones
+    info = mkInfo prog caps0
     start = St 0 (1 + maximum (0 : [ n | d <- clones, let CloneId n = mdClone d ])) Map.empty byId0 [] [] Map.empty Map.empty Map.empty
-              (captures clones) Map.empty 0 [] Map.empty (CloneId 0) Map.empty Map.empty Map.empty Map.empty Set.empty Map.empty Set.empty (capsIdx clones)
+              caps0 Map.empty 0 [] Map.empty (CloneId 0) Map.empty Map.empty Map.empty Map.empty Set.empty Map.empty Set.empty (capsIdx clones)
     ((out, testErrs), st) = runState go start
     go =
       do  terrs <- if copyTestOn then copyTest byId0 (sCaps start) clones else return []
@@ -1035,33 +1036,23 @@ trySpecialize info env e h c d args
 -- the captured variables of new clones (the rule of Free.captures: names used and not bound, plus those of the lifted clones called),
 -- given the table of the old clones
 newCaps :: Map.Map CloneId [(String, Class)] -> [MDef] -> Map.Map CloneId [(String, Class)]
-newCaps old news = Map.union (fixp start) old
+newCaps old news = List.foldl' (\m (c, x) -> Map.insert c (Map.toList x) m) old (Map.toList (grown start))
   where
-    byId = Map.fromList [ (mdClone x, x) | x <- news ]
-    own x = let (_, bound) = maybe (Map.empty, Set.empty) usedBound (mdBody x) in Set.union bound (Set.fromList (map fst (mdParams x)))
-    direct x = maybe Map.empty (\b -> Map.filterWithKey (\k _ -> not (Set.member k (own x))) (fst (usedBound b))) (mdBody x)
-    start = Map.fromList [ (mdClone x, if mdLifted x == Nothing then Map.empty else direct x) | x <- news ]
+    -- CS-5: each body is read once, and the new sets are put into the table of the old clones (a union walks that table in Ficus)
+    facts = [ (mdClone x, own, [ r | r <- maybe [] exprRefs (mdBody x), r /= mdClone x ], if mdLifted x == Nothing then Map.empty else Map.filterWithKey (\k _ -> not (Set.member k own)) used)
+            | x <- news
+            , let (used, bound) = maybe (Map.empty, Set.empty) usedAndBound (mdBody x)
+            , let own = Set.union bound (Set.fromList (map fst (mdParams x))) ]
+    start = Map.fromList [ (c, direct) | (c, _, _, direct) <- facts ]
     lookupC m r = case Map.lookup r m of
       Just v -> v
       Nothing -> Map.fromList (Map.findWithDefault [] r old)
-    fixp m =
-      let step = Map.mapWithKey (\c cur ->
-                   case Map.lookup c byId of
-                     Nothing -> cur
-                     Just x -> Map.union cur (Map.unions [ Map.filterWithKey (\k _ -> not (Set.member k (own x))) (lookupC m r)
-                                                          | r <- maybe [] exprRefs (mdBody x), r /= c ])) m
-      in if step == m then Map.map Map.toList m else fixp step
-
-
-usedBound :: MExpr -> (Map.Map String Class, Set.Set String)
-usedBound e =
-  let here = case mNode e of
-        MLocal n -> (Map.singleton n (mRep e), Set.empty)
-        MLetVal n _ _ -> (Map.empty, Set.singleton n)
-        MCase _ bs -> (Map.empty, Set.fromList (concatMap (patVars . fst) bs))
-        _ -> (Map.empty, Set.empty)
-      below = map usedBound (children e)
-  in (Map.unions (fst here : map fst below), Set.unions (snd here : map snd below))
+    -- a round reads the sets of the round before; the sets only grow
+    grown m =
+      let more = [ (c, new) | (c, own, refs, _) <- facts, let cur = Map.findWithDefault Map.empty c m
+                            , let new = List.foldl' (\x (k, v) -> if Set.member k own || Map.member k x then x else Map.insert k v x) cur (concat [ Map.toList (lookupC m r) | r <- refs ])
+                            , Map.size new /= Map.size cur ]
+      in if null more then m else grown (List.foldl' (\x (c, new) -> Map.insert c new x) m more)
 
 
 -- RULE F: a closed data literal becomes a global value (a capture-free function leaf needs no initialisation order)
