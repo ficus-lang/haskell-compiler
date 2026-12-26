@@ -20,6 +20,7 @@ module NativeSplit
 
 import qualified Control.Exception as E
 import qualified Data.ByteString as BS
+import qualified Data.ByteString.Builder as B
 import qualified Data.Char as Char
 import qualified Data.List as List
 import qualified System.Directory as Dir
@@ -38,16 +39,23 @@ import qualified Ficus.Timings as Timings
 import qualified WinHost
 
 
--- | below this many bytes of its own C a program is one file: its speed does not change, and it is compiled in a few seconds
+-- | below this many bytes of its own C a program is one file: its speed does not change, and it is compiled in at most about 15 s
+-- (gcc) or 8 s (clang)
 sizeLimit :: Int
 sizeLimit =
-  8000000
+  4000000
 
 
 -- | the bytes for each file, and the most files
 partSize, mostParts :: Int
-partSize = 3000000
+partSize = 1500000
 mostParts = 32
+
+
+-- | a function of the runtime with a longer body (bytes) has one copy (Split)
+longFunction :: Int
+longFunction =
+  600
 
 
 partsDir :: FilePath -> FilePath
@@ -65,11 +73,9 @@ headerName =
 write :: File.Writer t -> String -> FilePath -> CText -> IO [FilePath]
 write writer cc cFile ctext =
   do  limit <- maybe sizeLimit id <$> number "FICUS_SPLIT_LIMIT"
-      parts0 <- number "FICUS_X_PARTS"
-      long <- maybe 600 id <$> number "FICUS_X_LONG"
       let size = Split.bodySize ctext
-          count = maybe (max 2 (min mostParts (size `div` partSize))) id parts0
-          divided = if size < limit || "tcc" `List.isInfixOf` FP.takeFileName cc then Nothing else Split.split headerName long count ctext
+          count = max 2 (min mostParts (size `div` partSize))
+          divided = if size < limit || "tcc" `List.isInfixOf` FP.takeFileName cc then Nothing else Split.split headerName longFunction count ctext
           dir = partsDir cFile
       stale <- Dir.doesDirectoryExist dir
       if stale then quietly (Dir.removeDirectoryRecursive dir) else return ()
@@ -122,13 +128,13 @@ compileParts prog args parts =
       case (todo, running) of
         ([], []) -> return Nothing
         (part : rest, _) | length running < most ->
-          do  said <- IO.openBinaryFile (messagesOf part) IO.WriteMode
+          do  said <- IO.openFile (messagesOf part) IO.WriteMode
               Proc.withCreateProcess ((Proc.proc prog (argsFor part)) { Proc.std_err = Proc.UseHandle said })
                 (\_ _ _ h -> start most rest (running ++ [(part, h)]))
         (_, (part, h) : others) ->
           do  code <- Proc.waitForProcess h
               messages <- BS.readFile (messagesOf part)
-              if BS.null messages then return () else BS.hPut IO.stderr messages
+              if BS.null messages then return () else B.hPutBuilder IO.stderr (B.byteString messages)
               quietly (Dir.removeFile (messagesOf part))
               case code of
                 Exit.ExitSuccess -> start most todo others
@@ -171,7 +177,7 @@ jobs =
 
 memoryEach :: Int
 memoryEach =
-  600
+  500
 
 
 -- | the processors and the free memory in MB
