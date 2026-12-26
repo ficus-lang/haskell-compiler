@@ -1,5 +1,8 @@
 """firmiana.py ROOT [--apply] [-v]: the rules of rename/firmiana.sh (RENAME-F, Ficus to Firmiana).
 
+The language is Firmiana; the command is `fmn` (INTEG-37b): where `ficus` stands alone in lower case, rename/command.py
+decides which of the two it becomes.
+
 Deterministic: the same tree always gives the same result, which the conversion of open branches needs (docs/notes/RENAME-F.md).
 A second run on the result changes nothing.
 """
@@ -8,6 +11,9 @@ import os
 import re
 import subprocess
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))     # firmiana.sh runs this with -I
+import command                                                     # noqa: E402  (`ficus` alone: `fmn` or `firmiana`)
 
 # not rewritten: the rename scripts and the note about this rename
 # firmiana-tests/oldnames.py holds the old names on purpose (the identity steps build and read a compiler from before the rename)
@@ -31,6 +37,13 @@ PROTECT = [
     r"(?<=since )ficus(?= has)", r"(?<=that )ficus(?= does not hold)", r"(?<=from )ficus(?= to commit)",
     r'(?<=BRANCH", ")ficus(?=")', r'(?<="-b", ")ficus(?=")', r'(?<="integ", ")ficus(?=")', r"(?<=, default )ficus(?=\))",
     r'ancestor\(wt, c, "ficus"\)', r'(?<="--old-map", default=")ficus(?=")',
+    # the branch as notes write it (not where a command follows: "from `ficus install`")
+    r"(?:(?<=\bfrom )|(?<=\bfrom `)|(?<=\bon )|(?<=\bon `)|(?<=\bOn )|(?<=\bbase )|(?<=\bbase `)|(?<=Base: )|(?<=Base: `)"
+    r"|(?<=\bbranch )|(?<=\bbranch `)|(?<=\bgit merge )|(?<=\bmerge of )|(?<=\bcode of )|(?<=\bsince ))"
+    r"ficus(?![-\w/])(?!\.\w)(?!`? +" + command.SUB + r"\b)",
+    r"ficus(?=`? head\b)", r"`ficus`(?= branch\b)", r"ficus(?=`? does not hold)", r"(?<=map \(`)ficus", r"ficus(?=\.\.\.)",
+    r"(?<=HEAD with )ficus(?![-\w/])", r"(?<=HEAD\) with )ficus(?![-\w/])", r"(?<=Sync with )ficus(?![-\w/])",
+    r"(?<=HEAD )ficus(?![-\w./])",
     # history: what R1 did
     r"Ficcus (?:to|->|→) Ficus",
     # a regular expression that reads both names (FIXUPS writes it)
@@ -81,6 +94,9 @@ class Stats:
         self.words = collections.Counter()     # (word, decision) -> count
         self.shifted = []                      # (file, line) of layout re-alignment
         self.headers = 0
+        self.commands = 0                      # `ficus` -> `fmn`
+        self.kept = []                         # (reason, path, line, text): a standalone old name that became `firmiana`
+        self.warnings = []
 
 
 def sub(text, stats=None):
@@ -123,12 +139,16 @@ def indent(line):
 
 def rewrite(path, text, stats):
     old = text.split("\n")
-    new = [sub(l, stats) for l in old]
+    commands, kept = command.plan(path, text, PROTECT_RE, stats.warnings)     # where the old name is the command `fmn`
+    stats.commands += sum(map(len, commands.values()))
+    stats.kept += [(why, path, i + 1, old[i], col) for why, i, col in kept]
+    new = [sub(command.apply(l, commands.get(i)), stats) for i, l in enumerate(old)]
     for i, (a, b) in enumerate(zip(old, new)):
         grown = len(b) - len(a)
         h = HEADER.match(b) if grown > 0 else None
-        if h and len(h.group(1)) - grown >= 4:     # Elm pads report headers to 80 columns
-            new[i] = b[:h.start(1)] + h.group(1)[grown:] + b[h.end(1):]
+        h = h or (HEADER.match(b) if grown < 0 else None)
+        if h and len(h.group(1)) - grown >= 4:     # Elm pads report headers to 80 columns (`fmn` is shorter than the old name)
+            new[i] = b[:h.start(1)] + "-" * (len(h.group(1)) - grown) + b[h.end(1):]
             stats.headers += 1
     if path.endswith((".hs", ".fic", ".elm")):
         for i, (a, b) in enumerate(zip(old, new)):
@@ -138,7 +158,7 @@ def rewrite(path, text, stats):
             blank = blank.split("--")[0]
             for m in LAYOUT.finditer(blank):
                 col = m.end()
-                delta = len(sub(a[:col])) - col
+                delta = len(sub(command.apply(a[:col], commands.get(i)))) - col
                 if delta == 0 or a[col:].startswith(("--", "{")):
                     continue
                 block = []
@@ -149,8 +169,11 @@ def rewrite(path, text, stats):
                     if indent(old[j]) < col:
                         break
                     block.append(j)
+                if delta < 0 and any(indent(new[j]) < -delta for j in block):
+                    stats.warnings.append("%s:%d: a layout block cannot move left" % (path, i + 1))
+                    continue
                 for j in block:
-                    new[j] = " " * delta + new[j]
+                    new[j] = " " * delta + new[j] if delta > 0 else new[j][-delta:]
                 if block:
                     stats.shifted.append((path, i + 1))
     return "\n".join(new)
@@ -163,6 +186,13 @@ FIXUPS = [
     # the comment that starts a program's C text: the identity steps cut the runtime there, in the C of either compiler
     ("ficus-tests/runtime_cut.py", "the Fic(?:c)?us compiler", "the (?:Firmiana|Fic(?:c)?us) compiler"),
     ("ficus-tests/bigint/bench/bench.py", "impl[6:]", "impl[9:]"),
+    # idref.py looks for the executable by its name (INTEG-37b: the command is `fmn`): quoted, so the rules would not see it
+    ("ficus-tests/idref.py", r'return "ficus" if "\nexecutable ficus"', r'return "fmn" if "\nexecutable fmn"'),
+    ("ficus-tests/idref.py", 'os.path.join(root(), base, "ficus")', 'os.path.join(root(), base, "fmn")'),
+    ("ficus-tests/idref.py", 'os.path.join(r, c, "ficus")', 'os.path.join(r, c, "fmn")'),
+    ("scripts/static-relink-kit.pl", "{/ficus-tmp}", "{/fmn-tmp}"),
+    # a quoted "ficus:" is a namespace to the rules; here it is the program's prefix on a message
+    ("ficus-tests/t5/windkitfix1.c", 'strstr(t, "ficus:")', 'strstr(t, "fmn:")'),
     (GUARD, r'"f" : "i" : "c" : "_" : rest -> go ("_" : "c" : "i\" \"" : "f" : acc) rest',
             r'"f" : "m" : "n" : "_" : rest -> go ("_" : "n" : "m\" \"" : "f" : acc) rest'),
     (GUARD, r'"F" : "I" : "C" : "_" : rest -> go ("_" : "C" : "I\" \"" : "F" : acc) rest',
@@ -281,6 +311,15 @@ def main():
     expected = [p for p, _ in changed
                 if re.search(r"(^|/)(expected|results)/|expect\.|\.(err|stderr|report|log|sha256|script|out)$", p)]
     print("== contents: %d files, %d lines change" % (len(changed), sum(n for _, n in changed)))
+    print("== the command: %d times `ficus` alone -> `fmn`" % stats.commands)
+    print("== `ficus` alone -> `firmiana`, not `fmn`: %d places (read them for missed commands)" % len(stats.kept))
+    for why, n in collections.Counter(k[0] for k in stats.kept).most_common():
+        print("  -- %s: %d" % (why, n))
+        for w, path, line, text, at in stats.kept:
+            if w == why:
+                print("    %s:%d  %s" % (path, line, text[max(0, at - 45):at + 50].strip()))
+    for w in stats.warnings:
+        print("== WARNING: " + w)
     print("== expected outputs and recorded results whose text changes: %d%s" % (len(expected), "" if verbose else " (-v lists them)"))
     if verbose:
         for p in expected:
