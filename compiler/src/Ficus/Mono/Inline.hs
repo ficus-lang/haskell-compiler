@@ -101,8 +101,7 @@ data Tab =
     , tQuiet :: Set.Set CloneId            -- clones that cannot print (no `Debug` kernel, no call of an unknown function, transitively)
     , tOwner :: Map.Map CloneId CloneId    -- the owner of each lifted clone
     , tCur :: Maybe CloneId                -- the clone whose body is being rewritten
-    , tScc :: Map.Map CloneId Int          -- H16 W5: the call cycle (strongly connected component with a cycle) of each clone in one
-    , tAdm :: Set.Set CloneId              -- H16 W5: the lifted clones admitted to the table
+    , tScopes :: InlineScope.Scopes CloneId MDef   -- H16 W5: the table as the clones of each call cycle see it
     , tCaps :: Map.Map CloneId [(String, Class)]   -- FIX-samename: the variables each lifted clone uses from its owner, by name
     }
 
@@ -137,7 +136,8 @@ table clones =
   let owners = Set.fromList [ o | d <- clones, Just o <- [mdLifted d] ]
       lifted = Set.fromList [ mdClone d | d <- clones, mdLifted d /= Nothing ]
       -- H16 W3: with the Known pass on, a reference to a lifted clone that captures nothing does not disqualify a body (it needs no scope)
-      caps = if knownOn () then captures clones else Map.empty
+      capsAll = captures clones
+      caps = if knownOn () then capsAll else Map.empty
       liftedCap = Set.fromList [ mdClone d | d <- clones, mdLifted d /= Nothing, not (knownOn () && null (Map.findWithDefault [("", CRef)] (mdClone d) caps)) ]
       -- H16 W5: a lifted clone that captures nothing (the Known pass's copies of the parser combinators' lambdas) may be inlined like a global
       -- function. A clone with captures stays out (its body names its owner's variables). A clone is never put in place of a call inside its own
@@ -157,7 +157,7 @@ table clones =
         let ps' = Set.union ps (Set.fromList [ c | (c, d) <- Map.toList defs, Just b <- [mdBody d], all (leafOk ps) (leaves b) ])
         in if ps' == ps then ps else growFrom ps'
   in Tab defs prod lifted (quietClones clones) (Map.fromList [ (mdClone d, o) | d <- clones, Just o <- [mdLifted d] ]) Nothing
-        sccs (Set.filter (`Map.member` defs) lifted) (captures clones)
+        (InlineScope.scopes sccs (Set.filter (`Map.member` defs) lifted) defs prod) capsAll
 
 
 -- | the quiet clones (`tQuiet`), a greatest fixed point: a clone is quiet when its body calls only kernels other than `Debug.*`,
@@ -245,7 +245,7 @@ inlineDef tab root d =
     Just body | Just (mdClone d) /= root ->
       do  let me = mdClone d
               -- a lifted clone of the same call cycle as this body is not put in place of a call
-              (defs, prod) = InlineScope.outOfCycle (tScc tab) (tAdm tab) me (tDefs tab) (tProd tab)
+              (defs, prod) = InlineScope.outOfCycle (tScopes tab) me (tDefs tab, tProd tab)
           body' <- rw tab { tCur = Just me, tDefs = defs, tProd = prod } body
           return d { mdBody = Just body' }
     _ -> return d
