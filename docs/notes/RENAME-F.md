@@ -64,6 +64,7 @@ A worktree that has not been converted cannot be queued with the renamed `nq/` (
 
 In the repository:
 
+- **Hashes of names** in expected files: `python3 firmiana-tests/examples.py ... --update --only parse`.
 - **Expected reports that wrap.** A message with the name in it can wrap differently: let the gates show them.
   Column-aligned expected tables likewise.
 - **Sorted output.** `Firmiana` and `fmn` sort after `field`, `file`, `find`; `Ficus` and `fic` sorted before them.
@@ -87,4 +88,18 @@ Outside the repository, read by its scripts (the run prints this list last, with
 
 ## Tried on perf/cs3 1c65f101b
 
-RESULTS
+6,717 tracked files change path and 36,968 lines in 2,024 files change (`git` counts 7,426 entries). Binary
+`bin/elmficRENF` (25 Dec 2026); the Haskell built at the first try.
+
+| Check | Result |
+| --- | --- |
+| C against `elmficCS3`, names mapped back | 386 builds of 188 projects: 357 identical, 29 with no C on either side and the same exit status, 0 different |
+| JavaScript of `.elm` (`jsid`) | 24 identical, 0 different, 4 listed as before |
+| `suite` (with `--san`) | 16 of 16 |
+| `fbip` | 66 ok |
+| `help` | 33 checks, 0 failed |
+| `examples` | 438 ok, 1 DIFF: `parse.types`, two `sig#` values (hashes of signatures that name a module) |
+
+The gates ran on the binary before the `LiteralGuard` fix; the C comparison above ran again on the fixed one.
+The C comparison found that fix: without it a string literal holding `fmn_` pulled runtime files into the program
+(`e3ar/R4NoPorts`). No other gate ran (types, the self-hosting gates, Windows, WASM): the full job after the real run.
