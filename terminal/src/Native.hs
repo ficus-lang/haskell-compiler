@@ -28,6 +28,7 @@ import Terminal (Parser(..))
 
 import qualified Ficus.DevBuild as DevBuild
 import qualified NativePopcnt
+import qualified NativeSplit
 import qualified WinHost
 
 
@@ -113,22 +114,32 @@ noCompiler prog from exe =
 -- | run the C compiler on `cFile`, writing `exe`; its own messages go to the terminal. Left = the report
 -- FFI-a2: `objects` (the compiled shims) and `linkFlags` (ldflags, pkg-config --libs, -l) of the "c-ffi" settings (NativeFfi)
 -- follow the C file; both are empty for a program without them, and the command is then the one of DX0.
-compile :: Maybe String -> Bool -> FilePath -> FilePath -> [FilePath] -> [String] -> IO (Either String ())
-compile flag debug cFile exe objects linkFlags =
+-- CS-2: `parts`: the C files of a large program, compiled side by side (NativeSplit); [] when `cFile` is the program
+compile :: Maybe String -> Bool -> [FilePath] -> FilePath -> FilePath -> [FilePath] -> [String] -> IO (Either String ())
+compile flag debug parts cFile exe objects linkFlags =
   do  (prog, more, from) <- resolve flag
       popcnt <- NativePopcnt.flags prog more (cFile ++ ".popcnt.c")      -- RT-PERF1: -mpopcnt for an x86-64 gcc or clang
       flags <- buildFlags debug
-      let args = more ++ flags ++ popcnt ++ [cFile] ++ objects ++ ["-o", exe] ++ linkFlags ++ ["-lm"]
       Dir.createDirectoryIfMissing True (FP.takeDirectory exe)
-      result <- E.try (Proc.withCreateProcess (Proc.proc prog args) (\_ _ _ p -> Proc.waitForProcess p))
-      return $
-        case result of
-          Left e ->
-            let _ = e :: E.IOException in Left (noCompiler prog from exe)
-          Right Exit.ExitSuccess ->
-            Right ()
-          Right (Exit.ExitFailure n) ->
-            Left ( "@@ C COMPILER FAILED\n"
+      compiled <- if null parts then return (Right [cFile]) else NativeSplit.compileParts prog (more ++ flags ++ popcnt) parts
+      case compiled of
+        Left (NativeSplit.NoCompiler _) -> return (Left (noCompiler prog from exe))
+        Left (NativeSplit.Failed n args) -> return (Left (failed prog args n))
+        Right files ->
+          do  let args = more ++ flags ++ popcnt ++ files ++ objects ++ ["-o", exe] ++ linkFlags ++ ["-lm"]
+              result <- E.try (Proc.withCreateProcess (Proc.proc prog args) (\_ _ _ p -> Proc.waitForProcess p))
+              if null parts then return () else NativeSplit.removeObjects files
+              return $
+                case result of
+                  Left e ->
+                    let _ = e :: E.IOException in Left (noCompiler prog from exe)
+                  Right Exit.ExitSuccess ->
+                    Right ()
+                  Right (Exit.ExitFailure n) ->
+                    Left (failed prog args n)
+  where
+    failed prog args n =
+                 ( "@@ C COMPILER FAILED\n"
                    ++ "The C compiler failed (exit code " ++ show n ++ ") on the generated C, so there is no executable " ++ exe ++ ".\n"
                    ++ "\n"
                    ++ "The command was:\n"

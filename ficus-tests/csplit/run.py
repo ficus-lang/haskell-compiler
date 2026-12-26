@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""CS-2 (docs/notes/CS-2.md): the C of a program as one file and as N files gives the same program.
+
+Every program of the test directories below is built with `make --debug --output=EXE` (--optimize refuses Debug.log; the C compiler
+gets -O1), once as one file and once divided (FICUS_SPLIT_LIMIT=0), and run: exit status, stdout and stderr must be equal. It defines FIC_STATS and FIC_DROP_ALL, so
+stderr holds the counts of allocations, dups and drops: they differ when a file has its own copy of a counter or of the pool.
+Then the symbols of the divided program are read: no variable that can be written may exist twice.
+
+  python3 ficus-tests/csplit/run.py --elm bin/elmficCS2 --elm-home H [--cc clang] [--san] [--only DIR,..] [--part 0/4] [-j 2]
+"""
+import argparse, collections, glob, json, os, re, shutil, subprocess, sys, tempfile
+import concurrent.futures as cf
+
+HERE = os.path.dirname(os.path.abspath(__file__)); TESTS = os.path.dirname(HERE)
+# programs that run for long, or print times or addresses, or only refuse; their directory, or DIR/Name.fic
+SKIP = {"csplit", "t5", "eco", "bench", "timing1", "elmmode", "site", "guide", "playground", "lsp", "dist", "jsondeep1m", "p1", "bigmod"}
+MT = "FIC_WORKERS"
+WRITABLE = re.compile(r"^[0-9a-f]+ ([bBdDsS]) (\w+)$")
+
+
+def sh(cmd, cwd, env, timeout, stdin=""):
+    try:
+        p = subprocess.run(cmd, cwd=cwd, env=env, input=stdin, capture_output=True, text=True, errors="replace", timeout=timeout)
+        return p.returncode, p.stdout, p.stderr
+    except subprocess.TimeoutExpired:
+        return 124, "", "timeout"
+
+
+def programs(only):
+    for ej in sorted(glob.glob(TESTS + "/**/elm.json", recursive=True)):
+        d = os.path.dirname(ej); rel = os.path.relpath(d, TESTS); parts = rel.split("/")
+        if "stuff" in d or SKIP & set(parts) or (only and not any(rel == o or rel.startswith(o + "/") for o in only)): continue
+        for f in sorted(glob.glob(d + "/src/*.fic")):
+            if re.search(r"^main\b", open(f, errors="replace").read(), re.M): yield d, os.path.relpath(f, d)
+
+
+RT = os.path.join(TESTS, "..", "runtime")
+CORE = {"elm/core": "1.0.5"}
+
+
+def cases(only):
+    """the examples without an elm.json: ffi/cases, io/cases (case.json: "deps") and guide/ (deps, cffi.json)"""
+    versions = {"elm/json": "1.1.3", "elm/parser": "1.1.0", "elm/bytes": "1.0.8", "elm/regex": "1.0.0", "elm/random": "1.0.0", "elm/time": "1.0.0"}
+    for m in sorted(glob.glob(TESTS + "/ffi/cases/*/Main.fic") + glob.glob(TESTS + "/io/cases/*/Main.fic") + glob.glob(TESTS + "/guide/*/Main.fic")):
+        d = os.path.dirname(m); rel = os.path.relpath(d, TESTS)
+        if only and not any(rel == o or rel.startswith(o + "/") for o in only): continue
+        read = lambda n: json.load(open(os.path.join(d, n))) if os.path.exists(os.path.join(d, n)) else {}
+        deps = dict(x.split("@") for x in read("case.json").get("deps", []))
+        if os.path.exists(d + "/deps"): deps.update({x: versions[x] for x in open(d + "/deps").read().split()})
+        if "elm/random" in deps: deps["elm/time"] = "1.0.0"
+        ej = {"type": "application", "source-directories": ["src"], "elm-version": "0.19.3", "test-dependencies": {"direct": {}, "indirect": {}},
+              "dependencies": {"direct": dict(CORE, **deps), "indirect": {} if "elm/json" in deps else {"elm/json": "1.1.3"}}}
+        ej.update(read("cffi.json"))
+        if rel.startswith("ffi/"): ej["ficus"] = {"c-ffi": {"sources": ["c/fixture.c"]}}
+        if "ficus" in ej: ej["ficus"]["c-ffi"].setdefault("include-dirs", []).append(os.path.abspath(RT))
+        yield d, "src/Main.fic", ej
+
+
+def assembled(d, w, ej):
+    shutil.copytree(d, w + "/src", ignore=shutil.ignore_patterns("*.json", "*.md", "expected*", "expect*", "elm-stuff"))
+    if os.path.isdir(d + "/c"): shutil.copytree(d + "/c", w + "/c")
+    elif "ficus" in ej: os.makedirs(w + "/c"); shutil.copy(TESTS + "/ffi/fixture/fixture.c", w + "/c")
+    json.dump(ej, open(w + "/elm.json", "w"))
+
+
+def said(text, work):
+    """without what differs from run to run: the directory, the milliseconds, the pointers"""
+    return re.sub(r"0x[0-9a-f]+|\d+(\.\d+)? ?(ms|milliseconds)|==\d+==", "#", text.replace(work, ""))
+
+
+def one(job):
+    a, home, root, i, d, f, ej = job
+    w = os.path.join(root, str(i))
+    if ej: assembled(d, w, ej)
+    else: shutil.copytree(d, w, ignore=shutil.ignore_patterns("elm-stuff", "ficus-stuff", "node_modules"), symlinks=True)
+    name = "%s %s" % (os.path.relpath(d, TESTS), f)
+    env = dict(os.environ, ELM_HOME=home, FICUS_CC_JOBS="1", CC=os.path.join(root, "cc.sh")); env.pop("FICUS_HOME", None)
+    try:
+        built = {}
+        for kind, limit in (("one", "1000000000000"), ("many", "0")):
+            built[kind] = sh([a.elm, "make", f, "--debug", "--output=prog-" + kind], w, dict(env, FICUS_SPLIT_LIMIT=limit), 600)
+        if built["one"][0] or built["many"][0]:
+            if built["one"][0] and built["many"][0]: return "refused", name, ""
+            k = "one" if built["one"][0] else "many"
+            return "FAIL", name, "only the build of %s fails: %s" % (k, (built[k][1] + built[k][2])[-1500:])
+        parts = glob.glob(w + "/elm-stuff/ficus-native/prog-many.parts/part*.c")
+        left = glob.glob(w + "/elm-stuff/ficus-native/prog-many.parts/*.o") + glob.glob(w + "/elm-stuff/ficus-native/prog-many.parts/*.err")
+        if left: return "FAIL", name, "left behind: %s" % left
+        if not parts: return "whole", name, ""
+        count = collections.Counter()
+        for l in subprocess.run(["nm", w + "/prog-many"], capture_output=True, text=True).stdout.split("\n"):
+            m = WRITABLE.match(l)
+            if m and not m.group(2).startswith(("fic_slit", "__", "completed", "asan", "ubsan")): count[m.group(2)] += 1
+        twice = sorted(n for n, k in count.items() if k > 1 and re.match(r"fic_|cte|clo|g\d", n))
+        if twice: return "FAIL", name, "in more than one file: " + ", ".join(twice[:8])
+        run = lambda kind: sh(["timeout", "30", "./prog-" + kind], w, dict(env, ASAN_OPTIONS="detect_leaks=1"), 40, "")
+        r1, rn = run("one"), run("many")
+        same = lambda x, y: x[0] == y[0] and said(x[1], w) == said(y[1], w) and said(x[2], w).replace("prog-one", "P") == said(y[2], w).replace("prog-many", "P")
+        if same(r1, rn): return "same", name, len(parts)
+        if not any(same(r1, run("many")) for _ in range(3)):
+            if any(not same(r1, run("one")) for _ in range(4)): return "varies", name, ""     # the program differs from itself: times, scheduling
+            return "FAIL", name, "one file: exit %d %r %r\n  N files:  exit %d %r %r" % (r1[0], r1[1][-300:], r1[2][-300:], rn[0], rn[1][-300:], rn[2][-300:])
+        return "same", name, len(parts)
+    finally:
+        shutil.rmtree(w, ignore_errors=True)
+
+
+def refusal(a, home, root):
+    """a C compiler that fails on one file: its message and the command are shown, and nothing is left"""
+    w = os.path.join(root, "refusal"); shutil.copytree(os.path.join(TESTS, "fib"), w, ignore=shutil.ignore_patterns("elm-stuff"))
+    cc = os.path.join(w, "cc.sh")
+    open(cc, "w").write('#!/bin/sh\ncase "$*" in *part01.c*) echo "part01.c:7:1: error: made to fail" >&2; exit 3;; esac\nexec %s "$@"\n' % a.cc); os.chmod(cc, 0o755)
+    env = dict(os.environ, ELM_HOME=home, FICUS_SPLIT_LIMIT="0", CC=cc); env.pop("FICUS_HOME", None)
+    rc, out, err = sh([a.elm, "make", "src/Fibonacci.fic", "--debug", "--output=prog"], w, env, 300)
+    text = out + err
+    good = rc != 0 and "made to fail" in text and "exit code 3" in text and "C COMPILER FAILED" in text and "part01.c -o" in text.replace("\n", " ") and not os.path.exists(w + "/prog")
+    return "same" if good else "FAIL", "a C compiler that fails", 2 if good else text[-1500:]
+
+
+def main():
+    p = argparse.ArgumentParser(); p.add_argument("--elm", required=True); p.add_argument("--elm-home", required=True); p.add_argument("--cc", default="gcc")
+    p.add_argument("--san", action="store_true"); p.add_argument("--only", default=""); p.add_argument("--part", default="0/1", help="K/N: every Nth program"); p.add_argument("-j", type=int, default=2); a = p.parse_args()
+    a.elm = os.path.abspath(a.elm); home = os.path.abspath(a.elm_home)
+    with tempfile.TemporaryDirectory(prefix="csplit") as root:
+        flags = "-O1 -g0 -DFIC_STATS -DFIC_DROP_ALL" + (" -g1 -fsanitize=address,undefined -fno-sanitize-recover=undefined" if a.san else "")
+        open(root + "/cc.sh", "w").write('#!/bin/sh\nexec %s "$@" %s\n' % (a.cc, flags)); os.chmod(root + "/cc.sh", 0o755)
+        only = [x for x in a.only.split(",") if x]; k, n = map(int, a.part.split("/"))
+        jobs = [(a, home, root, i, *x) for i, x in enumerate([(d, f, None) for d, f in programs(only)] + list(cases(only))) if i % n == k]
+        with cf.ThreadPoolExecutor(a.j) as ex: results = list(ex.map(one, jobs))
+        results.append(refusal(a, home, root))
+    for kind, name, more in results:
+        if kind in ("FAIL", "whole", "varies"): print("%s %s %s" % (kind, name, more))
+    c = collections.Counter(r[0] for r in results)
+    print("csplit: %d same, %d not divided, %d vary by themselves, %d refused, %d failed" % (c["same"], c["whole"], c["varies"], c["refused"], c["FAIL"]))
+    sys.exit(1 if c["FAIL"] or c["same"] < 2 else 0)
+
+
+main()
