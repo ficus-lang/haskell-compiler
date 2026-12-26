@@ -3,32 +3,66 @@
 The script is `rename/firmiana.sh` (rules in `rename/firmiana.py`). The branch `rename/firmiana` it was tried on is
 throw-away; the script and this note are the result.
 
-## Run it (after the push of INTEG-36)
+## The real run (INTEG-37, branch `integ/dec37`)
 
-1. Drain the nq queue (nothing in `nq/jobs`, `nq/running` or `nq/held`) and stop the worker: `nq/` scripts are renamed
-   too, and a running shell script must not change under it.
-2. Put the script on the integration branch `ficus`: cherry-pick the `RENAME-F:` commits of `rename/firmiana`
-   (not the commit `Rename Ficus to Firmiana`). Call the result **P**.
-3. From a clean tree: `bash rename/firmiana.sh` (dry run; `-v` lists every moved name, renamed word and changed
-   expected file), then `bash rename/firmiana.sh --apply`. It edits, moves with `git mv` and stages.
-4. Commit exactly that: `git commit -m 'Rename Ficus to Firmiana (rename/firmiana.sh --apply)'`. Call it **R**.
-   **No hand edit goes into R**: the conversion of open branches depends on R being the script's output. Hand edits are
-   later commits.
-5. Build (`cabal -j1 build exe:firmiana`), then a full job. A post job's name must now start with `firmiana-post`
-   (`nq/jobcheck.py` checks the step list only for that prefix).
+In the branch already:
 
-A second run on the result changes nothing. `--apply` changes nothing when something already exists under a new name
-(left over `elm-stuff` of an earlier renamed build, say): remove it and run again.
+- **P** = `7b0ea3e6a`: integ/dec36 608a06ee3 + perf/cs5 + fix/stack-msg + `#define FIC_DEV 1` in development C + the
+  script (with `FIRMIGUI`). `bin/elmficINTEG37P` (built at b75d9ee05; only `rename/firmiana.py` differs).
+- **R** = `576242f6c`: `bash rename/firmiana.sh --apply` on P, nothing by hand.
+- After R, hand edits: the identity steps, `rename/outside.sh`, dx0/t1a labels and the al1c binary, `nq/post-steps.txt`.
+
+Still to do, after `ficus-post-54` has finished, in this order:
+
+1. Stop the night worker (`nq/run.sh --until 07:00`). `nq/jobs` and `nq/running` must be empty; `nq/` scripts are
+   renamed, and a running shell script must not change under it. The held job `regr1b-affected` cannot run under the
+   renamed `nq/` until its worktree is converted.
+2. From the workspace: `bash ficcus-haskell-compiler-integ37/rename/outside.sh` (dry run), then with `--apply`.
+3. Run the commit commands it prints (six repositories, then `targets/run_all.py` and `tests/attach` in the workspace).
+4. `git -C ficcus-haskell-compiler merge --ff-only integ/dec37`.
+5. `make -C gui-host clean && make -C gui-host && make -C gui-host B=dist dist/gui-host dist/gui-native/link.txt dist/gui-host-services.txt`
+6. From the main tree (`ficcus-haskell-compiler`):
+
+   ```sh
+   MERGE_REASON='INTEG-37: the rename to Firmiana on integ/dec36, with perf/cs5 and fix/stack-msg; every step' \
+   nq/submit.sh firmiana-post-55 ../ficcus-haskell-compiler-integ37 "$(git rev-parse integ/dec37)" \
+     $(cat nq/post-steps.txt) run:docs/notes/KNOWN-CLO/own.sh run:firmiana-tests/al1c/stress.sh
+   ```
+
+   then start `nq/run.sh` again. The list is that of `ficus-post-54` plus `stackmsg` (post-54 named `fixedpoint devself
+   winself` a second time after `summary`; here each step runs once). `stress.sh` takes `bin/elmficINTEG37`.
+
+## What `rename/outside.sh` does
+
+Dry run by default. In `tests/types`, `tests/lib`, `gui-host` and `packages/{lazy-list,linear-algebra,harness}` it
+applies the script's rules (`--other-repo`) and stages; `targets/run_all.py` learns the key `fmn`; the untracked
+`ficus-tools/{llvm-mingw-20261202,win-host,dom/node_modules}` of the main tree move to `firmiana-tools/`; the links
+`tools` and `tests/attach` follow. It commits and deletes nothing. It refuses `--apply` while `nq/jobs` or `nq/running`
+holds a job or a repository to convert has uncommitted tracked changes. Not converted: `compat-eco` (the gates read
+it at a pinned commit that names nothing of the language), `corpus`, `elm-home-difftest`, the other packages.
+`tools/fic-exe.sh` is a file of this repository (`tools` is a link into it), so R renames it.
+
+The `suite` gate compiles nothing without the `run_all.py` change: the key `fic` of `runall/suite.json` is renamed, and
+the old gate counted only the hand-written C (so the first trial's "16 of 16" tested no Firmiana program). The gate now
+fails below 16 compiled programs.
+
+## Identity steps across R
+
+a3b-identity, e1p-identity part 1, t1a, t1c2, dx0, iterbid and itereid compare with a build of the merge base. When
+that commit lies before R, or `ficus` has already been moved to the branch and nothing was merged since R, `idref.py`
+takes **P** (`R^1`) and says so. P gets the programs under their old names (`oldnames.py` converts a copy), and the new
+output is compared with the names mapped back. No difference is intended (`identity-expect.txt` is empty). If P cannot
+be built, the steps fail.
 
 ## Convert an open branch
 
 On the branch, with a clean tree:
 
 ```sh
-git merge P                      # the last commit before the rename; resolve as usual
+git merge 7b0ea3e6a              # P: the last commit before the rename; resolve as usual
 bash rename/firmiana.sh --apply
 git commit -m 'Rename Ficus to Firmiana (rename/firmiana.sh --apply)'
-git merge -s ours R              # records R as merged; the tree already has its content
+git merge -s ours 576242f6c      # R: records it as merged; the tree already has its content
 git merge ficus                  # whatever came after R
 ```
 
@@ -49,9 +83,10 @@ A worktree that has not been converted cannot be queued with the renamed `nq/` (
 - Kept, by meaning: English words (specific, efficient, traffic, official, significant, certificate, modification,
   classification, unification, notification, scientific, sufficient, suffice, difficult, deficit and the like),
   `FICLONE`, the binary names `elmfic*`, the FFI slice `ffic-*`, old `ficc`/`ficcus` names. The run prints them all.
-- Protected: directory names outside the repository, `tools/fic-exe.sh`, the gate lock, branch names (`ficus`,
+- Protected: directory names outside the repository, the gate lock, branch names (`ficus`,
   `origin/ficus`, `feat/repl-fic`) and commit ids after them, `ficus-lang/linear-algebra@ebb2410`, the GitHub test
-  repository `ficus-git-install-test`, the `.gui` trailer magic `FICUSGUI`.
+  repository `ficus-git-install-test`.
+- The 8-byte magic of a `.gui` trailer: `FICUSGUI` to `FIRMIGUI`.
 - Report header lines (`-- TITLE ---- file`) lose a dash per added letter.
 - Fixed places (`FIXUPS`): `impl[6:]` in `bigint/bench/bench.py` becomes `impl[9:]`, a length of the name written as a
   number; `CGen/LiteralGuard.hs` and `t5/src/T5/Embedded.hs` spell `fic_` one character at a time (`"f" : "i" : "c" : "_"`).
@@ -68,23 +103,13 @@ In the repository:
 - **Expected reports that wrap.** A message with the name in it can wrap differently: let the gates show them.
   Column-aligned expected tables likewise.
 - **Sorted output.** `Firmiana` and `fmn` sort after `field`, `file`, `find`; `Ficus` and `fic` sorted before them.
-- **`FICUSGUI`** (8 bytes at a fixed offset, shared with gui-host): decide on an 8-byte successor, or keep it.
 - **The branch name `ficus`.** If the integration branch is renamed, change the default in `affected.py`, `idref.py`,
   `nq/jobcheck.py`, `bench/ann.py` and `gatesr4a_test.py`.
 - **GitHub**: the repository and the index must exist under `firmiana-lang` for the renamed URLs.
 
-Outside the repository, read by its scripts (the run prints this list last, with `.fic` counts):
-
-| Where | What |
-| --- | --- |
-| `tools/fic-exe.sh` | `FIRMIANA_ELM`, `FIRMIANA_CC`, `FIRMIANA_FLAGS`, `src/Main.fmn` (`libsuite.sh` calls it) |
-| `tests/lib` | `libtests.py` writes `Main.fic` |
-| `tests/types`, `packages`, `corpus`, `compat-eco` | `.fic` sources and expected reports that gates read |
-| `bench/ref`, `bench/results`, `results/wasm-bench` | the language key `ficus` in earlier results |
-| `gui-host` | `fic_`/`FIC_` names, `__ficus*` messages, `ficus.json`, `share/ficus`, the trailer magic |
-| `vscode-ficus`, `tooling`, `website` | their own renames |
-| `ficus-planning`, `docs/`, `CLAUDE.md` | planners and the user |
-| `targets/` | nothing: the hand-written C has its own `fic_` names |
+Outside the repository: what the gates read is `rename/outside.sh`'s work (above). Left: `vscode-ficus`, `tooling`,
+`website` (their own renames), the other packages, `bench/ref` and earlier results (language key `ficus`),
+`ficus-planning`, `docs/`, `CLAUDE.md`.
 
 ## Tried on perf/cs3 1c65f101b
 
@@ -95,7 +120,7 @@ Outside the repository, read by its scripts (the run prints this list last, with
 | --- | --- |
 | C against `elmficCS3`, names mapped back | 386 builds of 188 projects: 357 identical, 29 with no C on either side and the same exit status, 0 different |
 | JavaScript of `.elm` (`jsid`) | 24 identical, 0 different, 4 listed as before |
-| `suite` (with `--san`) | 16 of 16 |
+| `suite` (with `--san`) | 16 of 16 of the hand-written C only: no Firmiana program was compiled (see above) |
 | `fbip` | 66 ok |
 | `help` | 33 checks, 0 failed |
 | `examples` | 438 ok, 1 DIFF: `parse.types`, two `sig#` values (hashes of signatures that name a module) |
