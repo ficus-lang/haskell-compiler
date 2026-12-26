@@ -214,9 +214,13 @@ FIXUPS = [
     ("src/host_w32.c", "chan_prompt(m + 7,", "chan_prompt(m + 10,"),
     ("spike/w0/w0.c", 'L"ficus://app/ipc", 15)', 'L"ficus://app/ipc", 18)'),
     ("ficus-tools/t5/src/T5/Embedded.hs", """'f' : 'i' : 'c' : '_' : cs -> "fic" ++""", """'f' : 'm' : 'n' : '_' : cs -> "fmn" ++"""),
+    # CS-2: the generator's names `fic_x12` are known by the bytes `f` (102) and `i` (105)
+    ("compiler/src/Ficus/Mono/CGen/Items.hs", "next == 105", "next == 109"),
 ]
-# a letter-by-letter spelling of the prefix that is left after the rules: a new one, to be added to FIXUPS
+# a letter-by-letter or byte-value spelling of the prefix that is left after the rules: a new one, to be added to FIXUPS
 SPELLED = re.compile(r"""(["'])f\\1\\s*(?:::?|,)\\s*(["'])i\\2\\s*(?:::?|,)\\s*(["'])c\\3""", re.I)
+# the same by byte values: `f` (102) on a line that compares with `i` (105)
+SPELLED_BYTES = re.compile(r"(?:==|/=)\s*105\b")
 
 def git(root, *args):
     return subprocess.run(["git", "-C", root] + list(args), check=True, capture_output=True).stdout.decode("utf-8", "surrogateescape")
@@ -296,7 +300,7 @@ def main():
             else:
                 missed.append("%s: %s" % (p, o))
         done = rewrite(p, text, stats)
-        spelled += ["%s:%d" % (p, i + 1) for i, l in enumerate(done.split("\n")) if SPELLED.search(l)]
+        spelled += ["%s:%d" % (p, i + 1) for i, l in enumerate(done.split("\n")) if SPELLED.search(l) or ("102" in l and SPELLED_BYTES.search(l))]
         out = done.encode("latin-1")
         if out != raw:
             a, b = raw.split(b"\n"), out.split(b"\n")
