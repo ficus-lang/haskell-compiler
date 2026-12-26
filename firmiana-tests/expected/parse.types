@@ -630,11 +630,11 @@ def nestableComment :: Token x -> Token x -> Parser c x ()    [52:1-52:16]   id:
           68:29-68:34 VarForeign :: Token x -> Parser c1 x ()   callee: elm/parser:Parser.Advanced.token   instance: c := c1, x := x   sig#: 9ddf688c   subst: v0 := <<author/project:FmnOverlayParser.nestableComment|v0>>, v1 := <<author/project:FmnOverlayParser.chompOpen@67:25|v0>>
           68:35-68:39 VarLocal :: Token x
       70:21-70:89 Binop :: Parser c x ()   callee: elm/parser:Parser.Advanced.ignorer   instance: c := c, ignore := (), keep := (), x := x   sig#: 7b092515   subst: v0 := <<author/project:FmnOverlayParser.nestableComment|v1>>, v1 := <<author/project:FmnOverlayParser.nestableComment|v0>>, v2 := (), v3 := ()
-        70:21-70:30 VarLocal :: Parser c x ()   callee: author/project:FmnOverlayParser.chompOpen@67:25   use: gen   instance: c1 := c   sig#: b1c688ef   subst: v0 := <<author/project:FmnOverlayParser.nestableComment|v1>>
+        70:21-70:30 VarLocal :: Parser c x ()   callee: author/project:FmnOverlayParser.chompOpen@67:25   use: gen   instance: c1 := c   sig#: e1cdfc1c   subst: v0 := <<author/project:FmnOverlayParser.nestableComment|v1>>
         70:34-70:89 Call :: Parser c x ()
           70:34-70:46 VarTopLevel :: (Char -> Bool) -> Parser c x () -> Parser c x () -> x -> Int -> Parser c x ()   callee: author/project:FmnOverlayParser.nestableHelp   use: gen   instance: c2 := c, x1 := x   sig#: e1b047fb   subst: v0 := <<author/project:FmnOverlayParser.nestableComment|v1>>, v1 := <<author/project:FmnOverlayParser.nestableComment|v0>>
           70:47-70:60 VarLocal :: Char -> Bool   callee: author/project:FmnOverlayParser.isNotRelevant@64:25   use: gen
-          70:61-70:70 VarLocal :: Parser c x ()   callee: author/project:FmnOverlayParser.chompOpen@67:25   use: gen   instance: c1 := c   sig#: b1c688ef   subst: v0 := <<author/project:FmnOverlayParser.nestableComment|v1>>
+          70:61-70:70 VarLocal :: Parser c x ()   callee: author/project:FmnOverlayParser.chompOpen@67:25   use: gen   instance: c1 := c   sig#: e1cdfc1c   subst: v0 := <<author/project:FmnOverlayParser.nestableComment|v1>>
           70:72-70:83 Call :: Parser c x ()
             70:72-70:77 VarForeign :: Token x -> Parser c x ()   callee: elm/parser:Parser.Advanced.token   instance: c := c, x := x   sig#: 9ddf688c   subst: v0 := <<author/project:FmnOverlayParser.nestableComment|v0>>, v1 := <<author/project:FmnOverlayParser.nestableComment|v1>>
             70:78-70:83 VarLocal :: Token x
