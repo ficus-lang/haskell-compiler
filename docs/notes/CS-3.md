@@ -17,3 +17,20 @@ The C (`--output=x.c`), `.types` and `.mono` stay byte identical. Four changes:
 
 ## Measurements
 
+25 Dec 2026, kernel 7.3.11, the compiler's own source (582 modules to 99 MB of C), `FICUS_TIMINGS=1`, medians of 2, serial.
+Haskell: `+RTS -xn -A16m -M9g`; before is elmficINTEG32, because integ/dec35 runs out of heap (its passes differ a little).
+Self-hosted: clang -O2; before is feat/dev1 354f9da70, both compile the same source.
+
+| | wall | CPU | peak | front end | C generation |
+|---|---|---|---|---|---|
+| Haskell before | 122.6 s | 166.8 s | 6.6 GB | 10.2 s | 57.5 s |
+| Haskell after | 83.8 s | 97.0 s | 2.3 GB | 6.0 s | 18.1 s |
+| self-hosted before | 88.3 s | 87.0 s | 2.15 GB | 14.8 s | 13.8 s |
+| self-hosted after | 77.4 s | 76.2 s | 0.91 GB | 8.5 s | 11.1 s |
+
+The C step of fixedpoint, on the project of dec35 that ran out of heap at 9.2 GB (no FICUS_TIMINGS): elmficINTEG32 8.7 GB, after change 1 and 2
+4.4 GB, after 3 and 4 2.3 GB; the C is that of elmficDEV1 (run with a copying collector). FICUS_TIMINGS=1 evaluated the passes before this change too,
+so it lowered the peak of the old compiler; compare peaks without it.
+
+What is left at the peak: the typed trees of all modules during specialization. Largest rows now: RC insertion (17 s, 23 s self-hosted; the
+borrow inference is most of it) and C generation (18 s, 11 s).
