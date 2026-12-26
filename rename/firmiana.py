@@ -27,7 +27,7 @@ PROTECT = [
     r"(?:(?<=into )|(?<=into `)|(?<=onto )|(?<=onto `)|(?<=emptied on ))ficus(?![-\w./])",
     r"(?<=since )ficus(?= has)", r"(?<=that )ficus(?= does not hold)", r"(?<=from )ficus(?= to commit)",
     r'(?<=BRANCH", ")ficus(?=")', r'(?<="-b", ")ficus(?=")', r'(?<="integ", ")ficus(?=")', r"(?<=, default )ficus(?=\))",
-    r'\("ficus", "origin/ficus"\)', r'ancestor\(wt, c, "ficus"\)',
+    r'\("ficus", "origin/ficus"\)', r'ancestor\(wt, c, "ficus"\)', r'(?<="--old-map", default=")ficus(?=")',
     # history: what R1 did
     r"Ficcus (?:to|->|→) Ficus",
     # a regular expression that reads both names (FIXUPS writes it)
