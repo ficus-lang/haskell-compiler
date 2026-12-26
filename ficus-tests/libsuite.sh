@@ -1,5 +1,5 @@
 #!/bin/bash
-# (R1) the old FICCUS_ELM/FICCUS_FLAGS are also set for the workspace tools/fic-exe.sh (outside this repo, not renamed)
+# (R1) the old FICCUS_ELM/FICCUS_FLAGS are still set beside the new names. tools/ of the workspace is a link to ficus-tools/ here.
 # libsuite.sh MODE ELM ELM_HOME WORK [libtests.py arguments]
 #
 # Runs the library suite (tests/lib/libtests.py of the workspace, owned by the LIBRARY session) from a fresh scratch copy, so that
