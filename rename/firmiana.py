@@ -166,6 +166,20 @@ FIXUPS = [
             r'"F" : "M" : "N" : "_" : rest -> go ("_" : "N" : "M\" \"" : "F" : acc) rest'),
     (GUARD, '("fi" "c_..."), which C joins', '("fm" "n_..."), which C joins'),
     (GUARD, "split comes after `i` or `I`", "split comes after `m` or `M`"),
+    # gui-host (rename/outside.sh): lengths and offsets of names that grow by 3, written as numbers
+    ("src/chan.c", '"ficus://app/ipc?", 16)', '"ficus://app/ipc?", 19)'),
+    ("src/chan.c", "uri + 16,", "uri + 19,"),
+    ("src/host_gtk.c", r'"\001ficus:", 7)', r'"\001ficus:", 10)'),
+    ("src/host_gtk.c", "chan_prompt(m + 7,", "chan_prompt(m + 10,"),
+    ("src/host_gtk.c", "chan_pull(uri + 17,", "chan_pull(uri + 20,"),
+    ("src/host_mac.swift", r'"\u{1}ficus:", 7)', r'"\u{1}ficus:", 10)'),
+    ("src/host_mac.swift", "chan_prompt(message.p + 7,", "chan_prompt(message.p + 10,"),
+    ("src/host_mac.swift", '"ficus://app/pull?", 17)', '"ficus://app/pull?", 20)'),
+    ("src/host_mac.swift", "chan_pull(uri.p + 17,", "chan_pull(uri.p + 20,"),
+    ("src/host_w32.c", '"ficus://app/pull?", 17) == 0) chan_pull(uri + 17,', '"ficus://app/pull?", 20) == 0) chan_pull(uri + 20,'),
+    ("src/host_w32.c", r'"\001ficus:", 7)', r'"\001ficus:", 10)'),
+    ("src/host_w32.c", "chan_prompt(m + 7,", "chan_prompt(m + 10,"),
+    ("spike/w0/w0.c", 'L"ficus://app/ipc", 15)', 'L"ficus://app/ipc", 18)'),
     ("ficus-tools/t5/src/T5/Embedded.hs", """'f' : 'i' : 'c' : '_' : cs -> "fic" ++""", """'f' : 'm' : 'n' : '_' : cs -> "fmn" ++"""),
 ]
 # a letter-by-letter spelling of the prefix that is left after the rules: a new one, to be added to FIXUPS
