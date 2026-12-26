@@ -57,6 +57,7 @@ def main():
         print(("ok   " if ok else "FAIL ") + what + ("" if ok else "  " + detail)); bad += 0 if ok else 1
         sys.stdout.flush()
 
+    adapt = [None]     # set by the identity part (oldnames)
     def compile_c(n, flag, mode, out, binary=None, erase=True):
         env = dict(os.environ, ELM_HOME=a.elm_home)
         if not erase: env["FIRMIANA_NO_ERASE"] = env["FIRMIANA_NO_LIFT"] = env["FIRMIANA_NO_CTE"] = env["FIRMIANA_NO_STRIDEGUARD"] = env["FIRMIANA_NO_REUSE_TREES"] = env["FIRMIANA_NO_READORDER"] = env["FIRMIANA_NO_CLORET"] = env["FIRMIANA_NO_INLINEMATCH"] = env["FIRMIANA_NO_KNOWN_CAPS"] = env["FIRMIANA_NO_VOLATILE_LOADS"] = env["FIRMIANA_NO_REUSE_YIELD"] = env["FIRMIANA_NO_REUSE_CALLERS"] = env["FIRMIANA_NO_VOLATILE_ARMS"] = env["FIRMIANA_NO_REUSE_KEEP"] = "1"      # the identity part: ERASE-1 and LIFT-const change the C on purpose
@@ -64,7 +65,9 @@ def main():
         env.pop("FIRMIANA_MT", None)
         if mode == "ST": env["FIRMIANA_MT"] = "0"
         if os.path.exists(out): os.remove(out)
-        p = run([binary or elm, "make", "src/%s.fmn" % n, "--output=" + out, flag], cwd=proj, env=env)
+        cwd, src = proj, "src/%s.fmn" % n
+        if binary: cwd, src, env = adapt[0](binary, cwd, src, env)
+        p = run([binary or elm, "make", src, "--output=" + out, flag], cwd=cwd, env=env)
         return (open(out).read() if p.returncode == 0 and os.path.exists(out) else None), (p.stdout + p.stderr).decode()[-400:]
 
     def build(c, exe, cf):
@@ -174,11 +177,22 @@ def main():
         sys.path.insert(0, TESTS_DIR)
         import identity_expect      # T1c-3: the intended differences of the branch (firmiana-tests/identity-expect.txt)
         import runtime_cut          # RT-inline: `* * RUNTIME` in identity-expect.txt
+        import oldnames             # INTEG-37: a reference from before the rename
+        old_dirs = {}
+        def as_ref(b, cwd, src, env):
+            """(project, source, variables) as the compiler b reads them"""
+            if not oldnames.is_old(b): return cwd, src, env
+            if cwd not in old_dirs:
+                old_dirs[cwd] = cwd + "-oldnames"
+                shutil.copytree(cwd, old_dirs[cwd], ignore=shutil.ignore_patterns("elm-stuff")); oldnames.convert(old_dirs[cwd])
+            return old_dirs[cwd], oldnames.back(src), oldnames.old_env(env)
         expect = identity_expect.load()
+        adapt[0] = as_ref
         for n in names:
             for flag in ("--rc", "--no-rc"):
                 t_new = runtime_cut.cut(compile_c(n, flag, "ST", os.path.join(tmp, "idn.c"), None, False)[0], runtime_cut.label(a.elm))
                 t_ref = runtime_cut.cut(compile_c(n, flag, "ST", os.path.join(tmp, "idr.c"), os.path.abspath(a.ref), False)[0], runtime_cut.label(a.ref))
+                t_new = oldnames.against(a.ref, t_new)
                 if t_new is not None and t_new == t_ref: same += 1
                 elif t_new is not None and t_ref is not None and identity_expect.listed(n, flag, expect):
                     nlisted += 1; print("listed %s %s (ST text) (%s)" % (n, flag, identity_expect.listed(n, flag, expect)))
@@ -193,8 +207,10 @@ def main():
                         o = os.path.join(tmp, "id.c")
                         if os.path.exists(o): os.remove(o)
                         env = dict(os.environ, ELM_HOME=a.elm_home, FIRMIANA_NO_ERASE="1", FIRMIANA_NO_LIFT="1", FIRMIANA_NO_CTE="1", FIRMIANA_NO_STRIDEGUARD="1", FIRMIANA_BORROW_REUSE="0", FIRMIANA_NO_CLORET="1", FIRMIANA_NO_INLINEMATCH="1", FIRMIANA_NO_KNOWN_CAPS="1", FIRMIANA_NO_REUSE_TREES="1", FIRMIANA_NO_READORDER="1", FIRMIANA_NO_VOLATILE_LOADS="1", FIRMIANA_NO_REUSE_YIELD="1", FIRMIANA_NO_REUSE_CALLERS="1", FIRMIANA_NO_VOLATILE_ARMS="1", FIRMIANA_NO_REUSE_KEEP="1"); env.pop("FIRMIANA_MT", None)     # ERASE-1 and LIFT-const change the C on purpose
-                        p = run([os.path.abspath(b), "make", "src/" + m, "--output=" + o, flag], cwd=pd, env=env)
+                        cwd, src, env = as_ref(b, pd, "src/" + m, env) if b == a.ref else (pd, "src/" + m, env)
+                        p = run([os.path.abspath(b), "make", src, "--output=" + o, flag], cwd=cwd, env=env)
                         texts.append(runtime_cut.cut(open(o).read(), runtime_cut.label(b)) if p.returncode == 0 and os.path.exists(o) else "COMPILE FAILED " + (p.stdout + p.stderr).decode()[-200:])
+                    texts[1] = oldnames.against(a.ref, texts[1])
                     if texts[0] == texts[1]: same += 1
                     elif not texts[0].startswith("COMPILE FAILED") and identity_expect.listed("%s/%s" % (d, m), flag, expect):
                         nlisted += 1; print("listed %s/%s %s (%s)" % (d, m, flag, identity_expect.listed("%s/%s" % (d, m), flag, expect)))

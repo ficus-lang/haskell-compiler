@@ -147,9 +147,13 @@ def main():
         sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         import identity_expect      # GATES-identity: intended differences of the branch (firmiana-tests/identity-expect.txt)
         import runtime_cut
+        import oldnames             # INTEG-37: a reference from before the rename
         expect = identity_expect.load()
         for d in IDENTITY_DIRS:
             pd = os.path.join(tmp, "id-" + d); shutil.copytree(os.path.join(TESTS_DIR, d), pd, ignore=shutil.ignore_patterns("elm-stuff"))
+            od = pd
+            if oldnames.is_old(a.ref):
+                od = pd + "-oldnames"; shutil.copytree(pd, od, ignore=shutil.ignore_patterns("elm-stuff")); oldnames.convert(od)
             for f in sorted(glob.glob(os.path.join(pd, "src", "*.fmn"))):
                 m = os.path.basename(f)
                 for flag in ("--rc", "--no-rc"):
@@ -157,9 +161,11 @@ def main():
                     for b in (a.ref, a.elm):
                         o = os.path.join(tmp, "id.c")
                         if os.path.exists(o): os.remove(o)
-                        p = run([os.path.abspath(b), "make", "src/" + m, "--output=" + o, flag], cwd=pd, env=dict(os.environ, ELM_HOME=a.elm_home, FIRMIANA_NO_ERASE="1", FIRMIANA_NO_LIFT="1", FIRMIANA_NO_CTE="1", FIRMIANA_NO_STRIDEGUARD="1", FIRMIANA_BORROW_REUSE="0", FIRMIANA_NO_CLORET="1", FIRMIANA_NO_INLINEMATCH="1", FIRMIANA_NO_KNOWN_CAPS="1", FIRMIANA_NO_REUSE_TREES="1", FIRMIANA_NO_READORDER="1", FIRMIANA_NO_VOLATILE_LOADS="1", FIRMIANA_NO_REUSE_YIELD="1", FIRMIANA_NO_REUSE_CALLERS="1", FIRMIANA_NO_VOLATILE_ARMS="1", FIRMIANA_NO_REUSE_KEEP="1"))
+                        cwd, src, env = pd, "src/" + m, dict(os.environ, ELM_HOME=a.elm_home, FIRMIANA_NO_ERASE="1", FIRMIANA_NO_LIFT="1", FIRMIANA_NO_CTE="1", FIRMIANA_NO_STRIDEGUARD="1", FIRMIANA_BORROW_REUSE="0", FIRMIANA_NO_CLORET="1", FIRMIANA_NO_INLINEMATCH="1", FIRMIANA_NO_KNOWN_CAPS="1", FIRMIANA_NO_REUSE_TREES="1", FIRMIANA_NO_READORDER="1", FIRMIANA_NO_VOLATILE_LOADS="1", FIRMIANA_NO_REUSE_YIELD="1", FIRMIANA_NO_REUSE_CALLERS="1", FIRMIANA_NO_VOLATILE_ARMS="1", FIRMIANA_NO_REUSE_KEEP="1")
+                        if b == a.ref and od != pd: cwd, src, env = od, oldnames.back(src), oldnames.old_env(env)
+                        p = run([os.path.abspath(b), "make", src, "--output=" + o, flag], cwd=cwd, env=env)
                         texts.append(runtime_cut.cut(open(o).read(), runtime_cut.label(b)) if p.returncode == 0 and os.path.exists(o) else "COMPILE FAILED " + (p.stdout + p.stderr).decode()[-200:])     # RT-inline: `* * RUNTIME`
-                    texts[0] = r1_names(texts[0])
+                    texts[0] = r1_names(texts[0]); texts[1] = oldnames.against(a.ref, texts[1])
                     if texts[0] == texts[1] and not texts[0].startswith("COMPILE FAILED"): same += 1
                     elif texts[0] == texts[1]: same += 1; print("note %s/%s %s: both refuse (same message)" % (d, m, flag))
                     elif identity_expect.listed("%s/%s" % (d, m), flag, expect):

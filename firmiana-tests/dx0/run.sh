@@ -20,6 +20,11 @@ python3 "$TD/identity_expect.py" check 2>&1 || exit 2     # a refused line of id
 case "$(clang -dumpmachine 2>/dev/null)" in *wasm32*) echo "FAIL clang targets wasm32: put the native clang first in PATH"; exit 2;; esac     # W1: a wasi-sdk early in PATH
 check() { n=$((n+1)); if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; bad=$((bad+1)); fi; }
 # GATES-identity: a check against REF; a difference listed in firmiana-tests/identity-expect.txt (PROGRAM MODE) passes, saying so
+# INTEG-37: a REF from before the rename reads the old names (oldnames.py): its projects are converted, the new output is read back
+OLD=; python3 "$TD/oldnames.py" is-old "$R" && OLD=1
+[ -z "$OLD" ] || { RN="$RN (before the rename)"; echo "dx0: $RN: it gets the programs under their old names; the new output is compared with names mapped back"; }
+ref() { python3 "$TD/oldnames.py" make "$R" "$@"; }
+under() { python3 "$TD/oldnames.py" back "$R" "$1" "$2"; }     # under IN OUT: IN as REF would write it
 idcheck() { n=$((n+1)); if eval "$4"; then echo "ok   $1"; elif why=$(python3 "$TD/identity_expect.py" has "$2" "$3"); then echo "ok   $1 (listed: $why)"
   else echo "FAIL $1"; bad=$((bad+1)); fi; }
 
@@ -34,11 +39,11 @@ check "init wrote .gitignore (elm-stuff)" '[ "$(cat .gitignore)" = elm-stuff ]'
 check "init again refused (elm.json exists)" '! (echo y | fmn init > /dev/null 2>&1)'
 
 # 2. the counter to HTML, equal to REF's HTML of the same program (in a copy of the project: the two do not share elm-stuff)
-cp -r "$P" "$S/projref"
+cp -r "$P" "$S/projref"; [ -z "$OLD" ] || python3 "$TD/oldnames.py" convert "$S/projref"
 fmn make src/Main.fmn --output=main.html > "$S/html.txt" 2>&1
 check "make src/Main.fmn --output=main.html" '[ -s main.html ]'
-(cd "$S/projref" && "$R" make src/Main.fmn --output=main.html > /dev/null 2>&1)
-idcheck "HTML equal to $RN" counter html 'cmp -s main.html "$S/projref/main.html"'
+(cd "$S/projref" && ref make src/Main.fmn --output=main.html > /dev/null 2>&1)
+idcheck "HTML equal to $RN" counter html 'under main.html main.back && cmp -s main.back "$S/projref/main.html"'
 
 # 3. a native program: make --output=NAME, its output; the same as REF's .c built by hand (the audit's recipe); --output=x.c as before
 cat > src/Hello.fmn <<'EOF'
@@ -51,32 +56,32 @@ port output : String -> Cmd msg
 main : Program (List String) () ()
 main =
     Platform.worker
-        { init = \args -> ( (), output ("Hello from Firmiana! " ++ String.join "|" args) )
+        { init = \args -> ( (), output ("Hello from dx0! " ++ String.join "|" args) )
         , update = \_ m -> ( m, Cmd.none )
         , subscriptions = \_ -> Sub.none
         }
 EOF
-cp src/Hello.fmn "$S/projref/src/"
+cp src/Hello.fmn "$S/projref/src/"; [ -z "$OLD" ] || python3 "$TD/oldnames.py" convert "$S/projref"
 fmn make src/Hello.fmn --output=hello > "$S/native.txt" 2>&1
 check "make --output=hello exit 0, executable" '[ -x hello ]'
 check "make --output=hello reports the executable" 'grep -q "> hello" "$S/native.txt"'
 check "C kept at elm-stuff/firmiana-native/hello.c" '[ -s elm-stuff/firmiana-native/hello.c ]'
-check "hello prints" '[ "$(FMN_FLAGS="[\"a\"]" ./hello)" = "Hello from Firmiana! a" ]'
-(cd "$S/projref" && "$R" make src/Hello.fmn --output=r.c > /dev/null 2>&1 && gcc -std=c99 -O2 -ffp-contract=off -w r.c -o r -lm)
-idcheck "hello output equal to $RN .c + gcc" hello run '[ "$(FMN_FLAGS="[\"a\"]" ./hello)" = "$(cd "$S/projref" && FMN_FLAGS="[\"a\"]" ./r)" ]'
+check "hello prints" '[ "$(FMN_FLAGS="[\"a\"]" ./hello)" = "Hello from dx0! a" ]'
+(cd "$S/projref" && ref make src/Hello.fmn --output=r.c > /dev/null 2>&1 && gcc -std=c99 -O2 -ffp-contract=off -w r.c -o r -lm)
+idcheck "hello output equal to $RN .c + gcc" hello run 'FMN_FLAGS="[\"a\"]" ./hello > hello.out; under hello.out hello.back; [ "$(cat hello.back)" = "$(cd "$S/projref" && FMN_FLAGS="[\"a\"]" python3 "$TD/oldnames.py" env "$R" ./r)" ]'
 fmn make src/Hello.fmn --output=h.c > /dev/null 2>&1
-(cd "$S/projref" && "$R" make src/Hello.fmn --output=h.c > /dev/null 2>&1)
+(cd "$S/projref" && ref make src/Hello.fmn --output=h.c > /dev/null 2>&1)
 # RT-inline: with `* * RUNTIME` in identity-expect.txt both C texts are compared with the embedded runtime text cut out (runtime_cut.py; unchanged copies when off)
-idcheck "--output=x.c equal to $RN" hello c 'python3 "$TD/runtime_cut.py" cut h.c h.cut "$(basename "$B")" && python3 "$TD/runtime_cut.py" cut "$S/projref/h.c" "$S/projref/h.cut" "ref $RN" && cmp -s h.cut "$S/projref/h.cut"'
+idcheck "--output=x.c equal to $RN" hello c 'under h.c h.back && python3 "$TD/runtime_cut.py" cut h.back h.cut "$(basename "$B")" && python3 "$TD/runtime_cut.py" cut "$S/projref/h.c" "$S/projref/h.cut" "ref $RN" && cmp -s h.cut "$S/projref/h.cut"'
 fmn make src/Hello.fmn --output=hellodbg --debug > /dev/null 2>&1
 check "--debug builds with debug information" 'file hellodbg | grep -q "with debug_info"'
 
 # 4. run: output, arguments after --, stdout only the program's, exit codes passed through, nothing left in TMPDIR
-check "run" '[ "$(fmn run src/Hello.fmn -- x "y z" 2>/dev/null)" = "Hello from Firmiana! x|y z" ]'
-check "run with clang" '! command -v clang > /dev/null || [ "$(fmn run src/Hello.fmn --cc=clang -- c 2>/dev/null)" = "Hello from Firmiana! c" ]'
+check "run" '[ "$(fmn run src/Hello.fmn -- x "y z" 2>/dev/null)" = "Hello from dx0! x|y z" ]'
+check "run with clang" '! command -v clang > /dev/null || [ "$(fmn run src/Hello.fmn --cc=clang -- c 2>/dev/null)" = "Hello from dx0! c" ]'
 # IO-b (IO-D4 item 1): the runtime gives argv as the flags unless FMN_FLAGS / FMN_FLAGS_FILE is set, in a built executable and in run alike
-check "run: FMN_FLAGS wins over -- args (IO-b)" '[ "$(FMN_FLAGS="[\"f\"]" fmn run src/Hello.fmn -- x 2>/dev/null)" = "Hello from Firmiana! f" ]'
-check "built executable: argv as flags (IO-b)" '[ "$(./hello a "b c")" = "Hello from Firmiana! a|b c" ]'
+check "run: FMN_FLAGS wins over -- args (IO-b)" '[ "$(FMN_FLAGS="[\"f\"]" fmn run src/Hello.fmn -- x 2>/dev/null)" = "Hello from dx0! f" ]'
+check "built executable: argv as flags (IO-b)" '[ "$(./hello a "b c")" = "Hello from dx0! a|b c" ]'
 cat > "$S/fakecc" <<'EOF'
 #!/bin/sh
 # a stand-in C compiler: the "executable" it writes exits with $FAKE_EXIT or kills itself with $FAKE_SIG

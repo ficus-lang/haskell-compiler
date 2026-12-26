@@ -12,10 +12,15 @@ same cabal command as nq's build step, under refs/.build.lock (one build at a ti
 The first build seeds refs/src/dist-newstyle with a reflink copy of the repository's.
 When there is no merge base, the build fails, or IDREF_BUILD=0 (and the reference is not cached), it prints nothing and says
 why on stderr ("idref: no merge base reference (...)"): gates.sh then uses the step's fixed reference (ID_REF, ...).
+Across the rename to Firmiana (INTEG-37): when the merge base is from before the rename, or is HEAD itself on the branch that
+made the rename, the reference is P, the last commit before the rename, and the identity steps give it the programs under
+their old names (oldnames.py). When P cannot be built the note says FAIL, which fails each identity step.
 Notes go to stderr, one line ("idref: ..."); gates.sh shows it in each identity step."""
 import argparse, fcntl, os, shutil, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import oldnames                                     # noqa: E402
 
 
 def root():
@@ -38,7 +43,7 @@ def git(repo, *args, check=True):
 def exe_name(src):
     try: text = open(os.path.join(src, "elm.cabal"), encoding="utf-8").read()
     except OSError: return "elm"
-    return "fmn" if "\nexecutable fmn" in text else "elm"
+    return next((e for e in (oldnames.NEW_EXE, oldnames.OLD_EXE) if "\nexecutable " + e in text), "elm")
 
 
 def build(repo, base, dst):
@@ -65,28 +70,57 @@ def build(repo, base, dst):
     return time.time() - t0
 
 
+def cached(base):
+    for e in (oldnames.NEW_EXE, oldnames.OLD_EXE):
+        f = os.path.join(root(), base, e)
+        if os.access(f, os.X_OK): return f
+    return None
+
+
+def before_rename(repo, base):
+    """P when the reference has to be the last commit before the rename, else None. That is when the merge base lacks the
+    rename commit, or when it is HEAD itself and no merge follows the rename (the integration of the rename, already in
+    fmn: a build of HEAD would compare the compiler with itself)."""
+    found = git(repo, "log", "--format=%H %ct %s", "HEAD").split("\n")
+    renames = [l.split(" ", 2) for l in found if l.split(" ", 2)[2:] == [oldnames.RENAME_SUBJECT]]
+    if not renames: return None
+    r = min(renames, key=lambda x: int(x[1]))[0]      # the first one: a converted branch also has its own
+    has = subprocess.run(["git", "-C", repo, "merge-base", "--is-ancestor", r, base], capture_output=True).returncode == 0
+    head = git(repo, "rev-parse", "HEAD")
+    if has and not (base == head and not git(repo, "rev-list", "--merges", r + "..HEAD")): return None
+    return git(repo, "rev-parse", r + "^")
+
+
 def ref(repo, base=None, no_build=False):
     branch = os.environ.get("IDREF_BRANCH", "ficus")
     try:
         base = git(repo, "rev-parse", "--verify", (base or git(repo, "merge-base", "HEAD", branch)) + "^{commit}")
+        p = before_rename(repo, base)
     except RuntimeError as e:
         note("no merge base reference (%s)" % e); return None
     short = base[:8]
-    dst = os.path.join(root(), base, "fmn")
-    if os.access(dst, os.X_OK):
-        note("reference = merge base %s with %s (cached build)" % (short, branch)); return dst
+    what, failed = "merge base %s with %s" % (short, branch), "no merge base reference"
+    if p:
+        what = ("P = %s, the last commit before the rename to Firmiana (merge base with %s: %s); the programs are compiled under "
+                "their old names and the new output is compared with names mapped back" % (p[:8], branch, short))
+        base, short, failed = p, p[:8], "FAIL no reference across the rename"
+    dst = cached(base)
+    if dst:
+        note("reference = %s (cached build)" % what); return dst
     if no_build or os.environ.get("IDREF_BUILD") == "0":
-        note("no merge base reference (%s with %s not built; IDREF_BUILD=0)" % (short, branch)); return None
+        note("%s (%s not built; IDREF_BUILD=0)" % (failed, what)); return None
     os.makedirs(root(), exist_ok=True)
     with open(os.path.join(root(), ".build.lock"), "w") as lk:
         fcntl.flock(lk, fcntl.LOCK_EX)
-        if os.access(dst, os.X_OK):
-            note("reference = merge base %s with %s (built by another run)" % (short, branch)); return dst
+        dst = cached(base)
+        if dst:
+            note("reference = %s (built by another run)" % what); return dst
+        dst = os.path.join(root(), base, oldnames.OLD_EXE if p else oldnames.NEW_EXE)
         try:
             sec = build(repo, base, dst)
         except (RuntimeError, OSError) as e:
-            note("no merge base reference (%s: %s)" % (short, e)); return None
-    note("reference = merge base %s with %s (built now, %d s)" % (short, branch, sec))
+            note("%s (%s: %s)" % (failed, short, e)); return None
+    note("reference = %s (built now, %d s)" % (what, sec))
     return dst
 
 
@@ -98,8 +132,8 @@ def main():
     if a.cmd == "list":
         r = root()
         for c in sorted(os.listdir(r)) if os.path.isdir(r) else []:
-            f = os.path.join(r, c, "fmn")
-            if os.path.isfile(f): print(c, time.strftime("%F %T", time.localtime(os.path.getmtime(f))))
+            f = cached(c)
+            if f: print(c, time.strftime("%F %T", time.localtime(os.path.getmtime(f))))
         return 0
     p = ref(os.path.abspath(a.repo), a.base, a.no_build)
     import identity_expect
@@ -110,5 +144,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, HERE)
     sys.exit(main())

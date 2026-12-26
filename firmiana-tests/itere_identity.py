@@ -17,6 +17,7 @@ from e1p_identity import compile_c          # noqa: E402
 import identity_expect                  # noqa: E402
 import runtime_cut                      # noqa: E402
 from iterb_identity import programs        # noqa: E402
+import oldnames                        # noqa: E402  (INTEG-37: a reference from before the rename)
 
 
 def main():
@@ -39,7 +40,7 @@ def main():
             k = int(m.group(1)) if m else 0
             off = compile_c(elm, home, src, flags, {"FIRMIANA_NO_LISTFUSE": "1"}, tmp)[0] if k else None
             if k: old = compile_c(ref, home, src, flags, {"FIRMIANA_NO_LISTFUSE": "1"}, tmp)[0]   # a reference since ITER-e fuses too
-            return job, new, old, off, k, err
+            return job, oldnames.against(ref, new), old, oldnames.against(ref, off), k, err
         with ThreadPoolExecutor(a.jobs) as ex:
             for (n, src, flags), new, old, off, k, err in ex.map(one, jobs):
                 tag = "%s %s" % (n, flags[0])

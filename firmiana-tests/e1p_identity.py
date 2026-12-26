@@ -19,6 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import identity_expect
 import runtime_cut
+import oldnames      # INTEG-37: a reference from before the rename
 MARK = re.compile(r"^/\* c(\d+) (\S+)", re.M)
 
 
@@ -44,8 +45,10 @@ def compile_c(elm, home, src, flags, env_extra, tmp):
     w = os.path.join(work, "p")
     shutil.copytree(proj, w, ignore=shutil.ignore_patterns("elm-stuff"))
     out = os.path.join(work, "out.c")
-    p = subprocess.run([elm, "make", os.path.relpath(src, proj), "--output=" + out] + flags, cwd=w, capture_output=True,
-                       env=dict(os.environ, ELM_HOME=home, **env_extra))
+    rel, env = os.path.relpath(src, proj), dict(os.environ, ELM_HOME=home, **env_extra)
+    if oldnames.is_old(elm):
+        oldnames.convert(w); rel, env = oldnames.back(rel), oldnames.old_env(env)
+    p = subprocess.run([elm, "make", rel, "--output=" + out] + flags, cwd=w, capture_output=True, env=env)
     text = open(out).read() if p.returncode == 0 and os.path.exists(out) else None
     text = runtime_cut.cut(text, runtime_cut.label(elm))     # RT-inline: identity-expect.txt `* * RUNTIME`: the runtime text is not compared
     shutil.rmtree(work, ignore_errors=True)
@@ -100,7 +103,7 @@ def main():
                                   ("split --no-rc", {}, ["--no-rc"])):
             new, err = compile_c(elm, a.elm_home, src, flags, env, tmp)
             part1 = label.startswith("nosplit")
-            if part1: old, err2 = compile_c(ref, a.elm_home, src, flags, OFF, tmp); old = r1_names(old)
+            if part1: old, err2 = compile_c(ref, a.elm_home, src, flags, OFF, tmp); old = r1_names(old); new = oldnames.against(ref, new)
             else: old, err2 = compile_c(elm, a.elm_home, src, flags, OFF, tmp)      # 2: against itself, split off
             if new is None or old is None:
                 print("FAIL %s %s: does not compile  %s" % (name, label, (err + err2)[-300:])); bad += 1; continue

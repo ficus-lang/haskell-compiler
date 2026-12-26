@@ -17,6 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from e1p_identity import compile_c          # noqa: E402  (a fresh copy of the project per compile)
+import oldnames                         # noqa: E402  (INTEG-37: a reference from before the rename)
 import identity_expect                  # noqa: E402
 import runtime_cut                      # noqa: E402
 
@@ -55,7 +56,7 @@ def main():
             n, src, flags = job
             new, err = compile_c(elm, home, src, flags, {}, tmp)
             old, _ = compile_c(ref, home, src, flags, {}, tmp)
-            return job, new, old, err
+            return job, oldnames.against(ref, new), old, err
         with ThreadPoolExecutor(a.jobs) as ex:
             for (n, src, flags), new, old, err in ex.map(one, jobs):
                 tag = "%s %s" % (n, flags[0] if flags else "--no-rc")

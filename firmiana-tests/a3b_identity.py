@@ -13,6 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import identity_expect
 import runtime_cut
+import oldnames      # INTEG-37: a reference from before the rename
 
 
 def programs(more):
@@ -41,8 +42,10 @@ def compile_c(elm, src, mode, home):
         dst = os.path.join(work, "p")
         shutil.copytree(proj, dst, ignore=shutil.ignore_patterns("elm-stuff", "*.c", "*.js", "*.o"))
         out = os.path.join(work, "x.c")
-        p = subprocess.run([elm, "make", os.path.relpath(src, proj), "--output=" + out, mode], cwd=dst,
-                           env=dict(os.environ, ELM_HOME=home), capture_output=True, text=True, timeout=600)
+        rel, env = os.path.relpath(src, proj), dict(os.environ, ELM_HOME=home)
+        if oldnames.is_old(elm):
+            oldnames.convert(dst); rel, env = oldnames.back(rel), oldnames.old_env(env)
+        p = subprocess.run([elm, "make", rel, "--output=" + out, mode], cwd=dst, env=env, capture_output=True, text=True, timeout=600)
         if p.returncode != 0: return None, (p.stdout + p.stderr)[-400:]
         return runtime_cut.cut(open(out, encoding="utf-8", errors="replace").read(), runtime_cut.label(elm)), ""     # RT-inline: `* * RUNTIME`
     finally:
@@ -61,6 +64,7 @@ def main():
         for mode in ("--no-rc", "--rc"):
             x, ex = compile_c(elm, src, mode, a.elm_home)
             y, ey = compile_c(ref, src, mode, a.elm_home)
+            x = oldnames.against(ref, x)
             n += 1
             if x is None or y is None:
                 print("ERROR     %-28s %s  %s" % (name, mode, ex or ey)); bad += 1
