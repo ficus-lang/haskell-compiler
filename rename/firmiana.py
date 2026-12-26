@@ -1,0 +1,329 @@
+"""firmiana.py ROOT [--apply] [-v]: the rules of rename/firmiana.sh (RENAME-F, Ficus to Firmiana).
+
+Deterministic: the same tree always gives the same result, which the conversion of open branches needs (docs/notes/RENAME-F.md).
+A second run on the result changes nothing.
+"""
+import collections
+import os
+import re
+import subprocess
+import sys
+
+# not rewritten: the rename scripts and the note about this rename
+SKIP = ("rename/", "docs/notes/RENAME-F.md")
+
+# ---- protected text (kept as it is, printed at the end) -------------------------------------------------------------------
+# Old `ficcus` names (branch, directories, gate lock, --ficcus-cmd) need no entry: "ficc" is never rewritten (see keep()).
+PROTECT = [
+    # directories and repositories outside this repository
+    r"ficus-planning", r"(?<![\w-])vscode-ficus[\w-]*", r"(?<![\w-])tools/fic-exe\.sh",
+    # things that exist on GitHub under the old name, and commits of the past
+    r"ficus-lang/linear-algebra@[0-9a-f]+", r"(?<=ficus-lang/)ficus-git-install-test",
+    # git branch names
+    r"feat/repl-fic", r"origin/ficus(?![-\w./])",
+    r"(?<![\w./-])ficus(?=`?\s+\(?`?(?=[0-9a-f]*[0-9])[0-9a-f]{7,40}\b)",     # `ficus` 1a2b3c4: the branch at a commit
+    r"merge[ -]base[^.;:\n]{0,40}? with `?ficus(?![-\w./])",
+    r"(?:(?<=into )|(?<=into `)|(?<=onto )|(?<=onto `)|(?<=emptied on ))ficus(?![-\w./])",
+    r"(?<=since )ficus(?= has)", r"(?<=that )ficus(?= does not hold)", r"(?<=from )ficus(?= to commit)",
+    r'(?<=BRANCH", ")ficus(?=")', r'(?<="-b", ")ficus(?=")', r'(?<="integ", ")ficus(?=")', r"(?<=, default )ficus(?=\))",
+    r'\("ficus", "origin/ficus"\)', r'ancestor\(wt, c, "ficus"\)',
+    # history: what R1 did
+    r"Ficcus (?:to|->|→) Ficus",
+    # a binary format shared with gui-host (8 bytes at a fixed offset of a .gui file)
+    r"FICUSGUI",
+]
+PROTECT_RE = [re.compile(p) for p in PROTECT]
+
+# English words with "fic": (what stands before "fic" in the same word, what follows it)
+ENGLISH = [
+    ("speci", ""), ("ef", "i"), ("traf", ""), ("of", "[ei]"), ("signi", "a"), ("certi", ""), ("modi", "a"), ("classi", ""),
+    ("uni", "a"), ("noti", "a"), ("scienti", ""), ("suf", "[ei]"), ("dif", "ul"), ("de", "it"), ("justi", ""),
+    ("indemni", ""), ("veri", "a"), ("quali", "a"), ("simpli", "[ae]"), ("magni", ""), ("terri", ""), ("horri", ""),
+    ("proli", ""), ("arti", "i"), ("bene", "i"), ("super", "i"), ("sacri", ""), ("paci", ""),
+]
+FIC = re.compile(r"fic|Fic|FIC")
+NEW = {"fic": "fmn", "Fic": "Fmn", "FIC": "FMN"}
+WORD = re.compile(r"[A-Za-z0-9_]+")
+
+
+def keep(line, start, end):
+    """why the "fic" at line[start:end] is not the language's short prefix, or None when it is"""
+    s, after, before = line[start:end], line[end:], line[:start]
+    c = after[:1]
+    if c and c in ("cC" if s == "FIC" else "c") and (after[1:3] == "us" or not after[1:2].islower()):
+        return "old name"                     # ficc, Ficcus (but fic_case.h as ficcase is renamed)
+    if (s == "fic" and before.endswith("elm")) or (s == "FIC" and before.endswith("ELM")):
+        return "binary name"                  # bin/elmficNN
+    if s == "FIC" and after.startswith("LONE"):
+        return "ioctl FICLONE"
+    if s == "fic" and before.endswith("f") and after.startswith("-"):
+        return "FFI slice c (ffic-...)"
+    if s == "fic" and after.startswith(("tion", "titi")):
+        return "English"
+    if s != "Fic":
+        run = re.search(r"[A-Z]*$" if s == "FIC" else r"[A-Z]?[a-z]*$", before).group().lower()
+        rest = after.lower()
+        for stem, follow in ENGLISH:
+            if run.endswith(stem) and re.match(follow, rest):
+                return "English"
+    return None
+
+
+class Stats:
+    def __init__(self):
+        self.protected = collections.Counter()
+        self.words = collections.Counter()     # (word, decision) -> count
+        self.shifted = []                      # (file, line) of layout re-alignment
+        self.headers = 0
+
+
+def sub(text, stats=None):
+    """one line or one path component"""
+    if not re.search("fic", text, re.I):
+        return text
+    kept = []
+
+    def mask(m):
+        kept.append(m.group())
+        return "\x01%d\x02" % (len(kept) - 1)
+
+    out = text
+    for rx in PROTECT_RE:
+        out = rx.sub(mask, out)
+    if stats:
+        stats.protected.update(kept)
+        for w in WORD.findall(out):
+            for m in FIC.finditer(w):
+                if w[m.start():m.start() + 5].lower() == "ficus":
+                    continue
+                why = keep(w, m.start(), m.end())
+                stats.words[(w, why or "renamed")] += 1
+    out = out.replace("FICUS", "FIRMIANA").replace("Ficus", "Firmiana").replace("ficus", "firmiana")
+    out = FIC.sub(lambda m: m.group() if keep(m.string, m.start(), m.end()) else NEW[m.group()], out)
+    return re.sub("\x01(\\d+)\x02", lambda m: kept[int(m.group(1))], out)
+
+
+# ---- layout: a name that grows before `do x`, `let x`, `where x`, `of x` moves the column of the block --------------------
+LAYOUT = re.compile(r"(?<![\w.'])(?:do|let|where|of)(?![\w'])[ \t]+(?=[^ \t\n])")
+STRING = re.compile(r'"(?:[^"\\]|\\.)*"')
+HEADER = re.compile(r"^-- [A-Z0-9 ?!'`.,:()/]+? (-{4,})")
+
+
+def indent(line):
+    return len(line) - len(line.lstrip(" "))
+
+
+def rewrite(path, text, stats):
+    old = text.split("\n")
+    new = [sub(l, stats) for l in old]
+    for i, (a, b) in enumerate(zip(old, new)):
+        grown = len(b) - len(a)
+        h = HEADER.match(b) if grown > 0 else None
+        if h and len(h.group(1)) - grown >= 4:     # Elm pads report headers to 80 columns
+            new[i] = b[:h.start(1)] + h.group(1)[grown:] + b[h.end(1):]
+            stats.headers += 1
+    if path.endswith((".hs", ".fic", ".elm")):
+        for i, (a, b) in enumerate(zip(old, new)):
+            if a == b or a.lstrip().startswith("--"):
+                continue
+            blank = STRING.sub(lambda m: '"' + "x" * (len(m.group()) - 2) + '"', a)
+            blank = blank.split("--")[0]
+            for m in LAYOUT.finditer(blank):
+                col = m.end()
+                delta = len(sub(a[:col])) - col
+                if delta == 0 or a[col:].startswith(("--", "{")):
+                    continue
+                block = []
+                for j in range(i + 1, len(old)):
+                    s = old[j].strip()
+                    if not s or s.startswith("--"):
+                        continue
+                    if indent(old[j]) < col:
+                        break
+                    block.append(j)
+                for j in block:
+                    new[j] = " " * delta + new[j]
+                if block:
+                    stats.shifted.append((path, i + 1))
+    return "\n".join(new)
+
+
+# Fixed places where a length of the old name is written as a number: (old path, old text, new text)
+FIXUPS = [("ficus-tests/bigint/bench/bench.py", "impl[6:]", "impl[9:]")]
+
+# Read by scripts of this repository, but outside it: (path under the workspace, what has to change)
+OUTSIDE = [
+    ("targets", "run_all.py, c/, elm/, golden/: nothing to do (their fic_ names belong to the hand-written C)"),
+    ("tools/fic-exe.sh", "reads FICUS_ELM/FICUS_CC/FICUS_FLAGS and writes src/Main.fic: FIRMIANA_* and Main.fmn (libsuite.sh)"),
+    ("tests/lib", "libtests.py writes Main.fic and the cases may name Ficus: Main.fmn (lib-rcsan and library gates)"),
+    ("tests/types", ".fic cases and expected reports: convert (types gate)"),
+    ("packages", ".fic sources that gates build (corepkg-la and others): convert"),
+    ("corpus", ".fic files: convert if a gate reads them"),
+    ("compat-eco", ".fic files (compat gates): convert"),
+    ("elm-home-difftest", "nothing with the name"),
+    ("bin", "binary names elmfic* stay; new builds keep the scheme or become elmfmn* by hand"),
+    ("bench", "bench/ref and bench/results use the language key `ficus`: earlier results are not matched by name"),
+    ("results/wasm-bench", "baseline.json: check its keys"),
+    ("gui-host", "external project: fic_/FIC_ names, __ficus* messages, ficus.json, share/ficus, the FICUSGUI trailer magic"),
+    ("vscode-ficus", "the VS Code extension (id ficus-lang.ficus, .fic, the ficus command, FICUS_*)"),
+    ("tooling", "syntax highlighters: .fic, names"),
+    ("website", "pages, samples, highlighter mode (SITE-rename)"),
+    ("ficus-planning", "planning files: the planners"),
+    ("docs", "workspace documents and CLAUDE.md"),
+]
+
+
+def git(root, *args):
+    return subprocess.run(["git", "-C", root] + list(args), check=True, capture_output=True).stdout.decode("utf-8", "surrogateescape")
+
+
+def new_path(path):
+    return "/".join(sub(c) for c in path.split("/"))
+
+
+def main():
+    root = sys.argv[1]
+    apply = "--apply" in sys.argv[2:]
+    verbose = "-v" in sys.argv[2:]
+    bad = [a for a in sys.argv[2:] if a not in ("--apply", "-v")]
+    if bad:
+        sys.exit("usage: firmiana.sh [--apply] [-v]")
+    if apply and git(root, "status", "--porcelain", "--untracked-files=no"):
+        sys.exit("tracked files changed: commit or stash first")
+
+    entries = []                                   # (mode, path)
+    for rec in git(root, "ls-files", "-s", "-z").split("\0"):
+        if rec:
+            meta, path = rec.split("\t", 1)
+            entries.append((meta.split()[0], path))
+    todo = [(m, p) for m, p in entries if not p.startswith(SKIP)]
+
+    # ---- paths ----
+    moves = {}                                     # old prefix (file or directory) whose last part changes -> new name
+    targets = collections.Counter()
+    for _, p in entries:
+        if p.startswith(SKIP):
+            targets[p] += 1
+            continue
+        targets[new_path(p)] += 1
+        parts = p.split("/")
+        for i, c in enumerate(parts):
+            n = sub(c)
+            if n != c:
+                moves["/".join(parts[:i + 1])] = n
+    clash = [t for t, n in targets.items() if n > 1]
+    if clash:
+        sys.exit("two files get the same name: " + " ".join(clash[:10]))
+    moved_files = sum(1 for _, p in todo if new_path(p) != p)
+    print("== paths: %d tracked files change path, %d names are moved" % (moved_files, len(moves)))
+    shown = sorted(moves) if verbose else sorted(m for m in moves if "/" not in m or os.path.isdir(os.path.join(root, m)))[:40]
+    for m in shown:
+        print("  %s -> %s" % (m, moves[m]))
+
+    # ---- contents ----
+    stats = Stats()
+    changed = []                                   # (path, lines changed)
+    links = []
+    writes = {}
+    for mode, p in todo:
+        full = os.path.join(root, p)
+        if mode == "120000":
+            t = os.readlink(full)
+            n = "/".join(sub(c) for c in t.split("/"))
+            if n != t:
+                links.append((p, t, n))
+            continue
+        if mode == "160000" or not os.path.isfile(full):
+            continue
+        with open(full, "rb") as f:
+            raw = f.read()
+        if b"\0" in raw[:8000]:
+            continue
+        text = raw.decode("latin-1")               # the rules touch ASCII only: every other byte is kept
+        fixes = [(o, n) for q, o, n in FIXUPS if q == p]
+        if not fixes and not re.search("fic", text, re.I):
+            continue
+        for o, n in fixes:
+            if o in text:
+                text = text.replace(o, n)
+            else:
+                print("== WARNING: fixup not applied, %r is not in %s" % (o, p))
+        out = rewrite(p, text, stats).encode("latin-1")
+        if out != raw:
+            a, b = raw.split(b"\n"), out.split(b"\n")
+            changed.append((p, sum(x != y for x, y in zip(a, b))))
+            writes[p] = out
+
+    expected = [p for p, _ in changed
+                if re.search(r"(^|/)(expected|results)/|expect\.|\.(err|stderr|report|log|sha256|script|out)$", p)]
+    print("== contents: %d files, %d lines change" % (len(changed), sum(n for _, n in changed)))
+    print("== expected outputs and recorded results whose text changes: %d%s" % (len(expected), "" if verbose else " (-v lists them)"))
+    if verbose:
+        for p in expected:
+            print("  " + p)
+    print("== report headers re-padded: %d" % stats.headers)
+    print("== layout blocks re-aligned: %d" % len(stats.shifted))
+    for p, n in stats.shifted:
+        print("  %s:%d" % (p, n))
+    for p, t, n in links:
+        print("== link %s: %s -> %s" % (p, t, n))
+
+    # ---- the other words with "fic" ----
+    by = collections.defaultdict(collections.Counter)
+    for (w, why), n in stats.words.items():
+        by[why][w] += n
+    print('== words with "fic" (Ficus itself apart):')
+    for why in sorted(by):
+        words = by[why]
+        if why == "renamed":
+            other = sorted(w for w in words if not re.match(r"_*(fic_|FIC_)|fic$", w))
+            print("  renamed to fmn: %d words, %d uses; %d of them are not fic_/FIC_/fic%s"
+                  % (len(words), sum(words.values()), len(other), "" if verbose else " (-v lists them)"))
+            if verbose:
+                print("    " + " ".join(other))
+        elif why == "binary name":
+            print("  kept, %s: %d words (elmfic...)" % (why, len(words)))
+        else:
+            print("  kept, %s: %s" % (why, " ".join("%s(%d)" % kv for kv in sorted(words.items()))))
+
+    print("== protected occurrences (kept):")
+    for t, n in stats.protected.most_common():
+        print("  %6d %s" % (n, t))
+
+    # ---- apply ----
+    if apply:
+        for p, out in writes.items():
+            with open(os.path.join(root, p), "wb") as f:     # keeps the mode
+                f.write(out)
+        for p, _, n in links:
+            os.remove(os.path.join(root, p))
+            os.symlink(n, os.path.join(root, p))
+        for old in sorted(moves, key=lambda m: (m.count("/"), m)):     # parents first
+            parent = os.path.dirname(old)
+            parent = new_path(parent) if parent else ""
+            src = os.path.join(parent, os.path.basename(old))
+            dst = os.path.join(parent, moves[old])
+            if os.path.lexists(os.path.join(root, dst)):
+                sys.exit("target exists (untracked or left over): " + dst)
+            git(root, "mv", src, dst)
+        git(root, "add", "-u")
+
+    # ---- last: outside the repository ----
+    ws = os.path.dirname(os.path.abspath(root))
+    print("== outside the repository, read by its scripts: by hand (the script does not touch them)")
+    for d, what in OUTSIDE:
+        full = os.path.join(ws, d)
+        note = ""
+        if os.path.isdir(full) and d not in ("results/wasm-bench", "bin"):
+            n = sum(f.endswith(".fic") for _, ds, fs in os.walk(full) for f in fs)
+            note = " [%d .fic]" % n if n else ""
+        print("  %-20s%s %s%s" % (d, "" if os.path.exists(full) else " (absent)", what, note))
+
+    if apply:
+        print("== applied and staged (%d entries). Commit with:\n   git commit -m 'Rename Ficus to Firmiana (rename/firmiana.sh --apply)'"
+              % len(git(root, "diff", "--cached", "--name-only").split("\n")[:-1]))
+    else:
+        print("== dry run (--apply to act)")
+
+
+main()
