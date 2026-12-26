@@ -5,7 +5,7 @@ expected output is what a Linux build of the same C prints in the same run (stdo
 side of every reused case has its own expected file in its own gate step. runcase.exe runs the Windows side (runcase.c). The cases are those of
 ficus-tests/io, ffi, t1a, t1c2, t1c3, t1c4, effects2 and effects3 that have no Linux-only part, and cases/ here. `full`: all of them (kit.py --full),
 else a choice that covers each item of WIN-B (the gate step win)."""
-import json, os, shutil, subprocess, sys
+import glob, json, os, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TESTS = os.path.dirname(HERE)
@@ -71,7 +71,9 @@ def add_all(kit, work, elm, mingw, env, register, full=False, only=None):
 
     def build(proj, main, name, shims=(), cc=None):
         """(Windows executable, Linux executable) of one program, both from the C of the Windows build"""
-        sh([elm, "make", main, "--optimize", "--output=" + name, "--target=win64", "--cc=" + (cc or mingw), "+RTS", "-M6g", "-RTS"], cwd=proj, env=env)
+        text = "".join(open(f, encoding="utf-8").read() for f in glob.glob(proj + "/src/**/*.*", recursive=True) if f.endswith((".fic", ".elm")))
+        # not a development build: --optimize, which refuses Debug, or --debug
+        sh([elm, "make", main, "--debug" if "Debug." in text else "--optimize", "--output=" + name, "--target=win64", "--cc=" + (cc or mingw), "+RTS", "-M6g", "-RTS"], cwd=proj, env=env)
         lin = os.path.join(proj, name + ".linux")
         sh(["gcc", "-std=c99", "-ffp-contract=off", "-O2", "-w", "-I" + RUNTIME, os.path.join(proj, "elm-stuff", "ficus-native", name + ".exe.c")] + list(shims)
            + ["-o", lin, "-lm", "-lpthread"])
