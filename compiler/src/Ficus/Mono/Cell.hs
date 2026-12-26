@@ -29,6 +29,9 @@ module Ficus.Mono.Cell
 --   * The C compiler sees a load and a store of the same memory.
 -- ficus-tests/t5/selfhost.py has the cases.
 --
+-- CS-2: `stop : String -> a` of the project's module `T5.Crash` is the kernel of Debug.todo in the same way: --optimize refuses `Debug` in the
+-- modules of a project, and the self-hosted compiler is one.
+--
 -- Ownership (Ficus.Mono.Kernel.kernelSig): the cell is borrowed, the new value stored ("bo"), and the old value loses the cell's
 -- count; the value read is owned, as that of lazyValue ("b").
 
@@ -55,6 +58,7 @@ cellModule = "author/project:Kernel.IORef."
 cellRedirect :: (u -> [String]) -> Map.Map String u -> String -> Maybe String
 cellRedirect ctors unions cid =
   case List.stripPrefix cellModule cid of
+    Nothing | selfHost, cid == "author/project:T5.Crash.stop" -> Just "elm/core:Debug.todo"
     Just n | selfHost, n `elem` [ k | (k, _, _) <- cellKernels ], lazyOn ctors unions
            , Just u <- Map.lookup (cellModule ++ "IORef") unions, ctors u == ["FicCell"] -> Just (cellKernelId n)
     _ -> Nothing

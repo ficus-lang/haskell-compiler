@@ -260,7 +260,7 @@ resolve se region e =
               | Just k <- lazyRedirect (\u -> [ c | (c, _, _) <- usCtors u ]) unionsNow cid0 -> foreignOrTop' k
               -- GUI-R3a: Ficus.Host.call of the overlay
               | Just k <- hostRedirect (\u -> [ c | (c, _, _) <- usCtors u ]) unionsNow cid0 -> foreignOrTop' k
-              -- T5-rules4: the read and the write of Kernel.IORef, with FICUS_SELFHOST=1
+              -- T5-rules4: the read and the write of Kernel.IORef, and T5.Crash.stop, with FICUS_SELFHOST=1
               | Just k <- cellRedirect (\u -> [ c | (c, _, _) <- usCtors u ]) unionsNow cid0 -> foreignOrTop' k
               -- ITER-c: Iter.range/until at Int and the sized integers are counted loops (Ficus.Mono.Spec.IterRange)
               | Just k <- iterRangeRedirect (Map.member "author/project:Iter.ficIterOverlay" tops0) (Sized.sizedEnabled unionsNow) cid0

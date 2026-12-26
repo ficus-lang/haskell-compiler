@@ -18,6 +18,7 @@ import qualified System.Process as Proc
 import qualified CommandIO
 import qualified Make
 import qualified Native
+import qualified NativeSplit
 import qualified Root as R
 import qualified WinHost
 
@@ -47,7 +48,11 @@ run progArgs path (Flags debug optimize cc) =
       let cleanup =
             do  removeQuietly exe
                 case maybeRoot of
-                  Just root -> removeQuietly (R.toAbsolutePath root (R.Relative (Native.cPathFor exe)))
+                  Just root ->
+                    do  let cFile = R.toAbsolutePath root (R.Relative (Native.cPathFor exe))
+                        removeQuietly cFile
+                        _ <- E.try (Dir.removeDirectoryRecursive (NativeSplit.partsDir cFile)) :: IO (Either E.IOException ())     -- CS-2
+                        return ()
                   Nothing -> return ()
       code <- flip E.finally cleanup $
         do  CommandIO.toStderr (Make.run [path] (Make.Flags debug optimize (Just (Make.Exe exe False)) Nothing Nothing False False cc Nothing Nothing Nothing False False False False))

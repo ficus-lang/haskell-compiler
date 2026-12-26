@@ -4,6 +4,7 @@ module Compiler.String exposing
     , toBuilder, toEscapedBuilder, toByteString, toChars
     , ascii, fromAddr, fromChars
     , join, split, contains, startsWith, dropBytes
+    , byteAt, slice, findByte
     , prepend3, fromBytes, varIndexed, letterName, indexed
     , equal, compareLexical, compareFast
     )
@@ -135,6 +136,28 @@ startsWith (String prefix) (String s) =
 dropBytes : Int -> String -> String
 dropBytes n (String s) =
     String (textSlice s n (textSize s))
+
+
+
+{-| CS-2: the byte at a place, -1 outside.
+-}
+byteAt : String -> Int -> Int
+byteAt (String s) i =
+    textByte s i
+
+
+{-| The bytes from one place up to another, both inside.
+-}
+slice : String -> Int -> Int -> String
+slice (String s) from to =
+    String (textSlice s from to)
+
+
+{-| The first place of a byte from a place on, -1 if there is none.
+-}
+findByte : String -> Int -> Int -> Int
+findByte (String s) from byte =
+    textFind s from byte
 
 
 

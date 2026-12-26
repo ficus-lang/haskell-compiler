@@ -33,6 +33,7 @@ import Terminal (Parser(..))
 import qualified Native
 import qualified NativeHarden
 import qualified NativePopcnt
+import qualified NativeSplit
 import qualified Wasm
 import qualified WinHost
 
@@ -396,14 +397,15 @@ manifestText gui =
 
 
 -- | the C of `cFile` to the Windows executable `exe`, as Native.compile does for the host
-compile :: Maybe String -> Bool -> FilePath -> FilePath -> [FilePath] -> [String] -> IO (Either String ())
-compile flag debug cFile exe objects linkFlags =
-  do  made <- compileTo flag debug cFile exe objects linkFlags
+-- (CS-2: `parts` as there)
+compile :: Maybe String -> Bool -> [FilePath] -> FilePath -> FilePath -> [FilePath] -> [String] -> IO (Either String ())
+compile flag debug parts cFile exe objects linkFlags =
+  do  made <- compileTo flag debug parts cFile exe objects linkFlags
       return (either (Left . (++ WinHost.percentNote [cFile, exe])) Right made)
 
 
-compileTo :: Maybe String -> Bool -> FilePath -> FilePath -> [FilePath] -> [String] -> IO (Either String ())
-compileTo flag debug cFile exe objects linkFlags =
+compileTo :: Maybe String -> Bool -> [FilePath] -> FilePath -> FilePath -> [FilePath] -> [String] -> IO (Either String ())
+compileTo flag debug parts cFile exe objects linkFlags =
   do  resolved <- resolveFor flag (cFile : exe : objects ++ linkFlags)
       case resolved of
         Left problem -> return (Left problem)
@@ -418,13 +420,23 @@ compileTo flag debug cFile exe objects linkFlags =
                 Right resource ->
                   do  popcnt <- NativePopcnt.flags (_prog cc) (_more cc) (cFile ++ ".popcnt.c")      -- RT-PERF1
                       flags <- Native.buildFlags debug
-                      let args = _more cc ++ flags ++ popcnt ++ NativeHarden._compile h ++ [cFile] ++ objects ++ [resource, "-o", exe]
+                      let first = _more cc ++ flags ++ popcnt ++ NativeHarden._compile h
+                          title = "@@ C COMPILER FAILED"
+                          why = "The C compiler failed on the generated C, so there is no executable " ++ exe ++ ".\n"
+                                ++ "\n"
+                                ++ "This is probably a bug in Ficus."
+                      compiled <- if null parts then return (Right [cFile]) else NativeSplit.compileParts (_prog cc) first parts
+                      let files = either (const []) id compiled
+                          args = first ++ files ++ objects ++ [resource, "-o", exe]
                                  ++ linkFlags ++ ["-lm", "-static"] ++ systemLibs ++ NativeHarden._link h
                       Dir.createDirectoryIfMissing True (FP.takeDirectory exe)
-                      run cc args "@@ C COMPILER FAILED"
-                        ( "The C compiler failed on the generated C, so there is no executable " ++ exe ++ ".\n"
-                          ++ "\n"
-                          ++ "This is probably a bug in Ficus." )
+                      case compiled of
+                        Left (NativeSplit.NoCompiler e) -> return (Left (failure cc first title why (show e)))
+                        Left (NativeSplit.Failed n partArgs) -> return (Left (failure cc partArgs title why ("Exit code " ++ show n)))
+                        Right _ ->
+                          do  linked <- run cc args title why
+                              if null parts then return () else NativeSplit.removeObjects files
+                              return linked
 
 
 -- | a shim of the "c-ffi" settings (NativeFfi), as Native.compileUnit
@@ -469,8 +481,10 @@ run cc args title why =
       return $
         case result of
           Right Exit.ExitSuccess -> Right ()
-          Right (Exit.ExitFailure n) -> Left (message ("Exit code " ++ show n))
-          Left e -> Left (message (show (e :: E.IOException)))
-  where
-    message how =
+          Right (Exit.ExitFailure n) -> Left (failure cc args title why ("Exit code " ++ show n))
+          Left e -> Left (failure cc args title why (show (e :: E.IOException)))
+
+
+failure :: Cc -> [String] -> String -> String -> String -> String
+failure cc args title why how =
       title ++ "\n" ++ why ++ "\n\n" ++ how ++ " of:\n\n    " ++ unwords (_prog cc : args)

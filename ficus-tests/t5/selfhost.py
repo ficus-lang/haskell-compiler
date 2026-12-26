@@ -3,8 +3,9 @@
 1. selfhost/user: a user's project with a module Kernel.IORef and a constructor FicCell. Without FICUS_SELFHOST=1 that module is code
    like any other, in C and in JavaScript, and nothing of the cell is in the C; with it the two functions are the compiler's kernels.
 2. selfhost/order: reads of cells around writes, on the real kernel, against the same steps in Haskell; with and without --rc, at
-   -O0, -O2 and -O3, and with the passes of the compiler that move code switched off."""
-import json, os, shutil, sys
+   -O0, -O2 and -O3, and with the passes of the compiler that move code switched off.
+3. T5.Crash with --optimize, which refuses Debug.todo: the message, and exit status 1 (CS-2)."""
+import json, os, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CASES = os.path.join(HERE, "selfhost")
@@ -20,6 +21,7 @@ def check(say, H, kernels, compiler, env, work):
     cell = dict(env, FICUS_SELFHOST="1")
     user(say, H, kernels, compiler, plain, cell, os.path.join(work, "selfhost-user"))
     order(say, H, kernels, compiler, cell, os.path.join(work, "selfhost-order"))
+    crash(say, H, kernels, compiler, cell, os.path.join(work, "selfhost-crash"))
 
 
 def user(say, H, kernels, compiler, plain, cell, d):
@@ -37,6 +39,30 @@ def user(say, H, kernels, compiler, plain, cell, d):
     H.write(os.path.join(d, "run.js"), "require('./main.js').Elm.Main.init({ flags: null });\n")
     out = H.must("node", H.limited(["timeout", "20", "node", "run.js"]), d).strip()
     say(out == "kept, still 1: ()", "a user's Kernel.IORef, JavaScript: " + out)
+
+
+CRASH = """module Main exposing (main)
+
+import T5.Crash
+import T5.Vector
+import Vector
+
+
+main : Program () Int ()
+main =
+    Platform.worker
+        { init = \\_ -> ( %s, Cmd.none ), update = \\_ model -> ( model, Cmd.none ), subscriptions = \\_ -> Sub.none }
+"""
+
+
+def crash(say, H, kernels, compiler, env, d):
+    shutil.rmtree(d, ignore_errors=True); kernels.project(d, [])
+    for what, value, code, text in (("T5.Crash.crash", 'String.length (T5.Crash.crash "here" 7 "made to fail")', 1, "made to fail\n\nhere (line 7)"),
+                                    ("T5.Vector.last of nothing", "T5.Vector.last Vector.empty", 1, "T5.Vector.last: empty"), ("T5.Vector.last", "T5.Vector.last (Vector.fromList [ 1, 2 ])", 0, "")):
+        H.write(os.path.join(d, "src", "Main.fic"), CRASH % value)
+        H.must("ficus make --optimize", [compiler, "make", "src/Main.fic", "--optimize", "--output=main"], d, env)
+        p = subprocess.run(H.limited(["timeout", "20", "./main"]), cwd=d, capture_output=True, text=True)
+        say(p.returncode == code and text in p.stderr, "%s, --optimize: exit %d, %r" % (what, p.returncode, p.stderr[-80:]))
 
 
 def order(say, H, kernels, compiler, env, d):

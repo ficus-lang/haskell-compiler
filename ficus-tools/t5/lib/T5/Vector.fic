@@ -2,6 +2,7 @@ module T5.Vector exposing (init, last)
 
 -- What Data.Vector has and Vector has not.
 
+import T5.Crash
 import Vector exposing (Vector)
 
 
@@ -17,4 +18,4 @@ last vector =
             value
 
         Nothing ->
-            Debug.todo "T5.Vector.last: empty"
+            T5.Crash.error "T5.Vector.last: empty"

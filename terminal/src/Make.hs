@@ -23,6 +23,7 @@ import qualified Data.NonEmptyList as NE
 import qualified System.Directory as Dir
 import qualified System.Environment
 import qualified System.FilePath as FP
+import qualified System.Info as Info
 
 import qualified AST.Optimized as Opt
 import qualified AST.Prim.Module as Module
@@ -101,6 +102,8 @@ import qualified Native
 import qualified NativeFfi
 import qualified FfiProject
 import qualified NativeHarden
+import qualified NativeChoice
+import qualified NativeSplit
 import qualified Win64
 import qualified Threads
 import qualified Reporting
@@ -676,10 +679,17 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                           -- DEV-1: a development build looks for a fast C compiler
                                           shims <- if dev then Task.io (DevMode.hasShims root) else return False
                                           let onHost = not (Win64.isWindows targetFlag || Win64.isWindows (Win64.hostTarget (windowsOut maybeOutput) Nothing))     -- Win64 finds its own
-                                          ccFlag <- if dev && onHost then Task.io (DevMode.compiler ccFlag0 (MtSelect.spawnReachable program') shims) else return ccFlag0
+                                          ccFlag1 <- if dev && onHost then Task.io (DevMode.compiler ccFlag0 (MtSelect.spawnReachable program') shims) else return ccFlag0
                                           Task.io (if dev then Reporting.note style DevMode.note else return ())
-                                          Task.io (Threads.noteC style (wasm && not (GuiApp.nativeBuild guiApp)) ccFlag (Maybe.isJust maybeExe) program')     -- T1c-4
+                                          Task.io (Threads.noteC style (wasm && not (GuiApp.nativeBuild guiApp)) ccFlag1 (Maybe.isJust maybeExe) program')     -- T1c-4
+                                          -- CS-2: the C of a large program is several files (NativeSplit), in a production build of an executable
+                                          (ccName, _, _) <- Task.io (Native.resolve ccFlag1)
+                                          let divides = Maybe.isJust maybeExe && not wasm && not dev && not (debug && Info.os == "darwin") && Maybe.isNothing guiApp     -- on macOS the debugger reads the object files, which go
+                                          parts <- if divides then Task.io (NativeSplit.write writer ccName target cText) else return []
+                                          (ccFlag, ccShown) <- if null parts || debug || not onHost then return (ccFlag1, "") else Task.io (NativeChoice.compiler ccFlag1)
+                                          Task.io (if null ccShown then return () else Reporting.note style (NativeChoice.note (length parts) ccShown))
                                           case maybeExe of
+                                            _ | not (null parts) -> return ()
                                             Nothing -> generate writer style target (Pieces.builder cText) rootNames
                                             Just _ -> Task.io (Dir.createDirectoryIfMissing True (FP.takeDirectory target) >> File.writeBuilder writer target (Pieces.builder cText))
                                           Task.io (Timings.lap "C writing" ())
@@ -717,13 +727,14 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                             Nothing -> return ()
                                             Just (exe, shown) ->
                                               do  let compileExe | wasm = Wasm.compile domRecover debug small (Reporting.note style) mainName
-                                                                 | windows = Win64.compile ccFlag debug
-                                                                 | otherwise = Native.compile ccFlag debug
+                                                                 | windows = Win64.compile ccFlag debug parts
+                                                                 | otherwise = Native.compile ccFlag debug parts
                                                       linkedApp html = if windows then nativeApp html ++ ".exe" else nativeApp html
                                                   let build = case (nativeGui, out) of
                                                                 (Just (_, _, dir), Page html _ _) -> HostReactor.compile guiCc debug harden dir target (linkedApp html)
                                                                 _ -> compileExe target exe
                                                   compiled <- Task.io (FfiProject.inProject root (\_ -> build (NativeFfi._objects link) (NativeFfi._linkFlags link)))
+                                                  Task.io (Timings.lap "C compile" ())
                                                   case compiled of
                                                     Left problem -> failWith [problem]
                                                     Right () | Page html _ _ <- out, Just (plan, json, _) <- nativeGui ->

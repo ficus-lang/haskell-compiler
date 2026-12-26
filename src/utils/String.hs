@@ -25,6 +25,9 @@ module String
   , contains
   , startsWith
   , dropBytes
+  , byteAt
+  , slice
+  , findByte
   --
   , prepend3
   , fromBytes
@@ -353,6 +356,43 @@ dropBytes (I# n) (String ba) =
     }}}
   where
     len = sizeofByteArray# ba -# n
+
+
+
+-- CS-2: places in a long text (Ficus.Mono.CGen.Items)
+
+
+-- | the byte at a place, -1 outside
+{-# INLINE byteAt #-}
+byteAt :: String -> Int -> Int
+byteAt (String ba) (I# i) =
+  if isTrue# (i >=# 0#) && isTrue# (i <# sizeofByteArray# ba)
+    then I# (word2Int# (word8ToWord# (indexWord8Array# ba i)))
+    else -1
+
+
+-- | the bytes from one place up to another, both inside
+slice :: String -> Int -> Int -> String
+slice (String ba) (I# from) (I# to) =
+  runST $ ST $ \s0 ->
+    case newByteArray# len                 s0 of { (# s1, mba #) ->
+    case copyByteArray# ba from mba 0# len s1 of {    s2         ->
+    case unsafeFreezeByteArray# mba        s2 of { (# s3, ba' #) ->
+      (# s3, String ba' #)
+    }}}
+  where
+    len = to -# from
+
+
+-- | the first place of a byte from a place on, -1 if there is none
+findByte :: String -> Int -> Int -> Int
+findByte string from byte =
+  go from
+  where
+    go i
+      | i >= size string = -1
+      | byteAt string i == byte = i
+      | otherwise = go (i + 1)
 
 
 
