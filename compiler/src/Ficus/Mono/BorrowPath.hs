@@ -2,7 +2,9 @@
 {-# LANGUAGE PatternGuards #-}
 module Ficus.Mono.BorrowPath
   ( pathRule
-  , pathOwned
+  , Path
+  , pathOf
+  , pathHolds
   , groupTailOwned
   )
   where
@@ -26,6 +28,7 @@ import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
 import Ficus.DevBuild (production)
+import Ficus.Mono.BorrowUses (Uses(..), usesOfOnly)
 import Ficus.Mono.Free (patBinders)
 import Ficus.Mono.Ir
 
@@ -46,50 +49,73 @@ pathRuleEnv = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_BORROW_PA
 type Does = Int
 
 
-does_ :: Bool -> Bool -> Does
-does_ consumed given =
-  (if consumed then 1 else 0) + (if given then 2 else 0)
-
-
 both :: Does
 both = 3
 
 
--- | is there a path through the body that consumes a part of the parameter `q` (a pattern variable taken from it, through any number of
--- matches) and also gives `q` or a part of it to a recursion? A path takes one arm of each `if` and `case`; an argument of an owned
--- parameter of a recursive call does both. `consumes` is `Ficus.Mono.Borrow.ownedVars`; `recurses` gives the variables an expression
--- hands to a recursion. The answer can only change from no to yes when more parameters are owned, as the fixed point needs.
-pathOwned :: (MExpr -> Set.Set String) -> (MExpr -> Set.Set String) -> MExpr -> String -> Bool
-pathOwned consumes recurses body0 q = Set.member both (walk Set.empty body0)
+-- | CS-5: the paths through a body, for one parameter: found once, and asked in every round of the inference
+data Path
+  = Nowhere                 -- nothing is done with the parts
+  | Node Uses Bool          -- the parts consumed here (Ficus.Mono.BorrowUses); is one given to a recursion?
+  | Then Path Path
+  | OneOf [Path]
+
+
+-- | the paths through the body for the parameter `q`: what is done with the parts of it (the pattern variables taken from it, through
+-- any number of matches; of `q` itself only that it is given to a recursion). A path takes one arm of each `if` and `case`; an argument
+-- of an owned parameter of a recursive call does both. `consumes` is `Ficus.Mono.Borrow.ownedUses`; `recurses` gives the variables an
+-- expression hands to a recursion.
+pathOf :: (MExpr -> Uses) -> (MExpr -> Set.Set String) -> MExpr -> String -> Path
+pathOf consumes recurses body0 q = walk Set.empty body0
   where
-    walk :: Set.Set String -> MExpr -> Set.Set Does
+    walk :: Set.Set String -> MExpr -> Path
     walk parts e
-      | not (branches e) = does parts e
+      | not (branches e) = node parts e e
       | otherwise =
           case mNode e of
-            MIf bs f -> foldr (\(c, b) rest -> andThen (walk parts c) (Set.union (walk parts b) rest)) (walk parts f) bs
+            MIf bs f -> foldr (\(c, b) rest -> andThen (walk parts c) (oneOf [walk parts b, rest])) (walk parts f) bs
             MCase s bs ->
-              andThen (case mNode s of { MLocal _ -> nothing; _ -> walk parts s })
-                      (Set.unions [ walk (partsIn s p) b | (p, b) <- bs ])
+              andThen (case mNode s of { MLocal _ -> Nowhere; _ -> walk parts s })
+                      (oneOf [ walk (partsIn s p) b | (p, b) <- bs ])
             MLetVal _ v b -> andThen (walk parts v) (walk parts b)
             MSeq a b -> andThen (walk parts a) (walk parts b)
             -- a call, constructor, record ..: what the node itself does, and its arguments that do not branch; then each argument that
             -- does. A recursive call gets every variable that a branching argument names
-            _ ->
-              let here = does_ (meets parts (consumes (cutBranches (const (MLit (LInt 0))) e))) (handsOver parts (cutBranches (MTuple . leaves) e))
-              in foldr (andThen . walk parts) (Set.singleton here) (filter branches (children e))
+            _ -> foldr (andThen . walk parts) (node parts (cutBranches (const (MLit (LInt 0))) e) (cutBranches (MTuple . leaves) e)) (filter branches (children e))
       where
         partsIn s p =
           case mNode s of
             MLocal n | n == q || Set.member n parts -> foldr (Set.insert . fst) parts (patBinders p)
             _ -> parts
-    nothing = Set.singleton 0
-    does parts e = Set.singleton (does_ (meets parts (consumes e)) (handsOver parts e))
-    handsOver parts e = let given = recurses e in Set.member q given || meets parts given
-    meets a b = not (Set.null (Set.intersection a b))
-    andThen xs ys
-      | Set.member both xs = xs                 -- the answer is known
-      | otherwise = Set.fromList [ x .|. y | x <- Set.toList xs, y <- Set.toList ys ]
+    node parts forUses forCalls =
+      let given = recurses forCalls
+          gives = Set.member q given || not (Set.null (Set.intersection parts given))
+          uses = if Set.null parts then Uses Set.empty [] else usesOfOnly parts (consumes forUses)
+      in if not gives && Set.null (usAlways uses) && null (usIf uses) then Nowhere else Node uses gives
+    andThen a b =
+      case (a, b) of
+        (Nowhere, _) -> b
+        (_, Nowhere) -> a
+        _ -> Then a b
+    oneOf ps = if not (null ps) && all nowhere ps then Nowhere else OneOf ps
+    nowhere p = case p of { Nowhere -> True; _ -> False }
+
+
+-- | is there a path that consumes a part and also gives a part to a recursion? `used`: are the uses consumed, by what is owned now? The
+-- answer can only change from no to yes when more parameters are owned, as the fixed point needs.
+pathHolds :: (Uses -> Bool) -> Path -> Bool
+pathHolds used path0 = Set.member both (does path0)
+  where
+    does :: Path -> Set.Set Does
+    does path =
+      case path of
+        Nowhere -> Set.singleton 0
+        Node uses gives -> Set.singleton ((if used uses then 1 else 0) + (if gives then 2 else 0))
+        OneOf ps -> Set.unions (map does ps)
+        Then a b ->
+          let xs = does a
+          in if Set.member both xs then xs                 -- the answer is known
+             else let ys = does b in Set.fromList [ x .|. y | x <- Set.toList xs, y <- Set.toList ys ]
 
 
 -- | does the expression contain an `if` or a `case`?

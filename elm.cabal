@@ -408,6 +408,9 @@ executable ficus
         Ficus.Mono.CellCheck
         Ficus.Mono.Borrow
         Ficus.Mono.BorrowPath
+        Ficus.Mono.BorrowUses
+        Ficus.Mono.BorrowFacts
+        Ficus.Mono.BorrowFlow
         Ficus.Mono.BorrowCalls
         Ficus.Mono.Rc
         Ficus.Mono.Rc.Base

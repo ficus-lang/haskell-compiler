@@ -32,6 +32,7 @@ module Ficus.Mono.Borrow
 
 import qualified Data.Graph as Graph
 import Data.List (zip4)
+import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import Data.Maybe (isJust)
 import qualified Data.Set as Set
@@ -39,11 +40,13 @@ import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
 import Ficus.Mono.BorrowCalls (callerRule, callFacts, isPassed, morePassed, startPassed)
-import Ficus.Mono.BorrowPath (groupTailOwned, pathOwned, pathRule)
+import qualified Ficus.Mono.BorrowFacts as BorrowFacts
+import Ficus.Mono.BorrowPath (groupTailOwned, pathRule)
+import Ficus.Mono.BorrowUses (Uses(..), ownedNow, usesOf, viewExpr)
 import Ficus.Mono.Class
 import Ficus.Mono.Free
 import Ficus.Mono.Ir
-import Ficus.Mono.Kernel (kernelSig, updateKernels)
+import Ficus.Mono.Kernel (updateKernels)
 import Ficus.Mono.Layout (objSizeClass)
 import Ficus.Mono.Program (modelSeeds)
 import Ficus.Mono.Reuse
@@ -69,16 +72,22 @@ inferBorrow unions root clones0
   | hybridRule && pathRule () =
       -- PERF-borrow: the fixed point with the path rule lies below the one without it, which is therefore found by going on from there
       -- REUSE-2 2c: and it is the one without the two rules of that slice, so that `keepTails` sees what any of the three made borrowed
-      let narrow = go byCalls cands True everyClone (map start clones0)
-      in keepTails (Map.fromList [ (mdClone d, d) | d <- go False candsBefore False everyClone narrow ]) narrow
-  | otherwise = go byCalls cands False everyClone (map start clones0)
+      let narrow = go byCalls cands True everyClone started
+      in inOrder (keepTails (go False candsBefore False everyClone narrow) narrow)
+  | otherwise = inOrder (go byCalls cands False everyClone started)
   where
-    keepTails before cs =
-      let ctx = ownCtx fresh caps cs
-          more = groupTailOwned sccs before (tailBadOthers ctx) cs
+    started = Map.fromList [ (mdClone d, start d) | d <- clones0 ]
+    inOrder defs = [ Map.findWithDefault d (mdClone d) defs | d <- clones0 ]
+    keepTails before defs =
+      let cs = inOrder defs
+          more = groupTailOwned sccs before (tailBadOthers (OwnCtx defs caps fresh)) cs
           own d = d { mdOwn = [ if Set.member (mdClone d, i) more then Owned else o | (i, o) <- zip [0 ..] (paramOwns d) ] }
-      in if Set.null more then cs else keepTails before (go byCalls cands True (Set.map fst more) (map own cs))
+      in if Set.null more then defs else
+           let owners = Set.map fst more
+           in keepTails before (go byCalls cands True owners (List.foldl' (\m c -> Map.adjust own c m) defs (Set.toList owners)))
     recTypes = recursiveTypes unions
+    -- the constructors (name, tag, number of arguments) of these types
+    recCtors = Set.fromList [ (n, k, length fs) | (t, u) <- Map.toList unions, Set.member t recTypes, (n, k, fs) <- usCtors u ]
     sccs = sccOf clones0
     caps = captures clones0
     -- a call that hands a parameter a value of another class (a struct where a box is expected) makes a fresh box that only an owner drops
@@ -106,30 +115,39 @@ inferBorrow unions root clones0
     facts = callFacts caps clones0
     -- `able`: the candidates to go by. One round after another until no parameter changes; `changed`: the clones that the round before changed. What `step` finds for a
     -- clone depends on the clone, on those its body names and on what its callers pass, so a clone for which none of it changed keeps
-    -- what it has
-    go useCalls able onPath changed cs =
+    -- what it has. CS-5: `defs` are the clones as they are, and a round takes only those that have something to find; what depends on
+    -- the bodies alone is found once (Ficus.Mono.BorrowFacts)
+    go useCalls able onPath changed defs =
       if useCalls
-        then rounds able onPath (Just (startPassed facts cs)) (Set.union changed (Map.keysSet able)) cs
-        else rounds able onPath Nothing changed cs
-    rounds able onPath passed changed cs =
-      let ctx = ownCtx fresh caps cs
-          cs' = map (\d -> if any (`Set.member` changed) (Map.findWithDefault [] (mdClone d) reads') then step able onPath passed ctx d else d) cs
-          changed' = Set.fromList [ mdClone d | (d, d') <- zip cs cs', mdOwn d /= mdOwn d' ]
-      in if Set.null changed' then cs else
+        then rounds able onPath (Just (startPassed facts defs)) (Set.union changed (Map.keysSet able)) defs
+        else rounds able onPath Nothing changed defs
+    rounds able onPath passed changed defs =
+      let ctx = OwnCtx defs caps fresh
+          due = List.foldl' (\set c -> List.foldl' (flip Set.insert) set (Map.findWithDefault [] c readers)) changed (Set.toList changed)
+          new = [ d' | c <- Set.toList due, Just d <- [Map.lookup c defs], Just d' <- [step able onPath passed ctx d] ]
+          changed' = Set.fromList (map mdClone new)
+          defs' = List.foldl' (\m d -> Map.insert (mdClone d) d m) defs new
+      in if null new then defs else
          case passed of
-           Nothing -> rounds able onPath Nothing changed' cs'
-           Just p -> let (p', news) = morePassed facts cs' changed' p in rounds able onPath (Just p') (Set.union changed' news) cs'
+           Nothing -> rounds able onPath Nothing changed' defs'
+           Just p -> let (p', news) = morePassed facts defs' changed' p in rounds able onPath (Just p') (Set.union changed' news) defs'
     everyClone = Set.fromList (map mdClone clones0)
-    reads' = Map.fromList [ (mdClone d, mdClone d : maybe [] exprRefs (mdBody d)) | d <- clones0 ]
+    readers = readersOf clones0
+    ctx0 = OwnCtx byId caps fresh
+    bodyFacts = Map.fromList [ (mdClone d, BorrowFacts.factsOf (rules d) d body) | d <- clones0, hasStep d, Just body <- [mdBody d] ]
+    hasStep d = mdKind d == Function && Just (mdClone d) /= root && any (refClass . snd) (mdParams d)
+    rules d = BorrowFacts.Rules (ownedUses ctx0) projRule (if hybridRule then hybridParts recCtors sccs caps d else Set.empty) (handedTo sccs caps)
+    updatesOf = Map.fromListWith Set.union [ (c, Set.singleton n) | (c, n) <- Set.toList updates ]
+    -- the clone when a parameter of it became owned
     step able onPath passed ctx d =
-      case mdBody d of
-        Just body | mdKind d == Function, Just (mdClone d) /= root ->
-          let consumed = Set.unions [ownedVars ctx body, tailBad ctx d, if projRule then projOwned ctx d else Set.empty, reused able passed d,
-                                       if hybridRule then hybridOwned onPath unions recTypes sccs ctx d else Set.empty,
-                                       Set.fromList [ n | (c, n) <- Set.toList updates, c == mdClone d ]]
-              now = [ if o == Owned || Set.member n consumed then Owned else Borrowed | ((n, _), o) <- zip (mdParams d) (paramOwns d) ]
-          in d { mdOwn = now }
-        _ -> d
+      case Map.lookup (mdClone d) bodyFacts of
+        Just fs | Borrowed `elem` paramOwns d ->
+          let open = Set.fromList [ n | ((n, _), Borrowed) <- zip (mdParams d) (paramOwns d) ]
+              found = Set.unions [ BorrowFacts.consumed (ocClones ctx) onPath open fs, if BorrowFacts.selfCall fs then tailBad ctx d else Set.empty, reused able passed d
+                                 , Map.findWithDefault Set.empty (mdClone d) updatesOf ]
+              now = [ if o == Owned || Set.member n found then Owned else Borrowed | ((n, _), o) <- zip (mdParams d) (paramOwns d) ]
+          in if now == paramOwns d then Nothing else Just d { mdOwn = now }
+        _ -> Nothing
     reused able passed d =
       case (Map.lookup (mdClone d) able, passed) of
         (Nothing, _) -> Set.empty
@@ -137,64 +155,25 @@ inferBorrow unions root clones0
         (Just ns, Just p) -> Set.fromList [ n | (i, (n, _)) <- zip [0 ..] (mdParams d), Set.member n ns, isPassed p (mdClone d) i ]
 
 
+-- | the clones whose bodies name a clone
+readersOf :: [MDef] -> Map.Map CloneId [CloneId]
+readersOf clones =
+  Map.fromListWith (++) [ (r, [mdClone d]) | d <- clones, r <- Set.toList (Set.fromList (maybe [] exprRefs (mdBody d))) ]
+
+
 -- OWNED POSITIONS
 
 
 -- | the variables an expression uses in an owned position (its value is consumed), by the conventions of the Rc pass
 ownedVars :: OwnCtx -> MExpr -> Set.Set String
-ownedVars ctx e0 = Set.union (owned e0) (if stealRule then calledOnce e0 else Set.empty)
-  where
-    owned e =
-      case mNode e of
-        MLit _ -> Set.empty
-        MLocal n -> if refClass (mRep e) then Set.singleton n else Set.empty
-        MGlobal c -> capturedRefs c
-        MKernel _ _ -> Set.empty
-        MCtor _ _ _ -> Set.empty
-        MCall h args -> call h args
-        MLam _ b -> owned b
-        MIf bs f -> Set.unions (owned f : [ Set.union (owned c) (owned b) | (c, b) <- bs ])
-        MLetVal _ v b -> Set.union (owned v) (owned b)
-        MSeq a b -> Set.union (owned a) (owned b)
-        MCase s bs -> Set.unions ((case mNode s of { MLocal _ -> Set.empty; _ -> owned s }) : map (owned . snd) bs)
-        MAccess r _ _ -> borrowed r
-        MUpdate r fs -> Set.unions (owned r : map (owned . snd) fs)
-        MRecord fs -> Set.unions (map (owned . snd) fs)
-        MTuple xs -> Set.unions (map owned xs)
-        MList xs -> Set.unions (map owned xs)
-        MDup _ b -> owned b
-        MDrop _ b -> owned b
-        MOwn b -> borrowed b
-        MUnpack _ _ _ b -> owned b
-        MSpec _ _ _ _ b -> owned b
-        MReuse _ _ b -> owned b
-        MFreeTok _ b -> owned b
-    -- an argument that is only looked at: a variable or a projection of one is used as it is, anything else is evaluated into a
-    -- temporary that the call drops afterwards
-    borrowed a = if viewExpr (ocClones ctx) a then Set.empty else owned a
-    capturedRefs c =
-      case Map.lookup c (ocClones ctx) of
-        Just d | mdKind d == Function -> Set.fromList [ n | (n, cc) <- Map.findWithDefault [] c (ocCaps ctx), refClass cc ]
-        _ -> Set.empty
-    call h args =
-      case mNode h of
-        MKernel name _
-          | name `elem` ["elm/core:Basics.and", "elm/core:Basics.or"] -> Set.unions (map owned args)
-          | Just sigText <- kernelSig name (keyOf h), length sigText == length args ->
-              Set.unions [ if l == 'o' && refClass (mRep a) then owned a else borrowed a | (l, a) <- zip sigText args ]
-          | otherwise -> Set.unions (map owned args)
-        MCtor _ _ _ -> Set.unions (map owned args)
-        MGlobal c
-          | Just d <- Map.lookup c (ocClones ctx), mdKind d == Function, length args == length (mdParams d) ->
-              Set.unions [ if o == Borrowed && refClass (mRep a) && mRep a == pc then borrowed a else owned a
-                         | (a, o, (_, pc)) <- zip3 args (paramOwns d) (mdParams d) ]
-        _ -> Set.unions (headUse h : map owned args)
-    headUse h =
-      case mNode h of
-        MGlobal c | Just d <- Map.lookup c (ocClones ctx), mdKind d == Value -> Set.empty
-                  | null (Map.findWithDefault [] c (ocCaps ctx)) -> Set.empty
-        _ -> if refClass (mRep h) then borrowed h else Set.empty
-    keyOf h = case mNode h of { MKernel _ k -> k; _ -> Key [] }
+ownedVars ctx = ownedNow (ocClones ctx) . ownedUses ctx
+
+
+-- | the same before it is known which parameters are owned (CS-5, Ficus.Mono.BorrowUses)
+ownedUses :: OwnCtx -> MExpr -> Uses
+ownedUses ctx e =
+  let us = usesOf (ocClones ctx) (ocCaps ctx) e
+  in if stealRule then us { usAlways = Set.union (calledOnce e) (usAlways us) } else us
 
 
 {-# NOINLINE stealRule #-}
@@ -209,44 +188,31 @@ stealRule = unsafePerformIO (do { a <- lookupEnv "FICUS_NO_STEAL"; b <- lookupEn
 -- partial application that nobody else holds gives its arguments to the function. A function value that is called several times (the
 -- function of `List.map`) or also passed on stays as it was.
 calledOnce :: MExpr -> Set.Set String
-calledOnce e0 = Set.fromList [ n | n <- heads e0, paths n e0 == Just 1 ]
+calledOnce e0
+  | Set.null called = Set.empty
+  | otherwise = Map.keysSet (Map.filter (== 1) (paths e0))
   where
-    heads e =
-      (case mNode e of
-         MCall h _ | MLocal n <- mNode h, mRep h == CRef -> [n]
-         _ -> [])
-      ++ concatMap heads (children e)
-    named n e =
+    called = heads Set.empty e0
+    heads set e =
+      let here = case mNode e of
+            MCall h _ | MLocal n <- mNode h, mRep h == CRef -> Set.insert n set
+            _ -> set
+      in List.foldl' heads here (children e)
+    -- CS-5: of each called variable that the expression names, the largest number of calls on a path through it: 1, or 2 for more than
+    -- one and for a use of another kind (one walk; it was one for each variable, with a search in every node)
+    paths :: MExpr -> Map.Map String Int
+    paths e =
       case mNode e of
-        MLocal v -> v == n
-        _ -> any (named n) (children e)
-    -- the largest number of calls of `n` on a path through the expression; Nothing when `n` is used in another way, or called twice
-    paths :: String -> MExpr -> Maybe Int
-    paths n e
-      | not (named n e) = Just 0
-      | otherwise =
-          let one = paths n
-              atMostOne r = case r of { Just k | k <= 1 -> r; _ -> Nothing }
-          in atMostOne $
-             case mNode e of
-               MCall h args | MLocal v <- mNode h, v == n -> if any (named n) args then Nothing else Just 1
-               MIf bs f -> do { cs <- mapM (one . fst) bs; xs <- mapM (one . snd) bs; y <- one f; return (sum cs + maximum (y : xs)) }
-               MCase sc bs -> do { c <- one sc; xs <- mapM (one . snd) bs; return (c + maximum (0 : xs)) }
-               MLam _ _ -> Nothing
-               _ | null (children e) -> Nothing
-                 | otherwise -> fmap sum (mapM one (children e))
-
-
--- | an expression that only reads a variable or something static: usable in a borrowed position without a temporary
-viewExpr :: Map.Map CloneId MDef -> MExpr -> Bool
-viewExpr clones a =
-  case mNode a of
-    MLocal _ -> True
-    MAccess r _ _ -> viewExpr clones r
-    MLit _ -> True
-    MCtor _ _ _ -> True
-    MGlobal c -> maybe False ((== Value) . mdKind) (Map.lookup c clones)
-    _ -> False
+        MLocal v -> only v 2
+        MCall h args | MLocal v <- mNode h -> Map.unionWith (\_ _ -> 2) (only v 1) (allOf args)
+        MIf bs f -> Map.unionWith plus (allOf (map fst bs)) (oneOf (f : map snd bs))
+        MCase sc bs -> Map.unionWith plus (paths sc) (oneOf (map snd bs))
+        MLam _ b -> Map.map (const 2) (paths b)
+        _ -> allOf (children e)
+    only v n = if Set.member v called then Map.singleton v n else Map.empty
+    plus a b = min 2 (a + b)
+    allOf es = List.foldl' (\m e -> Map.unionWith plus m (paths e)) Map.empty es
+    oneOf es = List.foldl' (\m e -> Map.unionWith max m (paths e)) Map.empty es
 
 
 -- | the variable a view reads (a variable, or the record a field is read from)
@@ -378,23 +344,19 @@ sccOf clones =
 -- and tuples, a single match in a function that does not recurse) stays borrowed.
 --
 -- PERF-borrow: with `onPath`, and (3) one path through the body does both (Ficus.Mono.BorrowPath).
-hybridOwned :: Bool -> Map.Map String UnionShape -> Set.Set String -> Map.Map CloneId Int -> OwnCtx -> MDef -> Set.Set String
-hybridOwned onPath unions recTypes sccs ctx d =
+--
+-- CS-5: here the parameters for which (1) and (2) hold, a property of the bodies; Ficus.Mono.BorrowFacts asks the rest.
+hybridParts :: Set.Set (String, Int, Int) -> Map.Map CloneId Int -> Map.Map CloneId [(String, Class)] -> MDef -> Set.Set String
+hybridParts recCtors sccs caps d =
   case mdBody d of
     Just body ->
       let params = Set.fromList (map fst (mdParams d))
-          rootOf = roots (Map.fromList [ (n, n) | n <- Set.toList params ]) body
           recData = Set.fromList [ n | (n, p) <- matches body, Set.member n params, recPat p ]
-          toRec = Set.fromList [ q | v <- Set.toList (handed body), Just q <- [Map.lookup v rootOf] ]
-          rest = Set.intersection (projOwned ctx d) (Set.intersection recData toRec)
-      in if onPath then Set.filter (pathOwned (ownedVars ctx) handed body) rest else rest
+          rootOf = roots (Map.fromList [ (n, n) | n <- Set.toList params ]) body
+          toRec = Set.fromList [ q | v <- Set.toList (handedTo sccs caps body), Just q <- [Map.lookup v rootOf] ]
+      in if Set.null recData then Set.empty else Set.intersection recData toRec
     _ -> Set.empty
   where
-    -- the variables that an expression gives to a recursion
-    handed e = Set.fromList ([ v | args <- recCalls e, a <- args, v <- Map.keys (freeVars (ocCaps ctx) a) ]
-                             -- S7 part 3: or it is captured by a closure of a function of a recursive group (a stream: the thunk in the
-                             -- new cell holds the parts of the old one, `merge`); the closure takes a count on it in any case
-                             ++ (if hybridCloRule then [ v | c <- recClosures e, (v, vc) <- Map.findWithDefault [] c (ocCaps ctx), refClass vc ] else []))
     -- every pattern variable taken (through any number of matches) from a parameter, with that parameter
     roots env e =
       case mNode e of
@@ -411,21 +373,30 @@ hybridOwned onPath unions recTypes sccs ctx d =
         PCons _ _ -> True
         PNil -> True
         PAlias q _ -> recPat q
-        PCtor name tag ps ->
-          or [ Set.member t recTypes | (t, u) <- Map.toList unions, (n, k, fs) <- usCtors u, n == name, k == tag, length fs == length ps ]
+        PCtor name tag ps -> Set.member (name, tag, length ps) recCtors
         _ -> False
-    -- the closure values of functions of a recursive group
-    recClosures e =
-      case mNode e of
-        MCall h args | MGlobal _ <- mNode h -> concatMap recClosures args
-        MGlobal c | Map.member c sccs -> [c]
-        _ -> concatMap recClosures (children e)
+
+
+-- | the variables that an expression gives to a recursion: in the arguments of a call of a recursive function (`sccs`), or S7 part 3:
+-- captured by a closure of such a function (a stream: the thunk in the new cell holds the parts of the old one, `merge`); the closure
+-- takes a count on it in any case
+handedTo :: Map.Map CloneId Int -> Map.Map CloneId [(String, Class)] -> MExpr -> Set.Set String
+handedTo sccs caps e0 = closures (calls Set.empty e0) e0
+  where
     -- the calls of recursive functions (this one included)
-    recCalls e =
-      (case mNode e of
-         MCall h args | MGlobal c <- mNode h, Map.member c sccs -> [args]
-         _ -> [])
-      ++ concatMap recCalls (children e)
+    calls set e =
+      let here = case mNode e of
+            MCall h args | MGlobal c <- mNode h, Map.member c sccs -> List.foldl' (\s a -> Set.union (Map.keysSet (freeVars caps a)) s) set args
+            _ -> set
+      in List.foldl' calls here (children e)
+    -- the closure values of functions of a recursive group
+    closures set e
+      | not hybridCloRule = set
+      | otherwise =
+          case mNode e of
+            MCall h args | MGlobal _ <- mNode h -> List.foldl' closures set args
+            MGlobal c | Map.member c sccs -> List.foldl' (\s (v, vc) -> if refClass vc then Set.insert v s else s) set (Map.findWithDefault [] c caps)
+            _ -> List.foldl' closures set (children e)
 
 
 {-# NOINLINE hybridCloRule #-}
@@ -447,13 +418,16 @@ updateRule = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FICUS_NO_UPDATE_RUL
 -- single match in a function that does not recurse), the caller keeps its count and every update copies.
 -- The result: the updated parameters of every clone (a fixed point over all clones, independent of the other rules).
 updateParamsFrom :: Set.Set (CloneId, String) -> [MDef] -> Set.Set (CloneId, String)
-updateParamsFrom seeds clones = go seeds
+updateParamsFrom seeds clones = go (Map.keysSet byId) seeds
   where
     byId = Map.fromList [ (mdClone d, d) | d <- clones ]
-    go set =
-      let set' = Set.union set (Set.fromList [ (mdClone d, q) | d <- clones, mdKind d == Function, Just body <- [mdBody d]
-                                                               , q <- found set (Map.fromList [ (n, n) | (n, c) <- mdParams d, refClass c ]) body ])
-      in if Set.size set' == Set.size set then set else go set'
+    readers = readersOf clones
+    -- CS-5: after the first round only the clones that name one with a new updated parameter can find more
+    go due set =
+      let new = [ x | c <- Set.toList due, Just d <- [Map.lookup c byId], mdKind d == Function, Just body <- [mdBody d]
+                    , q <- found set (Map.fromList [ (n, n) | (n, pc) <- mdParams d, refClass pc ]) body, let x = (c, q), not (Set.member x set) ]
+      in if null new then set else
+           go (Set.fromList (concat [ Map.findWithDefault [] c readers | c <- Set.toList (Set.fromList (map fst new)) ])) (List.foldl' (flip Set.insert) set new)
     -- the parameters behind the expressions in an update position
     found set env e =
       let here =
@@ -477,32 +451,6 @@ updateParamsFrom seeds clones = go seeds
 
 
 {-# NOINLINE projRule #-}
+-- | EXPERIMENT (Lean's rule): a parameter of which a consumed pattern variable is a projection is owned too
 projRule :: Bool
 projRule = unsafePerformIO (fmap (== Just "1") (lookupEnv "FICUS_BORROW_PROJ"))
-
-
--- | EXPERIMENT (Lean's rule): a parameter of which a consumed pattern variable is a projection is owned too
-projOwned :: OwnCtx -> MDef -> Set.Set String
-projOwned ctx d =
-  case mdBody d of
-    Nothing -> Set.empty
-    Just body -> go (Map.fromList [ (n, n) | (n, _) <- mdParams d ]) body
-  where
-    go env e =
-      let here =
-            case mNode e of
-              MCase s bs
-                | MLocal n <- mNode s, Just q <- Map.lookup n env ->
-                    Set.unions [ Set.intersection (Set.fromList (map fst (patBinders p))) (ownedVars ctx b) `seq`
-                                 (if Set.null (Set.intersection (Set.fromList (map fst (patBinders p))) (ownedVars ctx b)) then Set.empty else Set.singleton q)
-                               | (p, b) <- bs ]
-              _ -> Set.empty
-          env' = case mNode e of
-                   MCase s _ | MLocal n <- mNode s, Just q <- Map.lookup n env -> \ps -> foldr (\v m -> Map.insert v q m) env ps
-                   _ -> const env
-          below =
-            case mNode e of
-              MCase s bs -> go env s : [ go (env' (map fst (patBinders p))) b | (p, b) <- bs ]
-              _ -> map (go env) (children e)
-      in Set.unions (here : below)
-
