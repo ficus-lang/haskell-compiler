@@ -7,12 +7,13 @@ throw-away; the script and this note are the result.
 
 `integ/dec37` is the first attempt (command `firmiana`); it is kept and not used. In `integ/dec37b`:
 
-- **P** = `2f44b3d4c`: integ/dec36 608a06ee3 + perf/cs5 + fix/stack-msg + fix/lettime-limit + `#define FIC_DEV 1` in
-  development C + the script (with `FIRMIGUI` and the command `fmn`). `bin/elmficINTEG37P` (b75d9ee05) has the same
-  compiler sources.
-- **R** = `9b135aed6`: `bash rename/firmiana.sh --apply` on P, nothing by hand.
-- After R, hand edits: the identity steps, `rename/outside.sh`, labels and the al1c binary (`elmficINTEG37b`),
-  `nq/post-steps.txt`, two expected hashes, the include order in `float_format.py`.
+- **P** = `b1811278e`: integ/dec36 608a06ee3 + perf/cs5 + fix/stack-msg + `#define FIC_DEV 1` in development C + the
+  script (with `FIRMIGUI` and the command `fmn`) + perf/cs2 775ef5ae2 with fix/post54 (which has fix/lettime-limit).
+  Built as `bin/elmficINTEG37P2`.
+- **R** = `0e2654be8`: `bash rename/firmiana.sh --apply` on P, nothing by hand.
+- After R, hand edits: the identity steps, `rename/outside.sh`, labels and the al1c binary (`elmficINTEG37c`),
+  `nq/post-steps.txt` (with `csplit`), two expected hashes, the include order in `float_format.py`.
+- `integ/dec37b-trial` (66826f565) is the same work before perf/cs2; R there was `9b135aed6`.
 
 Still to do, after `ficus-post-54` has finished, in this order:
 
@@ -26,13 +27,13 @@ Still to do, after `ficus-post-54` has finished, in this order:
 6. From the main tree (`ficcus-haskell-compiler`):
 
    ```sh
-   MERGE_REASON='INTEG-37: the rename to Firmiana (command fmn) on integ/dec36, with perf/cs5, fix/stack-msg, fix/lettime-limit; every step' \
+   MERGE_REASON='INTEG-37: the rename to Firmiana (command fmn) on integ/dec36, with perf/cs2, perf/cs5, fix/stack-msg, fix/post54; every step' \
    nq/submit.sh firmiana-post-55 ../ficcus-haskell-compiler-integ37 "$(git rev-parse integ/dec37b)" \
      $(cat nq/post-steps.txt) run:docs/notes/KNOWN-CLO/own.sh run:firmiana-tests/al1c/stress.sh
    ```
 
-   then start `nq/run.sh` again. The list is that of `ficus-post-54` plus `stackmsg` (post-54 named `fixedpoint devself
-   winself` a second time after `summary`; here each step runs once). `stress.sh` takes `bin/elmficINTEG37b`.
+   then start `nq/run.sh` again. The list is that of `ficus-post-54` plus `stackmsg` and `csplit` (post-54 named `fixedpoint devself
+   winself` a second time after `summary`; here each step runs once). `stress.sh` takes `bin/elmficINTEG37c`.
 
 ## What `rename/outside.sh` does
 
@@ -61,10 +62,10 @@ be built, the steps fail.
 On the branch, with a clean tree:
 
 ```sh
-git merge 2f44b3d4c              # P: the last commit before the rename; resolve as usual
+git merge b1811278e              # P: the last commit before the rename; resolve as usual
 bash rename/firmiana.sh --apply
 git commit -m 'Rename Ficus to Firmiana (rename/firmiana.sh --apply)'
-git merge -s ours 9b135aed6      # R: records it as merged; the tree already has its content
+git merge -s ours 0e2654be8      # R: records it as merged; the tree already has its content
 git merge ficus                  # whatever came after R
 ```
 
@@ -72,7 +73,9 @@ git merge ficus                  # whatever came after R
 branch differs from R in its own 10 files and nothing else.
 
 A worktree that has not been converted cannot be queued with the renamed `nq/` (it looks for `firmiana-tests/` and
-`executable firmiana`). Untracked files (`elm-stuff`, `dist-newstyle`) stay; a fresh build is simplest.
+`executable firmiana`). Untracked files (`elm-stuff`, `dist-newstyle`) stay; a fresh build is simplest. Ignored outputs stay under the other
+name's directories when a tree changes between an old and a renamed branch (`ficus-tests/` after the merge in the main
+tree; `firmiana-tests/` when going back): the script refuses to apply over such a directory, so move it away first.
 
 ## What the script does
 
