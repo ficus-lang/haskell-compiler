@@ -5,11 +5,19 @@ module T5.Crash exposing (crash, error)
 -}
 crash : String -> Int -> String -> a
 crash name line message =
-    Debug.todo (message ++ "\n\n" ++ name ++ " (line " ++ String.fromInt line ++ ")")
+    stop (message ++ "\n\n" ++ name ++ " (line " ++ String.fromInt line ++ ")")
 
 
 {-| `error`: GHC also prints the call stack.
 -}
 error : String -> a
 error message =
-    Debug.todo message
+    stop message
+
+
+{-| Prints the message and ends the program. Only the type is used: with FICUS_SELFHOST=1 the compiler takes the call for the kernel of
+Debug.todo (compiler/src/Ficus/Mono/Cell.hs), which `--optimize` would refuse here. Without it, and in JavaScript, a crash does not return.
+-}
+stop : String -> a
+stop message =
+    stop message
