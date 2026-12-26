@@ -102,6 +102,7 @@ import qualified Native
 import qualified NativeFfi
 import qualified FfiProject
 import qualified NativeHarden
+import qualified NativeChoice
 import qualified NativeSplit
 import qualified Win64
 import qualified Threads
@@ -678,13 +679,15 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                           -- DEV-1: a development build looks for a fast C compiler
                                           shims <- if dev then Task.io (DevMode.hasShims root) else return False
                                           let onHost = not (Win64.isWindows targetFlag || Win64.isWindows (Win64.hostTarget (windowsOut maybeOutput) Nothing))     -- Win64 finds its own
-                                          ccFlag <- if dev && onHost then Task.io (DevMode.compiler ccFlag0 (MtSelect.spawnReachable program') shims) else return ccFlag0
+                                          ccFlag1 <- if dev && onHost then Task.io (DevMode.compiler ccFlag0 (MtSelect.spawnReachable program') shims) else return ccFlag0
                                           Task.io (if dev then Reporting.note style DevMode.note else return ())
-                                          Task.io (Threads.noteC style (wasm && not (GuiApp.nativeBuild guiApp)) ccFlag (Maybe.isJust maybeExe) program')     -- T1c-4
+                                          Task.io (Threads.noteC style (wasm && not (GuiApp.nativeBuild guiApp)) ccFlag1 (Maybe.isJust maybeExe) program')     -- T1c-4
                                           -- CS-2: the C of a large program is several files (NativeSplit), in a production build of an executable
-                                          (ccName, _, _) <- Task.io (Native.resolve ccFlag)
+                                          (ccName, _, _) <- Task.io (Native.resolve ccFlag1)
                                           let divides = Maybe.isJust maybeExe && not wasm && not dev && not (debug && Info.os == "darwin") && Maybe.isNothing guiApp     -- on macOS the debugger reads the object files, which go
                                           parts <- if divides then Task.io (NativeSplit.write writer ccName target cText) else return []
+                                          (ccFlag, ccShown) <- if null parts || debug || not onHost then return (ccFlag1, "") else Task.io (NativeChoice.compiler ccFlag1)
+                                          Task.io (if null ccShown then return () else Reporting.note style (NativeChoice.note (length parts) ccShown))
                                           case maybeExe of
                                             _ | not (null parts) -> return ()
                                             Nothing -> generate writer style target (Pieces.builder cText) rootNames

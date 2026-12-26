@@ -122,6 +122,49 @@ def refusal(a, home, root):
     return "same" if good else "FAIL", "a C compiler that fails", 2 if good else text[-1500:]
 
 
+WORKER = """module Main exposing (main)
+
+main : Program () () ()
+main =
+    Platform.worker { init = \\_ -> ( (), Cmd.none ), update = \\_ m -> ( m, Cmd.none ), subscriptions = \\_ -> Sub.none }
+"""
+
+
+def choice(a, home, root):
+    """the C compiler of a divided production program: --cc, CC, the newest clang on the PATH from 17, gcc; one file: cc"""
+    w = os.path.join(root, "choice"); os.makedirs(w + "/src"); open(w + "/src/Main.fic", "w").write(WORKER)
+    json.dump({"type": "application", "source-directories": ["src"], "elm-version": "0.19.3", "test-dependencies": {"direct": {}, "indirect": {}},
+               "dependencies": {"direct": CORE, "indirect": {"elm/json": "1.1.3"}}}, open(w + "/elm.json", "w"))
+    real = shutil.which(a.cc) or a.cc
+
+    def fake(d, name, version):
+        p = os.path.join(w, d); os.makedirs(p, exist_ok=True); p += "/" + name
+        open(p, "w").write('#!/bin/sh\n[ "$1" = --version ] && { echo "Some clang version %s.1.2 (x)"; exit 0; }\necho %s >> "%s/used"\nexec %s "$@"\n' % (version, d + "/" + name, w, real))
+        os.chmod(p, 0o755)
+    for d, name, version in (("old", "clang", 16), ("mid", "clang", 17), ("new", "clang", 23), ("base", "gcc", 0), ("base", "cc", 0)): fake(d, name, version)
+    bad = []
+    for what, dirs, cc, flags, limit, want, said in (
+            ("no clang", ["base"], None, [], "0", "base/gcc", "compiled by gcc."), ("clang 16", ["old", "base"], None, [], "0", "base/gcc", "compiled by gcc."),
+            ("clang 17", ["old", "mid", "base"], None, [], "0", "mid/clang", "compiled by clang 17 (" + w + "/mid/clang)."),
+            ("the newest", ["mid", "new", "base"], None, [], "0", "new/clang", "compiled by clang 23 (" + w + "/new/clang)."),
+            ("CC", ["new", "base"], w + "/old/clang", [], "0", "old/clang", "compiled by " + w + "/old/clang."),
+            ("--cc", ["new", "base"], w + "/mid/clang", ["--cc=" + w + "/old/clang"], "0", "old/clang", "compiled by " + w + "/old/clang."),
+            ("one file", ["new", "base"], None, [], "1000000000", "base/cc", None)):
+        env = dict(os.environ, ELM_HOME=home, FICUS_SPLIT_LIMIT=limit)
+        for k in ("CC", "FICUS_HOME"): env.pop(k, None)
+        if cc: env["CC"] = cc
+        # the PATH has no other clang or gcc: the real compiler finds its own as and ld by full paths, or in `tools`
+        os.makedirs(w + "/tools", exist_ok=True)
+        for t in ("as", "ld", "sh"):
+            if not os.path.exists(w + "/tools/" + t): os.symlink(shutil.which(t), w + "/tools/" + t)
+        env["PATH"] = ":".join([w + "/" + d for d in dirs] + [w + "/tools"])
+        open(w + "/used", "w").close(); shutil.rmtree(w + "/prog", ignore_errors=True)
+        rc, out, err = sh([a.elm, "make", "src/Main.fic", "--optimize", "--output=prog", *flags], w, env, 300)
+        used = set(open(w + "/used").read().split()); text = out + err
+        if rc or used != {want} or (said not in text if said else "compiled by" in text): bad.append("%s: exit %d, used %s, %s" % (what, rc, sorted(used), text[-300:]))
+    return "FAIL" if bad else "same", "the choice of the C compiler", "\n".join(bad)
+
+
 def main():
     p = argparse.ArgumentParser(); p.add_argument("--elm", required=True); p.add_argument("--elm-home", required=True); p.add_argument("--cc", default="gcc")
     p.add_argument("--san", action="store_true"); p.add_argument("--plain", action="store_true", help="without the counters, which turn the page pool off"); p.add_argument("--refused", action="store_true", help="show them"); p.add_argument("--only", default=""); p.add_argument("--part", default="0/1", help="K/N: every Nth program"); p.add_argument("-j", type=int, default=2); a = p.parse_args()
@@ -132,7 +175,7 @@ def main():
         only = [x for x in a.only.split(",") if x]; k, n = map(int, a.part.split("/"))
         jobs = [(a, home, root, i, *x) for i, x in enumerate([(d, f, None) for d, f in programs(only)] + list(cases(only))) if i % n == k]
         with cf.ThreadPoolExecutor(a.j) as ex: results = list(ex.map(one, jobs))
-        results.append(refusal(a, home, root))
+        results += [refusal(a, home, root), choice(a, home, root)]
     for kind, name, more in results:
         if kind in ("FAIL", "whole", "varies") or a.refused and kind == "refused": print("%s %s %s" % (kind, name, more))
     c = collections.Counter(r[0] for r in results)

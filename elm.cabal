@@ -149,6 +149,7 @@ executable ficus
         NativeFfi
         DevMode
         NativePopcnt
+        NativeChoice
         NativeSplit
         FfiInclude
         FfiProject
