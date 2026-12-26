@@ -60,7 +60,7 @@ import qualified Firmiana.Mono.StrideGuardCheck as StrideGuardCheck
 import qualified Firmiana.Mono.Sized as Sized
 import qualified Firmiana.Mono.CaseSwitch as CaseSwitch
 
-import Firmiana.Mono.CGen.Base (G(..), CG, Info(..), emit, settle, loosely, indented, failWith, isFunction, siteMark, HKey(..), helperMark, helper, isJustV)
+import Firmiana.Mono.CGen.Base (G(..), CG, Info(..), emit, settle, loosely, indented, failWith, restart, isFunction, siteMark, HKey(..), helperMark, helper, isJustV)
 import Firmiana.Mono.CGen.CText (constText, functionName, globalName, valueName, signature, staticString)
 import Firmiana.Mono.CGen.Structs (structsOf, allObjects, structDef)
 import Firmiana.Mono.CGen.Values (allocSitesOn, siteBlock)
@@ -72,6 +72,7 @@ import qualified Firmiana.Mono.CGen.StaticData as StaticData
 import qualified Firmiana.Mono.CGen.Pieces as Pieces
 import Firmiana.Mono.CGen.Pieces (CText(..), Piece(..))
 import qualified Firmiana.Mono.CGen.ReplayStub as ReplayStub
+import qualified Firmiana.Mono.CGen.StableName as StableName
 import qualified Firmiana.Mono.CGen.ClosureRet as ClosureRet
 import qualified Firmiana.Mono.CGen.ClosureSlots as ClosureSlots
 import Firmiana.Mono.CGen.Entry (workerInit, stepperSection, stepperMain, appStart, hostMain, outPorts, inPorts, hasPorts, workerFlags)
@@ -132,11 +133,13 @@ generateFor native order rcMode program =
         [] | null (BrowserProgram.viewOf byId0 root), "fmn_bx_" `List.isInfixOf` written ->
           Left [ "This program uses Browser.Events or Browser.Navigation, which need a page: main must be Browser.element, "
                  ++ "Browser.document or Browser.application (Browser.sandbox has no subscriptions or commands)." ]
+        [] | names@(_ : _) <- StableName.clashes (Map.elems (gStrings final) ++ Map.elems (gHelpers final)) ->
+          Left [ "internal: two strings or two helper functions of the program have the same C name: " ++ List.intercalate ", " names ]
         [] ->
           let extra = concatMap structDef (Set.toList (gExtraStructs final))
                       ++ map objectDef (Set.toList (gExtraObjs final)) ++ concatMap vecDescDef (Set.toList (gVecDescs final)) ++ reverse (gProtos final)
                       ++ [ "static fmn_hdr fmn_nul" ++ show t ++ " = { FMN_IMMORTAL, " ++ show t ++ "u, 0, 0 };" | t <- Set.toList (gNullary final), t > 1 ]
-                      ++ [ staticString str i | (str, i) <- Map.toList (gStrings final) ]
+                      ++ [ staticString str name | (str, name) <- Map.toList (gStrings final) ]
               lazyOut = lazyUsed (digestOf (gWords final) [ p | p <- done, not (isLazyPiece p) ])
               -- COMPAT-FIX1 (1): a browser program without managers that still gets the scheduler (elm/file) keeps fmn_sched.h's loop only
               pieces = if isJustV (iView info) && null (iMgrs info) then ReplayStub.dropStub usesSched pieces0 else pieces0
@@ -294,8 +297,9 @@ program' info root clones =
       emit ""
       settle
       modify' (\g -> g { gWhere = "" })        -- the program shape is not inside a clone
+      restart
       initFn <- workerInit info root
-      -- E1 step 3: the typed stepper (D-fx-3 amended), after everything else so no temporary of the clones is renumbered
+      -- E1 step 3: the typed stepper (D-fx-3 amended), after everything else
       let step = programShape (Just root) (iClones info) >>= shStep
       forM_ step (stepperSection info)
       -- E3a, E3b: a program with ports or flags gets the host's entry `fmn_app_start` (D11), and its main reads the flags and starts

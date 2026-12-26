@@ -536,6 +536,7 @@ executable fmn
         Firmiana.Mono.CGen.Items
         Firmiana.Mono.CGen.Pieces
         Firmiana.Mono.CGen.Split
+        Firmiana.Mono.CGen.StableName
         Firmiana.Mono.CGen.KeepCell
         Firmiana.Mono.CGen.SpecTree
         Firmiana.Mono.CGen.IfChain

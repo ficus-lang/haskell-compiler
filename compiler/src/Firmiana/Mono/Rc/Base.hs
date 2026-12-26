@@ -53,7 +53,7 @@ type Live = Set.Set String               -- the variables the rest of the comput
 
 data RS =
   RS
-    { rsN :: Int
+    { rsN :: Int                             -- the counter of `fresh`, from 0 in each clone (CS-7)
     , rsErrors :: [String]
     , rsWhere :: String
     , rsClone :: CloneId
@@ -75,7 +75,7 @@ data Ctx =
     , cDeferred :: Set.Set String            -- S6: the pattern variables of those scrutinees: views that do not keep the scrutinee alive
     , cTwinCaps :: Set.Set String            -- E1p: the owned captured variables of a twin (never split, v1)
     , cFacts :: SplitFacts                   -- E1p: what the split analysis (Firmiana.Mono.LeafSplit) needs of the program
-    , cSplit :: Bool                         -- E1p: is the leaf split on (`leafSplitOn`; off in the run that only counts `fresh` names)
+    , cSplit :: Bool                         -- E1p: is the leaf split on (`leafSplitOn`)
     }
 
 

@@ -15,6 +15,7 @@ module Firmiana.Mono.CGen.Base
   , local
   , failWith
   , fresh
+  , restart
   , isFunction
   , siteMark
   , HKey(..)
@@ -38,10 +39,11 @@ import Control.Monad.State.Strict (State, gets, modify')
 import Data.Char (isAlphaNum)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
-import Firmiana.Mono.VecStore (Store(..))
+import Firmiana.Mono.VecStore (Store(..), narrowC)
 import Firmiana.Mono.ManagerTable (Slot(..), MapPairs(..))
 import Firmiana.Mono.Class
 import qualified Firmiana.Mono.CGen.Pieces as Pieces
+import qualified Firmiana.Mono.CGen.StableName as StableName
 import qualified Firmiana.Mono.Erase as Erase
 import Firmiana.Mono.RowShape (substShape)
 import Firmiana.Mono.Ir
@@ -59,7 +61,7 @@ data G =
     , gDone :: [Pieces.Piece]        -- CS-3: the C before that, reversed
     , gWords :: Pieces.Words         -- CS-3: the words of the packed pieces (Firmiana.Mono.CGen.Pieces)
     , gIndent :: Int
-    , gTmp :: Int
+    , gTmp :: Int                    -- CS-7: from 0 in each function (`restart`)
     , gErrors :: [String]
     , gSelf :: Maybe CloneId         -- the clone being generated (for self tail calls)
     , gSelfParams :: [String]
@@ -72,7 +74,7 @@ data G =
     , gExtraStructs :: Set.Set [Class]
     , gNullary :: Set.Set Int          -- tags whose static nullary object (fmn_nulN) is used
     , gRc :: Bool                      -- the program has counts (--rc): the generated code owns, dups and drops (STAGE4-PLAN)
-    , gStrings :: Map.Map String Int   -- the static string literals, by text
+    , gStrings :: Map.Map String String   -- the static string literals: text to C name
     , gVecDescs :: Set.Set [Class]     -- V1: the struct classes with references that are elements of a Vector (a static descriptor each)
     , gSite :: String                  -- V1: the Elm name of the definition being generated (the FMN_WARN_COPY line names it)
     , gSiteTab :: [String]             -- allocation site counters (FIRMIANA_ALLOC_SITES=1): the labels, reversed
@@ -212,6 +214,12 @@ fresh base =
       return (base ++ show n)
 
 
+-- | CS-7: a new function: its temporaries are numbered from 0, whatever was generated before it
+restart :: CG ()
+restart =
+  modify' (\g -> g { gTmp = 0 })
+
+
 isFunction :: MDef -> Bool
 isFunction d = mdKind d == Function
 
@@ -264,8 +272,7 @@ helper k =
       case known of
         Just n -> return n
         Nothing ->
-          do  i <- gets (Map.size . gHelpers)
-              let n = prefix ++ show i
+          do  let n = prefix ++ StableName.helperNumber content
               modify' (\g -> g { gHelpers = Map.insert k n (gHelpers g), gPending = gPending g ++ [(k, n)] })
               return n
   where
@@ -287,6 +294,26 @@ helper k =
         HHash _ -> "fmn_hashh_"
         HJdEq _ -> "fmn_jdeq_"
         HArrAt -> "fmn_arrat_"
+    -- with the prefix, all that the key says: the name is made of nothing else (CS-7)
+    content =
+      case k of
+        HEq t -> mtypeText t
+        HCmp t -> mtypeText t
+        HApp c -> classText c
+        HFromList c -> classText c
+        HVecFromList c st -> classText c ++ stored st
+        HVecToList c st -> classText c ++ stored st
+        HVecCmp t -> mtypeText t
+        HVecSortCmp c st -> classText c ++ stored st
+        HShow t -> mtypeText t
+        HShowTree t -> mtypeText t
+        HPortEnc t -> mtypeText t
+        HPortDec t -> mtypeText t
+        HPortDecW t -> mtypeText t
+        HHash t -> mtypeText t
+        HJdEq t -> mtypeText t
+        HArrAt -> ""
+    stored st = case st of { Slot -> ""; Narrow s -> " " ++ narrowC s }
 
 
 -- the object layout / struct type a helper needs: defined at HELPER_MARK unless a clone defines it already

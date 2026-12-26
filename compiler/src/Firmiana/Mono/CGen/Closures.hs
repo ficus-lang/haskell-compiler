@@ -23,7 +23,7 @@ import Firmiana.Mono.Distinct (distinctOn)
 import Firmiana.Mono.Ir
 import Firmiana.Mono.Layout
 
-import Firmiana.Mono.CGen.Base (G(..), CG, Info(..), emit, settle, indented, local, failWith, fresh, isFunction)
+import Firmiana.Mono.CGen.Base (G(..), CG, Info(..), emit, settle, indented, local, failWith, fresh, isFunction, restart)
 import Firmiana.Mono.CGen.CText (functionName, cloneComment, abiClass, wordSel, wordMk)
 import Firmiana.Mono.CGen.Values (sitePre, sitePost, adapt, adaptOwn, siteName)
 import Firmiana.Mono.CGen.ClosureChain (chainLayouts, emitChain)
@@ -104,6 +104,7 @@ closureSection info ds =
         emit (objectDefWith "const fmn_code *code; " (capType l) [ fc | (_, _, fc) <- l ])
       forM_ ds $ \d ->
         do  modify' (\g -> g { gWhere = functionName d, gSite = siteName d })
+            restart
             let caps = Map.findWithDefault [] (mdClone d) (iCaptured info)
             let layout = capLayout caps
             -- CLO-RET 2: the entries of a closure that returns slots are its worker's (CGen.ClosureSlots)

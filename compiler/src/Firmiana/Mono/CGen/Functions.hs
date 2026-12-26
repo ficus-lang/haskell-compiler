@@ -19,7 +19,7 @@ import qualified Data.List as List
 import Firmiana.Mono.Ir
 import Firmiana.Mono.Layout
 
-import Firmiana.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, openFunction, declare, fresh, failWith)
+import Firmiana.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, openFunction, declare, fresh, restart, failWith)
 import Firmiana.Mono.CGen.CText (functionName, valueName, localName, signature, cloneComment, condText, cString)
 import Firmiana.Mono.CGen.Values (allocSitesOn, adaptOwn, unpackDrops, freeToken, dupVars, dropVars, siteName)
 import Firmiana.Mono.CGen.Expr (genExpr, genCase)
@@ -38,6 +38,7 @@ import qualified Firmiana.Mono.Unroll as Unroll
 genFunction :: Info -> MDef -> CG ()
 genFunction info d =
   do  modify' (\g -> g { gWhere = functionName d, gSite = siteName d })
+      restart
       emit (cloneComment d)
       -- GG-1 rule 1 (Firmiana.Mono.LeafInline): a leaf of a hot loop
       emit ((if Set.member (mdClone d) (iHot info) then hotInline else if ClosureSlots.outOfLine info (mdClone d) then coldOut else id) (signature info d) ++ " {")
@@ -139,6 +140,7 @@ genBodyWith info d plan =
 genValue :: Info -> MDef -> CG ()
 genValue info d =
   do  modify' (\g -> g { gWhere = valueName d, gSite = siteName d })
+      restart
       emit (cloneComment d)
       emit ("static " ++ classType (mdResult d) ++ " " ++ valueName d ++ "(void) {")
       when allocSitesOn (emit "  FMN_ENTER();")
