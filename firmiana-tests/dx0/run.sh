@@ -8,7 +8,7 @@ W=$(cd "$(dirname "$0")/../../.." && pwd)
 bin() { case $1 in /*) echo "$1";; */*) realpath "$1";; *) echo "$W/bin/$1";; esac; }
 B=$(bin "${BIN:-elmficDX0}"); R=$(bin "${REF:-elmficR1}")
 TD=$(cd "$(dirname "$0")/.." && pwd)     # firmiana-tests (identity_expect.py)
-RN=$(basename "$R"); case "$RN" in fmn|fmn) RN="merge base $(basename "$(dirname "$R")" | cut -c1-8)" ;; esac    # GATES-identity: idref.py's build
+RN=$(basename "$R"); case "$RN" in fmn|ficus) RN="merge base $(basename "$(dirname "$R")" | cut -c1-8)" ;; esac    # GATES-identity: idref.py's build
 S=$(mktemp -d "${S:-${CLAUDE_CODE_TMPDIR:-${TMPDIR:-/tmp}}}/dx0.XXXXXX")
 trap '[ -n "${KEEP:-}" ] || rm -rf "$S"' EXIT
 mkdir -p "$S/pbin" "$S/home"; ln -sf "$B" "$S/pbin/fmn"

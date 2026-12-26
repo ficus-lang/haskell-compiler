@@ -16,29 +16,31 @@ rename holds "firmiana" or "fmn".
   oldnames.py make REF ARGS...        run the compiler REF here with ARGS; old REF: ARGS and variables under the old names
   oldnames.py env REF CMD...          run CMD (a program REF built) with the variables REF's programs read
 """
-import os, subprocess, sys
+import os, re, subprocess, sys
 
 OLD_EXE = "ficus"
-NEW_EXE = "firmiana"
+NEW_EXE = "fmn"                       # the command (INTEG-37b); the language is Firmiana
 RENAME_SUBJECT = "Rename Ficus to Firmiana (rename/firmiana.sh --apply)"
 PAIRS = (("FIRMIGUI", "FICUSGUI"), ("Firmiana", "Ficus"), ("firmiana", "ficus"), ("FIRMIANA", "FICUS"), ("Fmn", "Fic"), ("fmn", "fic"), ("FMN", "FIC"))
 SPLIT = (('fm" "n_', 'fi" "c_'), ('FM" "N_', 'FI" "C_'))     # CGen/LiteralGuard splits a string literal inside the prefix
+COMMAND = re.compile(r"(?<![A-Za-z0-9_.])fmn(?![A-Za-z0-9_-])")   # the command, not the prefix (fmn_, .fmn, fmn-exe)
 
 _old = {}
 
 
 def is_old(binary):
-    """a compiler from before the rename: its `version` does not begin with the new name"""
+    """a compiler from before the rename: its `version` begins with neither new name (integ/dec37 said the language's)"""
     b = os.path.realpath(binary)
     if b not in _old:
         p = subprocess.run([b, "version"], capture_output=True, text=True, errors="replace", timeout=60)
-        _old[b] = not p.stdout.startswith(NEW_EXE + " ")
+        _old[b] = not p.stdout.startswith((NEW_EXE + " ", "firmiana "))
     return _old[b]
 
 
 def back(text):
     """text under the old names (None stays None)"""
     if text is None: return None
+    text = COMMAND.sub(OLD_EXE, text)
     for new, old in SPLIT + PAIRS: text = text.replace(new, old)
     return text
 

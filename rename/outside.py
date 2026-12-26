@@ -79,7 +79,10 @@ def main():
         if r in done:
             print("== %s: nothing to convert" % r); continue
         p = rules(r, *(["--apply"] if apply else []))
-        show = [l for l in p.stdout.split("\n") if l.startswith(("== paths", "== contents", "== WARNING", "== link", "== applied"))]
+        show, kept = [], False       # the summary, and the places where `ficus` alone becomes `firmiana`, not `fmn`
+        for l in p.stdout.split("\n"):
+            if l.startswith("== "): kept = l.startswith("== `ficus` alone")
+            if kept or l.startswith(("== paths", "== contents", "== the command", "== WARNING", "== link", "== applied")): show.append(l)
         print("== %s\n   %s" % (r, "\n   ".join(show)))
         if p.returncode != 0: sys.exit("outside.sh: %s failed: %s" % (r, (p.stderr or p.stdout).strip()[-600:]))
         untracked = [l[3:] for l in git(os.path.join(ws, r), "status", "--porcelain").split("\n") if l.startswith("??")]

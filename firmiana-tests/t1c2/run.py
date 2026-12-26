@@ -216,7 +216,7 @@ def main():
                         nlisted += 1; print("listed %s/%s %s (%s)" % (d, m, flag, identity_expect.listed("%s/%s" % (d, m), flag, expect)))
                     else: diff += 1; print("DIFF %s/%s %s" % (d, m, flag))
         runtime_cut.report()
-        refname = os.path.basename(a.ref) if os.path.basename(a.ref) not in ("firmiana", "ficus") else "merge base " + os.path.basename(os.path.dirname(a.ref))[:8]
+        refname = os.path.basename(a.ref) if os.path.basename(a.ref) not in ("fmn", "ficus") else "merge base " + os.path.basename(os.path.dirname(a.ref))[:8]
         report(diff == 0, "identity vs %s: %d C texts identical, %d differ, %d listed (the ST text of the cases; %s)" % (
             refname, same, diff, nlisted, ", ".join(IDENTITY_DIRS)))
     print("t1c2 totals: owner checks %d faults %d, TSan reports %d, %d builds" % (totals["checks"], totals["faults"], totals["tsan"], totals["builds"]))
