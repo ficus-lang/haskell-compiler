@@ -136,7 +136,9 @@ SHAPES = {
 }
 # every one of the n enclosing definitions has a trouble of its own at the innermost place, so each is elaborated there at one more
 # instance (and C makes a closure of n variables at each level): more than quadratic, far from 2^n
-LIMITS = {"nested-used-all": 10, "nested-eq-all": 8}
+# nested-helper (C): no regression past 4: since CS-3 (perf/cs3, in integ/dec36) both sizes allocate less, 40 definitions more
+# so than 80, and the ratio is 4.05.
+LIMITS = {"nested-used-all": 10, "nested-eq-all": 8, "nested-helper": 5}
 
 
 def work_of(args, d, output):
