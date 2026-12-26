@@ -112,6 +112,7 @@ compiler/src/Ficus/Mono/Eval.hs compiler/src/Ficus/Mono/Eval/** : cte t5 fixedpo
 # H22-2: residuals and static data change the C of every program that has a top level value (the compiler's own sources too)
 compiler/src/Ficus/Mono/Cte.hs compiler/src/Ficus/Mono/CGen/StaticData.hs : @c fixedpoint eco-native site
 compiler/src/Ficus/Mono/Spec*.hs compiler/src/Ficus/Mono/Spec/** compiler/src/Ficus/Mono/Erase*.hs compiler/src/Ficus/Mono/Lift*.hs : @c eco-native site
+compiler/src/Ficus/Mono/CGen/Items.hs compiler/src/Ficus/Mono/CGen/Split.hs : csplit t5     # CS-2: they read the finished C
 compiler/src/Ficus/Mono/Known*.hs compiler/src/Ficus/Mono/CGen*.hs compiler/src/Ficus/Mono/CGen/** : @c eco-native site
 compiler/src/Ficus/Mono/Embed.hs compiler/src/Ficus/Mono/Facts.hs compiler/src/Ficus/Mono/Class.hs : * -fixedpoint -pgwasm -pgpkgs -site -winself -playground -help
 compiler/src/Ficus/Mono/Ir.hs compiler/src/Ficus/Mono/ManagerOrder.hs : * -fixedpoint -pgwasm -pgpkgs -site -winself -playground -help
@@ -236,6 +237,7 @@ ficus-tests/bigmod/** : bigmod     # PERF-big
 ficus-tests/tyext/** : tyext     # FIX-tyext
 ficus-tests/k4/** : k4 goldens     # PERF-K4
 ficus-tests/w1depth/** : -     # run by hand: no gate step uses it
+ficus-tests/csplit/** terminal/src/NativeSplit.hs : csplit     # CS-2; the self-hosted compiler: devself, full runs only
 ficus-tests/devbuild/** : devbuild     # DEV-1; devself needs fixedpoint: full runs only
 ficus-tests/tcc/** : tcc     # ANN-tcc
 ficus-tests/jsid-expect.txt ficus-tests/jsid_diff.py : jsid jsc-identity elmdiff webhttp compat summary
