@@ -172,7 +172,7 @@ def main():
                         nlisted += 1; print("listed %s/%s %s (%s)" % (d, m, flag, identity_expect.listed("%s/%s" % (d, m), flag, expect)))
                     else: diff += 1; print("DIFF %s/%s %s" % (d, m, flag))
         runtime_cut.report()
-        refname = os.path.basename(a.ref) if os.path.basename(a.ref) != "fmn" else "merge base " + os.path.basename(os.path.dirname(a.ref))[:8]
+        refname = os.path.basename(a.ref) if os.path.basename(a.ref) not in ("firmiana", "firmiana") else "merge base " + os.path.basename(os.path.dirname(a.ref))[:8]
         report(diff == 0, "identity vs %s: %d C texts identical, %d differ%s (%s)" % (refname, same, diff,
                ", %d listed" % nlisted if nlisted else "", ", ".join(IDENTITY_DIRS)))
     shutil.rmtree(tmp, ignore_errors=True)
