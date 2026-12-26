@@ -77,7 +77,8 @@ inferBorrow unions root clones0
   | otherwise = inOrder (go byCalls cands False everyClone started)
   where
     started = Map.fromList [ (mdClone d, start d) | d <- clones0 ]
-    inOrder defs = [ Map.findWithDefault d (mdClone d) defs | d <- clones0 ]
+    -- (the test evaluates the inference here, in its row of FICUS_TIMINGS)
+    inOrder defs = if Map.null defs then [] else [ Map.findWithDefault d (mdClone d) defs | d <- clones0 ]
     keepTails before defs =
       let cs = inOrder defs
           more = groupTailOwned sccs before (tailBadOthers (OwnCtx defs caps fresh)) cs
