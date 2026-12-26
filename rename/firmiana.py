@@ -18,7 +18,7 @@ PROTECT = [
     # directories and repositories outside this repository
     r"ficus-planning", r"(?<![\w-])vscode-ficus[\w-]*", r"(?<![\w-])tools/fic-exe\.sh",
     # things that exist on GitHub under the old name, and commits of the past
-    r"ficus-lang/linear-algebra@[0-9a-f]+", r"(?<=ficus-lang/)ficus-git-install-test",
+    r"ficus-lang/linear-algebra@[0-9a-f]+", r"ficus-git-install-test",
     # git branch names
     r"feat/repl-fic", r"origin/ficus(?![-\w./])",
     r"(?<![\w./-])ficus(?=`?\s+\(?`?(?=[0-9a-f]*[0-9])[0-9a-f]{7,40}\b)",     # `ficus` 1a2b3c4: the branch at a commit
