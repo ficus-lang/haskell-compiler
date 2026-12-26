@@ -3,7 +3,7 @@
 # nq/run.sh starts under the exclusive gate lock. Results: the workspace's results/sieve-state/ (summary.txt).
 #   DRY=1 sh bench/sieve-state/job.sh   small limits, one round, no wait for a quiet machine, results in $S/results
 # Every step of the note at 1e10 and 1e11, one thread and eight, against primesieve 13.0: the C ceiling at each step,
-# the Ficus page sieve before (countsplit -s) and with kept state (-k), and the same with the C kernels put in (kk).
+# the Firmiana page sieve before (countsplit -s) and with kept state (-k), and the same with the C kernels put in (kk).
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd); R=$(cd "$HERE/../.." && pwd); W=$(dirname "$R"); P=$W/bench/ref/primes/bin
 export CLAUDE_CODE_TMPDIR=/home/gordon/claude-tmp
@@ -18,7 +18,7 @@ say() { echo "$*" | tee -a "$SUM"; }
 CAP="systemd-run --user --scope -q -p MemoryMax=10G -p MemorySwapMax=0 -- timeout 900"
 say "SIEVE-STATE $(date '+%F %T') commit $(git -C "$R" rev-parse --short=8 HEAD) paranoid $(cat /proc/sys/kernel/perf_event_paranoid)"
 
-# ---- the programs: the ceiling as `ficus make` compiles C, countsplit, and countsplit with the C kernels ----
+# ---- the programs: the ceiling as `fmn make` compiles C, countsplit, and countsplit with the C kernels ----
 GCC="gcc -std=c99 -O2 -g -mpopcnt -ffp-contract=off"
 $CAP $GCC "$HERE/ceiling.c" -o "$S/ceil" -lpthread || { say "FAIL build ceiling"; exit 1; }
 sh "$HERE/../mt/build.sh" "$S" || { say "FAIL build countsplit"; exit 1; }
@@ -47,20 +47,20 @@ while [ $r -le $ROUNDS ]; do
   for m in "lo $CN1 $C1" "hi $CN2 $C2"; do
     set -- $m; k=$1; want=$2; x=$3
     run "$k-primesieve-1" "$want" "$P/primesieve-v13.0" "$x" -c1 -q -t1
-    run "$k-ceil-0-ficus" "$want" "$S/ceil" -k 0 -s 0 -P 17 "$x"           # the Ficus algorithm in C
+    run "$k-ceil-0-firmiana" "$want" "$S/ceil" -k 0 -s 0 -P 17 "$x"           # the Firmiana algorithm in C
     run "$k-ceil-1-kept" "$want" "$S/ceil" -k 0 -s 1 -P 17 "$x"            # + kept state
     run "$k-ceil-2-kernels" "$want" "$S/ceil" -k 1 -s 1 -c 32768 -P 17 "$x"   # + L1 chunks, 64 kernels
     run "$k-ceil-3-pat83" "$want" "$S/ceil" -k 1 -s 1 -c 32768 -P 83 "$x"     # + pattern to 83
     run "$k-ceil-4-aligned" "$want" "$S/ceil" -a 1 -c 32768 -g 262144 "$x"    # + aligned tiers, one pass fill
     run "$k-ceil-4-aligned-512" "$want" "$S/ceil" -a 1 -c 32768 -g 524288 "$x"
-    run "$k-ficus-s-1" "$want" env FIC_WORKERS=0 "$S/countsplit" -s "$x"      # Ficus before
-    run "$k-ficus-k-1" "$want" env FIC_WORKERS=0 "$S/countsplit" -k 524288 "$x"   # Ficus, kept state
-    run "$k-ficus-kk-1" "$want" env FIC_WORKERS=0 "$S/kk" -k 524288 "$x"      # same, C kernels
+    run "$k-firmiana-s-1" "$want" env FMN_WORKERS=0 "$S/countsplit" -s "$x"      # Firmiana before
+    run "$k-firmiana-k-1" "$want" env FMN_WORKERS=0 "$S/countsplit" -k 524288 "$x"   # Firmiana, kept state
+    run "$k-firmiana-kk-1" "$want" env FMN_WORKERS=0 "$S/kk" -k 524288 "$x"      # same, C kernels
     run "$k-primesieve-8" "$want" "$P/primesieve-v13.0" "$x" -c1 -q -t8
     run "$k-ceil-4-aligned-8" "$want" "$S/ceil" -a 1 -c 32768 -g 524288 -t 8 "$x"
-    run "$k-ficus-s-8" "$want" env FIC_WORKERS=8 "$S/countsplit" -s "$x"
-    run "$k-ficus-k-8" "$want" env FIC_WORKERS=8 "$S/countsplit" -k 524288 "$x"
-    run "$k-ficus-kk-8" "$want" env FIC_WORKERS=8 "$S/kk" -k 524288 "$x"
+    run "$k-firmiana-s-8" "$want" env FMN_WORKERS=8 "$S/countsplit" -s "$x"
+    run "$k-firmiana-k-8" "$want" env FMN_WORKERS=8 "$S/countsplit" -k 524288 "$x"
+    run "$k-firmiana-kk-8" "$want" env FMN_WORKERS=8 "$S/kk" -k 524288 "$x"
   done
   r=$((r + 1))
 done

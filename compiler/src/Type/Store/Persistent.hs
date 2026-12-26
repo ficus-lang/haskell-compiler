@@ -1,5 +1,5 @@
 {-# LANGUAGE BangPatterns, UnboxedTuples #-}
--- Ficus (T5-A4): the store of the type checker as a persistent value threaded through a state monad (see Type.Store,
+-- Firmiana (T5-A4): the store of the type checker as a persistent value threaded through a state monad (see Type.Store,
 -- which chooses it): every reference is an Int, the cells are in one IntMap per type of cell.  No IO, no exceptions, no
 -- coercions.
 --
@@ -104,8 +104,8 @@ instance Monad (M d) where
             M next -> next s1
 
 
--- | Ficus (STACK-1): `step` again and again from `start`, until it gives Right.  In Ficus this is a loop
--- (kernel/Compiler/Type/Store/Persistent.fic): a recursion through `>>=` keeps a C frame for each round there.
+-- | Firmiana (STACK-1): `step` again and again from `start`, until it gives Right.  In Firmiana this is a loop
+-- (kernel/Compiler/Type/Store/Persistent.fmn): a recursion through `>>=` keeps a C frame for each round there.
 loop :: (s -> M d (Either s a)) -> s -> M d a
 loop step start =
   M $ \s0 -> go start s0

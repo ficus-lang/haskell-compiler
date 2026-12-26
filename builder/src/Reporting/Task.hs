@@ -15,7 +15,7 @@ module Reporting.Task
 -- TASKS
 
 
--- T5-A1r: first order (rank 1, so it can be translated to Ficus).
+-- T5-A1r: first order (rank 1, so it can be translated to Firmiana).
 
 
 newtype Task x a =

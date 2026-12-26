@@ -6,8 +6,8 @@ module CommandIO
   )
   where
 
--- WIN-D3: what `ficus run` and `ficus test` ask the system for beyond `make`. The translated compiler has this module by hand
--- (ficus-tools/t5/kernel/Terminal/CommandIO.fic): duplicated handles, times and text with a given encoding have no rule in t5.
+-- WIN-D3: what `fmn run` and `fmn test` ask the system for beyond `make`. The translated compiler has this module by hand
+-- (firmiana-tools/t5/kernel/Terminal/CommandIO.fmn): duplicated handles, times and text with a given encoding have no rule in t5.
 
 import qualified Control.Exception as E
 import qualified Data.Time.Clock.POSIX as Time

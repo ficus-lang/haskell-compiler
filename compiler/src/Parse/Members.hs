@@ -1,5 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
--- Ficus (ATTACH, stage A1): the `where` block after a custom type declaration, and the check that
+-- Firmiana (ATTACH, stage A1): the `where` block after a custom type declaration, and the check that
 -- a type alias has none.
 --
 --     type Money = Money Int

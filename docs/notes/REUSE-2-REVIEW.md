@@ -21,7 +21,7 @@ Three attack programs, now gate cases:
 Each function also runs with the first 0 to 4 levels of its argument new, so every cell of a pattern is met unique and
 shared.
 
-Six switch settings, gcc and clang, `-O2` with `FIC_CHECK`, `FIC_DROP_ALL`, `FIC_STATS`, and `-O1` with ASan and
+Six switch settings, gcc and clang, `-O2` with `FMN_CHECK`, `FMN_DROP_ALL`, `FMN_STATS`, and `-O1` with ASan and
 UBSan: one output, equal to Elm 0.19.3's, 0 live objects, no report. tcc and wasm32: equal.
 
 ## The questions
@@ -29,11 +29,11 @@ UBSan: one output, equal to Elm 0.19.3's, 0 live objects, no report. tcc and was
 1. **A cell reused while something points into it: not found.** Pattern variables are loaded when the arm starts, before any
    count is tested. A view from an outer match has its own count, so its cell is seen as shared.
 2. **Counts above 1, MT: sound.** A token is made only
-   where `FIC_RC_READ(x) == 1`; a flagged count is never 1, and the crossing walk flags every cell two domains can reach. The
-   claim holds: `fic_drop_shared` releases, it never makes a token. A cell moved to this domain is freed, not reused
-   (`fic_reuse` sees the crossed bit). F8Reuse: 112 runs (`-O2`, ThreadSanitizer, ASan with `FIC_CHECK`; 0 and 4 workers),
-   one output, no report. `-DFIC_DROP_ALL` with workers stops on a double free in every setting, all
-   off included: older than REUSE-2, as PT1-REV found; with `FIC_WORKERS=0` it passes.
+   where `FMN_RC_READ(x) == 1`; a flagged count is never 1, and the crossing walk flags every cell two domains can reach. The
+   claim holds: `fmn_drop_shared` releases, it never makes a token. A cell moved to this domain is freed, not reused
+   (`fmn_reuse` sees the crossed bit). F8Reuse: 112 runs (`-O2`, ThreadSanitizer, ASan with `FMN_CHECK`; 0 and 4 workers),
+   one output, no report. `-DFMN_DROP_ALL` with workers stops on a double free in every setting, all
+   off included: older than REUSE-2, as PT1-REV found; with `FMN_WORKERS=0` it passes.
 3. **Owned scrutinee: sound.** Ownership is a choice of signature that the Rc pass and RcCheck follow. A scrutinee that is
    not a variable, or is a view, is not specialized.
 4. **Volatile loads: correct.** Reading a plain object through a volatile lvalue is defined in C99; only the speed depends on
@@ -49,7 +49,7 @@ Missing fault kind: two field indices of one cell swapped (RcCheck checks it); a
 
 ## The two losses
 
-**lisp, 2b (+1.7% instructions).** `FIC_STATS`, 2b on against off: 17,168,730 more allocations and as many fewer
+**lisp, 2b (+1.7% instructions).** `FMN_STATS`, 2b on against off: 17,168,730 more allocations and as many fewer
 reuse hits; 45,220,080 more dups and drops.
 
 - *A parameter's token takes an application that a better token had.* `evalForm`, `Just value -> Ok value` on the result

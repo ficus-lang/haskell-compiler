@@ -44,7 +44,7 @@ stepBudget =
   2000000
 
 
--- Ficus (ATTACH A3): a custom type may take the place of one of Elm's `number`, `comparable` and `appendable`
+-- Firmiana (ATTACH A3): a custom type may take the place of one of Elm's `number`, `comparable` and `appendable`
 -- variables when it has the members that the variable stands for (Type.Members builds the policy from the member
 -- table).  `noPolicy` is Elm's rule: no custom type does.
 --
@@ -111,8 +111,8 @@ errorDescriptor =
 -- CPS UNIFIER
 
 
--- Ficus (T5-SO): a continuation's result is a Slice.Step (an Answer, or the rest of the work)
--- Ficus (T5-A4): the result is always an Answer (it was `forall r. ... IO r`, and a runaway an exception): a continuation
+-- Firmiana (T5-SO): a continuation's result is a Slice.Step (an Answer, or the rest of the work)
+-- Firmiana (T5-A4): the result is always an Answer (it was `forall r. ... IO r`, and a runaway an exception): a continuation
 -- is only ever called last, so `abortRunaway` ends the whole call by not calling any
 newtype Unify a =
   Unify (

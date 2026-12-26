@@ -20,7 +20,7 @@ import qualified System.Exit as Exit
 import System.IO (hPutStrLn, stderr)
 import qualified Text.PrettyPrint.ANSI.Leijen as P
 
-import qualified Ficus.Dist as Dist
+import qualified Firmiana.Dist as Dist
 import Reporting.Suggest as Suggest
 import Terminal.Internal
 

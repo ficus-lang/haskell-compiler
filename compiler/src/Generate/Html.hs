@@ -11,7 +11,7 @@ import qualified Data.ByteString.Builder as B
 import Literals (b)
 
 import qualified AST.Prim.Module as Module
-import qualified Ficus.ScriptEscape as ScriptEscape
+import qualified Firmiana.ScriptEscape as ScriptEscape
 
 
 

@@ -1,0 +1,10 @@
+-- NO ATTACHED FUNCTION ------------------------------------------- src/Main.fmn
+
+This `sum` call needs `T` to have an attached `add` function, but `T` has only
+`mul` and `zero`.
+
+26|     Debug.log "r" (sum [ T 1 ]) |> always ()
+                       ^^^
+Add it to the `where` block of `T`:
+
+    add : T -> T -> T

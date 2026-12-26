@@ -6,9 +6,9 @@ The C stays byte identical. No decision of a pass changes; what a pass found aga
 
 1. **`captures` once per program.** Inlining, the known-function pass, the RC checks and C generation each made the table of captured
    variables for every definition or check they looked at. Each now makes it once for the program it has.
-2. **`newCaps`** (`Ficus.Mono.Known`) reads each new body once, for the variables used and bound in it, and then grows the captures of the
+2. **`newCaps`** (`Firmiana.Mono.Known`) reads each new body once, for the variables used and bound in it, and then grows the captures of the
    new closures until nothing is added.
-3. **`outOfCycle`** (`Ficus.Mono.InlineScope`): the table without the admitted functions of a cycle is made once per cycle, not once per
+3. **`outOfCycle`** (`Firmiana.Mono.InlineScope`): the table without the admitted functions of a cycle is made once per cycle, not once per
    function in it.
 
 ## Slice 6: the borrow inference
@@ -31,7 +31,7 @@ A new rule: put what does not depend on ownership in `factsOf`, and let the roun
 
 ## Measurements
 
-25 Dec 2026, kernel 7.3.11, the compiler's own source to C, `FICUS_TIMINGS=1`, means of 2, serial. Haskell: `+RTS -xn -A16m -M9g`;
+25 Dec 2026, kernel 7.3.11, the compiler's own source to C, `FIRMIANA_TIMINGS=1`, means of 2, serial. Haskell: `+RTS -xn -A16m -M9g`;
 self-hosted: clang -O2. Before is integ/dec36 608a06ee3; both sides compile the source of this branch, and give the same C.
 
 | | wall | CPU | peak | RC insertion | borrow inference in it | inline | known functions |
@@ -41,7 +41,7 @@ self-hosted: clang -O2. Before is integ/dec36 608a06ee3; both sides compile the 
 | self-hosted before | 79.1 s | 77.0 s | 0.88 GB | 23.1 s | 18.7 s | 4.3 s | 6.8 s |
 | self-hosted after | 60.3 s | 58.7 s | 0.88 GB | 9.7 s | 5.4 s | 1.7 s | 5.4 s |
 
-The Haskell peak is 0.2 GB higher with FICUS_TIMINGS=1 (not measured without it).
+The Haskell peak is 0.2 GB higher with FIRMIANA_TIMINGS=1 (not measured without it).
 
 Test programs: 673 compiles give the same C, `.mono` and `.types` (with `--no-rc` and `--target=wasm` among them), 356 are refused by both;
 one refused program differs in its progress line only (the known race of the printer thread).

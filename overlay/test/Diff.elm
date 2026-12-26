@@ -1,10 +1,10 @@
-module FicusTest.Diff exposing
+module FirmianaTest.Diff exposing
     ( Change(..)
     , diff
     )
 
 -- TEST-1: copied from node-test-runner 0.19.1-revision12 (elm/src/Test/Runner/Node/Vendor/Diff.elm), BSD-3-Clause, overlay/test/LICENSE;
--- only the module names are changed, so that `ficus test` prints failures as elm-test does.
+-- only the module names are changed, so that `fmn test` prints failures as elm-test does.
 
 {-| Compares two list and returns how they have changed.
 Each function internally uses Wu's [O(NP) algorithm](http://myerslab.mpi-cbg.de/wp-content/uploads/2014/06/np_diff.pdf).

@@ -1,5 +1,5 @@
 #!/bin/sh
-# COMPAT-1 / G48: elmdiff over the full corpus, A = official Elm 0.19.3, B = the current Ficus binary.
+# COMPAT-1 / G48: elmdiff over the full corpus, A = official Elm 0.19.3, B = the current Firmiana binary.
 # Night queue step:  nq/submit.sh compat-elmdiff <this worktree> <commit> run:nq/jobs-extra/compat-elmdiff.sh
 # nq runs it as `sh FILE` from the worktree; the workspace root is the worktree's parent directory.
 # Modes (all that elmdiff has): packages check (make, no files) and docs (--docs); applications dev, debug, optimize.
@@ -31,8 +31,8 @@ else
   cp -r --reflink=auto elm-home-difftest/0.19.3 "$HOME_COPY/"
 fi
 
-# B reads FICUS_HOME first (R1); make both compilers use the same ELM_HOME that elmdiff sets
-unset FICUS_HOME
+# B reads FIRMIANA_HOME first (R1); make both compilers use the same ELM_HOME that elmdiff sets
+unset FIRMIANA_HOME
 
 {
   echo "compat-elmdiff start $(date '+%F %T')"

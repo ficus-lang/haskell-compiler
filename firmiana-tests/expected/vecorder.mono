@@ -1,0 +1,515 @@
+-- mono: stage (iii) slice 3b, modules=22
+-- module author/project:VecOrder (project)
+clone c0   def: author/project:VecOrder.total   key: ()   kind: function   init: 0   needs: 
+clone c1   def: author/project:VecOrder.tag   key: ()   kind: function   init: 1   needs: 
+clone c2   def: author/project:VecOrder.main   key: ()   kind: value   init: 2   needs: 
+-- module author/project:Vector (project)
+mark author/project:Vector.withCapacity   v0=any+element
+mark author/project:Vector.unsafeSwap   v0=any+element
+mark author/project:Vector.unsafeSet   v0=any+element
+mark author/project:Vector.unsafeGet   v0=any+element
+mark author/project:Vector.toIndexedHelp   v0=any+element
+mark author/project:Vector.foldrHelp   v0=any+element v1=any
+mark author/project:Vector.foldlHelp   v0=any+element v1=any
+mark author/project:Vector.sortWith   v0=any+element
+mark author/project:Vector.sortMember   v0=comparable+element
+mark author/project:Vector.sortPerm   v0=comparable+element
+mark author/project:Vector.fromList   v0=any+element
+mark author/project:Vector.toList   v0=any+element
+mark author/project:Vector.repeat   v0=any+element
+mark author/project:Vector.length   v0=any+element
+mark author/project:Vector.update   v0=any+element
+mark author/project:Vector.isEmpty   v0=any+element
+mark author/project:Vector.toIndexedList   v0=any+element
+mark author/project:Vector.reverseInPlace   v0=any+element
+mark author/project:Vector.append   v0=any+element
+mark author/project:Vector.slice   v0=any+element
+mark author/project:Vector.foldr   v0=any+element v1=any
+mark author/project:Vector.foldl   v0=any+element v1=any
+mark author/project:Vector.empty   v0=any+element
+mark author/project:Vector.swap   v0=any+element
+mark author/project:Vector.sort   v0=comparable+element
+mark author/project:Vector.push   v0=any+element
+mark author/project:Vector.mapHelp   v0=any+element v1=any+element
+mark author/project:Vector.singleton   v0=any+element
+mark author/project:Vector.filterHelp   v0=any+element
+mark author/project:Vector.filter   v0=any+element
+mark author/project:Vector.permuteHelp   v0=any+element
+mark author/project:Vector.permute   v0=any+element
+mark author/project:Vector.indexedMapHelp   v0=any+element v1=any+element
+mark author/project:Vector.indexedMap   v0=any+element v1=any+element
+mark author/project:Vector.initializeHelp   v0=any+element
+mark author/project:Vector.initialize   v0=any+element
+mark author/project:Vector.sortPermMember   v0=comparable+element
+mark author/project:Vector.set   v0=any+element
+mark author/project:Vector.map   v0=any+element v1=any+element
+mark author/project:Vector.sortBy   v0=any+element v1=comparable+element
+mark author/project:Vector.get   v0=any+element
+clone c3   def: author/project:Vector.fmnVectorOverlay   key: ()   kind: value   init: 0   needs: 
+clone c4   def: author/project:Vector.sortIdx   key: ()   kind: function   init: 12   needs: 
+-- program: 29 clones, reachable from main, dependencies first
+clone c19   def: author/project:Vector.initializeHelp   key: (v0=type elm/core:Basics.Int)   name: initializeHelp__i64   kind: function   params: i:i64 n:i64 f:ref acc:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
+      Local i :: i64
+      Local n :: i64
+    Local acc :: ref
+    Call :: ref
+      Global c19 :: ref
+      Call :: i64
+        Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+        Local i :: i64
+        Lit 1 :: i64
+      Local n :: i64
+      Local f :: ref
+      Call :: ref
+        Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+        Call :: i64
+          Local f :: ref
+          Local i :: i64
+        Local acc :: ref
+clone c2   def: author/project:Vector.initialize   key: (v0=type elm/core:Basics.Int)   name: initialize__i64   kind: function   params: n:i64 f:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.le (v0=type elm/core:Basics.Int) :: ref
+      Local n :: i64
+      Lit 0 :: i64
+    Kernel elm/core:Vector.empty (v0=type elm/core:Basics.Int) :: ref
+    Call :: ref
+      Global c19 :: ref
+      Lit 0 :: i64
+      Local n :: i64
+      Local f :: ref
+      Call :: ref
+        Kernel elm/core:Vector.withCapacity (v0=type elm/core:Basics.Int) :: ref
+        Local n :: i64
+clone c4   def: author/project:VecOrder.tag   key: ()   kind: function   params: s:ref x:i64   result: i64
+  Call :: i64
+    Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+    Local s :: ref
+    Local x :: i64
+clone c3   def: author/project:VecOrder.lambda@30:46   key: ()   kind: function   params: i:i64   result: i64   lifted-from: c1
+  Call :: i64
+    Global c4 :: ref
+    Lit "init" :: ref
+    Call :: i64
+      Kernel elm/core:Basics.mul (v0=type elm/core:Basics.Int) :: ref
+      Local i :: i64
+      Lit 10 :: i64
+clone c20   def: author/project:Vector.indexedMapHelp   key: (v0=type elm/core:Basics.Int; v1=type elm/core:Basics.Int)   name: indexedMapHelp__i64__i64   kind: function   params: i:i64 n:i64 f:ref v:ref acc:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
+      Local i :: i64
+      Local n :: i64
+    Local acc :: ref
+    Call :: ref
+      Global c20 :: ref
+      Call :: i64
+        Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+        Local i :: i64
+        Lit 1 :: i64
+      Local n :: i64
+      Local f :: ref
+      Local v :: ref
+      Call :: ref
+        Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+        Call :: i64
+          Local f :: ref
+          Local i :: i64
+          Call :: i64
+            Kernel elm/core:Vector.unsafeGet (v0=type elm/core:Basics.Int) :: ref
+            Local i :: i64
+            Local v :: ref
+        Local acc :: ref
+clone c5   def: author/project:Vector.indexedMap   key: (v0=type elm/core:Basics.Int; v1=type elm/core:Basics.Int)   name: indexedMap__i64__i64   kind: function   params: f:ref v:ref   result: ref
+  Call :: ref
+    Global c20 :: ref
+    Lit 0 :: i64
+    Call :: i64
+      Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
+      Local v :: ref
+    Local f :: ref
+    Local v :: ref
+    Call :: ref
+      Kernel elm/core:Vector.withCapacity (v0=type elm/core:Basics.Int) :: ref
+      Call :: i64
+        Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
+        Local v :: ref
+clone c6   def: author/project:VecOrder.lambda@36:44   key: ()   kind: function   params: i:i64 x:i64   result: i64   lifted-from: c1
+  Call :: i64
+    Global c4 :: ref
+    Lit "imap" :: ref
+    Call :: i64
+      Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+      Local i :: i64
+      Local x :: i64
+clone c7   def: author/project:Vector.update   key: (v0=type elm/core:Basics.Int)   name: update__i64   kind: function   params: i:i64 f:ref v:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.and () :: ref
+      Call :: enum
+        Kernel elm/core:Basics.le (v0=type elm/core:Basics.Int) :: ref
+        Lit 0 :: i64
+        Local i :: i64
+      Call :: enum
+        Kernel elm/core:Basics.lt (v0=type elm/core:Basics.Int) :: ref
+        Local i :: i64
+        Call :: i64
+          Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
+          Local v :: ref
+    Let x@176:13 :: ref
+      Call :: i64
+        Kernel elm/core:Vector.unsafeGet (v0=type elm/core:Basics.Int) :: ref
+        Local i :: i64
+        Local v :: ref
+      Call :: ref
+        Kernel elm/core:Vector.unsafeSet (v0=type elm/core:Basics.Int) :: ref
+        Local i :: i64
+        Call :: i64
+          Local f :: ref
+          Local x@176:13 :: i64
+        Local v :: ref
+    Local v :: ref
+clone c8   def: author/project:VecOrder.lambda@42:60   key: ()   kind: function   params: x:i64   result: i64   lifted-from: c1
+  Call :: i64
+    Global c4 :: ref
+    Lit "upd-fn" :: ref
+    Call :: i64
+      Kernel elm/core:Basics.mul (v0=type elm/core:Basics.Int) :: ref
+      Local x :: i64
+      Lit 7 :: i64
+clone c21   def: author/project:Vector.foldrHelp   key: (v0=type elm/core:Basics.Int; v1=i64)   name: foldrHelp__i64__i64   kind: function   params: i:i64 f:ref acc:i64 v:ref   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.lt (v0=type elm/core:Basics.Int) :: ref
+      Local i :: i64
+      Lit 0 :: i64
+    Local acc :: i64
+    Call :: i64
+      Global c21 :: ref
+      Call :: i64
+        Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
+        Local i :: i64
+        Lit 1 :: i64
+      Local f :: ref
+      Call :: i64
+        Local f :: ref
+        Call :: i64
+          Kernel elm/core:Vector.unsafeGet (v0=type elm/core:Basics.Int) :: ref
+          Local i :: i64
+          Local v :: ref
+        Local acc :: i64
+      Local v :: ref
+clone c9   def: author/project:Vector.foldr   key: (v0=type elm/core:Basics.Int; v1=i64)   name: foldr__i64__i64   kind: function   params: f:ref acc:i64 v:ref   result: i64
+  Call :: i64
+    Global c21 :: ref
+    Call :: i64
+      Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
+      Call :: i64
+        Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
+        Local v :: ref
+      Lit 1 :: i64
+    Local f :: ref
+    Local acc :: i64
+    Local v :: ref
+clone c10   def: author/project:VecOrder.lambda@45:39   key: ()   kind: function   params: x:i64 acc:i64   result: i64   lifted-from: c1
+  Call :: i64
+    Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+    Call :: i64
+      Global c4 :: ref
+      Lit "foldr" :: ref
+      Local x :: i64
+    Local acc :: i64
+clone c22   def: author/project:Vector.foldlHelp   key: (v0=type elm/core:Basics.Int; v1=i64)   name: foldlHelp__i64__i64   kind: function   params: i:i64 n:i64 f:ref acc:i64 v:ref   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
+      Local i :: i64
+      Local n :: i64
+    Local acc :: i64
+    Call :: i64
+      Global c22 :: ref
+      Call :: i64
+        Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+        Local i :: i64
+        Lit 1 :: i64
+      Local n :: i64
+      Local f :: ref
+      Call :: i64
+        Local f :: ref
+        Call :: i64
+          Kernel elm/core:Vector.unsafeGet (v0=type elm/core:Basics.Int) :: ref
+          Local i :: i64
+          Local v :: ref
+        Local acc :: i64
+      Local v :: ref
+clone c11   def: author/project:Vector.foldl   key: (v0=type elm/core:Basics.Int; v1=i64)   name: foldl__i64__i64   kind: function   params: f:ref acc:i64 v:ref   result: i64
+  Call :: i64
+    Global c22 :: ref
+    Lit 0 :: i64
+    Call :: i64
+      Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
+      Local v :: ref
+    Local f :: ref
+    Local acc :: i64
+    Local v :: ref
+clone c12   def: author/project:VecOrder.lambda@48:39   key: ()   kind: function   params: x:i64 acc:i64   result: i64   lifted-from: c1
+  Call :: i64
+    Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+    Call :: i64
+      Global c4 :: ref
+      Lit "foldl" :: ref
+      Local x :: i64
+    Local acc :: i64
+clone c13   def: author/project:VecOrder.lambda@51:60   key: ()   kind: function   params: x:i64   result: i64   lifted-from: c1
+  Call :: i64
+    Global c4 :: ref
+    Lit "never" :: ref
+    Local x :: i64
+clone c23   def: author/project:Vector.mapHelp   key: (v0=type elm/core:Basics.Int; v1=type elm/core:Basics.Int)   name: mapHelp__i64__i64   kind: function   params: i:i64 n:i64 f:ref v:ref acc:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
+      Local i :: i64
+      Local n :: i64
+    Local acc :: ref
+    Call :: ref
+      Global c23 :: ref
+      Call :: i64
+        Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+        Local i :: i64
+        Lit 1 :: i64
+      Local n :: i64
+      Local f :: ref
+      Local v :: ref
+      Call :: ref
+        Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+        Call :: i64
+          Local f :: ref
+          Call :: i64
+            Kernel elm/core:Vector.unsafeGet (v0=type elm/core:Basics.Int) :: ref
+            Local i :: i64
+            Local v :: ref
+        Local acc :: ref
+clone c14   def: author/project:Vector.map   key: (v0=type elm/core:Basics.Int; v1=type elm/core:Basics.Int)   name: map__i64__i64   kind: function   params: f:ref v:ref   result: ref
+  Call :: ref
+    Global c23 :: ref
+    Lit 0 :: i64
+    Call :: i64
+      Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
+      Local v :: ref
+    Local f :: ref
+    Local v :: ref
+    Call :: ref
+      Kernel elm/core:Vector.withCapacity (v0=type elm/core:Basics.Int) :: ref
+      Call :: i64
+        Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
+        Local v :: ref
+clone c15   def: author/project:VecOrder.lambda@33:37   key: ()   kind: function   params: x:i64   result: i64   lifted-from: c1
+  Call :: i64
+    Global c4 :: ref
+    Lit "map" :: ref
+    Call :: i64
+      Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+      Local x :: i64
+      Lit 1 :: i64
+clone c24   def: author/project:Vector.reverseInPlace   key: (v0=type elm/core:Basics.Int)   name: reverseInPlace__i64   kind: function   params: i:i64 v:ref   result: ref
+  Let j@308:9 :: ref
+    Call :: i64
+      Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
+      Call :: i64
+        Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
+        Call :: i64
+          Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
+          Local v :: ref
+        Lit 1 :: i64
+      Local i :: i64
+    If :: ref
+      Call :: enum
+        Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
+        Local i :: i64
+        Local j@308:9 :: i64
+      Local v :: ref
+      Call :: ref
+        Global c24 :: ref
+        Call :: i64
+          Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+          Local i :: i64
+          Lit 1 :: i64
+        Call :: ref
+          Kernel elm/core:Vector.unsafeSwap (v0=type elm/core:Basics.Int) :: ref
+          Local i :: i64
+          Local j@308:9 :: i64
+          Local v :: ref
+clone c25   def: author/project:Vector.filterHelp   key: (v0=type elm/core:Basics.Int)   name: filterHelp__i64   kind: function   params: i:i64 p:ref v:ref acc:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.lt (v0=type elm/core:Basics.Int) :: ref
+      Local i :: i64
+      Lit 0 :: i64
+    Local acc :: ref
+    Let x@299:13 :: ref
+      Call :: i64
+        Kernel elm/core:Vector.unsafeGet (v0=type elm/core:Basics.Int) :: ref
+        Local i :: i64
+        Local v :: ref
+      Call :: ref
+        Global c25 :: ref
+        Call :: i64
+          Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
+          Local i :: i64
+          Lit 1 :: i64
+        Local p :: ref
+        Local v :: ref
+        If :: ref
+          Call :: enum
+            Local p :: ref
+            Local x@299:13 :: i64
+          Call :: ref
+            Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+            Local x@299:13 :: i64
+            Local acc :: ref
+          Local acc :: ref
+clone c16   def: author/project:Vector.filter   key: (v0=type elm/core:Basics.Int)   name: filter__i64   kind: function   params: p:ref v:ref   result: ref
+  Call :: ref
+    Global c24 :: ref
+    Lit 0 :: i64
+    Call :: ref
+      Global c25 :: ref
+      Call :: i64
+        Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
+        Call :: i64
+          Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
+          Local v :: ref
+        Lit 1 :: i64
+      Local p :: ref
+      Local v :: ref
+      Kernel elm/core:Vector.empty (v0=type elm/core:Basics.Int) :: ref
+clone c17   def: author/project:VecOrder.lambda@39:40   key: ()   kind: function   params: x:i64   result: enum   lifted-from: c1
+  Call :: enum
+    Kernel elm/core:Basics.gt (v0=type elm/core:Basics.Int) :: ref
+    Call :: i64
+      Global c4 :: ref
+      Lit "filter" :: ref
+      Local x :: i64
+    Lit 1 :: i64
+clone c26   def: elm/core:Basics.add@value   key: ()   kind: function   params: _kv26_0:i64 _kv26_1:i64   result: i64
+  Call :: i64
+    Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+    Local _kv26_0 :: i64
+    Local _kv26_1 :: i64
+clone c18   def: author/project:VecOrder.total   key: ()   kind: function   params: v:ref   result: i64
+  Call :: i64
+    Global c11 :: ref
+    Global c26 :: ref
+    Lit 0 :: i64
+    Local v :: ref
+clone c1   def: init   key: ()   kind: function   params: _a0:unit   result: struct(unit,ref)   lifted-from: c0
+  Let b@29:21 :: struct(unit,ref)
+    Call :: ref
+      Global c2 :: ref
+      Lit 3 :: i64
+      Global c3 :: ref
+    Let d@35:21 :: struct(unit,ref)
+      Call :: ref
+        Global c5 :: ref
+        Global c6 :: ref
+        Local b@29:21 :: ref
+      Let f@41:21 :: struct(unit,ref)
+        Call :: ref
+          Global c7 :: ref
+          Call :: i64
+            Global c4 :: ref
+            Lit "upd-index" :: ref
+            Lit 1 :: i64
+          Global c8 :: ref
+          Local d@35:21 :: ref
+        Let g@44:21 :: struct(unit,ref)
+          Call :: i64
+            Global c9 :: ref
+            Global c10 :: ref
+            Lit 0 :: i64
+            Local f@41:21 :: ref
+          Let h@47:21 :: struct(unit,ref)
+            Call :: i64
+              Global c11 :: ref
+              Global c12 :: ref
+              Lit 0 :: i64
+              Local f@41:21 :: ref
+            Let k@50:21 :: struct(unit,ref)
+              Call :: ref
+                Global c7 :: ref
+                Call :: i64
+                  Global c4 :: ref
+                  Lit "out-index" :: ref
+                  Lit 9 :: i64
+                Global c13 :: ref
+                Local f@41:21 :: ref
+              Let a@26:21 :: struct(unit,ref)
+                Call :: ref
+                  Kernel elm/core:Vector.fromList (v0=type elm/core:Basics.Int) :: ref
+                  List :: ref
+                    Call :: i64
+                      Global c4 :: ref
+                      Lit "lit1" :: ref
+                      Lit 1 :: i64
+                    Call :: i64
+                      Global c4 :: ref
+                      Lit "lit2" :: ref
+                      Lit 2 :: i64
+                    Call :: i64
+                      Global c4 :: ref
+                      Lit "lit3" :: ref
+                      Lit 3 :: i64
+                Let c@32:21 :: struct(unit,ref)
+                  Call :: ref
+                    Global c14 :: ref
+                    Global c15 :: ref
+                    Local a@26:21 :: ref
+                  Let e@38:21 :: struct(unit,ref)
+                    Call :: ref
+                      Global c16 :: ref
+                      Global c17 :: ref
+                      Local c@32:21 :: ref
+                    Seq :: struct(unit,ref)
+                      Call :: ref
+                        Kernel elm/core:Debug.log (v0=type (elm/core:List.List elm/core:Basics.Int)) :: ref
+                        Lit "result" :: ref
+                        List :: ref
+                          Call :: i64
+                            Global c18 :: ref
+                            Local a@26:21 :: ref
+                          Call :: i64
+                            Global c18 :: ref
+                            Local b@29:21 :: ref
+                          Call :: i64
+                            Global c18 :: ref
+                            Local c@32:21 :: ref
+                          Call :: i64
+                            Global c18 :: ref
+                            Local d@35:21 :: ref
+                          Call :: i64
+                            Global c18 :: ref
+                            Local e@38:21 :: ref
+                          Local g@44:21 :: i64
+                          Local h@47:21 :: i64
+                          Call :: i64
+                            Global c18 :: ref
+                            Local k@50:21 :: ref
+                      Tuple :: struct(unit,ref)
+                        Lit () :: unit
+                        Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
+clone c27   def: update   key: ()   kind: function   params: _a0:unit m:unit   result: struct(unit,ref)   lifted-from: c0
+  Tuple :: struct(unit,ref)
+    Local m :: unit
+    Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
+clone c28   def: subscriptions   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c0
+  Kernel elm/core:Platform.Sub.none (v0=unit) :: ref
+clone c0   def: author/project:VecOrder.main   key: ()   kind: value   params:    result: ref
+  Call :: ref
+    Kernel elm/core:Platform.worker (v0=unit; v1=unit; v2=unit) :: ref
+    Global c1 :: ref
+    Global c27 :: ref
+    Global c28 :: ref

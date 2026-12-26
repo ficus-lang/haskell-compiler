@@ -26,7 +26,7 @@ import System.FilePath ((</>))
 import qualified System.FilePath as FP
 
 import qualified Elm.Outline as Outline
-import qualified Ficus.Manifest as Manifest
+import qualified Firmiana.Manifest as Manifest
 import qualified Json.Decode as D
 import qualified Json.Encode as E
 import qualified Json.String as Json
@@ -84,7 +84,7 @@ path dir parts =
 
 
 -- | The elm.json of DIR/.playground-build, which has the directories inside the folder at the same places. Directories outside it
--- become absolute paths (`..` would lead elsewhere from one level down): then the outline is written anew, with its "ficus" object.
+-- become absolute paths (`..` would lead elsewhere from one level down): then the outline is written anew, with its "firmiana" object.
 -- Without such a directory, or when it cannot be decoded, the bytes stay as they are.
 buildOutline :: FilePath -> [SourceDir] -> BS.ByteString -> IO BS.ByteString
 buildOutline dir dirs bytes =
@@ -95,7 +95,7 @@ buildOutline dir dirs bytes =
             case map (toRoot dir) dirs of
               first : rest ->
                 do  let outline = Outline.App (app { Outline._app_source_dirs = NE.List first rest })
-                    return (LBS.toStrict (B.toLazyByteString (E.encode (Manifest.withFicus (Manifest.rawField "ficus" bytes) (Outline.encode outline)))))
+                    return (LBS.toStrict (B.toLazyByteString (E.encode (Manifest.withFirmiana (Manifest.rawField "firmiana" bytes) (Outline.encode outline)))))
               [] -> return bytes
           _ -> return bytes
 

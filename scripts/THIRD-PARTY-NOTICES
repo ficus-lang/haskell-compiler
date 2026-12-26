@@ -1,6 +1,6 @@
-THIRD-PARTY NOTICES for the `ficus` binary (Linux x86-64, statically linked)
+THIRD-PARTY NOTICES for the `fmn` binary (Linux x86-64, statically linked)
 
-Ficus is a fork of the Elm compiler (Copyright 2012-present Evan Czaplicki, BSD-3-Clause): see the file LICENSE.
+Firmiana is a fork of the Elm compiler (Copyright 2012-present Evan Czaplicki, BSD-3-Clause): see the file LICENSE.
 The binary also contains the software listed below. Each part stays under its own licence.
 
  1. GMP (LGPL): written offer
@@ -8,9 +8,9 @@ The binary also contains the software listed below. Each part stays under its ow
  3. System libraries: musl, ncurses, zlib
  4. Haskell libraries
  5. C code bundled inside the crypton library
- 6. Code in the runtime that ficus embeds (and copies into the programs it builds)
- 7. Elm packages embedded in ficus
- 8. marked and the Source fonts (used by `ficus reactor`)
+ 6. Code in the runtime that fmn embeds (and copies into the programs it builds)
+ 7. Elm packages embedded in fmn
+ 8. marked and the Source fonts (used by `fmn reactor`)
 
 ====================================================================================================
 1. GMP 6.3.0 (GNU Multiple Precision Arithmetic Library): LGPL-3.0-or-later
@@ -20,7 +20,7 @@ This program uses the GMP library, Copyright Free Software Foundation, Inc., lin
 Lesser General Public License version 3 (or later); both that licence and the GNU General Public License version 3, which it
 builds on, follow. GMP source: https://gmplib.org/ (the build uses Alpine Linux 3.20's package of GMP 6.3.0, unmodified).
 
-WRITTEN OFFER. The object files of ficus, the compiled libraries it is linked from, and the build and link scripts needed to
+WRITTEN OFFER. The object files of fmn, the compiled libraries it is linked from, and the build and link scripts needed to
 link it again with a modified version of GMP are available on request from the person who sent you this tarball. The offer is
 valid for at least three years from the date you received the tarball, at no more than the cost of providing the copy.
 
@@ -5035,7 +5035,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 curve25519-donna (Copyright 2008 Google Inc.) and ed25519-donna (Andrew M.): released into the public domain.
 
 ====================================================================================================
-6. runtime/fic_fdlibm.h: fdlibm, V8 and musl libm
+6. runtime/fmn_fdlibm.h: fdlibm, V8 and musl libm
 ====================================================================================================
 
 fdlibm: Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved. Developed at SunSoft, a Sun Microsystems, Inc.
@@ -5044,7 +5044,7 @@ preserved.
 
 Notice at the head of the file:
 
-/* fic_fdlibm.h -- the Float functions of V8 (src/base/ieee754.cc), which are fdlibm (Sun, 1993) with a few changes: so that
+/* fmn_fdlibm.h -- the Float functions of V8 (src/base/ieee754.cc), which are fdlibm (Sun, 1993) with a few changes: so that
    Math.sin, Math.exp, Math.pow, ... of node give the same digits as the compiled program (decision L18; every digit of a Float is
    printed). Differential test against node: tools in runtime/fdlibm_test.py. Needs -ffp-contract=off.
    Copyright (C) 1993 by Sun Microsystems, Inc. Permission to use, copy, modify, and distribute this software is freely granted,
@@ -5076,7 +5076,7 @@ musl libm parts: MIT licence, Copyright (c) 2005-2020 Rich Felker, et al. (full 
 The licences of those packages are in section 7.
 
 ====================================================================================================
-7. Elm packages: compiled into the `ficus reactor` front end, ported in the runtime, or replaced by Ficus core packages
+7. Elm packages: compiled into the `fmn reactor` front end, ported in the runtime, or replaced by Firmiana core packages
 ====================================================================================================
 
 Packages: cmditch/elm-bigint/2.1.2, elm-explorations/linear-algebra (core package), elm-explorations/markdown/1.0.0, elm/browser/1.0.1, elm/bytes/1.0.7, elm/core/1.0.2, elm/file/1.0.1, elm/html/1.0.0, elm/http/2.0.0, elm/json/1.1.2, elm/parser/1.1.0, elm/project-metadata-utils/1.0.0, elm/random/1.0.0, elm/regex/1.0.0, elm/svg/1.0.1, elm/time/1.0.0, elm/url/1.0.0, elm/virtual-dom/1.0.2

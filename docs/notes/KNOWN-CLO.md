@@ -1,13 +1,13 @@
 # KNOWN-CLO: captured values of known closures
 
-Branch `fix/known-clo` from integ/dec33 db3dbd551. Module `Ficus.Mono.KnownCaps`, called by `Ficus.Mono.Known` and `Ficus.Mono.Twin`.
-Off with `FICUS_NO_KNOWN_CAPS=1`: the C of the compiler before, byte for byte.
+Branch `fix/known-clo` from integ/dec33 db3dbd551. Module `Firmiana.Mono.KnownCaps`, called by `Firmiana.Mono.Known` and `Firmiana.Mono.Twin`.
+Off with `FIRMIANA_NO_KNOWN_CAPS=1`: the C of the compiler before, byte for byte.
 
 ## The fault
 
     vclo i f = if i <= 0 then f 0 else let w = Vector.set (i - 1) i (f i) in vclo (i - 1) (\_ -> w)
 
-With n = 4000, 3878 steps copied the vector and 3920 objects were alive at the end; with `FICUS_NO_KNOWN=1` none, peak 50. Two causes:
+With n = 4000, 3878 steps copied the vector and 3920 objects were alive at the end; with `FIRMIANA_NO_KNOWN=1` none, peak 50. Two causes:
 
 1. **No loop.** Known makes a copy of `vclo` for the closure `\_ -> w`. The copy holds a copy of that closure, which counted as another
    known function, so it called a second copy, and so on: 32 copies (the budget per function), then the original with a closure object, and
@@ -76,8 +76,8 @@ The compiler's own C: `docs/notes/KNOWN-CLO/own.sh`, step of the job knownclo (s
 
 ## Tests
 
-`fbip_check.py`, rows `known-*` (program `ficus-tests/fbip/known`): 15 shapes at n = 1000, 2000 and 4000, with bounds on copies, allocations,
-peak and touched stack at each size, and the output compared with `FICUS_NO_KNOWN=1`. With `FICUS_NO_KNOWN_CAPS=1` every row fails.
+`fbip_check.py`, rows `known-*` (program `firmiana-tests/fbip/known`): 15 shapes at n = 1000, 2000 and 4000, with bounds on copies, allocations,
+peak and touched stack at each size, and the output compared with `FIRMIANA_NO_KNOWN=1`. With `FIRMIANA_NO_KNOWN_CAPS=1` every row fails.
 
 Run on the branch before the job: fbip 66 ok, closure-n 30, borrowpath 23, k4 14, recabi 16, iter, t5, iterbid (238 compiles identical) and
 a3b-identity (100 identical) pass. iterfuse has 8 failures, the same 8 as integ/dec33 (fusion missed in FuseChain, FuseCapture, FuseVector,

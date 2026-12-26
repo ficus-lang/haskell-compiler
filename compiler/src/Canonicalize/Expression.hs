@@ -47,7 +47,7 @@ import qualified Elm.Package as Pkg
 import qualified Reporting.Annotation as A
 import qualified Reporting.Error.Canonicalize as Error
 import qualified Reporting.Result as Result
-import qualified Ficus.Flags as Flags
+import qualified Firmiana.Flags as Flags
 import qualified Reporting.Warning as W
 
 
@@ -85,7 +85,7 @@ canonicalize env (A.At region expression) =
       Result.ok (Can.Chr char)
 
     Src.Int int ->
-      if Flags.ficusChecks () && int > 18446744073709551615     -- W64-LIT: Ficus.WideLit
+      if Flags.firmianaChecks () && int > 18446744073709551615     -- W64-LIT: Firmiana.WideLit
         then Result.throw (Error.IntegerTooLarge region)
         else Result.ok (Can.Int (fromIntegral int))
 
@@ -108,7 +108,7 @@ canonicalize env (A.At region expression) =
     Src.Op op ->
       do  (Env.Binop _ home name annotation _ _) <- Env.findBinop region env op
           return $
-            -- Ficus (BITOPS): an operator of `Bits` is its function
+            -- Firmiana (BITOPS): an operator of `Bits` is its function
             if BitOps.isBitsHome home then Can.VarForeign home name annotation else Can.VarOperator op home name annotation
 
     Src.Negate expr ->
@@ -297,7 +297,7 @@ toBinopStep makeBinop rootOp@(Env.Binop _ _ _ _ rootAssociativity rootPrecedence
 
 toBinop :: Env.Binop -> Can.Expr -> Can.Expr -> Can.Expr
 toBinop (Env.Binop op home name annotation _ _) left right
-  -- Ficus (BITOPS): `x &&& y` is the call of the function of `Bits`, which needs the attached function of the type
+  -- Firmiana (BITOPS): `x &&& y` is the call of the function of `Bits`, which needs the attached function of the type
   | BitOps.isBitsHome home =
       A.merge left right (Can.Call (A.merge left right (Can.VarForeign home name annotation)) [left, right])
   | otherwise =
@@ -743,7 +743,7 @@ findVar region (Env.Env localHome vs _ _ _ qvs _ _) name =
           logVar name (Can.VarLocal name)
 
         Env.TopLevel _ ->
-          -- Ficus (ATTACH A1b): inside a `where` block a plain name may be a member of the type
+          -- Firmiana (ATTACH A1b): inside a `where` block a plain name may be a member of the type
           -- (ATTACH A2): a constrained definition is used with its constrained scheme
           let real = Members.siblingName vs name in
           logVar real (Constraints.localVar vs localHome real)
@@ -762,7 +762,7 @@ findVar region (Env.Env localHome vs _ _ _ qvs _ _) name =
       Result.throw (Error.NotFoundVar region Nothing name (toPossibleNames vs qvs))
 
 
--- | Ficus (A5b, docs/A5-INFERENCE-DESIGN.md section 2): a name that Elm's lookup does not find (Elm reports NAMING
+-- | Firmiana (A5b, docs/A5-INFERENCE-DESIGN.md section 2): a name that Elm's lookup does not find (Elm reports NAMING
 -- ERROR) is the selector of that name when the module has one (Canonicalize.Selectors); any binding wins over it
 findVarOrSelector :: A.Region -> Env.Env -> N.Name -> Result FreeLocals w Can.Expr_
 findVarOrSelector region env@(Env.Env _ vs _ _ _ qvs _ _) name =
@@ -782,7 +782,7 @@ findVarQual region env@(Env.Env localHome vs _ _ _ _ _ _) prefix name =
   case IterMembers.alias env prefix name of
     Just node -> Result.ok node
     Nothing ->
-      -- Ficus (ATTACH A1): a module or alias path wins; if it does not name `name`, a member of the type `prefix`
+      -- Firmiana (ATTACH A1): a module or alias path wins; if it does not name `name`, a member of the type `prefix`
       case Members.resolve env prefix name of
         Members.NotMember ->
           findVarQualModule region env prefix name
@@ -820,7 +820,7 @@ findVarQualModule region (Env.Env localHome vs _ _ _ qvs _ _) prefix name =
 
     Nothing ->
       let prefixName = Module.fromString (Module.prefixToString prefix) in
-      -- Ficus (FFI-a1): the body of an `extern` (AST.Extern; no program can write the name) in any package
+      -- Firmiana (FFI-a1): the body of an `extern` (AST.Extern; no program can write the name) in any package
       if Module.isKernel prefixName && (Pkg.isKernel (ModuleName._package localHome) || Extern.isExternRef prefix name)
       then Result.ok $ Can.VarKernel (Module.getKernel prefixName) name
       else Result.throw $ Error.NotFoundVar region (Just prefix) name (toPossibleNames vs qvs)
@@ -833,7 +833,7 @@ stripSuffix suffix chars =
 
 toPossibleNames :: Map.Map N.Name Env.Var -> Env.Qualified N.Name Can.Annotation -> Error.PossibleNames N.Name
 toPossibleNames exposed qualified =
-  -- Ficus (ATTACH A1): the mangled names of members and the keys of their types are not names a program can write
+  -- Firmiana (ATTACH A1): the mangled names of members and the keys of their types are not names a program can write
   -- (T5-src2) computed only when the error is printed
   Error.PossibleNames $ \_ ->
     ( Set.union

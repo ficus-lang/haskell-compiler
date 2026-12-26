@@ -28,10 +28,10 @@ import qualified Generate.JavaScript.Name as JsName
 -- MODE
 
 
--- Ficus LAZY-doc (packages request 20): the second field says that tail-call loops run on locals and clear their parameters (a program
+-- Firmiana LAZY-doc (packages request 20): the second field says that tail-call loops run on locals and clear their parameters (a program
 -- that uses `Lazy`, JavaScript.generate). `Dev` and `Prod` are Elm's two modes as before, so their users do not see the field.
--- Ficus COMPAT-2: the third field says that the innermost tail-call loop around the expression runs its body as a function
--- (Ficus.JsTailClosure), so a tail call is written differently.
+-- Firmiana COMPAT-2: the third field says that the innermost tail-call loop around the expression runs its body as a function
+-- (Firmiana.JsTailClosure), so a tail call is written differently.
 data Mode
   = DevMode (Maybe Extract.Types) Bool Bool
   | ProdMode ShortFieldNames Bool Bool

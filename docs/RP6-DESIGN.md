@@ -36,9 +36,9 @@ but it touches `Type/Readout`, `Type/Dump`, every `case` on `Kind`, and readout 
 
 ## Modules
 
-`compiler/src/Ficus/Mono/Spec/Keys.hs` (`keyFor`) only; plus tests.
+`compiler/src/Firmiana/Mono/Spec/Keys.hs` (`keyFor`) only; plus tests.
 
-## Tests (`ficus-tests/p1/cases`, against elm0193, `--no-rc` and `--rc` ASan)
+## Tests (`firmiana-tests/p1/cases`, against elm0193, `--no-rc` and `--rc` ASan)
 
 - `rp6-unapplied`: the repro.
 - `rp6-update`: `setW : Int -> { r | width : Int } -> { r | width : Int }` passed unapplied to `use`, and applied to

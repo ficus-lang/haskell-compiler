@@ -13,7 +13,7 @@ only, from 256 bytes.
 - **Cache and quarter rule.** The cache's count on the parent is not an owner. When `uncons` copies, the cache lets the parent go.
 - **Without counts** (`--no-rc`) the quarter rule is off: nothing is ever freed.
 
-Code: `runtime/fic_strview.h`; layout, release and `FIC_DROP_ALL` check: `fic_rt.h`.
+Code: `runtime/fmn_strview.h`; layout, release and `FMN_DROP_ALL` check: `fmn_rt.h`.
 
 ## Results
 
@@ -29,25 +29,25 @@ Code: `runtime/fic_strview.h`; layout, release and `FIC_DROP_ALL` check: `fic_rt
 
 Dict is over the 2 % limit: GCC's string comparison loads the two pointers.
 
-- **Tests:** `test_strview.c`, `test_strview_mt.c`, `strunits/Views.elm`, `T1c3Views.fic`, cases `views` (ports) and `str3-views*` (FFI);
+- **Tests:** `test_strview.c`, `test_strview_mt.c`, `strunits/Views.elm`, `T1c3Views.fmn`, cases `views` (ports) and `str3-views*` (FFI);
   gate step `strloop`: at most 100 ms more for 200,000 characters than for 100,000.
 
 ## Invariants for the review
 
-1. A string with `nptr` 0 has `data == bytes`. Whoever copies a string object must set the pointer anew (`fic_copy_one`).
-2. A view has `nptr` 1; its parent has `nptr` 0. `fic_sv_suffix` is the only place that makes one.
+1. A string with `nptr` 0 has `data == bytes`. Whoever copies a string object must set the pointer anew (`fmn_copy_one`).
+2. A view has `nptr` 1; its parent has `nptr` 0. `fmn_sv_suffix` is the only place that makes one.
 3. `view.data + view.len == parent.data + parent.len`, so the NUL is the parent's. `view.data` is the start of a character.
-4. A view holds exactly one count on its parent. These places must visit it: both `fic_free_slow`, `FIC_FOR_KIDS` (crossing, marking,
-   sticky globals and their sweep) and `fic_check_object`. `fic_lazy.h` skips strings: a text holds no Lazy cell.
+4. A view holds exactly one count on its parent. These places must visit it: both `fmn_free_slow`, `FMN_FOR_KIDS` (crossing, marking,
+   sticky globals and their sweep) and `fmn_check_object`. `fmn_lazy.h` skips strings: a text holds no Lazy cell.
 5. A shared or sticky view never has a local parent.
 6. Text and length never change once a string is visible. Only the function that allocated the string writes its bytes
-   (`fic_hv_string_seal`: its object has another tag until then).
-7. `spent` is the one field written later: only with the view's count 1 and not shared (`fic_is_unique`).
+   (`fmn_hv_string_seal`: its object has another tag until then).
+7. `spent` is the one field written later: only with the view's count 1 and not shared (`fmn_is_unique`).
 8. The copy rule chooses between two equal results: a wrong owner count costs time or memory only.
 9. `uncons` releases the cache only while its argument still holds the parent.
-10. `fic_us_cs` is never a view. Its index and offset are a character boundary of the parent.
-11. A pointer from `FIC_STR(s)->data` is valid while `s` is held, as before. No function moves the text of a live string.
-12. Literals: `CText.hs` and `fic_vdom.h` write the same layout as `fic_string`, also with 4 byte pointers.
+10. `fmn_us_cs` is never a view. Its index and offset are a character boundary of the parent.
+11. A pointer from `FMN_STR(s)->data` is valid while `s` is held, as before. No function moves the text of a live string.
+12. Literals: `CText.hs` and `fmn_vdom.h` write the same layout as `fmn_string`, also with 4 byte pointers.
 
 ## Known limits
 
@@ -58,7 +58,7 @@ From the soundness review of 15 December 2026 (`STR3-soundness.md`; verdict: mer
 2. **A cut inside an emoji copies the rest**, because the result starts with U+FFFD. A loop that cuts every emoji in half needs time and
    memory of the number of emoji times the length of the rest: 400,000 units of `😀` 1.4 s (STR-2 2.7 s, Elm 55 ms).
 3. **A short suffix keeps its whole text alive**, as in V8: a long-lived result of `dropLeft`, `right`, `trimLeft`, or of `trim` and `trimRight`
-   that cut nothing at the right. The way out is `s ++ ""`: `fic_str_append` always allocates, **and must stay so** (`test_strview.c`; memory case
+   that cut nothing at the right. The way out is `s ++ ""`: `fmn_str_append` always allocates, **and must stay so** (`test_strview.c`; memory case
    `keepcopy` of the gate step `strloop`). The guide says it in 4.4.
 4. **The position cache can be the last holder.** It counts the parent, not the view. After an index into a text that is not ASCII, a thread that
    does nothing more keeps that text until its next index or its end; the copy rule on other threads sees two owners and declines. Only

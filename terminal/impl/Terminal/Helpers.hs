@@ -80,7 +80,7 @@ elmFile =
 
 parseElmFile :: String -> Maybe FilePath
 parseElmFile chars =
-  if FP.takeExtension chars `elem` [".elm", ".fic"] then
+  if FP.takeExtension chars `elem` [".elm", ".fmn"] then
     Just chars
   else
     Nothing

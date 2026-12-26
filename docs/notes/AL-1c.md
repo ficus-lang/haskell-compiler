@@ -1,13 +1,13 @@
 # AL-1c: plain walks only after 16 verdicts in a row, 25 December 2026
 
-Branch `perf/al1c` from integ/dec32 c7e2ac924, with the last commit of perf/al1b. Runtime only (`fic_pool.h`, `fic_mt_hist.h`). AL-1b.md explains the
+Branch `perf/al1c` from integ/dec32 c7e2ac924, with the last commit of perf/al1b. Runtime only (`fmn_pool.h`, `fmn_mt_hist.h`). AL-1b.md explains the
 history of the large walks and why it cost the compiler 4.1%: 149 verdicts "in order" among 3177 "not" let a quarter of its large walks go unmarked.
 
 ## The rule
 
-`fic_walk_run` counts the large walks judged in order since the last one that was not. Plain walks begin at `FIC_WALK_RUN` = 16 of them. It
+`fmn_walk_run` counts the large walks judged in order since the last one that was not. Plain walks begin at `FMN_WALK_RUN` = 16 of them. It
 **starts at 15**, so in a program (or a thread) that has never had a large walk out of order, one is enough, as in AL-1b. A walk
-judged in order before the 16th marks its cells like the others. `-DFIC_WALK_RUN=1` is AL-1b.
+judged in order before the 16th marks its cells like the others. `-DFMN_WALK_RUN=1` is AL-1b.
 
 ## Why 16, and why only after a walk out of order
 
@@ -41,7 +41,7 @@ As in AL-1b.md (C of CR-4's stage 1, gcc -O1, under the exclusive gate lock), 5 
 
 ## The benchmark programs against AL-1b
 
-`ficus-tests/al1b/bench.py`, 9 interleaved rounds, G cycles, medians. Instructions are within 0.1% in all but cross at 8 workers (-0.4%).
+`firmiana-tests/al1b/bench.py`, 9 interleaved rounds, G cycles, medians. Instructions are within 0.1% in all but cross at 8 workers (-0.4%).
 
 | program | workers | AL-1b | AL-1c | change | the same, functions aligned |
 |---|--:|--:|--:|--:|--:|
@@ -58,14 +58,14 @@ As in AL-1b.md (C of CR-4's stage 1, gcc -O1, under the exclusive gate lock), 5 
 | cfold100 | ST | 1.846 | 1.843 | -0.1% | +0.3% |
 
 **Limit 2%: met by every program with `-falign-functions=64` in both builds, missed by three cells of the default builds** (binary-trees at 1 and
-8, rbtree). The instructions are equal there, so it is where the few bytes more in `fic_free_large` move the functions after it, as in AL-1b.md. Every
-change of the runtime can do this. Passing `-falign-functions=64` in `ficus make` might end it; not tried on the suite.
+8, rbtree). The instructions are equal there, so it is where the few bytes more in `fmn_free_large` move the functions after it, as in AL-1b.md. Every
+change of the runtime can do this. Passing `-falign-functions=64` in `fmn make` might end it; not tried on the suite.
 
 ## Tests
 
 - `runtime/test_pool_hist.c`, 6 checks more: one is enough at the start; fewer than 16 mark; one out of order starts the count again; the 16th is
   plain; a sampled walk in order goes on, one out of order needs 16 again. Three runtimes broken on purpose failed the first form of it.
 - `runtime/test.sh`: 142 ok, 0 fail; clang has no ThreadSanitizer runtime here (skipped, as before).
-- Al2 and binary-trees at 1 and 8 workers with small limits: ThreadSanitizer 0 reports; Al2 under ASan+UBSan+FIC_CHECK only the known two work stacks of the main thread.
+- Al2 and binary-trees at 1 and 8 workers with small limits: ThreadSanitizer 0 reports; Al2 under ASan+UBSan+FMN_CHECK only the known two work stacks of the main thread.
 - Light steps with elmficAL1C: runtime, examples (439 ok), fbip (49 ok, 0 failures) and t1a pass.
-- The job `al1c`: the steps of `al1b`, with `ficus-tests/al1c/stress.sh`.
+- The job `al1c`: the steps of `al1b`, with `firmiana-tests/al1c/stress.sh`.

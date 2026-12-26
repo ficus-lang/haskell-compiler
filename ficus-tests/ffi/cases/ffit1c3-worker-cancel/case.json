@@ -1,1 +1,0 @@
-{"wasm": "reject", "exit": 1, "env": {"FIC_WORKERS": "2"}, "stderr": "fic_ffi_on_cancel was called on a worker thread"}

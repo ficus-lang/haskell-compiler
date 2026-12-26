@@ -9,8 +9,8 @@
 
 ### Should fix
 
-**S1. A cut root copies its whole buffer on every later update (JS-c4).** `_FicVec_store` (fic_vector.js:104,
-fic_vector_kind.js:45) copies when `v.c <= 0` and leaves `v.c` at 0 for good, so every update of that one version is O(n):
+**S1. A cut root copies its whole buffer on every later update (JS-c4).** `_FmnVec_store` (fmn_vector.js:104,
+fmn_vector_kind.js:45) copies when `v.c <= 0` and leaves `v.c` at 0 for good, so every update of that one version is O(n):
 
 ```elm
 base = List.foldl (\i v -> Vector.set (modBy 100000 i) 1 v) (Vector.repeat 100000 0) (List.range 1 deep)   -- Vector Float
@@ -22,7 +22,7 @@ deep = 99999: 56 ms. deep = 100000, where `base` is exactly max(64, n) stores de
 O(1) per probe. The cost is part of the cut: the old root may not get a link. Document it in section 6
 and add this program to jsvec-bench as a report line.
 
-**S2. `c` does not move with the buffer, and the stated bound is wrong.** In fic_vector.js:95 `h.c = r.c` runs after the
+**S2. `c` does not move with the buffer, and the stated bound is wrong.** In fmn_vector.js:95 `h.c = r.c` runs after the
 loop, where `r === h`, so it does nothing. After a reroot, the new root keeps the count it had when it was created. Probe:
 take 100 elements, do 99 sets, then read v0. Now `v0.c` is 100 (the comment implies 1). Do 99 more sets from v0, and the
 newest version of the first run reaches 198 handles. The note says at most max(64, n) + 1 = 101.
@@ -35,10 +35,10 @@ Fix: delete the line. Describe `c` as the derivation budget in the comments and 
 test_vector.js section 8 measures reach before any read (lines 153-157), so it cannot see this. Add a case that reads old
 versions between the stores. In my probes the longest path was 17 handles with random reads and 198 when constructed.
 
-**S3. No test checks that a typed kernel was chosen.** No file under ficus-tests or ficus-tools mentions `ficVec_`.
+**S3. No test checks that a typed kernel was chosen.** No file under firmiana-tests or firmiana-tools mentions `fmnVec_`.
 If JsVecElab stopped renaming, every output would stay equal (the `any` kernels are correct), every gate green, and
 jsvec-bench would only print a ratio. Add a deterministic
-check to gate.py: the built sieve must contain `Vector$ficVec_u8_set`, and nbody `ficVec_f64_get` and `ficVec_f64_set`.
+check to gate.py: the built sieve must contain `Vector$fmnVec_u8_set`, and nbody `fmnVec_f64_get` and `fmnVec_f64_set`.
 Optionally fail above a fixed peak heap.
 
 ### Notes
@@ -55,10 +55,10 @@ Optionally fail above a fixed peak heap.
 
 1. **Invariants.** 3 and 4: every kernel that calls Elm code fetches the buffer again after each call. Updates call `f`,
    then allocate, then store. 5: the decoders normalize (`x || 0`, `Math.fround`, `BigInt`). 6: the `==` and
-   `Debug.toString` wrappers act only on `_FicVec`. The type checker refuses `compare` on a Vector inside tuples or lists on
+   `Debug.toString` wrappers act only on `_FmnVec`. The type checker refuses `compare` on a Vector inside tuples or lists on
    both backends, and JsEqCheck refuses `comparable` at Vector, so `_Utils_cmp` never sees a handle. A probe (sort with NaN,
    -0, Infinity; Float32 and Word64 in typed and `any` vectors; `==` across kinds; nested vectors) equals C.
-   7: a `.fic` program without Vector contains no `_FicVec` or `_FicPort` text.
+   7: a `.fmn` program without Vector contains no `_FmnVec` or `_FmnPort` text.
 2. **Family cut.** A cut writes only into the copy and adds no link, so a reroot never crosses a cut. A flatten inside the
    old family works as before. Block entries move on a reroot (they are never shared) and a flatten only reads them.
    test_vector.js passes (families of 64 stores, so cuts and reads interleave), and so did my probe:
@@ -76,7 +76,7 @@ Optionally fail above a fixed peak heap.
 
 ## The budget
 
-These runs use the generated JS with only the starting `c` in `_FicVec_new` changed (best of 3, plain node).
+These runs use the generated JS with only the starting `c` in `_FmnVec_new` changed (best of 3, plain node).
 "bytes" = capacity × `BYTES_PER_ELEMENT` (8 for an Array).
 
 | c0 | sieve | sieve peak heap | n-body | bytes |
@@ -90,7 +90,7 @@ These runs use the generated JS with only the starting `c` in `_FicVec_new` chan
 
 n-body (n = 5, so the floor of 64 applies) and bytes change by no more than noise. All outputs are equal.
 
-**Recommendation: c0 = max(64, ceil(capacity × elementBytes / 64))**, in `_FicVec_new` and in flatten, with append counting
+**Recommendation: c0 = max(64, ceil(capacity × elementBytes / 64))**, in `_FmnVec_new` and in flatten, with append counting
 m stores.
 - Cost: one buffer copy per c0 stores, about 64 bytes copied per store when amortized. Each store already allocates a handle
   of about 70 bytes.

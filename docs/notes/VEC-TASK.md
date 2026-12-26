@@ -1,6 +1,6 @@
 # VEC-TASK: values held in the callback of a Task
 
-Branch `fix/vec-task` from integ/dec35 ac710b1cb. Runtime only: `runtime/fic_sched.h` (`fic_proc_take`, `fic_sched_step`).
+Branch `fix/vec-task` from integ/dec35 ac710b1cb. Runtime only: `runtime/fmn_sched.h` (`fmn_proc_take`, `fmn_sched_step`).
 
 ## The fault
 
@@ -9,13 +9,13 @@ Branch `fix/vec-task` from integ/dec35 ac710b1cb. Runtime only: `runtime/fic_sch
 copied the whole vector at every step, as did `Vector.set`, a record that holds a Vector, `map`, `map2`, `onError`, a step that waits for
 the runtime and a process of `Concurrent`. A List or a Dict got new cells at every step. Archive revisions 906 to 913 of the bench tab.
 
-Who held the second count: **the stack frame of the process**. `fic_sched_step` called the callback borrowed (`fic_ap1`) and popped the
+Who held the second count: **the stack frame of the process**. `fmn_sched_step` called the callback borrowed (`fmn_ap1`) and popped the
 frame afterwards. A closure that somebody holds keeps its captured values, so it gave `v` a new count, and `Vector.push` saw two owners.
-Neither the Task value (dropped before) nor the closure call (`fic_ap1_own` hands captured values over, S6 and S7) was the cause.
+Neither the Task value (dropped before) nor the closure call (`fmn_ap1_own` hands captured values over, S6 and S7) was the cause.
 
 ## The rule
 
-The step pops the frame first and calls the callback with `fic_ap1_own`, which consumes it. The decision is made at run time, by counts:
+The step pops the frame first and calls the callback with `fmn_ap1_own`, which consumes it. The decision is made at run time, by counts:
 
 - a frame or a chain task (`andThen`, `onError`) with one holder gives its references on, without a new count;
 - a callback with the count 1 can run only once: it hands its captured values over;

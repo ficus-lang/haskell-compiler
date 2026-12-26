@@ -16,7 +16,7 @@ lisp       base       16.636 Gc  +0.00%    53.017 Gi  +0.00%   3.343 s
 lisp       new        16.688 Gc  +0.32%    53.368 Gi  +0.66%   3.343 s
 load 1.21; 0 problems
 
-2f with 2e off (noarms = FICUS_NO_REUSE_ARMS=1) against 2f with 2e on, 9 rounds:
+2f with 2e off (noarms = FIRMIANA_NO_REUSE_ARMS=1) against 2f with 2e on, 9 rounds:
 load 3.57
 dict-remove noarms      3.686 Gc  +0.00%     4.284 Gi  +0.00%   0.768 s
 dict-remove new         3.169 Gc -14.00%     3.793 Gi -11.46%   0.663 s
@@ -32,4 +32,4 @@ lisp new  5.581 5.582
 rbtree base  2.899
 rbtree new  2.904 2.904
 
-Copies (FICUS_TOKEN_STATS=1): the Dict and Set programs 1, rbtree 2, rbtree_ck 2, deriv 2, lisp 7, the self-hosted compiler 152 (limit 256; 20 originals gone; 85,380,918 bytes of C)
+Copies (FIRMIANA_TOKEN_STATS=1): the Dict and Set programs 1, rbtree 2, rbtree_ck 2, deriv 2, lisp 7, the self-hosted compiler 152 (limit 256; 20 originals gone; 85,380,918 bytes of C)

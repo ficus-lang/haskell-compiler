@@ -11,7 +11,7 @@ for _ in range(rounds):
         hs = {"hsllvm": "gourdon-llvm15", "hsncg": "gourdon-ncg"}.get(n)
         cmd = ["/home/gordon/Documents/HaskellWork/FiccusDevel/bench/ref/primes-hs/%s/gourdon" % hs] if hs else ["./gcc-" + n] + args
         r = subprocess.run(["perf", "stat", "-x,", "-e", "instructions:u,cycles:u"] + cmd, input=args[0] + "\n" if hs else None,
-                           capture_output=True, text=True, env=dict(os.environ, FIC_WORKERS="0", LC_ALL="C"))
+                           capture_output=True, text=True, env=dict(os.environ, FMN_WORKERS="0", LC_ALL="C"))
         if r.stdout.split()[:1] != [want]: sys.exit("FAIL %s: %r %r" % (n, r.stdout, r.stderr[-300:]))
         got[n].append([int(l.split(",")[0]) / 1e9 for l in r.stderr.splitlines() if ":u" in l])
 print("%s, %d rounds, load %.1f" % (case, rounds, os.getloadavg()[0]))

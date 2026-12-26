@@ -1,7 +1,7 @@
 # ANN-jsfeat: Vectors and Iterators on the JavaScript back end
 
 Announcement claim 5. Measured 2026-12-11 at d2557145 with `bin/elmficHead`, node v21.5.0, gcc -O2.
-Reproduce: `python3 ficus-tests/jsfeat.py --elm BIN [--time]` (gate step `jsfeat`).
+Reproduce: `python3 firmiana-tests/jsfeat.py --elm BIN [--time]` (gate step `jsfeat`).
 
 ## Result
 
@@ -66,9 +66,9 @@ Sizes are estimates of the work, not measured.
 | `comparable` / `number` variable at a sized or custom type on JavaScript (JS-e, already planned) | 1 | large |
 | `toIter` / `fromIter` not attached on JavaScript | 1 | medium |
 | `Int` / `Int64` limited to 2^53 on JavaScript (Elm behaviour; a limit to state, not a bug) | 2 | no change proposed |
-| stale test `ficus-tests/programs/30-vecheap`: its `add` member no longer type checks (left out; in no gate step) | - | small |
+| stale test `firmiana-tests/programs/30-vecheap`: its `add` member no longer type checks (left out; in no gate step) | - | small |
 
-`ficus-tests/a4br/cases/own-vector` (a project module named `Vector`) is also left out: the C generator refuses it by design.
+`firmiana-tests/a4br/cases/own-vector` (a project module named `Vector`) is also left out: the C generator refuses it by design.
 
 ## Per program
 
@@ -128,11 +128,11 @@ the last column adds it back. "dev" means `--optimize` was refused because the p
 | lazy1/Holders | dev | 0.2 | 6.9 | - | 36x |
 | lazy1/Values | dev | 0.3 | 7.8 | - | 33x |
 | modrule/core | dev | 0.5 | 6.1 | - | 25x |
-| modrule/local_fic | dev | 0.4 | 9.4 | - | 31x |
+| modrule/local_fmn | dev | 0.4 | 9.4 | - | 31x |
 | modrule/pkg | dev | 0.3 | 7.7 | - | 33x |
 | prelude1/aliasimp | dev | 0.4 | 4.9 | - | 26x |
 | prelude1/bare | dev | 0.3 | 5.9 | - | 31x |
-| elmmode/vectorfic | dev | 0.1 | 5.8 | - | 41x |
+| elmmode/vectorfmn | dev | 0.1 | 5.8 | - | 41x |
 | guide/v-array-same | dev | 0.2 | 8.5 | - | 39x |
 | guide/v-basic | dev | 0.3 | 11.1 | - | 37x |
 | guide/v-fast | dev | 0.5 | 8.6 | - | 27x |

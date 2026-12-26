@@ -1,1 +1,0 @@
-{"wasm": "reject", "exit": 1, "stderr": "fic_port_send was called from a thread that does not run the program"}

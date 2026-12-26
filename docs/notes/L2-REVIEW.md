@@ -35,7 +35,7 @@ Scope: `git diff feat/lsp1..feat/lsp2`, binary `bin/elmficLSP2`. Tests: `lsp_cli
 ## Checked, no finding
 
 Smallest spot (nested, multi-line constructor patterns: inner one wins). Unannotated top-levels (`number -> number`), rigid
-arguments, extensible records, record update, `exposing (..)` and `as`, UTF-16 (two emoji, CRLF). `.fic`: `where` member with doc
+arguments, extensible records, record update, `exposing (..)` and `as`, UTF-16 (two emoji, CRLF). `.fmn`: `where` member with doc
 and definition, `Vector Word8`, a `Word8` lambda argument, a constructor pattern. Local shadowing: Elm rejects it, so the name-keyed
 `Locals` map is safe. Limits already in L2.md are not repeated.
 

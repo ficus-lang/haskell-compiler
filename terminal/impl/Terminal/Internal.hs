@@ -25,7 +25,7 @@ module Terminal.Internal
   where
 
 
--- T5-A7: a command line without GADTs or existential types, which Ficus does not have: a command, its arguments and its flags
+-- T5-A7: a command line without GADTs or existential types, which Firmiana does not have: a command, its arguments and its flags
 -- hold what the help shows and the function that reads them. The types of the values that are read appear only in those
 -- functions.
 

@@ -1,7 +1,7 @@
 {-# OPTIONS_GHC -Wall #-}
 -- Ficcus (ITER-d, docs/ITER-DESIGN.md sections 5 and 7.5): `toIter` and `fromIter` as attached functions of the built-in
 -- containers List, Array, Vector, Set and Dict. Their definitions are the conversions of the core module `Iter`
--- (overlay/Iter.fic): `toIter` of a List is `Iter.fromList`, `fromIter` is `Iter.toList`, and so on. This module has the
+-- (overlay/Iter.fmn): `toIter` of a List is `Iter.fromList`, `fromIter` is `Iter.toList`, and so on. This module has the
 -- facts the canonicalizer (Canonicalize.IterMembers), the solver (Type.Members), the specializer and the error texts
 -- share.
 module AST.IterMembers

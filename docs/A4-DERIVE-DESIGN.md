@@ -13,8 +13,8 @@ Two generation styles, chosen per member by what already exists:
 
 | group | members | body | where the work is |
 |---|---|---|---|
-| **S** (structural) | `compare`, `hash`, `toString`, `fromString` | a stub calling a kernel (`FicDerive.structCompare` etc.) | CGen helper per exact type, beside the existing `HEq`, `HCmp` and `showStmt` (Debug.toString) |
-| **E** (Elm code) | `encode`, `decode`, `minValue`, `maxValue`, `succ`, `pred`, `enumerate`, `map` | generated Canonical Elm code | a deriver in canonicalization; helpers in an overlay module `FicDerive` (Ficus source) |
+| **S** (structural) | `compare`, `hash`, `toString`, `fromString` | a stub calling a kernel (`FmnDerive.structCompare` etc.) | CGen helper per exact type, beside the existing `HEq`, `HCmp` and `showStmt` (Debug.toString) |
+| **E** (Elm code) | `encode`, `decode`, `minValue`, `maxValue`, `succ`, `pred`, `enumerate`, `map` | generated Canonical Elm code | a deriver in canonicalization; helpers in an overlay module `FmnDerive` (Firmiana source) |
 
 Group S shares its C code with A3b (members inside containers): one structural walker that calls a member clone whenever the type
 at hand has one, and the structural code otherwise. Records, tuples, `List`, `Maybe`, `Result`, `Array`, `Vector`, `Dict`, `Set`
@@ -76,7 +76,7 @@ SQL). `Result`: declaration order, `Ok < Err` (as Rust). `Dict`, `Set`: as their
 `Float`: Elm's `compare` (NaN is whatever Elm gives; no total order promised).
 
 **`hash : T -> Int`.** Law: `a == b` implies `hash a == hash b`. Constructor index and fields folded with a fixed 64 bit mixer
-(splitmix64 finalizer; `FicDerive.mix`, `combine h x = mix (h * 0x9E3779B97F4A7C15 + x)`); strings by a fixed byte hash (wyhash or
+(splitmix64 finalizer; `FmnDerive.mix`, `combine h x = mix (h * 0x9E3779B97F4A7C15 + x)`); strings by a fixed byte hash (wyhash or
 FNV-1a 64; pick one in A4b). **Stable**: no per run seed, the same on every platform and run; **not promised across compiler
 versions** (do not persist it). Not DoS resistant; a future hash map seeds at the map, not in `hash`. `Float`: `-0` and `0` hash
 alike (they are `==`); NaN anything. Nothing in elm/core uses `hash` today; it is there for a later `HashDict` and for user code.
@@ -89,15 +89,15 @@ a type that wants a display form writes its own `toString`. The built in `toStri
 then also the quoted form (recorded as open decision 4).
 
 **`fromString : String -> Maybe T`.** Law: `fromString (toString x) == Just x` for every `x` (with `Float` this needs JS shortest
-round trip printing, which Ficus has). Accepts exactly the `toString` grammar (no extra spaces, no `-0` normalization beyond what
+round trip printing, which Firmiana has). Accepts exactly the `toString` grammar (no extra spaces, no `-0` normalization beyond what
 `toString` emits); returns `Nothing` otherwise, no error text (as `String.toInt`). Implemented as a C helper per exact type
-mirroring `showStmt` (`HParse t`) over a byte cursor, plus a few runtime functions (`fic_parse_int`, `_float`, `_string`, `_char`,
+mirroring `showStmt` (`HParse t`) over a byte cursor, plus a few runtime functions (`fmn_parse_int`, `_float`, `_string`, `_char`,
 `_ctor`). It is the most work of all members and the least asked for: last but one slice.
 
 **`encode : T -> Json.Encode.Value` and `decode : Json.Decode.Decoder T`.** The same `Value` and `Decoder` types as elm/json, so
 derived and hand written codecs mix freely (`Json.Decode.list Color.decode`, `field "c" Color.decode`). Recommended minimal scheme:
 
-| Ficus value | JSON | decode accepts |
+| Firmiana value | JSON | decode accepts |
 |---|---|---|
 | `Int`, sized ints, `Float` | number (`Encode.int` writes 64 bits; NaN, inf as `null`, L20) | `Decode.int` rules (L21); `Word64` above 2^63 needs a small kernel decoder |
 | `String`, `Char`, `Bool` | string, 1 character string, `true`/`false` | same |
@@ -115,7 +115,7 @@ derived and hand written codecs mix freely (`Json.Decode.list Color.decode`, `fi
 
 Names are the source names, case unchanged; no options in A4 (renaming, defaults, skipping fields, snake case) because each option is
 syntax, and the override (write the member) covers the rare case. Error texts are elm/json's `Error` with `Failure` messages from
-`FicDerive.union`: ``Expecting a `Color`: one of "Red", "Green", "Blue", but got "Purple"``, ``Expecting a `Tree`: a string or an object
+`FmnDerive.union`: ``Expecting a `Color`: one of "Red", "Green", "Blue", but got "Purple"``, ``Expecting a `Tree`: a string or an object
 with exactly one key`` and ```Node` takes 3 arguments, got 2``. Field errors are elm/json's own (`Expecting an OBJECT with a field named
 `email``). Format notes: this is Rust serde's default ("externally tagged") and close to Roc's; it differs from Haskell aeson's default
 (`{"tag":..,"contents":..}`). Adding a constructor to a one constructor type changes its format (transparent to tagged): stated in the
@@ -146,11 +146,11 @@ type Color = Red | Green | Blue
 ```
 ```elm
 Color.compare : Color -> Color -> Order
-Color.compare = FicDerive.structCompare        -- C: static int cmp_Color(a, b) { return tag(a) - tag(b) } (switch on tags)
-Color.hash = FicDerive.structHash              -- C: mix(tag)
-Color.toString = FicDerive.structToString      -- C: showStmt at Color: "Red"
+Color.compare = FmnDerive.structCompare        -- C: static int cmp_Color(a, b) { return tag(a) - tag(b) } (switch on tags)
+Color.hash = FmnDerive.structHash              -- C: mix(tag)
+Color.toString = FmnDerive.structToString      -- C: showStmt at Color: "Red"
 Color.encode c = Json.Encode.string (case c of Red -> "Red"; Green -> "Green"; Blue -> "Blue")
-Color.decode = FicDerive.enumDecoder "Color" [ ( "Red", Red ), ( "Green", Green ), ( "Blue", Blue ) ]
+Color.decode = FmnDerive.enumDecoder "Color" [ ( "Red", Red ), ( "Green", Green ), ( "Blue", Blue ) ]
 Color.minValue = Red
 Color.maxValue = Blue
 Color.succ c = case c of Red -> Just Green; Green -> Just Blue; Blue -> Nothing
@@ -167,20 +167,20 @@ type User = User { name : String, email : Email, bio : Maybe String }
         derive compare, encode, decode
 ```
 ```elm
-User.compare = FicDerive.structCompare
+User.compare = FmnDerive.structCompare
 -- C: cmp(a.bio, b.bio) [Nothing < Just, then cmp_String], then Email.compare clone (here: cmp_String, W1), then cmp_String(name)
 User.encode (User r) =
     Json.Encode.object
-        [ ( "bio", FicDerive.encodeMaybe Json.Encode.string r.bio )   -- null or "..."
+        [ ( "bio", FmnDerive.encodeMaybe Json.Encode.string r.bio )   -- null or "..."
         , ( "email", Email.encode r.email )                           -- "a@b" (transparent)
         , ( "name", Json.Encode.string r.name )
         ]
 User.decode =
     Json.Decode.map3 (\bio email name -> User { bio = bio, email = email, name = name })
-        (FicDerive.optionalField "bio" Json.Decode.string)           -- missing or null -> Nothing
+        (FmnDerive.optionalField "bio" Json.Decode.string)           -- missing or null -> Nothing
         (Json.Decode.field "email" Email.decode)
         (Json.Decode.field "name" Json.Decode.string)
--- more than 8 fields: FicDerive.andMap chains (map2 (|>)), same order of evaluation and first error as mapN
+-- more than 8 fields: FmnDerive.andMap chains (map2 (|>)), same order of evaluation and first error as mapN
 ```
 
 **Recursive, parametric custom type.**
@@ -193,7 +193,7 @@ type Tree a = Leaf | Node (Tree a) a (Tree a)
 ```elm
 Tree.compare : Tree a -> Tree a -> Order
     where a has compare as compareA : a -> a -> Order
-Tree.compare = FicDerive.structCompare
+Tree.compare = FmnDerive.structCompare
 -- C, clone at Tree Money: Leaf < Node; Node: cmp_Tree_Money(l1,l2), then Money$$compare clone(v1,v2), then cmp_Tree_Money(r1,r2)
 
 Tree.encode : Tree a -> Json.Encode.Value
@@ -201,12 +201,12 @@ Tree.encode : Tree a -> Json.Encode.Value
 Tree.encode t =
     case t of
         Leaf -> Json.Encode.string "Leaf"
-        Node l v r -> FicDerive.tagged "Node" [ Tree.encode l, encodeA v, Tree.encode r ]      -- {"Node":[l,v,r]}
+        Node l v r -> FmnDerive.tagged "Node" [ Tree.encode l, encodeA v, Tree.encode r ]      -- {"Node":[l,v,r]}
 
 Tree.decode : Json.Decode.Decoder (Tree a)
     where a has decode as decodeA : Json.Decode.Decoder a
 Tree.decode =
-    FicDerive.union "Tree"
+    FmnDerive.union "Tree"
         [ ( "Leaf", Json.Decode.succeed Leaf ) ]
         [ ( "Node", 3, Json.Decode.map3 Node
                           (Json.Decode.index 0 (Json.Decode.lazy (\_ -> Tree.decode)))
@@ -224,7 +224,7 @@ Tree.map f t =
 
 ## 3. Other languages: what to copy, what to avoid
 
-| | Roc | Rust | Haskell | Ficus A4 |
+| | Roc | Rust | Haskell | Firmiana A4 |
 |---|---|---|---|---|
 | opt in | auto for records, tags, lists; `implements [Eq, Hash, Inspect, Encoding, Decoding]` for opaque types | `#[derive(...)]` | `deriving (...)` | `derive` in `where` |
 | format | format generic (`Encoding` over an `EncoderFormatting`); JSON is a package (`roc-json`) with `fieldNameMapping` | serde data model, many formats; attributes `rename`, `rename_all`, `default`, `skip`, `flatten`, `tag`, `untagged` | aeson via `Generic`, `Options` (`fieldLabelModifier`, `sumEncoding`, `omitNothingFields`) | JSON only, on elm/json's `Value`/`Decoder`; no options |
@@ -278,7 +278,7 @@ allocates): Opus review after A4b and after A4e. (2) The decode error texts beco
 before A4c) and `encode`. (4) `Vector` fields need the Vector parity slice for `compare`; until then CANNOT DERIVE with "not yet".
 (5) Opaque types leak through `encode`/`toString`: documented, the owner's choice.
 
-**Gates per slice.** (a) A derive matrix in `ficus-tests/attach/` (or `tests/derive`): 3 type shapes (enumeration, record behind a
+**Gates per slice.** (a) A derive matrix in `firmiana-tests/attach/` (or `tests/derive`): 3 type shapes (enumeration, record behind a
 constructor, recursive parametric) times each member times {works, CANNOT DERIVE, DERIVE AND DEFINE, DERIVE SHADOWED, JS refusal}, with
 `--rc` plus ASan/UBSan and 0 live objects. (b) Law tests over generated values (as the sized fuzz): `fromString (toString x) == Just x`,
 `decodeValue decode (encode x) == Ok x`, `compare` antisymmetric, transitive and `EQ` iff `==`, `hash` agrees with `==`, `enumerate ==
@@ -295,7 +295,7 @@ the same way. (d) Regression: suite C text byte identical (`--rc`, `--no-rc`), J
 2. **A4b: `compare` and `hash`** (with or right after A3b, sharing the structural walker; needs Vector parity or refuses `Vector`):
    `HHash`, the `structCompare`/`structHash` stubs, built in table entries (`Maybe` order, `Word64`), `Dict`/`Set` keys. Opus review.
 3. **A4c: `toString` and the enumeration members** (`showStmt` reuse; group E for the enum members; `Bool`/`Order` table entries).
-4. **A4d: `encode` and `decode`**: the deriver's JSON half, `FicDerive` overlay helpers, error texts, the Elm differential cases.
+4. **A4d: `encode` and `decode`**: the deriver's JSON half, `FmnDerive` overlay helpers, error texts, the Elm differential cases.
 5. **A4e: `fromString`**: `HParse` and the runtime parse functions, round trip fuzz. Opus review.
 6. **A4f: `map`**: variance check and generation.
 7. Then A4s (already planned): the SPA rewrite and the Roc JSON benchmark.

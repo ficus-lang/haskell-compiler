@@ -10,15 +10,15 @@ module DevMode
   where
 
 
--- DEV-1 (docs/notes/DEV-BUILD.md): development builds. `ficus make --output=PROG` leaves out the passes that Ficus.DevBuild names and
+-- DEV-1 (docs/notes/DEV-BUILD.md): development builds. `fmn make --output=PROG` leaves out the passes that Firmiana.DevBuild names and
 -- runs a fast C compiler; `--optimize` makes the production build. `--output=x.c` is production C, and with --dev the development C.
--- `ficus run` and `ficus test` build as
+-- `fmn run` and `fmn test` build as
 -- `make --output=PROG` does. --debug (-O0 -g), WebAssembly and the .gui outputs build as before.
 
 
 import qualified System.Environment as Env
 
-import qualified Ficus.Manifest as Manifest
+import qualified Firmiana.Manifest as Manifest
 import qualified FfiProject
 import qualified Native
 import qualified Root as R
@@ -68,7 +68,7 @@ compiler flag threads shims =
         name : more -> Native.findProg name >>= maybe (firstOf more) (\_ -> return (Just name))
 
 
--- | does the project list C sources ("ficus"."c-ffi")? Settings that cannot be read are reported by NativeFfi
+-- | does the project list C sources ("firmiana"."c-ffi")? Settings that cannot be read are reported by NativeFfi
 hasShims :: R.Root -> IO Bool
 hasShims own =
   FfiProject.inProject own $ \root ->

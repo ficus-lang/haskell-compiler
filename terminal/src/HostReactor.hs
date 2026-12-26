@@ -5,19 +5,19 @@ module HostReactor
   )
   where
 
--- R4a (gui-host docs/GUI-D-DESIGN.md section 1; runtime/fic_host.h): a browser program as a native reactor of the GUI host. The unit
+-- R4a (gui-host docs/GUI-D-DESIGN.md section 1; runtime/fmn_host.h): a browser program as a native reactor of the GUI host. The unit
 -- is the WASM reactor's unit as it is (WasmReactor.glueText, for the program's C as WasmYield patched it), between
--- runtime/fic_host_pre.h with fic_host.h (macro renames, the API) and runtime/fic_host_rx.c (the imports as the host's hooks, the
--- exports fic_rx_*), so the generated C and the reactor's text stay one text for the WASM and the native host builds.
+-- runtime/fmn_host_pre.h with fmn_host.h (macro renames, the API) and runtime/fmn_host_rx.c (the imports as the host's hooks, the
+-- exports fmn_rx_*), so the generated C and the reactor's text stay one text for the WASM and the native host builds.
 -- R4b (gui-host docs/PAYLOAD.md, "Native link"): `compile` builds that unit with the native C compiler and links it with the host's
--- libficgui.a. fic_host.h is the one installed beside the library (-I), so the unit and the library agree on the interface;
--- ficus-tests/hostrx assembles the same unit by #include.
+-- libfmngui.a. fmn_host.h is the one installed beside the library (-I), so the unit and the library agree on the interface;
+-- firmiana-tests/hostrx assembles the same unit by #include.
 
 import qualified Data.ByteString.Char8 as BS
 import qualified System.Directory as Dir
 import qualified System.FilePath as FP
 
-import Ficus.Mono.Embed (embedFiles)
+import Firmiana.Mono.Embed (embedFiles)
 
 import qualified Native
 import qualified NativeHarden
@@ -30,14 +30,14 @@ import qualified WasmYieldO9
 -- | the native reactor unit for the program's C file `cFile` (written beside it), `loop` as for WasmReactor.glueText
 unitText :: FilePath -> Bool -> String
 unitText cFile loop =
-  $(embedFiles [ "runtime/fic_host_pre.h" ]) ++ "\n#include \"fic_host.h\"\n"
+  $(embedFiles [ "runtime/fmn_host_pre.h" ]) ++ "\n#include \"fmn_host.h\"\n"
   ++ WasmReactor.glueText cFile loop
-  ++ "\n" ++ $(embedFiles [ "runtime/fic_host_ids.c" ])      -- GUI-U1: the checks of ids the program never issued
-  ++ "\n" ++ $(embedFiles [ "runtime/fic_win_zone.h", "runtime/fic_host_rx.c" ])     -- WIN-C: the first is empty but on Windows
+  ++ "\n" ++ $(embedFiles [ "runtime/fmn_host_ids.c" ])      -- GUI-U1: the checks of ids the program never issued
+  ++ "\n" ++ $(embedFiles [ "runtime/fmn_win_zone.h", "runtime/fmn_host_rx.c" ])     -- WIN-C: the first is empty but on Windows
 
 
 -- | compile the program of `cFile` as the native reactor and link the executable `app` (a GUI host) with the library of `dir`
--- (share/ficus/gui-native): the objects, then link.txt's words, then `linkFlags` (the FFI's libraries). `objects` are the FFI's
+-- (share/firmiana/gui-native): the objects, then link.txt's words, then `linkFlags` (the FFI's libraries). `objects` are the FFI's
 -- shims. No library is named here: link.txt holds them. Left = the report
 compile :: Maybe String -> Bool -> NativeHarden.Harden -> FilePath -> FilePath -> FilePath -> [FilePath] -> [String] -> IO (Either String ())
 compile ccFlag debug harden dir cFile app objects linkFlags =
@@ -45,7 +45,7 @@ compile ccFlag debug harden dir cFile app objects linkFlags =
           object = FP.replaceExtension cFile "rx.o"
       loop <- WasmReactor.hasLoop cFile
       writeFile unit (unitText cFile loop)
-      -- WASM-yield: as Wasm.compile for a reactor (the host calls fic_rx_continue)
+      -- WASM-yield: as Wasm.compile for a reactor (the host calls fmn_rx_continue)
       program <- BS.readFile cFile
       case WasmYield.patchProgram (BS.unpack program) >>= WasmYieldO9.patchConc of
         Left problem -> return (Left problem)
@@ -65,9 +65,9 @@ compile ccFlag debug harden dir cFile app objects linkFlags =
   where
     compileTitle = "@@ NATIVE GUI COMPILE FAILED"
     compileWhy =
-      "The C compiler failed on the program's C with fic_host.h of\n\n    " ++ dir ++ "\n\n"
-      ++ "If that directory is not from the same release as this ficus, install the matching one; else this is probably a\n"
-      ++ "bug in Ficus."
+      "The C compiler failed on the program's C with fmn_host.h of\n\n    " ++ dir ++ "\n\n"
+      ++ "If that directory is not from the same release as this fmn, install the matching one; else this is probably a\n"
+      ++ "bug in Firmiana."
       ++ (if FP.takeFileName dir == "gui-native-win64"     -- WIN-A
           then " A native Windows app cannot yet have incoming ports from the host or declare an `extern`:\n"
                ++ "--target=win64-wasm runs your program as WebAssembly in the generic Windows host instead."

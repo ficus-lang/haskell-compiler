@@ -8,9 +8,9 @@ so that the WEB and DOM slices can be sized. Nothing was changed. Section 5 (add
 - Kernel names: every `Elm.Kernel.<M>.<f>` that each package's Elm sources reference, taken from the package cache (core 1.0.5,
   browser 1.0.2, html 1.0.1, virtual-dom 1.0.5, http 2.0.0, json 1.1.4, time 1.0.0, random 1.0.0, url 1.0.0, file 1.0.5,
   bytes 1.0.8, parser 1.1.0, regex 1.0.0, svg 1.0.1).
-- C side: the kernel table in `compiler/src/Ficus/Mono/Kernel.hs` (`kernelArityTable`, `jsonKernels`, `bytesKernels`,
-  `regexKernels`, `effectKernels` in `Ficus/Mono/Effects.hs`), the overlays in `overlay/` and the headers in `runtime/`.
-- Confirmed with 13 small probe programs built with `bin/elmficW01 make X.elm --output=X.c` (the FICUS error lists each missing
+- C side: the kernel table in `compiler/src/Firmiana/Mono/Kernel.hs` (`kernelArityTable`, `jsonKernels`, `bytesKernels`,
+  `regexKernels`, `effectKernels` in `Firmiana/Mono/Effects.hs`), the overlays in `overlay/` and the headers in `runtime/`.
+- Confirmed with 13 small probe programs built with `bin/elmficW01 make X.elm --output=X.c` (the FIRMIANA error lists each missing
   kernel by name). The programs that compiled were also built with gcc and run. Gates were not run.
 
 ## 1. Kernel table
@@ -22,12 +22,12 @@ browser host is needed.
 |---|---|---|---|---|
 | core | Basics, Bitwise, Char, String, Utils, List, JsArray, Debug | all (incl. `List.map2..5`, `sortBy`, `sortWith`, `Char.toLocale*`, `Debug.toString`) | yes | 0 |
 | core | Platform, Scheduler, Process | `worker batch map sendToApp sendToSelf`, `succeed fail andThen onError spawn kill`, `sleep` | yes | 0 |
-| json | Json | 32 (`decode*`, `map1..8`, `oneOf`, `andThen`, `run`, `runOnString`, `encode`, `wrap`, `addField`, `addEntry`, `empty*`) | yes (`fic_json.h` + `FicOverlayJson`) | 0; a host handle `Value` node for DOM events is DOM-c |
+| json | Json | 32 (`decode*`, `map1..8`, `oneOf`, `andThen`, `run`, `runOnString`, `encode`, `wrap`, `addField`, `addEntry`, `empty*`) | yes (`fmn_json.h` + `FmnOverlayJson`) | 0; a host handle `Value` node for DOM events is DOM-c |
 | bytes | Bytes | `width`, `getHostEndianness`, read/write via overlay | partial | `getHostEndianness`: 5 |
 | parser | Parser | `isSubString isSubChar isAsciiCode chompBase10 consumeBase consumeBase16 findSubString` | yes | 0 |
-| regex | Regex | `fromStringWith contains findAtMost replaceAtMost splitAtMost never infinity` | yes (`fic_regex.h` + overlay) | 0 |
+| regex | Regex | `fromStringWith contains findAtMost replaceAtMost splitAtMost never infinity` | yes (`fmn_regex.h` + overlay) | 0 |
 | random | none | (effect manager on `Time.now`) | yes: `generate`, `independentSeed`, `float` run | 0 |
-| time | Time | `now setInterval here getZoneName` | yes natively (`FicOverlayTime`, libc `localtime`) | WASM: `here`/`getZoneName` need a host import, 30 C + 15 JS |
+| time | Time | `now setInterval here getZoneName` | yes natively (`FmnOverlayTime`, libc `localtime`) | WASM: `here`/`getZoneName` need a host import, 30 C + 15 JS |
 | url | Url | `percentEncode percentDecode` | **no** | 70 |
 | virtual-dom | VirtualDom | `node nodeNS keyedNode keyedNodeNS text map lazy..lazy8 on style property attribute attributeNS mapAttribute noScript noOnOrFormAction noInnerHtmlOrFormAction noJavaScriptUri noJavaScriptOrHtmlUri noJavaScriptOrHtmlJson` (26) | **no** | 1500 to 2000 (WASM-DESIGN section 3) |
 | html | VirtualDom | `node attribute property noJavaScriptUri noJavaScriptOrHtmlUri` | **no** | in virtual-dom |
@@ -48,7 +48,7 @@ Time (`here`, `getZoneName`, `every`, `now`), Random (`generate`, `pair`, `indep
 
 | Missing | Covered by |
 |---|---|
-| async host binding (`fic_host_start`/`fic_wasm_complete`), ports as JSON, flags | W2 |
+| async host binding (`fmn_host_start`/`fmn_wasm_complete`), ports as JSON, flags | W2 |
 | raw vectors, host handle `Json.Value` node | W3 |
 | VirtualDom nodes, facts, `text`, `nodeNS`, `attribute(NS)`, `style`, `property`, the `no*` security filters (about 40 lines), `toHtml` | DOM-a |
 | diff, patch, rAF, `Browser.element` (and `sandbox`) | DOM-b |
@@ -63,7 +63,7 @@ Not covered by any slice:
 | `Browser.Navigation.load`, `reload` (page leave) | add to DOM-d, named explicitly (DOM-d lists navigation but not these two) | 30 lines, in DOM-d |
 | `Url.percentEncode`, `percentDecode` | WEB-misc | 70 lines |
 | `Bytes.getHostEndianness` | WEB-misc | 5 lines |
-| `Time.here`, `getZoneName` on WASM (WASI has no time zone: today they would give UTC) | WEB-misc: one host import `fic_host_zone` | 45 lines |
+| `Time.here`, `getZoneName` on WASM (WASI has no time zone: today they would give UTC) | WEB-misc: one host import `fmn_host_zone` | 45 lines |
 | elm/file (select, read as string/bytes/url, download) | WEB-file, after W2 and DOM-c (`File.decoder` reads an event's `files`, a host handle) | 1 session |
 | `Http` on native C (a CLI program) | WEB-http-native: libcurl behind a build flag, or refused at compile time | 1 session, or a decision only |
 | `Debugger` (`--debug`) | none: propose refusing `--debug` on C and WASM (a decision) | 0 |
@@ -105,17 +105,17 @@ parser, bytes) works on WASM in a browser once W2 is in.
 
 ## 5. WEB-misc results (feat/web-misc, part A)
 
-- `Url.percentEncode`, `percentDecode`: runtime/fic_url.h (Ficus.Mono.WebMisc), encodeURIComponent and decodeURIComponent on UTF-8;
+- `Url.percentEncode`, `percentDecode`: runtime/fmn_url.h (Firmiana.Mono.WebMisc), encodeURIComponent and decodeURIComponent on UTF-8;
   `Nothing` where JavaScript throws (a `%` without two hex digits, a stray continuation or a lead byte above 4, a bad continuation,
-  overlong forms, surrogates, above U+10FFFF). JavaScript's throw on a lone surrogate cannot happen: Ficus strings are valid UTF-8 (L9).
+  overlong forms, surrogates, above U+10FFFF). JavaScript's throw on a lone surrogate cannot happen: Firmiana strings are valid UTF-8 (L9).
 - `Bytes.getHostEndianness`: a binding that succeeds at once (as Elm's: the process yields), LE on x86_64 and wasm32; the binding kind
-  is added to fic_sched.h by a text patch only in programs that use it.
+  is added to fmn_sched.h by a text patch only in programs that use it.
 - `Time.here`, `getZoneName` already read the host zone natively (TZ, else /etc/localtime). Decision on the name: C returns the IANA
   name unchanged: TZ without a leading `:` (a path loses its prefix up to `zoneinfo/`), else the target of /etc/localtime after
   `zoneinfo/`, else `UTC`; `Etc/UTC` is `UTC` as under node. Node 21.5 (the Elm reference) gives ICU's legacy names for 145 renamed
   zones (`Europe/Kyiv` is `Europe/Kiev`, `Asia/Kolkata` is `Asia/Calcutta`), Firefox gives IANA names, and a path in TZ gives
   `undefined` under node. The name is host data, so it is not compared byte for byte; the tests use only zones whose names agree under
-  node. The new name function is a text patch of fic_sched.h in programs that call getZoneName (E2Time's C changes by that hunk).
+  node. The new name function is a text patch of fmn_sched.h in programs that call getZoneName (E2Time's C changes by that hunk).
 - `--debug`: refused with `--output=NAME.c` (the Elm Debugger exists only for JavaScript and HTML output); for an executable, `.wasm`
   and `.mjs` it stays `-O0 -g` (DX0); `.html` and `.js` keep Elm's debug mode.
 - Refusing FileSystem, Cli and stdin in a browser program is not done: the compiler does not know a browser `main` on C or WASM yet

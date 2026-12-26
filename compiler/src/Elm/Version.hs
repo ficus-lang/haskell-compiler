@@ -231,7 +231,7 @@ isDigit word =
 
 
 -- | WIN-D4a: what `parser` makes of the whole text, for an argument of the command line: without IO, so that the translated compiler
--- (ficus-tools/t5) has it too
+-- (firmiana-tools/t5) has it too
 fromChars :: String -> Maybe Version
 fromChars chars =
   case numberFrom chars of

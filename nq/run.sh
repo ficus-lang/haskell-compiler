@@ -1,7 +1,7 @@
 #!/bin/sh
 # Night queue runner.  nq/run.sh [--until HH:MM] [--once]   (see docs/NQ.md)
 # Runs pending jobs in name order, up to NQ_JOBS (default 3) at once (GATES-speed). A worktree whose gates.sh uses
-# ficus-tests/gatelock.sh locks each gate step itself (exclusive for heavy steps, else shared); the build and run:FILE steps take
+# firmiana-tests/gatelock.sh locks each gate step itself (exclusive for heavy steps, else shared); the build and run:FILE steps take
 # the same locks (build shared, run:FILE exclusive); an older gates.sh runs its whole job under the exclusive lock, as before.
 # A started job is moved to running/ (no second runner takes it). Never pushes; never writes the worktree's tracked files (a
 # build step writes only its ignored dist-newstyle).
@@ -10,7 +10,7 @@ NQ=${NQ_DIR:-$(cd "$(dirname "$0")" && pwd)}
 LOCK=${NQ_LOCK:-${CLAUDE_CODE_TMPDIR:-/tmp}/ficcus-gates.lock}   # the same expression as gates.sh
 POLL=${NQ_POLL:-60}; DEADLINE=; ONCE=
 JOBS=${NQ_JOBS:-3}; case $JOBS in ''|*[!0-9]*|0) echo "NQ_JOBS must be a whole number > 0" >&2; exit 2;; esac
-GLK=$(cd "$(dirname "$0")/.." && pwd)/ficus-tests/gatelock.sh    # the per-step lock helper of the repository this run.sh is in (not NQ_DIR)
+GLK=$(cd "$(dirname "$0")/.." && pwd)/firmiana-tests/gatelock.sh    # the per-step lock helper of the repository this run.sh is in (not NQ_DIR)
 while [ $# -gt 0 ]; do
   case $1 in
     --until) DEADLINE=$(date -d "$2" +%s) || exit 2; [ "$DEADLINE" -gt "$(date +%s)" ] || DEADLINE=$((DEADLINE + 86400)); shift 2;;
@@ -43,14 +43,14 @@ gates_subset() {
     /^step [a-z0-9-]+/ { n = $2; sub(/;.*/, "", n); cur = n; if (index(want, " " n " ")) { print pin " \"before step " n "\" >> \"" stalef "\" || exit 97"; print }; if (n != "summary") cur = ""; next }
     /^echo "=== DONE/ { cur = "" }
     cur == "summary" && !index(want, " summary ") { next }
-    { print }' "$(g=$WORKTREE/ficus-tests/gates.sh; [ -f "$g" ] || g=$WORKTREE/ficcus-tests/gates.sh; echo "$g")"   # R1: or a worktree from before the rename
+    { print }' "$(g=$WORKTREE/firmiana-tests/gates.sh; [ -f "$g" ] || g=$WORKTREE/ficcus-tests/gates.sh; echo "$g")"   # R1: or a worktree from before the rename
 }
 
 # per-step verdicts of one gates run: the log lines from $1 on, the steps $2; prints "name status seconds [-- reason]" lines.
-# GATES-speed part 5: ficus-tests/gateverdict.py of the worktree, else of this repository (expected counts of the step comments,
+# GATES-speed part 5: firmiana-tests/gateverdict.py of the worktree, else of this repository (expected counts of the step comments,
 # argparse errors, Python exit status); without either, the FAILRE check below (gate_verdicts_re)
 gate_verdicts() {
-  gv=$WORKTREE/ficus-tests/gateverdict.py; [ -f "$gv" ] || gv=$(dirname "$GLK")/gateverdict.py
+  gv=$WORKTREE/firmiana-tests/gateverdict.py; [ -f "$gv" ] || gv=$(dirname "$GLK")/gateverdict.py
   if [ -f "$gv" ]; then
     python3 "$gv" --log "$LOG" --start "$1" --steps "$2" --gates "$GATESF" --expected "$EXPECTED" --failre "$FAILRE" --end "$(date +%T)" \
       || echo "${2%% *} fail 0 -- gateverdict.py exit status $?"
@@ -114,9 +114,9 @@ run_one() {   # step: build or run:FILE
     *) LK=;;
   esac
   case $1 in
-    # DX0: the executable is `ficus` from DX0 on, `elm` before (worktrees of either age are queued)
-    build) ( cd "$WORKTREE" && $LK sh -c 'EXE=elm; grep -q "^executable ficus" elm.cabal && EXE=ficus
-             sh ficus-tests/stamp.sh 2>/dev/null; cabal -j1 build exe:$EXE --ghc-options="+RTS -M6g -RTS" && cp "$(cabal list-bin exe:$EXE)" "$1"' sh "$NQ/bin/$NAME-elm" ) >> "$LOG" 2>&1; rc=$?
+    # DX0: the executable is `fmn` from DX0 on, `elm` before (worktrees of either age are queued)
+    build) ( cd "$WORKTREE" && $LK sh -c 'EXE=elm; grep -q "^executable fmn" elm.cabal && EXE=fmn
+             sh firmiana-tests/stamp.sh 2>/dev/null; cabal -j1 build exe:$EXE --ghc-options="+RTS -M6g -RTS" && cp "$(cabal list-bin exe:$EXE)" "$1"' sh "$NQ/bin/$NAME-elm" ) >> "$LOG" 2>&1; rc=$?
            [ $rc -eq 0 ] && BINPATH=$NQ/bin/$NAME-elm;;
     run:*) f=${1#run:}; ( cd "$WORKTREE" && $LK sh "$f" ) >> "$LOG" 2>&1; rc=$?;;
   esac
@@ -144,8 +144,8 @@ run_job() (   # a subshell: the whole-job lock (fd 9, older gates.sh only) is re
     past && { say "$NAME: $(memgb) GB available < $MINFREE_GB GB and past --until: left pending"; mv "$JOB" "$NQ/jobs/"; exit 3; }
     say "$NAME: waiting for $MINFREE_GB GB available (now $(memgb))"; sleep "$POLL"
   done
-  g=$WORKTREE/ficus-tests/gates.sh; [ -f "$g" ] || g=$WORKTREE/ficcus-tests/gates.sh; GATESF=$g
-  if [ -f "$GLK" ] && grep -q 'ficus-tests/gatelock\.sh' "$g" 2>/dev/null; then
+  g=$WORKTREE/firmiana-tests/gates.sh; [ -f "$g" ] || g=$WORKTREE/ficcus-tests/gates.sh; GATESF=$g
+  if [ -f "$GLK" ] && grep -q 'firmiana-tests/gatelock\.sh' "$g" 2>/dev/null; then
     STEPLOCK=1; say "$NAME: started (per-step locks)"
   else   # an older gates.sh: the whole job exclusive, with the waiting marker of gatelock.sh (no new shared step starts meanwhile)
     STEPLOCK=; me=$(exec sh -c 'echo $PPID'); wd=$(dirname "$LOCK")/ficcus-gates.d/writers; mkdir -p "$wd"

@@ -5,7 +5,7 @@ module Lsp.Server
   )
   where
 
--- L1 (docs/notes/LSP-D.md): `ficus lsp`. Lsp.Rules decides, Lsp.Transport frames; here are the files and the child. A project is
+-- L1 (docs/notes/LSP-D.md): `fmn lsp`. Lsp.Rules decides, Lsp.Transport frames; here are the files and the child. A project is
 -- checked in a child of this program (the hidden command `__lsp-check ROOT FILE...`), as `make --report=json --output=/dev/null`
 -- checks it: a crash of the compiler costs one check, not the server.
 --
@@ -35,7 +35,7 @@ import qualified Lsp.Query as Query
 import qualified Lsp.Rules as Rules
 import qualified Lsp.Walk as Walk
 import qualified Parse.Recover as Recover
-import qualified Ficus.ElmStrict as ElmStrict
+import qualified Firmiana.ElmStrict as ElmStrict
 import qualified Parse.Module as Parse
 import qualified Lsp.Transport as Transport
 import qualified Make
@@ -62,7 +62,7 @@ data Server =
   Server
     { _state :: Rules.State
     , _running :: Map.Map FilePath Check                       -- by root
-    , _waiting :: [Rules.Id]                                    -- `ficus/sync` requests
+    , _waiting :: [Rules.Id]                                    -- `firmiana/sync` requests
     , _stop :: Maybe Exit.ExitCode
     }
 
@@ -100,7 +100,7 @@ readFrame =
           return frame
 
         Left problem ->
-          do  IO.hPutStrLn IO.stderr ("ficus lsp: " ++ show (problem :: E.SomeException))
+          do  IO.hPutStrLn IO.stderr ("fmn lsp: " ++ show (problem :: E.SomeException))
               return Transport.End
 
 
@@ -112,7 +112,7 @@ guarded server action =
           return next
 
         Left problem ->
-          do  let why = "ficus lsp: " ++ show (problem :: E.SomeException)
+          do  let why = "fmn lsp: " ++ show (problem :: E.SomeException)
               IO.hPutStrLn IO.stderr why
               Transport.writeMessage (Rules.logMessage 1 why)
               return server
@@ -144,7 +144,7 @@ handle server frame =
                   perform server { _state = state } actions
 
 
--- | the checks that ended give their diagnostics; then the waiting `ficus/sync` requests are answered if none runs
+-- | the checks that ended give their diagnostics; then the waiting `firmiana/sync` requests are answered if none runs
 tick :: Server -> [(FilePath, Check)] -> IO Server
 tick server checks =
   case checks of
@@ -173,7 +173,7 @@ stop server code =
       Exit.exitWith code
 
 
--- | answers the waiting `ficus/sync` requests when no check runs
+-- | answers the waiting `firmiana/sync` requests when no check runs
 idle :: Server -> IO Server
 idle server =
   if Map.null (_running server)
@@ -211,14 +211,14 @@ performOne server action =
               Rules.Symbols ident uri open ->
                 do  let path = maybe "" id (Rules.uriToPath uri)
                     source <- maybe (readSource path) return open
-                    parsed <- Rules.parseSymbols (FP.takeExtension path == ".fic") source
+                    parsed <- Rules.parseSymbols (FP.takeExtension path == ".fmn") source
                     let (newState, value) = Rules.symbolsOf state ident uri parsed
                     Transport.writeMessage value
                     return server { _state = newState }
 
               Rules.Rehint uri old text ->
-                do  let fic = maybe False (\path -> FP.takeExtension path == ".fic") (Rules.uriToPath uri)
-                    names <- Buffer.annotated fic text
+                do  let fmn = maybe False (\path -> FP.takeExtension path == ".fmn") (Rules.uriToPath uri)
+                    names <- Buffer.annotated fmn text
                     let (newState, notifications) = Rules.rehinted state uri old names
                     mapM_ Transport.writeMessage notifications
                     return server { _state = newState }
@@ -262,7 +262,7 @@ canonicalize path =
       return (either (\problem -> const path (problem :: E.IOException)) id found)
 
 
--- | the file of a document: a source file that exists, below a directory with elm.json or ficus.json
+-- | the file of a document: a source file that exists, below a directory with elm.json or firmiana.json
 findPlace :: [Char] -> IO (Maybe Rules.Place)
 findPlace uri =
   case Rules.uriToPath uri of
@@ -282,9 +282,9 @@ findPlace uri =
 findRoot :: FilePath -> IO (Maybe FilePath)
 findRoot dir =
   do  elm <- Dir.doesFileExist (dir </> "elm.json")
-      fic <- Dir.doesFileExist (dir </> "ficus.json")
+      fmn <- Dir.doesFileExist (dir </> "firmiana.json")
       let parent = FP.takeDirectory dir
-      if elm || fic
+      if elm || fmn
         then return (Just dir)
         else if parent == dir then return Nothing else findRoot parent
 
@@ -313,7 +313,7 @@ check server root trigger files =
           do  case Map.lookup root (_running server) of
                 Just (Check _ _ running) ->
                   do  Checks.cancel running
-                      Transport.writeMessage (Rules.logMessage 3 ("ficus lsp: cancelled the older check of " ++ root))
+                      Transport.writeMessage (Rules.logMessage 3 ("fmn lsp: cancelled the older check of " ++ root))
                 Nothing ->
                   return ()
               let without = server { _running = Map.delete root (_running server) }
@@ -342,17 +342,17 @@ finished state root trigger files outcome =
           let found = [ entry | entry@(path, _, _) <- made, notElem path redone ] ++ again
           mapM_ (\(Index.Index path _ _ _ _ partial) ->
                    if partial
-                     then Transport.writeMessage (Rules.logMessage 3 ("ficus lsp: partial index of " ++ path))
+                     then Transport.writeMessage (Rules.logMessage 3 ("fmn lsp: partial index of " ++ path))
                      else return ()) indexes
           let (published, notifications) = Rules.publish (Rules.addResults state files indexes) root found
           mapM_ Transport.writeMessage notifications
           case failure of
             Just how ->
-              Transport.writeMessage (Rules.logMessage 1 ("ficus lsp: the check of " ++ root ++ " " ++ how))
+              Transport.writeMessage (Rules.logMessage 1 ("fmn lsp: the check of " ++ root ++ " " ++ how))
             Nothing ->
               return ()
           Transport.writeMessage (Rules.logMessage 3
-            ("ficus lsp: checked " ++ root ++ ": " ++ show (length files) ++ " file(s), " ++ show ms ++ " ms"))
+            ("fmn lsp: checked " ++ root ++ ": " ++ show (length files) ++ " file(s), " ++ show ms ++ " ms"))
           return published
 
 
@@ -464,27 +464,27 @@ defined path name own source defs =
     then return (fmap (\(range, row) -> Query.Place own range row source) (Query.definitionRange name defs))
     else
       do  text <- readSource path
-          let fic = FP.takeExtension path == ".fic"
+          let fmn = FP.takeExtension path == ".fmn"
           let bytes = BU.fromString text
           -- a package module may use `port`, `effect` or kernel imports: each way of parsing is tried
-          found <- parseAny fic bytes [ Parse.Application, Parse.Package Pkg.kernel, Parse.Package Pkg.dummyName ]
+          found <- parseAny fmn bytes [ Parse.Application, Parse.Package Pkg.kernel, Parse.Package Pkg.dummyName ]
           return (fmap (\(range, row) -> Query.Place path range row text) (Query.definitionRange name found))
 
 
 parseAny :: Bool -> BS.ByteString -> [Parse.ProjectType] -> IO [([Char], (Index.Range, Int))]
-parseAny fic bytes kinds =
+parseAny fmn bytes kinds =
   case kinds of
     [] ->
-      do  let parse = ElmStrict.parse fic (ElmStrict.isElmModule fic) Parse.Application
+      do  let parse = ElmStrict.parse fmn (ElmStrict.isElmModule fmn) Parse.Application
           salvaged <- Recover.salvage parse (BU.toString bytes)
           case salvaged of
             Just (_, Just (_, modul)) -> return (Walk.definitions modul)
             _ -> return []
     kind : rest ->
-      do  result <- ElmStrict.parse fic (ElmStrict.isElmModule fic) kind bytes
+      do  result <- ElmStrict.parse fmn (ElmStrict.isElmModule fmn) kind bytes
           case result of
             Right modul -> return (Walk.definitions modul)
-            Left _ -> parseAny fic bytes rest
+            Left _ -> parseAny fmn bytes rest
 
 
 
@@ -495,22 +495,22 @@ child args =
     root : indexDir : files@(_ : _) ->
       Dir.withCurrentDirectory root $
         do  -- tests: wait, so that the test can kill this process
-            fault <- Env.lookupEnv "FICUS_LSP_CHILD_WAIT"
+            fault <- Env.lookupEnv "FIRMIANA_LSP_CHILD_WAIT"
             case fault of
               Just "1" -> Host.waitForever
               _ -> return ()
             -- L4: the imports of a file that does not parse are built first, so that its good declarations can be checked
             needed <- Indexer.brokenImports files
-            ficus <- Offline.prepare
+            firmiana <- Offline.prepare
             if null needed
               then return ()
               else
-                do  built <- E.try (Make.run needed (Make.Flags False False (Just Make.DevNull) Nothing Nothing False False Nothing Nothing Nothing Nothing ficus ficus False False))
+                do  built <- E.try (Make.run needed (Make.Flags False False (Just Make.DevNull) Nothing Nothing False False Nothing Nothing Nothing Nothing firmiana firmiana False False))
                     case built of
                       Right () -> return ()
                       Left problem -> const (return ()) (problem :: E.SomeException)
             -- `make` ends the process with an exit code on a failure: the index is written first for what did check
-            result <- E.try (Make.run files (Make.Flags False False (Just Make.DevNull) (Just Make.Json) Nothing False False Nothing Nothing Nothing Nothing ficus ficus False False))
+            result <- E.try (Make.run files (Make.Flags False False (Just Make.DevNull) (Just Make.Json) Nothing False False Nothing Nothing Nothing Nothing firmiana firmiana False False))
             Indexer.write indexDir files
             case result of
               Right () -> return ()

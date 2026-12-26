@@ -1,4 +1,4 @@
-// hamnthstream.rs -- safe Rust for HamNthStream.fic: the producer is an Iterator over Items { i, j, k, lg } (exponents and the f64 logarithm,
+// hamnthstream.rs -- safe Rust for HamNthStream.fmn: the producer is an Iterator over Items { i, j, k, lg } (exponents and the f64 logarithm,
 // computed as in hamnth.rs) in increasing order; the state is the Vec queue (cut off in front by drain as in hamnth.rs) and the three pointers.
 //   mode `iter`: Iterator::nth(n - 1) on the concrete struct (what LLVM should fuse into the loop of hamnth)
 //   mode `dyn` : a Box<dyn Iterator<Item = Item>> hidden from the optimizer (black_box), advanced by n - 1 calls of next() through the vtable

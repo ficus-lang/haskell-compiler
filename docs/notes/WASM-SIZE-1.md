@@ -9,24 +9,24 @@ A **page** is a release reactor: `NAME.mjs`, a WebAssembly `NAME.html`, the page
 
 | | default | `--small` |
 |---|---|---|
-| clang | `-O2 -DFIC_PAGE` | `-Oz -DFIC_PAGE -DFIC_SMALL` |
+| clang | `-O2 -DFMN_PAGE` | `-Oz -DFMN_PAGE -DFMN_SMALL` |
 | allocator | the pop of a free list inline, an empty list is a call | one function |
 | `wasm-opt`, when there is one | `-Oz --skip-pass=memory-packing` | the same |
 | `NAME.mjs` | comment lines, blank lines and indentation dropped | the same |
 
-- `wasm-opt`: `FICUS_WASM_OPT`, else `PATH`. A line on stderr names it and its version (`make` has no `--verbose`). Without
-  one nothing is said. A failing one is an error when `FICUS_WASM_OPT` names it, and a note when it came from `PATH` (the
+- `wasm-opt`: `FIRMIANA_WASM_OPT`, else `PATH`. A line on stderr names it and its version (`make` has no `--verbose`). Without
+  one nothing is said. A failing one is an error when `FIRMIANA_WASM_OPT` names it, and a note when it came from `PATH` (the
   module then stays as clang made it). It is not shipped.
 - Every WASM link has `--no-wasm-opt`: clang 23 otherwise runs a `wasm-opt` it finds on `PATH` with `-O2`, so the module
   depended on the machine.
 - WASI commands, `--debug` pages and native builds are as before. `--small` is accepted and does nothing there. Native
   executables and command `.wasm` files of two benchmarks are byte identical to `elmficINTEG24`'s.
-- Code: `terminal/src/WasmSize.hs` (flags, `wasm-opt`, the shim; `compactShim` moved there from `WebHtml`), `runtime/fic_rt.h`
-  (`FIC_PAGE`, `FIC_SMALL`).
+- Code: `terminal/src/WasmSize.hs` (flags, `wasm-opt`, the shim; `compactShim` moved there from `WebHtml`), `runtime/fmn_rt.h`
+  (`FMN_PAGE`, `FMN_SMALL`).
 
 ## Sizes
 
-The Ficus website at the gate's pin (95643f2d) and its bounce page, bytes: raw / `gzip -9` / `brotli -q 11` of the `.wasm`.
+The Firmiana website at the gate's pin (95643f2d) and its bounce page, bytes: raw / `gzip -9` / `brotli -q 11` of the `.wasm`.
 "old" is `elmficINTEG24`, `wasm-opt` is binaryen 123.
 
 | | site | bounce |
@@ -57,7 +57,7 @@ geometric mean of the 8 compute programs, best of 5, under wasmtime and node (ma
 
 ## Checks
 
-- Step `wasmsize` (`ficus-tests/wasmsize/run.py`): a deep recursion page in both modes, builds without any `wasm-opt`,
+- Step `wasmsize` (`firmiana-tests/wasmsize/run.py`): a deep recursion page in both modes, builds without any `wasm-opt`,
   stand-ins showing who runs `wasm-opt` and with what, and a real one when there is one.
 - Maximum depth of that page's recursion under node: about 7,800 frames before, about 8,300 in every mode now.
 - Step `site` builds default and `--small`, compares both with Elm's JavaScript build and limits the gzipped size of

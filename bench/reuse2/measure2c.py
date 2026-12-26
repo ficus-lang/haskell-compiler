@@ -11,9 +11,9 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__)); REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import measure                                                             # the inputs
-K = {"FICUS_NO_REUSE_KEEP": "1"}
-Y, C, V = {"FICUS_NO_REUSE_YIELD": "1"}, {"FICUS_NO_REUSE_CALLERS": "1"}, {"FICUS_NO_VOLATILE_ARMS": "1"}
-CONFIGS = {"base": {}, "new": {}, "off": {**Y, **C, **V}, "yield": {**C, **V}, "callers": {**Y, **V}, "arms": {**Y, **C}, "nokeep": K, "nocall": {"FICUS_NO_REUSE_CALL": "1"}, "noarms": {"FICUS_NO_REUSE_ARMS": "1"}, "reuse0": {"FICUS_BORROW_REUSE": "0"}}
+K = {"FIRMIANA_NO_REUSE_KEEP": "1"}
+Y, C, V = {"FIRMIANA_NO_REUSE_YIELD": "1"}, {"FIRMIANA_NO_REUSE_CALLERS": "1"}, {"FIRMIANA_NO_VOLATILE_ARMS": "1"}
+CONFIGS = {"base": {}, "new": {}, "off": {**Y, **C, **V}, "yield": {**C, **V}, "callers": {**Y, **V}, "arms": {**Y, **C}, "nokeep": K, "nocall": {"FIRMIANA_NO_REUSE_CALL": "1"}, "noarms": {"FIRMIANA_NO_REUSE_ARMS": "1"}, "reuse0": {"FIRMIANA_BORROW_REUSE": "0"}}
 
 
 def main():
@@ -34,7 +34,7 @@ def main():
         for n in names:
             exe = os.path.join(work, n + "-" + cfg)
             if os.path.exists(exe) and not a.rebuild: continue
-            p = subprocess.run([a.base if cfg == "base" else a.new, "make", "src/Main.fic", "--optimize", "--output=" + exe], cwd=os.path.join(src, n),
+            p = subprocess.run([a.base if cfg == "base" else a.new, "make", "src/Main.fmn", "--optimize", "--output=" + exe], cwd=os.path.join(src, n),
                                env=dict(os.environ, ELM_HOME=home, **CONFIGS[cfg]), capture_output=True, text=True)
             if p.returncode: sys.exit("%s %s: compile failed\n%s" % (n, cfg, (p.stdout + p.stderr)[-800:]))
     with ThreadPoolExecutor(2) as ex: list(ex.map(build, cfgs))

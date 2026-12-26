@@ -1,9 +1,9 @@
 module Vector.Words exposing (toWord64s, fromWord64s, countBits)
 
-{-| Ficus (H22-8): the byte and word views of a `Vector`, and the count of its one bits. A module of its own, so that the programs
+{-| Firmiana (H22-8): the byte and word views of a `Vector`, and the count of its one bits. A module of its own, so that the programs
 that do not import it compile no more modules than before (`Vector` is in every program; this one and the Word8 and Word64 modules it
-needs only in those that import it). Each function is the kernel `elm/core:Vector.<name>` (Ficus.Mono.VecView, runtime/fic_vector_view.h,
-runtime/fic_vector_view.js); the bodies only give the types.
+needs only in those that import it). Each function is the kernel `elm/core:Vector.<name>` (Firmiana.Mono.VecView, runtime/fmn_vector_view.h,
+runtime/fmn_vector_view.js); the bodies only give the types.
 
 -}
 

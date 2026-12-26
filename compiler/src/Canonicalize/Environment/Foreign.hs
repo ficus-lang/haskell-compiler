@@ -39,10 +39,10 @@ type Result i w a =
   Result.Result i w Error.Error a
 
 
--- | Ficus (fix/elm-mode): the Bool is True for a `.fic` module (Canonicalize.Mode)
+-- | Firmiana (fix/elm-mode): the Bool is True for a `.fmn` module (Canonicalize.Mode)
 createInitialEnv :: Bool -> ModuleName.Canonical -> Map.Map Module.Name I.Interface -> [Src.Import] -> Result i w Env.Env
-createInitialEnv fic home ifaces imports =
-  do  (State vs ts0 cs bs0 qvs qts qcs) <- foldM (addImport fic ifaces) emptyState (toSafeImports home (PreludeBits.withoutSoft (PreludeVector.withoutSoft imports)))
+createInitialEnv fmn home ifaces imports =
+  do  (State vs ts0 cs bs0 qvs qts qcs) <- foldM (addImport fmn ifaces) emptyState (toSafeImports home (PreludeBits.withoutSoft (PreludeVector.withoutSoft imports)))
       -- Ficcus (PRELUDE-1): the soft prelude import of the built-in `Vector`, after all the others
       let !ts = if any PreludeVector.isSoft imports then PreludeVector.addVectorType ifaces ts0 else ts0
       -- (BITOPS) the one of the bitwise operators
@@ -110,7 +110,7 @@ isNormal (Src.Import (A.At _ name) maybeAlias _) =
 
 
 addImport :: Bool -> Map.Map Module.Name I.Interface -> State -> Src.Import -> Result i w State
-addImport fic ifaces (State vs ts cs bs qvs qts qcs) (Src.Import (A.At _ name) maybeAlias exposing) =
+addImport fmn ifaces (State vs ts cs bs qvs qts qcs) (Src.Import (A.At _ name) maybeAlias exposing) =
   let
     (I.Interface pkg defs unions aliases binops) = $(Map.require 'addImport) name ifaces Module.toChars
     !prefix = case maybeAlias of { Just p -> p ; Nothing -> Module.toPrefix name }
@@ -121,10 +121,10 @@ addImport fic ifaces (State vs ts cs bs qvs qts qcs) (Src.Import (A.At _ name) m
         (Map.mapMaybeWithKey (unionToType home) unions)
         (Map.mapMaybeWithKey (aliasToType home) aliases)
 
-    -- Ficus (track E3, `.fic` only since fix/elm-mode): the built-in `List.List` (Canonicalize.Environment.BuiltinList)
-    !rawTypeInfo = BuiltinList.addListType fic home rawTypeInfo0
+    -- Firmiana (track E3, `.fmn` only since fix/elm-mode): the built-in `List.List` (Canonicalize.Environment.BuiltinList)
+    !rawTypeInfo = BuiltinList.addListType fmn home rawTypeInfo0
 
-    -- Ficus (ATTACH A1): the members of types are not plain values; they are reached through their type
+    -- Firmiana (ATTACH A1): the members of types are not plain values; they are reached through their type
     (plainDefs, memberDefs) = Members.partitionDefs defs
     !vars = Map.map (Env.Specific home) plainDefs
     !types = Map.map (Env.Specific home . fst) rawTypeInfo
@@ -313,7 +313,7 @@ addExposedValue home vars types memberInfo binops (State vs ts cs bs qvs qts qcs
           Result.throw (Error.ImportExposedBinopNotFound region home op (Map.keys binops))
 
 
--- Ficus (ATTACH A1): the type is exposed by name, so `Name.member` reaches its members
+-- Firmiana (ATTACH A1): the type is exposed by name, so `Name.member` reaches its members
 exposeMembers :: T.Name -> Map.Map T.Name (Env.Exposed N.Name Can.Annotation) -> Env.Qualified N.Name Can.Annotation -> Env.Qualified N.Name Can.Annotation
 exposeMembers name memberInfo qvs =
   case Map.lookup name memberInfo of

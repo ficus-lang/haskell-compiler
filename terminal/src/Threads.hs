@@ -5,15 +5,15 @@ module Threads
   where
 
 -- T1c-4 (docs/T1C-REFRESH.md sections 5 and 7): a program that reaches Concurrent.spawn runs its processes on worker threads in a
--- native build by gcc or clang (Ficus.Mono.MtSelect). JavaScript and WASM have no threads for it, and tcc has no thread local storage:
--- there the same program runs on one thread, in the order of runtime/fic_conc.js, with the same results. The compiler says so, in one
+-- native build by gcc or clang (Firmiana.Mono.MtSelect). JavaScript and WASM have no threads for it, and tcc has no thread local storage:
+-- there the same program runs on one thread, in the order of runtime/fmn_conc.js, with the same results. The compiler says so, in one
 -- line on stderr; nothing is refused.
 
 import qualified Data.ByteString.Char8 as BS
 import qualified System.FilePath as FP
 
-import qualified Ficus.Mono.Ir as Mono
-import qualified Ficus.Mono.MtSelect as MtSelect
+import qualified Firmiana.Mono.Ir as Mono
+import qualified Firmiana.Mono.MtSelect as MtSelect
 import qualified Native
 import qualified Reporting
 
@@ -35,7 +35,7 @@ noteC style wasm ccFlag exe program
 noteJs :: Reporting.Style -> FilePath -> IO ()
 noteJs style target =
   do  text <- BS.readFile target
-      if BS.isInfixOf (BS.pack " = _FicConc_spawnRaw;") text then say style "JavaScript" else return ()
+      if BS.isInfixOf (BS.pack " = _FmnConc_spawnRaw;") text then say style "JavaScript" else return ()
 
 
 say :: Reporting.Style -> String -> IO ()

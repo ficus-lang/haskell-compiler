@@ -7,8 +7,8 @@ module InitFiles
   )
   where
 
--- DX0: what `ficus init` writes besides elm.json. The compiler reads only elm.json today (ficus.json comes with the git package
--- work), so an application gets Elm's elm.json plus src/Main.fic (a Browser.sandbox counter) and a .gitignore; a package
+-- DX0: what `fmn init` writes besides elm.json. The compiler reads only elm.json today (firmiana.json comes with the git package
+-- work), so an application gets Elm's elm.json plus src/Main.fmn (a Browser.sandbox counter) and a .gitignore; a package
 -- (`--package`) gets the package elm.json with elm/core only, as in Elm's upstream `elm init --package`, and an empty src/.
 
 import qualified Data.Map as Map
@@ -49,13 +49,13 @@ outline (Flags package) directs indirects =
            Outline.AppOutline V.compiler (NE.List (R.Relative "src") []) directs indirects Map.empty Map.empty
 
 
--- | src/Main.fic and .gitignore of an application; a file that is already there is left alone
+-- | src/Main.fmn and .gitignore of an application; a file that is already there is left alone
 writeStarter :: Flags -> FilePath -> IO [FilePath]
 writeStarter (Flags package) root =
   if package
     then return []
     else
-      do  main <- writeNew (root FP.</> "src" FP.</> "Main.fic") mainFic
+      do  main <- writeNew (root FP.</> "src" FP.</> "Main.fmn") mainFmn
                     [root FP.</> "src" FP.</> "Main.elm"]
           ignore <- writeNew (root FP.</> ".gitignore") "elm-stuff\n" []
           return (main ++ ignore)
@@ -69,8 +69,8 @@ writeNew file text others =
         else writeFile file text >> return [FP.makeRelative "." file]
 
 
-mainFic :: String
-mainFic =
+mainFmn :: String
+mainFmn =
   unlines
     [ "module Main exposing (main)"
     , ""

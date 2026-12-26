@@ -10,7 +10,7 @@ A cases file is a JSON list of objects:
     expect_file          a file holding the expected stdout  (optional, compared byte for byte)
     stdin                a file to read as stdin             (default: none)
     env                  {"NAME": "value"} added to the environment
-    lang                 ficus, c, rust or haskell: how a thread count is passed (threads.py)
+    lang                 firmiana, c, rust or haskell: how a thread count is passed (threads.py)
     threads              [1, 8]: the case is run once per count, as NAME@1 and NAME@8
     pool_min             rust: the smallest thread pool to ask for (threads.py)
     metric               "kernel": time the program's kernel, not the process (kernel.py): the median,
@@ -94,14 +94,14 @@ def sha8(path):
         return hashlib.sha256(f.read()).hexdigest()[:8]
 
 
-def environment(ficus, node=False):
+def environment(firmiana, node=False):
     return {
         "date": datetime.datetime.now().isoformat(timespec="seconds"),
         "cpu": cpu_model(), "logical_cpus": os.cpu_count(), "kernel": platform.release(),
         "gcc": version(["gcc", "--version"]), "clang": version(["clang", "--version"]),
         "tcc": version(["tcc", "-v"]),
         **({"node": version(["node", "--version"])} if node else {}),
-        "ficus": {"path": os.path.realpath(ficus), "sha8": sha8(ficus)},
+        "firmiana": {"path": os.path.realpath(firmiana), "sha8": sha8(firmiana)},
     }
 
 
@@ -295,8 +295,8 @@ def markdown(doc):
     tool = lambda t: env[t]["version"] if env[t] else "not found"
     out = ["%s%s. %s (%d logical CPUs), Linux %s." % ("DRY RUN, no times. " if doc["dry"] else "",
            env["date"], env["cpu"], env["logical_cpus"], env["kernel"]),
-           "gcc: %s. clang: %s. tcc: %s. Ficus: %s (sha8 %s)." % (
-               tool("gcc"), tool("clang"), tool("tcc"), os.path.basename(env["ficus"]["path"]), env["ficus"]["sha8"]),
+           "gcc: %s. clang: %s. tcc: %s. Firmiana: %s (sha8 %s)." % (
+               tool("gcc"), tool("clang"), tool("tcc"), os.path.basename(env["firmiana"]["path"]), env["firmiana"]["sha8"]),
            *(["Node: %s." % tool("node")] if "node" in env else []),
            *(["", layouts.NOTE] if any("layouts" in r for r in doc["programs"]) else []),
            "",
@@ -341,7 +341,7 @@ def main():
     ap.add_argument("--timeout", type=float, default=600, help="seconds, per run")
     ap.add_argument("--dry", action="store_true")
     ap.add_argument("--no-load-check", action="store_true")
-    ap.add_argument("--ficus", default=os.path.join(WORK_ROOT, "bin", "elmficHead"), help="recorded, not run")
+    ap.add_argument("--firmiana", default=os.path.join(WORK_ROOT, "bin", "elmficHead"), help="recorded, not run")
     ap.add_argument("--json", help="write the measurements here")
     ap.add_argument("--md", help="write the table here (default: stdout)")
     a = ap.parse_args(argv)
@@ -371,7 +371,7 @@ def main():
 
     with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR") or os.environ.get("CLAUDE_CODE_TMPDIR")) as tmp:
         meas = os.path.join(tmp, "time.txt")
-        doc = {"dry": a.dry, "environment": environment(a.ficus, any(os.path.basename(c["cmd"][0]) == "node" for c in cases)),
+        doc = {"dry": a.dry, "environment": environment(a.firmiana, any(os.path.basename(c["cmd"][0]) == "node" for c in cases)),
                "programs": []}
         for c in cases:
             doc["programs"].append(measure(c, a, meas))

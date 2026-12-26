@@ -2,7 +2,7 @@
 
 Written for the Opus design note on "stage 1: known function specialization with inlining" (later stage 2: case of known
 constructor, unboxed results, scalar replacement). Branch `design/h16-survey`, from `ficcus`. All line numbers are those of
-branch `ficcus` at 2e5f3b16. Paths are relative to `ficcus-haskell-compiler/`. `M.` = `compiler/src/Ficus/Mono/`.
+branch `ficcus` at 2e5f3b16. Paths are relative to `ficcus-haskell-compiler/`. `M.` = `compiler/src/Firmiana/Mono/`.
 
 ## 1. The pipeline after type checking
 
@@ -11,7 +11,7 @@ The C back end does NOT use Elm's `Optimize/*` or `AST.Optimized` (those are the
 
 | # | stage | module (lines) | in -> out | main types |
 |---|-------|----------------|-----------|------------|
-| 0 | record | `builder/src/Ficus/TypesFile.hs:29-30` (`Modules.register`, `Facts.register`), `M.Modules`(101), `M.Facts`(86), `Type/Dump`(in `compiler/src/Type`) | each project module, while compiled (flag `--output=x.c` sets `keepModules`, `compiler/src/Ficus/Flags.hs`) | `ModuleData` (Canonical module + recorded types), `ModuleFacts` (schemes, kinds, substitution at each use, init order) |
+| 0 | record | `builder/src/Firmiana/TypesFile.hs:29-30` (`Modules.register`, `Facts.register`), `M.Modules`(101), `M.Facts`(86), `Type/Dump`(in `compiler/src/Type`) | each project module, while compiled (flag `--output=x.c` sets `keepModules`, `compiler/src/Firmiana/Flags.hs`) | `ModuleData` (Canonical module + recorded types), `ModuleFacts` (schemes, kinds, substitution at each use, init order) |
 | 1 | marks | `M.Marks`(92), `M.Members`(107) | facts -> `Marks` (which type variables need exact types: number, comparable, equatable, printed) | `Marks` |
 | 2 | specializer | `M.Spec`(1186) `specialize` :181 | Canonical + marks -> `MProgram` | `MProgram{mpClones,mpMain,mpUnions}` (`M.Ir`:~150), `MDef`, `MExpr{mRep::Class, mNode::MNode}`, `MNode` (Ir.hs:41-73), `Class` = CI64/CF64/CU32/CEnum/CUnit/CRef/CStruct (`M.Class`), `Key`/`KeyPart` (specialization key) |
 | 3 | inliner | `M.Inline`(688) `inlineProgram` :75 | `MProgram` -> `MProgram` | same IR; see section 2 |
@@ -21,7 +21,7 @@ The C back end does NOT use Elm's `Optimize/*` or `AST.Optimized` (those are the
 | 7 | checker | `M.RcCheck`(472) `rcCheck` | counted program -> error list | |
 | 8 | C generator | `M.CGen`(2509) `generate` , `M.Layout`(174), `M.Free`(105), `M.Kernel`(294), `M.CRuntime`/`M.Embed` (runtime C text) | `MProgram` -> C text | `Info{iClones, iCaptured, iUnions}` (CGen.hs:122) |
 
-Driver: `terminal/src/Make.hs:183-223` (`Just (FicC target)`): `Spec.specialize` :189, then
+Driver: `terminal/src/Make.hs:183-223` (`Just (FmnC target)`): `Spec.specialize` :189, then
 `Rc.rcProgram (Twin.twinProgram (Inline.inlineProgram program)) >>= mutated` :208, then `RcCheck.rcCheck` :217, then `CGen.generate rcMode` :221.
 `rcMode = not noRcFlag && (rcFlag || rcDefault)` :120 and `rcDefault = True` :84, so Inline, Twin, Borrow and Rc run by default;
 with `--no-rc` the specializer output goes straight to `CGen` (this no-RC C text is the "oracle" for the norc identity checks).
@@ -33,7 +33,7 @@ with `--no-rc` the specializer output goes straight to `CGen` (this no-RC C text
   `Twin.hs`) as a map `CloneId -> [(name, Class)]` and passed to a lifted clone as extra leading C parameters (`CGen.hs:557`: `caps ++ vals`).
 * **Partial application**: `partialApp` Spec.hs:988: the supplied arguments are bound to locals and a lifted lambda `\x y -> f a b x y` is made
   (clone of its own); a partial application of a kernel or constructor is a lifted lambda too (Spec.hs:970, 978, 980). So at runtime a PAP is an
-  ordinary closure object with captured values, not a special `fic_pap`.
+  ordinary closure object with captured values, not a special `fmn_pap`.
 * **Defunctionalisation**: none. Closure = heap object with a code pointer (section 3).
 * **Init order of top-level values**: `Spec.ordered` Spec.hs:222-258 (dependency-first DFS; cycles of >=2 values from `lazy`-style parser
   combinators are emitted together, in eager-reference order, FIX2). `mpClones` is "in initialisation order, main last" (Ir.hs:~125). Lifted
@@ -43,10 +43,10 @@ with `--no-rc` the specializer output goes straight to `CGen` (this no-RC C text
 
 | pass | where | trigger | cannot do now |
 |------|-------|---------|---------------|
-| **Inliner / known-constructor** (rules A, B, T, L, U) | `M.Inline` | always with `--rc` (default); `FICUS_NO_INLINE=1` off (Inline.hs:51); not run with `--no-rc` | see list below |
+| **Inliner / known-constructor** (rules A, B, T, L, U) | `M.Inline` | always with `--rc` (default); `FIRMIANA_NO_INLINE=1` off (Inline.hs:51); not run with `--no-rc` | see list below |
 | **compile-time top-level constants** (FIX3) | `CGen.constText` CGen.hs:207, `constOf` :218 (fuel 40) | CGen, per use: `MGlobal c` of a non-function whose body is a literal Int/Float/Char/enum or Int arithmetic/bit ops on constants (CGen.hs:158, 552) | only scalars; Int ops (add, sub, mul, negate, Bitwise64.*) are folded, Float arithmetic is not (constOf CGen.hs:236-239); no String, record, list or constructor values; no folding across function calls; done in the C generator, so it is invisible to the IR passes |
 | **init-order fix** (FIX2) | `Spec.ordered` Spec.hs:222 | always, in the specializer | only orders top-level values; does not make a cycle through a lazily-referenced lifted function a non-cycle at runtime (it relies on the lifted clone being only a closure) |
-| **Twin** (closure steals captured values) | `M.Twin` | `--rc` only; `FICUS_NO_CLO_STEAL=1` off | works on closure *objects* made from lifted clones; does not remove the closure |
+| **Twin** (closure steals captured values) | `M.Twin` | `--rc` only; `FIRMIANA_NO_CLO_STEAL=1` off | works on closure *objects* made from lifted clones; does not remove the closure |
 | **Reuse / drop specialization** | `M.Reuse`, `M.Rc` (MSpec, MReuse) | in the Rc pass | constructor cell reuse only; not scalar replacement |
 | **Elm's `Optimize` (decision trees, case-of-case in JS)** | `compiler/src/Optimize/*` | JS path only | not used by the C path |
 
@@ -81,14 +81,14 @@ C call** `functionName d(caps..., args...)`; `MCtor` head -> allocate; anything 
 * **Known top-level call**: `f(arg, ...)`, C function named by `functionName d`; a lifted callee gets its captured variables prepended (`iCaptured`).
   Arguments are converted by `atomsTo` :819 / `adaptOwn` to the parameter classes (unboxed i64/f64/u32 or struct by value).
   A direct call needs no closure object: `closureRefs` CGen.hs:633 lists only clones used as *values* or called with a wrong arg count.
-* **Unknown call**: `fic_apN(f, mask, w0, .., wN-1)` (`closureCall` :801-812), N = 1..9 (`maxArity` :628); `mask` has bit i set when argument i is a
-  reference (so the runtime can count it); arguments are packed to `fic_word` (a union: `.i .d .c .b .p`, `wordSel` :655) and the result unpacked by
-  `wordSel cls`. `_own` variant `fic_apN_own` when the call consumes the function value (S6, `closureCall True`, chosen by the Rc pass/steal rules in `M.Borrow:158`).
-  `fic_apN` checks the arity of the closure at run time (partial application, over-application) in `runtime/fic_closure.h` (`runtime/fic_closure.h:9-12`).
-* **Closure object** `{ header{rc,tag=FIC_TAG_CLOSURE,nptr,cls}, const fic_code *code, captured values... }`, type `fic_k_<classtags>` from `capType` :665;
-  `fic_code = { entry, arity [, own_entry] }` static (CGen.hs:765). Entry stub `<clone>_stub(self, fic_word a0..)` (CGen.hs:~710) unpacks words to the
+* **Unknown call**: `fmn_apN(f, mask, w0, .., wN-1)` (`closureCall` :801-812), N = 1..9 (`maxArity` :628); `mask` has bit i set when argument i is a
+  reference (so the runtime can count it); arguments are packed to `fmn_word` (a union: `.i .d .c .b .p`, `wordSel` :655) and the result unpacked by
+  `wordSel cls`. `_own` variant `fmn_apN_own` when the call consumes the function value (S6, `closureCall True`, chosen by the Rc pass/steal rules in `M.Borrow:158`).
+  `fmn_apN` checks the arity of the closure at run time (partial application, over-application) in `runtime/fmn_closure.h` (`runtime/fmn_closure.h:9-12`).
+* **Closure object** `{ header{rc,tag=FMN_TAG_CLOSURE,nptr,cls}, const fmn_code *code, captured values... }`, type `fmn_k_<classtags>` from `capType` :665;
+  `fmn_code = { entry, arity [, own_entry] }` static (CGen.hs:765). Entry stub `<clone>_stub(self, fmn_word a0..)` (CGen.hs:~710) unpacks words to the
   clone's parameter classes (a struct is boxed in the word), reads captured values from `self`, calls the real function. A clone with no captures has a static
-  immortal closure `fic_clo` (CGen.hs:767) used by every value reference; one with captures allocates at each `closureValue` (:773-790, `fic_alloc` + field stores).
+  immortal closure `fmn_clo` (CGen.hs:767) used by every value reference; one with captures allocates at each `closureValue` (:773-790, `fmn_alloc` + field stores).
 * **Where it is decided that a call is known**: only syntactically, in CGen, by the head being `MGlobal` of a Function clone with matching arity. The
   specializer decides what the head is: a name resolving to a clone (`specCall'` Spec.hs:927, `RClone`) gives `MGlobal`; a local variable
   of function type, or a parameter, gives `MLocal`, hence `unknownCall`. After Inline there is no pass that turns `MLocal f` into `MGlobal` when `f` is bound to a known lifted clone.
@@ -107,29 +107,29 @@ removing `(void)` lines in `map2`.
 
 ```c
 /* c9 Mini.map2   key: (v0=i64; v1=i64; v2=i64) */                   // the combinator: builds the parser, runs nothing
-static fic_ref f9_map2(fic_ref v_f, fic_ref v_pa, fic_ref v_pb) {
-  fic_k_ppp *k45 = (fic_k_ppp *)fic_alloc(sizeof(fic_k_ppp), FIC_TAG_CLOSURE, 3);   // (A) closure for `\s -> ..` of map2
+static fmn_ref f9_map2(fmn_ref v_f, fmn_ref v_pa, fmn_ref v_pb) {
+  fmn_k_ppp *k45 = (fmn_k_ppp *)fmn_alloc(sizeof(fmn_k_ppp), FMN_TAG_CLOSURE, 3);   // (A) closure for `\s -> ..` of map2
   k45->code = &code13;  k45->r0 = v_f;  k45->r1 = v_pa;  k45->r2 = v_pb;          //     captures f, pa, pb
   return (&k45->h);
 }
 /* c13 Mini.lambda@17:5   lifted-from: c9 */                          // the body of `\s -> ..`
-static fic_ref f13_lambda(fic_ref v_f, fic_ref v_pa, fic_ref v_pb, fic_s_i v_s) {
-  fic_o_SiE *o31 = (fic_o_SiE *)fic_alloc(sizeof(fic_o_SiE), FIC_TAG_BOX, 0);       // (B) the state struct is boxed to go through a word
-  o31->s0 = v_s.f0;  fic_ref a32 = (&o31->h);
-  fic_ref v_rc_3 = fic_ap1(v_pa, 1u, fic_w_p(a32)).p;                               // (C) `pa s` : unknown call; result `Step` is a heap object
-  ... if (tag == 1u /* Good */) { ... fic_ap1(v_pb, ...) ... fic_ap2(v_f, 3u, a, b) ... build `Good` (fresh cell or reuse token) ... }
+static fmn_ref f13_lambda(fmn_ref v_f, fmn_ref v_pa, fmn_ref v_pb, fmn_s_i v_s) {
+  fmn_o_SiE *o31 = (fmn_o_SiE *)fmn_alloc(sizeof(fmn_o_SiE), FMN_TAG_BOX, 0);       // (B) the state struct is boxed to go through a word
+  o31->s0 = v_s.f0;  fmn_ref a32 = (&o31->h);
+  fmn_ref v_rc_3 = fmn_ap1(v_pa, 1u, fmn_w_p(a32)).p;                               // (C) `pa s` : unknown call; result `Step` is a heap object
+  ... if (tag == 1u /* Good */) { ... fmn_ap1(v_pb, ...) ... fmn_ap2(v_f, 3u, a, b) ... build `Good` (fresh cell or reuse token) ... }
 }
-/* c10 Mini.lambda@38:14 */  static int64_t f10_lambda(int64_t v_a, int64_t v_b) { return FIC_ADD64(v_a, v_b); }   // `\a b -> a + b`, direct, unboxed
+/* c10 Mini.lambda@38:14 */  static int64_t f10_lambda(int64_t v_a, int64_t v_b) { return FMN_ADD64(v_a, v_b); }   // `\a b -> a + b`, direct, unboxed
 /* c5 Mini.pair */
-static fic_ref val5_pair(void) {                                                     // runs once at start up
-  fic_ref u80 = (&clo10.h); fic_dup(u80); fic_ref a81 = u80;                         // (D) static closure of the lambda (no captures: no allocation)
-  fic_dup(g11_item); fic_ref a82 = g11_item;  fic_dup(g11_item); fic_ref a83 = g11_item;  // (E) `item` is a global VALUE holding a closure
+static fmn_ref val5_pair(void) {                                                     // runs once at start up
+  fmn_ref u80 = (&clo10.h); fmn_dup(u80); fmn_ref a81 = u80;                         // (D) static closure of the lambda (no captures: no allocation)
+  fmn_dup(g11_item); fmn_ref a82 = g11_item;  fmn_dup(g11_item); fmn_ref a83 = g11_item;  // (E) `item` is a global VALUE holding a closure
   return f9_map2(a81, a82, a83);                                                     // (F) known direct call of map2 (the only known call here)
 }
 /* c2 Mini.top */
-static fic_ref val2_top(void) {
-  fic_ref a84 = g5_pair;  fic_ref a85 = f6_succeed(INT64_C(7));                      // (G) succeed 7 : another closure (captures 7)
-  ... fic_alloc(fic_o_pp) x2 ...                                                     // (H) the list cells of [pair, succeed 7]
+static fmn_ref val2_top(void) {
+  fmn_ref a84 = g5_pair;  fmn_ref a85 = f6_succeed(INT64_C(7));                      // (G) succeed 7 : another closure (captures 7)
+  ... fmn_alloc(fmn_o_pp) x2 ...                                                     // (H) the list cells of [pair, succeed 7]
   return f4_oneOf(a88);                                                              // (I) oneOf builds a closure capturing the list
 }
 ```
@@ -137,20 +137,20 @@ static fic_ref val2_top(void) {
 Which compiler decision produces each allocation or indirect call:
 
 * **(A) `map2`/`oneOf`/`succeed` closure**: `Spec.specLambda` (Spec.hs:1021) lifts `\s -> ..` to a clone with `mdLifted = Just map2`, and returns `MGlobal lamId` (class `CRef`);
-  `CGen.genExpr` `MGlobal c` of a Function clone -> `closureValue` (CGen.hs:773): static `fic_clo` when `captures` (Free.hs:32) found no captured variables (D), otherwise `fic_alloc`
-  of `fic_k_<tags>` (capType :665) + field stores. The captured set comes from `M.Free.captures`, after Inline, so the inliner cannot see it.
-* **(B) boxing of `State`**: `fic_s_i` is a struct-class value; a closure entry takes `fic_word`s, so a struct argument of an unknown call is boxed (`abiClass = boxedClass` CGen.hs:651,
-  `closureCall` :801-812 via `atomsTo`). Decision: CGen's closure ABI, taken at every `fic_apN` and every `_stub`.
-* **(C) the `fic_ap1` calls**: the head `pa` is an `MLocal` parameter, so `specCall'` (Spec.hs:927) gives `MCall (MLocal ..)` and CGen.hs:565 sends it to `unknownCall`. Nothing in Inline
+  `CGen.genExpr` `MGlobal c` of a Function clone -> `closureValue` (CGen.hs:773): static `fmn_clo` when `captures` (Free.hs:32) found no captured variables (D), otherwise `fmn_alloc`
+  of `fmn_k_<tags>` (capType :665) + field stores. The captured set comes from `M.Free.captures`, after Inline, so the inliner cannot see it.
+* **(B) boxing of `State`**: `fmn_s_i` is a struct-class value; a closure entry takes `fmn_word`s, so a struct argument of an unknown call is boxed (`abiClass = boxedClass` CGen.hs:651,
+  `closureCall` :801-812 via `atomsTo`). Decision: CGen's closure ABI, taken at every `fmn_apN` and every `_stub`.
+* **(C) the `fmn_ap1` calls**: the head `pa` is an `MLocal` parameter, so `specCall'` (Spec.hs:927) gives `MCall (MLocal ..)` and CGen.hs:565 sends it to `unknownCall`. Nothing in Inline
   looks through it, even though at the only call site (`pair`) the argument is the known clone `item`.
 * **(D)** `clo10`: capture-free lifted clone used as a value (CGen.hs:767). **(E)** `g11_item`: top-level *value* of function type, initialised by `val11_item` (a lambda bound to a
-  top-level name with no parameters is a `Value` clone, `DefKind`, not a `Function`), so a use of `item` is a global load plus `fic_dup`, never a direct call. `constText` (FIX3) does not
+  top-level name with no parameters is a `Value` clone, `DefKind`, not a `Function`), so a use of `item` is a global load plus `fmn_dup`, never a direct call. `constText` (FIX3) does not
   apply (not a scalar).
 * **(F)** `f9_map2` is a direct call (`MCall (MGlobal c) args`, arity 3 = 3 params, CGen.hs:557), but `map2` has 3 parameters and returns a closure; Inline does not expand it because `hasLam` (Inline.hs:140, used at :99).
 * **(G, H, I)**: ordinary constructor/list allocations (CGen.hs:537-545, 561) and a closure allocation by (A).
 * A **partial application** such as `map2 f` would be `Spec.partialApp` (Spec.hs:988): a lifted lambda that captures `f` (closure allocation by (A)).
 * Twin (S7 part 3) additionally produced `c15`/`c16` copies (`f15_lambda`, `f16_lambda`: lines 2171, 2176 of x.c) of the lifted lambdas of `oneOf`/`map2` whose captured values are owned; used only
-  by `fic_apN_own` entries (CGen.hs:~740 `_own` stub).
+  by `fmn_apN_own` entries (CGen.hs:~740 `_own` stub).
 
 JsonComb's recursive rules are functions of `()` (`lazy (\_ -> ..)`, JsonComb.elm:131) because of the init-order bug documented in `docs/P1-JSON.md` item 1 (see `Spec.ordered`, FIX2, which
 came later; untested here whether the cyclic form now works).
@@ -187,17 +187,17 @@ given, and `RcCheck` verifies the result, so a pass after Rc would have to maint
 
 ## 6. Test and gate hooks, and switching a pass off
 
-Gates (`ficus-tests/gates.sh`, about one hour, serial; header lists expected numbers): runtime (`runtime/test.sh`), attach (79 cases), stringdiff, types (267 PASS 1 XFAIL), jsid (28),
-examples x3 (plain, `FIC_DROP_ALL=1`, `FICTEST_RC=1 FICTEST_SAN=1`), fbip (`fbip_check.py`), rcfaults and rcfaults-big (`rccheck_faults.py`, mutation of dup/drop via `FICUS_RC_MUTATE`), rcgate-san
+Gates (`firmiana-tests/gates.sh`, about one hour, serial; header lists expected numbers): runtime (`runtime/test.sh`), attach (79 cases), stringdiff, types (267 PASS 1 XFAIL), jsid (28),
+examples x3 (plain, `FMN_DROP_ALL=1`, `FMNTEST_RC=1 FMNTEST_SAN=1`), fbip (`fbip_check.py`), rcfaults and rcfaults-big (`rccheck_faults.py`, mutation of dup/drop via `FIRMIANA_RC_MUTATE`), rcgate-san
 (`rc_gate.py --san`), suite (`targets/run_all.py --san`: the 16 programs against Elm's golden outputs), typed (568/12/1), lib-rcsan (`libsuite.sh rcsan`), elmdiff (1160 SAME + 15 apps).
-Others: `ficus-tests/norc_identity.py` (SHA-256 of the no-RC C text of the 16 programs against `ficus-tests/expected/norc_identity.sha256`; refresh only with `--update --reason`),
-`ficus-tests/rcfuzz.py` (random well-typed programs; `--settings` selects an experiment switch, `noinline` = `FICUS_NO_INLINE`), `v2fuzz.py` (compares `--no-rc` with `--rc` under ASan),
-`p1_bench.py` (`tools/p1_bench.py`/`ficus-tools/p1_bench.py`: the combinator program, allocation counters through `FIC_STATS`), `targets/` suite for the differential comparison against Elm.
-`ficus-tests/expected/*.mono` are the `--output` Mono dumps of the suite (`Print.renderProgram`, `M.Print`), the natural place to see whether a pass changed the IR.
+Others: `firmiana-tests/norc_identity.py` (SHA-256 of the no-RC C text of the 16 programs against `firmiana-tests/expected/norc_identity.sha256`; refresh only with `--update --reason`),
+`firmiana-tests/rcfuzz.py` (random well-typed programs; `--settings` selects an experiment switch, `noinline` = `FIRMIANA_NO_INLINE`), `v2fuzz.py` (compares `--no-rc` with `--rc` under ASan),
+`p1_bench.py` (`tools/p1_bench.py`/`firmiana-tools/p1_bench.py`: the combinator program, allocation counters through `FMN_STATS`), `targets/` suite for the differential comparison against Elm.
+`firmiana-tests/expected/*.mono` are the `--output` Mono dumps of the suite (`Print.renderProgram`, `M.Print`), the natural place to see whether a pass changed the IR.
 
-Switches: each pass reads a process-wide environment variable once through `unsafePerformIO (lookupEnv ..)`: Inline `FICUS_NO_INLINE=1` (Inline.hs:51), Twin `FICUS_NO_CLO_STEAL=1` (Twin.hs:41), Rc
-`FICUS_NO_SPEC`, `FICUS_NO_REUSE`, `FICUS_NO_STEAL`, `FICUS_NO_ALIAS_LET`, Borrow `FICUS_NO_STEAL_RULE`, `FICUS_BORROW_*` (list in the workspace `docs/FLAGS.md`, section 4, and `rcfuzz.py:27-33`, which has one
+Switches: each pass reads a process-wide environment variable once through `unsafePerformIO (lookupEnv ..)`: Inline `FIRMIANA_NO_INLINE=1` (Inline.hs:51), Twin `FIRMIANA_NO_CLO_STEAL=1` (Twin.hs:41), Rc
+`FIRMIANA_NO_SPEC`, `FIRMIANA_NO_REUSE`, `FIRMIANA_NO_STEAL`, `FIRMIANA_NO_ALIAS_LET`, Borrow `FIRMIANA_NO_STEAL_RULE`, `FIRMIANA_BORROW_*` (list in the workspace `docs/FLAGS.md`, section 4, and `rcfuzz.py:27-33`, which has one
 setting per switch). Command line flags: `--rc`/`--no-rc` (Make.hs:120; `Flags` are defined in the `terminal` package's `Flags` record, `Make.hs:107` pattern). A new pass would follow the same pattern
-(`FICUS_NO_<NAME>=1`, plus a line in `rcfuzz.py`'s list and in `docs/FLAGS.md`) and a variant row in the gates. Debug aids: `FICUS_RC_DUMP=text` prints the counted clones whose name contains the text
-(Make.hs:~212), `FICUS_TWIN_STATS=1` prints counters; `Inline.inlineStats` returns the rule counts (a new pass would want the same).
+(`FIRMIANA_NO_<NAME>=1`, plus a line in `rcfuzz.py`'s list and in `docs/FLAGS.md`) and a variant row in the gates. Debug aids: `FIRMIANA_RC_DUMP=text` prints the counted clones whose name contains the text
+(Make.hs:~212), `FIRMIANA_TWIN_STATS=1` prints counters; `Inline.inlineStats` returns the rule counts (a new pass would want the same).
 The binary of a gate is `bin/elmficNN`; the build is `cabal -j1 build exe:elm --ghc-options="+RTS -M6g -RTS"` (not run for this survey).

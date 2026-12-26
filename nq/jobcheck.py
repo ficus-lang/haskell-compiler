@@ -4,7 +4,7 @@
   jobcheck.py --nq DIR --wt WORKTREE --commit C --name NAME --steps "a b" [--bin B] [--merge-reason TEXT]
 
 Exit status 0, or 2 with the reasons on stderr:
-  post    a post job (NAME starts with "ficus-post") lacks a step of the worktree's gates.sh that nq/post-exclude.txt ("step reason")
+  post    a post job (NAME starts with "firmiana-post") lacks a step of the worktree's gates.sh that nq/post-exclude.txt ("step reason")
           does not list
   merged  a branch merged into C since ficus has no finished job that ran the steps it affects (the INTEG rule), and no reason given
   bin     without a build step: the commit that `BIN version` prints has other compiler sources than C
@@ -28,8 +28,8 @@ def ancestor(wt, a, b):
 
 
 def post_job(wt, name, steps):
-    if not name.startswith("ficus-post"): return []
-    gates = os.path.join(wt, "ficus-tests", "gates.sh")
+    if not name.startswith("firmiana-post"): return []
+    gates = os.path.join(wt, "firmiana-tests", "gates.sh")
     if not os.path.isfile(gates): return []
     excluded, bad = set(), []
     path = os.path.join(wt, "nq", "post-exclude.txt")
@@ -56,7 +56,7 @@ def merged_heads(wt, commit):
 
 
 def affected(wt, rev, base=None):
-    cmd = [sys.executable, os.path.join(wt, "ficus-tests", "affected.py"), "steps", "--repo", wt, "--rev", rev]
+    cmd = [sys.executable, os.path.join(wt, "firmiana-tests", "affected.py"), "steps", "--repo", wt, "--rev", rev]
     p = subprocess.run(cmd + (["--base", base] if base else []), capture_output=True, text=True)
     if p.returncode != 0: raise SystemExit("nq submit: affected.py: %s" % p.stderr.strip()[-200:])
     return p.stdout.split()
@@ -78,7 +78,7 @@ def covering_job(wt, jobs, head):
         c = v.get("COMMIT", "")
         if not c or git(wt, "cat-file", "-e", c + "^{commit}", check=False).returncode != 0 or not ancestor(wt, c, head): continue
         if ancestor(wt, c, "ficus") or (c != head and affected(wt, head, base=c)): continue
-        gates = git(wt, "show", c + ":ficus-tests/gates.sh", check=False).stdout
+        gates = git(wt, "show", c + ":firmiana-tests/gates.sh", check=False).stdout
         there = {s for s, _ in STEP.findall(gates)}                     # a step added since is not owed by that job
         if set(affected(wt, c)) & there <= set(v.get("STEPS", "").split()): return v
     return None

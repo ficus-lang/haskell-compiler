@@ -19,8 +19,8 @@ import qualified AST.Prim.Name as N
 import qualified AST.Prim.Operator as Op
 import qualified AST.Prim.TypeName as T
 import qualified Canonicalize.Effects as Effects
-import qualified Canonicalize.FicPayload as FicPayload
-import qualified Canonicalize.FicConstraintArgs as FicConstraintArgs
+import qualified Canonicalize.FmnPayload as FmnPayload
+import qualified Canonicalize.FmnConstraintArgs as FmnConstraintArgs
 import qualified Canonicalize.Mode as Mode
 import qualified Canonicalize.Environment as Env
 import qualified Canonicalize.Environment.Foreign as Foreign
@@ -59,27 +59,27 @@ canonicalize =
   canonicalizeWith Mode.elm
 
 
--- | Ficus: the mode says whether the module is a `.fic` file and whether its ports may carry the Ficus payload types
+-- | Firmiana: the mode says whether the module is a `.fmn` file and whether its ports may carry the Firmiana payload types
 -- (E3c; Canonicalize.Mode)
 canonicalizeWith :: Mode.Mode -> Pkg.Name -> Map.Map Module.Name I.Interface -> Src.Module -> Result i [W.Warning] Can.Module
 canonicalizeWith mode pkg ifaces modul0 =
-  do  (modul, derived) <- Derive.prepare modul0     -- Ficus (A4a): the `derive` lines become members
+  do  (modul, derived) <- Derive.prepare modul0     -- Firmiana (A4a): the `derive` lines become members
       canonicalizeModule mode pkg ifaces modul >>= Derive.finish ifaces derived
 
 
 canonicalizeModule :: Mode.Mode -> Pkg.Name -> Map.Map Module.Name I.Interface -> Src.Module -> Result i [W.Warning] Can.Module
-canonicalizeModule (Mode.Mode fic ficPayloads jsPayloads) pkg ifaces modul@(Src.Module _ exports docs imports values _ _ binops effects) =
+canonicalizeModule (Mode.Mode fmn fmnPayloads jsPayloads) pkg ifaces modul@(Src.Module _ exports docs imports values _ _ binops effects) =
   do  let home = ModuleName.Canonical pkg (Src.getName modul)
       let cbinops = Map.fromList (map canonicalizeBinop binops)
 
       (env, cunions, caliases) <-
         Local.add modul =<<
-          Foreign.createInitialEnv fic home ifaces imports
+          Foreign.createInitialEnv fmn home ifaces imports
 
       cvalues <- canonicalizeValues env values
-      ceffects <- Effects.canonicalize (FicPayload.checkPayload ficPayloads jsPayloads ifaces) env values cunions effects
+      ceffects <- Effects.canonicalize (FmnPayload.checkPayload fmnPayloads jsPayloads ifaces) env values cunions effects
       cexports <- canonicalizeExports values cunions caliases cbinops ceffects exports
-      if fic then FicConstraintArgs.check env modul else Result.ok ()   -- Ficus (fix/elm-mode): D10 case 2225, `.fic` only
+      if fmn then FmnConstraintArgs.check env modul else Result.ok ()   -- Firmiana (fix/elm-mode): D10 case 2225, `.fmn` only
 
       return $ Can.Module home cexports docs cvalues cunions caliases cbinops ceffects
 
@@ -105,8 +105,8 @@ canonicalizeBinop (A.At _ (Src.Infix op associativity precedence func)) =
 
 canonicalizeValues :: Env.Env -> [A.Located Src.Value] -> Result i [W.Warning] Can.Decls
 canonicalizeValues env0 values =
-  do  env1 <- Constraints.register env0 values     -- Ficus (ATTACH A2): the constrained schemes of this module
-      let env = Selectors.register env1 values      -- Ficus (A5b): the bare names of attached functions
+  do  env1 <- Constraints.register env0 values     -- Firmiana (ATTACH A2): the constrained schemes of this module
+      let env = Selectors.register env1 values      -- Firmiana (A5b): the bare names of attached functions
       nodes <- traverse (toNodeOne env) values
       detectCycles (Graph.toSCC nodes)
 
@@ -166,7 +166,7 @@ type NodeTwo = Graph.Node N.Name Can.Def
 
 toNodeOne :: Env.Env -> A.Located Src.Value -> Result i [W.Warning] NodeOne
 toNodeOne env0 (A.At _ (Src.Value aname@(A.At _ name) srcArgs body maybeType)) =
-  -- Ficus (ATTACH A1b): a member sees the other members of its type under their plain names
+  -- Firmiana (ATTACH A1b): a member sees the other members of its type under their plain names
   let env = Members.memberEnv name env0 in
   case maybeType of
     Nothing ->

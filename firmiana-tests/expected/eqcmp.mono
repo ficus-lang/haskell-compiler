@@ -1,0 +1,2292 @@
+-- mono: stage (iii) slice 3b, modules=21
+-- module author/project:EqCmp (project)
+mark author/project:EqCmp._d@161:21   v0=any+printed
+clone c0   def: author/project:EqCmp.showStrings   key: ()   kind: function   init: 0   needs: 
+clone c1   def: author/project:EqCmp.showFloats   key: ()   kind: function   init: 1   needs: 
+clone c2   def: author/project:EqCmp.showPairs   key: ()   kind: function   init: 2   needs: 
+clone c3   def: author/project:EqCmp.showInts   key: ()   kind: function   init: 3   needs: 
+clone c4   def: author/project:EqCmp.noInts   key: ()   kind: value   init: 4   needs: 
+clone c5   def: author/project:EqCmp.okOne   key: ()   kind: value   init: 5   needs: 
+clone c6   def: author/project:EqCmp.build   key: ()   kind: function   init: 6   needs: 
+clone c7   def: author/project:EqCmp.ord   key: ()   kind: function   init: 8   needs: 
+clone c8   def: author/project:EqCmp.b2i   key: ()   kind: function   init: 9   needs: 
+clone c9   def: author/project:EqCmp.main   key: ()   kind: value   init: 10   needs: c4,c5
+-- program: 86 clones, reachable from main, dependencies first
+clone c2   def: author/project:EqCmp.b2i   key: ()   kind: function   params: x:enum   result: i64
+  If :: i64
+    Local x :: enum
+    Lit 1 :: i64
+    Lit 0 :: i64
+clone c3   def: author/project:EqCmp.noInts   key: ()   kind: value   params:    result: ref
+  List :: ref
+clone c4   def: author/project:EqCmp.build   key: ()   kind: function   params: n:i64   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.le (v0=type elm/core:Basics.Int) :: ref
+      Local n :: i64
+      Lit 0 :: i64
+    Ctor Leaf tag 0 () :: ref
+    Call :: ref
+      Ctor Node tag 1 (v0=ref; v1=i64; v2=ref) :: ref
+      Call :: ref
+        Global c4 :: ref
+        Call :: i64
+          Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
+          Local n :: i64
+          Lit 1 :: i64
+      Local n :: i64
+      Call :: ref
+        Global c4 :: ref
+        Call :: i64
+          Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
+          Local n :: i64
+          Lit 2 :: i64
+clone c5   def: author/project:EqCmp.okOne   key: ()   kind: value   params:    result: ref
+  Call :: ref
+    Ctor Ok tag 0 (v0=i64) :: ref
+    Lit 1 :: i64
+clone c6   def: author/project:EqCmp.ord   key: ()   kind: function   params: o:enum   result: i64
+  Case :: i64
+    Local o :: enum
+    branch LT #0 :: enum
+      Call :: i64
+        Kernel elm/core:Basics.negate (v0=type elm/core:Basics.Int) :: ref
+        Lit 1 :: i64
+    branch EQ #1 :: enum
+      Lit 0 :: i64
+    branch GT #2 :: enum
+      Lit 1 :: i64
+clone c7   def: elm/core:Basics.max   key: (v0=type elm/core:String.String)   name: max__t   kind: function   params: x:ref y:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.gt (v0=type elm/core:String.String) :: ref
+      Local x :: ref
+      Local y :: ref
+    Local x :: ref
+    Local y :: ref
+clone c8   def: elm/core:Basics.min   key: (v0=type elm/core:String.String)   name: min__t   kind: function   params: x:ref y:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.lt (v0=type elm/core:String.String) :: ref
+      Local x :: ref
+      Local y :: ref
+    Local x :: ref
+    Local y :: ref
+clone c9   def: elm/core:Tuple.first   key: (v0=i64; v1=ref)   name: first__i64__ref   kind: function   params: _p0:struct(i64,ref)   result: i64
+  Case :: i64
+    Local _p0 :: struct(i64,ref)
+    branch (x :: i64, _ :: ref) :: struct(i64,ref)
+      Local x :: i64
+clone c10   def: elm/core:Basics.max   key: (v0=type (elm/core:Basics.Int, elm/core:String.String))   name: max__t   kind: function   params: x:struct(i64,ref) y:struct(i64,ref)   result: struct(i64,ref)
+  If :: struct(i64,ref)
+    Call :: enum
+      Kernel elm/core:Basics.gt (v0=type (elm/core:Basics.Int, elm/core:String.String)) :: ref
+      Local x :: struct(i64,ref)
+      Local y :: struct(i64,ref)
+    Local x :: struct(i64,ref)
+    Local y :: struct(i64,ref)
+clone c11   def: elm/core:Tuple.second   key: (v0=i64; v1=ref)   name: second__i64__ref   kind: function   params: _p0:struct(i64,ref)   result: ref
+  Case :: ref
+    Local _p0 :: struct(i64,ref)
+    branch (_ :: i64, y :: ref) :: struct(i64,ref)
+      Local y :: ref
+clone c42   def: elm/core:List.foldl   key: (v0=i64; v1=ref)   name: foldl__i64__ref   kind: function   params: func:ref acc:ref list:ref   result: ref
+  Case :: ref
+    Local list :: ref
+    branch [] :: ref
+      Local acc :: ref
+    branch x :: i64 :: xs :: ref :: ref
+      Call :: ref
+        Global c42 :: ref
+        Local func :: ref
+        Call :: ref
+          Local func :: ref
+          Local x :: i64
+          Local acc :: ref
+        Local xs :: ref
+clone c43   def: author/project:EqCmp.lambda@54:24   key: ()   kind: function   params: x:i64 acc:ref   result: ref   lifted-from: c12
+  Call :: ref
+    Kernel elm/core:Basics.append (v0=app string) :: ref
+    Local acc :: ref
+    Call :: ref
+      Kernel elm/core:Basics.append (v0=app string) :: ref
+      Call :: ref
+        Kernel elm/core:String.fromInt () :: ref
+        Local x :: i64
+      Lit "," :: ref
+clone c12   def: author/project:EqCmp.showInts   key: ()   kind: function   params: xs:ref   result: ref
+  Call :: ref
+    Kernel elm/core:Basics.append (v0=app string) :: ref
+    Lit "[" :: ref
+    Call :: ref
+      Kernel elm/core:Basics.append (v0=app string) :: ref
+      Call :: ref
+        Global c42 :: ref
+        Global c43 :: ref
+        Lit "" :: ref
+        Local xs :: ref
+      Lit "]" :: ref
+clone c44   def: elm/core:List.foldl   key: (v0=f64; v1=ref)   name: foldl__f64__ref   kind: function   params: func:ref acc:ref list:ref   result: ref
+  Case :: ref
+    Local list :: ref
+    branch [] :: ref
+      Local acc :: ref
+    branch x :: f64 :: xs :: ref :: ref
+      Call :: ref
+        Global c44 :: ref
+        Local func :: ref
+        Call :: ref
+          Local func :: ref
+          Local x :: f64
+          Local acc :: ref
+        Local xs :: ref
+clone c45   def: author/project:EqCmp.lambda@59:24   key: ()   kind: function   params: x:f64 acc:ref   result: ref   lifted-from: c13
+  Call :: ref
+    Kernel elm/core:Basics.append (v0=app string) :: ref
+    Local acc :: ref
+    Call :: ref
+      Kernel elm/core:Basics.append (v0=app string) :: ref
+      Call :: ref
+        Kernel elm/core:String.fromFloat () :: ref
+        Local x :: f64
+      Lit "," :: ref
+clone c13   def: author/project:EqCmp.showFloats   key: ()   kind: function   params: xs:ref   result: ref
+  Call :: ref
+    Kernel elm/core:Basics.append (v0=app string) :: ref
+    Lit "[" :: ref
+    Call :: ref
+      Kernel elm/core:Basics.append (v0=app string) :: ref
+      Call :: ref
+        Global c44 :: ref
+        Global c45 :: ref
+        Lit "" :: ref
+        Local xs :: ref
+      Lit "]" :: ref
+clone c46   def: elm/core:List.foldl   key: (v0=ref; v1=ref)   name: foldl__ref__ref   kind: function   params: func:ref acc:ref list:ref   result: ref
+  Case :: ref
+    Local list :: ref
+    branch [] :: ref
+      Local acc :: ref
+    branch x :: ref :: xs :: ref :: ref
+      Call :: ref
+        Global c46 :: ref
+        Local func :: ref
+        Call :: ref
+          Local func :: ref
+          Local x :: ref
+          Local acc :: ref
+        Local xs :: ref
+clone c47   def: author/project:EqCmp.lambda@64:24   key: ()   kind: function   params: x:ref acc:ref   result: ref   lifted-from: c14
+  Call :: ref
+    Kernel elm/core:Basics.append (v0=app string) :: ref
+    Local acc :: ref
+    Call :: ref
+      Kernel elm/core:Basics.append (v0=app string) :: ref
+      Local x :: ref
+      Lit "," :: ref
+clone c14   def: author/project:EqCmp.showStrings   key: ()   kind: function   params: xs:ref   result: ref
+  Call :: ref
+    Kernel elm/core:Basics.append (v0=app string) :: ref
+    Lit "[" :: ref
+    Call :: ref
+      Kernel elm/core:Basics.append (v0=app string) :: ref
+      Call :: ref
+        Global c46 :: ref
+        Global c47 :: ref
+        Lit "" :: ref
+        Local xs :: ref
+      Lit "]" :: ref
+clone c48   def: author/project:EqCmp.lambda@69:24   key: ()   kind: function   params: _p0:struct(i64,ref) acc:ref   result: ref   lifted-from: c15
+  Case :: ref
+    Local _p0 :: struct(i64,ref)
+    branch (n :: i64, s :: ref) :: struct(i64,ref)
+      Call :: ref
+        Kernel elm/core:Basics.append (v0=app string) :: ref
+        Local acc :: ref
+        Call :: ref
+          Kernel elm/core:Basics.append (v0=app string) :: ref
+          Lit "(" :: ref
+          Call :: ref
+            Kernel elm/core:Basics.append (v0=app string) :: ref
+            Call :: ref
+              Kernel elm/core:String.fromInt () :: ref
+              Local n :: i64
+            Call :: ref
+              Kernel elm/core:Basics.append (v0=app string) :: ref
+              Lit "," :: ref
+              Call :: ref
+                Kernel elm/core:Basics.append (v0=app string) :: ref
+                Local s :: ref
+                Lit ")" :: ref
+clone c15   def: author/project:EqCmp.showPairs   key: ()   kind: function   params: xs:ref   result: ref
+  Call :: ref
+    Kernel elm/core:Basics.append (v0=app string) :: ref
+    Lit "[" :: ref
+    Call :: ref
+      Kernel elm/core:Basics.append (v0=app string) :: ref
+      Call :: ref
+        Global c46 :: ref
+        Global c48 :: ref
+        Lit "" :: ref
+        Local xs :: ref
+      Lit "]" :: ref
+clone c64   def: elm/core:List.foldrHelper   key: (v0=ref; v1=ref)   name: foldrHelper__ref__ref   kind: function   params: fn:ref acc:ref ctr:i64 ls:ref   result: ref
+  Case :: ref
+    Local ls :: ref
+    branch [] :: ref
+      Local acc :: ref
+    branch a :: ref :: r1 :: ref :: ref
+      Case :: ref
+        Local r1 :: ref
+        branch [] :: ref
+          Call :: ref
+            Local fn :: ref
+            Local a :: ref
+            Local acc :: ref
+        branch b :: ref :: r2 :: ref :: ref
+          Case :: ref
+            Local r2 :: ref
+            branch [] :: ref
+              Call :: ref
+                Local fn :: ref
+                Local a :: ref
+                Call :: ref
+                  Local fn :: ref
+                  Local b :: ref
+                  Local acc :: ref
+            branch c :: ref :: r3 :: ref :: ref
+              Case :: ref
+                Local r3 :: ref
+                branch [] :: ref
+                  Call :: ref
+                    Local fn :: ref
+                    Local a :: ref
+                    Call :: ref
+                      Local fn :: ref
+                      Local b :: ref
+                      Call :: ref
+                        Local fn :: ref
+                        Local c :: ref
+                        Local acc :: ref
+                branch d :: ref :: r4 :: ref :: ref
+                  Let res@200:41 :: ref
+                    If :: ref
+                      Call :: enum
+                        Kernel elm/core:Basics.gt (v0=type elm/core:Basics.Int) :: ref
+                        Local ctr :: i64
+                        Lit 500 :: i64
+                      Call :: ref
+                        Global c46 :: ref
+                        Local fn :: ref
+                        Local acc :: ref
+                        Call :: ref
+                          Kernel elm/core:List.reverse (v0=ref) :: ref
+                          Local r4 :: ref
+                      Call :: ref
+                        Global c64 :: ref
+                        Local fn :: ref
+                        Local acc :: ref
+                        Call :: i64
+                          Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+                          Local ctr :: i64
+                          Lit 1 :: i64
+                        Local r4 :: ref
+                    Call :: ref
+                      Local fn :: ref
+                      Local a :: ref
+                      Call :: ref
+                        Local fn :: ref
+                        Local b :: ref
+                        Call :: ref
+                          Local fn :: ref
+                          Local c :: ref
+                          Call :: ref
+                            Local fn :: ref
+                            Local d :: ref
+                            Local res@200:41 :: ref
+clone c49   def: elm/core:List.foldr   key: (v0=ref; v1=ref)   name: foldr__ref__ref   kind: function   params: fn:ref acc:ref ls:ref   result: ref
+  Call :: ref
+    Global c64 :: ref
+    Local fn :: ref
+    Local acc :: ref
+    Lit 0 :: i64
+    Local ls :: ref
+clone c75   def: elm/core:List.foldrHelper   key: (v0=i64; v1=ref)   name: foldrHelper__i64__ref   kind: function   params: fn:ref acc:ref ctr:i64 ls:ref   result: ref
+  Case :: ref
+    Local ls :: ref
+    branch [] :: ref
+      Local acc :: ref
+    branch a :: i64 :: r1 :: ref :: ref
+      Case :: ref
+        Local r1 :: ref
+        branch [] :: ref
+          Call :: ref
+            Local fn :: ref
+            Local a :: i64
+            Local acc :: ref
+        branch b :: i64 :: r2 :: ref :: ref
+          Case :: ref
+            Local r2 :: ref
+            branch [] :: ref
+              Call :: ref
+                Local fn :: ref
+                Local a :: i64
+                Call :: ref
+                  Local fn :: ref
+                  Local b :: i64
+                  Local acc :: ref
+            branch c :: i64 :: r3 :: ref :: ref
+              Case :: ref
+                Local r3 :: ref
+                branch [] :: ref
+                  Call :: ref
+                    Local fn :: ref
+                    Local a :: i64
+                    Call :: ref
+                      Local fn :: ref
+                      Local b :: i64
+                      Call :: ref
+                        Local fn :: ref
+                        Local c :: i64
+                        Local acc :: ref
+                branch d :: i64 :: r4 :: ref :: ref
+                  Let res@200:41 :: ref
+                    If :: ref
+                      Call :: enum
+                        Kernel elm/core:Basics.gt (v0=type elm/core:Basics.Int) :: ref
+                        Local ctr :: i64
+                        Lit 500 :: i64
+                      Call :: ref
+                        Global c42 :: ref
+                        Local fn :: ref
+                        Local acc :: ref
+                        Call :: ref
+                          Kernel elm/core:List.reverse (v0=i64) :: ref
+                          Local r4 :: ref
+                      Call :: ref
+                        Global c75 :: ref
+                        Local fn :: ref
+                        Local acc :: ref
+                        Call :: i64
+                          Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+                          Local ctr :: i64
+                          Lit 1 :: i64
+                        Local r4 :: ref
+                    Call :: ref
+                      Local fn :: ref
+                      Local a :: i64
+                      Call :: ref
+                        Local fn :: ref
+                        Local b :: i64
+                        Call :: ref
+                          Local fn :: ref
+                          Local c :: i64
+                          Call :: ref
+                            Local fn :: ref
+                            Local d :: i64
+                            Local res@200:41 :: ref
+clone c62   def: elm/core:List.foldr   key: (v0=i64; v1=ref)   name: foldr__i64__ref   kind: function   params: fn:ref acc:ref ls:ref   result: ref
+  Call :: ref
+    Global c75 :: ref
+    Local fn :: ref
+    Local acc :: ref
+    Lit 0 :: i64
+    Local ls :: ref
+clone c65   def: elm/core:List.cons@value   key: ()   kind: function   params: _kv65_0:i64 _kv65_1:ref   result: ref
+  Call :: ref
+    Kernel elm/core:List.cons (v0=i64) :: ref
+    Local _kv65_0 :: i64
+    Local _kv65_1 :: ref
+clone c50   def: elm/core:List.append   key: (v0=i64)   name: append__i64   kind: function   params: xs:ref ys:ref   result: ref
+  Case :: ref
+    Local ys :: ref
+    branch [] :: ref
+      Local xs :: ref
+    branch _ :: ref
+      Call :: ref
+        Global c62 :: ref
+        Global c65 :: ref
+        Local ys :: ref
+        Local xs :: ref
+clone c16   def: elm/core:List.concat   key: (v0=i64)   name: concat__i64   kind: function   params: lists:ref   result: ref
+  Call :: ref
+    Global c49 :: ref
+    Global c50 :: ref
+    List :: ref
+    Local lists :: ref
+clone c66   def: elm/core:List.lambda@125:10   key: ()   outer: c51 (v0=i64; v1=ref)   kind: function   params: x:i64 acc:ref   result: ref   lifted-from: c51
+  Call :: ref
+    Kernel elm/core:List.cons (v0=ref) :: ref
+    Call :: ref
+      Local f :: ref
+      Local x :: i64
+    Local acc :: ref
+clone c51   def: elm/core:List.map   key: (v0=i64; v1=ref)   name: map__i64__ref   kind: function   params: f:ref xs:ref   result: ref
+  Call :: ref
+    Global c62 :: ref
+    Global c66 :: ref
+    List :: ref
+    Local xs :: ref
+clone c17   def: elm/core:List.concatMap   key: (v0=i64; v1=i64)   name: concatMap__i64__i64   kind: function   params: f:ref list:ref   result: ref
+  Call :: ref
+    Global c16 :: ref
+    Call :: ref
+      Global c51 :: ref
+      Local f :: ref
+      Local list :: ref
+clone c18   def: author/project:EqCmp.lambda@172:74   key: ()   kind: function   params: x:i64   result: ref   lifted-from: c1
+  List :: ref
+    Local x :: i64
+    Call :: i64
+      Kernel elm/core:Basics.mul (v0=type elm/core:Basics.Int) :: ref
+      Local x :: i64
+      Lit 10 :: i64
+clone c52   def: elm/core:List.foldl   key: (v0=i64; v1=i64)   name: foldl__i64__i64   kind: function   params: func:ref acc:i64 list:ref   result: i64
+  Case :: i64
+    Local list :: ref
+    branch [] :: ref
+      Local acc :: i64
+    branch x :: i64 :: xs :: ref :: ref
+      Call :: i64
+        Global c52 :: ref
+        Local func :: ref
+        Call :: i64
+          Local func :: ref
+          Local x :: i64
+          Local acc :: i64
+        Local xs :: ref
+clone c53   def: elm/core:List.lambda@252:10   key: ()   outer: c19 (v0=i64)   kind: function   params: _a0:i64 i:i64   result: i64   lifted-from: c19
+  Call :: i64
+    Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+    Local i :: i64
+    Lit 1 :: i64
+clone c19   def: elm/core:List.length   key: (v0=i64)   name: length__i64   kind: function   params: xs:ref   result: i64
+  Call :: i64
+    Global c52 :: ref
+    Global c53 :: ref
+    Lit 0 :: i64
+    Local xs :: ref
+clone c54   def: elm/core:List.rangeHelp   key: ()   kind: function   params: lo:i64 hi:i64 list:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.le (v0=type elm/core:Basics.Int) :: ref
+      Local lo :: i64
+      Local hi :: i64
+    Call :: ref
+      Global c54 :: ref
+      Local lo :: i64
+      Call :: i64
+        Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
+        Local hi :: i64
+        Lit 1 :: i64
+      Call :: ref
+        Kernel elm/core:List.cons (v0=i64) :: ref
+        Local hi :: i64
+        Local list :: ref
+    Local list :: ref
+clone c20   def: elm/core:List.range   key: ()   kind: function   params: lo:i64 hi:i64   result: ref
+  Call :: ref
+    Global c54 :: ref
+    Local lo :: i64
+    Local hi :: i64
+    List :: ref
+clone c21   def: author/project:FmnOverlaySort.listSort   key: (v0=type elm/core:Basics.Int)   name: listSort__i64   kind: function   params: xs:ref   result: ref
+  Call :: ref
+    Kernel elm/core:Vector.toList (v0=type elm/core:Basics.Int) :: ref
+    Call :: ref
+      Kernel elm/core:Vector.sort (v0=type elm/core:Basics.Int) :: ref
+      Call :: ref
+        Kernel elm/core:Vector.fromList (v0=type elm/core:Basics.Int) :: ref
+        Local xs :: ref
+clone c22   def: author/project:FmnOverlaySort.listSort   key: (v0=type elm/core:String.String)   name: listSort__t   kind: function   params: xs:ref   result: ref
+  Call :: ref
+    Kernel elm/core:Vector.toList (v0=type elm/core:String.String) :: ref
+    Call :: ref
+      Kernel elm/core:Vector.sort (v0=type elm/core:String.String) :: ref
+      Call :: ref
+        Kernel elm/core:Vector.fromList (v0=type elm/core:String.String) :: ref
+        Local xs :: ref
+clone c23   def: author/project:FmnOverlaySort.listSort   key: (v0=type elm/core:Basics.Float)   name: listSort__f64   kind: function   params: xs:ref   result: ref
+  Call :: ref
+    Kernel elm/core:Vector.toList (v0=type elm/core:Basics.Float) :: ref
+    Call :: ref
+      Kernel elm/core:Vector.sort (v0=type elm/core:Basics.Float) :: ref
+      Call :: ref
+        Kernel elm/core:Vector.fromList (v0=type elm/core:Basics.Float) :: ref
+        Local xs :: ref
+clone c24   def: author/project:FmnOverlaySort.listSort   key: (v0=type (elm/core:Basics.Int, elm/core:String.String))   name: listSort__t   kind: function   params: xs:ref   result: ref
+  Call :: ref
+    Kernel elm/core:Vector.toList (v0=type (elm/core:Basics.Int, elm/core:String.String)) :: ref
+    Call :: ref
+      Kernel elm/core:Vector.sort (v0=type (elm/core:Basics.Int, elm/core:String.String)) :: ref
+      Call :: ref
+        Kernel elm/core:Vector.fromList (v0=type (elm/core:Basics.Int, elm/core:String.String)) :: ref
+        Local xs :: ref
+clone c25   def: author/project:FmnOverlaySort.listSort   key: (v0=type (elm/core:List.List elm/core:Basics.Int))   name: listSort__t   kind: function   params: xs:ref   result: ref
+  Call :: ref
+    Kernel elm/core:Vector.toList (v0=type (elm/core:List.List elm/core:Basics.Int)) :: ref
+    Call :: ref
+      Kernel elm/core:Vector.sort (v0=type (elm/core:List.List elm/core:Basics.Int)) :: ref
+      Call :: ref
+        Kernel elm/core:Vector.fromList (v0=type (elm/core:List.List elm/core:Basics.Int)) :: ref
+        Local xs :: ref
+clone c76   def: author/project:Vector.permuteHelp   key: (v0=type elm/core:Basics.Int)   name: permuteHelp__i64   kind: function   params: k:i64 n:i64 v:ref idx:ref acc:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
+      Local k :: i64
+      Local n :: i64
+    Local acc :: ref
+    Call :: ref
+      Global c76 :: ref
+      Call :: i64
+        Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+        Local k :: i64
+        Lit 1 :: i64
+      Local n :: i64
+      Local v :: ref
+      Local idx :: ref
+      Call :: ref
+        Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+        Call :: i64
+          Kernel elm/core:Vector.unsafeGet (v0=type elm/core:Basics.Int) :: ref
+          Call :: i64
+            Kernel elm/core:Vector.unsafeGet (v0=type elm/core:Basics.Int) :: ref
+            Local k :: i64
+            Local idx :: ref
+          Local v :: ref
+        Local acc :: ref
+clone c67   def: author/project:Vector.permute   key: (v0=type elm/core:Basics.Int)   name: permute__i64   kind: function   params: v:ref idx:ref   result: ref
+  Call :: ref
+    Global c76 :: ref
+    Lit 0 :: i64
+    Call :: i64
+      Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
+      Local idx :: ref
+    Local v :: ref
+    Local idx :: ref
+    Call :: ref
+      Kernel elm/core:Vector.withCapacity (v0=type elm/core:Basics.Int) :: ref
+      Call :: i64
+        Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
+        Local idx :: ref
+clone c77   def: author/project:Vector.mapHelp   key: (v0=type elm/core:Basics.Int; v1=type elm/core:Basics.Int)   name: mapHelp__i64__i64   kind: function   params: i:i64 n:i64 f:ref v:ref acc:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
+      Local i :: i64
+      Local n :: i64
+    Local acc :: ref
+    Call :: ref
+      Global c77 :: ref
+      Call :: i64
+        Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+        Local i :: i64
+        Lit 1 :: i64
+      Local n :: i64
+      Local f :: ref
+      Local v :: ref
+      Call :: ref
+        Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+        Call :: i64
+          Local f :: ref
+          Call :: i64
+            Kernel elm/core:Vector.unsafeGet (v0=type elm/core:Basics.Int) :: ref
+            Local i :: i64
+            Local v :: ref
+        Local acc :: ref
+clone c68   def: author/project:Vector.map   key: (v0=type elm/core:Basics.Int; v1=type elm/core:Basics.Int)   name: map__i64__i64   kind: function   params: f:ref v:ref   result: ref
+  Call :: ref
+    Global c77 :: ref
+    Lit 0 :: i64
+    Call :: i64
+      Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
+      Local v :: ref
+    Local f :: ref
+    Local v :: ref
+    Call :: ref
+      Kernel elm/core:Vector.withCapacity (v0=type elm/core:Basics.Int) :: ref
+      Call :: i64
+        Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
+        Local v :: ref
+clone c55   def: author/project:Vector.sortBy   key: (v0=type elm/core:Basics.Int; v1=type elm/core:Basics.Int)   name: sortBy__i64__i64   kind: function   params: f:ref v:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.lt (v0=type elm/core:Basics.Int) :: ref
+      Call :: i64
+        Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
+        Local v :: ref
+      Lit 2 :: i64
+    Local v :: ref
+    Call :: ref
+      Global c67 :: ref
+      Local v :: ref
+      Call :: ref
+        Kernel elm/core:Vector.sortPerm (v0=type elm/core:Basics.Int) :: ref
+        Call :: ref
+          Global c68 :: ref
+          Local f :: ref
+          Local v :: ref
+clone c26   def: author/project:FmnOverlaySort.listSortBy   key: (v0=type elm/core:Basics.Int; v1=type elm/core:Basics.Int)   name: listSortBy__i64__i64   kind: function   params: f:ref xs:ref   result: ref
+  Call :: ref
+    Kernel elm/core:Vector.toList (v0=type elm/core:Basics.Int) :: ref
+    Call :: ref
+      Global c55 :: ref
+      Local f :: ref
+      Call :: ref
+        Kernel elm/core:Vector.fromList (v0=type elm/core:Basics.Int) :: ref
+        Local xs :: ref
+clone c27   def: author/project:EqCmp.lambda@182:72   key: ()   kind: function   params: x:i64   result: i64   lifted-from: c1
+  Call :: i64
+    Kernel elm/core:Basics.negate (v0=type elm/core:Basics.Int) :: ref
+    Local x :: i64
+clone c78   def: author/project:Vector.permuteHelp   key: (v0=type (elm/core:Basics.Int, elm/core:String.String))   name: permuteHelp__t   kind: function   params: k:i64 n:i64 v:ref idx:ref acc:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
+      Local k :: i64
+      Local n :: i64
+    Local acc :: ref
+    Call :: ref
+      Global c78 :: ref
+      Call :: i64
+        Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+        Local k :: i64
+        Lit 1 :: i64
+      Local n :: i64
+      Local v :: ref
+      Local idx :: ref
+      Call :: ref
+        Kernel elm/core:Vector.push (v0=type (elm/core:Basics.Int, elm/core:String.String)) :: ref
+        Call :: struct(i64,ref)
+          Kernel elm/core:Vector.unsafeGet (v0=type (elm/core:Basics.Int, elm/core:String.String)) :: ref
+          Call :: i64
+            Kernel elm/core:Vector.unsafeGet (v0=type elm/core:Basics.Int) :: ref
+            Local k :: i64
+            Local idx :: ref
+          Local v :: ref
+        Local acc :: ref
+clone c69   def: author/project:Vector.permute   key: (v0=type (elm/core:Basics.Int, elm/core:String.String))   name: permute__t   kind: function   params: v:ref idx:ref   result: ref
+  Call :: ref
+    Global c78 :: ref
+    Lit 0 :: i64
+    Call :: i64
+      Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
+      Local idx :: ref
+    Local v :: ref
+    Local idx :: ref
+    Call :: ref
+      Kernel elm/core:Vector.withCapacity (v0=type (elm/core:Basics.Int, elm/core:String.String)) :: ref
+      Call :: i64
+        Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
+        Local idx :: ref
+clone c79   def: author/project:Vector.mapHelp   key: (v0=type (elm/core:Basics.Int, elm/core:String.String); v1=type elm/core:Basics.Int)   name: mapHelp__t__i64   kind: function   params: i:i64 n:i64 f:ref v:ref acc:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
+      Local i :: i64
+      Local n :: i64
+    Local acc :: ref
+    Call :: ref
+      Global c79 :: ref
+      Call :: i64
+        Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+        Local i :: i64
+        Lit 1 :: i64
+      Local n :: i64
+      Local f :: ref
+      Local v :: ref
+      Call :: ref
+        Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+        Call :: i64
+          Local f :: ref
+          Call :: struct(i64,ref)
+            Kernel elm/core:Vector.unsafeGet (v0=type (elm/core:Basics.Int, elm/core:String.String)) :: ref
+            Local i :: i64
+            Local v :: ref
+        Local acc :: ref
+clone c70   def: author/project:Vector.map   key: (v0=type (elm/core:Basics.Int, elm/core:String.String); v1=type elm/core:Basics.Int)   name: map__t__i64   kind: function   params: f:ref v:ref   result: ref
+  Call :: ref
+    Global c79 :: ref
+    Lit 0 :: i64
+    Call :: i64
+      Kernel elm/core:Vector.length (v0=type (elm/core:Basics.Int, elm/core:String.String)) :: ref
+      Local v :: ref
+    Local f :: ref
+    Local v :: ref
+    Call :: ref
+      Kernel elm/core:Vector.withCapacity (v0=type elm/core:Basics.Int) :: ref
+      Call :: i64
+        Kernel elm/core:Vector.length (v0=type (elm/core:Basics.Int, elm/core:String.String)) :: ref
+        Local v :: ref
+clone c56   def: author/project:Vector.sortBy   key: (v0=type (elm/core:Basics.Int, elm/core:String.String); v1=type elm/core:Basics.Int)   name: sortBy__t__i64   kind: function   params: f:ref v:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.lt (v0=type elm/core:Basics.Int) :: ref
+      Call :: i64
+        Kernel elm/core:Vector.length (v0=type (elm/core:Basics.Int, elm/core:String.String)) :: ref
+        Local v :: ref
+      Lit 2 :: i64
+    Local v :: ref
+    Call :: ref
+      Global c69 :: ref
+      Local v :: ref
+      Call :: ref
+        Kernel elm/core:Vector.sortPerm (v0=type elm/core:Basics.Int) :: ref
+        Call :: ref
+          Global c70 :: ref
+          Local f :: ref
+          Local v :: ref
+clone c28   def: author/project:FmnOverlaySort.listSortBy   key: (v0=type (elm/core:Basics.Int, elm/core:String.String); v1=type elm/core:Basics.Int)   name: listSortBy__t__i64   kind: function   params: f:ref xs:ref   result: ref
+  Call :: ref
+    Kernel elm/core:Vector.toList (v0=type (elm/core:Basics.Int, elm/core:String.String)) :: ref
+    Call :: ref
+      Global c56 :: ref
+      Local f :: ref
+      Call :: ref
+        Kernel elm/core:Vector.fromList (v0=type (elm/core:Basics.Int, elm/core:String.String)) :: ref
+        Local xs :: ref
+clone c80   def: author/project:Vector.mapHelp   key: (v0=type (elm/core:Basics.Int, elm/core:String.String); v1=type elm/core:String.String)   name: mapHelp__t__t   kind: function   params: i:i64 n:i64 f:ref v:ref acc:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
+      Local i :: i64
+      Local n :: i64
+    Local acc :: ref
+    Call :: ref
+      Global c80 :: ref
+      Call :: i64
+        Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+        Local i :: i64
+        Lit 1 :: i64
+      Local n :: i64
+      Local f :: ref
+      Local v :: ref
+      Call :: ref
+        Kernel elm/core:Vector.push (v0=type elm/core:String.String) :: ref
+        Call :: ref
+          Local f :: ref
+          Call :: struct(i64,ref)
+            Kernel elm/core:Vector.unsafeGet (v0=type (elm/core:Basics.Int, elm/core:String.String)) :: ref
+            Local i :: i64
+            Local v :: ref
+        Local acc :: ref
+clone c71   def: author/project:Vector.map   key: (v0=type (elm/core:Basics.Int, elm/core:String.String); v1=type elm/core:String.String)   name: map__t__t   kind: function   params: f:ref v:ref   result: ref
+  Call :: ref
+    Global c80 :: ref
+    Lit 0 :: i64
+    Call :: i64
+      Kernel elm/core:Vector.length (v0=type (elm/core:Basics.Int, elm/core:String.String)) :: ref
+      Local v :: ref
+    Local f :: ref
+    Local v :: ref
+    Call :: ref
+      Kernel elm/core:Vector.withCapacity (v0=type elm/core:String.String) :: ref
+      Call :: i64
+        Kernel elm/core:Vector.length (v0=type (elm/core:Basics.Int, elm/core:String.String)) :: ref
+        Local v :: ref
+clone c57   def: author/project:Vector.sortBy   key: (v0=type (elm/core:Basics.Int, elm/core:String.String); v1=type elm/core:String.String)   name: sortBy__t__t   kind: function   params: f:ref v:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.lt (v0=type elm/core:Basics.Int) :: ref
+      Call :: i64
+        Kernel elm/core:Vector.length (v0=type (elm/core:Basics.Int, elm/core:String.String)) :: ref
+        Local v :: ref
+      Lit 2 :: i64
+    Local v :: ref
+    Call :: ref
+      Global c69 :: ref
+      Local v :: ref
+      Call :: ref
+        Kernel elm/core:Vector.sortPerm (v0=type elm/core:String.String) :: ref
+        Call :: ref
+          Global c71 :: ref
+          Local f :: ref
+          Local v :: ref
+clone c29   def: author/project:FmnOverlaySort.listSortBy   key: (v0=type (elm/core:Basics.Int, elm/core:String.String); v1=type elm/core:String.String)   name: listSortBy__t__t   kind: function   params: f:ref xs:ref   result: ref
+  Call :: ref
+    Kernel elm/core:Vector.toList (v0=type (elm/core:Basics.Int, elm/core:String.String)) :: ref
+    Call :: ref
+      Global c57 :: ref
+      Local f :: ref
+      Call :: ref
+        Kernel elm/core:Vector.fromList (v0=type (elm/core:Basics.Int, elm/core:String.String)) :: ref
+        Local xs :: ref
+clone c58   def: elm/core:List.lambda@125:10   key: ()   outer: c30 (v0=ref; v1=ref)   kind: function   params: x:ref acc:ref   result: ref   lifted-from: c30
+  Call :: ref
+    Kernel elm/core:List.cons (v0=ref) :: ref
+    Call :: ref
+      Local f :: ref
+      Local x :: ref
+    Local acc :: ref
+clone c30   def: elm/core:List.map   key: (v0=ref; v1=ref)   name: map__ref__ref   kind: function   params: f:ref xs:ref   result: ref
+  Call :: ref
+    Global c49 :: ref
+    Global c58 :: ref
+    List :: ref
+    Local xs :: ref
+clone c31   def: author/project:EqCmp.lambda@185:75   key: ()   kind: function   params: p:struct(i64,ref,i64)   result: ref   lifted-from: c1
+  Access .name #1 :: ref
+    Local p :: struct(i64,ref,i64)
+clone c81   def: author/project:Vector.permuteHelp   key: (v0=type {age:elm/core:Basics.Int, name:elm/core:String.String, score:elm/core:Basics.Int})   name: permuteHelp__t   kind: function   params: k:i64 n:i64 v:ref idx:ref acc:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
+      Local k :: i64
+      Local n :: i64
+    Local acc :: ref
+    Call :: ref
+      Global c81 :: ref
+      Call :: i64
+        Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+        Local k :: i64
+        Lit 1 :: i64
+      Local n :: i64
+      Local v :: ref
+      Local idx :: ref
+      Call :: ref
+        Kernel elm/core:Vector.push (v0=type {age:elm/core:Basics.Int, name:elm/core:String.String, score:elm/core:Basics.Int}) :: ref
+        Call :: struct(i64,ref,i64)
+          Kernel elm/core:Vector.unsafeGet (v0=type {age:elm/core:Basics.Int, name:elm/core:String.String, score:elm/core:Basics.Int}) :: ref
+          Call :: i64
+            Kernel elm/core:Vector.unsafeGet (v0=type elm/core:Basics.Int) :: ref
+            Local k :: i64
+            Local idx :: ref
+          Local v :: ref
+        Local acc :: ref
+clone c72   def: author/project:Vector.permute   key: (v0=type {age:elm/core:Basics.Int, name:elm/core:String.String, score:elm/core:Basics.Int})   name: permute__t   kind: function   params: v:ref idx:ref   result: ref
+  Call :: ref
+    Global c81 :: ref
+    Lit 0 :: i64
+    Call :: i64
+      Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
+      Local idx :: ref
+    Local v :: ref
+    Local idx :: ref
+    Call :: ref
+      Kernel elm/core:Vector.withCapacity (v0=type {age:elm/core:Basics.Int, name:elm/core:String.String, score:elm/core:Basics.Int}) :: ref
+      Call :: i64
+        Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
+        Local idx :: ref
+clone c82   def: author/project:Vector.mapHelp   key: (v0=type {age:elm/core:Basics.Int, name:elm/core:String.String, score:elm/core:Basics.Int}; v1=type elm/core:Basics.Int)   name: mapHelp__t__i64   kind: function   params: i:i64 n:i64 f:ref v:ref acc:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
+      Local i :: i64
+      Local n :: i64
+    Local acc :: ref
+    Call :: ref
+      Global c82 :: ref
+      Call :: i64
+        Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+        Local i :: i64
+        Lit 1 :: i64
+      Local n :: i64
+      Local f :: ref
+      Local v :: ref
+      Call :: ref
+        Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+        Call :: i64
+          Local f :: ref
+          Call :: struct(i64,ref,i64)
+            Kernel elm/core:Vector.unsafeGet (v0=type {age:elm/core:Basics.Int, name:elm/core:String.String, score:elm/core:Basics.Int}) :: ref
+            Local i :: i64
+            Local v :: ref
+        Local acc :: ref
+clone c73   def: author/project:Vector.map   key: (v0=type {age:elm/core:Basics.Int, name:elm/core:String.String, score:elm/core:Basics.Int}; v1=type elm/core:Basics.Int)   name: map__t__i64   kind: function   params: f:ref v:ref   result: ref
+  Call :: ref
+    Global c82 :: ref
+    Lit 0 :: i64
+    Call :: i64
+      Kernel elm/core:Vector.length (v0=type {age:elm/core:Basics.Int, name:elm/core:String.String, score:elm/core:Basics.Int}) :: ref
+      Local v :: ref
+    Local f :: ref
+    Local v :: ref
+    Call :: ref
+      Kernel elm/core:Vector.withCapacity (v0=type elm/core:Basics.Int) :: ref
+      Call :: i64
+        Kernel elm/core:Vector.length (v0=type {age:elm/core:Basics.Int, name:elm/core:String.String, score:elm/core:Basics.Int}) :: ref
+        Local v :: ref
+clone c59   def: author/project:Vector.sortBy   key: (v0=type {age:elm/core:Basics.Int, name:elm/core:String.String, score:elm/core:Basics.Int}; v1=type elm/core:Basics.Int)   name: sortBy__t__i64   kind: function   params: f:ref v:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.lt (v0=type elm/core:Basics.Int) :: ref
+      Call :: i64
+        Kernel elm/core:Vector.length (v0=type {age:elm/core:Basics.Int, name:elm/core:String.String, score:elm/core:Basics.Int}) :: ref
+        Local v :: ref
+      Lit 2 :: i64
+    Local v :: ref
+    Call :: ref
+      Global c72 :: ref
+      Local v :: ref
+      Call :: ref
+        Kernel elm/core:Vector.sortPerm (v0=type elm/core:Basics.Int) :: ref
+        Call :: ref
+          Global c73 :: ref
+          Local f :: ref
+          Local v :: ref
+clone c32   def: author/project:FmnOverlaySort.listSortBy   key: (v0=type {age:elm/core:Basics.Int, name:elm/core:String.String, score:elm/core:Basics.Int}; v1=type elm/core:Basics.Int)   name: listSortBy__t__i64   kind: function   params: f:ref xs:ref   result: ref
+  Call :: ref
+    Kernel elm/core:Vector.toList (v0=type {age:elm/core:Basics.Int, name:elm/core:String.String, score:elm/core:Basics.Int}) :: ref
+    Call :: ref
+      Global c59 :: ref
+      Local f :: ref
+      Call :: ref
+        Kernel elm/core:Vector.fromList (v0=type {age:elm/core:Basics.Int, name:elm/core:String.String, score:elm/core:Basics.Int}) :: ref
+        Local xs :: ref
+clone c33   def: author/project:EqCmp.lambda@185:103   key: ()   kind: function   params: p:struct(i64,ref,i64)   result: i64   lifted-from: c1
+  Access .age #0 :: i64
+    Local p :: struct(i64,ref,i64)
+clone c34   def: author/project:FmnOverlaySort.listSortWith   key: (v0=type elm/core:Basics.Int)   name: listSortWith__i64   kind: function   params: cmp:ref xs:ref   result: ref
+  Call :: ref
+    Kernel elm/core:Vector.toList (v0=type elm/core:Basics.Int) :: ref
+    Call :: ref
+      Kernel elm/core:Vector.sortWith (v0=type elm/core:Basics.Int) :: ref
+      Local cmp :: ref
+      Call :: ref
+        Kernel elm/core:Vector.fromList (v0=type elm/core:Basics.Int) :: ref
+        Local xs :: ref
+clone c35   def: author/project:EqCmp.lambda@186:77   key: ()   kind: function   params: x:i64 y:i64   result: enum   lifted-from: c1
+  Call :: enum
+    Kernel elm/core:Basics.compare (v0=type elm/core:Basics.Int) :: ref
+    Local y :: i64
+    Local x :: i64
+clone c36   def: author/project:FmnOverlaySort.listSortWith   key: (v0=type (elm/core:Basics.Int, elm/core:String.String))   name: listSortWith__t   kind: function   params: cmp:ref xs:ref   result: ref
+  Call :: ref
+    Kernel elm/core:Vector.toList (v0=type (elm/core:Basics.Int, elm/core:String.String)) :: ref
+    Call :: ref
+      Kernel elm/core:Vector.sortWith (v0=type (elm/core:Basics.Int, elm/core:String.String)) :: ref
+      Local cmp :: ref
+      Call :: ref
+        Kernel elm/core:Vector.fromList (v0=type (elm/core:Basics.Int, elm/core:String.String)) :: ref
+        Local xs :: ref
+clone c37   def: author/project:EqCmp.lambda@187:80   key: ()   kind: function   params: _p0:struct(i64,ref) _p1:struct(i64,ref)   result: enum   lifted-from: c1
+  Case :: enum
+    Local _p0 :: struct(i64,ref)
+    branch (a :: i64, _ :: ref) :: struct(i64,ref)
+      Case :: enum
+        Local _p1 :: struct(i64,ref)
+        branch (c :: i64, _ :: ref) :: struct(i64,ref)
+          Call :: enum
+            Kernel elm/core:Basics.compare (v0=type elm/core:Basics.Int) :: ref
+            Local a :: i64
+            Local c :: i64
+clone c60   def: elm/core:Basics.add@value   key: ()   kind: function   params: _kv60_0:i64 _kv60_1:i64   result: i64
+  Call :: i64
+    Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+    Local _kv60_0 :: i64
+    Local _kv60_1 :: i64
+clone c38   def: elm/core:List.sum   key: (v0=type elm/core:Basics.Int)   name: sum__i64   kind: function   params: numbers:ref   result: i64
+  Call :: i64
+    Global c52 :: ref
+    Global c60 :: ref
+    Lit 0 :: i64
+    Local numbers :: ref
+clone c83   def: elm/core:List.takeReverse   key: (v0=i64)   name: takeReverse__i64   kind: function   params: n:i64 list:ref kept:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.le (v0=type elm/core:Basics.Int) :: ref
+      Local n :: i64
+      Lit 0 :: i64
+    Local kept :: ref
+    Case :: ref
+      Local list :: ref
+      branch [] :: ref
+        Local kept :: ref
+      branch x :: i64 :: xs :: ref :: ref
+        Call :: ref
+          Global c83 :: ref
+          Call :: i64
+            Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
+            Local n :: i64
+            Lit 1 :: i64
+          Local xs :: ref
+          Call :: ref
+            Kernel elm/core:List.cons (v0=i64) :: ref
+            Local x :: i64
+            Local kept :: ref
+clone c74   def: elm/core:List.takeTailRec   key: (v0=i64)   name: takeTailRec__i64   kind: function   params: n:i64 list:ref   result: ref
+  Call :: ref
+    Kernel elm/core:List.reverse (v0=i64) :: ref
+    Call :: ref
+      Global c83 :: ref
+      Local n :: i64
+      Local list :: ref
+      List :: ref
+clone c61   def: elm/core:List.takeFast   key: (v0=i64)   name: takeFast__i64   kind: function   params: ctr:i64 n:i64 list:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.le (v0=type elm/core:Basics.Int) :: ref
+      Local n :: i64
+      Lit 0 :: i64
+    List :: ref
+    Case :: ref
+      Tuple :: struct(i64,ref)
+        Local n :: i64
+        Local list :: ref
+      branch (_ :: i64, [] :: ref) :: struct(i64,ref)
+        Local list :: ref
+      branch (1 :: i64, x :: i64 :: _ :: ref :: ref) :: struct(i64,ref)
+        List :: ref
+          Local x :: i64
+      branch (2 :: i64, x :: i64 :: y :: i64 :: _ :: ref :: ref :: ref) :: struct(i64,ref)
+        List :: ref
+          Local x :: i64
+          Local y :: i64
+      branch (3 :: i64, x :: i64 :: y :: i64 :: z :: i64 :: _ :: ref :: ref :: ref :: ref) :: struct(i64,ref)
+        List :: ref
+          Local x :: i64
+          Local y :: i64
+          Local z :: i64
+      branch (_ :: i64, x :: i64 :: y :: i64 :: z :: i64 :: w :: i64 :: tl :: ref :: ref :: ref :: ref :: ref) :: struct(i64,ref)
+        If :: ref
+          Call :: enum
+            Kernel elm/core:Basics.gt (v0=type elm/core:Basics.Int) :: ref
+            Local ctr :: i64
+            Lit 1000 :: i64
+          Call :: ref
+            Kernel elm/core:List.cons (v0=i64) :: ref
+            Local x :: i64
+            Call :: ref
+              Kernel elm/core:List.cons (v0=i64) :: ref
+              Local y :: i64
+              Call :: ref
+                Kernel elm/core:List.cons (v0=i64) :: ref
+                Local z :: i64
+                Call :: ref
+                  Kernel elm/core:List.cons (v0=i64) :: ref
+                  Local w :: i64
+                  Call :: ref
+                    Global c74 :: ref
+                    Call :: i64
+                      Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
+                      Local n :: i64
+                      Lit 4 :: i64
+                    Local tl :: ref
+          Call :: ref
+            Kernel elm/core:List.cons (v0=i64) :: ref
+            Local x :: i64
+            Call :: ref
+              Kernel elm/core:List.cons (v0=i64) :: ref
+              Local y :: i64
+              Call :: ref
+                Kernel elm/core:List.cons (v0=i64) :: ref
+                Local z :: i64
+                Call :: ref
+                  Kernel elm/core:List.cons (v0=i64) :: ref
+                  Local w :: i64
+                  Call :: ref
+                    Global c61 :: ref
+                    Call :: i64
+                      Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+                      Local ctr :: i64
+                      Lit 1 :: i64
+                    Call :: i64
+                      Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
+                      Local n :: i64
+                      Lit 4 :: i64
+                    Local tl :: ref
+      branch _ :: struct(i64,ref)
+        Local list :: ref
+clone c39   def: elm/core:List.take   key: (v0=i64)   name: take__i64   kind: function   params: n:i64 list:ref   result: ref
+  Call :: ref
+    Global c61 :: ref
+    Lit 0 :: i64
+    Local n :: i64
+    Local list :: ref
+clone c63   def: elm/core:List.lambda@125:10   key: ()   outer: c40 (v0=i64; v1=i64)   kind: function   params: x:i64 acc:ref   result: ref   lifted-from: c40
+  Call :: ref
+    Kernel elm/core:List.cons (v0=i64) :: ref
+    Call :: i64
+      Local f :: ref
+      Local x :: i64
+    Local acc :: ref
+clone c40   def: elm/core:List.map   key: (v0=i64; v1=i64)   name: map__i64__i64   kind: function   params: f:ref xs:ref   result: ref
+  Call :: ref
+    Global c62 :: ref
+    Global c63 :: ref
+    List :: ref
+    Local xs :: ref
+clone c41   def: author/project:EqCmp.lambda@188:92   key: ()   kind: function   params: i:i64   result: i64   lifted-from: c1
+  Call :: i64
+    Kernel elm/core:Basics.modBy () :: ref
+    Lit 1009 :: i64
+    Call :: i64
+      Kernel elm/core:Basics.mul (v0=type elm/core:Basics.Int) :: ref
+      Local i :: i64
+      Lit 7919 :: i64
+clone c1   def: init   key: ()   kind: function   params: _a0:unit   result: struct(unit,ref)   lifted-from: c0
+  Seq :: struct(unit,ref)
+    Call :: i64
+      Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+      Lit "tuple eq" :: ref
+      Call :: i64
+        Global c2 :: ref
+        Call :: enum
+          Kernel elm/core:Basics.eq (v0=type (elm/core:Basics.Int, elm/core:String.String)) :: ref
+          Tuple :: struct(i64,ref)
+            Lit 1 :: i64
+            Lit "a" :: ref
+          Tuple :: struct(i64,ref)
+            Lit 1 :: i64
+            Lit "a" :: ref
+    Seq :: struct(unit,ref)
+      Call :: i64
+        Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+        Lit "tuple ne" :: ref
+        Call :: i64
+          Global c2 :: ref
+          Call :: enum
+            Kernel elm/core:Basics.eq (v0=type (elm/core:Basics.Int, elm/core:String.String)) :: ref
+            Tuple :: struct(i64,ref)
+              Lit 1 :: i64
+              Lit "a" :: ref
+            Tuple :: struct(i64,ref)
+              Lit 1 :: i64
+              Lit "b" :: ref
+      Seq :: struct(unit,ref)
+        Call :: i64
+          Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+          Lit "triple eq" :: ref
+          Call :: i64
+            Global c2 :: ref
+            Call :: enum
+              Kernel elm/core:Basics.eq (v0=type (elm/core:Basics.Int, elm/core:Basics.Float, elm/core:Char.Char)) :: ref
+              Tuple :: struct(i64,f64,u32)
+                Lit 1 :: i64
+                Lit 2.5 :: f64
+                Lit '120' :: u32
+              Tuple :: struct(i64,f64,u32)
+                Lit 1 :: i64
+                Lit 2.5 :: f64
+                Lit '120' :: u32
+        Seq :: struct(unit,ref)
+          Call :: i64
+            Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+            Lit "string eq" :: ref
+            Call :: i64
+              Global c2 :: ref
+              Call :: enum
+                Kernel elm/core:Basics.eq (v0=type elm/core:String.String) :: ref
+                Lit "h\233llo" :: ref
+                Lit "h\233llo" :: ref
+          Seq :: struct(unit,ref)
+            Call :: i64
+              Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+              Lit "list eq" :: ref
+              Call :: i64
+                Global c2 :: ref
+                Call :: enum
+                  Kernel elm/core:Basics.eq (v0=type (elm/core:List.List elm/core:Basics.Int)) :: ref
+                  List :: ref
+                    Lit 1 :: i64
+                    Lit 2 :: i64
+                    Lit 3 :: i64
+                  List :: ref
+                    Lit 1 :: i64
+                    Lit 2 :: i64
+                    Lit 3 :: i64
+            Seq :: struct(unit,ref)
+              Call :: i64
+                Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                Lit "list ne len" :: ref
+                Call :: i64
+                  Global c2 :: ref
+                  Call :: enum
+                    Kernel elm/core:Basics.eq (v0=type (elm/core:List.List elm/core:Basics.Int)) :: ref
+                    List :: ref
+                      Lit 1 :: i64
+                      Lit 2 :: i64
+                      Lit 3 :: i64
+                    List :: ref
+                      Lit 1 :: i64
+                      Lit 2 :: i64
+              Seq :: struct(unit,ref)
+                Call :: i64
+                  Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                  Lit "list ne elem" :: ref
+                  Call :: i64
+                    Global c2 :: ref
+                    Call :: enum
+                      Kernel elm/core:Basics.neq (v0=type (elm/core:List.List elm/core:Basics.Int)) :: ref
+                      List :: ref
+                        Lit 1 :: i64
+                        Lit 2 :: i64
+                        Lit 3 :: i64
+                      List :: ref
+                        Lit 1 :: i64
+                        Lit 2 :: i64
+                        Lit 4 :: i64
+                Seq :: struct(unit,ref)
+                  Call :: i64
+                    Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                    Lit "empty eq" :: ref
+                    Call :: i64
+                      Global c2 :: ref
+                      Call :: enum
+                        Kernel elm/core:Basics.eq (v0=type (elm/core:List.List elm/core:Basics.Int)) :: ref
+                        Global c3 :: ref
+                        List :: ref
+                  Seq :: struct(unit,ref)
+                    Call :: i64
+                      Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                      Lit "strings eq" :: ref
+                      Call :: i64
+                        Global c2 :: ref
+                        Call :: enum
+                          Kernel elm/core:Basics.eq (v0=type (elm/core:List.List elm/core:String.String)) :: ref
+                          List :: ref
+                            Lit "a" :: ref
+                            Lit "b" :: ref
+                          List :: ref
+                            Lit "a" :: ref
+                            Lit "b" :: ref
+                    Seq :: struct(unit,ref)
+                      Call :: i64
+                        Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                        Lit "nested eq" :: ref
+                        Call :: i64
+                          Global c2 :: ref
+                          Call :: enum
+                            Kernel elm/core:Basics.eq (v0=type (elm/core:List.List (elm/core:List.List elm/core:Basics.Int))) :: ref
+                            List :: ref
+                              List :: ref
+                                Lit 1 :: i64
+                                Lit 2 :: i64
+                              List :: ref
+                                Lit 3 :: i64
+                            List :: ref
+                              List :: ref
+                                Lit 1 :: i64
+                                Lit 2 :: i64
+                              List :: ref
+                                Lit 3 :: i64
+                      Seq :: struct(unit,ref)
+                        Call :: i64
+                          Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                          Lit "nested ne" :: ref
+                          Call :: i64
+                            Global c2 :: ref
+                            Call :: enum
+                              Kernel elm/core:Basics.eq (v0=type (elm/core:List.List (elm/core:List.List elm/core:Basics.Int))) :: ref
+                              List :: ref
+                                List :: ref
+                                  Lit 1 :: i64
+                                  Lit 2 :: i64
+                                List :: ref
+                                  Lit 3 :: i64
+                              List :: ref
+                                List :: ref
+                                  Lit 1 :: i64
+                                  Lit 2 :: i64
+                                List :: ref
+                                  Lit 4 :: i64
+                        Seq :: struct(unit,ref)
+                          Call :: i64
+                            Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                            Lit "tree eq" :: ref
+                            Call :: i64
+                              Global c2 :: ref
+                              Call :: enum
+                                Kernel elm/core:Basics.eq (v0=type author/project:EqCmp.Tree) :: ref
+                                Call :: ref
+                                  Global c4 :: ref
+                                  Lit 8 :: i64
+                                Call :: ref
+                                  Global c4 :: ref
+                                  Lit 8 :: i64
+                          Seq :: struct(unit,ref)
+                            Call :: i64
+                              Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                              Lit "tree ne" :: ref
+                              Call :: i64
+                                Global c2 :: ref
+                                Call :: enum
+                                  Kernel elm/core:Basics.eq (v0=type author/project:EqCmp.Tree) :: ref
+                                  Call :: ref
+                                    Global c4 :: ref
+                                    Lit 8 :: i64
+                                  Call :: ref
+                                    Global c4 :: ref
+                                    Lit 9 :: i64
+                            Seq :: struct(unit,ref)
+                              Call :: i64
+                                Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                Lit "maybe eq" :: ref
+                                Call :: i64
+                                  Global c2 :: ref
+                                  Call :: enum
+                                    Kernel elm/core:Basics.eq (v0=type (elm/core:Maybe.Maybe elm/core:Basics.Int)) :: ref
+                                    Call :: ref
+                                      Ctor Just tag 0 (v0=i64) :: ref
+                                      Lit 3 :: i64
+                                    Call :: ref
+                                      Ctor Just tag 0 (v0=i64) :: ref
+                                      Lit 3 :: i64
+                              Seq :: struct(unit,ref)
+                                Call :: i64
+                                  Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                  Lit "maybe ne" :: ref
+                                  Call :: i64
+                                    Global c2 :: ref
+                                    Call :: enum
+                                      Kernel elm/core:Basics.eq (v0=type (elm/core:Maybe.Maybe elm/core:Basics.Int)) :: ref
+                                      Call :: ref
+                                        Ctor Just tag 0 (v0=i64) :: ref
+                                        Lit 3 :: i64
+                                      Ctor Nothing tag 1 () :: ref
+                                Seq :: struct(unit,ref)
+                                  Call :: i64
+                                    Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                    Lit "maybe str" :: ref
+                                    Call :: i64
+                                      Global c2 :: ref
+                                      Call :: enum
+                                        Kernel elm/core:Basics.eq (v0=type (elm/core:Maybe.Maybe elm/core:String.String)) :: ref
+                                        Call :: ref
+                                          Ctor Just tag 0 (v0=ref) :: ref
+                                          Lit "x" :: ref
+                                        Call :: ref
+                                          Ctor Just tag 0 (v0=ref) :: ref
+                                          Lit "x" :: ref
+                                  Seq :: struct(unit,ref)
+                                    Call :: i64
+                                      Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                      Lit "result" :: ref
+                                      Call :: i64
+                                        Global c2 :: ref
+                                        Call :: enum
+                                          Kernel elm/core:Basics.eq (v0=type (elm/core:Result.Result elm/core:String.String elm/core:Basics.Int)) :: ref
+                                          Global c5 :: ref
+                                          Call :: ref
+                                            Ctor Ok tag 0 (v0=i64) :: ref
+                                            Lit 1 :: i64
+                                    Seq :: struct(unit,ref)
+                                      Call :: i64
+                                        Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                        Lit "result ne" :: ref
+                                        Call :: i64
+                                          Global c2 :: ref
+                                          Call :: enum
+                                            Kernel elm/core:Basics.eq (v0=type (elm/core:Result.Result elm/core:String.String elm/core:Basics.Int)) :: ref
+                                            Global c5 :: ref
+                                            Call :: ref
+                                              Ctor Err tag 1 (v0=ref) :: ref
+                                              Lit "x" :: ref
+                                      Seq :: struct(unit,ref)
+                                        Call :: i64
+                                          Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                          Lit "color" :: ref
+                                          Call :: i64
+                                            Global c2 :: ref
+                                            Call :: enum
+                                              Kernel elm/core:Basics.eq (v0=type author/project:EqCmp.Color) :: ref
+                                              Ctor Red tag 0 () :: enum
+                                              Ctor Red tag 0 () :: enum
+                                        Seq :: struct(unit,ref)
+                                          Call :: i64
+                                            Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                            Lit "color ne" :: ref
+                                            Call :: i64
+                                              Global c2 :: ref
+                                              Call :: enum
+                                                Kernel elm/core:Basics.eq (v0=type author/project:EqCmp.Color) :: ref
+                                                Ctor Red tag 0 () :: enum
+                                                Ctor Blue tag 2 () :: enum
+                                          Seq :: struct(unit,ref)
+                                            Call :: i64
+                                              Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                              Lit "color in tuple" :: ref
+                                              Call :: i64
+                                                Global c2 :: ref
+                                                Call :: enum
+                                                  Kernel elm/core:Basics.eq (v0=type (author/project:EqCmp.Color, elm/core:Basics.Int)) :: ref
+                                                  Tuple :: struct(enum,i64)
+                                                    Ctor Green tag 1 () :: enum
+                                                    Lit 1 :: i64
+                                                  Tuple :: struct(enum,i64)
+                                                    Ctor Green tag 1 () :: enum
+                                                    Lit 1 :: i64
+                                            Seq :: struct(unit,ref)
+                                              Call :: i64
+                                                Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                Lit "shape circle" :: ref
+                                                Call :: i64
+                                                  Global c2 :: ref
+                                                  Call :: enum
+                                                    Kernel elm/core:Basics.eq (v0=type author/project:EqCmp.Shape) :: ref
+                                                    Call :: ref
+                                                      Ctor Circle tag 0 (v0=f64) :: ref
+                                                      Lit 1.5 :: f64
+                                                    Call :: ref
+                                                      Ctor Circle tag 0 (v0=f64) :: ref
+                                                      Lit 1.5 :: f64
+                                              Seq :: struct(unit,ref)
+                                                Call :: i64
+                                                  Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                  Lit "shape rect" :: ref
+                                                  Call :: i64
+                                                    Global c2 :: ref
+                                                    Call :: enum
+                                                      Kernel elm/core:Basics.eq (v0=type author/project:EqCmp.Shape) :: ref
+                                                      Call :: ref
+                                                        Ctor Rect tag 1 (v0=f64; v1=f64) :: ref
+                                                        Lit 1.0 :: f64
+                                                        Lit 2.0 :: f64
+                                                      Call :: ref
+                                                        Ctor Rect tag 1 (v0=f64; v1=f64) :: ref
+                                                        Lit 1.0 :: f64
+                                                        Lit 3.0 :: f64
+                                                Seq :: struct(unit,ref)
+                                                  Call :: i64
+                                                    Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                    Lit "shape named" :: ref
+                                                    Call :: i64
+                                                      Global c2 :: ref
+                                                      Call :: enum
+                                                        Kernel elm/core:Basics.eq (v0=type author/project:EqCmp.Shape) :: ref
+                                                        Call :: ref
+                                                          Ctor Named tag 2 (v0=ref; v1=ref) :: ref
+                                                          Lit "a" :: ref
+                                                          List :: ref
+                                                            Lit 1 :: i64
+                                                            Lit 2 :: i64
+                                                        Call :: ref
+                                                          Ctor Named tag 2 (v0=ref; v1=ref) :: ref
+                                                          Lit "a" :: ref
+                                                          List :: ref
+                                                            Lit 1 :: i64
+                                                            Lit 2 :: i64
+                                                  Seq :: struct(unit,ref)
+                                                    Call :: i64
+                                                      Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                      Lit "shape pt" :: ref
+                                                      Call :: i64
+                                                        Global c2 :: ref
+                                                        Call :: enum
+                                                          Kernel elm/core:Basics.eq (v0=type author/project:EqCmp.Shape) :: ref
+                                                          Call :: ref
+                                                            Ctor Pt tag 3 (v0=ref) :: ref
+                                                            Tuple :: struct(i64,i64)
+                                                              Lit 1 :: i64
+                                                              Lit 2 :: i64
+                                                          Call :: ref
+                                                            Ctor Pt tag 3 (v0=ref) :: ref
+                                                            Tuple :: struct(i64,i64)
+                                                              Lit 1 :: i64
+                                                              Lit 2 :: i64
+                                                    Seq :: struct(unit,ref)
+                                                      Call :: i64
+                                                        Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                        Lit "shape mixed" :: ref
+                                                        Call :: i64
+                                                          Global c2 :: ref
+                                                          Call :: enum
+                                                            Kernel elm/core:Basics.eq (v0=type author/project:EqCmp.Shape) :: ref
+                                                            Call :: ref
+                                                              Ctor Circle tag 0 (v0=f64) :: ref
+                                                              Lit 1.0 :: f64
+                                                            Call :: ref
+                                                              Ctor Rect tag 1 (v0=f64; v1=f64) :: ref
+                                                              Lit 1.0 :: f64
+                                                              Lit 1.0 :: f64
+                                                      Seq :: struct(unit,ref)
+                                                        Call :: i64
+                                                          Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                          Lit "record eq" :: ref
+                                                          Call :: i64
+                                                            Global c2 :: ref
+                                                            Call :: enum
+                                                              Kernel elm/core:Basics.eq (v0=type {age:elm/core:Basics.Int, name:elm/core:String.String, score:elm/core:Basics.Float}) :: ref
+                                                              Record age name score :: struct(i64,ref,f64)
+                                                                Lit 3 :: i64
+                                                                Lit "a" :: ref
+                                                                Lit 1.5 :: f64
+                                                              Record age name score :: struct(i64,ref,f64)
+                                                                Lit 3 :: i64
+                                                                Lit "a" :: ref
+                                                                Lit 1.5 :: f64
+                                                        Seq :: struct(unit,ref)
+                                                          Call :: i64
+                                                            Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                            Lit "record ne" :: ref
+                                                            Call :: i64
+                                                              Global c2 :: ref
+                                                              Call :: enum
+                                                                Kernel elm/core:Basics.eq (v0=type {age:elm/core:Basics.Int, name:elm/core:String.String, score:elm/core:Basics.Float}) :: ref
+                                                                Record age name score :: struct(i64,ref,f64)
+                                                                  Lit 3 :: i64
+                                                                  Lit "a" :: ref
+                                                                  Lit 1.5 :: f64
+                                                                Record age name score :: struct(i64,ref,f64)
+                                                                  Lit 4 :: i64
+                                                                  Lit "a" :: ref
+                                                                  Lit 1.5 :: f64
+                                                          Seq :: struct(unit,ref)
+                                                            Call :: i64
+                                                              Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                              Lit "unit" :: ref
+                                                              Call :: i64
+                                                                Global c2 :: ref
+                                                                Call :: enum
+                                                                  Kernel elm/core:Basics.eq (v0=type ()) :: ref
+                                                                  Lit () :: unit
+                                                                  Lit () :: unit
+                                                            Seq :: struct(unit,ref)
+                                                              Call :: i64
+                                                                Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                                Lit "float -0" :: ref
+                                                                Call :: i64
+                                                                  Global c2 :: ref
+                                                                  Call :: enum
+                                                                    Kernel elm/core:Basics.eq (v0=type elm/core:Basics.Float) :: ref
+                                                                    Lit 0.0 :: f64
+                                                                    Call :: f64
+                                                                      Kernel elm/core:Basics.negate (v0=type elm/core:Basics.Float) :: ref
+                                                                      Lit 0.0 :: f64
+                                                              Seq :: struct(unit,ref)
+                                                                Call :: i64
+                                                                  Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                                  Lit "list of tuples" :: ref
+                                                                  Call :: i64
+                                                                    Global c2 :: ref
+                                                                    Call :: enum
+                                                                      Kernel elm/core:Basics.eq (v0=type (elm/core:List.List (elm/core:Basics.Int, elm/core:String.String))) :: ref
+                                                                      List :: ref
+                                                                        Tuple :: struct(i64,ref)
+                                                                          Lit 1 :: i64
+                                                                          Lit "a" :: ref
+                                                                        Tuple :: struct(i64,ref)
+                                                                          Lit 2 :: i64
+                                                                          Lit "b" :: ref
+                                                                      List :: ref
+                                                                        Tuple :: struct(i64,ref)
+                                                                          Lit 1 :: i64
+                                                                          Lit "a" :: ref
+                                                                        Tuple :: struct(i64,ref)
+                                                                          Lit 2 :: i64
+                                                                          Lit "b" :: ref
+                                                                Seq :: struct(unit,ref)
+                                                                  Call :: i64
+                                                                    Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                                    Lit "maybe list" :: ref
+                                                                    Call :: i64
+                                                                      Global c2 :: ref
+                                                                      Call :: enum
+                                                                        Kernel elm/core:Basics.eq (v0=type (elm/core:Maybe.Maybe (elm/core:List.List elm/core:Basics.Int))) :: ref
+                                                                        Call :: ref
+                                                                          Ctor Just tag 0 (v0=ref) :: ref
+                                                                          List :: ref
+                                                                            Lit 1 :: i64
+                                                                        Call :: ref
+                                                                          Ctor Just tag 0 (v0=ref) :: ref
+                                                                          List :: ref
+                                                                            Lit 1 :: i64
+                                                                  Seq :: struct(unit,ref)
+                                                                    Call :: i64
+                                                                      Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                                      Lit "list maybe" :: ref
+                                                                      Call :: i64
+                                                                        Global c2 :: ref
+                                                                        Call :: enum
+                                                                          Kernel elm/core:Basics.eq (v0=type (elm/core:List.List (elm/core:Maybe.Maybe elm/core:Basics.Int))) :: ref
+                                                                          List :: ref
+                                                                            Call :: ref
+                                                                              Ctor Just tag 0 (v0=i64) :: ref
+                                                                              Lit 1 :: i64
+                                                                            Ctor Nothing tag 1 () :: ref
+                                                                          List :: ref
+                                                                            Call :: ref
+                                                                              Ctor Just tag 0 (v0=i64) :: ref
+                                                                              Lit 1 :: i64
+                                                                            Ctor Nothing tag 1 () :: ref
+                                                                    Seq :: struct(unit,ref)
+                                                                      Call :: i64
+                                                                        Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                                        Lit "cmp int" :: ref
+                                                                        Call :: i64
+                                                                          Global c6 :: ref
+                                                                          Call :: enum
+                                                                            Kernel elm/core:Basics.compare (v0=type elm/core:Basics.Int) :: ref
+                                                                            Lit 1 :: i64
+                                                                            Lit 2 :: i64
+                                                                      Seq :: struct(unit,ref)
+                                                                        Call :: i64
+                                                                          Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                                          Lit "cmp string" :: ref
+                                                                          Call :: i64
+                                                                            Global c6 :: ref
+                                                                            Call :: enum
+                                                                              Kernel elm/core:Basics.compare (v0=type elm/core:String.String) :: ref
+                                                                              Lit "abc" :: ref
+                                                                              Lit "abd" :: ref
+                                                                        Seq :: struct(unit,ref)
+                                                                          Call :: i64
+                                                                            Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                                            Lit "cmp string eq" :: ref
+                                                                            Call :: i64
+                                                                              Global c6 :: ref
+                                                                              Call :: enum
+                                                                                Kernel elm/core:Basics.compare (v0=type elm/core:String.String) :: ref
+                                                                                Lit "abc" :: ref
+                                                                                Lit "abc" :: ref
+                                                                          Seq :: struct(unit,ref)
+                                                                            Call :: i64
+                                                                              Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                                              Lit "cmp string prefix" :: ref
+                                                                              Call :: i64
+                                                                                Global c6 :: ref
+                                                                                Call :: enum
+                                                                                  Kernel elm/core:Basics.compare (v0=type elm/core:String.String) :: ref
+                                                                                  Lit "ab" :: ref
+                                                                                  Lit "abc" :: ref
+                                                                            Seq :: struct(unit,ref)
+                                                                              Call :: i64
+                                                                                Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                                                Lit "cmp string \233 z" :: ref
+                                                                                Call :: i64
+                                                                                  Global c6 :: ref
+                                                                                  Call :: enum
+                                                                                    Kernel elm/core:Basics.compare (v0=type elm/core:String.String) :: ref
+                                                                                    Lit "\233" :: ref
+                                                                                    Lit "z" :: ref
+                                                                              Seq :: struct(unit,ref)
+                                                                                Call :: i64
+                                                                                  Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                                                  Lit "cmp tuple" :: ref
+                                                                                  Call :: i64
+                                                                                    Global c6 :: ref
+                                                                                    Call :: enum
+                                                                                      Kernel elm/core:Basics.compare (v0=type (elm/core:Basics.Int, elm/core:String.String)) :: ref
+                                                                                      Tuple :: struct(i64,ref)
+                                                                                        Lit 1 :: i64
+                                                                                        Lit "b" :: ref
+                                                                                      Tuple :: struct(i64,ref)
+                                                                                        Lit 1 :: i64
+                                                                                        Lit "a" :: ref
+                                                                                Seq :: struct(unit,ref)
+                                                                                  Call :: i64
+                                                                                    Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                                                    Lit "cmp tuple 2" :: ref
+                                                                                    Call :: i64
+                                                                                      Global c6 :: ref
+                                                                                      Call :: enum
+                                                                                        Kernel elm/core:Basics.compare (v0=type (elm/core:Basics.Int, elm/core:String.String)) :: ref
+                                                                                        Tuple :: struct(i64,ref)
+                                                                                          Lit 1 :: i64
+                                                                                          Lit "b" :: ref
+                                                                                        Tuple :: struct(i64,ref)
+                                                                                          Lit 2 :: i64
+                                                                                          Lit "a" :: ref
+                                                                                  Seq :: struct(unit,ref)
+                                                                                    Call :: i64
+                                                                                      Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                                                      Lit "cmp list" :: ref
+                                                                                      Call :: i64
+                                                                                        Global c6 :: ref
+                                                                                        Call :: enum
+                                                                                          Kernel elm/core:Basics.compare (v0=type (elm/core:List.List elm/core:Basics.Int)) :: ref
+                                                                                          List :: ref
+                                                                                            Lit 1 :: i64
+                                                                                            Lit 2 :: i64
+                                                                                          List :: ref
+                                                                                            Lit 1 :: i64
+                                                                                            Lit 2 :: i64
+                                                                                            Lit 3 :: i64
+                                                                                    Seq :: struct(unit,ref)
+                                                                                      Call :: i64
+                                                                                        Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                                                        Lit "cmp list 2" :: ref
+                                                                                        Call :: i64
+                                                                                          Global c6 :: ref
+                                                                                          Call :: enum
+                                                                                            Kernel elm/core:Basics.compare (v0=type (elm/core:List.List elm/core:Basics.Int)) :: ref
+                                                                                            List :: ref
+                                                                                              Lit 1 :: i64
+                                                                                              Lit 3 :: i64
+                                                                                            List :: ref
+                                                                                              Lit 1 :: i64
+                                                                                              Lit 2 :: i64
+                                                                                              Lit 3 :: i64
+                                                                                      Seq :: struct(unit,ref)
+                                                                                        Call :: i64
+                                                                                          Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                                                          Lit "cmp list empty" :: ref
+                                                                                          Call :: i64
+                                                                                            Global c6 :: ref
+                                                                                            Call :: enum
+                                                                                              Kernel elm/core:Basics.compare (v0=type (elm/core:List.List elm/core:Basics.Int)) :: ref
+                                                                                              List :: ref
+                                                                                              List :: ref
+                                                                                                Lit 0 :: i64
+                                                                                        Seq :: struct(unit,ref)
+                                                                                          Call :: i64
+                                                                                            Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                                                            Lit "cmp list eq" :: ref
+                                                                                            Call :: i64
+                                                                                              Global c6 :: ref
+                                                                                              Call :: enum
+                                                                                                Kernel elm/core:Basics.compare (v0=type (elm/core:List.List elm/core:Basics.Int)) :: ref
+                                                                                                List :: ref
+                                                                                                  Lit 4 :: i64
+                                                                                                  Lit 5 :: i64
+                                                                                                List :: ref
+                                                                                                  Lit 4 :: i64
+                                                                                                  Lit 5 :: i64
+                                                                                          Seq :: struct(unit,ref)
+                                                                                            Call :: i64
+                                                                                              Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                                                              Lit "cmp char" :: ref
+                                                                                              Call :: i64
+                                                                                                Global c6 :: ref
+                                                                                                Call :: enum
+                                                                                                  Kernel elm/core:Basics.compare (v0=type elm/core:Char.Char) :: ref
+                                                                                                  Lit '97' :: u32
+                                                                                                  Lit '98' :: u32
+                                                                                            Seq :: struct(unit,ref)
+                                                                                              Call :: i64
+                                                                                                Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                                                                Lit "cmp float tuple" :: ref
+                                                                                                Call :: i64
+                                                                                                  Global c6 :: ref
+                                                                                                  Call :: enum
+                                                                                                    Kernel elm/core:Basics.compare (v0=type (elm/core:Basics.Float, elm/core:Basics.Int)) :: ref
+                                                                                                    Tuple :: struct(f64,i64)
+                                                                                                      Lit 1.5 :: f64
+                                                                                                      Lit 2 :: i64
+                                                                                                    Tuple :: struct(f64,i64)
+                                                                                                      Lit 1.5 :: f64
+                                                                                                      Lit 3 :: i64
+                                                                                              Seq :: struct(unit,ref)
+                                                                                                Call :: i64
+                                                                                                  Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                                                                  Lit "lt string" :: ref
+                                                                                                  Call :: i64
+                                                                                                    Global c2 :: ref
+                                                                                                    Call :: enum
+                                                                                                      Kernel elm/core:Basics.lt (v0=type elm/core:String.String) :: ref
+                                                                                                      Lit "a" :: ref
+                                                                                                      Lit "b" :: ref
+                                                                                                Seq :: struct(unit,ref)
+                                                                                                  Call :: i64
+                                                                                                    Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                                                                    Lit "gt string" :: ref
+                                                                                                    Call :: i64
+                                                                                                      Global c2 :: ref
+                                                                                                      Call :: enum
+                                                                                                        Kernel elm/core:Basics.gt (v0=type elm/core:String.String) :: ref
+                                                                                                        Lit "a" :: ref
+                                                                                                        Lit "b" :: ref
+                                                                                                  Seq :: struct(unit,ref)
+                                                                                                    Call :: i64
+                                                                                                      Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                                                                      Lit "le string" :: ref
+                                                                                                      Call :: i64
+                                                                                                        Global c2 :: ref
+                                                                                                        Call :: enum
+                                                                                                          Kernel elm/core:Basics.le (v0=type elm/core:String.String) :: ref
+                                                                                                          Lit "a" :: ref
+                                                                                                          Lit "a" :: ref
+                                                                                                    Seq :: struct(unit,ref)
+                                                                                                      Call :: i64
+                                                                                                        Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                                                                        Lit "ge string" :: ref
+                                                                                                        Call :: i64
+                                                                                                          Global c2 :: ref
+                                                                                                          Call :: enum
+                                                                                                            Kernel elm/core:Basics.ge (v0=type elm/core:String.String) :: ref
+                                                                                                            Lit "a" :: ref
+                                                                                                            Lit "b" :: ref
+                                                                                                      Seq :: struct(unit,ref)
+                                                                                                        Call :: i64
+                                                                                                          Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                                                                          Lit "lt tuple" :: ref
+                                                                                                          Call :: i64
+                                                                                                            Global c2 :: ref
+                                                                                                            Call :: enum
+                                                                                                              Kernel elm/core:Basics.lt (v0=type (elm/core:Basics.Int, elm/core:Basics.Int)) :: ref
+                                                                                                              Tuple :: struct(i64,i64)
+                                                                                                                Lit 1 :: i64
+                                                                                                                Lit 2 :: i64
+                                                                                                              Tuple :: struct(i64,i64)
+                                                                                                                Lit 1 :: i64
+                                                                                                                Lit 3 :: i64
+                                                                                                        Seq :: struct(unit,ref)
+                                                                                                          Call :: i64
+                                                                                                            Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                                                                            Lit "ge tuple" :: ref
+                                                                                                            Call :: i64
+                                                                                                              Global c2 :: ref
+                                                                                                              Call :: enum
+                                                                                                                Kernel elm/core:Basics.ge (v0=type (elm/core:Basics.Int, elm/core:Basics.Int)) :: ref
+                                                                                                                Tuple :: struct(i64,i64)
+                                                                                                                  Lit 2 :: i64
+                                                                                                                  Lit 2 :: i64
+                                                                                                                Tuple :: struct(i64,i64)
+                                                                                                                  Lit 1 :: i64
+                                                                                                                  Lit 3 :: i64
+                                                                                                          Seq :: struct(unit,ref)
+                                                                                                            Call :: i64
+                                                                                                              Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                                                                              Lit "lt list" :: ref
+                                                                                                              Call :: i64
+                                                                                                                Global c2 :: ref
+                                                                                                                Call :: enum
+                                                                                                                  Kernel elm/core:Basics.lt (v0=type (elm/core:List.List elm/core:Basics.Int)) :: ref
+                                                                                                                  List :: ref
+                                                                                                                    Lit 1 :: i64
+                                                                                                                    Lit 2 :: i64
+                                                                                                                  List :: ref
+                                                                                                                    Lit 1 :: i64
+                                                                                                                    Lit 2 :: i64
+                                                                                                                    Lit 0 :: i64
+                                                                                                            Seq :: struct(unit,ref)
+                                                                                                              Call :: i64
+                                                                                                                Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                                                                                Lit "gt list" :: ref
+                                                                                                                Call :: i64
+                                                                                                                  Global c2 :: ref
+                                                                                                                  Call :: enum
+                                                                                                                    Kernel elm/core:Basics.gt (v0=type (elm/core:List.List elm/core:Basics.Int)) :: ref
+                                                                                                                    List :: ref
+                                                                                                                      Lit 1 :: i64
+                                                                                                                      Lit 2 :: i64
+                                                                                                                    List :: ref
+                                                                                                                      Lit 1 :: i64
+                                                                                                                      Lit 2 :: i64
+                                                                                                                      Lit 0 :: i64
+                                                                                                              Seq :: struct(unit,ref)
+                                                                                                                Call :: ref
+                                                                                                                  Kernel elm/core:Debug.log (v0=type elm/core:String.String) :: ref
+                                                                                                                  Lit "max string" :: ref
+                                                                                                                  Call :: ref
+                                                                                                                    Global c7 :: ref
+                                                                                                                    Lit "pear" :: ref
+                                                                                                                    Lit "apple" :: ref
+                                                                                                                Seq :: struct(unit,ref)
+                                                                                                                  Call :: ref
+                                                                                                                    Kernel elm/core:Debug.log (v0=type elm/core:String.String) :: ref
+                                                                                                                    Lit "min string" :: ref
+                                                                                                                    Call :: ref
+                                                                                                                      Global c8 :: ref
+                                                                                                                      Lit "pear" :: ref
+                                                                                                                      Lit "apple" :: ref
+                                                                                                                  Seq :: struct(unit,ref)
+                                                                                                                    Call :: i64
+                                                                                                                      Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                                                                                      Lit "max tuple" :: ref
+                                                                                                                      Call :: i64
+                                                                                                                        Global c9 :: ref
+                                                                                                                        Call :: struct(i64,ref)
+                                                                                                                          Global c10 :: ref
+                                                                                                                          Tuple :: struct(i64,ref)
+                                                                                                                            Lit 3 :: i64
+                                                                                                                            Lit "x" :: ref
+                                                                                                                          Tuple :: struct(i64,ref)
+                                                                                                                            Lit 3 :: i64
+                                                                                                                            Lit "y" :: ref
+                                                                                                                    Seq :: struct(unit,ref)
+                                                                                                                      Call :: ref
+                                                                                                                        Kernel elm/core:Debug.log (v0=type elm/core:String.String) :: ref
+                                                                                                                        Lit "max tuple 2" :: ref
+                                                                                                                        Call :: ref
+                                                                                                                          Global c11 :: ref
+                                                                                                                          Call :: struct(i64,ref)
+                                                                                                                            Global c10 :: ref
+                                                                                                                            Tuple :: struct(i64,ref)
+                                                                                                                              Lit 3 :: i64
+                                                                                                                              Lit "x" :: ref
+                                                                                                                            Tuple :: struct(i64,ref)
+                                                                                                                              Lit 3 :: i64
+                                                                                                                              Lit "y" :: ref
+                                                                                                                      Seq :: struct(unit,ref)
+                                                                                                                        Call :: ref
+                                                                                                                          Kernel elm/core:Debug.log (v0=type elm/core:String.String) :: ref
+                                                                                                                          Lit "append int" :: ref
+                                                                                                                          Call :: ref
+                                                                                                                            Global c12 :: ref
+                                                                                                                            Call :: ref
+                                                                                                                              Kernel elm/core:Basics.append (v0=app list i64) :: ref
+                                                                                                                              List :: ref
+                                                                                                                                Lit 1 :: i64
+                                                                                                                                Lit 2 :: i64
+                                                                                                                              Call :: ref
+                                                                                                                                Kernel elm/core:Basics.append (v0=app list i64) :: ref
+                                                                                                                                List :: ref
+                                                                                                                                  Lit 3 :: i64
+                                                                                                                                Call :: ref
+                                                                                                                                  Kernel elm/core:Basics.append (v0=app list i64) :: ref
+                                                                                                                                  List :: ref
+                                                                                                                                  List :: ref
+                                                                                                                                    Lit 4 :: i64
+                                                                                                                                    Lit 5 :: i64
+                                                                                                                        Seq :: struct(unit,ref)
+                                                                                                                          Call :: ref
+                                                                                                                            Kernel elm/core:Debug.log (v0=type elm/core:String.String) :: ref
+                                                                                                                            Lit "append float" :: ref
+                                                                                                                            Call :: ref
+                                                                                                                              Global c13 :: ref
+                                                                                                                              Call :: ref
+                                                                                                                                Kernel elm/core:Basics.append (v0=app list f64) :: ref
+                                                                                                                                List :: ref
+                                                                                                                                  Lit 1.5 :: f64
+                                                                                                                                  Lit 2.0 :: f64
+                                                                                                                                List :: ref
+                                                                                                                                  Lit 0.25 :: f64
+                                                                                                                          Seq :: struct(unit,ref)
+                                                                                                                            Call :: ref
+                                                                                                                              Kernel elm/core:Debug.log (v0=type elm/core:String.String) :: ref
+                                                                                                                              Lit "append string" :: ref
+                                                                                                                              Call :: ref
+                                                                                                                                Global c14 :: ref
+                                                                                                                                Call :: ref
+                                                                                                                                  Kernel elm/core:Basics.append (v0=app list ref) :: ref
+                                                                                                                                  List :: ref
+                                                                                                                                    Lit "a" :: ref
+                                                                                                                                  List :: ref
+                                                                                                                                    Lit "b" :: ref
+                                                                                                                                    Lit "c" :: ref
+                                                                                                                            Seq :: struct(unit,ref)
+                                                                                                                              Call :: ref
+                                                                                                                                Kernel elm/core:Debug.log (v0=type elm/core:String.String) :: ref
+                                                                                                                                Lit "append pairs" :: ref
+                                                                                                                                Call :: ref
+                                                                                                                                  Global c15 :: ref
+                                                                                                                                  Call :: ref
+                                                                                                                                    Kernel elm/core:Basics.append (v0=app list ref) :: ref
+                                                                                                                                    List :: ref
+                                                                                                                                      Tuple :: struct(i64,ref)
+                                                                                                                                        Lit 1 :: i64
+                                                                                                                                        Lit "a" :: ref
+                                                                                                                                    List :: ref
+                                                                                                                                      Tuple :: struct(i64,ref)
+                                                                                                                                        Lit 2 :: i64
+                                                                                                                                        Lit "b" :: ref
+                                                                                                                              Seq :: struct(unit,ref)
+                                                                                                                                Call :: ref
+                                                                                                                                  Kernel elm/core:Debug.log (v0=type elm/core:String.String) :: ref
+                                                                                                                                  Lit "append lists" :: ref
+                                                                                                                                  Call :: ref
+                                                                                                                                    Global c12 :: ref
+                                                                                                                                    Call :: ref
+                                                                                                                                      Global c16 :: ref
+                                                                                                                                      Call :: ref
+                                                                                                                                        Kernel elm/core:Basics.append (v0=app list ref) :: ref
+                                                                                                                                        List :: ref
+                                                                                                                                          List :: ref
+                                                                                                                                            Lit 1 :: i64
+                                                                                                                                        List :: ref
+                                                                                                                                          List :: ref
+                                                                                                                                            Lit 2 :: i64
+                                                                                                                                            Lit 3 :: i64
+                                                                                                                                          List :: ref
+                                                                                                                                Seq :: struct(unit,ref)
+                                                                                                                                  Call :: ref
+                                                                                                                                    Kernel elm/core:Debug.log (v0=type elm/core:String.String) :: ref
+                                                                                                                                    Lit "append empty" :: ref
+                                                                                                                                    Call :: ref
+                                                                                                                                      Global c12 :: ref
+                                                                                                                                      Call :: ref
+                                                                                                                                        Kernel elm/core:Basics.append (v0=app list i64) :: ref
+                                                                                                                                        List :: ref
+                                                                                                                                        List :: ref
+                                                                                                                                  Seq :: struct(unit,ref)
+                                                                                                                                    Call :: ref
+                                                                                                                                      Kernel elm/core:Debug.log (v0=type elm/core:String.String) :: ref
+                                                                                                                                      Lit "concat" :: ref
+                                                                                                                                      Call :: ref
+                                                                                                                                        Global c12 :: ref
+                                                                                                                                        Call :: ref
+                                                                                                                                          Global c16 :: ref
+                                                                                                                                          List :: ref
+                                                                                                                                            List :: ref
+                                                                                                                                              Lit 1 :: i64
+                                                                                                                                              Lit 2 :: i64
+                                                                                                                                            List :: ref
+                                                                                                                                              Lit 3 :: i64
+                                                                                                                                            List :: ref
+                                                                                                                                            List :: ref
+                                                                                                                                              Lit 4 :: i64
+                                                                                                                                    Seq :: struct(unit,ref)
+                                                                                                                                      Call :: ref
+                                                                                                                                        Kernel elm/core:Debug.log (v0=type elm/core:String.String) :: ref
+                                                                                                                                        Lit "concatMap" :: ref
+                                                                                                                                        Call :: ref
+                                                                                                                                          Global c12 :: ref
+                                                                                                                                          Call :: ref
+                                                                                                                                            Global c17 :: ref
+                                                                                                                                            Global c18 :: ref
+                                                                                                                                            List :: ref
+                                                                                                                                              Lit 1 :: i64
+                                                                                                                                              Lit 2 :: i64
+                                                                                                                                              Lit 3 :: i64
+                                                                                                                                      Seq :: struct(unit,ref)
+                                                                                                                                        Call :: i64
+                                                                                                                                          Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                                                                                                          Lit "append long" :: ref
+                                                                                                                                          Call :: i64
+                                                                                                                                            Global c19 :: ref
+                                                                                                                                            Call :: ref
+                                                                                                                                              Kernel elm/core:Basics.append (v0=app list i64) :: ref
+                                                                                                                                              Call :: ref
+                                                                                                                                                Global c20 :: ref
+                                                                                                                                                Lit 1 :: i64
+                                                                                                                                                Lit 100000 :: i64
+                                                                                                                                              Call :: ref
+                                                                                                                                                Global c20 :: ref
+                                                                                                                                                Lit 1 :: i64
+                                                                                                                                                Lit 100000 :: i64
+                                                                                                                                        Seq :: struct(unit,ref)
+                                                                                                                                          Call :: ref
+                                                                                                                                            Kernel elm/core:Debug.log (v0=type elm/core:String.String) :: ref
+                                                                                                                                            Lit "sort int" :: ref
+                                                                                                                                            Call :: ref
+                                                                                                                                              Global c12 :: ref
+                                                                                                                                              Call :: ref
+                                                                                                                                                Global c21 :: ref
+                                                                                                                                                List :: ref
+                                                                                                                                                  Lit 5 :: i64
+                                                                                                                                                  Lit 2 :: i64
+                                                                                                                                                  Lit 9 :: i64
+                                                                                                                                                  Lit 1 :: i64
+                                                                                                                                                  Lit 5 :: i64
+                                                                                                                                                  Lit 6 :: i64
+                                                                                                                                                  Call :: i64
+                                                                                                                                                    Kernel elm/core:Basics.negate (v0=type elm/core:Basics.Int) :: ref
+                                                                                                                                                    Lit 3 :: i64
+                                                                                                                                          Seq :: struct(unit,ref)
+                                                                                                                                            Call :: ref
+                                                                                                                                              Kernel elm/core:Debug.log (v0=type elm/core:String.String) :: ref
+                                                                                                                                              Lit "sort string" :: ref
+                                                                                                                                              Call :: ref
+                                                                                                                                                Global c14 :: ref
+                                                                                                                                                Call :: ref
+                                                                                                                                                  Global c22 :: ref
+                                                                                                                                                  List :: ref
+                                                                                                                                                    Lit "pear" :: ref
+                                                                                                                                                    Lit "apple" :: ref
+                                                                                                                                                    Lit "fig" :: ref
+                                                                                                                                                    Lit "apple" :: ref
+                                                                                                                                                    Lit "Zed" :: ref
+                                                                                                                                                    Lit "\233" :: ref
+                                                                                                                                            Seq :: struct(unit,ref)
+                                                                                                                                              Call :: ref
+                                                                                                                                                Kernel elm/core:Debug.log (v0=type elm/core:String.String) :: ref
+                                                                                                                                                Lit "sort float" :: ref
+                                                                                                                                                Call :: ref
+                                                                                                                                                  Global c13 :: ref
+                                                                                                                                                  Call :: ref
+                                                                                                                                                    Global c23 :: ref
+                                                                                                                                                    List :: ref
+                                                                                                                                                      Lit 2.5 :: f64
+                                                                                                                                                      Call :: f64
+                                                                                                                                                        Kernel elm/core:Basics.negate (v0=type elm/core:Basics.Float) :: ref
+                                                                                                                                                        Lit 1.0 :: f64
+                                                                                                                                                      Lit 0.0 :: f64
+                                                                                                                                                      Lit 1.0e10 :: f64
+                                                                                                                                                      Lit 3.25 :: f64
+                                                                                                                                              Seq :: struct(unit,ref)
+                                                                                                                                                Call :: ref
+                                                                                                                                                  Kernel elm/core:Debug.log (v0=type elm/core:String.String) :: ref
+                                                                                                                                                  Lit "sort pairs" :: ref
+                                                                                                                                                  Call :: ref
+                                                                                                                                                    Global c15 :: ref
+                                                                                                                                                    Call :: ref
+                                                                                                                                                      Global c24 :: ref
+                                                                                                                                                      List :: ref
+                                                                                                                                                        Tuple :: struct(i64,ref)
+                                                                                                                                                          Lit 2 :: i64
+                                                                                                                                                          Lit "b" :: ref
+                                                                                                                                                        Tuple :: struct(i64,ref)
+                                                                                                                                                          Lit 1 :: i64
+                                                                                                                                                          Lit "z" :: ref
+                                                                                                                                                        Tuple :: struct(i64,ref)
+                                                                                                                                                          Lit 2 :: i64
+                                                                                                                                                          Lit "a" :: ref
+                                                                                                                                                        Tuple :: struct(i64,ref)
+                                                                                                                                                          Lit 1 :: i64
+                                                                                                                                                          Lit "a" :: ref
+                                                                                                                                                Seq :: struct(unit,ref)
+                                                                                                                                                  Call :: ref
+                                                                                                                                                    Kernel elm/core:Debug.log (v0=type elm/core:String.String) :: ref
+                                                                                                                                                    Lit "sort empty" :: ref
+                                                                                                                                                    Call :: ref
+                                                                                                                                                      Global c12 :: ref
+                                                                                                                                                      Call :: ref
+                                                                                                                                                        Global c21 :: ref
+                                                                                                                                                        List :: ref
+                                                                                                                                                  Seq :: struct(unit,ref)
+                                                                                                                                                    Call :: ref
+                                                                                                                                                      Kernel elm/core:Debug.log (v0=type elm/core:String.String) :: ref
+                                                                                                                                                      Lit "sort lists" :: ref
+                                                                                                                                                      Call :: ref
+                                                                                                                                                        Global c12 :: ref
+                                                                                                                                                        Call :: ref
+                                                                                                                                                          Global c16 :: ref
+                                                                                                                                                          Call :: ref
+                                                                                                                                                            Global c25 :: ref
+                                                                                                                                                            List :: ref
+                                                                                                                                                              List :: ref
+                                                                                                                                                                Lit 2 :: i64
+                                                                                                                                                                Lit 1 :: i64
+                                                                                                                                                              List :: ref
+                                                                                                                                                                Lit 1 :: i64
+                                                                                                                                                                Lit 5 :: i64
+                                                                                                                                                              List :: ref
+                                                                                                                                                                Lit 1 :: i64
+                                                                                                                                                              List :: ref
+                                                                                                                                                    Seq :: struct(unit,ref)
+                                                                                                                                                      Call :: ref
+                                                                                                                                                        Kernel elm/core:Debug.log (v0=type elm/core:String.String) :: ref
+                                                                                                                                                        Lit "sortBy neg" :: ref
+                                                                                                                                                        Call :: ref
+                                                                                                                                                          Global c12 :: ref
+                                                                                                                                                          Call :: ref
+                                                                                                                                                            Global c26 :: ref
+                                                                                                                                                            Global c27 :: ref
+                                                                                                                                                            List :: ref
+                                                                                                                                                              Lit 3 :: i64
+                                                                                                                                                              Lit 1 :: i64
+                                                                                                                                                              Lit 2 :: i64
+                                                                                                                                                      Seq :: struct(unit,ref)
+                                                                                                                                                        Call :: ref
+                                                                                                                                                          Kernel elm/core:Debug.log (v0=type elm/core:String.String) :: ref
+                                                                                                                                                          Lit "sortBy stable" :: ref
+                                                                                                                                                          Call :: ref
+                                                                                                                                                            Global c15 :: ref
+                                                                                                                                                            Call :: ref
+                                                                                                                                                              Global c28 :: ref
+                                                                                                                                                              Global c9 :: ref
+                                                                                                                                                              List :: ref
+                                                                                                                                                                Tuple :: struct(i64,ref)
+                                                                                                                                                                  Lit 2 :: i64
+                                                                                                                                                                  Lit "a" :: ref
+                                                                                                                                                                Tuple :: struct(i64,ref)
+                                                                                                                                                                  Lit 1 :: i64
+                                                                                                                                                                  Lit "b" :: ref
+                                                                                                                                                                Tuple :: struct(i64,ref)
+                                                                                                                                                                  Lit 2 :: i64
+                                                                                                                                                                  Lit "c" :: ref
+                                                                                                                                                                Tuple :: struct(i64,ref)
+                                                                                                                                                                  Lit 1 :: i64
+                                                                                                                                                                  Lit "d" :: ref
+                                                                                                                                                                Tuple :: struct(i64,ref)
+                                                                                                                                                                  Lit 0 :: i64
+                                                                                                                                                                  Lit "e" :: ref
+                                                                                                                                                        Seq :: struct(unit,ref)
+                                                                                                                                                          Call :: ref
+                                                                                                                                                            Kernel elm/core:Debug.log (v0=type elm/core:String.String) :: ref
+                                                                                                                                                            Lit "sortBy string" :: ref
+                                                                                                                                                            Call :: ref
+                                                                                                                                                              Global c15 :: ref
+                                                                                                                                                              Call :: ref
+                                                                                                                                                                Global c29 :: ref
+                                                                                                                                                                Global c11 :: ref
+                                                                                                                                                                List :: ref
+                                                                                                                                                                  Tuple :: struct(i64,ref)
+                                                                                                                                                                    Lit 1 :: i64
+                                                                                                                                                                    Lit "z" :: ref
+                                                                                                                                                                  Tuple :: struct(i64,ref)
+                                                                                                                                                                    Lit 2 :: i64
+                                                                                                                                                                    Lit "y" :: ref
+                                                                                                                                                                  Tuple :: struct(i64,ref)
+                                                                                                                                                                    Lit 3 :: i64
+                                                                                                                                                                    Lit "x" :: ref
+                                                                                                                                                          Seq :: struct(unit,ref)
+                                                                                                                                                            Call :: ref
+                                                                                                                                                              Kernel elm/core:Debug.log (v0=type elm/core:String.String) :: ref
+                                                                                                                                                              Lit "sortBy record" :: ref
+                                                                                                                                                              Call :: ref
+                                                                                                                                                                Global c14 :: ref
+                                                                                                                                                                Call :: ref
+                                                                                                                                                                  Global c30 :: ref
+                                                                                                                                                                  Global c31 :: ref
+                                                                                                                                                                  Call :: ref
+                                                                                                                                                                    Global c32 :: ref
+                                                                                                                                                                    Global c33 :: ref
+                                                                                                                                                                    List :: ref
+                                                                                                                                                                      Record age name score :: struct(i64,ref,i64)
+                                                                                                                                                                        Lit 30 :: i64
+                                                                                                                                                                        Lit "a" :: ref
+                                                                                                                                                                        Lit 1 :: i64
+                                                                                                                                                                      Record age name score :: struct(i64,ref,i64)
+                                                                                                                                                                        Lit 20 :: i64
+                                                                                                                                                                        Lit "b" :: ref
+                                                                                                                                                                        Lit 2 :: i64
+                                                                                                                                                                      Record age name score :: struct(i64,ref,i64)
+                                                                                                                                                                        Lit 25 :: i64
+                                                                                                                                                                        Lit "c" :: ref
+                                                                                                                                                                        Lit 3 :: i64
+                                                                                                                                                            Seq :: struct(unit,ref)
+                                                                                                                                                              Call :: ref
+                                                                                                                                                                Kernel elm/core:Debug.log (v0=type elm/core:String.String) :: ref
+                                                                                                                                                                Lit "sortWith desc" :: ref
+                                                                                                                                                                Call :: ref
+                                                                                                                                                                  Global c12 :: ref
+                                                                                                                                                                  Call :: ref
+                                                                                                                                                                    Global c34 :: ref
+                                                                                                                                                                    Global c35 :: ref
+                                                                                                                                                                    List :: ref
+                                                                                                                                                                      Lit 3 :: i64
+                                                                                                                                                                      Lit 1 :: i64
+                                                                                                                                                                      Lit 4 :: i64
+                                                                                                                                                                      Lit 1 :: i64
+                                                                                                                                                                      Lit 5 :: i64
+                                                                                                                                                                      Lit 9 :: i64
+                                                                                                                                                                      Lit 2 :: i64
+                                                                                                                                                                      Lit 6 :: i64
+                                                                                                                                                              Seq :: struct(unit,ref)
+                                                                                                                                                                Call :: ref
+                                                                                                                                                                  Kernel elm/core:Debug.log (v0=type elm/core:String.String) :: ref
+                                                                                                                                                                  Lit "sortWith stable" :: ref
+                                                                                                                                                                  Call :: ref
+                                                                                                                                                                    Global c15 :: ref
+                                                                                                                                                                    Call :: ref
+                                                                                                                                                                      Global c36 :: ref
+                                                                                                                                                                      Global c37 :: ref
+                                                                                                                                                                      List :: ref
+                                                                                                                                                                        Tuple :: struct(i64,ref)
+                                                                                                                                                                          Lit 2 :: i64
+                                                                                                                                                                          Lit "a" :: ref
+                                                                                                                                                                        Tuple :: struct(i64,ref)
+                                                                                                                                                                          Lit 1 :: i64
+                                                                                                                                                                          Lit "b" :: ref
+                                                                                                                                                                        Tuple :: struct(i64,ref)
+                                                                                                                                                                          Lit 2 :: i64
+                                                                                                                                                                          Lit "c" :: ref
+                                                                                                                                                                        Tuple :: struct(i64,ref)
+                                                                                                                                                                          Lit 1 :: i64
+                                                                                                                                                                          Lit "d" :: ref
+                                                                                                                                                                Seq :: struct(unit,ref)
+                                                                                                                                                                  Call :: i64
+                                                                                                                                                                    Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+                                                                                                                                                                    Lit "sort big" :: ref
+                                                                                                                                                                    Call :: i64
+                                                                                                                                                                      Global c38 :: ref
+                                                                                                                                                                      Call :: ref
+                                                                                                                                                                        Global c39 :: ref
+                                                                                                                                                                        Lit 10 :: i64
+                                                                                                                                                                        Call :: ref
+                                                                                                                                                                          Global c21 :: ref
+                                                                                                                                                                          Call :: ref
+                                                                                                                                                                            Global c40 :: ref
+                                                                                                                                                                            Global c41 :: ref
+                                                                                                                                                                            Call :: ref
+                                                                                                                                                                              Global c20 :: ref
+                                                                                                                                                                              Lit 1 :: i64
+                                                                                                                                                                              Lit 20000 :: i64
+                                                                                                                                                                  Tuple :: struct(unit,ref)
+                                                                                                                                                                    Lit () :: unit
+                                                                                                                                                                    Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
+clone c84   def: update   key: ()   kind: function   params: _a0:unit _a1:unit   result: struct(unit,ref)   lifted-from: c0
+  Tuple :: struct(unit,ref)
+    Lit () :: unit
+    Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
+clone c85   def: subscriptions   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c0
+  Kernel elm/core:Platform.Sub.none (v0=unit) :: ref
+clone c0   def: author/project:EqCmp.main   key: ()   kind: value   params:    result: ref
+  Call :: ref
+    Kernel elm/core:Platform.worker (v0=unit; v1=unit; v2=unit) :: ref
+    Global c1 :: ref
+    Global c84 :: ref
+    Global c85 :: ref

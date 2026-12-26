@@ -1,4 +1,4 @@
-# Ficus benchmarks
+# Firmiana benchmarks
 
 Measured on 10 December 2026. The same Elm source files, compiled four ways, against Elm 0.19.3.
 
@@ -7,7 +7,7 @@ Measured on 10 December 2026. The same Elm source files, compiled four ways, aga
 Time and memory relative to **Elm 0.19.3 with `--optimize`**, running on Node. Lower is better; 0.20 means one fifth.
 Each figure is a geometric mean over the programs in its group.
 
-| | Ficus JavaScript | Ficus WebAssembly | Ficus native |
+| | Firmiana JavaScript | Firmiana WebAssembly | Firmiana native |
 |---|--:|--:|--:|
 | Run time, 8 compute programs | 1.01 | 0.44 | **0.20** |
 | Peak memory, 8 compute programs | 1.01 | 0.74 | **0.06** |
@@ -25,7 +25,7 @@ All builds of a program printed exactly the same output.
 Wall time of the whole process, in milliseconds (median of 7). "Elm JS" is the `--optimize` build; the ratios are
 against it.
 
-| program | Elm JS, no --optimize | Elm JS | Ficus JS | Ficus WASM | Ficus native | Ficus JS / Elm | Ficus WASM / Elm | Ficus native / Elm |
+| program | Elm JS, no --optimize | Elm JS | Firmiana JS | Firmiana WASM | Firmiana native | Firmiana JS / Elm | Firmiana WASM / Elm | Firmiana native / Elm |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|
 | bintree | 444 | 438 | 440 | 319 | 169 | 1.00 | 0.73 | 0.39 |
 | sievestream | 133 | 133 | 130 | 117 | 42.8 | 0.98 | 0.88 | 0.32 |
@@ -39,7 +39,7 @@ against it.
 
 Peak memory (maximum resident set size), in MB:
 
-| program | Elm JS, no --optimize | Elm JS | Ficus JS | Ficus WASM | Ficus native | Ficus JS / Elm | Ficus WASM / Elm | Ficus native / Elm |
+| program | Elm JS, no --optimize | Elm JS | Firmiana JS | Firmiana WASM | Firmiana native | Firmiana JS / Elm | Firmiana WASM / Elm | Firmiana native / Elm |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|
 | bintree | 116.4 | 116.4 | 116.3 | 59.3 | 14.4 | 1.00 | 0.51 | 0.12 |
 | sievestream | 64.1 | 63.9 | 64.2 | 50.6 | 2.4 | 1.00 | 0.79 | 0.04 |
@@ -58,7 +58,7 @@ These finish in under 5 ms natively, so the JavaScript and WebAssembly figures a
 
 Wall time (ms):
 
-| program | Elm JS, no --optimize | Elm JS | Ficus JS | Ficus WASM | Ficus native | Ficus JS / Elm | Ficus WASM / Elm | Ficus native / Elm |
+| program | Elm JS, no --optimize | Elm JS | Firmiana JS | Firmiana WASM | Firmiana native | Firmiana JS / Elm | Firmiana WASM / Elm | Firmiana native / Elm |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|
 | fibonacci | 21.0 | 19.3 | 20.8 | 23.8 | 1.1 | 1.07 | 1.23 | 0.06 |
 | hamming | 39.0 | 36.2 | 36.9 | 30.8 | 1.3 | 1.02 | 0.85 | 0.04 |
@@ -69,7 +69,7 @@ Wall time (ms):
 
 Peak memory (MB):
 
-| program | Elm JS, no --optimize | Elm JS | Ficus JS | Ficus WASM | Ficus native | Ficus JS / Elm | Ficus WASM / Elm | Ficus native / Elm |
+| program | Elm JS, no --optimize | Elm JS | Firmiana JS | Firmiana WASM | Firmiana native | Firmiana JS / Elm | Firmiana WASM / Elm | Firmiana native / Elm |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|
 | fibonacci | 43.2 | 43.2 | 43.3 | 48.9 | 2.4 | 1.00 | 1.13 | 0.05 |
 | hamming | 52.1 | 50.6 | 50.9 | 51.1 | 2.3 | 1.01 | 1.01 | 0.05 |
@@ -84,7 +84,7 @@ Elm functions are curried, so how a call is written affects what it costs. Five 
 iterations of the same arithmetic and differ only in the shape of the call. Subtracting the loop with no call gives the
 cost of that shape.
 
-| call shape | Elm JS (ms) | Ficus JS (ms) | Ficus native (ms) | Elm JS: extra ns per call | native: extra ns per call |
+| call shape | Elm JS (ms) | Firmiana JS (ms) | Firmiana native (ms) | Elm JS: extra ns per call | native: extra ns per call |
 |---|--:|--:|--:|--:|--:|
 | no call (baseline) | 244 | 243 | 83.6 | - | - |
 | known function, all arguments | 546 | 548 | 83.4 | 3.0 | 0.0 |
@@ -119,25 +119,25 @@ cost of that shape.
 | hamheap | the same with a binary heap and a lazy stream | custom types and closures |
 | sieve | bit-packed sieve of Eratosthenes to 262,146 | `Array Int` updates, `Bitwise` |
 
-## Where Ficus is slower, or only a little faster
+## Where Firmiana is slower, or only a little faster
 
 - **WebAssembly on a program that does almost nothing** (fibonacci: 23.8 ms against 19.3 ms, and 6 MB more memory).
   This is startup: loading a WebAssembly module costs Node more than loading a small script.
-- **Ficus JavaScript on sievepq** is about 5% slower than Elm's and uses 8% more memory. This is deliberate. In Elm,
+- **Firmiana JavaScript on sievepq** is about 5% slower than Elm's and uses 8% more memory. This is deliberate. In Elm,
   a function created inside a tail-recursive loop can see the values of a later iteration
-  (elm/compiler issues 1813, 2017, 2221, 2268). Ficus fixes this by giving each iteration of such a loop its own
+  (elm/compiler issues 1813, 2017, 2221, 2268). Firmiana fixes this by giving each iteration of such a loop its own
   variables, which costs a function call per iteration. Loops that create no closures are compiled exactly as Elm
   compiles them. sievestream is the other program affected, and shows no measurable cost.
 - **Allocation-heavy programs** give native code its smallest lead (bintree 2.6 times faster, sievestream 3.1 times).
-  Ficus uses reference counting, so each object is allocated and later freed individually. V8's generational garbage
+  Firmiana uses reference counting, so each object is allocated and later freed individually. V8's generational garbage
   collector is very good at exactly this pattern: short-lived objects cost it little to discard. The trade shows in
   memory, where bintree needs 14 MB natively against 116 MB.
-- **WebAssembly is 1.7 to 3.3 times slower than native** Ficus on the compute programs. Its smallest leads over Elm
+- **WebAssembly is 1.7 to 3.3 times slower than native** Firmiana on the compute programs. Its smallest leads over Elm
   are sievestream (0.88), spectral (0.79) and bintree (0.73). We have not yet profiled where spectral's time goes.
 
 ## Reading the numbers
 
-- **These programs are the compiler's own acceptance tests.** Ficus has been developed while measuring them, so they
+- **These programs are the compiler's own acceptance tests.** Firmiana has been developed while measuring them, so they
   probably flatter it compared with code it has never seen.
 - They are compute programs. Nothing here measures rendering or DOM updates in a web application.
 - `--optimize` matters for the Elm baseline. Without it, wordfreq is 20 times slower (7.7 s against 0.40 s), because
@@ -152,7 +152,7 @@ cost of that shape.
 **Machine.** AMD Ryzen 7 7840HS (8 cores, 16 threads), 30 GB RAM, Fedora 45, Linux 7.3.8, `powersave` frequency
 governor (the `amd-pstate-epp` default).
 
-**Versions.** Elm 0.19.3. Ficus at commit `47a468e6`. Node 21.5.0. GCC 16.2.1. wasi-sdk 34.0 (Clang 23.1.0).
+**Versions.** Elm 0.19.3. Firmiana at commit `47a468e6`. Node 21.5.0. GCC 16.2.1. wasi-sdk 34.0 (Clang 23.1.0).
 
 **Builds.**
 
@@ -160,13 +160,13 @@ governor (the `amd-pstate-epp` default).
 |---|---|
 | Elm JS, no --optimize | `elm make`, run with `node` |
 | Elm JS | `elm make --optimize`, run with `node` |
-| Ficus JS | `ficus make --optimize`, run with `node` |
-| Ficus WASM | `ficus make --target=wasm` (Clang `-O2 -fno-jump-tables`), run with Node's built-in WASI |
-| Ficus native | `ficus make --rc` to C, then `gcc -std=c99 -O2 -ffp-contract=off` |
+| Firmiana JS | `fmn make --optimize`, run with `node` |
+| Firmiana WASM | `fmn make --target=wasm` (Clang `-O2 -fno-jump-tables`), run with Node's built-in WASI |
+| Firmiana native | `fmn make --rc` to C, then `gcc -std=c99 -O2 -ffp-contract=off` |
 
 The programs print with `Debug.log`, which `--optimize` does not allow. For the optimized JavaScript builds, the script
 makes a temporary copy that calls a local function instead, then edits that one function in the emitted JavaScript so
-that it prints what `Debug.log` would. Elm and Ficus are treated the same way.
+that it prints what `Debug.log` would. Elm and Firmiana are treated the same way.
 
 **Timing.** Each measurement is a whole process, including runtime startup. Wall time and maximum resident set size
 come from `wait4`. Processes run under `nice`, pinned to two physical cores (`taskset -c 2,3`). After one untimed
@@ -182,9 +182,9 @@ times). All figures reported here were taken at a load of 2.33 or less, which in
 ## Running it
 
 ```
-python3 ficus-tests/bench/ann.py --json results.json --md tables.md
+python3 firmiana-tests/bench/ann.py --json results.json --md tables.md
 ```
 
 It takes about 8 minutes on an idle machine, longer if it has to wait for the load to drop. It needs Node, GCC and wasi-sdk 34, and expects these beside the compiler
 repository: `targets/` (the programs and their expected outputs), `bin/elm0193`, `bin/elmficHead` (or pass `--elm` and
-`--ficus`) and `elm-home-difftest/` (an Elm package cache). The call benchmarks are in `ficus-tests/bench/curry/`.
+`--firmiana`) and `elm-home-difftest/` (an Elm package cache). The call benchmarks are in `firmiana-tests/bench/curry/`.

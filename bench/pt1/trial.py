@@ -19,7 +19,7 @@ import re, sys
 
 src, out = sys.argv[1], sys.argv[2]
 s0 = open(src).read()
-READ = re.compile(r"if \(INT64_C\(0\) <= (\w+)\) \{\s*int64_t (\w+) = FIC_VECTOR_LEN\((\w+)\);\s*(\w+) = \(\1 < \2\);\s*\} else \{\s*\4 = 0;\s*\}")
+READ = re.compile(r"if \(INT64_C\(0\) <= (\w+)\) \{\s*int64_t (\w+) = FMN_VECTOR_LEN\((\w+)\);\s*(\w+) = \(\1 < \2\);\s*\} else \{\s*\4 = 0;\s*\}")
 HEAD = ("#define RG_YES(v, i) ((void)(v), (void)(i), 1)\n"
         # the counter goes up from x to below end by step: no turn adds beyond 2^56 + 2^62
         "#define RG_UP(x, end, step) ((x) >= 0 && (x) < (end) && (end) <= (INT64_C(1) << 56) && (step) > 0 && (step) <= (INT64_C(1) << 62))\n"
@@ -36,7 +36,7 @@ def functions(text, name):
 
 def free(text):   # every range test of a read or a write true
     text = READ.sub(r"\4 = 1;", text)
-    return text.replace("FIC_VECTOR_IN_RANGE(", "RG_YES(")
+    return text.replace("FMN_VECTOR_IN_RANGE(", "RG_YES(")
 
 
 def helper(text, cname):
@@ -62,12 +62,12 @@ def fast(text, name, cond, only=None, kernel=None, fresh=False, params=None):
         if kernel: f = kernel
         else:
             f = READ.sub(lambda r: r[4] + " = 1;" if only is None or r[3] in only else r[0], loop)
-            if only is None: f = f.replace("FIC_VECTOR_IN_RANGE(", "RG_YES(")
+            if only is None: f = f.replace("FMN_VECTOR_IN_RANGE(", "RG_YES(")
             for sub in sorted(set(re.findall(r"\b(f\d+_(?:markBit|update|wordAt|factorAt|primeAt|step))\(", f))):
                 if name == "querySelected": continue            # factorAt: an index read from memory
                 text, n = helper(text, sub)
                 f = re.sub(r"\b%s\(" % sub, n + "(", f)
-            if fresh: f = re.sub(r"v_page = (tail\d+);", r"{ fic_ref volatile_page = \1; __asm__(\"\" : \"+r\"(volatile_page)); v_page = volatile_page; }", f).replace('\\"', '"')
+            if fresh: f = re.sub(r"v_page = (tail\d+);", r"{ fmn_ref volatile_page = \1; __asm__(\"\" : \"+r\"(volatile_page)); v_page = volatile_page; }", f).replace('\\"', '"')
         m = next(m for m, c in functions(text, name) if c == cname)
         text = text[:m.start()] + head + "  if (__builtin_expect(%s, 1)) {\n%s  }\n" % (cond, f) + loop + "}\n" + text[m.end():]
         done += 1
@@ -76,9 +76,9 @@ def fast(text, name, cond, only=None, kernel=None, fresh=False, params=None):
     return text
 
 
-MARK = "RG_UP(v_byte, v_to, v_stride) && RG_OFF(v_bit) && ((8 * (v_to - 1) + v_bit) >> 6) < FIC_VECTOR_LEN(v_page)"
-COUNT = MARK + " && ((v_to - 1) >> 6) < FIC_VECTOR_LEN(v_blocks)"
-PAGE, BLOCK = "FIC_VECTOR_AT(v_page, int64_t, %s)", "FIC_VECTOR_AT(v_blocks, uint16_t, %s)"
+MARK = "RG_UP(v_byte, v_to, v_stride) && RG_OFF(v_bit) && ((8 * (v_to - 1) + v_bit) >> 6) < FMN_VECTOR_LEN(v_page)"
+COUNT = MARK + " && ((v_to - 1) >> 6) < FMN_VECTOR_LEN(v_blocks)"
+PAGE, BLOCK = "FMN_VECTOR_AT(v_page, int64_t, %s)", "FMN_VECTOR_AT(v_blocks, uint16_t, %s)"
 MARK_K = """%s    for (;;) {
       if (v_byte >= v_to) return v_page;
       int64_t x = 8 * v_byte + v_bit, i = x >> 6;
@@ -87,16 +87,16 @@ MARK_K = """%s    for (;;) {
     }
 """
 COUNT_K = """%s    for (;;) {
-      if (v_byte >= v_to) return (fic_s_ppi){ v_page, v_blocks, v_removed };
+      if (v_byte >= v_to) return (fmn_s_ppi){ v_page, v_blocks, v_removed };
       int64_t x = 8 * v_byte + v_bit, i = x >> 6, old = %s, e = (int64_t)((~(uint64_t)old >> (x & 63)) & 1), k = v_byte >> 6;
       %s = old | (int64_t)((uint64_t)1 << (x & 63));
       %s = (uint16_t)(%s - e);
       v_removed += e; v_byte += v_stride;
     }
 """
-P1 = "    int64_t *rg_p = &FIC_VECTOR_AT(v_page, int64_t, 0);\n"
-P2 = P1 + "    uint16_t *rg_b = &FIC_VECTOR_AT(v_blocks, uint16_t, 0);\n"
-OWN = "fic_ref v_page)"       # Sieve.Cull's, not Sieve.Kept's (its vector is v_words)
+P1 = "    int64_t *rg_p = &FMN_VECTOR_AT(v_page, int64_t, 0);\n"
+P2 = P1 + "    uint16_t *rg_b = &FMN_VECTOR_AT(v_blocks, uint16_t, 0);\n"
+OWN = "fmn_ref v_page)"       # Sieve.Cull's, not Sieve.Kept's (its vector is v_words)
 
 
 def cull(t, form):
@@ -112,7 +112,7 @@ def cull(t, form):
 def order(t):
     """in every F of the marking loops: move `tailN = v_byte + v_stride` down to the assignment of v_byte"""
     def one(m):
-        f = m[0]; d = re.search(r"\n *int64_t (tail\d+) = (FIC_ADD64\(v_byte, v_stride\));", f)
+        f = m[0]; d = re.search(r"\n *int64_t (tail\d+) = (FMN_ADD64\(v_byte, v_stride\));", f)
         f = f.replace(d[0], "", 1).replace("      v_byte = %s;\n" % d[1], "", 1)
         return f.replace("      continue;", "      v_byte = %s;\n      continue;" % d[2], 1)
     t, n = re.subn(r"  if \(__builtin_expect\(RG_UP\(v_byte, v_to, v_stride\).*?      continue;", one, t, flags=re.S)
@@ -122,16 +122,16 @@ def order(t):
 
 def steps(t):
     up = "RG_UP(%s, %s, 1)"
-    words = (up % ("v_i", "v_count")) + (" && RG_OFF(v_source) && RG_OFF(v_first) && v_source + v_count - 1 + (v_shift != 0) < FIC_VECTOR_LEN(v_words)"
-                                         " && v_first + v_count - 1 < FIC_VECTOR_LEN(v_page)")
+    words = (up % ("v_i", "v_count")) + (" && RG_OFF(v_source) && RG_OFF(v_first) && v_source + v_count - 1 + (v_shift != 0) < FMN_VECTOR_LEN(v_words)"
+                                         " && v_first + v_count - 1 < FMN_VECTOR_LEN(v_page)")
     t = fast(t, "orWords", words)
     t = fast(t, "copyWords", words)
-    t = fast(t, "sumBlocks", up % ("v_b", "v_end") + " && v_end - 1 < FIC_VECTOR_LEN(v_blocks) && v_end < FIC_VECTOR_LEN(v_prefixes)")
-    t = fast(t, "sumWords", up % ("v_i", "v_end") + " && v_end - 1 < FIC_VECTOR_LEN(v_words) && v_end < FIC_VECTOR_LEN(v_prefixes)")
-    t = fast(t, "sumUnset", up % ("v_i", "v_end") + " && v_end - 1 < FIC_VECTOR_LEN(v_words)")
-    t = fast(t, "compact", up % ("v_t", "v_length") + " && RG_OFF(v_first) && v_first + v_length - 1 < FIC_VECTOR_LEN(v_factors)", only=[])
-    t = fast(t, "querySelected", up % ("v_j", "v_end") + " && v_end - 1 < FIC_VECTOR_LEN(v_selected)", only=["v_selected"])
-    down = "RG_DOWN(v_i, v_low) && v_i < FIC_VECTOR_LEN(v_primes)"
+    t = fast(t, "sumBlocks", up % ("v_b", "v_end") + " && v_end - 1 < FMN_VECTOR_LEN(v_blocks) && v_end < FMN_VECTOR_LEN(v_prefixes)")
+    t = fast(t, "sumWords", up % ("v_i", "v_end") + " && v_end - 1 < FMN_VECTOR_LEN(v_words) && v_end < FMN_VECTOR_LEN(v_prefixes)")
+    t = fast(t, "sumUnset", up % ("v_i", "v_end") + " && v_end - 1 < FMN_VECTOR_LEN(v_words)")
+    t = fast(t, "compact", up % ("v_t", "v_length") + " && RG_OFF(v_first) && v_first + v_length - 1 < FMN_VECTOR_LEN(v_factors)", only=[])
+    t = fast(t, "querySelected", up % ("v_j", "v_end") + " && v_end - 1 < FMN_VECTOR_LEN(v_selected)", only=["v_selected"])
+    down = "RG_DOWN(v_i, v_low) && v_i < FMN_VECTOR_LEN(v_primes)"
     t = fast(t, "pairLoop", down)
     return fast(t, "aLoop", down)
 
@@ -153,7 +153,7 @@ variants = {
     "standin": lambda t: everywhere(t, ["update"]), "reads": lambda t: everywhere(t, READS),
     "reads-steps": lambda t: steps(cull(everywhere(t, READS), "ptr")),
 }
-anchor = "#define FIC_VECTOR_IN_RANGE("
+anchor = "#define FMN_VECTOR_IN_RANGE("
 assert s0.count(anchor) == 1
 for name, f in variants.items():
     print(name)

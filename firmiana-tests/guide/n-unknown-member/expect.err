@@ -1,0 +1,10 @@
+-- NAMING ERROR --------------------------------------------------- src/Main.fmn
+
+I cannot find an attached function `Money.plus`:
+
+18|     Debug.log "r" (Money.plus (Money 1) Money.zero) |> always ()
+                       ^^^^^^^^^^
+The `Money` type has these attached functions:
+
+    Money.add
+    Money.zero

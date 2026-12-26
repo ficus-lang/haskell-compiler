@@ -6,9 +6,9 @@ module Playground
   )
   where
 
--- PG-3 (docs/notes/PG-3.md): `ficus playground [DIR]`, in both compilers. The page of PG-2 and PG-2b (embedded: Playground.Assets)
+-- PG-3 (docs/notes/PG-3.md): `fmn playground [DIR]`, in both compilers. The page of PG-2 and PG-2b (embedded: Playground.Assets)
 -- with its compiler on this server: each compile is a child of this program (`__playground-compile`), killed after 60 s, with at most
--- 4 GB of data. The work is the folder DIR (default ~/ficus-playground): the page lists DIR/src, saves each module about 1 s after
+-- 4 GB of data. The work is the folder DIR (default ~/firmiana-playground): the page lists DIR/src, saves each module about 1 s after
 -- typing stops, and keeps 20 thinned snapshots of each in DIR/.playground-history. A save names the text it replaces (its base);
 -- when the file on disk is no longer that text the save is refused (409) and the page offers to reload, so a change made outside
 -- the page is never overwritten unseen. Only modules below the source directories inside DIR (Playground.Dirs: elm.json's, PG-3b;
@@ -18,7 +18,7 @@ module Playground
 --
 -- PG-5 (docs/notes/PG-5.md): the package picker and the theme. Add and Remove are children too (Playground.Work), refused while a
 -- compile or another of them runs; while one runs, compiles and writes of the project file are refused. When one fails, the
--- project file is put back byte for byte. The package list and the theme are kept in FICUS_HOME/playground.
+-- project file is put back byte for byte. The package list and the theme are kept in FIRMIANA_HOME/playground.
 
 import qualified Control.Exception as E
 import qualified Data.ByteString as BS
@@ -62,7 +62,7 @@ data Project =
     , _exe :: FilePath
     , _limitMs :: Int
     , _memoryMb :: Int
-    , _state :: FilePath      -- FICUS_HOME/playground: the settings and the package list
+    , _state :: FilePath      -- FIRMIANA_HOME/playground: the settings and the package list
     , _indexUrl :: String
     }
 
@@ -74,7 +74,7 @@ data Project =
 run :: Maybe FilePath -> Flags -> IO ()
 run maybeDir (Flags maybePort noBrowser) =
   do  home <- Host.homeDirectory
-      dir <- Dir.makeAbsolute (Maybe.fromMaybe (home </> "ficus-playground") maybeDir)
+      dir <- Dir.makeAbsolute (Maybe.fromMaybe (home </> "firmiana-playground") maybeDir)
       prepared <- E.try (prepare dir)
       case prepared of
         Left e ->
@@ -83,13 +83,13 @@ run maybeDir (Flags maybePort noBrowser) =
         Right () ->
           do  token <- Host.token
               exe <- Env.getExecutablePath
-              limit <- Env.lookupEnv "FICUS_PLAYGROUND_TIMEOUT_MS"
-              memory <- Env.lookupEnv "FICUS_PLAYGROUND_MEMORY_MB"
+              limit <- Env.lookupEnv "FIRMIANA_PLAYGROUND_TIMEOUT_MS"
+              memory <- Env.lookupEnv "FIRMIANA_PLAYGROUND_MEMORY_MB"
               keepHomeForChildren
-              (R.ElmHome ficusHome) <- R.getElmHome
-              indexUrl <- Env.lookupEnv "FICUS_PLAYGROUND_INDEX_URL"
+              (R.ElmHome firmianaHome) <- R.getElmHome
+              indexUrl <- Env.lookupEnv "FIRMIANA_PLAYGROUND_INDEX_URL"
               let index = Maybe.fromMaybe (Website.route "/search.json" []) indexUrl
-              let project = Project dir token exe (Rules.timeLimitMs limit) (Rules.memoryMb memory) (ficusHome </> "playground") index
+              let project = Project dir token exe (Rules.timeLimitMs limit) (Rules.memoryMb memory) (firmianaHome </> "playground") index
               let port = Maybe.fromMaybe 0 maybePort
               failure <- Host.serve port (ready project noBrowser) (answer project)
               case failure of
@@ -125,11 +125,11 @@ ready project noBrowser port =
 -- | As Develop's: the children read the same package home without saying that ELM_HOME is deprecated.
 keepHomeForChildren :: IO ()
 keepHomeForChildren =
-  do  ficusHome <- Env.lookupEnv "FICUS_HOME"
+  do  firmianaHome <- Env.lookupEnv "FIRMIANA_HOME"
       elmHome <- Env.lookupEnv "ELM_HOME"
-      case (ficusHome, elmHome) of
-        (Nothing, Just home@(_:_)) -> Env.setEnv "FICUS_HOME" home
-        (Just "", Just home@(_:_)) -> Env.setEnv "FICUS_HOME" home
+      case (firmianaHome, elmHome) of
+        (Nothing, Just home@(_:_)) -> Env.setEnv "FIRMIANA_HOME" home
+        (Just "", Just home@(_:_)) -> Env.setEnv "FIRMIANA_HOME" home
         _ -> return ()
 
 
@@ -301,12 +301,12 @@ allDirsOf project =
       Dirs.sourceDirs (Maybe.fromMaybe "" found)
 
 
--- | "ficus.json" when the folder has that and no elm.json, else "elm.json".
+-- | "firmiana.json" when the folder has that and no elm.json, else "elm.json".
 manifestFile :: Project -> IO FilePath
 manifestFile project =
   do  elm <- Dir.doesFileExist (_dir project </> "elm.json")
-      fic <- Dir.doesFileExist (_dir project </> "ficus.json")
-      return (if fic && not elm then "ficus.json" else "elm.json")
+      fmn <- Dir.doesFileExist (_dir project </> "firmiana.json")
+      return (if fmn && not elm then "firmiana.json" else "elm.json")
 
 
 -- | The project file for the page: {path, source, size, mtime}, or null.
@@ -591,7 +591,7 @@ writeIfChanged path bytes =
 -- PACKAGES (PG-5)
 
 
--- | A download may take longer than a compile: 180 s, unless FICUS_PLAYGROUND_TIMEOUT_MS (for the tests) says otherwise.
+-- | A download may take longer than a compile: 180 s, unless FIRMIANA_PLAYGROUND_TIMEOUT_MS (for the tests) says otherwise.
 changeLimitMs :: Project -> Int
 changeLimitMs project =
   if _limitMs project == 60000 then 180000 else _limitMs project
@@ -722,11 +722,11 @@ restore project build file =
       if current == Just original then return () else writeAtomically (_dir project </> file) original
 
 
--- | PG-6b: a failed change leaves ficus.lock as it was too (or absent, when there was none). .playground-build/lock-base holds it,
+-- | PG-6b: a failed change leaves firmiana.lock as it was too (or absent, when there was none). .playground-build/lock-base holds it,
 -- after one byte that says whether there was one.
 keepLock :: Project -> FilePath -> IO ()
 keepLock project build =
-  do  let lock = _dir project </> "ficus.lock"
+  do  let lock = _dir project </> "firmiana.lock"
       there <- Dir.doesFileExist lock
       kept <- if there then fmap (\bytes -> BS.concat [ "+", bytes ]) (BS.readFile lock) else return "-"
       BS.writeFile (build </> "lock-base") kept
@@ -734,7 +734,7 @@ keepLock project build =
 
 restoreLock :: Project -> FilePath -> IO ()
 restoreLock project build =
-  do  let lock = _dir project </> "ficus.lock"
+  do  let lock = _dir project </> "firmiana.lock"
       kept <- BS.readFile (build </> "lock-base")
       there <- Dir.doesFileExist lock
       if BS.take 1 kept == "+"

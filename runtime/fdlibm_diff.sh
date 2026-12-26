@@ -1,5 +1,5 @@
 #!/bin/sh
-# fdlibm_diff.sh [N [SEED]]: differential test of fic_fdlibm.h against node (V8's Math.*) on N generated inputs per function
+# fdlibm_diff.sh [N [SEED]]: differential test of fmn_fdlibm.h against node (V8's Math.*) on N generated inputs per function
 # (default 300000) including edge values, subnormals, huge arguments and arguments near multiples of pi/2. Needs node and gcc.
 here=$(cd "$(dirname "$0")" && pwd)
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT

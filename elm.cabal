@@ -1,19 +1,19 @@
 cabal-version: 3.6
 build-type: Simple
 extra-source-files:
-    compiler/src/Ficus/build-stamp.txt
+    compiler/src/Firmiana/build-stamp.txt
     runtime/*.h
     runtime/*.c
     runtime/*.py
     runtime/*.js
     overlay/*.elm
-    overlay/*.fic
-    overlay/Ficus/*.fic
-    overlay/Ficus/Host/*.fic
+    overlay/*.fmn
+    overlay/Firmiana/*.fmn
+    overlay/Firmiana/Host/*.fmn
     overlay/test/*.elm
-    overlay/test/*.fic
+    overlay/test/*.fmn
     overlay/test/LICENSE
-    core-packages/*/*/*.fic
+    core-packages/*/*/*.fmn
 
 name: elm
 version: 0.19.3
@@ -27,7 +27,7 @@ license-file: LICENSE
 
 
 -- T5-A4: the store of the type checker (compiler/src/Type/Store.hs): off = IORefs, on = a persistent store threaded as state
--- (the form the port to Ficus needs; slower). Build it with `cabal build exe:ficus -fpersistent-types`, in a builddir of its own.
+-- (the form the port to Firmiana needs; slower). Build it with `cabal build exe:fmn -fpersistent-types`, in a builddir of its own.
 flag persistent-types
     description: the type checker runs on a persistent store instead of IORefs
     default:     False
@@ -36,20 +36,20 @@ flag persistent-types
 
 -- T5-A5: the builder's forks, cells, progress output and background writes, in two versions of the same modules (ThreadSafe.*):
 -- off = src/threaded (threads and MVars, as Elm), on = src/sequential (no threads: a fork runs at its first await; for the
--- self-hosted compiler). Build it with `cabal build exe:ficus -fsequential`, in a builddir of its own.
+-- self-hosted compiler). Build it with `cabal build exe:fmn -fsequential`, in a builddir of its own.
 flag sequential
     description: the builder runs without threads
     default:     False
     manual:      True
 
 
--- DX0: the executable users type is `ficus` (the copies in bin/ stay elmfic<X>; nq/run.sh builds either name)
-executable ficus
+-- DX0: the executable users type is `fmn` (the copies in bin/ stay elmfic<X>; nq/run.sh builds either name)
+executable fmn
     -- DEADLOCK-1: -ki256k, a 256 KB first stack chunk per thread. With GHC's 1 KB default, package module threads that
     -- grow their stacks early (canonicalization through the first order Reporting.Result of T5-A1) while other module
     -- threads first evaluate the same shared thunks ended in a blackhole cycle (`<<loop>>`, then "thread blocked
     -- indefinitely in an MVar operation"): about 1 cold package build in 3 on ficus 4642379e..ecb0a8e9, 0 in 30 with
-    -- -ki64k and with -ki512k (ficus-tests/deadlock/run.sh)
+    -- -ki64k and with -ki512k (firmiana-tests/deadlock/run.sh)
     ghc-options: -O2 -rtsopts -threaded "-with-rtsopts=-N -qg -A64m -ki256k" -Wall -Werror
         -- add -eventlog for (elm make src/Main.elm +RTS -l; threadscope elm.eventlog)
         -- https://www.oreilly.com/library/view/parallel-and-concurrent/9781449335939/
@@ -93,7 +93,7 @@ executable ficus
         zlib
 
     if flag(persistent-types)
-        cpp-options: -DFICUS_PERSISTENT_TYPES
+        cpp-options: -DFIRMIANA_PERSISTENT_TYPES
 
     hs-source-dirs:
         compiler/src
@@ -179,9 +179,9 @@ executable ficus
         Run
         -- T5-E1: the main of the translated compiler (make and init); not called here
         SelfMain
-        -- TEST-1: `ficus test`
-        FicusTest
-        FicusTest.Find
+        -- TEST-1: `fmn test`
+        FirmianaTest
+        FirmianaTest.Find
 
         -- terminal args
         Terminal
@@ -268,12 +268,12 @@ executable ficus
         Type.Members
         Type.OpenRecord
         Type.Requirements
-        Ficus.Mono.Members
-        Ficus.Mono.Determined
-        Ficus.Mono.BuiltinMembers
-        Ficus.Mono.ContainerMembers
-        Ficus.Mono.Derived
-        Ficus.Mono.Distinct
+        Firmiana.Mono.Members
+        Firmiana.Mono.Determined
+        Firmiana.Mono.BuiltinMembers
+        Firmiana.Mono.ContainerMembers
+        Firmiana.Mono.Derived
+        Firmiana.Mono.Distinct
         Nitpick.Constraints
         AST.Source
         AST.Prim.Module
@@ -286,8 +286,8 @@ executable ficus
         AST.Utils.Shader
         AST.Utils.Type
         Canonicalize.Effects
-        Canonicalize.FicPayload
-        Canonicalize.FicConstraintArgs
+        Canonicalize.FmnPayload
+        Canonicalize.FmnConstraintArgs
         Canonicalize.Mode
         Canonicalize.Environment
         Canonicalize.IterInPlace
@@ -309,248 +309,248 @@ executable ficus
         Canonicalize.Pattern
         Canonicalize.Type
         Compile
-        Ficus.DevBuild
-        Ficus.Flags
-        Ficus.WideLit
-        Ficus.BackendMark
-        Ficus.CacheStamp
-        Ficus.RegistryFile
-        Ficus.IfaceMark
-        Ficus.ElmStrict
-        Ficus.IterOverlay
-        Ficus.ParserCompat
-        Ficus.CorePackages
-        Ficus.Manifest
-        Ficus.Mono.Facts
-        Ficus.Mono.Marks
-        Ficus.Mono.Class
-        Ficus.Mono.Concurrent
-        Ficus.Mono.Lazy
-        Ficus.Mono.Cell
-        Ficus.Mono.VDom
-        Ficus.Mono.WasmHost
-        Ficus.Mono.HostApi
-        Ficus.Mono.HostServices
-        Ficus.Mono.GuiAllow
-        Ficus.Mono.CliProgram
-        Ficus.Mono.BrowserProgram
-        Ficus.Mono.StaticPage
-        Ficus.Mono.WrapperMain
-        Ficus.Mono.BrowserFx
-        Ficus.Mono.Io
-        Ficus.Mono.FileSystem
-        Ficus.Mono.WebMisc
-        Ficus.Mono.WebHttp
-        Ficus.Mono.WebFile
-        Ficus.Mono.Markdown
-        Ficus.JsElab
-        Ficus.JsElab.Needs
-        Ficus.JsElab.Base
-        Ficus.JsElab.Types
-        Ficus.JsElab.Stamp
-        Ficus.JsElab.When
-        Ficus.JsElab.Facts
-        Ficus.JsElab.Let
-        Ficus.JsElab.LetChoice
-        Ficus.JsElab.Members
-        Ficus.JsElab.Literals
-        Ficus.JsElab.Operators
-        Ficus.JsElab.Expr
-        Ficus.JsElab.Decls
-        Ficus.JsEqCheck
-        Ficus.ResolveTrace
-        Ficus.JsOverlay
-        Ficus.JsPorts
-        Ficus.JsDomPatch
-        Ficus.JsLinkPatch
-        Ficus.JsTailClosure
-        Ficus.Ports
-        Ficus.Reach
-        Ficus.ScriptEscape
-        Ficus.JsVector
-        Ficus.TextScan
-        Ficus.Mono.Unescape
-        Ficus.JsVecElab
-        Ficus.Mono.Layout
-        Ficus.Mono.Fixed
-        Ficus.Mono.InlineMatch
-        Ficus.Mono.InlineScope
-        Ficus.Mono.CapsInc
-        Ficus.Mono.CapsOf
-        Ficus.Mono.Reach
-        Ficus.Mono.ReadOrder
-        Ficus.Mono.ReadOrderCheck
-        Ficus.Mono.ReadOrderFault
-        Ficus.Mono.Free
-        Ficus.Mono.Hoist
-        Ficus.Mono.Erase
-        Ficus.Mono.Eval
-        Ficus.Mono.Cte
-        Ficus.Mono.Eval.Value
-        Ficus.Mono.Eval.Kernels
-        Ficus.Mono.HoistCheck
-        Ficus.Mono.Tail
-        Ficus.Mono.RangeGuard
-        Ficus.Mono.RangeGuardCheck
-        Ficus.Mono.Reenter
-        Ficus.Mono.CGen.RangeGuard
-        Ficus.Mono.StrideGuard
-        Ficus.Mono.StrideGuardCheck
-        Ficus.Mono.VecLoop
-        Ficus.Mono.QueryBound
-        Ficus.Mono.LeafInline
-        Ficus.Mono.Unroll
-        Ficus.Mono.CGen.StrideGuard
-        Ficus.Mono.CGen.VecOps
-        Ficus.Mono.Reuse
-        Ficus.Mono.ReuseTree
-        Ficus.Mono.ReuseYield
-        Ficus.Mono.Keep
-        Ficus.Mono.KeepCheck
-        Ficus.Mono.CellCheck
-        Ficus.Mono.Borrow
-        Ficus.Mono.BorrowPath
-        Ficus.Mono.BorrowUses
-        Ficus.Mono.BorrowFacts
-        Ficus.Mono.BorrowFlow
-        Ficus.Mono.BorrowCalls
-        Ficus.Mono.Rc
-        Ficus.Mono.Rc.Base
-        Ficus.Mono.Rc.Reuse
-        Ficus.Mono.Rc.Mutate
-        Ficus.Mono.Rc.MutateDrop
-        Ficus.Mono.Rc.MutateTree
-        Ficus.Mono.Rc.MutateIndex
-        Ficus.Mono.Rc.MutateKeep
-        Ficus.Mono.Rc.MutateLate
-        Ficus.Mono.Rc.MutateToken
-        Ficus.Mono.Rc.TokenCall
-        Ficus.Mono.Rc.LateArms
-        Ficus.Mono.Rc.Tree
-        Ficus.Mono.Rc.Walk
-        Ficus.Mono.Rc.Top
-        Ficus.Mono.Inline
-        Ficus.Mono.Quiet
-        Ficus.Mono.ListFuse
-        Ficus.Mono.Known
-        Ficus.Mono.LiftConst
-        Ficus.Mono.LiftBytes
-        Ficus.Mono.Once
-        Ficus.Mono.LiftFloat
-        Ficus.Mono.LiftPlace
-        Ficus.Mono.KnownAlt
-        Ficus.Mono.KnownCaps
-        Ficus.Mono.Recipe
-        Ficus.Mono.KnownIter
-        Ficus.Mono.IterState
-        Ficus.Mono.RecAbi
-        Ficus.Mono.Twin
-        Ficus.Mono.Unbox
-        Ficus.Mono.UnboxBoxedField
-        Ficus.Mono.UnboxCapture
-        Ficus.Mono.UnboxClosure
-        Ficus.Mono.UnboxClosureCheck
-        Ficus.Mono.UnboxLayout
-        Ficus.Mono.UnboxVersionC
-        Ficus.Mono.RcCheck
-        Ficus.Mono.ReprCheck
-        Ficus.Mono.Ir
-        Ficus.Timings
-        Ficus.Mono.Print
-        Ficus.Mono.Modules
-        Ficus.Mono.RowShape
-        Ficus.Mono.Sized
-        Ficus.Mono.VecStore
-        Ficus.Mono.VecView
-        Ficus.Mono.Extern
-        Ficus.Mono.ExternAsync
-        Ficus.Mono.FfiBuilderCheck
-        Ficus.Mono.Loop
-        Ficus.Mono.FfiLoop
-        Ficus.Mono.Stdin
-        Ficus.Mono.ExternTask
-        Ficus.Mono.FfiMap
-        Ficus.Mono.Kernel
-        Ficus.Mono.Effects
-        Ficus.Mono.Program
-        Ficus.Mono.ManagerOrder
-        Ficus.Mono.ManagerTable
-        Ficus.Mono.PortsHeader
-        Ficus.Mono.PortDesc
-        Ficus.Mono.PortFic
-        Ficus.Mono.LeafSplit
-        Ficus.Mono.ModelUnpack
-        Ficus.Mono.Spec
-        Ficus.Mono.Spec.Base
-        Ficus.Mono.Spec.Growth
-        Ficus.Mono.Spec.IterRange
-        Ficus.Mono.Spec.Types
-        Ficus.Mono.Spec.Keys
-        Ficus.Mono.Spec.Inference
-        Ficus.Mono.Spec.Externs
-        Ficus.Mono.Spec.Members
-        Ficus.Mono.Spec.Resolve
-        Ficus.Mono.Spec.KernelResult
-        Ficus.Mono.Spec.DestructPoly
-        Ficus.Mono.Spec.Expr
-        Ficus.Mono.Spec.Phases
-        Ficus.Mono.Spec.WorkerWindow
-        Ficus.Mono.Spec.WorkerPick
-        Ficus.Mono.Spec.ElmOrder
-        Ficus.Mono.Spec.Main
-        Ficus.Mono.Embed
-        Ficus.BuildGit
-        Ficus.BuildInfo
-        Ficus.Dist
-        Ficus.FsProblem
-        Ficus.TreeHash
-        Ficus.GitSource
-        Ficus.Lock
-        Ficus.GitPolicy
-        Ficus.GitProblem
-        Ficus.GitPackages
-        Ficus.JsonMode
-        Ficus.Mono.Overlay
-        Ficus.Mono.CRuntime
-        Ficus.Mono.CaseSwitch
-        Ficus.Mono.MtCall
-        Ficus.Mono.MtExit
-        Ficus.Mono.MtMode
-        Ficus.Mono.MtSelect
-        Ficus.Mono.MtSched
-        Ficus.Mono.MtSites
-        Ficus.Mono.CGen
-        Ficus.Mono.CGen.Base
-        Ficus.Mono.CGen.CText
-        Ficus.Mono.CGen.ColdStore
-        Ficus.Mono.CGen.LiteralGuard
-        Ficus.Mono.CGen.Structs
-        Ficus.Mono.CGen.KnownFn
-        Ficus.Mono.CGen.Values
-        Ficus.Mono.CGen.VectorHelpers
-        Ficus.Mono.CGen.StaticData
-        Ficus.Mono.CGen.Compare
-        Ficus.Mono.CGen.JsonEq
-        Ficus.Mono.CGen.Pattern
-        Ficus.Mono.CGen.PatLoad
-        Ficus.Mono.CGen.Items
-        Ficus.Mono.CGen.Pieces
-        Ficus.Mono.CGen.Split
-        Ficus.Mono.CGen.KeepCell
-        Ficus.Mono.CGen.SpecTree
-        Ficus.Mono.CGen.IfChain
-        Ficus.Mono.CGen.Closures
-        Ficus.Mono.CGen.ClosureChain
-        Ficus.Mono.CGen.ClosureRet
-        Ficus.Mono.CGen.ClosureSlots
-        Ficus.Mono.CGen.Ports
-        Ficus.Mono.CGen.Helpers
-        Ficus.Mono.CGen.Expr
-        Ficus.Mono.CGen.Functions
-        Ficus.Mono.CGen.Entry
-        Ficus.Mono.CGen.ReplayStub
-        Ficus.Mono.CGen.Program
-        Ficus.TypesFile
+        Firmiana.DevBuild
+        Firmiana.Flags
+        Firmiana.WideLit
+        Firmiana.BackendMark
+        Firmiana.CacheStamp
+        Firmiana.RegistryFile
+        Firmiana.IfaceMark
+        Firmiana.ElmStrict
+        Firmiana.IterOverlay
+        Firmiana.ParserCompat
+        Firmiana.CorePackages
+        Firmiana.Manifest
+        Firmiana.Mono.Facts
+        Firmiana.Mono.Marks
+        Firmiana.Mono.Class
+        Firmiana.Mono.Concurrent
+        Firmiana.Mono.Lazy
+        Firmiana.Mono.Cell
+        Firmiana.Mono.VDom
+        Firmiana.Mono.WasmHost
+        Firmiana.Mono.HostApi
+        Firmiana.Mono.HostServices
+        Firmiana.Mono.GuiAllow
+        Firmiana.Mono.CliProgram
+        Firmiana.Mono.BrowserProgram
+        Firmiana.Mono.StaticPage
+        Firmiana.Mono.WrapperMain
+        Firmiana.Mono.BrowserFx
+        Firmiana.Mono.Io
+        Firmiana.Mono.FileSystem
+        Firmiana.Mono.WebMisc
+        Firmiana.Mono.WebHttp
+        Firmiana.Mono.WebFile
+        Firmiana.Mono.Markdown
+        Firmiana.JsElab
+        Firmiana.JsElab.Needs
+        Firmiana.JsElab.Base
+        Firmiana.JsElab.Types
+        Firmiana.JsElab.Stamp
+        Firmiana.JsElab.When
+        Firmiana.JsElab.Facts
+        Firmiana.JsElab.Let
+        Firmiana.JsElab.LetChoice
+        Firmiana.JsElab.Members
+        Firmiana.JsElab.Literals
+        Firmiana.JsElab.Operators
+        Firmiana.JsElab.Expr
+        Firmiana.JsElab.Decls
+        Firmiana.JsEqCheck
+        Firmiana.ResolveTrace
+        Firmiana.JsOverlay
+        Firmiana.JsPorts
+        Firmiana.JsDomPatch
+        Firmiana.JsLinkPatch
+        Firmiana.JsTailClosure
+        Firmiana.Ports
+        Firmiana.Reach
+        Firmiana.ScriptEscape
+        Firmiana.JsVector
+        Firmiana.TextScan
+        Firmiana.Mono.Unescape
+        Firmiana.JsVecElab
+        Firmiana.Mono.Layout
+        Firmiana.Mono.Fixed
+        Firmiana.Mono.InlineMatch
+        Firmiana.Mono.InlineScope
+        Firmiana.Mono.CapsInc
+        Firmiana.Mono.CapsOf
+        Firmiana.Mono.Reach
+        Firmiana.Mono.ReadOrder
+        Firmiana.Mono.ReadOrderCheck
+        Firmiana.Mono.ReadOrderFault
+        Firmiana.Mono.Free
+        Firmiana.Mono.Hoist
+        Firmiana.Mono.Erase
+        Firmiana.Mono.Eval
+        Firmiana.Mono.Cte
+        Firmiana.Mono.Eval.Value
+        Firmiana.Mono.Eval.Kernels
+        Firmiana.Mono.HoistCheck
+        Firmiana.Mono.Tail
+        Firmiana.Mono.RangeGuard
+        Firmiana.Mono.RangeGuardCheck
+        Firmiana.Mono.Reenter
+        Firmiana.Mono.CGen.RangeGuard
+        Firmiana.Mono.StrideGuard
+        Firmiana.Mono.StrideGuardCheck
+        Firmiana.Mono.VecLoop
+        Firmiana.Mono.QueryBound
+        Firmiana.Mono.LeafInline
+        Firmiana.Mono.Unroll
+        Firmiana.Mono.CGen.StrideGuard
+        Firmiana.Mono.CGen.VecOps
+        Firmiana.Mono.Reuse
+        Firmiana.Mono.ReuseTree
+        Firmiana.Mono.ReuseYield
+        Firmiana.Mono.Keep
+        Firmiana.Mono.KeepCheck
+        Firmiana.Mono.CellCheck
+        Firmiana.Mono.Borrow
+        Firmiana.Mono.BorrowPath
+        Firmiana.Mono.BorrowUses
+        Firmiana.Mono.BorrowFacts
+        Firmiana.Mono.BorrowFlow
+        Firmiana.Mono.BorrowCalls
+        Firmiana.Mono.Rc
+        Firmiana.Mono.Rc.Base
+        Firmiana.Mono.Rc.Reuse
+        Firmiana.Mono.Rc.Mutate
+        Firmiana.Mono.Rc.MutateDrop
+        Firmiana.Mono.Rc.MutateTree
+        Firmiana.Mono.Rc.MutateIndex
+        Firmiana.Mono.Rc.MutateKeep
+        Firmiana.Mono.Rc.MutateLate
+        Firmiana.Mono.Rc.MutateToken
+        Firmiana.Mono.Rc.TokenCall
+        Firmiana.Mono.Rc.LateArms
+        Firmiana.Mono.Rc.Tree
+        Firmiana.Mono.Rc.Walk
+        Firmiana.Mono.Rc.Top
+        Firmiana.Mono.Inline
+        Firmiana.Mono.Quiet
+        Firmiana.Mono.ListFuse
+        Firmiana.Mono.Known
+        Firmiana.Mono.LiftConst
+        Firmiana.Mono.LiftBytes
+        Firmiana.Mono.Once
+        Firmiana.Mono.LiftFloat
+        Firmiana.Mono.LiftPlace
+        Firmiana.Mono.KnownAlt
+        Firmiana.Mono.KnownCaps
+        Firmiana.Mono.Recipe
+        Firmiana.Mono.KnownIter
+        Firmiana.Mono.IterState
+        Firmiana.Mono.RecAbi
+        Firmiana.Mono.Twin
+        Firmiana.Mono.Unbox
+        Firmiana.Mono.UnboxBoxedField
+        Firmiana.Mono.UnboxCapture
+        Firmiana.Mono.UnboxClosure
+        Firmiana.Mono.UnboxClosureCheck
+        Firmiana.Mono.UnboxLayout
+        Firmiana.Mono.UnboxVersionC
+        Firmiana.Mono.RcCheck
+        Firmiana.Mono.ReprCheck
+        Firmiana.Mono.Ir
+        Firmiana.Timings
+        Firmiana.Mono.Print
+        Firmiana.Mono.Modules
+        Firmiana.Mono.RowShape
+        Firmiana.Mono.Sized
+        Firmiana.Mono.VecStore
+        Firmiana.Mono.VecView
+        Firmiana.Mono.Extern
+        Firmiana.Mono.ExternAsync
+        Firmiana.Mono.FfiBuilderCheck
+        Firmiana.Mono.Loop
+        Firmiana.Mono.FfiLoop
+        Firmiana.Mono.Stdin
+        Firmiana.Mono.ExternTask
+        Firmiana.Mono.FfiMap
+        Firmiana.Mono.Kernel
+        Firmiana.Mono.Effects
+        Firmiana.Mono.Program
+        Firmiana.Mono.ManagerOrder
+        Firmiana.Mono.ManagerTable
+        Firmiana.Mono.PortsHeader
+        Firmiana.Mono.PortDesc
+        Firmiana.Mono.PortFmn
+        Firmiana.Mono.LeafSplit
+        Firmiana.Mono.ModelUnpack
+        Firmiana.Mono.Spec
+        Firmiana.Mono.Spec.Base
+        Firmiana.Mono.Spec.Growth
+        Firmiana.Mono.Spec.IterRange
+        Firmiana.Mono.Spec.Types
+        Firmiana.Mono.Spec.Keys
+        Firmiana.Mono.Spec.Inference
+        Firmiana.Mono.Spec.Externs
+        Firmiana.Mono.Spec.Members
+        Firmiana.Mono.Spec.Resolve
+        Firmiana.Mono.Spec.KernelResult
+        Firmiana.Mono.Spec.DestructPoly
+        Firmiana.Mono.Spec.Expr
+        Firmiana.Mono.Spec.Phases
+        Firmiana.Mono.Spec.WorkerWindow
+        Firmiana.Mono.Spec.WorkerPick
+        Firmiana.Mono.Spec.ElmOrder
+        Firmiana.Mono.Spec.Main
+        Firmiana.Mono.Embed
+        Firmiana.BuildGit
+        Firmiana.BuildInfo
+        Firmiana.Dist
+        Firmiana.FsProblem
+        Firmiana.TreeHash
+        Firmiana.GitSource
+        Firmiana.Lock
+        Firmiana.GitPolicy
+        Firmiana.GitProblem
+        Firmiana.GitPackages
+        Firmiana.JsonMode
+        Firmiana.Mono.Overlay
+        Firmiana.Mono.CRuntime
+        Firmiana.Mono.CaseSwitch
+        Firmiana.Mono.MtCall
+        Firmiana.Mono.MtExit
+        Firmiana.Mono.MtMode
+        Firmiana.Mono.MtSelect
+        Firmiana.Mono.MtSched
+        Firmiana.Mono.MtSites
+        Firmiana.Mono.CGen
+        Firmiana.Mono.CGen.Base
+        Firmiana.Mono.CGen.CText
+        Firmiana.Mono.CGen.ColdStore
+        Firmiana.Mono.CGen.LiteralGuard
+        Firmiana.Mono.CGen.Structs
+        Firmiana.Mono.CGen.KnownFn
+        Firmiana.Mono.CGen.Values
+        Firmiana.Mono.CGen.VectorHelpers
+        Firmiana.Mono.CGen.StaticData
+        Firmiana.Mono.CGen.Compare
+        Firmiana.Mono.CGen.JsonEq
+        Firmiana.Mono.CGen.Pattern
+        Firmiana.Mono.CGen.PatLoad
+        Firmiana.Mono.CGen.Items
+        Firmiana.Mono.CGen.Pieces
+        Firmiana.Mono.CGen.Split
+        Firmiana.Mono.CGen.KeepCell
+        Firmiana.Mono.CGen.SpecTree
+        Firmiana.Mono.CGen.IfChain
+        Firmiana.Mono.CGen.Closures
+        Firmiana.Mono.CGen.ClosureChain
+        Firmiana.Mono.CGen.ClosureRet
+        Firmiana.Mono.CGen.ClosureSlots
+        Firmiana.Mono.CGen.Ports
+        Firmiana.Mono.CGen.Helpers
+        Firmiana.Mono.CGen.Expr
+        Firmiana.Mono.CGen.Functions
+        Firmiana.Mono.CGen.Entry
+        Firmiana.Mono.CGen.ReplayStub
+        Firmiana.Mono.CGen.Program
+        Firmiana.TypesFile
         Generate.C
         Generate.Html
         Generate.JavaScript

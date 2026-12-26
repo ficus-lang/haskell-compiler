@@ -1,0 +1,7 @@
+Problem with the flags given to your Elm program on initialization.
+
+Problem with the given value:
+
+undefined
+
+Expecting a value: no flags were given, and Firmiana does not pass JavaScript's undefined into a Json.Value

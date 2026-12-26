@@ -20,7 +20,7 @@ module WebHtml
 -- * `--output=NAME.html --target=wasm`: NAME.html, NAME.mjs (the shim) and NAME.wasm, separate files for serving (a page loads the
 --   shim as a module, the shim fetches NAME.wasm beside it).
 -- * no --output, one main: a `Cli.program` (main's message type is Cli.Msg) gives a native executable NAME in the current directory
---   (NAME.wasm with --target=wasm; NAME.exe on Windows), NAME the entry's file name (src/Main.fic: Main); several entries of which
+--   (NAME.wasm with --target=wasm; NAME.exe on Windows), NAME the entry's file name (src/Main.fmn: Main); several entries of which
 --   one is a Cli.program are an error that asks for --output, as is a directory named NAME; a page (Browser programs, Html, a plain
 --   worker) gives index.html: WASM when the wasi-sdk is found, with the
 --   .wasm (gzipped, WEB-size2; base64) and the shim inside the page, so that it opens from file:// as Elm's does (browsers
@@ -42,7 +42,7 @@ import qualified AST.Optimized as Opt
 import qualified AST.Prim.Module as Module
 import qualified AST.Prim.TypeName as TypeName
 import qualified Elm.ModuleName as ModuleName
-import qualified Ficus.Dist as Dist
+import qualified Firmiana.Dist as Dist
 import Gzip (gzip)
 import qualified WasmReactor
 import WasmSize (compactShim)
@@ -76,7 +76,7 @@ defaultOutput paths debug target sdk =
     elmOnly = all ((== ".elm") . FP.takeExtension) paths
 
 
--- | is this main a Cli.program (overlay/Cli.fic: `type alias Program = Platform.Program () () Msg`, so its message type is Cli.Msg)?
+-- | is this main a Cli.program (overlay/Cli.fmn: `type alias Program = Platform.Program () () Msg`, so its message type is Cli.Msg)?
 isCliMain :: Opt.Main -> Bool
 isCliMain main =
   case main of
@@ -91,7 +91,7 @@ isCliMain main =
         _ -> False
 
 
--- | the executable of a Cli.program built without --output, in the current directory: src/Main.fic gives Main (Main.exe on
+-- | the executable of a Cli.program built without --output, in the current directory: src/Main.fmn gives Main (Main.exe on
 -- Windows, Main.wasm with --target=wasm); Left: the report when a directory has that name
 cliExe :: FilePath -> Bool -> Bool -> IO (Either String FilePath)
 cliExe entry wasm windows =      -- windows: --target=win64 (WIN-A)
@@ -103,7 +103,7 @@ cliExe entry wasm windows =      -- windows: --target=win64 (WIN-A)
                  ++ "This is a command line program (Cli.program), so without --output I would build the executable " ++ name ++ "\n"
                  ++ "in the current directory, but there is a directory of that name. Give the executable another name:\n"
                  ++ "\n"
-                 ++ "    ficus make " ++ entry ++ " --output=" ++ FP.takeBaseName entry ++ "-cli" )
+                 ++ "    fmn make " ++ entry ++ " --output=" ++ FP.takeBaseName entry ++ "-cli" )
 
 
 severalCliProblem :: [String] -> String
@@ -112,7 +112,7 @@ severalCliProblem names =
   ++ "Without --output each command line program (Cli.program) would become an executable of its own, and that is not done\n"
   ++ "for several entries at once (" ++ unwords names ++ "). Build each with its own --output, for example\n"
   ++ "\n"
-  ++ "    ficus make src/Main.fic --output=main"
+  ++ "    fmn make src/Main.fmn --output=main"
 
 
 cliPageProblem :: FilePath -> String
@@ -120,11 +120,11 @@ cliPageProblem html =
   "@@ COMMAND LINE PROGRAM AS A PAGE\n"
   ++ "main is a Cli.program, which runs from a command line, not in a page (" ++ html ++ "). Build an executable instead:\n"
   ++ "\n"
-  ++ "    ficus make src/Main.fic --output=main          (or --output=main.wasm)"
+  ++ "    fmn make src/Main.fmn --output=main          (or --output=main.wasm)"
 
 
 -- | the reactor (NAME.mjs, with NAME.wasm beside it) of the page `html`: beside it for the separate form; for the embedded form in
--- `stuffDir` (elm-stuff/ficus-web of the project)
+-- `stuffDir` (elm-stuff/firmiana-web of the project)
 reactorFor :: FilePath -> Bool -> FilePath -> FilePath
 reactorFor html embedded stuffDir =
   if embedded
@@ -133,8 +133,8 @@ reactorFor html embedded stuffDir =
 
 
 -- | write the page `html` of the main module `moduleName`, whose reactor `mjs` (and its .wasm) is built: embedded = the shim and
--- the .wasm inside the page, the .wasm gzipped (WEB-size2) and unpacked by runtime/fic_wasm_unpack.js before init.
--- GUI-R2: init gets hosts = globalThis.ficusHosts, the services of the GUI host (Ficus.Host.call; undefined in an ordinary browser).
+-- the .wasm inside the page, the .wasm gzipped (WEB-size2) and unpacked by runtime/fmn_wasm_unpack.js before init.
+-- GUI-R2: init gets hosts = globalThis.firmianaHosts, the services of the GUI host (Firmiana.Host.call; undefined in an ordinary browser).
 writePage :: FilePath -> String -> FilePath -> Bool -> IO ()
 writePage html moduleName mjs embedded =
   do  Dir.createDirectoryIfMissing True (FP.takeDirectory html)
@@ -145,33 +145,33 @@ writePage html moduleName mjs embedded =
               return $
                 B.byteString (compactShim shim)
                 <> B.byteString (compactShim (BS8.pack WasmReactor.unpackJs))
-                <> "\nconst ficWasmText = \"" <> base64 (gzip wasm) <> "\";\n"
+                <> "\nconst fmnWasmText = \"" <> base64 (gzip wasm) <> "\";\n"
                 <> "try {\n"
-                <> "  const ficWasmChars = atob(ficWasmText), ficWasmPacked = new Uint8Array(ficWasmChars.length);\n"
-                <> "  for (let i = 0; i < ficWasmChars.length; i++) ficWasmPacked[i] = ficWasmChars.charCodeAt(i);\n"
-                <> "  const ficWasmBytes = await ficUnpack(ficWasmPacked);\n"
-                <> "  globalThis.app = await init({ hosts: globalThis.ficusHosts, node: document.getElementById(\"elm\"), wasm: ficWasmBytes });\n"
+                <> "  const fmnWasmChars = atob(fmnWasmText), fmnWasmPacked = new Uint8Array(fmnWasmChars.length);\n"
+                <> "  for (let i = 0; i < fmnWasmChars.length; i++) fmnWasmPacked[i] = fmnWasmChars.charCodeAt(i);\n"
+                <> "  const fmnWasmBytes = await fmnUnpack(fmnWasmPacked);\n"
+                <> "  globalThis.app = await init({ hosts: globalThis.firmianaHosts, node: document.getElementById(\"elm\"), wasm: fmnWasmBytes });\n"
                 <> "}\n"
           else
             return $
               "import { init } from \"./" <> B.stringUtf8 (FP.takeFileName mjs) <> "\";\n"
               <> "try {\n"
-              <> "  globalThis.app = await init({ hosts: globalThis.ficusHosts, node: document.getElementById(\"elm\") });\n"
+              <> "  globalThis.app = await init({ hosts: globalThis.firmianaHosts, node: document.getElementById(\"elm\") });\n"
               <> "}\n"
       B.writeFile html (sandwich moduleName body)
 
 
 -- | GUI-R5 (gui-host docs/GUI-D-DESIGN.md section 3): the GUI host's native page (B5) `html` of the main module `moduleName`, whose
--- program's C is `program`: Elm's page with the shim on the IPC transport (runtime/fic_transport_ipc.js) inside; no .wasm, the
--- program is native C linked into the host (R4b packs this page). The program's kind comes from the host (ficusChannel.kind).
--- GUI-R5d: init gets onTrace = window.__ficusTrace (the host's event trace hook; undefined when the host sets none).
+-- program's C is `program`: Elm's page with the shim on the IPC transport (runtime/fmn_transport_ipc.js) inside; no .wasm, the
+-- program is native C linked into the host (R4b packs this page). The program's kind comes from the host (firmianaChannel.kind).
+-- GUI-R5d: init gets onTrace = window.__firmianaTrace (the host's event trace hook; undefined when the host sets none).
 writeNativePage :: Maybe Bool -> FilePath -> String -> BS.ByteString -> IO ()
 writeNativePage domRecover html moduleName program =
   do  Dir.createDirectoryIfMissing True (FP.takeDirectory html)
       B.writeFile html $ sandwich moduleName $
         B.byteString (compactShim (BS8.pack (WasmReactor.nativeShimText domRecover program moduleName)))
         <> "try {\n"
-        <> "  globalThis.app = await init({ node: document.getElementById(\"elm\"), onTrace: window.__ficusTrace });\n"     -- GUI-R5d
+        <> "  globalThis.app = await init({ node: document.getElementById(\"elm\"), onTrace: window.__firmianaTrace });\n"     -- GUI-R5d
         <> "}\n"
 
 

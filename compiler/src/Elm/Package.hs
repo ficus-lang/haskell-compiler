@@ -349,7 +349,7 @@ chompName isGoodChar pos end prevWasDash =
 
 
 -- | WIN-D4a: what `parser` makes of the whole text, for an argument of the command line: without IO, so that the translated compiler
--- (ficus-tools/t5) has it too. As there, an author may end with a dash and a project may not.
+-- (firmiana-tools/t5) has it too. As there, an author may end with a dash and a project may not.
 fromChars :: String -> Maybe Name
 fromChars chars =
   case break (== '/') chars of

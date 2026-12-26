@@ -1,4 +1,4 @@
--- Ficus (PERF-big): adding the names of a pattern, a let or a lambda to the variables in scope.
+-- Firmiana (PERF-big): adding the names of a pattern, a let or a lambda to the variables in scope.
 --
 -- Elm's `addLocals` merged the new names with the whole map of variables in scope (`Map.mergeA` with `mapMissing` on the
 -- scope side), so every let, lambda and case branch rebuilt a map as large as the module's top level (pmarreck 8af45b1e:

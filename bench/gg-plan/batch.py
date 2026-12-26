@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """batch.py -- GG-PLAN measurements, interleaved, in one run. Run it under the exclusive gate lock:
 
-  bash ficus-tests/gatelock.sh run -x ggplan python3 bench/gg-plan/batch.py DIR [--rounds 5] [--json OUT]
+  bash firmiana-tests/gatelock.sh run -x ggplan python3 bench/gg-plan/batch.py DIR [--rounds 5] [--json OUT]
 
 DIR holds countsplit-before, countprimes-before (bench/gourdon at the base commit) and countplan, countprimes (this branch), all
 built with the same compiler. Rust: bench/ref/primes-rs-safe/gourdon/gourdon (threads as argument, the limit on stdin).
@@ -54,8 +54,8 @@ def measure(title, size, variants, rounds):
     return med, got
 
 
-def fic(exe, args, n):
-    return ([P(exe)] + args + [None], {"FIC_WORKERS": str(n)}, None)
+def fmn(exe, args, n):
+    return ([P(exe)] + args + [None], {"FMN_WORKERS": str(n)}, None)
 
 
 def with_limit(v, lim):
@@ -67,9 +67,9 @@ print("load", open("/proc/loadavg").read().strip())
 res = {}
 hdr = "| case | variant | wall ms median | min-max | G cycles | peak MB | wall / first | cycles / first | wall / rust |\n|---|---|--:|--:|--:|--:|--:|--:|--:|"
 print("## 1. window, unsplit, 8 workers\n" + hdr)
-wins = {"before": fic("countsplit-before", [], 8)}
+wins = {"before": fmn("countsplit-before", [], 8)}
 for w in (48, 64, 128, 0):
-    wins["w%d" % w if w else "nolimit"] = fic("countplan", ["-u", "-w", str(w)], 8)
+    wins["w%d" % w if w else "nolimit"] = fmn("countplan", ["-u", "-w", str(w)], 8)
 score = {k: 0.0 for k in wins}
 for s in SIZES:
     med, got = measure("window", s, {k: with_limit(v, s[1]) for k, v in wins.items()}, a.rounds)
@@ -83,15 +83,15 @@ print("best window:", best, "(-w %s)" % bw)
 print("\n## 2. before, window, planner, both\n" + hdr)
 for s in SIZES:
     rust8 = ([RUST, "8"], {}, os.path.join(a.ref, "in-%s.txt" % s[0]))
-    v8 = {"before": fic("countsplit-before", [], 8), "window": fic("countplan", ["-u", "-w", bw], 8),
-          "plan": fic("countplan", [], 8), "plan-k8": fic("countplan", ["-k", "8"], 8),
-          "both": fic("countplan", ["-w", bw], 8), "both-k8": fic("countplan", ["-k", "8", "-w", bw], 8)}
+    v8 = {"before": fmn("countsplit-before", [], 8), "window": fmn("countplan", ["-u", "-w", bw], 8),
+          "plan": fmn("countplan", [], 8), "plan-k8": fmn("countplan", ["-k", "8"], 8),
+          "both": fmn("countplan", ["-w", bw], 8), "both-k8": fmn("countplan", ["-k", "8", "-w", bw], 8)}
     v8 = {k: with_limit(v, s[1]) for k, v in v8.items()}; v8["rust"] = rust8
     med, got = measure("8 workers", s, v8, a.rounds)
     res["8 " + s[0]] = {"median": med, "runs": got}
 for s in SIZES:
-    v1 = {"before": fic("countsplit-before", [], 1), "plan": fic("countplan", [], 1), "both": fic("countplan", ["-w", bw], 1),
-          "countprimes-before": fic("countprimes-before", [], 0), "countprimes": fic("countprimes", [], 0)}
+    v1 = {"before": fmn("countsplit-before", [], 1), "plan": fmn("countplan", [], 1), "both": fmn("countplan", ["-w", bw], 1),
+          "countprimes-before": fmn("countprimes-before", [], 0), "countprimes": fmn("countprimes", [], 0)}
     v1 = {k: with_limit(v, s[1]) for k, v in v1.items()}; v1["rust"] = ([RUST, "1"], {}, os.path.join(a.ref, "in-%s.txt" % s[0]))
     med, got = measure("1 worker", s, v1, max(3, a.rounds - 2))
     res["1 " + s[0]] = {"median": med, "runs": got}
@@ -99,7 +99,7 @@ for s in SIZES:
 print("\n## 3. pieces, one thread, planned for 8 workers")
 for s in SIZES:
     for k in ("4", "8"):
-        out = subprocess.run([P("countplan"), "-T", "-W", "8", "-k", k, s[1]], stdout=subprocess.PIPE, env=dict(os.environ, FIC_WORKERS="0")).stdout.decode()
+        out = subprocess.run([P("countplan"), "-T", "-W", "8", "-k", k, s[1]], stdout=subprocess.PIPE, env=dict(os.environ, FMN_WORKERS="0")).stdout.decode()
         print("%s -k %s:\n  %s" % (s[0], k, out.strip().replace("\n", "\n  ")))
         res["pieces %s k%s" % (s[0], k)] = out
 if a.json: json.dump(res, open(a.json, "w"), indent=1)

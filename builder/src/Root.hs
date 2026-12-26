@@ -53,8 +53,8 @@ module Root
 import qualified Control.Exception as E
 import qualified System.Directory as Dir
 import qualified System.Exit as Exit
-import qualified Ficus.Dist as Dist
-import qualified Ficus.FsProblem as FsProblem
+import qualified Firmiana.Dist as Dist
+import qualified Firmiana.FsProblem as FsProblem
 import qualified System.Environment as Env
 import qualified Data.IORef as IORef
 import qualified System.IO as IO
@@ -64,8 +64,8 @@ import qualified System.FilePath as FP
 import System.FilePath ((</>), (<.>))
 
 import qualified File
-import qualified Ficus.CacheStamp as CacheStamp
-import qualified Ficus.Flags as Flags
+import qualified Firmiana.CacheStamp as CacheStamp
+import qualified Firmiana.Flags as Flags
 
 import qualified AST.Prim.Module as Module
 import qualified Elm.Package as Pkg
@@ -76,13 +76,13 @@ import qualified Elm.Version as V
 -- ROOT
 
 
--- FFI-a2 (FFI-D8): a project root remembers which manifest it has: `elm.json` (Elm compatible, Ficus settings in its
--- "ficus" object) or `ficus.json` (a Ficus-only project, same schema). Both in one directory is an error that
+-- FFI-a2 (FFI-D8): a project root remembers which manifest it has: `elm.json` (Elm compatible, Firmiana settings in its
+-- "firmiana" object) or `firmiana.json` (a Firmiana-only project, same schema). Both in one directory is an error that
 -- Outline.read reports (Exit.OutlineTwoManifests); the root is still found so that the error can be shown.
 data Root = Root FilePath Manifest
 
 
-data Manifest = ElmJson | FicusJson | BothManifests
+data Manifest = ElmJson | FirmianaJson | BothManifests
 
 
 pwd :: IO Root
@@ -94,11 +94,11 @@ pwd =
 manifestIn :: FilePath -> IO Manifest
 manifestIn dir =
   do  elm <- Dir.doesFileExist (dir </> "elm.json")
-      fic <- Dir.doesFileExist (dir </> "ficus.json")
+      fmn <- Dir.doesFileExist (dir </> "firmiana.json")
       return $
-        case (elm, fic) of
+        case (elm, fmn) of
           (True, True) -> BothManifests
-          (False, True) -> FicusJson
+          (False, True) -> FirmianaJson
           _ -> ElmJson
 
 
@@ -117,8 +117,8 @@ findRootHelp dirs =
     _:_ ->
       do  let dir = FP.joinPath dirs
           elm <- Dir.doesFileExist (dir </> "elm.json")
-          fic <- Dir.doesFileExist (dir </> "ficus.json")
-          if elm || fic
+          fmn <- Dir.doesFileExist (dir </> "firmiana.json")
+          if elm || fmn
             then Just . Root dir <$> manifestIn dir
             else findRootHelp (init dirs)
 
@@ -132,7 +132,7 @@ newtype Stuff = Stuff FilePath
 
 getStuff :: Root -> IO Stuff
 getStuff (Root root _) =
-  do  suffix <- Flags.getStuffSuffix   -- Ficus (G43)
+  do  suffix <- Flags.getStuffSuffix   -- Firmiana (G43)
       let dir = root </> "elm-stuff" </> (V.toChars V.compiler ++ suffix)
       Dir.createDirectoryIfMissing True dir
       return (Stuff dir)
@@ -153,15 +153,15 @@ readme   (Root root _) = root </> "README.md"
 license  (Root root _) = root </> "LICENSE"
 
 
--- | the file name of the project's manifest: "elm.json" or "ficus.json" (FFI-D8)
+-- | the file name of the project's manifest: "elm.json" or "firmiana.json" (FFI-D8)
 manifestName :: Root -> FilePath
 manifestName (Root _ m) =
   case m of
-    FicusJson -> "ficus.json"
+    FirmianaJson -> "firmiana.json"
     _ -> "elm.json"
 
 
--- | True when the root has both an elm.json and a ficus.json (an error, reported by Outline.read)
+-- | True when the root has both an elm.json and a firmiana.json (an error, reported by Outline.read)
 manifestConflict :: Root -> Bool
 manifestConflict (Root _ m) =
   case m of
@@ -185,12 +185,12 @@ elmi (Stuff stuff) name = stuff </> Module.toDashPath name <.> "elmi"
 elmo (Stuff stuff) name = stuff </> Module.toDashPath name <.> "elmo"
 
 
--- Ficus: the type dump of one module (`--output=x.types`)
+-- Firmiana: the type dump of one module (`--output=x.types`)
 typesFile :: Stuff -> Module.Name -> FilePath
 typesFile (Stuff stuff) name = stuff </> Module.toDashPath name <.> "types"
 
 
--- Ficus: the type dumps of package modules (typed mode recompiles packages)
+-- Firmiana: the type dumps of package modules (typed mode recompiles packages)
 packageTypesDir :: Stuff -> FilePath
 packageTypesDir (Stuff stuff) = stuff </> "typed"
 
@@ -240,7 +240,7 @@ withRootLock root callback =
   File.withWriter $ \writer ->
     do  stuff@(Stuff dir) <- getStuff root
         Lock.withFileLock (dir </> "lock") Lock.Exclusive $ \_ ->
-          do  CacheStamp.checkProject dir      -- CACHE-4: files of another Ficus build are not read
+          do  CacheStamp.checkProject dir      -- CACHE-4: files of another Firmiana build are not read
               callback writer stuff
 
 
@@ -332,15 +332,15 @@ newtype ElmHome =
 
 getElmHome :: IO ElmHome
 getElmHome =
-  do  ficusHome <- Env.lookupEnv "FICUS_HOME"
+  do  firmianaHome <- Env.lookupEnv "FIRMIANA_HOME"
       elmHome <- Env.lookupEnv "ELM_HOME"
       home <-
-        case (nonEmpty ficusHome, nonEmpty elmHome) of
+        case (nonEmpty firmianaHome, nonEmpty elmHome) of
           (Just customHome, _) -> return customHome
           (Nothing, Just customHome) ->
             do  warnElmHome
                 return customHome
-          -- DIST-1: ~/.ficus; Elm's ~/.elm is never used, so it is never written to
+          -- DIST-1: ~/.firmiana; Elm's ~/.elm is never used, so it is never written to
           (Nothing, Nothing) -> Dir.getAppUserDataDirectory (drop 1 Dist.defaultHomeName)
       checkHome home
       return (ElmHome home)
@@ -368,14 +368,14 @@ checkHome home =
           if Dir.writable perms then return () else ioError (userError "the directory is not writable")
 
 
--- R1: ELM_HOME is the deprecated fallback of FICUS_HOME. The warning goes to an interactive stderr only, once per
+-- R1: ELM_HOME is the deprecated fallback of FIRMIANA_HOME. The warning goes to an interactive stderr only, once per
 -- process, so that captured output (the tests, differential runs against Elm) stays byte for byte as before.
 warnElmHome :: IO ()
 warnElmHome =
   do  first <- IORef.atomicModifyIORef' elmHomeWarned (\w -> (True, not w))
       tty <- IO.hIsTerminalDevice IO.stderr
       if first && tty
-        then IO.hPutStrLn IO.stderr "warning: ELM_HOME is deprecated, set FICUS_HOME instead (ELM_HOME is used because FICUS_HOME is not set)"
+        then IO.hPutStrLn IO.stderr "warning: ELM_HOME is deprecated, set FIRMIANA_HOME instead (ELM_HOME is used because FIRMIANA_HOME is not set)"
         else return ()
 
 

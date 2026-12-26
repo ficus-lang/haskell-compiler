@@ -41,7 +41,7 @@ module Playground.Rules
   )
   where
 
--- PG-3 (docs/notes/PG-3.md): what `ficus playground` answers, without input or output, in both compilers (translated by t5). The
+-- PG-3 (docs/notes/PG-3.md): what `fmn playground` answers, without input or output, in both compilers (translated by t5). The
 -- server (Playground.Host) carries requests, Playground does the files and the compiles.
 --
 -- Every request must name the server's own address in Host (127.0.0.1:PORT or localhost:PORT; else 421: DNS rebinding) and begin
@@ -103,7 +103,7 @@ route token port (Host.Request method path host origin authorization body) =
   else if sameSecret path ("/" ++ token) then
     Answer (redirect prefix)
   else if not (sameSecret (take (length prefix) path) prefix) || null token then
-    Answer (refusal 403 "403 Forbidden: the address must have the playground's token; ficus playground prints it\n")
+    Answer (refusal 403 "403 Forbidden: the address must have the playground's token; fmn playground prints it\n")
   else if method == "POST" then
     if not (maybe False (\o -> elem o origins) origin) then
       Answer (refusal 403 "403 Forbidden: Origin\n")
@@ -378,7 +378,7 @@ decodeCompile =
 -- WHAT CAN BE WRITTEN
 
 
--- | A module below DIR/src, or the project file DIR/elm.json or DIR/ficus.json. Nothing else of the project is ever written.
+-- | A module below DIR/src, or the project file DIR/elm.json or DIR/firmiana.json. Nothing else of the project is ever written.
 data Target
   = Module String
   | ProjectFile String
@@ -386,12 +386,12 @@ data Target
 
 target :: String -> Maybe Target
 target path =
-  if path == "elm.json" || path == "ficus.json" then Just (ProjectFile path)
+  if path == "elm.json" || path == "firmiana.json" then Just (ProjectFile path)
   else if isModulePath path then Just (Module path)
   else Nothing
 
 
--- | `Name.elm`, `Name.fic`, `A/B/Name.elm`: every part a capital ASCII letter and then letters, digits or `_`; no `.`, `..`, `\`,
+-- | `Name.elm`, `Name.fmn`, `A/B/Name.elm`: every part a capital ASCII letter and then letters, digits or `_`; no `.`, `..`, `\`,
 -- drive or absolute path can pass.
 isModulePath :: String -> Bool
 isModulePath path =
@@ -499,7 +499,7 @@ cheapest now times =
 -- STARTING A PROJECT
 
 
--- | The elm.json of a new playground folder: `ficus init`'s for an application.
+-- | The elm.json of a new playground folder: `fmn init`'s for an application.
 starterElmJson :: BS.ByteString
 starterElmJson =
   BU.fromString $ unlines
@@ -534,7 +534,7 @@ starterElmJson =
 -- LIMITS
 
 
--- | A compile is killed after 60 s (FICUS_PLAYGROUND_TIMEOUT_MS for the tests).
+-- | A compile is killed after 60 s (FIRMIANA_PLAYGROUND_TIMEOUT_MS for the tests).
 timeLimitMs :: Maybe String -> Int
 timeLimitMs override =
   case override of
@@ -542,7 +542,7 @@ timeLimitMs override =
     _ -> 60000
 
 
--- | ... and has at most 4 GB of data (FICUS_PLAYGROUND_MEMORY_MB).
+-- | ... and has at most 4 GB of data (FIRMIANA_PLAYGROUND_MEMORY_MB).
 memoryMb :: Maybe String -> Int
 memoryMb override =
   case override of

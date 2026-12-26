@@ -2,7 +2,7 @@
 
     python3 bench/harness/run.py [--runs 7] --name NAME [--expect FILE] --json r.json --md r.md -- CMD ARGS...
     python3 bench/harness/run.py --cases bench/harness/gourdon.json --dir DIR   # DIR holds countprimes
-    python3 bench/harness/run.py --cases bench/clbg/cases.json --dir DIR   # DIR holds the Ficus ports
+    python3 bench/harness/run.py --cases bench/clbg/cases.json --dir DIR   # DIR holds the Firmiana ports
     add --dry to check without timing, --only a,b for some cases
 
 A case can name `stdin` and `expect_file`, and `threads: [1, 8]` with `lang` (see `threads.py`):
@@ -15,7 +15,7 @@ Noise (`noise.py`): a run is noisy when other processes used more than `--noise`
 threads the limit is max(`--noise`, 2% x t) (16% at 8 threads). Every row has the median CPU time (user + system) and
 cores busy (CPU / wall). Tests: `python3 -B bench/harness/test_run.py`.
 
-Gate steps (`gate.py`): `bench` builds and dry runs every Ficus program at a small size (no `bench/ref`
+Gate steps (`gate.py`): `bench` builds and dry runs every Firmiana program at a small size (no `bench/ref`
 needed). `benchtime` times the cases of `benchtime.txt` once the machine is quiet (`quiet.sh`), results in the
 workspace's `bench/results/<job>/`: `nq/submit.sh NAME WORKTREE COMMIT benchtime`, as a job of its own.
 
@@ -26,8 +26,8 @@ See the docstring of run.py for what is recorded. `gourdon.json` is the cases fi
 | where | what | runner |
 |---|---|---|
 | `bench/gourdon/` | prime counting, sieve, nth prime; threaded and web page variants | by hand (`web/check.mjs` for the page) |
-| `bench/pagesieve/` | the port of the user's Haskell page sieve (FICUS-SIEVE, bench/notes/FICUS-RUST.md of the workspace; cases `pagesieve-*-ficushs`); `gen_kernels.py` writes `src/Kernels.fic` and `src/Dense.fic` | `run.py --cases bench/harness/gourdon.json` |
-| `ficus-tests/bench/ann.py`, `curry/` | the 13 suite programs and 5 currying programs against Elm; `docs/BENCH-ANN.md` | `ann.py` (waits for load below 2) |
+| `bench/pagesieve/` | the port of the user's Haskell page sieve (FIRMIANA-SIEVE, bench/notes/FIRMIANA-RUST.md of the workspace; cases `pagesieve-*-firmianahs`); `gen_kernels.py` writes `src/Kernels.fmn` and `src/Dense.fmn` | `run.py --cases bench/harness/gourdon.json` |
+| `firmiana-tests/bench/ann.py`, `curry/` | the 13 suite programs and 5 currying programs against Elm; `docs/BENCH-ANN.md` | `ann.py` (waits for load below 2) |
 
 The gate steps `jsvec-bench` and `wasm-bench` are not covered here.
 
@@ -42,9 +42,9 @@ Newer upstream: primecount 9.1, primesieve 13.0.
 
 `--dry`: one run per row (per layout), outputs checked, no times, no wait for a quiet machine.
 
-- `layouts=K` on a line of `benchtime.txt` (a Ficus program of the suites, or a clbg C reference): K code layouts,
+- `layouts=K` on a line of `benchtime.txt` (a Firmiana program of the suites, or a clbg C reference): K code layouts,
   interleaved, at least 3 runs each; median and spread are over the layouts' median wall times. Other rows are one layout.
-- `[js]` (`jsset.py`): the programs of `ann.py` as `ann-NAME-{elm-js,ficus-js,ficus-wasm,ficus-native}`; needs Node,
+- `[js]` (`jsset.py`): the programs of `ann.py` as `ann-NAME-{elm-js,firmiana-js,firmiana-wasm,firmiana-native}`; needs Node,
   `bin/elm0193`, wasi-sdk (`WASI_SDK_PATH`, default /opt/wasi-sdk).
 - `[compile]` (`compileset.py`): `compile-CASE-{haskell,selfhost}` is the time to C by BIN and by the pinned
   `PINNED`; `compile-CASE-{gcc,clang,tcc}` that C to an executable. Peak RSS is the largest process. `MODES` and `CASES`

@@ -7,12 +7,12 @@ time to C of each compiler, and a row per C compiler for the time from that C to
 whether PINNED wrote the same bytes). Every run is cold: before it, untimed, a new project folder (no elm-stuff) and a new
 package home without compiled artifacts.
 
-MODES is the one place for modes: what the Ficus side is given and which C compiler turns its C into an executable. A
+MODES is the one place for modes: what the Firmiana side is given and which C compiler turns its C into an executable. A
 later development mode is one more line here.
 
-Cases: test1 (the runner `ficus test` writes for ficus-tests/test1/project, as e1smoke.py), dx0 (ficus-tests/dx0:
+Cases: test1 (the runner `fmn test` writes for firmiana-tests/test1/project, as e1smoke.py), dx0 (firmiana-tests/dx0:
 Hello to C, and the counter to HTML, which has no C step) and self (the compiler's own source, translated from this tree by
-ficus-tests/t5; --self-project names an existing translation: the `translated`, `lib` and `t5_assets.c` of an e1build.py
+firmiana-tests/t5; --self-project names an existing translation: the `translated`, `lib` and `t5_assets.c` of an e1build.py
 work folder, instead of building the HIE files and the translator, about 15 min untimed).
 
 Writes DIR/cases.json: {"compile-NAME": [case, ...]}. `compileset.py --fresh SPEC.json` is the untimed step before a run."""
@@ -22,17 +22,17 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 WORK = os.path.dirname(REPO)
 sys.dont_write_bytecode = True
-T5 = os.path.join(REPO, "ficus-tests", "t5")
+T5 = os.path.join(REPO, "firmiana-tests", "t5")
 
-PINNED = os.path.join(WORK, "bin", "ficusE1INTEG31")
+PINNED = os.path.join(WORK, "bin", "firmianaE1INTEG31")
 HOME_SRC = os.path.join(WORK, "elm-home-difftest", "0.19.3")
 CC_FLAGS = ["-std=c99", "-ffp-contract=off", "-w"]
-MODES = [  # name, arguments and environment of `ficus make`, C compiler, its optimization ({opt}: the case's gcc level)
-    {"name": "gcc", "ficus": [], "env": {}, "cc": "gcc", "flags": ["{opt}", "-mpopcnt"]},
-    {"name": "clang", "ficus": [], "env": {}, "cc": "/usr/bin/clang-23", "flags": ["-O2", "-mpopcnt"]},
-    {"name": "tcc", "ficus": [], "env": {}, "cc": "tcc", "flags": []},
+MODES = [  # name, arguments and environment of `fmn make`, C compiler, its optimization ({opt}: the case's gcc level)
+    {"name": "gcc", "firmiana": [], "env": {}, "cc": "gcc", "flags": ["{opt}", "-mpopcnt"]},
+    {"name": "clang", "firmiana": [], "env": {}, "cc": "/usr/bin/clang-23", "flags": ["-O2", "-mpopcnt"]},
+    {"name": "tcc", "firmiana": [], "env": {}, "cc": "tcc", "flags": []},
 ]
-# opt: what `ficus make` uses (-O2); the compiler's own build recipe is -O1 (ficus-tests/t5/e1build.py)
+# opt: what `fmn make` uses (-O2); the compiler's own build recipe is -O1 (firmiana-tests/t5/e1build.py)
 CASES = {
     "test1": {"opt": "-O2", "runs": 5, "timeout": 900},
     "dx0": {"opt": "-O2", "runs": 5, "timeout": 900},
@@ -47,7 +47,7 @@ port output : String -> Cmd msg
 main : Program (List String) () ()
 main =
     Platform.worker
-        { init = \\args -> ( (), output ("Hello from Ficus! " ++ String.join "|" args) )
+        { init = \\args -> ( (), output ("Hello from Firmiana! " ++ String.join "|" args) )
         , update = \\_ m -> ( m, Cmd.none )
         , subscriptions = \\_ -> Sub.none
         }
@@ -85,7 +85,7 @@ def fresh(spec_path):
 
 
 def clean_env(extra):
-    env = {k: v for k, v in os.environ.items() if k not in ("FICUS_HOME", "FIC_FLAGS", "FIC_FLAGS_FILE", "FICUS_SELFHOST", "ELM_HOME")}
+    env = {k: v for k, v in os.environ.items() if k not in ("FIRMIANA_HOME", "FMN_FLAGS", "FMN_FLAGS_FILE", "FIRMIANA_SELFHOST", "ELM_HOME")}
     env["PATH"] = ":".join(p for p in env.get("PATH", "").split(":") if "wasi-sdk" not in p)
     return dict(env, **extra)
 
@@ -119,20 +119,20 @@ def sha8(path):
 def prog_test1(out, compiler, a):
     proj = os.path.join(out, "test1-project")
     shutil.rmtree(proj, ignore_errors=True)
-    shutil.copytree(os.path.join(REPO, "ficus-tests", "test1", "project"), proj, ignore=shutil.ignore_patterns("elm-stuff"))
+    shutil.copytree(os.path.join(REPO, "firmiana-tests", "test1", "project"), proj, ignore=shutil.ignore_patterns("elm-stuff"))
     home = package_home(os.path.join(out, "test1-gen-home"))
     sh([compiler, "test", "--seed", "42", "--fuzz", "25"], proj, clean_env({"ELM_HOME": home, "CC": "gcc"}), ok=(2,))
     gen = os.path.join(out, "test1-gen")
     shutil.rmtree(gen, ignore_errors=True)
-    shutil.copytree(os.path.join(proj, "elm-stuff", "ficus-test"), gen, ignore=shutil.ignore_patterns("elm-stuff", "runner"))
+    shutil.copytree(os.path.join(proj, "elm-stuff", "firmiana-test"), gen, ignore=shutil.ignore_patterns("elm-stuff", "runner"))
     with open(os.path.join(gen, "elm.json")) as f:
         j = json.load(f)
     # its own src relative: each run has its own copy (the project's src and tests stay absolute)
-    j["source-directories"] = ["src" if d.endswith(os.path.join("elm-stuff", "ficus-test", "src")) else d
+    j["source-directories"] = ["src" if d.endswith(os.path.join("elm-stuff", "firmiana-test", "src")) else d
                                for d in j["source-directories"]]
     with open(os.path.join(gen, "elm.json"), "w") as f:
         json.dump(j, f, indent=4)
-    main = os.path.relpath(glob.glob(os.path.join(gen, "src", "*.fic"))[0], gen)
+    main = os.path.relpath(glob.glob(os.path.join(gen, "src", "*.fmn"))[0], gen)
     return [("test1", gen, package_home(os.path.join(out, "test1-home")), [main], "runner.c",
              {"sources": [], "flags": [], "libs": ["-lm", "-lpthread"], "status": 2})]
 
@@ -145,19 +145,19 @@ def prog_dx0(out, compiler, a):
     p = subprocess.run([compiler, "init"], cwd=proj, env=clean_env({"ELM_HOME": home}), input="y\n",
                        capture_output=True, text=True, timeout=600)
     if p.returncode:
-        raise Failed("ficus init: %s" % (p.stdout + p.stderr)[-800:])
+        raise Failed("fmn init: %s" % (p.stdout + p.stderr)[-800:])
     shutil.rmtree(os.path.join(proj, "elm-stuff"), ignore_errors=True)
-    with open(os.path.join(proj, "src", "Hello.fic"), "w") as f:
+    with open(os.path.join(proj, "src", "Hello.fmn"), "w") as f:
         f.write(HELLO)
     strip_home(home)
-    return [("dx0-hello", proj, home, ["src/Hello.fic"], "hello.c",
+    return [("dx0-hello", proj, home, ["src/Hello.fmn"], "hello.c",
              {"sources": [], "flags": [], "libs": ["-lm", "-lpthread"], "status": 0}),
-            ("dx0-counter-html", proj, home, ["src/Main.fic"], "main.html", None)]
+            ("dx0-counter-html", proj, home, ["src/Main.fmn"], "main.html", None)]
 
 
 def prog_self(out, compiler, a):
-    sys.path.insert(0, os.path.join(REPO, "ficus-tools", "t5", "check"))
-    sys.path.insert(0, os.path.join(REPO, "ficus-tools", "t5"))
+    sys.path.insert(0, os.path.join(REPO, "firmiana-tools", "t5", "check"))
+    sys.path.insert(0, os.path.join(REPO, "firmiana-tools", "t5"))
     sys.path.insert(0, T5)
     import kernels, assets
     built = a.self_project
@@ -177,7 +177,7 @@ def prog_self(out, compiler, a):
     strip_home(home)
     blob = os.path.join(out, "t5_assets.c")
     assets.make(compiler, blob, os.path.join(out, "assets"))
-    return [("self", proj, home, ["src/Terminal/SelfMain.fic"], "ficus-e1.c",
+    return [("self", proj, home, ["src/Terminal/SelfMain.fmn"], "firmiana-e1.c",
              {"sources": kernels.sources() + [blob], "flags": ["-I" + os.path.join(REPO, "runtime")],
               "libs": ["-lm", "-lpthread", "-lz", "-lcurl"], "status": None})]
 
@@ -202,16 +202,16 @@ def rows(out, compiler, name, a):
     common = {"runs": case["runs"], "timeout": case["timeout"], "expect": "ok\n"}
     for part, project, home, main, product, link in PROGRAMS[name](out, compiler, a):
         fronts = []
-        for m in MODES:     # one time-to-C row per distinct Ficus side of the modes
-            if (m["ficus"], m["env"]) not in fronts:
-                fronts.append((m["ficus"], m["env"]))
+        for m in MODES:     # one time-to-C row per distinct Firmiana side of the modes
+            if (m["firmiana"], m["env"]) not in fronts:
+                fronts.append((m["firmiana"], m["env"]))
         for n, (fargs, fenv) in enumerate(fronts):
-            tag = "" if n == 0 else "-" + next(m["name"] for m in MODES if (m["ficus"], m["env"]) == (fargs, fenv))
+            tag = "" if n == 0 else "-" + next(m["name"] for m in MODES if (m["firmiana"], m["env"]) == (fargs, fenv))
             written = {}
             for who, exe, rts in comps:
                 row = "compile-%s-%s%s" % (part, who, tag)
                 run, prepare = spec(out, row, project, home)
-                env = dict(fenv, ELM_HOME=os.path.join(run, "home"), **({"FICUS_SELFHOST": "1"} if name == "self" else {}))
+                env = dict(fenv, ELM_HOME=os.path.join(run, "home"), **({"FIRMIANA_SELFHOST": "1"} if name == "self" else {}))
                 make = [exe, "make"] + main + ["--output=" + product] + fargs + rts
                 # one untimed build: it checks the case before the timing, and gives the C
                 sh(prepare)
@@ -226,7 +226,7 @@ def rows(out, compiler, name, a):
                 continue
             same = "the same bytes" if filecmp.cmp(written["haskell"], written["selfhost"], shallow=False) else "OTHER bytes"
             for m in MODES:
-                if (m["ficus"], m["env"]) != (fargs, fenv):
+                if (m["firmiana"], m["env"]) != (fargs, fenv):
                     continue
                 row = "compile-%s-%s" % (part, m["name"])
                 flags = [w.replace("{opt}", case["opt"]) for w in m["flags"]]

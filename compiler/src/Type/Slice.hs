@@ -1,4 +1,4 @@
--- Ficus (T5-SO): work that hands back control now and then, so that its caller's stack stays shallow.
+-- Firmiana (T5-SO): work that hands back control now and then, so that its caller's stack stays shallow.
 --
 -- The unifier is written with continuations: each step calls the rest of the work from inside itself.  GHC keeps such a
 -- chain on the heap.  The self-hosted compiler keeps it on the C stack (the store monad's bind is not a C tail call),

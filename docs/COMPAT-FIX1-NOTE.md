@@ -1,7 +1,7 @@
 # COMPAT-fix1: native failures of the COMPAT-eco suite
 
 Branch fix/compat-fix1 from integ/dec13b c8949800 (fix/compat1 is COMPAT-1's branch name). Source: `docs/compat-eco/FOLLOWUP.md` of the
-workspace, repros in `tests/types/compat-eco/`. Gate step `compatfix1` (ficus-tests/compatfix1/run.py, 10 cases, goldens from Elm 0.19.3).
+workspace, repros in `tests/types/compat-eco/`. Gate step `compatfix1` (firmiana-tests/compatfix1/run.py, 10 cases, goldens from Elm 0.19.3).
 
 ## (1) A99: a destructuring let used at two number types
 
@@ -23,9 +23,9 @@ of the group are renamed (by region, `JsElab.Let.renameUses`; Elm has no shadowi
 ## (3) segv-let-destruct-func-tuple
 
 `( getter, setter ) = case loc of First -> ( .a, \x m -> { m | a = x } ) ...` gives `getter : { r | a : t, b : t } -> t` with `t` and
-`r` generalized. ERASE-1 and LIFT-const are not involved (the crash stays with FICUS_NO_ERASE=1 FICUS_NO_LIFT=1, and with elmficPPARSE1).
-NUMLET looked only at `number` variables: the plain `t` was dead, so the accessor took a record of references (`fic_s_pp`) and was given
-the Int record (fic_dup(0xa)). The copies now key every dead variable of the bound names as Spec.Keys.keyFor does: `number`/`comparable`
+`r` generalized. ERASE-1 and LIFT-const are not involved (the crash stays with FIRMIANA_NO_ERASE=1 FIRMIANA_NO_LIFT=1, and with elmficPPARSE1).
+NUMLET looked only at `number` variables: the plain `t` was dead, so the accessor took a record of references (`fmn_s_pp`) and was given
+the Int record (fmn_dup(0xa)). The copies now key every dead variable of the bound names as Spec.Keys.keyFor does: `number`/`comparable`
 by type, `appendable` by ByApp, a plain variable by its (boxed) class, a row by the layout of the use. Entries equal to the default (Int
 for `number`, a reference for a plain variable) are left out.
 
@@ -44,8 +44,8 @@ It now gets the root module names (Make.hs: Build.getRootNames) and takes the `m
 ## Not changed
 
 * A93 (`f 3` is 0, Elm 1): Elm 0.19.3's REPL gives `f : number -> number1`, `g : number -> number -> number1`; nothing at `f 3` fixes the
-  variable (Debug.log takes any type), so it is an unresolved `number` in Elm, evaluated by JavaScript as a Float. Ficus defaults it to Int:
+  variable (Debug.log takes any type), so it is an unresolved `number` in Elm, evaluated by JavaScript as a Float. Firmiana defaults it to Int:
   a defaulting difference, not a bug.
-* A87 (elm-unspecced): Ficus prints only `x // 1: 0` (no Float copy of `x` is made, so its Debug.log does not show).
-* Found: gcc 16 -O2 warns `-Wstringop-overread` in the runtime's `fic_ap1_own` (the PAP branch, dead for a static closure that inlining
-  makes visible), also with elmficINTEG12 on a program without a destructuring let; the compatfix1 gcc legs passed -Wno-stringop-overread until R2c-small 5: the runtime now ignores it with a pragma next to the one for `-Wfree-nonheap-object` (`runtime/fic_closure.h`), and the test no longer passes the flag.
+* A87 (elm-unspecced): Firmiana prints only `x // 1: 0` (no Float copy of `x` is made, so its Debug.log does not show).
+* Found: gcc 16 -O2 warns `-Wstringop-overread` in the runtime's `fmn_ap1_own` (the PAP branch, dead for a static closure that inlining
+  makes visible), also with elmficINTEG12 on a program without a destructuring let; the compatfix1 gcc legs passed -Wno-stringop-overread until R2c-small 5: the runtime now ignores it with a pragma next to the one for `-Wfree-nonheap-object` (`runtime/fmn_closure.h`), and the test no longer passes the flag.

@@ -1,6 +1,6 @@
 # STACK-1: the stack depth of the self-hosted compiler (19 Dec 2026, fix/stack1 from integ/dec22 a2cec6cb, `bin/elmficSTACK1`)
 
-Also carries PG-1's `Kernel/Builder.fic` (7216da62), needed by the WASM build.
+Also carries PG-1's `Kernel/Builder.fmn` (7216da62), needed by the WASM build.
 
 **Measuring.** Native: an LD_PRELOAD probe sizes the program thread's stack (the sweep; `ulimit -s` does not reach that thread),
 reads its touched pages (exact peak), samples call stacks. WASM: pg_check (node, 4 MB stack); before: PG-1/PG-2.
@@ -18,12 +18,12 @@ Sweep: all pass at 96 KB after; at 512 KB counter and Vector failed before.
 boxed again) and WASM has none, so every bind keeps its frame until the chain ends.
 1. Loops over lists (`forM_`, `mapM_`, `foldM`, `mapM`; t5: `Persistent.forEach`, `foldl`, `traverse`): a frame an element.
    Deepest: `generalize`/`poolToRankTable` over a pool, about 100,000 in elm-compiler-in-elm. Fix: the four are self tail
-   recursive (C loops) in `kernel/Compiler/Type/Store/Persistent.fic`; same actions, same order. No Haskell change.
+   recursive (C loops) in `kernel/Compiler/Type/Store/Persistent.fmn`; same actions, same order. No Haskell change.
 2. The solver's chain of `let`s (`CLet ... subCon`; a module's top level is one): about 14 frames a definition, 290 levels in
    the Vector overlay. Fix: `Type/Spine.hs` (new) goes down the chain in `Store.loop`, keeps the work after each `subCon` in a
    list, then does it innermost first with `foldM`. `Solve.solveLet` holds the two `CLet` cases, moved, the recursive call
    replaced by `Spine.Descend`. `Store.loop` is new in `Type/Store/{Persistent,Mutable}.hs`, `Store.hs`, and a loop in
-   `Persistent.fic`; `check/store/Main.hs` runs it 1,000,000 rounds at 256 KB. Store operations and their order are unchanged.
+   `Persistent.fmn`; `check/store/Main.hs` runs it 1,000,000 rounds at 256 KB. Store operations and their order are unchanged.
 
 **Cost** (instructions:u, T5-SO's perfmeasure.py, medians of 3; "suite": `make` of counter, the 13 runall programs and spa):
 

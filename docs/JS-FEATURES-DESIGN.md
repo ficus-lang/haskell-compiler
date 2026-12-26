@@ -6,11 +6,11 @@ of "Blocking HTML programs on JS". Each claim is tagged: **[src]** source or not
 
 ## 0. Summary
 
-The three gaps have one cause: Elm's JS generator works on the Opt graph, which has no types, while every Ficus feature is
-resolved by type (in `Ficus.Mono.Spec`, on the typed Canonical modules). A constrained function already *takes* its members as
+The three gaps have one cause: Elm's JS generator works on the Opt graph, which has no types, while every Firmiana feature is
+resolved by type (in `Firmiana.Mono.Spec`, on the typed Canonical modules). A constrained function already *takes* its members as
 hidden leading parameters in the Opt graph; only the call sites lack the arguments **[src]**. **Recommendation (option A):**
 fill the call sites in by type (dictionary passing, with arguments fixed where the type is known), during Optimize, only in
-modules that use a Ficus feature. Give the structural derived members source bodies for JS, and give `Vector` and the sized
+modules that use a Firmiana feature. Give the structural derived members source bodies for JS, and give `Vector` and the sized
 modules JS kernels through the redirect that `Concurrent` already uses. Elm-only programs never reach the new code. Estimate:
 7 slices, 9 to 12 Sonnet sessions.
 
@@ -18,16 +18,16 @@ modules JS kernels through the redirect that `Concurrent` already uses. Elm-only
 
 - `Canonicalize.Derive.prepare` turns each listed member into an ordinary member `T$$m` with a made-up signature (plus
   `a has m` per parameter) **[src]**. Group E members (`minValue` ... `enumerate`) get **source bodies** (`Canonicalize/DeriveEnum.hs`,
-  A4c) **[src]**. Group S members (`compare`, `hash`, `toString`) get the **stub** `Elm.Kernel.FicDerive.T.m` in `finish`, plus one
+  A4c) **[src]**. Group S members (`compare`, `hash`, `toString`) get the **stub** `Elm.Kernel.FmnDerive.T.m` in `finish`, plus one
   marker definition `$derived$T$m1,m2` per type **[src]**.
 - The real code for group S is written only after specialization. `Spec` turns a use of `T$$compare`/`T$$hash` at an exact
-  type into the kernel `Basics.compare`/`FicDerive.hash` at `[ByType (T args)]` and records it in `mpDerived`. Then `CGen` writes
-  `fic_cmp_N`/`fic_hash_N` per exact type. `toString` becomes the C `showStmt` of `Debug.toString` (A4b, A4c notes) **[src]**.
+  type into the kernel `Basics.compare`/`FmnDerive.hash` at `[ByType (T args)]` and records it in `mpDerived`. Then `CGen` writes
+  `fmn_cmp_N`/`fmn_hash_N` per exact type. `toString` becomes the C `showStmt` of `Debug.toString` (A4b, A4c notes) **[src]**.
 - `Generate.checkForConstraints` (dev, prod, debug) refuses any Opt graph that holds a derive marker, a constrained function, a
   selector, an inferred-constraint marker or the custom-operator marker (`Nitpick.Constraints.constrainedNodes`) **[src]**. So
   JS refuses `derive` even when the program uses only the group E members, which have real bodies.
 
-Why the JS generator cannot do the same: Opt nodes carry no types, the specializer's input (`Ficus.Mono.Modules`, typed Can plus
+Why the JS generator cannot do the same: Opt nodes carry no types, the specializer's input (`Firmiana.Mono.Modules`, typed Can plus
 the recorded types) is kept only when the output is `.c`/`.mono` (`Flags.setKeepModules`) **[src]**, and Spec produces
 `MExpr`, whose nodes carry C representation classes, not Elm types **[src]**.
 
@@ -39,7 +39,7 @@ call-site arguments of section 2 (option A, recommended).
 Problems specific to JS:
 
 - **`toString` under `--optimize`:** prod erases constructor names and refuses `Debug` (`checkForDebugUses`) **[src]**, so
-  the JS body holds the names as literals and uses helpers in a JS-side `FicDerive` overlay (Elm's escape set L16, parentheses
+  the JS body holds the names as literals and uses helpers in a JS-side `FmnDerive` overlay (Elm's escape set L16, parentheses
   around negatives and nested constructors) **[asm: writable in Elm over `String.fromFloat`/`fromInt`]**.
 - **`hash`** is 64-bit splitmix/FNV-1a (`Derived.hashRuntime`) **[src]**; a JS `Int` is a double, so the C value cannot be
   an `Int` on JS (Q3).
@@ -67,7 +67,7 @@ sized operator (`+` at `Word8` is the A3 member `Word8.add`, SIZED-PLAN section 
 member from the exact type of the instance **[src]**. For JS, **elaboration** puts the same choice into the Opt graph as
 arguments:
 
-1. Known type head `T`: pass `T$$m`; a built-in type: the built-in member's definition (`ficBoolSucc`..., A4c) or a JS
+1. Known type head `T`: pass `T$$m`; a built-in type: the built-in member's definition (`fmnBoolSucc`..., A4c) or a JS
    kernel (sized; `compare`/`eq` on records and containers: helpers, or `_Utils_cmp`/`_Utils_eq` where they give the C order
    **[asm]**).
 2. A type variable of the enclosing constrained function: pass its own hidden parameter (dictionary passing).
@@ -77,17 +77,17 @@ arguments:
 5. Selectors and inferred constraints: same rules; the `checkForConstraints` refusals and the A5a D6 hint go.
 
 Where: in `Optimize` (Can to Opt), from the instance types the type recorder keeps by region and kind **[src: A4c notes]**,
-today only for typed output; turn it on for modules with a Ficus marker **[asm: per module is possible; check Compile, Flags]**.
+today only for typed output; turn it on for modules with a Firmiana marker **[asm: per module is possible; check Compile, Flags]**.
 In Optimize, not on Can, so C (which reads Can from `Modules.takeAll`) is unchanged **[src]**. `ManagerOrder` reads Opt, but
 elaboration adds no managers **[asm]**. Cost: an argument or closure per constrained call, acceptable on JS.
 
 ## 3. `Vector` and the sized integers on JS
 
-**Selection.** A JS build writes only `elm-stuff/ficus-overlay-js/Concurrent.elm` (`Make.writeConcOverlay`), not a root, so a
+**Selection.** A JS build writes only `elm-stuff/firmiana-overlay-js/Concurrent.elm` (`Make.writeConcOverlay`), not a root, so a
 program that does not import it is generated "exactly as before"; `concKernelOf` turns its kernel definitions into
-`var ... = _FicConc_<name>` when the marker is in the graph and adds `runtime/fic_conc.js` once **[src]**. Extend this: write
+`var ... = _FmnConc_<name>` when the marker is in the graph and adds `runtime/fmn_conc.js` once **[src]**. Extend this: write
 `Vector`, `Int8`..`Word64`, `Float32`, `Float64`, `Bitwise64` there too (the module rule of `Build.crawlModule` stays); each
-marker switches on its redirect table and kernel file (`fic_vector.js`, `fic_sized.js`). The overlay bodies are dummies
+marker switches on its redirect table and kernel file (`fmn_vector.js`, `fmn_sized.js`). The overlay bodies are dummies
 **[src]**, so every export and member needs a JS kernel or a real body.
 
 **Representation (recommendation):**
@@ -105,9 +105,9 @@ marker switches on its redirect table and kernel file (`fic_vector.js`, `fic_siz
 - SIZED-PLAN section 3 carries over: divide by 0 gives 0, `minBound // -1` wraps, shift counts `& (w-1)`, `fromInt`
   truncates, `fromString` out of range is `Nothing`, `Word64` prints unsigned **[src; JS forms asm]**.
 - **BigInt vs pairs:** BigInt is exact, short, in every current engine; pairs are faster but much more code. BigInt needs
-  `toString` and port handling in `fic_sized.js` (Elm's `Debug.toString` has no bigint case, `JSON.stringify` throws)
+  `toString` and port handling in `fmn_sized.js` (Elm's `Debug.toString` has no bigint case, `JSON.stringify` throws)
   **[asm; `_Utils_eq`/`_Utils_cmp` probably work since `===` and `<` accept bigint]**.
-- **(JS-b) On JS, `.fic` `Int` and `Int64` are exact only within plus or minus 2^53 (C and WASM wrap at 64 bits).**
+- **(JS-b) On JS, `.fmn` `Int` and `Int64` are exact only within plus or minus 2^53 (C and WASM wrap at 64 bits).**
 - **Plain `Int` stays a double on JS** (byte identity, interop), so it differs from C's 64-bit `Int` above 2^53 **[run:
   `2 ^ 60 + 1` is `1152921504606847000` on JS, `1152921504606846977` on C]**.
 - **Float32 printing:** shortest digits that read back to the same float32 **[src]**; JS needs that search (1 to 9 digits,
@@ -116,7 +116,7 @@ marker switches on its redirect table and kernel file (`fic_vector.js`, `fic_siz
   pick per-type kernels later (the instance type is known).
 - **In-place update:** C updates a unique vector in place **[src]**; JS copies, so a `push` loop is quadratic. Mitigation:
   JS kernels for every bulk function (the Elm-written half of the overlay too); Baker rerooting arrays later if measured.
-- **`sort`:** port the merge order of `fic_sort.h` (Powersort, stable, L15 **[src]**) rather than `Array.sort`, so results
+- **`sort`:** port the merge order of `fmn_sort.h` (Powersort, stable, L15 **[src]**) rather than `Array.sort`, so results
   agree even for inconsistent comparators.
 
 **Byte equality test:** the reference is the C output. (i) `sized-*`, `vector-*`, `a4*`, `a5*` attach cases on both
@@ -132,13 +132,13 @@ fuzz over random bit patterns.
   compiled to JS by both compilers, bytes compared **[asm: elmdiff may compare only verdicts today]**; elm-stuff bytes of a
   pure Elm project equal elm0193's (the recorder must not change `.elmi`/`.elmo`) **[asm]**.
 
-## 5. Differential testing of JS against C on the same Ficus programs
+## 5. Differential testing of JS against C on the same Firmiana programs
 
-A runner (`ficus-tests/jsc/run.py`) builds every `.fic` case of attach, examples, effects and the sized fuzz to `.js` and
-`.c`, runs node with `effects2/ref/run.js` **[src]** and the binary with the same `FIC_FLAGS`, `FIC_PORTS_IN`, `FIC_TIME`, and
+A runner (`firmiana-tests/jsc/run.py`) builds every `.fmn` case of attach, examples, effects and the sized fuzz to `.js` and
+`.c`, runs node with `effects2/ref/run.js` **[src]** and the binary with the same `FMN_FLAGS`, `FMN_PORTS_IN`, `FMN_TIME`, and
 compares stdout. Statuses: SAME, DIFF, KNOWN, JS-REFUSED, C-REFUSED.
 
-**Known divergences exist today, in plain code [run].** One `.fic` program gave, JS versus C:
+**Known divergences exist today, in plain code [run].** One `.fmn` program gave, JS versus C:
 `remainderBy 0 5` `NaN`/`0`, `2^60+1` rounded/exact, `String.length "😀"` 2/1, `logBase 10 1000` 2.9999999999999996/3. `modBy 0 5`
 throws on JS and gives 0 on C. Equal on both: `String.toUpper "straße"` (`STRASSE`) and `Bitwise.shiftLeftBy 31 1`. These are
 library decisions L1, L5, L11 and the 64-bit `Int` decision: the C runtime follows them, while JS keeps Elm's kernels. The runner
@@ -163,11 +163,11 @@ generator. 18 to 25 sessions **[asm]**.
 
 | slice | content | sessions |
 |---|---|---|
-| JS-a | Overlay selection for JS (Vector, sized, Bitwise64, FicDerive into ficus-overlay-js, not roots); the redirect generalised from `concKernelOf` to a table per marker; `fic_sized.js` for Int8..Word32 and Float32 (with the printer); the jsc runner with KNOWN lists | 2 |
+| JS-a | Overlay selection for JS (Vector, sized, Bitwise64, FmnDerive into firmiana-overlay-js, not roots); the redirect generalised from `concKernelOf` to a table per marker; `fmn_sized.js` for Int8..Word32 and Float32 (with the printer); the jsc runner with KNOWN lists | 2 |
 | JS-b | Int64/Word64 on BigInt; `Debug.toString` and port handling for bigint; sized fuzz JS leg | 1 |
-| JS-c | `fic_vector.js`: primitives and bulk kernels, `fic_sort.h` merge order ported, `Debug.toString` of a Vector equal to C | 1.5 |
+| JS-c | `fmn_vector.js`: primitives and bulk kernels, `fmn_sort.h` merge order ported, `Debug.toString` of a Vector equal to C | 1.5 |
 | JS-d | Elaboration in Optimize: recorder per marked module, rules 1 to 5 of section 2, removal of the `checkForConstraints` refusals (kept for unresolved cases as a compiler bug report); attach cases on both backends | 2.5 to 3.5 |
-| JS-e | Group S source bodies for JS: `compare`, `toString` (prod-safe, FicDerive helpers), `hash` per Q3; derive refusal removed | 1.5 |
+| JS-e | Group S source bodies for JS: `compare`, `toString` (prod-safe, FmnDerive helpers), `hash` per Q3; derive refusal removed | 1.5 |
 | JS-f | Gates: jsid, elmdiff, corpus JS bytes, elm-stuff bytes, jsc runner over attach, examples, effects, fuzz | 0.5 to 1 |
 | JS-g | Review (Opus) | 1 |
 
@@ -187,8 +187,8 @@ Total 9.5 to 12. Order: JS-a, then JS-d (sized operators need it), then JS-b, JS
 
 ## 9. Questions for the planning chat
 
-- **Q1.** Do `.fic` programs on JS keep Elm's kernels (`remainderBy 0` NaN, `modBy 0` throws, UTF-16 `String.length`,
-  `logBase`, `Int` to 2^53) or get Ficus ones (L1, L5, L11)? Recommended: Elm's now, a KNOWN list, a later "Ficus core on JS".
+- **Q1.** Do `.fmn` programs on JS keep Elm's kernels (`remainderBy 0` NaN, `modBy 0` throws, UTF-16 `String.length`,
+  `logBase`, `Int` to 2^53) or get Firmiana ones (L1, L5, L11)? Recommended: Elm's now, a KNOWN list, a later "Firmiana core on JS".
 - **Q2.** Option A (recommended) or B?
 - **Q3.** Derived `hash` on JS: (a) the 64-bit value as a double (differs above 2^53); (b) a 32-bit `hash` on both backends
   (changes C output and the A4b tests); (c) refused on JS. Recommended (b) if `hash` is for tables only.

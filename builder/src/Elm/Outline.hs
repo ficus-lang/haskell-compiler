@@ -33,7 +33,7 @@ import qualified Elm.Constraint as Con
 import qualified Elm.Licenses as Licenses
 import qualified Elm.Package as Pkg
 import qualified Elm.Version as V
-import qualified Ficus.Manifest as Manifest
+import qualified Firmiana.Manifest as Manifest
 import qualified File
 import qualified Json.Decode as JD
 import qualified Json.Encode as JE
@@ -111,9 +111,9 @@ flattenExposed exposed =
 
 write :: File.Writer t -> R.Root -> Outline -> IO ()
 write writer root outline =
-  do  -- FFI-a2: the "ficus" object of the manifest on disk is kept byte for byte (Elm's encode drops unknown fields)
-      kept <- Manifest.keptFicus (R.elm_json root)
-      JE.write writer (R.elm_json root) (Manifest.withFicus kept (encode outline))
+  do  -- FFI-a2: the "firmiana" object of the manifest on disk is kept byte for byte (Elm's encode drops unknown fields)
+      kept <- Manifest.keptFirmiana (R.elm_json root)
+      JE.write writer (R.elm_json root) (Manifest.withFirmiana kept (encode outline))
 
 
 
@@ -187,9 +187,9 @@ read root
   | otherwise =
   do  bytes <- File.readUtf8 (R.elm_json root)
       result <- JD.fromByteString decoder bytes
-      -- FFI-a2: the "ficus" object is checked too (Ficus.Manifest)
-      ficus <- either (const (return (Right Nothing))) (const (Manifest.check (R.manifestName root) bytes)) result
-      case (result, ficus) of
+      -- FFI-a2: the "firmiana" object is checked too (Firmiana.Manifest)
+      firmiana <- either (const (return (Right Nothing))) (const (Manifest.check (R.manifestName root) bytes)) result
+      case (result, firmiana) of
         (Left x, _) ->
           return $ Left $ Exit.OutlineHasBadStructure x
 

@@ -1,13 +1,13 @@
-/* H21 benchmark of the sort kernel alone (no List conversion): fic_ps_sort_i64 vs a plain top down merge sort vs qsort, 1e6 int64.
+/* H21 benchmark of the sort kernel alone (no List conversion): fmn_ps_sort_i64 vs a plain top down merge sort vs qsort, 1e6 int64.
    gcc -std=gnu99 -O2 -I runtime -I targets/c targets/sort/bench_kernel.c -o bk -lm */
 #include <stdio.h>
 #include <time.h>
-#include "fic_rt.h"
-#include "fic_pool.h"
-#include "fic_base.h"
-#include "fic_vector.h"
-#include "fic_closure.h"
-#include "fic_sort.h"
+#include "fmn_rt.h"
+#include "fmn_pool.h"
+#include "fmn_base.h"
+#include "fmn_vector.h"
+#include "fmn_closure.h"
+#include "fmn_sort.h"
 #define N 1000000
 static uint64_t st = 12345;
 static int64_t lcg(void) { st = st * 6364136223846793005ull + 1442695040888963407ull; return (int64_t)(st >> 33); }
@@ -35,7 +35,7 @@ int main(void) {
       double a;
       int q;
 #define TIME(slot, call) a = 0; for (q = 0; q < reps; q++) { memcpy(w, src, (size_t)n * 8); double s0 = now(); call; a += now() - s0; } a /= reps; if (a < best[slot]) best[slot] = a;
-      TIME(0, fic_ps_sort_i64(w, n)) TIME(1, msort(w, t, n)) TIME(2, qsort(w, n, 8, cmpd)) TIME(3, fic_radix_i64(w, n)) TIME(4, fic_sort_i64_auto(w, n))
+      TIME(0, fmn_ps_sort_i64(w, n)) TIME(1, msort(w, t, n)) TIME(2, qsort(w, n, 8, cmpd)) TIME(3, fmn_radix_i64(w, n)) TIME(4, fmn_sort_i64_auto(w, n))
     }
     printf("%-9s n=%7d powersort %8.3f  merge %8.3f  qsort %8.3f  radix %8.3f  auto %8.3f ms\n", names[p], n, best[0], best[1], best[2], best[3], best[4]);
   }

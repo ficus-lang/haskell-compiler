@@ -8,13 +8,13 @@ module AST.ExternTask
   where
 
 
--- Ficus (FFI-e1, docs/FFI-DESIGN.md FFI-D6): an `extern task` declaration of a `.fic` module
+-- Firmiana (FFI-e1, docs/FFI-DESIGN.md FFI-D6): an `extern task` declaration of a `.fmn` module
 --
---     extern task "fic_fs_size" fileSize : String -> Task Int Int
+--     extern task "fmn_fs_size" fileSize : String -> Task Int Int
 --
--- is parsed (Parse.Extern) as `fileSize : String -> Task Int Int; fileSize = Elm.Kernel.FicExtern.#!fic_fs_size`: the body of a pure
+-- is parsed (Parse.Extern) as `fileSize : String -> Task Int Int; fileSize = Elm.Kernel.FmnExtern.#!fmn_fs_size`: the body of a pure
 -- extern (AST.Extern) with a `!` before the symbol. The canonicalizer and the type checker treat it as every extern body (the type
--- comes from the annotation); the C generator calls the symbol when the task runs, as a step of the process (Ficus.Mono.ExternTask),
+-- comes from the annotation); the C generator calls the symbol when the task runs, as a step of the process (Firmiana.Mono.ExternTask),
 -- and the JavaScript backend refuses it as it refuses a pure extern (AST.Extern.symbolOf gives the symbol of both).
 
 
@@ -33,7 +33,7 @@ sourceBody region sym =
 
 
 -- | FFI-e2: the body of the definition of an asynchronous extern task (`extern task async`): the symbol after `!?`. The kernel id and
--- the symbol that Ficus.Mono.ExternTask sees keep the `?` (`asyncMark`); Ficus.Mono.ExternAsync writes the C of the asynchronous form
+-- the symbol that Firmiana.Mono.ExternTask sees keep the `?` (`asyncMark`); Firmiana.Mono.ExternAsync writes the C of the asynchronous form
 asyncBody :: A.Region -> String -> Src.Expr
 asyncBody region sym =
   Extern.sourceBody region ('!' : asyncMark : sym)

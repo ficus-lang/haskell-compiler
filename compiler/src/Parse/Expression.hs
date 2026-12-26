@@ -72,7 +72,7 @@ number start =
 
 accessor :: A.Position -> Parser E.Expr Src.Expr
 accessor start =
-  do  RangeSugar.unlessDots E.Dot (word1 0x2E {-.-} E.Dot)      -- Ficcus (ITER-a): `..` of a .fic module
+  do  RangeSugar.unlessDots E.Dot (word1 0x2E {-.-} E.Dot)      -- Ficcus (ITER-a): `..` of a .fmn module
       field <- Var.lower N.fromAddr E.Access
       addEnd start (Src.Accessor field)
 
@@ -528,8 +528,8 @@ definition =
                 do  word1 0x3A {-:-} E.DefEquals
                     Space.chompAndCheckIndent E.DefSpace E.DefIndentType
                     (tipe, typeEnd) <- specialize E.DefType Type.expression
-                    elm <- ElmStrict.strict               -- Ficus (fix/elm-strict): Elm's path in the Elm mode
-                    if elm then return () else Constraints.noLocalWhere typeEnd      -- Ficus (ATTACH A2): no constraints on a local definition
+                    elm <- ElmStrict.strict               -- Firmiana (fix/elm-strict): Elm's path in the Elm mode
+                    if elm then return () else Constraints.noLocalWhere typeEnd      -- Firmiana (ATTACH A2): no constraints on a local definition
                     Space.checkAligned E.DefAlignment
                     defName <- chompMatchingName name
                     Space.chompAndCheckIndent E.DefSpace E.DefIndentEquals

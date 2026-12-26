@@ -1,9 +1,9 @@
-module FicusTest.Monochrome exposing (formatEquality)
+module FirmianaTest.Monochrome exposing (formatEquality)
 
 -- TEST-1: copied from node-test-runner 0.19.1-revision12 (elm/src/Test/Reporter/Console/Format/Monochrome.elm), BSD-3-Clause, overlay/test/LICENSE;
--- only the module names are changed, so that `ficus test` prints failures as elm-test does.
+-- only the module names are changed, so that `fmn test` prints failures as elm-test does.
 
-import FicusTest.Highlightable as Highlightable exposing (Highlightable)
+import FirmianaTest.Highlightable as Highlightable exposing (Highlightable)
 
 
 formatEquality : List (Highlightable String) -> List (Highlightable String) -> ( String, String )

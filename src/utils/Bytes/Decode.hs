@@ -591,7 +591,7 @@ mkBS mba len =
 --
 
 
--- T5-A1r: a first order step type (rank 1, so it can be translated to Ficus). A Stall carries the rest of the whole decoder:
+-- T5-A1r: a first order step type (rank 1, so it can be translated to Firmiana). A Stall carries the rest of the whole decoder:
 -- each (>>=), fmap and <*> around the stalled decoder adds itself to that continuation on the way out.
 
 

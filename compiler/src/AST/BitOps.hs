@@ -1,5 +1,5 @@
 {-# OPTIONS_GHC -Wall #-}
--- Ficus (BITOPS): the bitwise operators `&&&`, `|||`, `^^^`, `<<<`, `>>>` of `.fic` modules.
+-- Firmiana (BITOPS): the bitwise operators `&&&`, `|||`, `^^^`, `<<<`, `>>>` of `.fmn` modules.
 --
 -- The operators are declared by the overlay module `Bits` (overlay/Bits.elm); each stands for a function of it that is
 -- generic over an attached function (`and`, `or`, `xor`, `shiftLeftBy`, `shiftRightBy`; decision A3, as `+` uses `add`).
@@ -35,7 +35,7 @@ operatorOf :: ModuleName.Canonical -> N.Name -> Maybe String
 operatorOf home name =
   if not (isBitsHome home) then Nothing else
     lookup (N.toChars name)
-      [ ("ficAnd", "&&&"), ("ficOr", "|||"), ("ficXor", "^^^"), ("ficShiftLeft", "<<<"), ("ficShiftRight", ">>>") ]
+      [ ("fmnAnd", "&&&"), ("fmnOr", "|||"), ("fmnXor", "^^^"), ("fmnShiftLeft", "<<<"), ("fmnShiftRight", ">>>") ]
 
 
 -- | the attached functions behind the operators; `Int` (and `Int64`, its alias) has them as built-in ones
@@ -55,15 +55,15 @@ isShiftMember member =
   member == "shiftLeftBy" || member == "shiftRightBy"
 
 
--- | the overlay module whose functions are the members of `Int` in a build to JavaScript (overlay/FicOverlayBits.elm)
+-- | the overlay module whose functions are the members of `Int` in a build to JavaScript (overlay/FmnOverlayBits.elm)
 intHome :: ModuleName.Canonical
 intHome =
-  ModuleName.Canonical Pkg.dummyName (Module.fromString (S.fromChars "FicOverlayBits"))
+  ModuleName.Canonical Pkg.dummyName (Module.fromString (S.fromChars "FmnOverlayBits"))
 
 
 -- | the function of `intHome` that is the member of `Int`
 intFunction :: String -> Maybe String
 intFunction member =
   lookup member
-    [ ("and", "ficIntAnd"), ("or", "ficIntOr"), ("xor", "ficIntXor")
-    , ("shiftLeftBy", "ficIntShiftLeftBy"), ("shiftRightBy", "ficIntShiftRightBy") ]
+    [ ("and", "fmnIntAnd"), ("or", "fmnIntOr"), ("xor", "fmnIntXor")
+    , ("shiftLeftBy", "fmnIntShiftLeftBy"), ("shiftRightBy", "fmnIntShiftRightBy") ]

@@ -1,6 +1,6 @@
 import re, sys
 # variant of a C text with volatile pattern loads: keep `volatile` only on a load whose cell has a neighbouring field (index +-1)
-# loaded as a volatile too in the same run of declarations (the pair that SLP would join); mode "refs": keep only fic_ref loads
+# loaded as a volatile too in the same run of declarations (the pair that SLP would join); mode "refs": keep only fmn_ref loads
 src, dst, mode = sys.argv[1:4]
 lines = open(src).read().split("\n")
 pat = re.compile(r"^(\s*)(\w+) (v_\w+) = \(\*\((\w+) volatile \*\)&(.*)->(\w)(\d+)\);$")
@@ -22,7 +22,7 @@ while i < len(lines):
             others = [(o.group(6), int(o.group(7))) for o in cells[m.group(5)] if o is not m]
             keep = any(o[0] == mine[0] and abs(o[1] - mine[1]) == 1 for o in others) or any(o[0] != mine[0] for o in others)
         else:
-            keep = m.group(2) == "fic_ref"
+            keep = m.group(2) == "fmn_ref"
         if keep: kept += 1
         else: lines[j2] = plain(m); dropped += 1
     i = j

@@ -18,7 +18,7 @@ module Elm.Details
 import Control.Monad (liftM, liftM2, liftM3)
 import Data.Coerce (coerce)
 import qualified Data.Either as Either
-import qualified Ficus.Timings as Timings
+import qualified Firmiana.Timings as Timings
 import qualified Data.Map as Map
 import qualified Data.Map.Utils as Map
 import qualified Data.Map.Merge.Strict as Map
@@ -52,22 +52,22 @@ import qualified Compile
 import qualified Deps.Registry as Registry
 import qualified Deps.Solver as Solver
 import qualified Deps.Website as Website
-import qualified Ficus.GitPackages as GitPackages
+import qualified Firmiana.GitPackages as GitPackages
 import qualified Elm.Constraint as Con
 import qualified Elm.Docs as Docs
 import qualified Elm.Interface as I
 import qualified Elm.Kernel as Kernel
 import qualified Elm.ModuleName as ModuleName
 import qualified Elm.Outline as Outline
-import qualified Ficus.CacheStamp as CacheStamp
-import qualified Ficus.IfaceMark as IfaceMark
-import qualified Ficus.Manifest as Manifest
-import qualified Ficus.ParserCompat as ParserCompat
+import qualified Firmiana.CacheStamp as CacheStamp
+import qualified Firmiana.IfaceMark as IfaceMark
+import qualified Firmiana.Manifest as Manifest
+import qualified Firmiana.ParserCompat as ParserCompat
 import qualified Elm.Package as Pkg
 import qualified Elm.Version as V
-import qualified Ficus.CorePackages as CorePackages
-import qualified Ficus.Flags as Flags
-import qualified Ficus.TypesFile as TypesFile
+import qualified Firmiana.CorePackages as CorePackages
+import qualified Firmiana.Flags as Flags
+import qualified Firmiana.TypesFile as TypesFile
 import qualified File
 import qualified Http
 import qualified Json.Decode as JD
@@ -194,7 +194,7 @@ verifyInstall writer root stuff (Solver.Env cache manager connection registry) o
 load :: File.Writer R.PROJECT -> Reporting.Style -> R.Root -> R.Stuff -> IO (Either Exit.Details Details)
 load writer style root stuff =
   do  newTime <- File.getTime (R.elm_json root)
-      -- Ficus: typed output (`--output=x.types`) recompiles packages from
+      -- Firmiana: typed output (`--output=x.types`) recompiles packages from
       -- source, so the cached details are not used and the old dumps go.
       typedOutput <- Flags.getTypedOutput
       maybeDetails <-
@@ -211,7 +211,7 @@ load writer style root stuff =
         Just details@(Details oldTime _ (BuildID n) _ _ _) ->
           if oldTime == newTime && not (R.manifestConflict root)   -- FFI-a2: the conflict is reported by Outline.read
           then
-            do  newer <- IfaceMark.newerThan stuff n          -- Ficus (FIX-tyext, #2368)
+            do  newer <- IfaceMark.newerThan stuff n          -- Firmiana (FIX-tyext, #2368)
                 return $ Right $
                   case newer of
                     Nothing -> details { _buildID = BuildID (n + 1) }
@@ -226,7 +226,7 @@ load writer style root stuff =
 generate :: File.Writer R.PROJECT -> Reporting.Style -> R.Root -> R.Stuff -> File.Time -> IO (Either Exit.Details Details)
 generate writer style root stuff time =
   Reporting.trackDetails style $ \key ->
-    do  IfaceMark.clear stuff                                    -- Ficus (FIX-tyext)
+    do  IfaceMark.clear stuff                                    -- Firmiana (FIX-tyext)
         result <- initEnv key root stuff
         case result of
           Left exit ->
@@ -268,7 +268,7 @@ initEnv key root stuff =
                   return $ Left $ Exit.DetailsCannotGetRegistry problem
 
                 Right (Solver.Env cache manager connection registry0) ->
-                  do  registry <- GitPackages.addLocked root registry0     -- REG-R1: the git packages of ficus.lock
+                  do  registry <- GitPackages.addLocked root registry0     -- REG-R1: the git packages of firmiana.lock
                       return $ Right (Env key stuff cache manager connection registry, outline)
 
 
@@ -297,7 +297,7 @@ verifyApp writer env time outline@(Outline.AppOutline elmVersion srcDirs direct 
   then
     do  stated <- checkAppDeps outline
         actual <- verifyConstraints env (Map.map Con.exactly stated)
-        -- Ficus (L42): the overlays of elm/json, elm/bytes, elm/parser, elm/random, elm/regex, elm/time (E2), elm/virtual-dom (DOM-b), elm/browser and elm/url (DOM-d) import the
+        -- Firmiana (L42): the overlays of elm/json, elm/bytes, elm/parser, elm/random, elm/regex, elm/time (E2), elm/virtual-dom (DOM-b), elm/browser and elm/url (DOM-d) import the
         -- package, which an application that reaches it only through another package lists as indirect: for a build to C (or
         -- `.mono`) these count as direct here, so that their interfaces are public. Build.checkModule lets only the overlay
         -- modules import them (Flags.getOverlayOnlyPkgs): for the program Elm's rule is unchanged.
@@ -478,17 +478,17 @@ type Fingerprint =
 -- BUILD
 
 
--- Ficus (CACHE-1): the compiled package, in a file of Ficus's own. The package cache is shared with Elm (sources, docs.json,
--- registry.dat); Elm's artifacts.dat is neither read nor written, so that nothing Ficus compiles reaches an Elm build.
+-- Firmiana (CACHE-1): the compiled package, in a file of Firmiana's own. The package cache is shared with Elm (sources, docs.json,
+-- registry.dat); Elm's artifacts.dat is neither read nor written, so that nothing Firmiana compiles reaches an Elm build.
 artifactsPath :: R.PackageCache -> Pkg.Name -> V.Version -> FilePath
 artifactsPath cache pkg vsn =
-  R.package cache pkg vsn </> "artifacts-ficus.dat"
+  R.package cache pkg vsn </> "artifacts-firmiana.dat"
 
 
 build :: File.Writer R.PACKAGES -> Reporting.DKey -> R.PackageCache -> Maybe R.Stuff -> Cell.Cell (Map.Map Pkg.Name (Fork.SafeMVar Dep)) -> Pkg.Name -> Solver.Details -> Fingerprint -> Set.Set Fingerprint -> IO Dep
 build writer key cache typed depsMVar pkg (Solver.Details vsn _) f fs =
   do  eitherOutline <- Outline.read (R.packageRoot cache pkg vsn)
-      -- FFI-a2: a dependency whose manifest has "ficus"."c-ffi" is refused (packages carrying C come in FFI-a3)
+      -- FFI-a2: a dependency whose manifest has "firmiana"."c-ffi" is refused (packages carrying C come in FFI-a3)
       carries <- Manifest.carriesC (R.elm_json (R.packageRoot cache pkg vsn))
       case eitherOutline of
         Right _ | carries ->
@@ -512,18 +512,18 @@ build writer key cache typed depsMVar pkg (Solver.Details vsn _) f fs =
                       return $ Left $ Nothing
 
                 Right directArtifacts ->
-                  do  -- Ficus (G43): in a build to C a core package replaces the Elm package of the same name (version inside its range)
+                  do  -- Firmiana (G43): in a build to C a core package replaces the Elm package of the same name (version inside its range)
                       useCore <- Flags.getCorePackages
                       keep <- Flags.getKeepModules
                       src <-
                         case (typed, CorePackages.substitute pkg vsn) of
                           (Just st, Just core) | useCore && keep ->
                             do  dir <- CorePackages.writeSource (R.packageTypesDir st) pkg core
-                                hPutStrLn stderr ("Ficus: " ++ Pkg.toChars pkg ++ " " ++ V.toChars vsn ++ " is replaced by the core package")
+                                hPutStrLn stderr ("Firmiana: " ++ Pkg.toChars pkg ++ " " ++ V.toChars vsn ++ " is replaced by the core package")
                                 return dir
                           _ -> return (R.package cache pkg vsn </> "src")
                       let foreignDeps = gatherForeignInterfaces directArtifacts
-                      -- Ficus (COMPAT-a C1): elm/parser 1.0.0's Parser.Advanced, public for the parser overlay (Ficus.ParserCompat)
+                      -- Firmiana (COMPAT-a C1): elm/parser 1.0.0's Parser.Advanced, public for the parser overlay (Firmiana.ParserCompat)
                       exposedDict <- ParserCompat.exposedFor keep pkg (Map.fromKeys (\_ -> ()) (Outline.flattenExposed exposed))
                       docsStatus <- if Maybe.isJust typed then return DocsNotNeeded else getDocsStatus cache pkg vsn
                       mvar <- Cell.newEmpty
@@ -642,7 +642,7 @@ type StatusDict =
 
 data Status
   = SLocal DocsStatus (Map.Map Module.Name ()) Src.Module
-  | SOverlay DocsStatus (Map.Map Module.Name ()) Src.Module      -- a module of the Ficus overlay, compiled as `author/project` (FIX2)
+  | SOverlay DocsStatus (Map.Map Module.Name ()) Src.Module      -- a module of the Firmiana overlay, compiled as `author/project` (FIX2)
   | SForeign I.Interface
   | SKernelLocal [Kernel.Chunk]
   | SKernelForeign
@@ -673,10 +673,10 @@ crawlModule foreignDeps mvar pkg src docsStatus name () =
             crawlOverlay foreignDeps mvar pkg src docsStatus name
 
 
--- Ficus (FIX2): a package of a build to C may import a module that Ficus adds to the core library (the overlay directory: Vector).
+-- Firmiana (FIX2): a package of a build to C may import a module that Firmiana adds to the core library (the overlay directory: Vector).
 -- It is searched for only when the package has no module of that name and no dependency exposes one (the yield rule of Build.crawlModule
 -- holds here too). The module is compiled as part of the package but under the name of the application's dummy package, so that its
--- types and definitions are those of the module `Vector` that the program itself imports (the ids of Ficus.Mono.Overlay are
+-- types and definitions are those of the module `Vector` that the program itself imports (the ids of Firmiana.Mono.Overlay are
 -- `author/project:Vector.*`): the types of the package and of the program agree. A build to JavaScript has no overlay directory.
 crawlOverlay :: Map.Map Module.Name ForeignInterface -> Cell.Cell StatusDict -> Pkg.Name -> FilePath -> DocsStatus -> Module.Name -> IO (Maybe Status)
 crawlOverlay foreignDeps mvar pkg src docsStatus name =
@@ -725,7 +725,7 @@ noteSurrogate bytes err =
   let
     report = Syntax.toReport (Code.toSource bytes) err
   in
-  if Flags.ficusChecks () && "This is a surrogate, not a character" `List.isInfixOf` RDoc.toString (Report._message report)
+  if Flags.firmianaChecks () && "This is a surrogate, not a character" `List.isInfixOf` RDoc.toString (Report._message report)
     then Just (SSurrogate report)
     else Nothing
 
@@ -791,7 +791,7 @@ compile =
   compileIn Mode.elm
 
 
--- Ficus (fix/elm-mode): a module of the overlay is Ficus code (Canonicalize.Mode: built-in `List.List`); a module of a package is
+-- Firmiana (fix/elm-mode): a module of the overlay is Firmiana code (Canonicalize.Mode: built-in `List.List`); a module of a package is
 -- Elm code
 compileIn :: Mode.Mode -> Maybe (File.Writer R.PACKAGES, R.Stuff) -> Pkg.Name -> Cell.Cell (Map.Map Module.Name (Fork.SafeMVar (Maybe Result))) -> Module.Name -> Status -> IO (Maybe Result)
 compileIn mode typed pkg mvar name status =
@@ -809,9 +809,9 @@ compileIn mode typed pkg mvar name status =
             Just results ->
               case typed of
                 Nothing ->
-                  -- Ficus (JS-d3): a module of a package is elaborated for JavaScript as a project module is (an Elm module
+                  -- Firmiana (JS-d3): a module of a package is elaborated for JavaScript as a project module is (an Elm module
                   -- gets exactly what `Compile.compile` gives: JsElab.needed is False without members); not an overlay
-                  -- module (its kernels are the members).  `mode` (fix/elm-mode) is Ficus for the overlay, Elm otherwise
+                  -- module (its kernels are the members).  `mode` (fix/elm-mode) is Firmiana for the overlay, Elm otherwise
                   case (if pkg == Pkg.dummyName then Compile.compileWith mode else Compile.compileJs mode) pkg (Map.mapMaybe getInterface results) modul of
                     Left _ ->
                       return Nothing
@@ -845,7 +845,7 @@ compileIn mode typed pkg mvar name status =
       return Nothing        -- not reached: a package with such a module is not compiled
 
 
--- Ficus: the interface of a module is evaluated in full by the thread that compiled the module, before the threads
+-- Firmiana: the interface of a module is evaluated in full by the thread that compiled the module, before the threads
 -- of the modules that import it read it; several threads forcing one lazily built interface at once can deadlock
 -- ("thread blocked indefinitely in an MVar operation": two of them block on thunks the other one has claimed)
 forceInterface :: I.Interface -> IO I.Interface

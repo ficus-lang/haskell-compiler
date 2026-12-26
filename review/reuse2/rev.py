@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""REUSE2-REV: compile one .fic program with every setting of the three REUSE-2 switches and run each C text
-under ASan+UBSan and under FIC_CHECK + FIC_DROP_ALL + FIC_STATS; the outputs must be equal across the settings
+"""REUSE2-REV: compile one .fmn program with every setting of the three REUSE-2 switches and run each C text
+under ASan+UBSan and under FMN_CHECK + FMN_DROP_ALL + FMN_STATS; the outputs must be equal across the settings
 (and to --expect FILE when given), no sanitizer report, 0 live objects.
 
-  rev.py SRC.fic [--mt] [--cc gcc,clang] [--only all,off] [--expect FILE] [--mutate nK] [--keep]
+  rev.py SRC.fmn [--mt] [--cc gcc,clang] [--only all,off] [--expect FILE] [--mutate nK] [--keep]
 Run it inside one systemd-run scope (MemoryMax). Scratch: $S (default /home/gordon/claude-tmp/reuse2rev)."""
 import argparse, hashlib, os, re, shutil, subprocess, sys
 
@@ -13,13 +13,13 @@ W = os.path.abspath(os.path.join(R, ".."))
 S = os.environ.get("S", "/home/gordon/claude-tmp/reuse2rev")
 CONFIGS = {
     "all": {},
-    "noD": {"FICUS_NO_VOLATILE_LOADS": "1"},
-    "noA": {"FICUS_NO_REUSE_TREES": "1"},
-    "noB": {"FICUS_BORROW_REUSE": "0"},
-    "noAB": {"FICUS_NO_REUSE_TREES": "1", "FICUS_BORROW_REUSE": "0"},
-    "off": {"FICUS_NO_VOLATILE_LOADS": "1", "FICUS_NO_REUSE_TREES": "1", "FICUS_BORROW_REUSE": "0"},
+    "noD": {"FIRMIANA_NO_VOLATILE_LOADS": "1"},
+    "noA": {"FIRMIANA_NO_REUSE_TREES": "1"},
+    "noB": {"FIRMIANA_BORROW_REUSE": "0"},
+    "noAB": {"FIRMIANA_NO_REUSE_TREES": "1", "FIRMIANA_BORROW_REUSE": "0"},
+    "off": {"FIRMIANA_NO_VOLATILE_LOADS": "1", "FIRMIANA_NO_REUSE_TREES": "1", "FIRMIANA_BORROW_REUSE": "0"},
 }
-ELM_JSON = open(os.path.join(R, "ficus-tests", "reusetree", "elm.json")).read()
+ELM_JSON = open(os.path.join(R, "firmiana-tests", "reusetree", "elm.json")).read()
 
 
 def main():
@@ -34,7 +34,7 @@ def main():
     shutil.rmtree(work, ignore_errors=True); os.makedirs(os.path.join(work, "src"))
     shutil.copy(a.src, os.path.join(work, "src"))
     for extra in os.listdir(os.path.dirname(os.path.abspath(a.src))):
-        if extra.endswith(".fic") and extra != os.path.basename(a.src) and extra.startswith("Lib"):
+        if extra.endswith(".fmn") and extra != os.path.basename(a.src) and extra.startswith("Lib"):
             shutil.copy(os.path.join(os.path.dirname(os.path.abspath(a.src)), extra), os.path.join(work, "src"))
     open(os.path.join(work, "elm.json"), "w").write(ELM_JSON)
     home = os.path.join(S, "home")
@@ -44,20 +44,20 @@ def main():
     bad = 0; outs = {}; stats = {}
     for name in a.only.split(","):
         env = dict(os.environ, ELM_HOME=home, **CONFIGS[name])
-        env.pop("FICUS_HOME", None)
-        if a.mt: env["FICUS_MT"] = "1"
-        if a.mutate: env["FICUS_RC_MUTATE"] = a.mutate
+        env.pop("FIRMIANA_HOME", None)
+        if a.mt: env["FIRMIANA_MT"] = "1"
+        if a.mutate: env["FIRMIANA_RC_MUTATE"] = a.mutate
         c = os.path.join(work, name + ".c")
-        p = subprocess.run([a.elm, "make", "src/" + mod + ".fic", "--output=" + c, "--rc"], cwd=work, env=env, capture_output=True)
+        p = subprocess.run([a.elm, "make", "src/" + mod + ".fmn", "--output=" + c, "--rc"], cwd=work, env=env, capture_output=True)
         if p.returncode != 0:
             print("FAIL %s %s: compiler exit %d: %s" % (mod, name, p.returncode, (p.stdout + p.stderr).decode()[-600:])); bad += 1; continue
         text = open(c, encoding="utf-8", errors="replace").read()
-        body = text[text.rfind("fic_format.h"):] if False else text
+        body = text[text.rfind("fmn_format.h"):] if False else text
         stats[name] = {"vol": body.count(" volatile *)&"), "reuse": len(re.findall(r"if \(rc_\d+ != NULL\) \{", body)), "sha": hashlib.sha256(text.encode()).hexdigest()[:8]}
         for cc in a.cc.split(","):
-            builds = [("chk", ["-O2", "-DFIC_CHECK", "-DFIC_DROP_ALL", "-DFIC_STATS"])]
+            builds = [("chk", ["-O2", "-DFMN_CHECK", "-DFMN_DROP_ALL", "-DFMN_STATS"])]
             if not a.no_san:
-                builds.append(("san", ["-O1", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g", "-DFIC_NO_POOL"] + (["-fuse-ld=bfd"] if cc == "clang" else ["-Wno-maybe-uninitialized"])))
+                builds.append(("san", ["-O1", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g", "-DFMN_NO_POOL"] + (["-fuse-ld=bfd"] if cc == "clang" else ["-Wno-maybe-uninitialized"])))
             for kind, flags in builds:
                 exe = os.path.join(work, "%s_%s_%s" % (name, cc, kind))
                 b = subprocess.run([cc, "-std=c99", "-pedantic", "-Wall", "-Wextra", "-Wno-unused-function", "-ffp-contract=off", *flags, "-I", rt, c, "-o", exe, "-lm"] + (["-pthread"] if a.mt else []), capture_output=True)
@@ -69,14 +69,14 @@ def main():
                 except subprocess.TimeoutExpired:
                     print("FAIL %s %s %s %s: timeout" % (mod, name, cc, kind)); bad += 1; continue
                 err = r.stderr.decode("utf-8", "replace")
-                out = r.stdout.decode("utf-8", "replace") + "".join(l + "\n" for l in err.splitlines() if not l.startswith(("FIC_STATS", "FIC_DROP_ALL")) and kind == "chk")
-                outs.setdefault(out if kind == "chk" else r.stdout.decode("utf-8", "replace") + "".join(l + "\n" for l in err.splitlines() if not l.startswith(("FIC_STATS", "FIC_DROP_ALL")) and "==" not in l[:3]), []).append((name, cc, kind))
+                out = r.stdout.decode("utf-8", "replace") + "".join(l + "\n" for l in err.splitlines() if not l.startswith(("FMN_STATS", "FMN_DROP_ALL")) and kind == "chk")
+                outs.setdefault(out if kind == "chk" else r.stdout.decode("utf-8", "replace") + "".join(l + "\n" for l in err.splitlines() if not l.startswith(("FMN_STATS", "FMN_DROP_ALL")) and "==" not in l[:3]), []).append((name, cc, kind))
                 if r.returncode != 0:
                     print("FAIL %s %s %s %s: exit %d: %s" % (mod, name, cc, kind, r.returncode, err[-900:])); bad += 1; continue
                 if kind == "chk":
                     if " 0 bad, 0 live" not in err:
-                        print("FAIL %s %s %s: FIC_DROP_ALL: %s" % (mod, name, cc, err[-300:])); bad += 1
-                    m = [l for l in err.splitlines() if l.startswith("FIC_STATS")]
+                        print("FAIL %s %s %s: FMN_DROP_ALL: %s" % (mod, name, cc, err[-300:])); bad += 1
+                    m = [l for l in err.splitlines() if l.startswith("FMN_STATS")]
                     if cc == "gcc" and m: stats[name]["stats"] = m[-1]
                     if m and " live 0 " not in m[-1]:
                         print("FAIL %s %s %s: live objects: %s" % (mod, name, cc, m[-1])); bad += 1

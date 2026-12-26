@@ -6,9 +6,9 @@ binary bin/elmficHOIST1. C and WASM only; JS unchanged.
 ## What it does
 
 A self tail recursive function that owns a vector parameter, passes it (updated) to its own tail call and never shares it in the
-loop tests its count once, at entry: `v = fic_vector_own(v, "site")` copies a shared vector there (as its first update would
+loop tests its count once, at entry: `v = fmn_vector_own(v, "site")` copies a shared vector there (as its first update would
 have done, keeping the capacity), and every update in the loop writes without a test (`KnownUnique`;
-`FIC_CHECK_UNIQUE` aborts under `-DFIC_CHECK` if the claim is ever wrong).
+`FMN_CHECK_UNIQUE` aborts under `-DFMN_CHECK` if the claim is ever wrong).
 
 - **Unique clones.** A callee that receives a family member at an owned parameter gets a clone that assumes the argument
   unique (`ucAssumed`), so updates two calls deep (GOURDON: markStride → markBit → Vector.update) also lose their test.
@@ -17,8 +17,8 @@ have done, keeping the capacity), and every update in the loop writes without a 
   call to a loop that tests the same vector at its own entry does not count, so the outer loop does not copy, and no copy is made
   when the inner loop is never called. Without this rule fannkuch's `flips` made 9! extra copies.
 
-Modules: `Ficus.Mono.Hoist` (the search: families, keys, greatest fixpoints), `Ficus.Mono.HoistCheck` (the independent proof,
-inside `Ficus.Mono.RcCheck`), `Ir.UniqueClaim` (`mpUnique`), CGen (`gUniq`, entry line), `runtime/fic_vector.h` (`fic_vector_own`).
+Modules: `Firmiana.Mono.Hoist` (the search: families, keys, greatest fixpoints), `Firmiana.Mono.HoistCheck` (the independent proof,
+inside `Firmiana.Mono.RcCheck`), `Ir.UniqueClaim` (`mpUnique`), CGen (`gUniq`, entry line), `runtime/fmn_vector.h` (`fmn_vector_own`).
 
 ## Accepted and refused (HoistCheck)
 
@@ -47,16 +47,16 @@ Also refused:
 - `MOwn` on a family member;
 - any name bound twice.
 
-The checker rejects every claim it cannot prove. It also rejects all injected faults (`FICUS_RC_MUTATE=hN`: a root forgotten, a
+The checker rejects every claim it cannot prove. It also rejects all injected faults (`FIRMIANA_RC_MUTATE=hN`: a root forgotten, a
 dup and drop added to the body, a shared local claimed unique).
 
 ## Modes and switches
 
 - Default: copy at entry (the decided form).
-- `FICUS_HOIST_DISPATCH=1`: at entry, `if (v->rc == 1) return f_unique(...)`; a shared vector runs the unchanged checked body.
+- `FIRMIANA_HOIST_DISPATCH=1`: at entry, `if (v->rc == 1) return f_unique(...)`; a shared vector runs the unchanged checked body.
   Measured slower: the second copy of each loop defeats GCC's inlining and constant propagation (fannkuch 232 → 247 ms). A test
   in the self tail call cost gourdon +46%, so it was removed. Kept only for comparison.
-- `FICUS_NO_HOIST=1` turns the pass off.
+- `FIRMIANA_NO_HOIST=1` turns the pass off.
 
 ## Measurements (median of 5, -O2 -ffp-contract=off; base = elmficHead = a5fb266c sources)
 
@@ -74,11 +74,11 @@ vec_copy is unchanged everywhere (no extra copies). All outputs are equal to the
 
 ## Tests
 
-`ficus-tests/hoist1/run.py --elm BIN [--san] [--dispatch]` runs 16 cases (A1-A8 accepted, R1-R8 refused). Each case:
+`firmiana-tests/hoist1/run.py --elm BIN [--san] [--dispatch]` runs 16 cases (A1-A8 accepted, R1-R8 refused). Each case:
 
 - checks the C of the named functions;
-- runs with `-DFIC_CHECK -DFIC_DROP_ALL -DFIC_STATS`, plus ASan+UBSan with --san;
-- compares the output with `FICUS_NO_HOIST=1`;
+- runs with `-DFMN_CHECK -DFMN_DROP_ALL -DFMN_STATS`, plus ASan+UBSan with --san;
+- compares the output with `FIRMIANA_NO_HOIST=1`;
 - requires every hN fault to be rejected.
 
 Result: 16/16 in both modes under sanitizers.
@@ -87,8 +87,8 @@ Result: 16/16 in both modes under sanitizers.
 
 Expected differences against the merge base:
 
-- Every program that embeds `runtime/fic_vector.h` gains the `fic_vector_own` hunk (in the suite only wordfreq, both modes;
-  listed in `ficus-tests/identity-expect.txt`).
+- Every program that embeds `runtime/fmn_vector.h` gains the `fmn_vector_own` hunk (in the suite only wordfreq, both modes;
+  listed in `firmiana-tests/identity-expect.txt`).
 - Programs with qualifying vector loops also differ in those functions: the entry line, updates without a test, unique clones
   (new clone numbers after the existing ones, placed after their origin).
 - effects3, e2review and dx0 are identical.

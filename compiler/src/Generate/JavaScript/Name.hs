@@ -111,13 +111,13 @@ makeTemp name =
   Name ("$temp$" <> N.toBuilder name)
 
 
--- Ficus LAZY-doc: the parameter of a tail-call loop that runs on locals (Expression.generateTailDef)
+-- Firmiana LAZY-doc: the parameter of a tail-call loop that runs on locals (Expression.generateTailDef)
 makeParam :: N.Name -> Name
 makeParam name =
   Name ("$param$" <> N.toBuilder name)
 
 
--- Ficus COMPAT-2: the next argument, and the other variables, of a tail-call loop that makes closures (Ficus.JsTailClosure)
+-- Firmiana COMPAT-2: the next argument, and the other variables, of a tail-call loop that makes closures (Firmiana.JsTailClosure)
 makeNext :: N.Name -> Name
 makeNext name =
   Name ("$next$" <> N.toBuilder name)

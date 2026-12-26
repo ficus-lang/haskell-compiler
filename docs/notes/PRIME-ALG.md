@@ -1,7 +1,7 @@
 # PRIME-ALG: closing the source-level part of the prime gap
 
 The two release gate programs are `countsplit` (`bench/gourdon`): Gourdon's prime counting and the
-page-segmented sieve. This slice changes no compiler and no runtime: only their Ficus source, plus
+page-segmented sieve. This slice changes no compiler and no runtime: only their Firmiana source, plus
 a stand-in that shows what the coming compiler work is worth. Binary `bin/elmficINTEG26`;
 worktree `ficcus-haskell-compiler-mtm`, branch `perf/prime-alg` from `measure/mt` (MT-MEASURE).
 
@@ -90,7 +90,7 @@ is another OR pass over the page, and `orWords` is a word read, OR and write wit
   `countsplit -a ALPHA LIMIT` was added so this can be re-checked after the cull changes.
 * **Autovectorization.** Tested, not assumed. With `-O3` gcc vectorizes 3 loops of the whole
   program, all of them in the runtime, and none of the page sums: it reports "unsupported control
-  flow in loop" for the range test's branch and "statement clobbers memory" for the `fic_vector_set`
+  flow in loop" for the range test's branch and "statement clobbers memory" for the `fmn_vector_set`
   fallback that every `Vector.set` carries. Removing the range tests (the stand-in) lets it
   vectorize one more loop. Zen 4 has vector population count, and `-mavx512vpopcntdq -mavx512vl`
   does cut instructions (105.4 to 98.8 G, and 86.6 to 80.5 G with the stand-in) but not cycles

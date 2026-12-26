@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""e1.py --compiler FICUS --work DIR: the size of the self-hosted compiler's C and the peak memory of running it, with the typed
-closure entries of CLO-RET off (FICUS_NO_CLORET=1, or the switch given by --off) and on, from the same translated sources. Run it under the exclusive gate lock:
+"""e1.py --compiler FIRMIANA --work DIR: the size of the self-hosted compiler's C and the peak memory of running it, with the typed
+closure entries of CLO-RET off (FIRMIANA_NO_CLORET=1, or the switch given by --off) and on, from the same translated sources. Run it under the exclusive gate lock:
 
-    bash ficus-tests/gatelock.sh run -x cr1-e1 python3 bench/clo-ret/e1.py --compiler ABS --work DIR
+    bash firmiana-tests/gatelock.sh run -x cr1-e1 python3 bench/clo-ret/e1.py --compiler ABS --work DIR
 
-It builds the HIE files and t5 (as ficus-tests/t5/fixedpoint_gate.py), translates once (e1build.py, gcc -O1), makes the second C
+It builds the HIE files and t5 (as firmiana-tests/t5/fixedpoint_gate.py), translates once (e1build.py, gcc -O1), makes the second C
 with the switch off, then lets each of the two executables compile the same project: CPU time, instructions:u and peak memory.
 DIR/e1.json has the numbers. Every program runs under systemd-run (MemoryMax=10G, no swap)."""
 import argparse, json, os, shutil, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-T5 = os.path.join(ROOT, "ficus-tests", "t5")
+T5 = os.path.join(ROOT, "firmiana-tests", "t5")
 sys.path.insert(0, T5)
-sys.path.insert(0, os.path.join(ROOT, "ficus-tools", "t5", "check"))
+sys.path.insert(0, os.path.join(ROOT, "firmiana-tools", "t5", "check"))
 import e1build, fixedpoint_gate, kernels
 
 
@@ -21,7 +21,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--compiler", required=True)
     ap.add_argument("--work", required=True)
-    ap.add_argument("--off", default="FICUS_NO_CLORET", help="the switch that makes the first C (CR-2 and CR-3: FICUS_NO_CLOSLOTS)")
+    ap.add_argument("--off", default="FIRMIANA_NO_CLORET", help="the switch that makes the first C (CR-2 and CR-3: FIRMIANA_NO_CLOSLOTS)")
     a = ap.parse_args()
     work = os.path.abspath(a.work); os.makedirs(work, exist_ok=True)
     compiler = os.path.abspath(a.compiler)
@@ -52,26 +52,26 @@ def main():
     def fresh(name):
         d = os.path.join(work, name); shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
         project = kernels.project(os.path.join(d, "project"), [os.path.join(s1, "translated"), os.path.join(s1, "lib")])
-        env = dict(os.environ, FICUS_SELFHOST="1", ELM_HOME=kernels.home(d))
-        env.pop("FICUS_HOME", None)
+        env = dict(os.environ, FIRMIANA_SELFHOST="1", ELM_HOME=kernels.home(d))
+        env.pop("FIRMIANA_HOME", None)
         return project, env
 
     def gcc(name, d):
-        cmd = (["gcc", "-O1", "-w", "-ffp-contract=off", "ficus-e1.c"] + kernels.sources() + [os.path.join(s1, "t5_assets.c")]
-               + ["-I" + os.path.join(ROOT, "runtime"), "-o", "ficus-e1", "-lm", "-lpthread", "-lz", "-lcurl"])
+        cmd = (["gcc", "-O1", "-w", "-ffp-contract=off", "firmiana-e1.c"] + kernels.sources() + [os.path.join(s1, "t5_assets.c")]
+               + ["-I" + os.path.join(ROOT, "runtime"), "-o", "firmiana-e1", "-lm", "-lpthread", "-lz", "-lcurl"])
         step(name, cmd, d, dict(os.environ))
 
     off, env = fresh("off")
-    step("off_c", [compiler, "make", "src/Terminal/SelfMain.fic", "--output=ficus-e1.c"], off, dict(env, **{a.off: "1"}))
+    step("off_c", [compiler, "make", "src/Terminal/SelfMain.fmn", "--output=firmiana-e1.c"], off, dict(env, **{a.off: "1"}))
     gcc("off_gcc", off)
     on = os.path.join(s1, "project")
-    exes = {"off": os.path.join(off, "ficus-e1"), "on": os.path.join(on, "ficus-e1")}
+    exes = {"off": os.path.join(off, "firmiana-e1"), "on": os.path.join(on, "firmiana-e1")}
     for n in (1, 2, 3):
         for side in ("off", "on"):
             project, env = fresh("run")
-            step("%s_run%d" % (side, n), [exes[side], "make", "src/Terminal/SelfMain.fic", "--output=ficus-e1.c"], project, env, perf=True)
+            step("%s_run%d" % (side, n), [exes[side], "make", "src/Terminal/SelfMain.fmn", "--output=firmiana-e1.c"], project, env, perf=True)
     for side, d in (("off", off), ("on", on)):
-        c = os.path.join(d, "ficus-e1.c")
+        c = os.path.join(d, "firmiana-e1.c")
         text = open(c, errors="replace").read()
         results[side] = {"c_bytes": os.path.getsize(c), "c_lines": text.count("\n"), "tested_calls": text.count("->rsig == "),
                          "exe_bytes": os.path.getsize(exes[side])}

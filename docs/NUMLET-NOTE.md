@@ -26,7 +26,7 @@ right hand side was still evaluated at Int: `{ p = 2 ^ 70 }` printed 0, Elm prin
 
 ## The change
 
-`Ficus.Mono.Spec.DestructNumber.destructNumbers` (called from `Can.LetDestruct` in `Spec/Expr.hs`): for every name the pattern
+`Firmiana.Mono.Spec.DestructNumber.destructNumbers` (called from `Can.LetDestruct` in `Spec/Expr.hs`): for every name the pattern
 binds (variable, `as`, constructor and tuple parts, record pattern fields) it matches the recorded type of the pattern node
 (the scheme) against the recorded type at each use of the name in the body (`matchT`, the instance), and collects the exact
 type of every dead `number` variable. A variable whose uses all have the same exact type other than Int is added to the
@@ -41,12 +41,12 @@ Nothing else changes (the entries are only for variables that this clone does no
 * A use inside a polymorphic local function (the instance is a variable of that function, not an exact type here): same.
 * A use as the right hand side of another destructuring let (`{ w } = { w = Id (2 ^ 70) }` then `(Id v) = w`): that use is an instance with a
   variable of the second pattern. INTEG-12 left it at the 64-bit Int (`Id 0` where Elm prints `Id 1.1805916207174113e+21`, decision rev 775);
-  with COMPAT-fix1's copies that Int copy was also read as a Float (gcc and clang printed different numbers, ficus-post-28). INTEG-13
+  with COMPAT-fix1's copies that Int copy was also read as a Float (gcc and clang printed different numbers, firmiana-post-28). INTEG-13
   (`Spec.DestructShared`): the variable is read off the uses of the second pattern's names (`v : Float`), so there is one Float copy and the
-  output is Elm's. `eraseDefault` in `ficus-tests/numlet` and `compatfix1/N1SharedLet` (a type that ERASE-1 does not erase) hold it.
+  output is Elm's. `eraseDefault` in `firmiana-tests/numlet` and `compatfix1/N1SharedLet` (a type that ERASE-1 does not erase) hold it.
 * A variable that no use fixes (no use, or only dead uses) stays at Int.
 
 ## Tests
 
-* `ficus-tests/numlet` (examples step): nine functions (and eraseDefault), Elm's output in `expected/numlet.out`, gcc and clang, `--no-rc` and with
-  FICTEST_RC=1 (`ex-rcsan`).
+* `firmiana-tests/numlet` (examples step): nine functions (and eraseDefault), Elm's output in `expected/numlet.out`, gcc and clang, `--no-rc` and with
+  FMNTEST_RC=1 (`ex-rcsan`).

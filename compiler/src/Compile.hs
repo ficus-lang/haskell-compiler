@@ -16,7 +16,7 @@ import qualified Data.Map as Map
 import qualified Data.Set as Set
 import qualified Data.NonEmptyList as NE
 import qualified Data.OneOrMore as OneOrMore
-import qualified Ficus.Timings as Timings
+import qualified Firmiana.Timings as Timings
 import qualified Reporting.Error.Canonicalize as CanonicalizeError
 
 import qualified AST.Source as Src
@@ -30,12 +30,12 @@ import qualified AST.Prim.Name as N
 import qualified Canonicalize.Module as Canonicalize
 import qualified Canonicalize.Mode as Mode
 import qualified Elm.Interface as I
-import qualified Ficus.JsElab as JsElab
-import qualified Ficus.JsVecElab as JsVecElab
-import qualified Ficus.JsElab.Types as JsTypes
-import qualified Ficus.Flags as Flags
-import qualified Ficus.Mono.Sized as Sized
-import qualified Ficus.WideLit as WideLit
+import qualified Firmiana.JsElab as JsElab
+import qualified Firmiana.JsVecElab as JsVecElab
+import qualified Firmiana.JsElab.Types as JsTypes
+import qualified Firmiana.Flags as Flags
+import qualified Firmiana.Mono.Sized as Sized
+import qualified Firmiana.WideLit as WideLit
 import qualified Elm.Package as Pkg
 import qualified Nitpick.PatternMatches as PatternMatches
 import qualified Optimize.Module as Optimize
@@ -72,7 +72,7 @@ compile =
   compileWith Mode.elm
 
 
--- | Ficus: the mode tells a `.fic` module from a `.elm` one and lets the ports carry the Ficus payload types (E3c;
+-- | Firmiana: the mode tells a `.fmn` module from a `.elm` one and lets the ports carry the Firmiana payload types (E3c;
 -- Canonicalize.Mode; Build.compile gives it)
 compileWith :: Mode.Mode -> Pkg.Name -> Map.Map Module.Name I.Interface -> Src.Module -> Either E.Error Artifacts
 compileWith mode pkg ifaces modul =
@@ -86,7 +86,7 @@ compileWith mode pkg ifaces modul =
 
 
 
--- Ficus: the same phases with the type recorder switched on. The extra
+-- Firmiana: the same phases with the type recorder switched on. The extra
 -- result holds the type of every expression and pattern node.
 compileTyped :: Pkg.Name -> Map.Map Module.Name I.Interface -> Src.Module -> Either E.Error (Artifacts, Readout.Typed)
 compileTyped =
@@ -105,9 +105,9 @@ compileTypedWith mode pkg ifaces modul =
 
 
 
--- Ficus (JS-d1): `compile` for a build to JavaScript.  A module that the JavaScript output would refuse (or that calls a
+-- Firmiana (JS-d1): `compile` for a build to JavaScript.  A module that the JavaScript output would refuse (or that calls a
 -- constrained function) is type checked again with the recorder, and its objects are made from the elaborated module
--- (Ficus.JsElab); the canonical module, the annotations and so the interface are those of `compile`.  Every other module
+-- (Firmiana.JsElab); the canonical module, the annotations and so the interface are those of `compile`.  Every other module
 -- (every Elm module) gets exactly what `compile` gives.
 compileJs :: Mode.Mode -> Pkg.Name -> Map.Map Module.Name I.Interface -> Src.Module -> Either E.Error Artifacts
 compileJs mode pkg ifaces modul =
@@ -118,7 +118,7 @@ compileJs mode pkg ifaces modul =
       let localizer = Localizer.fromModule modul
       let (annotations, objects@(Opt.LocalGraph _ nodes _)) = markCustomOperators localizer canonical annotations0 objects0
       let table = Members.toTable ifaces canonical
-      -- (JS-c2) a module that uses the overlay's Vector picks the element kind of each kernel use (Ficus.JsVecElab)
+      -- (JS-c2) a module that uses the overlay's Vector picks the element kind of each kernel use (Firmiana.JsVecElab)
       let vec = JsVecElab.needed ifaces canonical
       if not (JsElab.needed (NitpickConstraints.constrainedNodes nodes) table canonical)
         then
@@ -142,7 +142,7 @@ compileJs mode pkg ifaces modul =
               -- (JS-d3, rule 5) an inferred definition that got its hidden parameters loses its refusal marker (A5a D6)
               let annotations2 = foldr Map.delete annotations1 (JsElab._inferred result)
               -- (JS-d3, scope 5) a module that defines `eq` is no longer refused as a whole: `==` was elaborated, and
-              -- Generate checks the polymorphic uses (Ficus.JsEqCheck)
+              -- Generate checks the polymorphic uses (Firmiana.JsEqCheck)
               let (_, objects2) = markCustomOperatorsWith False localizer canonical annotations2 objects1
               return (Artifacts canonical annotations (JsElab.stamp (Can._name canonical) (JsElab._refusals result) (JsElab._facts result) objects2))
 
@@ -161,7 +161,7 @@ canonicalize mode pkg ifaces modul =
       Left $ E.BadNames errors
 
 
--- Ficus (ATTACH A2): the solver gets the table of the members the module can see, and the annotation of a
+-- Firmiana (ATTACH A2): the solver gets the table of the members the module can see, and the annotation of a
 -- constrained definition becomes its constrained scheme (Type.Members, AST.Constraints)
 typeCheck :: Map.Map Module.Name I.Interface -> Src.Module -> Can.Module -> Either E.Error (Map.Map N.Name Can.Annotation)
 typeCheck ifaces modul canonical =
@@ -197,7 +197,7 @@ typeCheckTypedM ifaces canonical =
               return (Right (Map.union (Members.wrapAnnotations canonical annotations) (Members.embedded ifaces), typed))
 
 
--- Ficus (ATTACH A3): a module that uses operators at a custom type gets a marker node in its object graph (the
+-- Firmiana (ATTACH A3): a module that uses operators at a custom type gets a marker node in its object graph (the
 -- JavaScript output refuses it, Nitpick.Constraints); the annotation the solver made for the marker is dropped
 markCustomOperators :: Localizer.Localizer -> Can.Module -> Map.Map N.Name Can.Annotation -> Opt.LocalGraph -> (Map.Map N.Name Can.Annotation, Opt.LocalGraph)
 markCustomOperators =
@@ -207,8 +207,8 @@ markCustomOperators =
 markCustomOperatorsWith :: Bool -> Localizer.Localizer -> Can.Module -> Map.Map N.Name Can.Annotation -> Opt.LocalGraph -> (Map.Map N.Name Can.Annotation, Opt.LocalGraph)
 markCustomOperatorsWith eqRefused localizer canonical@(Can.Module home _ _ _ _ _ _ _) annotations1 objects =
   markCustomOperators1 eqRefused canonical (Map.filterWithKey (\name _ -> Derive.markerText name == Nothing) annotations1)
-    (NitpickConstraints.markSelectors (NitpickConstraints.markInferred localizer home annotations1 objects))     -- Ficus (A5a, D6; A5b; A5c B3)
-  -- Ficus (A4a): the markers of the `derive` lines (Canonicalize.Derive) stay in the object graph, not in the interface
+    (NitpickConstraints.markSelectors (NitpickConstraints.markInferred localizer home annotations1 objects))     -- Firmiana (A5a, D6; A5b; A5c B3)
+  -- Firmiana (A4a): the markers of the `derive` lines (Canonicalize.Derive) stay in the object graph, not in the interface
 
 
 markCustomOperators1 :: Bool -> Can.Module -> Map.Map N.Name Can.Annotation -> Opt.LocalGraph -> (Map.Map N.Name Can.Annotation, Opt.LocalGraph)
@@ -227,7 +227,7 @@ markCustomOperators1 eqRefused (Can.Module home _ _ decls _ _ _ _) annotations o
       any (\def -> fmap snd (AMembers.split (Members.nameOf def)) == Just eqName) (Members.defsOf decls)
     eqName = N.fromString (S.fromChars "eq")
 
--- Ficus (ATTACH A3): a well known member with the wrong type is reported before anything else is checked
+-- Firmiana (ATTACH A3): a well known member with the wrong type is reported before anything else is checked
 checkShapes :: Can.Module -> Check (Either (NE.List Error.Error) a) -> Check (Either (NE.List Error.Error) a)
 checkShapes canonical check =
   case Members.shapeErrors canonical of
@@ -235,12 +235,12 @@ checkShapes canonical check =
     [] -> check
 
 
--- | W64-LIT (Ficus.WideLit): a literal of 2^63 or more is an error unless it is a `Word64`. The types are asked for only when
--- there is such a literal. (A build to JavaScript accepts them all, as before: ficusChecks is off.)
+-- | W64-LIT (Firmiana.WideLit): a literal of 2^63 or more is an error unless it is a `Word64`. The types are asked for only when
+-- there is such a literal. (A build to JavaScript accepts them all, as before: firmianaChecks is off.)
 wideLiterals :: Map.Map Module.Name I.Interface -> Src.Module -> Can.Module -> Either E.Error ()
 wideLiterals ifaces modul canonical =
   case WideLit.literals canonical of
-    found@(_:_) | Flags.ficusChecks () ->
+    found@(_:_) | Flags.firmianaChecks () ->
       do  (_, typed) <- typeCheckTyped ifaces modul canonical
           wideLiteralsAt typed found
     _ -> Right ()
@@ -249,7 +249,7 @@ wideLiterals ifaces modul canonical =
 wideLiteralsAt :: Readout.Typed -> [(A.Region, Int)] -> Either E.Error ()
 wideLiteralsAt typed found =
   case WideLit.errors (\t -> JsTypes.sizedOf t == Just Sized.U64) typed found of
-    r:rs | Flags.ficusChecks () ->
+    r:rs | Flags.firmianaChecks () ->
       Left (E.BadNames (foldl (\es x -> OneOrMore.more es (tooLarge x)) (tooLarge r) rs))
     _ -> Right ()
   where
@@ -271,7 +271,7 @@ optimize =
   optimizeWith False
 
 
--- | Ficus (JS-b): `js` for a build to JavaScript (the port converters of `Word64`, Optimize.Port)
+-- | Firmiana (JS-b): `js` for a build to JavaScript (the port converters of `Word64`, Optimize.Port)
 optimizeWith :: Bool -> Src.Module -> Map.Map N.Name Can.Annotation -> Can.Module -> Either E.Error Opt.LocalGraph
 optimizeWith js modul annotations canonical =
   case snd $ R.run $ Optimize.optimizeWith js annotations canonical of

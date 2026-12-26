@@ -1,16 +1,16 @@
 {-# OPTIONS_GHC -Wall #-}
 {-# LANGUAGE PatternGuards #-}
--- Ficcus (ITER-a, docs/ITER-DESIGN.md section 6): the range operator `a .. b` of `.fic` modules, parser side.
+-- Ficcus (ITER-a, docs/ITER-DESIGN.md section 6): the range operator `a .. b` of `.fmn` modules, parser side.
 --
--- Only a `.fic` module (the `fic` flag of Parse.Module) reads `..` as an operator: elsewhere `.` before `.` is what Elm 0.19.3
--- makes of it (a record accessor that fails, or a number that ends with a dot). Three places change in a `.fic` module: a record
+-- Only a `.fmn` module (the `fmn` flag of Parse.Module) reads `..` as an operator: elsewhere `.` before `.` is what Elm 0.19.3
+-- makes of it (a record accessor that fails, or a number that ends with a dot). Three places change in a `.fmn` module: a record
 -- access or accessor does not start at `..`, a number ends before `..` (`1..n`), and a list entry may not be a range. A module
--- that used the operator gets the import `import Iter as FicRange`, which no source can see otherwise
+-- that used the operator gets the import `import Iter as FmnRange`, which no source can see otherwise
 -- (Canonicalize.RangeSugar turns the operator into `Iter.range`).
 --
 -- The state belongs to one parse: bits of the parser's state (Parse.Primitives.Modes, as Parse.ElmStrict).
 module Parse.RangeSugar
-  ( withFicus
+  ( withFirmiana
   , isActive
   , isActiveParser
   , unlessDots
@@ -35,19 +35,19 @@ operatorName =
 
 
 
--- STATE: "this is a `.fic` module" and "the module used `..`"
+-- STATE: "this is a `.fmn` module" and "the module used `..`"
 
 
-ficBit, usedBit :: Word
-ficBit = 2
+fmnBit, usedBit :: Word
+fmnBit = 2
 usedBit = 4
 
 
--- | run the parse of a `.fic` module (True); the second result says whether it used the operator
-withFicus :: Bool -> Parser x a -> Parser x (a, Bool)
-withFicus fic parser =
-  if not fic then (\a -> (a, False)) <$> parser else
-  do  P.setModes ficBit
+-- | run the parse of a `.fmn` module (True); the second result says whether it used the operator
+withFirmiana :: Bool -> Parser x a -> Parser x (a, Bool)
+withFirmiana fmn parser =
+  if not fmn then (\a -> (a, False)) <$> parser else
+  do  P.setModes fmnBit
       result <- parser
       used <- P.isMode usedBit
       return (result, used)
@@ -56,19 +56,19 @@ withFicus fic parser =
 {-# INLINE isActive #-}
 isActive :: P.Modes -> Bool
 isActive =
-  P.hasMode ficBit
+  P.hasMode fmnBit
 
 
 isActiveParser :: Parser x Bool
 isActiveParser =
-  P.isMode ficBit
+  P.isMode fmnBit
 
 
 
 -- PARSERS
 
 
--- | in a `.fic` module, fail without consuming anything when the next two bytes are `..`
+-- | in a `.fmn` module, fail without consuming anything when the next two bytes are `..`
 unlessDots :: (Cursor -> x) -> Parser x a -> Parser x a
 unlessDots toError (P.Parser parser) =
   P.Parser $ \fpc state@(P.State pos end _ cur modes) ->

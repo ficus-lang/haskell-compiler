@@ -4,7 +4,7 @@
 # 1 minute load is below QUIET_LOAD (0.5). Waits up to --wait (1800) seconds, then exit 1.
 #
 # nq/run.sh marks a running job by moving its file from nq/jobs/ to nq/running/. The queues looked at are
-# those of every active user unit ficus-nq* (ficus-nq, ficus-nq2: $NQ_DIR of the unit, else its working
+# those of every active user unit firmiana-nq* (firmiana-nq, firmiana-nq2: $NQ_DIR of the unit, else its working
 # directory's nq/) and, with --logs (GATE_LOGS of this job, NQ/logs/NAME), our own queue; our own job
 # NAME is then not counted.
 WAIT=1800; LOGS=
@@ -15,7 +15,7 @@ NAME=; [ -n "$LOGS" ] && NAME=$(basename "$LOGS")
 
 queues() {
   [ -n "$LOGS" ] && dirname "$(dirname "$LOGS")"
-  for u in $(systemctl --user list-units --plain --no-legend --state=active 'ficus-nq*' 2>/dev/null | awk '{print $1}'); do
+  for u in $(systemctl --user list-units --plain --no-legend --state=active 'firmiana-nq*' 2>/dev/null | awk '{print $1}'); do
     env=$(systemctl --user show -p Environment --value "$u")
     d=$(echo "$env" | tr ' ' '\n' | sed -n 's/^NQ_DIR=//p' | tr -d '"')
     [ -n "$d" ] || d=$(systemctl --user show -p WorkingDirectory --value "$u")/nq

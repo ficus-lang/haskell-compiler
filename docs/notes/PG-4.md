@@ -13,7 +13,7 @@
 Screenshots: `PG-4/`.
 
 **Limits.**
-- `ficus playground` takes a new port each start, so a new origin: the chosen theme is lost at restart.
+- `fmn playground` takes a new port each start, so a new origin: the chosen theme is lost at restart.
 - Firefox cannot emulate the system scheme: live following is tested only online (in a frame); first paint under a dark system only in Chrome.
 - Two servers on one folder are not guarded (the disk conflict banner still applies).
 - Taking over keeps the last second of typing but takes no history snapshot of it.

@@ -1,6 +1,6 @@
 {-# OPTIONS_GHC -Wall #-}
--- | REG-R1 (docs/notes/REGISTRY.md §2): `install` and `make` with packages from git. An elm.json project without a "ficus" object
--- goes to Install.run unchanged (and refuses what only Ficus has: a version, --update, --offline, --locked).
+-- | REG-R1 (docs/notes/REGISTRY.md §2): `install` and `make` with packages from git. An elm.json project without a "firmiana" object
+-- goes to Install.run unchanged (and refuses what only Firmiana has: a version, --update, --offline, --locked).
 module GitCommands
   ( Args(..)
   , Flags(..)
@@ -19,10 +19,10 @@ import qualified Elm.Constraint as Con
 import qualified Elm.Outline as Outline
 import qualified Elm.Package as Pkg
 import qualified Elm.Version as V
-import qualified Ficus.Flags as Flags
-import qualified Ficus.GitPackages as GitPackages
-import qualified Ficus.GitProblem as P
-import qualified Ficus.Lock as Lock
+import qualified Firmiana.Flags as Flags
+import qualified Firmiana.GitPackages as GitPackages
+import qualified Firmiana.GitProblem as P
+import qualified Firmiana.Lock as Lock
 import qualified Install
 import qualified Reporting
 import qualified Reporting.Doc as D
@@ -47,9 +47,9 @@ data Flags =
 -- | `make`, before Details.load
 prepareMake :: R.Root -> R.Stuff -> Bool -> Bool -> IO (Either P.Problem ())
 prepareMake root stuff offline locked =
-  do  ficus <- GitPackages.isFicusProject root
-      if not ficus
-        then return (if offline || locked then Left (P.NotFicusProject "use --offline or --locked") else Right ())
+  do  firmiana <- GitPackages.isFirmianaProject root
+      if not firmiana
+        then return (if offline || locked then Left (P.NotFirmianaProject "use --offline or --locked") else Right ())
         else
           do  Flags.setOffline offline
               GitPackages.prepare root stuff offline locked
@@ -58,29 +58,29 @@ prepareMake root stuff offline locked =
 install :: Args -> Flags -> IO ()
 install args (Flags update offline) =
   do  maybeRoot <- R.findRoot
-      ficus <- maybe (return False) GitPackages.isFicusProject maybeRoot
-      case (maybeRoot, ficus, args) of
-        (Just root, True, Install pkg) -> ficusInstall Reporting.ask root pkg Nothing update offline
-        (Just root, True, InstallVersion pkg vsn) -> ficusInstall Reporting.ask root pkg (Just vsn) update offline
+      firmiana <- maybe (return False) GitPackages.isFirmianaProject maybeRoot
+      case (maybeRoot, firmiana, args) of
+        (Just root, True, Install pkg) -> firmianaInstall Reporting.ask root pkg Nothing update offline
+        (Just root, True, InstallVersion pkg vsn) -> firmianaInstall Reporting.ask root pkg (Just vsn) update offline
         (_, _, InstallVersion _ _) -> refuse "give a version to `install`"
         _ | update || offline -> refuse "use --update or --offline"
         (_, _, Install pkg) -> Install.run (Install.Install pkg) ()
         (_, _, NoArgs) -> Install.run Install.NoArgs ()
 
 
--- | PG-6b: the playground's Add: `install AUTHOR/NAME` with its question answered yes. A Ficus project first gets the packages of
+-- | PG-6b: the playground's Add: `install AUTHOR/NAME` with its question answered yes. A Firmiana project first gets the packages of
 -- its lock into the cache, as `make` does (the solver reads them there).
 installYes :: Pkg.Name -> IO ()
 installYes pkg =
   do  maybeRoot <- R.findRoot
-      ficus <- maybe (return False) GitPackages.isFicusProject maybeRoot
+      firmiana <- maybe (return False) GitPackages.isFirmianaProject maybeRoot
       case maybeRoot of
-        Just root | ficus ->
+        Just root | firmiana ->
           do  stuff <- R.getStuff root
               prepared <- GitPackages.prepare root stuff False False
               case prepared of
                 Left problem -> Reporting.attempt Exit.installToReport (return (Left (Exit.InstallGit problem)))
-                Right () -> ficusInstall (\_ -> return True) root pkg Nothing False False
+                Right () -> firmianaInstall (\_ -> return True) root pkg Nothing False False
 
         _ ->
           Install.run (Install.InstallYes pkg) ()
@@ -88,14 +88,14 @@ installYes pkg =
 
 refuse :: String -> IO ()
 refuse what =
-  Reporting.attempt Exit.installToReport (return (Left (Exit.InstallGit (P.NotFicusProject what))))
+  Reporting.attempt Exit.installToReport (return (Left (Exit.InstallGit (P.NotFirmianaProject what))))
 
 
 type Task = Task.Task Exit.Install
 
 
-ficusInstall :: (D.Doc -> IO Bool) -> R.Root -> Pkg.Name -> Maybe V.Version -> Bool -> Bool -> IO ()
-ficusInstall ask root pkg given update offline =
+firmianaInstall :: (D.Doc -> IO Bool) -> R.Root -> Pkg.Name -> Maybe V.Version -> Bool -> Bool -> IO ()
+firmianaInstall ask root pkg given update offline =
   Reporting.attempt Exit.installToReport $ Task.run $
     do  Task.io (Flags.setOffline offline)
         Solver.Env cache manager connection elmRegistry <- Task.eio Exit.InstallBadRegistry Solver.initEnv

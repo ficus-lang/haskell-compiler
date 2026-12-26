@@ -8,9 +8,9 @@ module Lsp.Host
   )
   where
 
--- L5 (docs/notes/L5.md): what `ficus lsp` needs from the system besides files and framing: a child that runs while the server
+-- L5 (docs/notes/L5.md): what `fmn lsp` needs from the system besides files and framing: a child that runs while the server
 -- answers (no threads: Lsp.Server polls it), and a clock. The self-hosted compiler has a hand-written twin,
--- ficus-tools/t5/kernel/Terminal/Lsp/Host.fic, over t5_pg_start, t5_pg_poll and t5_pg_kill (t5_playground.c).
+-- firmiana-tools/t5/kernel/Terminal/Lsp/Host.fmn, over t5_pg_start, t5_pg_poll and t5_pg_kill (t5_playground.c).
 
 import qualified Control.Concurrent as Concurrent
 import qualified System.Exit as Exit
@@ -65,7 +65,7 @@ nowMillis =
   fmap (\ns -> fromIntegral (ns `div` 1000000)) getMonotonicTimeNSec
 
 
--- | the tests' hook FICUS_LSP_CHILD_WAIT=1: a child that waits to be killed
+-- | the tests' hook FIRMIANA_LSP_CHILD_WAIT=1: a child that waits to be killed
 waitForever :: IO ()
 waitForever =
   Concurrent.threadDelay (600 * 1000 * 1000)

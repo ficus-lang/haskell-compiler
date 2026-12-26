@@ -1,5 +1,5 @@
 # variants.py [NAME...]: hand edits of the C of countsplit (GOURDON-GAP, docs/notes/GOURDON-GAP.md). Reads new.c from the current folder:
-# bin/elmficPT1 make bench/gourdon/src/CountSplit.fic --output=new.c; writes v-NAME.c; build each as gcc -std=c99 -O2 -g -mpopcnt -ffp-contract=off v-NAME.c -o gcc-NAME -lm -lpthread
+# bin/elmficPT1 make bench/gourdon/src/CountSplit.fmn --output=new.c; writes v-NAME.c; build each as gcc -std=c99 -O2 -g -mpopcnt -ffp-contract=off v-NAME.c -o gcc-NAME -lm -lpthread
 import re, sys
 src = open("new.c").read()
 
@@ -25,56 +25,56 @@ ONEPASS = r"""
     v_value += v_prime * f297_residueGap(v_position); v_position++;
   }
   int ok = v_to <= INT64_C(72057594037927936) && v_prime > 0 && v_prime <= INT64_C(1) << 40
-           && ((v_to - 1) >> 3) < FIC_VECTOR_LEN(v_page) && ((v_to - 1) >> 6) < FIC_VECTOR_LEN(v_blocks);
+           && ((v_to - 1) >> 3) < FMN_VECTOR_LEN(v_page) && ((v_to - 1) >> 6) < FMN_VECTOR_LEN(v_blocks);
   for (int k = 0; k < 8; k++) ok = ok && b[k] >= 0;
   if (!ok) {
     for (int k = 0; k < 8; k++) {
-      fic_s_ppi r = f333_countedStride(b[k], v_to, v_prime, bit[k], v_page, v_blocks, v_removed);
+      fmn_s_ppi r = f333_countedStride(b[k], v_to, v_prime, bit[k], v_page, v_blocks, v_removed);
       v_page = r.f0; v_blocks = r.f1; v_removed = r.f2;
     }
-    return (fic_s_ppi){ v_page, v_blocks, v_removed };
+    return (fmn_s_ppi){ v_page, v_blocks, v_removed };
   }
-  v_page = fic_vector_own(v_page, "onepass"); v_blocks = fic_vector_own(v_blocks, "onepass");
-  uint16_t *blk = (uint16_t *)(void *)FIC_VECTOR(v_blocks)->data;
+  v_page = fmn_vector_own(v_page, "onepass"); v_blocks = fmn_vector_own(v_blocks, "onepass");
+  uint16_t *blk = (uint16_t *)(void *)FMN_VECTOR(v_blocks)->data;
 #if ONEPASS_BYTE
-  uint8_t *pg = (uint8_t *)FIC_VECTOR(v_page)->data;
+  uint8_t *pg = (uint8_t *)FMN_VECTOR(v_page)->data;
 #define CULL(k) { int64_t y = b[k]; uint8_t m = (uint8_t)(1u << bit[k]); uint8_t o = pg[y]; int64_t e = !(o & m); pg[y] = o | m; blk[y >> 6] -= (uint16_t)e; v_removed += e; b[k] = y + v_prime; }
 #else
-  uint64_t *pg = (uint64_t *)(void *)FIC_VECTOR(v_page)->data;
+  uint64_t *pg = (uint64_t *)(void *)FMN_VECTOR(v_page)->data;
 #define CULL(k) { int64_t y = b[k]; int64_t ix = 8 * y + bit[k]; uint64_t o = pg[ix >> 6]; int64_t e = (int64_t)((~o >> (ix & 63)) & 1); pg[ix >> 6] = o | ((uint64_t)1 << (ix & 63)); blk[y >> 6] -= (uint16_t)e; v_removed += e; b[k] = y + v_prime; }
 #endif
   int64_t hi = b[0]; for (int k = 1; k < 8; k++) if (b[k] > hi) hi = b[k];
   while (hi < v_to) { CULL(0) CULL(1) CULL(2) CULL(3) CULL(4) CULL(5) CULL(6) CULL(7) hi += v_prime; }
   for (int k = 0; k < 8; k++) while (b[k] < v_to) CULL(k)
 #undef CULL
-  return (fic_s_ppi){ v_page, v_blocks, v_removed };
+  return (fmn_s_ppi){ v_page, v_blocks, v_removed };
 """
 QUERY = ["f246_countAt", "f270_prefixAt", "f271_countInWord", "f322_countAt", "f329_countAtByBlocks"]
 COMPACT = r"""
-  v_selected = fic_vector_own(v_selected, "compact4");
-  if (v_first >= 0 && v_t >= 0 && v_found >= 0 && v_length <= 4096 && v_first + v_length <= FIC_VECTOR_LEN(v_factors)
-      && v_found + (v_length - v_t) <= FIC_VECTOR_LEN(v_selected)) {
-    const uint16_t *f = (const uint16_t *)(const void *)FIC_VECTOR(v_factors)->data;
-    int64_t *sel = (int64_t *)(void *)FIC_VECTOR(v_selected)->data;
+  v_selected = fmn_vector_own(v_selected, "compact4");
+  if (v_first >= 0 && v_t >= 0 && v_found >= 0 && v_length <= 4096 && v_first + v_length <= FMN_VECTOR_LEN(v_factors)
+      && v_found + (v_length - v_t) <= FMN_VECTOR_LEN(v_selected)) {
+    const uint16_t *f = (const uint16_t *)(const void *)FMN_VECTOR(v_factors)->data;
+    int64_t *sel = (int64_t *)(void *)FMN_VECTOR(v_selected)->data;
 #define ONE { int64_t i = v_first + v_t; sel[v_found] = i; v_found += (int64_t)f[i] > v_prime; v_t++; }
     while (v_t + 4 <= v_length) { ONE ONE ONE ONE }
     while (v_t < v_length) ONE
 #undef ONE
-    return (fic_s_ip){ v_found, v_selected };
+    return (fmn_s_ip){ v_found, v_selected };
   }
   for (;;) {
-    if (v_t >= v_length) return (fic_s_ip){ v_found, v_selected };
+    if (v_t >= v_length) return (fmn_s_ip){ v_found, v_selected };
     int64_t i = v_first + v_t, st = f331_step(v_factors, i, v_prime);
-    if (FIC_VECTOR_IN_RANGE(v_selected, v_found)) FIC_VECTOR_AT(v_selected, int64_t, v_found) = i;
-    else v_selected = fic_vector_set(v_found, &i, v_selected, "compact4");
+    if (FMN_VECTOR_IN_RANGE(v_selected, v_found)) FMN_VECTOR_AT(v_selected, int64_t, v_found) = i;
+    else v_selected = fmn_vector_set(v_found, &i, v_selected, "compact4");
     v_t++; v_found += st;
   }
 """
-ONEPASS2 = ONEPASS.split("  v_page = fic_vector_own")[0] + r"""
-  v_page = fic_vector_own(v_page, "onepass"); v_blocks = fic_vector_own(v_blocks, "onepass");
+ONEPASS2 = ONEPASS.split("  v_page = fmn_vector_own")[0] + r"""
+  v_page = fmn_vector_own(v_page, "onepass"); v_blocks = fmn_vector_own(v_blocks, "onepass");
   {
-  uint16_t *restrict blk = (uint16_t *)(void *)FIC_VECTOR(v_blocks)->data;
-  uint8_t *restrict pg = (uint8_t *)FIC_VECTOR(v_page)->data;
+  uint16_t *restrict blk = (uint16_t *)(void *)FMN_VECTOR(v_blocks)->data;
+  uint8_t *restrict pg = (uint8_t *)FMN_VECTOR(v_page)->data;
   const int64_t p = v_prime, to = v_to;
   int64_t y0 = b[0], y1 = b[1], y2 = b[2], y3 = b[3], y4 = b[4], y5 = b[5], y6 = b[6], y7 = b[7];
   const uint8_t m0 = 1u << bit[0], m1 = 1u << bit[1], m2 = 1u << bit[2], m3 = 1u << bit[3], m4 = 1u << bit[4], m5 = 1u << bit[5], m6 = 1u << bit[6], m7 = 1u << bit[7];
@@ -93,16 +93,16 @@ ONEPASS2 = ONEPASS.split("  v_page = fic_vector_own")[0] + r"""
 #undef C
   v_removed += rem;
   }
-  return (fic_s_ppi){ v_page, v_blocks, v_removed };
+  return (fmn_s_ppi){ v_page, v_blocks, v_removed };
 """
 def notest(s):
-    s = body(s, "f270_prefixAt", "  return (int64_t)FIC_VECTOR_AT(v_prefixes, uint32_t, v_i);\n")
-    return body(s, "f245_wordAt", "  return FIC_VECTOR_AT(v_words, int64_t, v_i);\n")
+    s = body(s, "f270_prefixAt", "  return (int64_t)FMN_VECTOR_AT(v_prefixes, uint32_t, v_i);\n")
+    return body(s, "f245_wordAt", "  return FMN_VECTOR_AT(v_words, int64_t, v_i);\n")
 def udiv(s):
-    a = "static int64_t fic_idiv(int64_t a, int64_t b) {"
+    a = "static int64_t fmn_idiv(int64_t a, int64_t b) {"
     assert s.count(a) == 1
     return s.replace(a, a + "\n  if (__builtin_expect(a >= 0 && b > 0, 1)) return (int64_t)((uint64_t)a / (uint64_t)b);")
-ONEPASSW = ONEPASS2.replace("uint8_t *restrict pg = (uint8_t *)FIC_VECTOR(v_page)->data;", "uint64_t *restrict pg = (uint64_t *)(void *)FIC_VECTOR(v_page)->data;").replace(
+ONEPASSW = ONEPASS2.replace("uint8_t *restrict pg = (uint8_t *)FMN_VECTOR(v_page)->data;", "uint64_t *restrict pg = (uint64_t *)(void *)FMN_VECTOR(v_page)->data;").replace(
   "#define C(y, m) { uint8_t o = pg[y]; uint32_t e = !(o & m); pg[y] = o | m;",
   "#define C(y, m) { uint64_t mm = (uint64_t)m << (8 * ((y) & 7)); uint64_t o = pg[(y) >> 3]; uint32_t e = !(o & mm); pg[(y) >> 3] = o | mm;")
 EIGHT = ONEPASS2.split("  int64_t hi = y0;")[0] + r"""
@@ -117,7 +117,7 @@ EIGHT = ONEPASS2.split("  int64_t hi = y0;")[0] + r"""
 #undef C
   v_removed += rem;
   }
-  return (fic_s_ppi){ v_page, v_blocks, v_removed };
+  return (fmn_s_ppi){ v_page, v_blocks, v_removed };
 """
 V = {
   "ref": src,

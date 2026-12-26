@@ -1,6 +1,6 @@
-/* GMP for pidigits: the four numbers of the spigot live here, the loop is in Ficus. */
+/* GMP for pidigits: the four numbers of the spigot live here, the loop is in Firmiana. */
 #include <gmp.h>
-#include "fic_ffi.h"
+#include "fmn_ffi.h"
 
 static mpz_t num, acc, den, tmp;
 

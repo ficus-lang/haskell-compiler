@@ -1,1 +1,0 @@
-{"wasm": "reject", "exit": 1, "stderr": "the synchronous extern task fx_a_reenter called fic_port_send"}

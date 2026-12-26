@@ -44,7 +44,7 @@ def main():
     if not os.path.isdir(os.path.join(out, "home", "0.19.3")):
         os.makedirs(os.path.join(out, "home"), exist_ok=True)
         subprocess.run(["cp", "-r", "--reflink=auto", os.path.join(WORK, "elm-home-difftest", "0.19.3"), os.path.join(out, "home")], check=True)
-    env = dict(os.environ, ELM_HOME=os.path.join(out, "home")); env.pop("FICUS_HOME", None)
+    env = dict(os.environ, ELM_HOME=os.path.join(out, "home")); env.pop("FIRMIANA_HOME", None)
     sides = (("base", a.base), ("new", a.new))
     results = {}
     for name in (a.only.split(",") if a.only else CASES):
@@ -62,7 +62,7 @@ def main():
                     f.write(b"%d\n" % stdin[0] + g.read() + (b"" if name == "lisp" else b"\n"))
         for side, compiler in sides:
             c = os.path.join(d, side + ".c")
-            p = subprocess.run([compiler, "make", "src/Main.fic", "--optimize", "--output=" + c], cwd=proj, env=env, capture_output=True)
+            p = subprocess.run([compiler, "make", "src/Main.fmn", "--optimize", "--output=" + c], cwd=proj, env=env, capture_output=True)
             if p.returncode: sys.exit("%s: make (%s): %s" % (name, side, p.stderr.decode()[-3000:]))
             subprocess.run(["gcc", "-std=c99", "-ffp-contract=off", "-O2", "-mpopcnt", c, "-o", os.path.join(d, side), "-lm"], check=True)
         texts = [open(os.path.join(d, s + ".c"), errors="replace").read() for s, _ in sides]

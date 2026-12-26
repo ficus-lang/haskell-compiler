@@ -31,10 +31,10 @@ import qualified Generate.JavaScript.Expression as Expr
 import qualified Generate.JavaScript.Functions as Functions
 import qualified Generate.JavaScript.Name as JsName
 import qualified Generate.Mode as Mode
-import qualified Ficus.JsDomPatch as JsDomPatch
-import qualified Ficus.JsLinkPatch as JsLinkPatch
-import qualified Ficus.JsOverlay as JsO
-import qualified Ficus.Ports as Ports
+import qualified Firmiana.JsDomPatch as JsDomPatch
+import qualified Firmiana.JsLinkPatch as JsLinkPatch
+import qualified Firmiana.JsOverlay as JsO
+import qualified Firmiana.Ports as Ports
 import qualified Reporting.Doc as D
 import qualified Reporting.Render.Type as RT
 import qualified Reporting.Render.Type.Localizer as L
@@ -49,14 +49,14 @@ type Mains = Map.Map ModuleName.Canonical Opt.Main
 
 
 generate :: Maybe Bool -> Mode.Mode -> Opt.GlobalGraph -> Mains -> B.Builder
-generate domRecover givenMode (Opt.GlobalGraph givenGraph _) mains =     -- domRecover: --dom-recover (Ficus.JsDomPatch)
+generate domRecover givenMode (Opt.GlobalGraph givenGraph _) mains =     -- domRecover: --dom-recover (Firmiana.JsDomPatch)
   let
-    -- Ficus COMPAT-2 (#2149): `target="_self"` links of a Browser.application go to onUrlRequest
-    -- Ficus COMPAT-3: elm/virtual-dom's kernel survives setters the DOM refuses (#2032 #2060 #2144 #2245)
+    -- Firmiana COMPAT-2 (#2149): `target="_self"` links of a Browser.application go to onUrlRequest
+    -- Firmiana COMPAT-3: elm/virtual-dom's kernel survives setters the DOM refuses (#2032 #2060 #2144 #2245)
     graph = JsDomPatch.patchDom domRecover (JsLinkPatch.selfLinks givenGraph (Map.keys mains)) (Map.keys mains)
     mode = if usesLazy graph then Mode.withTailLocals givenMode else givenMode
     state = Map.foldrWithKey (addMain mode graph) emptyState mains
-    -- Ficus COMPAT-2 (#2357): several programs in one file: each has the ports its own main reaches
+    -- Firmiana COMPAT-2 (#2357): several programs in one file: each has the ports its own main reaches
     portScopes = Ports.scopes graph (Map.keys mains)
   in
   "(function(scope){\n'use strict';"
@@ -68,13 +68,13 @@ generate domRecover givenMode (Opt.GlobalGraph givenGraph _) mains =     -- domR
   <> "}(this));"
 
 
--- Ficus LAZY-doc (packages request 20): the program has the `Lazy` overlay (its marker constructor, as in jsKernelOf)
+-- Firmiana LAZY-doc (packages request 20): the program has the `Lazy` overlay (its marker constructor, as in jsKernelOf)
 usesLazy :: Graph -> Bool
 usesLazy graph =
   or [ True
      | (Opt.Global (ModuleName.Canonical p h) n) <- Map.keys graph
      , Just o <- [JsO.overlayOf (Pkg.toChars p) (Module.toChars h)]
-     , JsO.joRuntimeId o == "fic_lazy.js"
+     , JsO.joRuntimeId o == "fmn_lazy.js"
      , JsO.joMarker o == Just (N.toChars n)
      ]
 
@@ -124,7 +124,7 @@ print ansi localizer home name tipe =
     value = JsName.toBuilder (JsName.fromGlobal home name)
     toString = JsName.toBuilder (JsName.fromKernel Module.kernel_debug [N.ascii|toAnsiString|])
     tipeDoc = RT.canToDoc localizer RT.None shown
-    -- REPL-FIC: a definition without annotation whose requirements were inferred shows its type, not its `$where` scheme
+    -- REPL-FMN: a definition without annotation whose requirements were inferred shows its type, not its `$where` scheme
     shown = case Constraints.unwrap tipe of
       Just (real, _) | Constraints.isInferred tipe -> real
       _ -> tipe
@@ -220,9 +220,9 @@ addGlobalHelp mode graph global state =
     Nothing -> addGlobalHelp0 mode graph global state
 
 
--- Ficus JS-a (generalises T1a-2): a definition of a JavaScript overlay module (Ficus.JsOverlay: Concurrent, the sized integers,
--- Float32) whose marker constructor is in the program is redirected to its kernel; the module's runtime file (runtime/fic_conc.js,
--- runtime/fic_sized.js) is emitted once, after the globals it refers to (for Concurrent the kernels of elm/core's Scheduler and
+-- Firmiana JS-a (generalises T1a-2): a definition of a JavaScript overlay module (Firmiana.JsOverlay: Concurrent, the sized integers,
+-- Float32) whose marker constructor is in the program is redirected to its kernel; the module's runtime file (runtime/fmn_conc.js,
+-- runtime/fmn_sized.js) is emitted once, after the globals it refers to (for Concurrent the kernels of elm/core's Scheduler and
 -- Platform, reached through Task.succeed and Platform.sendToSelf)
 jsKernelOf :: Graph -> Opt.Global -> Maybe (JsO.JsOverlay, JsO.Target)
 jsKernelOf graph (Opt.Global home@(ModuleName.Canonical p h) n) =
@@ -258,7 +258,7 @@ addJsKernel mode graph global o target state0 =
     JsO.Runtime expr ->
       addBuilder (withKernel state0) (lhs <> B.stringUtf8 expr <> ";\n")
 
-    -- (JS-c2) the chunks (the kind instances of runtime/fic_vector_kind.js) each once, after the module's runtime file; a key in `seen`
+    -- (JS-c2) the chunks (the kind instances of runtime/fmn_vector_kind.js) each once, after the module's runtime file; a key in `seen`
     -- under the module's home says that a chunk is emitted
     JsO.RuntimeWith chunks expr ->
       let
@@ -276,7 +276,7 @@ addJsKernel mode graph global o target state0 =
         g@(Opt.Global ahome aname) : _ ->
           addBuilder (addGlobal mode graph state0 g) (lhs <> JsName.toBuilder (JsName.fromGlobal ahome aname) <> ";\n")
         [] ->
-          error ("Ficus.JsOverlay: " ++ pkg ++ ":" ++ m ++ "." ++ v ++ " is not in the program")
+          error ("Firmiana.JsOverlay: " ++ pkg ++ ":" ++ m ++ "." ++ v ++ " is not in the program")
 
 
 addGlobalHelp0 :: Mode.Mode -> Graph -> Opt.Global -> State -> State

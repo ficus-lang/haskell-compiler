@@ -1,13 +1,13 @@
 
 ====================================================================================================
-9. Files for Windows apps in share/ficus/ (not in the binary)
+9. Files for Windows apps in share/firmiana/ (not in the binary)
 ====================================================================================================
 
-share/ficus/gui-host.exe and share/ficus/gui-native-win64/ are the Windows host of Ficus GUI apps. A Windows .gui app that
-ficus makes contains one of them.
+share/firmiana/gui-host.exe and share/firmiana/gui-native-win64/ are the Windows host of Firmiana GUI apps. A Windows .gui app that
+fmn makes contains one of them.
 
 They contain Microsoft's WebView2 loader (WebView2Loader.dll) from the WebView2 SDK. Its licence is
-share/ficus/WebView2-LICENSE.txt and its notices are share/ficus/WebView2-NOTICE.txt. Give WebView2-LICENSE.txt to your users
+share/firmiana/WebView2-LICENSE.txt and its notices are share/firmiana/WebView2-NOTICE.txt. Give WebView2-LICENSE.txt to your users
 together with a Windows .gui app.
 
 gui-host.exe is built with llvm-mingw 20261202 and has parts of the mingw-w64 runtime linked into it. Their notices follow

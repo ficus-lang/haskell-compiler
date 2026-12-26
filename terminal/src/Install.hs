@@ -2,7 +2,7 @@
 module Install
   ( Args(..)
   , run
-  -- REG-R1: for GitCommands (a Ficus project)
+  -- REG-R1: for GitCommands (a Firmiana project)
   , Changes(..)
   , Change(..)
   , attemptChanges

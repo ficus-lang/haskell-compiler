@@ -19,7 +19,7 @@ import qualified Canonicalize.Environment.Dups as Dups
 import qualified Data.Index as Index
 import qualified Elm.ModuleName as ModuleName
 import qualified Reporting.Annotation as A
-import qualified Ficus.Flags as Flags
+import qualified Firmiana.Flags as Flags
 import qualified Reporting.Error.Canonicalize as Error
 import qualified Reporting.Result as Result
 
@@ -110,7 +110,7 @@ canonicalize env (A.At region pattern) =
       Result.ok (Can.PStr str)
 
     Src.PInt int ->
-      if Flags.ficusChecks () && int > 9223372036854775807
+      if Flags.firmianaChecks () && int > 9223372036854775807
         then Result.throw (Error.IntegerTooLarge region)
         else Result.ok (Can.PInt (fromIntegral int))
 

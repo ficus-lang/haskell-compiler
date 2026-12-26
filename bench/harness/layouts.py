@@ -6,15 +6,15 @@ and linked K times: layout 0 as compiled, layouts 1.. with 0 to 63 random bytes 
 on the program's name and the layout's number. run.py times the K binaries in turn, at least RUNS_MIN runs each, and reports
 the median over the layouts of each layout's median wall time, and the spread of those medians.
 
-Two sources: the Ficus programs of the benchmark suites (the C of `ficus make`, its flags) and the C reference programs of
+Two sources: the Firmiana programs of the benchmark suites (the C of `fmn make`, its flags) and the C reference programs of
 the Benchmarks Game (their line of bench/ref/clbg/build-ref.sh). Everything else has one binary, so one layout.
 Tests: python3 -B bench/harness/test_layouts.py
 """
 import math, os, random, re, shlex, statistics, subprocess
 
 RUNS_MIN = 3
-FICUS_FLAGS = ["-std=c99", "-ffp-contract=off", "-O2", "-mpopcnt", "-w"]     # those of ficus make (terminal/src/Native.hs)
-FICUS_LIBS = ["-pthread", "-lm"]
+FIRMIANA_FLAGS = ["-std=c99", "-ffp-contract=off", "-O2", "-mpopcnt", "-w"]     # those of fmn make (terminal/src/Native.hs)
+FIRMIANA_LIBS = ["-pthread", "-lm"]
 START = re.compile(r"^(\t\.text\n)", re.M)
 END = re.compile(r"^(\t\.size\t[\w.$]+, *\.(?:Lfunc_end\d+)?-[\w.$]+\n)", re.M)     # the end of a function, gcc and clang
 
@@ -50,11 +50,11 @@ def link_layouts(asm, prog, k, stem, link, run):
     return out
 
 
-def ficus_layouts(c_file, prog, k, stem, run, cc="gcc"):
-    """the layouts of a Ficus program from the C that `ficus make` wrote; `run(cmd)` runs a build command"""
+def firmiana_layouts(c_file, prog, k, stem, run, cc="gcc"):
+    """the layouts of a Firmiana program from the C that `fmn make` wrote; `run(cmd)` runs a build command"""
     asm = stem + ".s"
-    run([cc] + FICUS_FLAGS + ["-S", c_file, "-o", asm])
-    return link_layouts(asm, prog, k, stem, lambda s, o: [cc, s, "-o", o] + FICUS_LIBS, run)
+    run([cc] + FIRMIANA_FLAGS + ["-S", c_file, "-o", asm])
+    return link_layouts(asm, prog, k, stem, lambda s, o: [cc, s, "-o", o] + FIRMIANA_LIBS, run)
 
 
 def ref_line(script, name):

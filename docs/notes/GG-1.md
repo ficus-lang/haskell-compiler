@@ -1,21 +1,21 @@
 # GG-1: four rules for Gourdon's hot loops (perf/gg1)
 
 GOURDON-GAP's hand edits, by the compiler. Each rule applies only inside a stride guard's fast loop F (PT-1,
-VEC-LOOP), and StrideGuardCheck checks all of them. `FICUS_NO_STRIDEGUARD=1` turns all four off. With the four switches off,
+VEC-LOOP), and StrideGuardCheck checks all of them. `FIRMIANA_NO_STRIDEGUARD=1` turns all four off. With the four switches off,
 CountSplit's C is byte-identical to VEC-LOOP's.
 
 | rule | module | switch |
 |---|---|---|
-| 1 inline small non-recursive leaves (at most 48 nodes, 6 deep) | LeafInline | FICUS_NO_LEAFINLINE |
-| 2 unsigned `//`, `remainderBy`, `modBy` by a literal, operand proved >= 0 | QueryBound | FICUS_NO_UDIV |
-| 3 unroll by 4 an up loop whose body is its exit test (turn at most 48 nodes) | Unroll | FICUS_NO_UNROLL |
-| 4 drop a bounds test that an interval of the index proves | QueryBound | FICUS_NO_QUERYBOUND |
+| 1 inline small non-recursive leaves (at most 48 nodes, 6 deep) | LeafInline | FIRMIANA_NO_LEAFINLINE |
+| 2 unsigned `//`, `remainderBy`, `modBy` by a literal, operand proved >= 0 | QueryBound | FIRMIANA_NO_UDIV |
+| 3 unroll by 4 an up loop whose body is its exit test (turn at most 48 nodes) | Unroll | FIRMIANA_NO_UNROLL |
+| 4 drop a bounds test that an interval of the index proves | QueryBound | FIRMIANA_NO_QUERYBOUND |
 
 **Ranges (rules 2 and 4).** Each Int gets an interval and a symbolic upper bound (sup). They pass through helpers (8 deep), struct
 fields, `if` narrowing, arithmetic, division, shifts and sized conversions.
 
 The steady atoms that a range uses add `0 <= a` and `a <= 2^56` to the entry condition. A removed test adds
-`FIC_VECTOR_LEN(v) > sup`.
+`FMN_VECTOR_LEN(v) > sup`.
 
 Word64 division by a divisor not proved >= 1 is loose; bound tests refuse loose ranges. The source keeps
 its tests.
@@ -54,5 +54,5 @@ and the tests rightly stay.
 ## Tests
 
 - strideguard: + `cases/Q1Query` (3 fast loops, taken 24 times, 72 faults rejected); gates.sh now expects >= 21 programs.
-- bounds.py knows the new terms; run.py reads `static inline FIC_ALWAYS_INLINE` as `static`.
+- bounds.py knows the new terms; run.py reads `static inline FMN_ALWAYS_INLINE` as `static`.
 - bench/gg1: hand.py (the hand edits); mm.py (+ seconds, case s9).

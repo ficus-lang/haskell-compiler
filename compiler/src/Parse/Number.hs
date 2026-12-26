@@ -51,14 +51,14 @@ number toExpectation toError =
 
           underscoreAt p = ltAddr p end && isUnderscore (P.byteAt p 0)
 
-          -- Ficcus (ITER-a): `1..n` in a `.fic` module: the number ends before the two dots (`p` is at the first one)
+          -- Ficcus (ITER-a): `1..n` in a `.fmn` module: the number ends before the two dots (`p` is at the first one)
           dotsAfter p = ltAddr (P.plus p 1) end && P.byteAt (P.plus p 1) 0 == 0x2E {-.-}
           intBeforeDots n value otherwise_ =
             if RangeSugar.isActive modes
               then P.cok (Int value) (P.State (P.plus pos n) end indent (slide cur (fromIntegral n)) modes)
               else otherwise_
 
-          -- Ficus (track E5): the scanner stopped at an underscore: read the literal again with underscores allowed
+          -- Firmiana (track E5): the scanner stopped at an underscore: read the literal again with underscores allowed
           underscored =
             case NU.rescan pos (P.minus end pos) of
               NU.OkInt n value ->
@@ -81,19 +81,19 @@ number toExpectation toError =
                   E.NumberDot value | dotsAfter (P.plus pos n) -> intBeforeDots n value problem
                   _ -> problem
 
-          -- Ficus (track E4): a binary literal, `0b1010`; the scanner above does not know it
+          -- Firmiana (track E4): a binary literal, `0b1010`; the scanner above does not know it
           binaryStart =
             w == 0x30
             && ltAddr (P.plus pos 1) end
             && P.byteAt (P.plus pos 1) 0 == 0x62 {-b-}
           -- (fix/elm-strict) in the Elm mode the literal is read as Elm reads it: no binary literal, no underscores
-          ficus orElm =
+          firmiana orElm =
             if ElmStrict.isStrict modes then orElm else underscored
 
           elmOutcome =
             case outcome of
               Err newPos problem
-                | underscoreAt newPos -> ficus (errAt newPos problem)
+                | underscoreAt newPos -> firmiana (errAt newPos problem)
                 | E.NumberDot value <- problem, dotsAfter newPos -> intBeforeDots (P.minus newPos pos) value (errAt newPos problem)
                 | otherwise -> errAt newPos problem
 
@@ -104,7 +104,7 @@ number toExpectation toError =
                     P.cok integer newState
 
               OkFloat newPos
-                | underscoreAt newPos -> ficus (floatAt newPos)
+                | underscoreAt newPos -> firmiana (floatAt newPos)
                 | otherwise -> floatAt newPos
 
           errAt newPos problem =
@@ -117,7 +117,7 @@ number toExpectation toError =
                 float <- EF.fromAddr pos newPos
                 P.cok (Float float) newState
         in
-        if binaryStart then ficus elmOutcome else elmOutcome
+        if binaryStart then firmiana elmOutcome else elmOutcome
 
 
 

@@ -8,25 +8,25 @@ Inputs: A3-NOTES 5.1 and 9 (F1), A4-DERIVE-DESIGN sections 1 and 5 (group S shar
 
 | where | today | after |
 |---|---|---|
-| `Spec.wellKnownRef` → `nested` (`holdsMember ... "eq"/"compare"`) | FICUS "has its own `eq`/`compare` member ... does not call yet" for `==`, `/=`, `compare`, `<` `<=` `>` `>=`, `max`, `min`, `List.member`, `Dict`/`Set` keys, `sortBy` key, `List.maximum`, at any type that holds a custom type with the member | no refusal: the member clones of every member type inside the exact type are requested and handed to the C generator (section 2) |
-| same, `Sized.wordWithoutStructuralOrder` (Word64 inside a compared type) | FICUS "has its own `compare` member" (`sized-err-word64-tuple`) | no refusal: `cmpExpr` already compares a Word64 part with `fic_sz_u64_cmp` (unsigned) |
+| `Spec.wellKnownRef` → `nested` (`holdsMember ... "eq"/"compare"`) | FIRMIANA "has its own `eq`/`compare` member ... does not call yet" for `==`, `/=`, `compare`, `<` `<=` `>` `>=`, `max`, `min`, `List.member`, `Dict`/`Set` keys, `sortBy` key, `List.maximum`, at any type that holds a custom type with the member | no refusal: the member clones of every member type inside the exact type are requested and handed to the C generator (section 2) |
+| same, `Sized.wordWithoutStructuralOrder` (Word64 inside a compared type) | FIRMIANA "has its own `compare` member" (`sized-err-word64-tuple`) | no refusal: `cmpExpr` already compares a Word64 part with `fmn_sz_u64_cmp` (unsigned) |
 | Float literal at a type that is not `Float` | TYPE MISMATCH (`sized-err-float-literal`) | when a type in sight has a `fromFloat` member, the literal is typed as the relaxed `/` is (decision 3 of A3): a variable with the obligation `has fromFloat`, Elm's `Float` as its default |
 
 `Spec.vectorSortMember` (sorting through the overlay's `sortMember`) keeps `holdsMember` as it is: correct, and no C text change.
 
 ## 2. Helper design per container (C path)
 
-* **Specializer** (new module `Ficus.Mono.ContainerMembers`, a few lines in `Spec`): `containerMembers` walks an exact type like
+* **Specializer** (new module `Firmiana.Mono.ContainerMembers`, a few lines in `Spec`): `containerMembers` walks an exact type like
   `holdsMember` (type arguments, tuples, records, constructor fields of custom types with the arguments put in, a set of the exact types
   seen) and returns every exact custom type inside that has the member (not entering it: its own member is called). `Spec` requests the
   clone of each (`memberClone`, at the member's shape) and records it in a table `(member, exact type) -> clone`, which goes into
   `MProgram` (`mpMembers`). Those clones are roots of the program: `Spec.ordered`, `Inline` (dead clone filter) and `Known.finalize` keep them.
 * **C generator**: `eqExpr` and `cmpExpr` look the exact type up in the table first: a member clone is called directly
   (`fN_eq(a, b)`; Order is turned into the sign: `tag - 1`); otherwise the existing structural code, unchanged. So the existing helpers
-  (`fic_eq_N`, `fic_cmp_N`: lists, `JsArray`/`Array`, `Vector`, `Dict`, `Set`, tuples, records, `Maybe`, `Result`, custom types) call the
+  (`fmn_eq_N`, `fmn_cmp_N`: lists, `JsArray`/`Array`, `Vector`, `Dict`, `Set`, tuples, records, `Maybe`, `Result`, custom types) call the
   member wherever the type with the member appears inside them. The helper borrows its arguments; when the clone's parameter is owned
   (`paramOwns`, Borrow pass) the argument is dupped before the call (`--rc`). A member that is a value (`eq = eqBy f`) is applied as a
-  closure (`fic_ap2`, as `HVecSortCmp`). A type with the member that has no table entry is refused by the C generator (never silently
+  closure (`fmn_ap2`, as `HVecSortCmp`). A type with the member that has no table entry is refused by the C generator (never silently
   structural).
 * **Which containers.** `eq`: every type `==` accepts (lists, `Array`, `Vector`, `Dict`, `Set`, tuples, records, `Maybe`, `Result`,
   custom types). `compare`: what the type checker accepts as comparable today: lists and tuples (and `Dict`/`Set` keys, `sort`, `sortBy`,
@@ -38,11 +38,11 @@ Inputs: A3-NOTES 5.1 and 9 (F1), A4-DERIVE-DESIGN sections 1 and 5 (group S shar
 `fromFloat : Float -> T` becomes a well known member (`AST.WellKnown`: shape `FromFloat`; `Float` has it, as identity). In the solver
 a Float literal in a module that sees a type with `fromFloat` gets a fresh subject with a relaxed obligation (default `Float`, settled
 before generalization as `/` is); without such a type nothing changes. Specializer: a Float literal at a custom type is the clone of its
-`fromFloat` applied to the literal; at `Float32` the kernel `fic_sz_f32_fromfloat` (rounds to float, as `Float32.fromFloat`). `Float32`
+`fromFloat` applied to the literal; at `Float32` the kernel `fmn_sz_f32_fromfloat` (rounds to float, as `Float32.fromFloat`). `Float32`
 gets the member (`gen_sized.py`, regenerated `overlay/Float32.elm`). JS: the relaxed obligation that meets a custom type sets the
 `$customOperators` marker (`_note`), as for `/`. `-0.5` is `neg (fromFloat 0.5)`.
 
-## 4. Test matrix (attach style, `ficus-tests/attach/cases/a3b-*`)
+## 4. Test matrix (attach style, `firmiana-tests/attach/cases/a3b-*`)
 
 RUN `c` cases, with `expected.out` taken from a hand written Elm twin of the program (the member calls written out) run by `bin/elm0193`
 and node, never by eye: `eq` through list, tuple, record, `Maybe`, `Result`, user union, recursive and mutually recursive union,

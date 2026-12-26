@@ -1,11 +1,11 @@
 # PG-2: the playground page (18 Dec 2026, feat/pg2 from feat/pg1 5c7a98aa)
 
-**Page** (`ficus-tools/pg/page/`): Elm (`src/`, compiled by `bin/elmficHead --optimize`) plus `js/`: `backend.mjs` (one
+**Page** (`firmiana-tools/pg/page/`): Elm (`src/`, compiled by `bin/elmficHead --optimize`) plus `js/`: `backend.mjs` (one
 interface, `compile({main, files}) -> {ok, ms, js, report, text}`; backends `worker` and `local`, a stub that POSTs to
 `URL/compile` with a Bearer token, for PG-3), `compile_worker.mjs`, `run.mjs` (iframe `sandbox="allow-scripts"`, srcdoc),
-`share.mjs` (`#elm=`/`#fic=` + base64url deflate-raw; 834 characters for the vector example). Editor: CodeMirror 6 as
-`<fic-editor>`; `editor/build_editor.sh` bundles the pinned packages into the committed `vendor/codemirror.js` (+ versions,
-MIT licence). Examples: counter, `vector.fic` (Vector Word8, Int8), a type error.
+`share.mjs` (`#elm=`/`#fmn=` + base64url deflate-raw; 834 characters for the vector example). Editor: CodeMirror 6 as
+`<fmn-editor>`; `editor/build_editor.sh` bundles the pinned packages into the committed `vendor/codemirror.js` (+ versions,
+MIT licence). Examples: counter, `vector.fmn` (Vector Word8, Int8), a type error.
 
 **Worker.** Streaming compile with progress; the file system (and elm-stuff) lives between compiles; one instance a compile.
 
@@ -27,12 +27,12 @@ link in a new tab, the local stub, back to the worker.
 | first load (navigation to ready) | 184 ms | 387 ms |
 | wasm fetch + streaming compile | 90 ms | 206 ms |
 | first compile (counter) | 143 ms | 61 ms |
-| vector.fic | 74 ms | 75 ms |
+| vector.fmn | 74 ms | 75 ms |
 | warm compile, median of 5 | 45 ms | 46 ms |
 
 | dist | raw | gzip -9 | brotli 11 |
 |---|---|---|---|
-| ficus.wasm (-Oz, 4 MB stack) | 28,275,955 | 4,791,249 | 2,708,706 |
+| fmn.wasm (-Oz, 4 MB stack) | 28,275,955 | 4,791,249 | 2,708,706 |
 | bundle/home-prebuilt.tar | 1,402,880 | 301,493 | 191,447 |
 | bundle/project.tar | 959,488 | 145,093 | 109,718 |
 | codemirror.js, page.js | 384,116 | 125,581 | 109,188 |

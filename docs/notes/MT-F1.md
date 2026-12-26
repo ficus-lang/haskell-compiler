@@ -2,11 +2,11 @@
 
 Branch perf/mt-f1 from integ/dec26 (921cf155). MT runtime only. Cause: docs/notes/MT-MEASURE.md section 4 (measure/mt).
 
-**Design** (`runtime/fic_mt_await.h`). `fic_cproc.waiters` is an atomic list, pushed with compare and swap. `fic_conc_end` writes the
+**Design** (`runtime/fmn_mt_await.h`). `fmn_cproc.waiters` is an atomic list, pushed with compare and swap. `fmn_conc_end` writes the
 exit value, stores the state, exchanges the list for a CLOSED mark, and wakes the waiters, oldest first. **Order rule:** an await that
 finds CLOSED does not return at once. It posts the wake to its own thread and blocks, so a message that the process sent before its
 end, perhaps still in that inbox, is delivered first. When the process's home is the running thread, await answers at once.
-`FIC_MI_AWAIT` is gone.
+`FMN_MI_AWAIT` is gone.
 
 **Checked**
 
@@ -23,9 +23,9 @@ end, perhaps still in that inbox, is delivered first. When the process's home is
 | ABA | not possible: the list is taken whole and stays closed |
 | teardown with waiters left | after the join the list is closed and only dropped |
 | busy count | the wake is counted before the ending worker can go idle; a post to oneself comes from an active thread |
-| FIC_WORKERS=0, tcc, WASI | every home is the running thread: nothing is posted |
+| FMN_WORKERS=0, tcc, WASI | every home is the running thread: nothing is posted |
 
-**Tests**: `ficus-tests/mtf1`, gate step `mtf1` (new): 427 runs (FIC_CHECK too), 0 failed;
+**Tests**: `firmiana-tests/mtf1`, gate step `mtf1` (new): 427 runs (FMN_CHECK too), 0 failed;
 without the order rule 5 of 5 runs lose the message. The 15 steps of the brief pass. t1c3r (4 cases): 144 runs, 0 failed.
 
 **Speed**, before / after; lowest of 3; provisional (other jobs running):

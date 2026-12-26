@@ -1,12 +1,12 @@
 # FIX-samename: one name for two variables (12 December 2026)
 
-Branch `fix/samename` from ficus e96a6a93. Found by T5-rules3 (`ficus-tools/t5/check/issues/same-name`).
+Branch `fix/samename` from ficus e96a6a93. Found by T5-rules3 (`firmiana-tools/t5/check/issues/same-name`).
 
 ## The fault
 
 In plain Elm two `case` expressions next to each other may bind the same name, and so may the scrutinee of a `case` and its branches.
 The specializer gives every `let` its own name (`n@15:9`), but a pattern variable keeps its source name; that was safe because the C of a
-branch is a block of its own. Rule (A) of `Ficus.Mono.Inline` (`case` on a known constructor, `--rc` only) turns pattern variables into
+branch is a block of its own. Rule (A) of `Firmiana.Mono.Inline` (`case` on a known constructor, `--rc` only) turns pattern variables into
 `let`s, and a `let` is a declaration in the C block being written. Three results:
 
 1. Two such `case`s in one expression: one C variable declared twice. GCC refuses the C ("conflicting types", "redefinition").
@@ -32,5 +32,5 @@ and the count check refused the program (also with all names different). `Rc.Wal
 
 ## Tests
 
-Gate step `inlineq`: SameSibling, SameInner, SameRandom, SameAlias, SameFic. `ficus-tests/inlineq/fuzz.py` makes random programs of this
+Gate step `inlineq`: SameSibling, SameInner, SameRandom, SameAlias, SameFmn. `firmiana-tests/inlineq/fuzz.py` makes random programs of this
 kind and compares with Elm 0.19.3 (by hand).

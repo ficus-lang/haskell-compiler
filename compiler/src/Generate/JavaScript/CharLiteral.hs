@@ -1,6 +1,6 @@
 {-# OPTIONS_GHC -Wall #-}
 -- | The text between the quotes of a JavaScript string for a `Char` literal, from the number of its code point: a lone surrogate
--- (`'\u{D800}'` in a `.elm` file) has three bytes, as Elm writes it, and no `Char` of Ficus can hold one (T5-src2).
+-- (`'\u{D800}'` in a `.elm` file) has three bytes, as Elm writes it, and no `Char` of Firmiana can hold one (T5-src2).
 module Generate.JavaScript.CharLiteral
   ( toBuilder
   )

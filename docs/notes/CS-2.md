@@ -1,13 +1,13 @@
 # CS-2: the C of a large program in N files
 
 26 Dec 2026, perf/cs2 on perf/cs5. `make --output=PROG` (production) of a program with more than 4 MB of its own C writes
-`elm-stuff/ficus-native/PROG.parts/program.h` and `partNN.c` (1.5 MB each, 2 to 32) and compiles them side by side.
-`--output=x.c` is one file, as before. Modules: `Ficus.Mono.CGen.Items` (cuts the finished C into top level items), `CGen.Split` (divides them),
+`elm-stuff/firmiana-native/PROG.parts/program.h` and `partNN.c` (1.5 MB each, 2 to 32) and compiles them side by side.
+`--output=x.c` is one file, as before. Modules: `Firmiana.Mono.CGen.Items` (cuts the finished C into top level items), `CGen.Split` (divides them),
 `NativeSplit` (writes, compiles).
 
 ## What goes where
 
-- Header: runtime and types. Writable runtime variables, thread locals and `fic_code` objects (their address tells closures apart) are
+- Header: runtime and types. Writable runtime variables, thread locals and `fmn_code` objects (their address tells closures apart) are
   defined in part 0 and hidden `extern` elsewhere.
 - Runtime functions stay `static` in every file and so inlinable; those with a body over 600 bytes have one copy.
 - The program's functions are divided in order. A variable is in the first file that uses it; what one file alone uses stays `static`.
@@ -19,7 +19,7 @@
 - The compilers are started together and waited for in order. That needs no thread: the self-hosted compiler does the same (posix_spawn, CreateProcess).
 - Number at a time: logical processors, but at most (free memory - 1 GB) / 500 MB; up to 370 MB each. clang 23, three rounds: 8 at a
   time 29.2 s (1.7 GB), 12 27.3 s (2.6 GB), 16 24.0 s (3.4 GB). Linux reads /proc; macOS asks sysctl and
-  counts half of the memory; Windows takes NUMBER_OF_PROCESSORS, at most 4. `FICUS_CC_JOBS=N` overrides it, `FICUS_SPLIT_LIMIT=BYTES` the limit.
+  counts half of the memory; Windows takes NUMBER_OF_PROCESSORS, at most 4. `FIRMIANA_CC_JOBS=N` overrides it, `FIRMIANA_SPLIT_LIMIT=BYTES` the limit.
 - Messages go to a file and are shown when their compiler ends. The first failure stops the others and gives the report of today, with that
   part's command and exit code.
 
@@ -46,5 +46,5 @@ the output names it. `--cc` and `CC` win. A program of one file has `cc` as befo
 
 ## Tests
 
-`ficus-tests/csplit` (gate step `csplit`; part of `devself` for the self-hosted compiler): every program as one file and with the limit 0: same exit status,
+`firmiana-tests/csplit` (gate step `csplit`; part of `devself` for the self-hosted compiler): every program as one file and with the limit 0: same exit status,
 output and counts, no writable symbol twice, a C compiler that fails, the choice of the compiler.

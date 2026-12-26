@@ -34,7 +34,7 @@ import qualified Reporting.Annotation as A
 -- GENERATOR
 
 
--- T5-A1r: a first order step type (rank 1, so it can be translated to Ficus).
+-- T5-A1r: a first order step type (rank 1, so it can be translated to Firmiana).
 -- The fields are lazy, as the arguments passed to the continuation were.
 
 

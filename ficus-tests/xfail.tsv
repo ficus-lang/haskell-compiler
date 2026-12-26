@@ -1,2 +1,0 @@
-# Known bugs as failing tests (ficus-tests/xfail.py), tab separated: case<TAB>issue id<TAB>reason. None at present in the examples;
-# the eco suite keeps its own list (eco/expected-failures.tsv).

@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 """jsset.py --dir DIR --compiler BIN [--only ann-a,ann-b] -- the cases of the set [js] of benchtime.txt (BENCH-PREP).
 
-The 13 programs of ficus-tests/bench/ann.py (docs/BENCH-ANN.md), each as four rows: elm-js (bin/elm0193 --optimize),
-ficus-js, ficus-wasm and ficus-native, built by ann.py's own code. Writes DIR/cases.json: {"ann-NAME": [case, ...]}.
+The 13 programs of firmiana-tests/bench/ann.py (docs/BENCH-ANN.md), each as four rows: elm-js (bin/elm0193 --optimize),
+firmiana-js, firmiana-wasm and firmiana-native, built by ann.py's own code. Writes DIR/cases.json: {"ann-NAME": [case, ...]}.
 The expected output of all four rows is what the Elm build prints, after it is checked against targets/golden. Runs are
 pinned to two CPUs as in ann.py (node uses more than one thread)."""
 import argparse, json, os, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
-sys.path.insert(0, os.path.join(REPO, "ficus-tests", "bench"))
+sys.path.insert(0, os.path.join(REPO, "firmiana-tests", "bench"))
 sys.dont_write_bytecode = True
 import ann
 import threads
 
-LEGS = [("elm", "elm-js"), ("ficjs", "ficus-js"), ("wasm", "ficus-wasm"), ("native", "ficus-native")]
+LEGS = [("elm", "elm-js"), ("fmnjs", "firmiana-js"), ("wasm", "firmiana-wasm"), ("native", "firmiana-native")]
 
 
 def programs():
@@ -29,7 +29,7 @@ def programs():
 
 def cases(out, compiler, only):
     os.environ["TMPDIR"] = os.environ["CLAUDE_CODE_TMPDIR"] = out     # this process only: ann.Bench builds in here
-    a = argparse.Namespace(elm=os.path.join(ann.WORK_ROOT, "bin", "elm0193"), ficus=compiler, wait_minutes=0, cpus="", runs=1)
+    a = argparse.Namespace(elm=os.path.join(ann.WORK_ROOT, "bin", "elm0193"), firmiana=compiler, wait_minutes=0, cpus="", runs=1)
     bench = ann.Bench(a)
     pin = sorted(threads.cpus(2))
     res = {}

@@ -1,7 +1,7 @@
 # COMPAT-ONCE: a polymorphic value used at two types
 
 Design note. Base integ/dec15 a34179c3; measured with `elmficINTEG14` against `elm0193`. Programs and counting
-script: now `ficus-tests/once/cases` and `ficus-tests/once/count.py`; the timing programs and the nested ones that Elm rejects: `docs/notes/compat-once/`.
+script: now `firmiana-tests/once/cases` and `firmiana-tests/once/count.py`; the timing programs and the nested ones that Elm rejects: `docs/notes/compat-once/`.
 
 **State: ONCE-a, ONCE-c and the start order (section 5) are built, section 6. ONCE-b is for after the release.** Sections 1 to 5 are the
 note as it was decided on.
@@ -29,7 +29,7 @@ E8 is a silent wrong result, not in the list of known differences.
 **Time.** A loop of 1.2e9 steps: 0.54 s used at Int, 1.37 s at Int and Float (Elm 0.75 s).
 
 **Nesting.** Each level doubles, and a `Debug.log` around the value adds uses. Prints of the innermost value: 32 at 4 levels (Elm 1), 512 at 8, 2048
-at 10 (3.5 MB of C, 5.3 s). Elm 0.19.3 rejects the programs tried with 5 or more levels (TYPE MISMATCH); Ficus accepts them.
+at 10 (3.5 MB of C, 5.3 s). Elm 0.19.3 rejects the programs tried with 5 or more levels (TYPE MISMATCH); Firmiana accepts them.
 
 `--optimize` refuses `Debug.log`, so release builds differ only in time and `==`.
 
@@ -72,7 +72,7 @@ side has a call, `case` or `if`.
 type, all instances have the same bits. Tested by editing the generated C (`--no-rc`, ASan, UBSan): with the later instances replaced
 by the first, E7, E8 and Phan print what Elm prints.
 
-The rule is per variable, custom types expanded. Excluded: `number`, variables with attached functions (`.fic`), row variables, and
+The rule is per variable, custom types expanded. Excluded: `number`, variables with attached functions (`.fmn`), row variables, and
 variables under kernel types except `List` (an empty array stores a tag from its maker; also vectors, decoders, tasks, `Html`, `Lazy`).
 
 ## 4. Recommendation: F, C and D; document the rest
@@ -90,7 +90,7 @@ instances of a function whose own type has the variable stops; nested `number` l
    (`identity-expect.txt`).
 2. **ONCE-b (C).** New module `Spec.OneInstance` finds the variables that cannot matter; `keyFor` gives them the default. A wrong
    rule means a memory fault, and `ReprCheck` sees only classes: this slice needs a soundness review.
-3. **ONCE-c (D).** New module after `ordered`: later instances run with a counter raised (per thread with `FIC_MT`), and `fic_log` is silent
+3. **ONCE-c (D).** New module after `ordered`: later instances run with a counter raised (per thread with `FMN_MT`), and `fmn_log` is silent
    meanwhile. Emitted only where a `Debug.log` can be reached. For `number` the Float instance must be the one that prints (Big).
 
 ### Tests
@@ -106,21 +106,21 @@ Top-level values also start in another order without polymorphism: in TopMono El
 
 ## 6. ONCE-1: what is built
 
-**ONCE-a** (`Ficus.Mono.Spec.WorkerWindow`). The clones of `update`, `subscriptions`, `view` and the URL functions are made when the first
+**ONCE-a** (`Firmiana.Mono.Spec.WorkerWindow`). The clones of `update`, `subscriptions`, `view` and the URL functions are made when the first
 `let` around the worker call is about to close (`beforeClose`, from `specLet` and `specDestructPoly`), once; `workerPhase` appends them. For
 the browser programs the worker call is in the overlay and the functions of the record are specialized in `main`'s window already.
 
-**ONCE-c** (`Ficus.Mono.Once`, after the specializer). Of the instances that one function makes of a value one prints: that with the
+**ONCE-c** (`Firmiana.Mono.Once`, after the specializer). Of the instances that one function makes of a value one prints: that with the
 most variables at Float, else the first. It is evaluated first, so a crash comes after Elm's lines. The right-hand sides of the others
-become `hush 1; let _hushN = .. in (hush -1; _hushN)`; `hush` adds to `fic_hushed` (`runtime/fic_debug.h`, `FIC_TLS` with `FIC_MT`) and `fic_log`
+become `hush 1; let _hushN = .. in (hush -1; _hushN)`; `hush` adds to `fmn_hushed` (`runtime/fmn_debug.h`, `FMN_TLS` with `FMN_MT`) and `fmn_log`
 returns while it is above 0. A function in the value runs later and prints. The same for top level values. Only a value that can reach a `Debug.log` is
 changed, or one that captures a reference (it may hold a function that logs) in a program that has a `Debug.log`.
 
-**Start order** (`Ficus.Mono.Spec.ElmOrder`, 70 lines). Elm's generator walks from `main` depth first and puts a definition after all it
+**Start order** (`Firmiana.Mono.Spec.ElmOrder`, 70 lines). Elm's generator walks from `main` depth first and puts a definition after all it
 refers to, also inside its functions; the references are visited by name, then module, then package, shorter names first, then by
 bytes. The walk here does that when at least two top level values can print at the start (the instances of one value start together), else the order (and the C) stays.
 
-**Found with it** (`Ficus.Mono.WrapperMain`): `let _ = Debug.log ..` or a constructor pattern around a worker in `main` was refused, and a `let`
+**Found with it** (`Firmiana.Mono.WrapperMain`): `let _ = Debug.log ..` or a constructor pattern around a worker in `main` was refused, and a `let`
 that nothing uses lost its line. Both now equal Elm.
 
 **Left**: E7 and E8 (ONCE-b; known differences in the step); time, and code size of nested lets, per type as before; the instance at Int computes

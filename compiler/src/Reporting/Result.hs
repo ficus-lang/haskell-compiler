@@ -20,7 +20,7 @@ import qualified Reporting.Warning as Warning
 -- RESULT
 
 
--- T5-A1: a first order step type (rank 1, so it can be translated to Ficus).
+-- T5-A1: a first order step type (rank 1, so it can be translated to Firmiana).
 -- The fields are lazy, as the info and warnings passed to continuations were.
 
 

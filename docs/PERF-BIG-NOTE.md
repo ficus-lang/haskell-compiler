@@ -6,11 +6,11 @@ Finding: docs/type-issues/UPSTREAM-2.md (generator and timing: tests/types/upstr
 
 One module, N annotated top level functions with a let, a lambda and a case each. Cuts by a late error: a parse error costs 0.9 s
 at N = 4000, a NAMING ERROR (stops after canonicalization) costs the whole 6.3 s, type checking costs about nothing; the same time for
-`--output=/dev/null`, `.js`, `.c`, and for `.fic` against `.elm`. So the phase is Canonicalize (elm0193 spends 2.4 s there too).
+`--output=/dev/null`, `.js`, `.c`, and for `.fmn` against `.elm`. So the phase is Canonicalize (elm0193 spends 2.4 s there too).
 
 `Canonicalize.Environment.addLocals` merged the new names with the map of ALL variables in scope (`Map.mergeA` with `mapMissing` on
 the scope side, which rebuilds the whole map). Every let, lambda, case branch and argument list therefore cost O(top level names):
-quadratic, and the rebuilt maps made memory quadratic too (4.6 GB at N = 4000). Elm 0.19.3 has the same function; the Ficus Result
+quadratic, and the rebuilt maps made memory quadratic too (4.6 GB at N = 4000). Elm 0.19.3 has the same function; the Firmiana Result
 (first order, T5-A1) made its rebuild about 2.5 times dearer.
 
 ## Fix
@@ -34,6 +34,6 @@ elm0193 at N = 4000: 2.4 s, 2.2 GB. The remaining C cost grows linearly (the Mon
 
 ## Gate
 
-Step `bigmod` (ficus-tests/bigmod/run.py): N = 4000, `.elm` and `.fic`, JavaScript and C; at most 4.0 s (JS) / 5.0 s (C), 2.5 GB, and
+Step `bigmod` (firmiana-tests/bigmod/run.py): N = 4000, `.elm` and `.fmn`, JavaScript and C; at most 4.0 s (JS) / 5.0 s (C), 2.5 GB, and
 time(4000) at most 3 times time(1000). The reasons for the bounds are in the file's docstring (unfixed: 6.4 s / 7.1 s / 4.6 GB / ratio 7.5;
 fixed: 1.0 s / 2.0 s / 1.4 GB / ratio 1.6).

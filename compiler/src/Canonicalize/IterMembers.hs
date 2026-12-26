@@ -34,7 +34,7 @@ iterValues qvs =
     [] -> Nothing
   where
     isCore values =
-      case Map.lookup (name "ficIterOverlay") values of
+      case Map.lookup (name "fmnIterOverlay") values of
         Just (Env.Specific home _) -> home == IterMembers.iterHome
         _ -> False
 

@@ -1,18 +1,18 @@
-/* fdlibm_diff.c DIR [function]: the functions of fic_fdlibm.h against node's results (files written by gen_fdlibm_test.js bin);
+/* fdlibm_diff.c DIR [function]: the functions of fmn_fdlibm.h against node's results (files written by gen_fdlibm_test.js bin);
    prints the number of differing results per function (bit patterns; any NaN equals any NaN); exit status 1 if any differs.
    Run through fdlibm_diff.sh. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "fic_fdlibm.h"
+#include "fmn_fdlibm.h"
 typedef double (*F1)(double);
 typedef double (*F2)(double, double);
 static int same(double a, double b) { return (a != a && b != b) || memcmp(&a, &b, 8) == 0; }
 int main(int argc, char **argv) {
-  struct { const char *n; F1 f; } t1[] = { {"sin", fic_fd_sin}, {"cos", fic_fd_cos}, {"tan", fic_fd_tan}, {"asin", fic_fd_asin}, {"acos", fic_fd_acos}, {"atan", fic_fd_atan},
-    {"exp", fic_fd_exp}, {"log", fic_fd_log}, {"log2", fic_fd_log2}, {"log10", fic_fd_log10}, {"log1p", fic_fd_log1p}, {"expm1", fic_fd_expm1},
-    {"sinh", fic_fd_sinh}, {"cosh", fic_fd_cosh}, {"tanh", fic_fd_tanh}, {"asinh", fic_fd_asinh}, {"acosh", fic_fd_acosh}, {"atanh", fic_fd_atanh}, {"cbrt", fic_fd_cbrt} };
-  struct { const char *n; F2 f; } t2[] = { {"atan2", fic_fd_atan2}, {"pow", fic_fd_pow} };
+  struct { const char *n; F1 f; } t1[] = { {"sin", fmn_fd_sin}, {"cos", fmn_fd_cos}, {"tan", fmn_fd_tan}, {"asin", fmn_fd_asin}, {"acos", fmn_fd_acos}, {"atan", fmn_fd_atan},
+    {"exp", fmn_fd_exp}, {"log", fmn_fd_log}, {"log2", fmn_fd_log2}, {"log10", fmn_fd_log10}, {"log1p", fmn_fd_log1p}, {"expm1", fmn_fd_expm1},
+    {"sinh", fmn_fd_sinh}, {"cosh", fmn_fd_cosh}, {"tanh", fmn_fd_tanh}, {"asinh", fmn_fd_asinh}, {"acosh", fmn_fd_acosh}, {"atanh", fmn_fd_atanh}, {"cbrt", fmn_fd_cbrt} };
+  struct { const char *n; F2 f; } t2[] = { {"atan2", fmn_fd_atan2}, {"pow", fmn_fd_pow} };
   int bad_total = 0; char fn[512];
   for (unsigned i = 0; i < sizeof t1 / sizeof *t1; i++) {
     FILE *f; double p[2]; long n = 0, bad = 0; double bx = 0, bg = 0, be = 0;

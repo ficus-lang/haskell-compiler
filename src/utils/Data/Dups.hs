@@ -109,7 +109,7 @@ insert1 k r a (Dict1 dict) =
 -- DETECTOR
 
 
--- T5-A1r: first order (rank 1, so it can be translated to Ficus).
+-- T5-A1r: first order (rank 1, so it can be translated to Firmiana).
 
 
 newtype Detector x a =

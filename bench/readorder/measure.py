@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """READ-ORDER: cycles:u, instructions:u and seconds of the repro shared-read-order and of bench/morphic unify, with the pass and with
-FICUS_NO_READORDER=1 (the C of the base), ROUNDS interleaved rounds, medians. One program at a time, pinned; the load is printed.
+FIRMIANA_NO_READORDER=1 (the C of the base), ROUNDS interleaved rounds, medians. One program at a time, pinned; the load is printed.
 
-  bash ficus-tests/gatelock.sh run -x readorder-bench python3 bench/readorder/measure.py --elm ELM --elm-home H --repro DIR --unify-stdin FILE --work W
+  bash firmiana-tests/gatelock.sh run -x readorder-bench python3 bench/readorder/measure.py --elm ELM --elm-home H --repro DIR --unify-stdin FILE --work W
 """
 import argparse, os, re, shutil, statistics, subprocess, sys, time
 ap = argparse.ArgumentParser()
@@ -14,9 +14,9 @@ ign = shutil.ignore_patterns("elm-stuff")
 shutil.copytree(a.repro, W + "/sro", ignore=ign); shutil.copytree(R + "/bench/morphic/unify", W + "/unify", ignore=ign); shutil.copytree(R + "/bench/morphic/common", W + "/common", ignore=ign)
 exes = {}
 for prog in ("sro", "unify"):
-    for kind, env in (("base", {"FICUS_NO_READORDER": "1"}), ("pass", {})):
+    for kind, env in (("base", {"FIRMIANA_NO_READORDER": "1"}), ("pass", {})):
         c, exe = "%s/%s-%s.c" % (W, prog, kind), "%s/%s-%s" % (W, prog, kind)
-        subprocess.run(CAP + ["timeout", "300", os.path.abspath(a.elm), "make", "src/Main.fic", "--rc", "--output=" + c], cwd=W + "/" + prog, env=dict(os.environ, ELM_HOME=a.elm_home, **env), check=True, stdout=subprocess.DEVNULL)
+        subprocess.run(CAP + ["timeout", "300", os.path.abspath(a.elm), "make", "src/Main.fmn", "--rc", "--output=" + c], cwd=W + "/" + prog, env=dict(os.environ, ELM_HOME=a.elm_home, **env), check=True, stdout=subprocess.DEVNULL)
         subprocess.run(["gcc", "-std=c99", "-ffp-contract=off", "-O2", "-mpopcnt", "-w", c, "-o", exe, "-lm", "-lpthread"], check=True); exes[prog, kind] = exe
 text = open(a.unify_stdin).read(); head, rest = text.split("\n", 1); open(W + "/u11", "w").write("11\n" + rest); open(W + "/u1", "w").write("1\n" + rest)
 JOBS = {"repro 20000": [("sro", ["20000"], None)], "unify, 11 repetitions": [("unify", [], W + "/u11")], "unify, 1 repetition": [("unify", [], W + "/u1")]}

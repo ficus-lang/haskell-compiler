@@ -1,9 +1,9 @@
-module FicusTest.Format exposing (format, highlightEqual)
+module FirmianaTest.Format exposing (format, highlightEqual)
 
 -- TEST-1: copied from node-test-runner 0.19.1-revision12 (elm/src/Test/Reporter/Console/Format.elm), BSD-3-Clause, overlay/test/LICENSE;
--- only the module names are changed, so that `ficus test` prints failures as elm-test does.
+-- only the module names are changed, so that `fmn test` prints failures as elm-test does.
 
-import FicusTest.Highlightable as Highlightable exposing (Highlightable)
+import FirmianaTest.Highlightable as Highlightable exposing (Highlightable)
 import Test.Runner.Failure exposing (InvalidReason(..), Reason(..))
 
 

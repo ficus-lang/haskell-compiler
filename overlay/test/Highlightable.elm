@@ -1,9 +1,9 @@
-module FicusTest.Highlightable exposing (Highlightable, diffLists, map, resolve)
+module FirmianaTest.Highlightable exposing (Highlightable, diffLists, map, resolve)
 
 -- TEST-1: copied from node-test-runner 0.19.1-revision12 (elm/src/Test/Reporter/Highlightable.elm), BSD-3-Clause, overlay/test/LICENSE;
--- only the module names are changed, so that `ficus test` prints failures as elm-test does.
+-- only the module names are changed, so that `fmn test` prints failures as elm-test does.
 
-import FicusTest.Diff as Diff exposing (Change(..))
+import FirmianaTest.Diff as Diff exposing (Change(..))
 
 
 type Highlightable a

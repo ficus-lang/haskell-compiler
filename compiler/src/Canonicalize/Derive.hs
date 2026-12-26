@@ -1,6 +1,6 @@
 {-# OPTIONS_GHC -Wall #-}
 {-# LANGUAGE PatternGuards #-}
--- Ficus (A4a): the `derive` lines of a module (docs/A4-DERIVE-DESIGN.md; AST.Derive has the names).
+-- Firmiana (A4a): the `derive` lines of a module (docs/A4-DERIVE-DESIGN.md; AST.Derive has the names).
 --
 -- Two steps around Canonicalize.Module.canonicalize:
 --
@@ -11,7 +11,7 @@
 --     that occurs in a field), so that the environment, the siblings of the `where` block (A1b), the constrained
 --     schemes (A2), the solver's table (A3), the interface and G70 visibility treat it as a written member.
 --   finish (on the canonical module):  CANNOT DERIVE (a part of the type without the member, a type used inside
---     itself at other arguments); the body of each derived member becomes the stub `Elm.Kernel.FicDerive.T.m`, which
+--     itself at other arguments); the body of each derived member becomes the stub `Elm.Kernel.FmnDerive.T.m`, which
 --     the type checker takes at any type and the C generator refuses (A4a has no bodies); one marker definition per
 --     type (`$derived$T$m1,m2`) is added, which Compile keeps out of the interface and the JavaScript output refuses.
 --
@@ -211,7 +211,7 @@ stub unionMap (Entry tipe member r _) =
         "decoder" -> qual "Json.Decode" "Decoder" [s]
         "succ" -> fn s (qual "Maybe" "Maybe" [s])
         "pred" -> fn s (qual "Maybe" "Maybe" [s])
-        "enumerate" -> at (Src.TType r ListSugar.sugarName [s])   -- the built-in List in every mode (fix/elm-mode: `List.List` is .fic only)
+        "enumerate" -> at (Src.TType r ListSugar.sugarName [s])   -- the built-in List in every mode (fix/elm-mode: `List.List` is .fmn only)
         _ -> s     -- minValue, maxValue
 
     real =
@@ -355,7 +355,7 @@ lacks table member path tipe =
     Can.TTriple a b c ->
       firstOf [ (path ++ " > tuple element 1", a), (path ++ " > tuple element 2", b), (path ++ " > tuple element 3", c) ]
 
-    -- (P1) an extensible record: its own fields here; the row is filled at the exact type (Ficus.Mono.RowShape), and a
+    -- (P1) an extensible record: its own fields here; the row is filled at the exact type (Firmiana.Mono.RowShape), and a
     -- row that holds a field without the member is refused where the type is used (the obligation reaches the row)
     Can.TRecord fields (Just _) ->
       firstOf [ (path ++ " > " ++ N.toChars f, t) | (f, Can.FieldType _ t) <- Map.toAscList fields ]

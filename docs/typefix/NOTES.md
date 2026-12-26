@@ -23,6 +23,6 @@ kind check: its argument `()` is not a record; with `{}` instead of `()` 0.19.3 
 
 ## E4 prime (withdrawn)
 
-Withdrawn on 2026-12-03 (CACHE-1, rev 383): a name has no prime, `x'` is rejected as by Elm 0.19.3, in `.fic` and `.elm`.
+Withdrawn on 2026-12-03 (CACHE-1, rev 383): a name has no prime, `x'` is rejected as by Elm 0.19.3, in `.fmn` and `.elm`.
 The lexer change also reached the tags of kernel JavaScript and took the closing quote of `'__1_STYLE'` with them.
-Test: ficus-tests/cache (gate step `cache`); docs/typefix/e4-prime/run.sh now expects the rejection.
+Test: firmiana-tests/cache (gate step `cache`); docs/typefix/e4-prime/run.sh now expects the rejection.

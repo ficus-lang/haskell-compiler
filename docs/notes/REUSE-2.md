@@ -42,10 +42,10 @@ written only when the constructor differs. Measured: rbtree 7.68 to 6.77 G instr
 
 RcCheck recomputes the cell tree from the arm's pattern and verifies: the specialization is the arm's first node and
 has that tree; each variable has the field and class of its own cell; each token has its cell's size class and count 0
-at the end of every path; a keep set equals the recomputed one. Under `FIC_CHECK` the C compares each kept field with
+at the end of every path; a keep set equals the recomputed one. Under `FMN_CHECK` the C compares each kept field with
 its argument.
 
-Fault tests (`FICUS_RC_MUTATE=nK`): remove an inner specialization; remove one `MFreeTok`; exchange two tokens; add a
+Fault tests (`FIRMIANA_RC_MUTATE=nK`): remove an inner specialization; remove one `MFreeTok`; exchange two tokens; add a
 field to a keep set; bind a variable to the wrong cell.
 
 ## 4. Owned scrutinee parameter
@@ -60,7 +60,7 @@ Confirmed: the caller of `ins` loads `r0` and `r1` of the returned node in one 1
 of `ins`).
 
 Fix in C99, for any compiler: a pattern load of an 8-byte field is a volatile read,
-`fic_ref v = *(fic_ref volatile *)&cell->r0;`. On today's C (`vol.py`) it equals the flag on
+`fmn_ref v = *(fmn_ref volatile *)&cell->r0;`. On today's C (`vol.py`) it equals the flag on
 rbtree. n-body keeps its instruction count exactly (no such load in its loop); the flag costs it 13%. The price: a
 repeated load is not merged (deriv +2.3% instructions, the others 0).
 
@@ -121,14 +121,14 @@ rebuilds it in another function. Two more rules bring it to 1.0 M (remove progra
 
 The two losses found by the review (REUSE-2-REVIEW.md) and its missing fault kind. Keep sets are section 11.
 
-- **A token yields** (`Ficus.Mono.ReuseYield`; off: `FICUS_NO_REUSE_YIELD=1`). A clone is fresh when each result is an object it
+- **A token yields** (`Firmiana.Mono.ReuseYield`; off: `FIRMIANA_NO_REUSE_YIELD=1`). A clone is fresh when each result is an object it
   builds. Before a token is placed in a branch, each case in it on the result of a fresh clone gets its own token first; the outer
   token takes another application or none. The late specialization (S6) does the same.
-- **Owned only if some call passes an owned value** (`Ficus.Mono.BorrowCalls`; off: `FICUS_NO_REUSE_CALLERS=1`). Values have three
+- **Owned only if some call passes an owned value** (`Firmiana.Mono.BorrowCalls`; off: `FIRMIANA_NO_REUSE_CALLERS=1`). Values have three
   levels: a view; a new cell with views in it (`Vector.get`); possibly unique. The levels of parameters and results are a least fixed
   point, found along with the ownership. Only the reuse rule (2b) asks; the other borrow rules are unchanged.
 - **Volatile loads only in a branch that stores one of its pattern variables in a new cell** (`CGen.PatLoad.armLoad`; off:
-  `FICUS_NO_VOLATILE_ARMS=1`).
+  `FIRMIANA_NO_VOLATILE_ARMS=1`).
 - **Fault kind `iK`** (`Rc.MutateIndex`): two variables of one `MSpec` with the same class exchange their field indices.
 
 Both borrow changes can leave a parameter borrowed that part 1 owned, and a tail call to another function of a recursive group that must
@@ -145,17 +145,17 @@ the one that enters it.
 ## 11. Slice 2c as built: keep sets (REUSE-2C, 23 Dec 2026)
 
 `MReuse token kept application`: `kept` lists the fields that the token's cell holds already, and -1 when it has the same constructor.
-Off: `FICUS_NO_REUSE_KEEP=1`, which gives the C of 322b0738d byte for byte (nine programs compared).
+Off: `FIRMIANA_NO_REUSE_KEEP=1`, which gives the C of 322b0738d byte for byte (nine programs compared).
 
-- **What a cell holds** (`Ficus.Mono.Keep`) comes from the pattern that matched it: the variable, the Int or Char literal or the
+- **What a cell holds** (`Firmiana.Mono.Keep`) comes from the pattern that matched it: the variable, the Int or Char literal or the
   enumeration constant at each field. A Float literal is never kept (0.0 and -0.0), nor a struct in a box. A name bound again is forgotten.
 - **Placement.** Among the fitting applications evaluated on every path the token takes the one that keeps most fields, the first of
   equals; if there is none, each tail arm is searched by itself, as before. `ReuseTree`, `ReuseYield` and the late specialization
   use the same function. The lists are written at the end of the Rc pass; the counts do not change.
 - **C** (`CGen.KeepCell`). `if (token) { tag if it changes; the changed fields } else { fresh cell; all fields }`. With
-  `-DFIC_CHECK` each kept field is compared with its argument. Storing the changed fields once, after the branch, was tried: cfold
+  `-DFMN_CHECK` each kept field is compared with its argument. Storing the changed fields once, after the branch, was tried: cfold
   took 3.8% more instructions, the others did not differ beyond the noise.
-- **Checker** (`Ficus.Mono.KeepCheck`, shares nothing with `Keep`): each entry must follow from the pattern of the enclosing match, on
+- **Checker** (`Firmiana.Mono.KeepCheck`, shares nothing with `Keep`): each entry must follow from the pattern of the enclosing match, on
   the program that goes to the C generator. A field missing from a list is no fault; it is written again.
 - **Fault kinds.** `kK` puts a field on a list that does not have it. `cK` claims the header of another constructor, replaces a kept
   argument by another of its class, or binds a kept variable again.
@@ -177,11 +177,11 @@ Tests: `keep-fields` and `keep-place` in fbip_check.py; kinds `k` and `c` in rcc
 
 ## 12. Slice 2e as built: late specialization per arm (REUSE-2E, 24 Dec 2026)
 
-Off: `FICUS_NO_REUSE_ARMS=1`, which gives the C of perf/reuse2c byte for byte (nine programs compared).
+Off: `FIRMIANA_NO_REUSE_ARMS=1`, which gives the C of perf/reuse2c byte for byte (nine programs compared).
 
 - **Before.** S6 leaves the pattern variables uncounted until the scrutinee dies and specializes its drop there. One arm that names the
   scrutinee and a pattern variable together (`removeHelpPrepEQGT targetKey dict color key value left right`) refused the whole branch.
-- **Now** (`Ficus.Mono.Rc.LateArms`) such an arm settles by itself: at its start the pattern variables it consumes get their counts, the
+- **Now** (`Firmiana.Mono.Rc.LateArms`) such an arm settles by itself: at its start the pattern variables it consumes get their counts, the
   others become ordinary views, as S3 did at the start of the branch. The arms where the scrutinee is dead are those of S6, with a
   token and kept fields. The rule applies when at least one such arm consumes a pattern variable.
 - **Counts** are those of S3, moved down into the arms; no arm counts more than before.
@@ -196,17 +196,17 @@ kind `l` in rccheck_faults.py.
 
 ## 13. Slice 2f as built: the token goes to the callee (REUSE-2F, 24 Dec 2026)
 
-Off: `FICUS_NO_REUSE_CALL=1`, which gives the C of perf/reuse2e byte for byte (ten programs compared); also off with
-`FICUS_NO_REUSE_TREES=1`, which the identity gates set (`iterbid`: 236 of 236 identical, none by way of identity-expect.txt).
+Off: `FIRMIANA_NO_REUSE_CALL=1`, which gives the C of perf/reuse2e byte for byte (ten programs compared); also off with
+`FIRMIANA_NO_REUSE_TREES=1`, which the identity gates set (`iterbid`: 236 of 236 identical, none by way of identity-expect.txt).
 
-- **Rule** (`Ficus.Mono.Rc.TokenCall`, a pass after the counts are in). Where a branch frees its token, or takes a cell apart without making
+- **Rule** (`Firmiana.Mono.Rc.TokenCall`, a pass after the counts are in). Where a branch frees its token, or takes a cell apart without making
   it one, and calls a function that builds an object of that size class, the call goes to a copy of the function with a token parameter:
   `MReuse token [] (call)`. In the copy the token goes to an application that has none yet, or to a further call of this kind; each other
   arm frees it at its start. Counts do not change.
 - **Place.** First a use that is evaluated on every path, by a callee that uses the token on every path; then the tail arms, each by itself;
   then a callee that uses it on some paths.
 - **Bounds.** The callee is not recursive, has no captured variables and at most 400 nodes; one copy for each function and size class, at
-  most 256 for a program. An original that nothing calls any more goes. `FICUS_TOKEN_STATS=1` lists the copies: Dict and Set programs 1
+  most 256 for a program. An original that nothing calls any more goes. `FIRMIANA_TOKEN_STATS=1` lists the copies: Dict and Set programs 1
   (`balance`; its original goes), rbtree, rbtree_ck and deriv 2, lisp 7, the self-hosted compiler 152 (20 originals gone).
 - **No kept fields** in the copy: it does not know what the caller's cell holds.
 - **Checker.** `mdToken` gives the size class of the parameter. A copy is only the callee of an `MReuse` whose token has that class, never a

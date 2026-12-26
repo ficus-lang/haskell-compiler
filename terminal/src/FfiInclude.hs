@@ -4,8 +4,8 @@ module FfiInclude
   )
   where
 
--- FFI-inc: where a shim of the "c-ffi" settings finds fic_ffi.h without a copy of it. A released ficus has the header in
--- <bin>/../share/ficus/include (scripts/dist.sh). That folder, when it exists, is the last -I of every shim compile, after
+-- FFI-inc: where a shim of the "c-ffi" settings finds fmn_ffi.h without a copy of it. A released fmn has the header in
+-- <bin>/../share/firmiana/include (scripts/dist.sh). That folder, when it exists, is the last -I of every shim compile, after
 -- "include-dirs", pkg-config's flags and "cflags", so a copy beside the shim or in one of those folders wins.
 
 import qualified Data.ByteString as BS
@@ -18,10 +18,10 @@ import qualified GuiApp
 
 header :: FilePath
 header =
-  "fic_ffi.h"
+  "fmn_ffi.h"
 
 
--- | <bin>/../share/ficus/include
+-- | <bin>/../share/firmiana/include
 kitDir :: IO FilePath
 kitDir =
   do  share <- GuiApp.shareDir
@@ -36,7 +36,7 @@ kitFlags =
       return (if there then [ "-I" ++ dir ] else [])
 
 
--- | what to add to the report of a shim that did not compile: where ficus looked for the header, when one of the failed
+-- | what to add to the report of a shim that did not compile: where fmn looked for the header, when one of the failed
 -- sources names it and none of the folders has it; else nothing. The arguments: the failed sources, "include-dirs", and the
 -- flags of pkg-config and "cflags". (The C compiler's own message goes to the terminal, so it cannot be read here.)
 missingNote :: [FilePath] -> [FilePath] -> [String] -> IO String
@@ -49,7 +49,7 @@ missingNote sources includeDirs flags =
               ( map (\s -> (FP.takeDirectory s, "the folder of a C source")) sources
                 ++ map (\d -> (d, "\"include-dirs\"")) includeDirs
                 ++ map (\d -> (d, "-I of \"cflags\" or pkg-config")) (flagDirs flags)
-                ++ [ (kit, if kitThere then "of this ficus" else "of this ficus; there is no such folder") ]
+                ++ [ (kit, if kitThere then "of this fmn" else "of this fmn; there is no such folder") ]
               )
       found <- traverse (\(d, _) -> Dir.doesFileExist (d FP.</> header)) places
       return $
@@ -60,8 +60,8 @@ missingNote sources includeDirs flags =
           ++ "\n"
           ++ concatMap (\(d, why) -> "    " ++ d ++ "   (" ++ why ++ ")\n") places
           ++ "\n"
-          ++ "A released ficus has it in share/ficus/include, beside the folder that holds the ficus program. With a ficus\n"
-          ++ "that has no share/ficus/include, copy runtime/" ++ header ++ " of its source next to your C source."
+          ++ "A released fmn has it in share/firmiana/include, beside the folder that holds the fmn program. With a fmn\n"
+          ++ "that has no share/firmiana/include, copy runtime/" ++ header ++ " of its source next to your C source."
         else
           ""
 

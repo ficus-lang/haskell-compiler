@@ -31,7 +31,7 @@ def run(name, case, exe):
     inp = open(os.path.join(here, case["stdin"]), "rb").read() if "stdin" in case else case.get("input", "").encode()
     q = subprocess.run(["taskset", "-c", ALL if workers > 1 else A.cpu, "perf", "stat", "-x,", "-e", "cycles:u,instructions:u", "--", exe]
                        + case.get("args", []), input=inp, capture_output=True,
-                       env=dict(os.environ, FIC_WORKERS=str(workers), **case.get("env", {})))
+                       env=dict(os.environ, FMN_WORKERS=str(workers), **case.get("env", {})))
     e = dict((m[2], int(m[1]) / 1e9) for m in re.finditer(r"^(\d+),,([a-z]+):u", q.stderr.decode(), re.M))
     if q.returncode or len(e) != 2:
         sys.exit("%s: %s: exit %d\n%s" % (name, exe, q.returncode, q.stderr.decode()[-500:]))

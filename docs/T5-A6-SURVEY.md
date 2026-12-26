@@ -4,7 +4,7 @@
 
 ## Method
 
-- Binary `bin/elmficA6`: release flags, which already include `-rtsopts`. `ficus-tools/t5a6/mkwrap.sh` makes
+- Binary `bin/elmficA6`: release flags, which already include `-rtsopts`. `firmiana-tools/t5a6/mkwrap.sh` makes
   `elmficA6-k256k`, a `BIN` for nq that sets `GHCRTS=-K256k` for our compiler only (not `elm0193`) and logs each stderr.
 - Gates: nq job `t5a6-k256k`. Failing inputs were then re-measured one at a time (powers of two, from 256k).
 - Deep inputs: `deep.py` (generated programs, JS and C output, two or three sizes).
@@ -19,7 +19,7 @@
 | step | result at -K256k | stack the step needs |
 |---|---|---|
 | examples | pass, 314 ok | 256k |
-| suite | pass; it does not run the compiler (no `--ficus-cmd`) | not measured |
+| suite | pass; it does not run the compiler (no `--firmiana-cmd`) | not measured |
 | lib-rcsan | pass | 256k |
 | pkgfix | pass, 33/0 | 256k |
 | types | pass | 256k |
@@ -55,10 +55,10 @@ Classes: **a** depth grows with the length of something flat in the source (T4);
 | `Optimize.Names:register*` (74-96): lazy `deps` set | large list or tuple data (`Unicode`, `Emojis`) | a, lazy | force the set |
 | `Type.Solve:solve` (333) | one level per top-level definition (elm-simple-icons) | a | T4: explicit work list |
 | `Type.Constrain.Pattern:add` (108) | `a :: b :: c :: ..` pattern | b | T3 |
-| `Ficus.Mono.Inline:inlineDef`, `rw` (229, 474) | `>>` chains, sequential `let` | b (see below) | T3 |
-| `Ficus.Mono.Free:captures` (60) | sequential `let` | b | T3 |
-| `Ficus.Mono.Rc.Walk:callArgs`, `withCall` (205-228); `Rc.Top:rcDef` (63) | `\|>`, `++` chains, nested `let` | b | T3 |
-| `Ficus.Mono.CGen.Expr:atomsTo`, `kernelCall` (191, 889) | `+` chains, nested parentheses | b | T3 |
+| `Firmiana.Mono.Inline:inlineDef`, `rw` (229, 474) | `>>` chains, sequential `let` | b (see below) | T3 |
+| `Firmiana.Mono.Free:captures` (60) | sequential `let` | b | T3 |
+| `Firmiana.Mono.Rc.Walk:callArgs`, `withCall` (205-228); `Rc.Top:rcDef` (63) | `\|>`, `++` chains, nested `let` | b | T3 |
+| `Firmiana.Mono.CGen.Expr:atomsTo`, `kernelCall` (191, 889) | `+` chains, nested parentheses | b | T3 |
 
 The lazy spots are attributed by the walker, except `Unify:merge`: its frames show only `Ord Int min`, and the line is
 read from the source. In a strict translation the three lazy chains do not arise.
@@ -117,7 +117,7 @@ From the task's list: the 10,000-element list needs 1m (C) / 512k (JS); 2,000-br
 | 40,000-element list; 8,000 `let` defs, branches or constructors; 3,200 arrows or nested `let` | 512k | 256k |
 
 The first-order parser (T5-A1p, 382f49f7) holds a GHC stack frame for each loop turn; upstream's continuation parser
-held none. Translated to Ficus as it is, the parser would use C stack in proportion to file length.
+held none. Translated to Firmiana as it is, the parser would use C stack in proportion to file length.
 
 ## Recommendation
 
@@ -148,8 +148,8 @@ held none. Translated to Ficus as it is, the parser would use C stack in proport
 ## Reproducing
 
 ```
-sh ficus-tools/t5a6/mkwrap.sh 256k $PWD/../bin/elmficA6 $CLAUDE_CODE_TMPDIR/t5a6/ovf
-python3 ficus-tools/t5a6/deep.py --elm ../bin/elmficA6 --elm-home H --work W --scale 1,4,16
-cabal -j1 build exe:ficus --builddir=dist-newstyle/g --disable-executable-stripping --ghc-options="-g2 -fexpose-internal-symbols"
-sh ficus-tools/t5a6/walk.sh GBIN ../elm-home-difftest OUT LABEL PROJECT make src/Main.elm --output=x.c
+sh firmiana-tools/t5a6/mkwrap.sh 256k $PWD/../bin/elmficA6 $CLAUDE_CODE_TMPDIR/t5a6/ovf
+python3 firmiana-tools/t5a6/deep.py --elm ../bin/elmficA6 --elm-home H --work W --scale 1,4,16
+cabal -j1 build exe:fmn --builddir=dist-newstyle/g --disable-executable-stripping --ghc-options="-g2 -fexpose-internal-symbols"
+sh firmiana-tools/t5a6/walk.sh GBIN ../elm-home-difftest OUT LABEL PROJECT make src/Main.elm --output=x.c
 ```

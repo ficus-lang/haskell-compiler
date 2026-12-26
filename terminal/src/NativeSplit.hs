@@ -9,14 +9,14 @@ module NativeSplit
   )
   where
 
--- CS-2 (docs/notes/CS-2.md): the C of a large program as N files (Ficus.Mono.CGen.Split), compiled side by side. The files are in
--- elm-stuff/ficus-native/NAME.parts/: program.h, part00.c, part01.c, ...
+-- CS-2 (docs/notes/CS-2.md): the C of a large program as N files (Firmiana.Mono.CGen.Split), compiled side by side. The files are in
+-- elm-stuff/firmiana-native/NAME.parts/: program.h, part00.c, part01.c, ...
 --
 -- The C compilers are started here and waited for in their order: no thread is needed, so the self-hosted compiler, which has none, does
 -- the same on every system. What a compiler says goes to a file and is shown when it ends, so messages are not mixed.
 --
---   FICUS_SPLIT_LIMIT=N   the bytes of the program's own C from which it is divided (0: every program), instead of `sizeLimit`
---   FICUS_CC_JOBS=N       the number of C compilers at a time, instead of `jobs`
+--   FIRMIANA_SPLIT_LIMIT=N   the bytes of the program's own C from which it is divided (0: every program), instead of `sizeLimit`
+--   FIRMIANA_CC_JOBS=N       the number of C compilers at a time, instead of `jobs`
 
 import qualified Control.Exception as E
 import qualified Data.ByteString as BS
@@ -33,9 +33,9 @@ import qualified System.Process as Proc
 import Text.Read (readMaybe)
 
 import qualified File
-import qualified Ficus.Mono.CGen.Split as Split
-import Ficus.Mono.CGen.Pieces (CText)
-import qualified Ficus.Timings as Timings
+import qualified Firmiana.Mono.CGen.Split as Split
+import Firmiana.Mono.CGen.Pieces (CText)
+import qualified Firmiana.Timings as Timings
 import qualified WinHost
 
 
@@ -72,7 +72,7 @@ headerName =
 -- name of the C compiler (TinyC takes no longer for one file than this takes)
 write :: File.Writer t -> String -> FilePath -> CText -> IO [FilePath]
 write writer cc cFile ctext =
-  do  limit <- maybe sizeLimit id <$> number "FICUS_SPLIT_LIMIT"
+  do  limit <- maybe sizeLimit id <$> number "FIRMIANA_SPLIT_LIMIT"
       let size = Split.bodySize ctext
           count = max 2 (min mostParts (size `div` partSize))
           divided = if size < limit || "tcc" `List.isInfixOf` FP.takeFileName cc then Nothing else Split.split headerName longFunction count ctext
@@ -167,7 +167,7 @@ quietly action =
 -- 4 where the memory is not known (Windows)
 jobs :: IO Int
 jobs =
-  do  given <- number "FICUS_CC_JOBS"
+  do  given <- number "FIRMIANA_CC_JOBS"
       case given of
         Just n -> return n
         Nothing ->

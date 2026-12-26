@@ -26,7 +26,7 @@ import qualified Deps.Website as Website
 import qualified Elm.Package as Pkg
 import qualified Elm.Version as V
 import qualified File
-import qualified Ficus.RegistryFile as RegistryFile
+import qualified Firmiana.RegistryFile as RegistryFile
 import qualified Http
 import qualified Json.Decode as JD
 import qualified Parse.Primitives as P

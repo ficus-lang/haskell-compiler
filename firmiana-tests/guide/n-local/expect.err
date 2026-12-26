@@ -1,0 +1,10 @@
+-- WHERE ON A LOCAL DEFINITION ------------------------------------ src/Main.fmn
+
+The type annotation of `twice` is in a `let`, but I got stuck at this `where`:
+
+15|         twice : a -> a
+16|             where
+                ^
+Remove it: I work out the `where` lines of `let` definitions myself. (If `twice`
+has a type annotation, remove the type variables that need attached functions
+from it too, or the whole annotation.)

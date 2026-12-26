@@ -6,15 +6,15 @@ module NativeFfi
   )
   where
 
--- FFI-a2 (FFI-D8): the C of a project's "ficus"."c-ffi" settings (Ficus.Manifest), for the C outputs of `make`
+-- FFI-a2 (FFI-D8): the C of a project's "firmiana"."c-ffi" settings (Firmiana.Manifest), for the C outputs of `make`
 -- (`--output=x.c`, `--output=NAME`) and `run`.
 --
--- * `<c>.ffi.json` beside the generated C (x.c -> x.ffi.json; NAME -> elm-stuff/ficus-native/NAME.ffi.json) records the
+-- * `<c>.ffi.json` beside the generated C (x.c -> x.ffi.json; NAME -> elm-stuff/firmiana-native/NAME.ffi.json) records the
 --   sources with their SHA-256, the settings, and what pkg-config gave (flags and version). A program whose manifest has
 --   no "c-ffi" writes no such file, and its C and its link are exactly as before.
 -- * For an executable each source (shim) is compiled on its own (`cc -c`) with its own flags: -O2 (or -O0 -g with
---   --debug), the include dirs, pkg-config's --cflags, "cflags", and last <bin>/../share/ficus/include (FfiInclude: the
---   header fic_ffi.h of a released ficus). The generated C keeps the fixed recipe of
+--   --debug), the include dirs, pkg-config's --cflags, "cflags", and last <bin>/../share/firmiana/include (FfiInclude: the
+--   header fmn_ffi.h of a released fmn). The generated C keeps the fixed recipe of
 --   Native.ccFlags. The link adds the objects, "ldflags", pkg-config's --libs and -l of "libraries", before -lm.
 -- * The shims use the same C compiler as the generated C (--cc, $CC, cc): tcc 0.9.28 cannot link objects made by gcc
 --   (".note.GNU-stack" section type conflict), so one compiler for every unit is the default that works everywhere.
@@ -29,7 +29,7 @@ import qualified System.Exit as Exit
 import qualified System.FilePath as FP
 import qualified System.Process as Proc
 
-import qualified Ficus.Manifest as Manifest
+import qualified Firmiana.Manifest as Manifest
 import qualified FfiInclude
 import qualified FfiProject
 import qualified Json.Encode as JE
@@ -66,14 +66,14 @@ data PkgConf =
 
 
 -- | read the settings, write `<c>.ffi.json` and, for an executable (`Just compile`), compile the shims. Left = a report in
--- the "@@ TITLE" form of Exit.MakeFicus. `compile` runs the C compiler with the given arguments (Native).
+-- the "@@ TITLE" form of Exit.MakeFirmiana. `compile` runs the C compiler with the given arguments (Native).
 prepare :: R.Root -> FilePath -> Maybe ([String] -> IO (Either String ())) -> Bool -> IO (Either String Link)
 prepare own cFile maybeCompile debug =
-  FfiProject.inProject own $ \root ->     -- FFI-test: `ficus test` takes the settings of the project under test
+  FfiProject.inProject own $ \root ->     -- FFI-test: `fmn test` takes the settings of the project under test
   do  settings <- Manifest.readCFfi root
       case settings of
         Left _ ->
-          return (Left ("@@ BAD FICUS SETTINGS\nI cannot read the \"ficus\" object of " ++ R.manifestName root ++ "."))
+          return (Left ("@@ BAD FIRMIANA SETTINGS\nI cannot read the \"firmiana\" object of " ++ R.manifestName root ++ "."))
 
         Right Nothing ->
           return (Right noLink)

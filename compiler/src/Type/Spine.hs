@@ -1,4 +1,4 @@
--- Ficus (STACK-1, docs/notes/STACK-1.md): a recursion whose recursive call comes between two parts of the work, run as a
+-- Firmiana (STACK-1, docs/notes/STACK-1.md): a recursion whose recursive call comes between two parts of the work, run as a
 -- loop with an explicit work stack.
 --
 -- The solver's `let` (`CLet ... subCon`) does some work, solves `subCon`, and then does more work.  A module's top level
@@ -7,7 +7,7 @@
 -- ends (the store monad's bind is not a C tail call, and WASM has none), about 14 frames a definition.
 --
 -- Here a step either goes down (`Descend`: the next input, and what to do with the output of the rest afterwards) or ends
--- (`Finish`).  `run` goes down in Type.Store.loop (a loop in Ficus), keeping the work for afterwards in a list, then does
+-- (`Finish`).  `run` goes down in Type.Store.loop (a loop in Firmiana), keeping the work for afterwards in a list, then does
 -- it, the innermost first, with `foldM` (also a loop).  The store operations are those of the recursion, in the same
 -- order, so the result is the same.
 module Type.Spine

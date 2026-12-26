@@ -1,6 +1,6 @@
 # 6. Command line programs: `interact`, tasks and the Elm architecture
 
-The programs here are `.fic` programs (`Cli` and `Console` are not importable from `.elm`), and run the same on C, on node
+The programs here are `.fmn` programs (`Cli` and `Console` are not importable from `.elm`), and run the same on C, on node
 (`--output=x.js`, then `node x.js`) and, for the programs that do not read stdin, on WASM. Reading stdin is refused on WASM.
 
 ## 6.1 The shortest program: `Cli.interact`
@@ -9,7 +9,7 @@ The programs here are `.fic` programs (`Cli` and `Console` are not importable fr
 `interact` does. There is no `Task`, no `Msg` and no exit code to think about. Stdin of this run is
 `the quick brown fox` and `jumps over` on two lines.
 
-<!-- guide-io: ioh-guide-1 Main.fic -->
+<!-- guide-io: ioh-guide-1 Main.fmn -->
 ```elm
 module Main exposing (main)
 
@@ -55,7 +55,7 @@ all I/O; `Cli.program Io.errorToString run` runs the task, makes its result the 
 
 `Console.prompt text` writes `text` with no newline, flushes, and reads one line. Stdin is `Ada`, `x`, `y`, one per line.
 
-<!-- guide-io: ioh-guide-2 Main.fic -->
+<!-- guide-io: ioh-guide-2 Main.fmn -->
 ```elm
 module Main exposing (main)
 
@@ -116,7 +116,7 @@ A program with state keeps the `Model` / `Msg` / `update` / `view` split of Elm.
 a pure function, and a small `loop` task feeds one line at a time and prints `view`. The same functions would drive a
 `Platform.worker` unchanged. Stdin is `5`, ` 7 `, `abc`, `-2` (no final newline).
 
-<!-- guide-io: ioh-guide-3 Main.fic -->
+<!-- guide-io: ioh-guide-3 Main.fmn -->
 ```elm
 module Main exposing (main)
 
@@ -220,8 +220,8 @@ task to end with another code from anywhere.
 
 ## 6.4 The same program on Windows
 
-`ficus make src/Main.fic --optimize --output=app --target=win64` builds `app.exe` for 64-bit Windows 10 or later. It is built on Linux, with the C
-compiler of llvm-mingw (`--cc` or `FICUS_CC` names it). Everything in this chapter works there, and `FileSystem` too, with the same results
+`fmn make src/Main.fmn --optimize --output=app --target=win64` builds `app.exe` for 64-bit Windows 10 or later. It is built on Linux, with the C
+compiler of llvm-mingw (`--cc` or `FIRMIANA_CC` names it). Everything in this chapter works there, and `FileSystem` too, with the same results
 and the same errors. Output lines end in `\n`, and the exit code is 141 when the reader of the output goes away. At a console the end of
 input is Ctrl-Z and Enter at the start of a line.
 

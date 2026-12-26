@@ -50,7 +50,7 @@ optimize =
   optimizeWith False
 
 
--- | Ficus (JS-b): `js` is True in a build to JavaScript: the port converters of a `Word64` payload (Optimize.Port)
+-- | Firmiana (JS-b): `js` is True in a build to JavaScript: the port converters of a `Word64` payload (Optimize.Port)
 optimizeWith :: Bool -> Annotations -> Can.Module -> Result i [W.Warning] Opt.LocalGraph
 optimizeWith js annotations (Can.Module home _ _ decls unions aliases _ effects) =
   addDecls home annotations decls $

@@ -2,7 +2,7 @@
 
 `Vector a` is a new type of the core library: a sequence of values stored side by side in one block of memory.
 It has the API of `Array`, and it is **updated in place when nobody else holds the vector**; otherwise the update
-copies it. `Vector` is available in `.fic` files only (a `.elm` file gets Elm's MODULE NOT FOUND), for C, WebAssembly and
+copies it. `Vector` is available in `.fmn` files only (a `.elm` file gets Elm's MODULE NOT FOUND), for C, WebAssembly and
 JavaScript output.
 
 ## 3.1 Vector against Array
@@ -24,7 +24,7 @@ Measured on five benchmark programs, the `Vector` version is 1.7 to 10.5 times f
 and the per-update allocation. See 5.5 for the numbers against C and Rust. Use `Array` when the program must also
 build as Elm; use `Vector` when you want speed in a C build. The same steps on both, with the same results:
 
-<!-- guide: v-array-same/Main.fic -->
+<!-- guide: v-array-same/Main.fmn -->
 ```elm
 fillArray : Int -> Array Int -> Array Int
 fillArray n acc =
@@ -65,7 +65,7 @@ The meaning is that of the `Array` function of the same name, plus `swap` and `w
 There is no `pop` and no `sort` (use `toList`, `List.sort`, `fromList`).
 An index out of range never crashes:
 
-<!-- guide: v-basic/Main.fic -->
+<!-- guide: v-basic/Main.fmn -->
 ```elm
         _ =
             Debug.log "get 3 / get 9" ( Vector.get 3 squares, Vector.get 9 squares )
@@ -108,9 +108,9 @@ A vector is an immutable value: `Vector.set 0 99 v` never changes what other hol
 the holders. If the count is 1 the update writes into the existing block; if the vector is still used afterwards,
 it copies the whole block first. You never write anything different; you only have to keep the vector from being
 shared when you want speed. Below, `v` is read after the update, so the update must copy it. Run with
-`FIC_WARN_COPY=1` and the program says so, once, naming the function:
+`FMN_WARN_COPY=1` and the program says so, once, naming the function:
 
-<!-- guide: v-warn/Main.fic -->
+<!-- guide: v-warn/Main.fmn -->
 ```elm
 -- `v` is still used after the update, so the update has to copy it
 bump : Vector Int -> ( List Int, List Int )
@@ -125,21 +125,21 @@ bump: ([99,2,3],[1,2,3])
 
 <!-- guide-out: v-warn stderr -->
 ```text
-FIC_WARN_COPY: Vector.set copies a shared vector of 3 elements (2 references to it) in Main.bump; later copies are not reported
+FMN_WARN_COPY: Vector.set copies a shared vector of 3 elements (2 references to it) in Main.bump; later copies are not reported
 ```
 
 Only counted builds (the default) can tell; `--no-rc` builds never free and copy on every update, so a `push` loop
 is quadratic there (use `--no-rc` only for small programs, as the oracle).
 
-## 3.4 Counters: FIC_STATS and FIC_WARN_COPY
+## 3.4 Counters: FMN_STATS and FMN_WARN_COPY
 
-- **`FIC_STATS`** is a C macro of the generated program: build with `gcc -DFIC_STATS`. At exit the program prints one
-  line on stderr: `FIC_STATS: allocs live peak dup drop free_slow reuse_hit reuse_miss inplace copied pap_steal clo_steal vec_copy`.
+- **`FMN_STATS`** is a C macro of the generated program: build with `gcc -DFMN_STATS`. At exit the program prints one
+  line on stderr: `FMN_STATS: allocs live peak dup drop free_slow reuse_hit reuse_miss inplace copied pap_steal clo_steal vec_copy`.
   `inplace` counts updates done in place (arrays and vectors), `copied` the copies of an array or vector (also growth),
   and **`vec_copy`** the vector updates that had to copy because the vector was shared: the number to watch.
-  `live` is the number of objects still alive at exit; a counted program with `FIC_STATS` exits with a nonzero
+  `live` is the number of objects still alive at exit; a counted program with `FMN_STATS` exits with a nonzero
   status if it is not 0 (a leak check). `peak` is the largest number of live objects.
-- **`FIC_WARN_COPY=1`** is an environment variable of the running program (counted builds; no macro needed).
+- **`FMN_WARN_COPY=1`** is an environment variable of the running program (counted builds; no macro needed).
   The first copy of a shared vector prints the line shown above; later copies are not reported.
   Planned: a compiler lint for the same thing.
 
@@ -147,7 +147,7 @@ is quadratic there (use `--no-rc` only for small programs, as the oracle).
 
 **Pass the vector on, and do not use the old name again.** A loop that threads its accumulator keeps it unique:
 
-<!-- guide: v-fast/Main.fic -->
+<!-- guide: v-fast/Main.fmn -->
 ```elm
 fill : Int -> Int -> Vector Int -> Vector Int
 fill i n acc =
@@ -169,14 +169,14 @@ bump i n v =
 
 <!-- guide-out: v-fast stderr -->
 ```text
-FIC_STATS: allocs 6 live 0 peak 2 dup 2 drop 4 free_slow 2 reuse_hit 0 reuse_miss 0 inplace 1991 copied 9 pap_steal 0 clo_steal 0 vec_copy 0
+FMN_STATS: allocs 6 live 0 peak 2 dup 2 drop 4 free_slow 2 reuse_hit 0 reuse_miss 0 inplace 1991 copied 9 pap_steal 0 clo_steal 0 vec_copy 0
 ```
 
 2000 updates, 0 copies (the 9 `copied` are the growth by doubling of `fill`; `Vector.withCapacity n` avoids them).
 The same loop where the old vector is still read after the update (here `Vector.length v` after `Vector.update i ... v`)
 copies each time:
 
-<!-- guide: v-slow/Main.fic -->
+<!-- guide: v-slow/Main.fmn -->
 ```elm
         let
             w =
@@ -191,7 +191,7 @@ copies each time:
 
 <!-- guide-out: v-slow stderr -->
 ```text
-FIC_STATS: allocs 1006 live 0 peak 2 dup 1002 drop 2004 free_slow 1002 reuse_hit 0 reuse_miss 0 inplace 991 copied 1009 pap_steal 0 clo_steal 0 vec_copy 1000
+FMN_STATS: allocs 1006 live 0 peak 2 dup 1002 drop 2004 free_slow 1002 reuse_hit 0 reuse_miss 0 inplace 991 copied 1009 pap_steal 0 clo_steal 0 vec_copy 1000
 ```
 
 1000 whole-vector copies for 1000 updates. Fix: read what you need (`Vector.length v`) before the update, or from `w`.
@@ -204,7 +204,7 @@ Rules of thumb:
    each row copies the shared row (`vec_copy 99`). Build with `Vector.initialize n (\_ -> ...)` and each row
    is its own (`vec_copy 0`, 10,300 in-place writes). Then `Vector.update y (Vector.set x v)` is in place on both levels:
 
-<!-- guide: v-nested/Main.fic -->
+<!-- guide: v-nested/Main.fmn -->
 ```elm
 grid : Int -> Vector (Vector Int)
 grid n =
@@ -231,14 +231,14 @@ paint i n g =
    map. A `Vector Int` of a million elements is 8 MB. The sized integers (`import Word8 exposing (Word8)` and so on) are stored
    at their own width, so use `Vector Word8` for a byte buffer.
 8. **Out of range is a silent no-op** for `set`, `swap`, `update`: a wrong index shows as a wrong answer, not a crash.
-   Test with `FIC_CHECK` (a build macro: `-DFIC_CHECK` tests every index read).
+   Test with `FMN_CHECK` (a build macro: `-DFMN_CHECK` tests every index read).
 
 ## 3.6 The module rule
 
 `Vector` is a module of the core overlay, not a package. **A module named `Vector` in your project, or in a package you depend
 on, wins over it.** Then `import Vector` means yours, and the core one is unreachable under that name. Nothing else changes:
 
-<!-- guide: v-local/Main.fic -->
+<!-- guide: v-local/Main.fmn -->
 ```elm
 import Vector exposing (Vector)
 

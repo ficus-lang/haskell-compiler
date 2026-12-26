@@ -12,11 +12,11 @@ module Wasm
   )
   where
 
--- W0 (docs/WASM-DESIGN.md sections 6 and 7): `ficus make --target=wasm --output=NAME.wasm` builds a WASI command (a program
--- with `main`). The C is generated as for the native target (Native, DX0: elm-stuff/ficus-native/NAME.wasm.c), then compiled
+-- W0 (docs/WASM-DESIGN.md sections 6 and 7): `fmn make --target=wasm --output=NAME.wasm` builds a WASI command (a program
+-- with `main`). The C is generated as for the native target (Native, DX0: elm-stuff/firmiana-native/NAME.wasm.c), then compiled
 -- and linked by the clang of one pinned wasi-sdk release, found through WASI_SDK_PATH. That release brings clang, wasm-ld,
 -- compiler-rt and the wasi-libc sysroot together, so no -nodefaultlibs workaround (WASM-SPIKE) is needed.
--- FIC_NO_BIG_STACK is implied (WASI preview1 has no threads: the stack is set at link time, 8 MB), and --stack-first makes a
+-- FMN_NO_BIG_STACK is implied (WASI preview1 has no threads: the stack is set at link time, 8 MB), and --stack-first makes a
 -- stack overflow trap instead of overwriting static data.
 
 import qualified Control.Exception as E
@@ -24,7 +24,7 @@ import qualified Data.ByteString.Char8 as BS
 import qualified Data.Char as Char
 import qualified Data.List as List
 import qualified System.Directory as Dir
-import qualified Ficus.Dist as Dist
+import qualified Firmiana.Dist as Dist
 import qualified System.Exit as Exit
 import qualified System.FilePath as FP
 import qualified System.Process as Proc
@@ -90,7 +90,7 @@ checkOutput target exeOut =
              ++ "--target=wasm builds WebAssembly, so it needs an output file NAME.wasm (a WASI command) or NAME.mjs (a reactor\n"
              ++ "with its JavaScript module), for example\n"
              ++ "\n"
-             ++ "    ficus make src/Main.fic --output=main.wasm" )
+             ++ "    fmn make src/Main.fmn --output=main.wasm" )
     (_, Just _) | isWasmName ->
       Just ( "@@ WASM OUTPUT\n"
              ++ "The output file ends in " ++ maybe ".wasm" (FP.takeExtension . fst) exeOut ++ ", which is WebAssembly, but the target is native.\n"
@@ -136,7 +136,7 @@ checkSdk name dir0 =
         if not isDir then Left (False, from ++ " is not a directory.")
         else if not hasVersion then Left (True, "There is no VERSION file in " ++ from ++ ", so I cannot check the release.")
         else if not (versionOk version) then
-          Left (True, "The wasi-sdk in " ++ from ++ " is version " ++ show version ++ "; Ficus needs " ++ sdkVersionMajor ++ ".x.")
+          Left (True, "The wasi-sdk in " ++ from ++ " is version " ++ show version ++ "; Firmiana needs " ++ sdkVersionMajor ++ ".x.")
         else if not hasClang then Left (True, "There is no clang at " ++ clang ++ ".")
         else if not hasSysroot then Left (True, "There is no wasm32-wasip1 sysroot at " ++ sysroot ++ ".")
         else Right (Sdk clang sysroot)
@@ -163,7 +163,7 @@ noSdk what =
     ++ "--target=wasm needs wasi-sdk " ++ sdkVersionMajor ++ ".x (clang, wasm-ld, compiler-rt and the wasi-libc sysroot in one\n"
     ++ "release). I looked, in this order, in:\n"
     ++ "  1. $WASI_SDK_PATH\n"
-    ++ "  2. <the directory of ficus>/../share/ficus/wasi-sdk\n"
+    ++ "  2. <the directory of fmn>/../share/firmiana/wasi-sdk\n"
     ++ "  3. /opt/wasi-sdk\n"
     ++ "Install wasi-sdk there, or set WASI_SDK_PATH to its directory, the one that holds VERSION, bin/clang and\n"
     ++ "share/wasi-sysroot."
@@ -192,7 +192,7 @@ wasmFlags :: FilePath -> Bool -> [String]
 wasmFlags sysroot debug =
   [ "--target=wasm32-wasip1", "--sysroot=" ++ sysroot
   , "-std=c99", "-ffp-contract=off" ] ++ (if debug then ["-O0", "-g"] else ["-O2", "-fno-jump-tables"]) ++
-  [ "-DFIC_NO_BIG_STACK" ]
+  [ "-DFMN_NO_BIG_STACK" ]
 
 
 linkFlags :: [String]
@@ -274,5 +274,5 @@ runClang clang args title consequence =
                    ++ "\n"
                    ++ "    " ++ List.unwords (clang : args) ++ "\n"
                    ++ "\n"
-                   ++ "The C that Ficus generates should always compile, so this is probably a bug in Ficus."
+                   ++ "The C that Firmiana generates should always compile, so this is probably a bug in Firmiana."
                  )

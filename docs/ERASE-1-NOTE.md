@@ -2,9 +2,9 @@
 
 Branch `feat/erase1`, from `feat/t5-pparser` 05f0c011.
 
-A type with exactly one constructor of one argument is held as that argument; `FICUS_NO_ERASE=1` turns it off. JavaScript is unchanged.
+A type with exactly one constructor of one argument is held as that argument; `FIRMIANA_NO_ERASE=1` turns it off. JavaScript is unchanged.
 
-**Where.** In the specializer, where a type gets its class (`Spec.Types.classOfT`, `classOfM`). `Ficus.Mono.Erase` decides once per program from all type definitions and records the field's type in `UnionShape`. The class of `T a` is then the class of the field, as for a type alias. Constructors and patterns disappear in the specializer; later passes see ordinary code. Later is too late (classes are in keys and layouts); before type checking the constructor's name and members would be lost.
+**Where.** In the specializer, where a type gets its class (`Spec.Types.classOfT`, `classOfM`). `Firmiana.Mono.Erase` decides once per program from all type definitions and records the field's type in `UnionShape`. The class of `T a` is then the class of the field, as for a type alias. Constructors and patterns disappear in the specializer; later passes see ordinary code. Later is too late (classes are in keys and layouts); before type checking the constructor's name and members would be lost.
 
 | Point | Rule |
 |---|---|
@@ -31,8 +31,8 @@ A type with exactly one constructor of one argument is held as that argument; `F
 | `Browser.Dom.Error`, `Cli.Msg`, `Random.Generator`, elm/parser, elm/url, elm-explorations/test | erased: only Elm code opens them |
 | Ports and flags | no custom type can cross |
 
-**One visible difference.** `T nan == T nan` on one object: True in Elm dev (identity), False with `--optimize` and here, as for Ficus records.
+**One visible difference.** `T nan == T nan` on one object: True in Elm dev (identity), False with `--optimize` and here, as for Firmiana records.
 
 **Tests.** Gate step `erase1`: a case per row and random programs, against Elm. With the switch the C of 316 compiles equals `elmficPPARSE1`'s.
 
-**Results** (instructions, `.text`, allocations; `FICUS_NO_ERASE=1` against on). Suite and benchmarks: no such types, C unchanged. Small parser: -23%, -16%, -26%. Translated parser, per round: parser -23%, interfaces -38%, canonicalize -22%, allocations -26%, `.text` -9%. `parse` (elm/parser): -7% instructions, +10% code (Known now copies the smaller combinators).
+**Results** (instructions, `.text`, allocations; `FIRMIANA_NO_ERASE=1` against on). Suite and benchmarks: no such types, C unchanged. Small parser: -23%, -16%, -26%. Translated parser, per round: parser -23%, interfaces -38%, canonicalize -22%, allocations -26%, `.text` -9%. `parse` (elm/parser): -7% instructions, +10% code (Known now copies the smaller combinators).

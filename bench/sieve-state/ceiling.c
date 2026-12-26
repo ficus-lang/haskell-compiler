@@ -1,10 +1,10 @@
 /* ceiling.c -- SIEVE-STATE (docs/notes/SIEVE-STATE.md): the page sieve of bench/gourdon written in C, as a
-   ceiling for what the Ficus source could reach. Same wheel (one byte per 30 numbers, bit k for residue
+   ceiling for what the Firmiana source could reach. Same wheel (one byte per 30 numbers, bit k for residue
    R[k], a SET bit is composite) and same count. Every step of the note is a run time switch:
 
      ceiling [-k 0|1] [-s 0|1] [-g PAGE] [-c CHUNK] [-S SMALL] [-P PATMAX] [-t THREADS] LIMIT
 
-     -k 0  cull each prime in 8 strided passes, one bit per write into 64 bit words (as the Ficus code does)
+     -k 0  cull each prime in 8 strided passes, one bit per write into 64 bit words (as the Firmiana code does)
      -k 1  one pass, 8 culls per wheel turn, byte writes, literal masks: 8 kernels by p mod 30, each entered
            at any of the 8 wheel positions (the "64 kernels")
      -s 0  each prime's first multiple worked out again (a division) for every page or chunk
@@ -18,7 +18,7 @@
            p mod 30, so a kernel crosses whole turns with literal masks and no entry switch; a last turn that
            runs past the chunk or page writes into an overflow area that is ORed into the next page
 
-   Build as `ficus make` builds a program: gcc -std=c99 -O2 -ffp-contract=off, plus -mpopcnt.
+   Build as `fmn make` builds a program: gcc -std=c99 -O2 -ffp-contract=off, plus -mpopcnt.
    Written for SIEVE-STATE; primesieve's method (EratSmall's per prime state and wheel switch, L1 sized
    chunks for small primes, grouped pre-sieve patterns) was read for understanding, no code is taken. */
 #define _POSIX_C_SOURCE 200809L
@@ -76,7 +76,7 @@ static uint64_t X;
   }
 KERNEL(0) KERNEL(1) KERNEL(2) KERNEL(3) KERNEL(4) KERNEL(5) KERNEL(6) KERNEL(7)
 
-/* the same multiples, in 8 strided passes of one bit per write into words (the Ficus code's way) */
+/* the same multiples, in 8 strided passes of one bit per write into words (the Firmiana code's way) */
 static void cull_planes(uint64_t *w, int64_t end, int64_t p, int64_t q, int ri, int64_t *pi, uint8_t *pj) {
   int64_t off[8], next = INT64_MAX;
   int nj = 0;

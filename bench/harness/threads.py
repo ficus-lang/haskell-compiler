@@ -6,7 +6,7 @@ option is held to N cores too. On top of that each language gets its own setting
     haskell   +RTS -N<n> -RTS          (appended to the command)
     c         OMP_NUM_THREADS=<n>      (a program with its own option takes "{threads}" in its cmd)
     rust      RAYON_NUM_THREADS=<n>    (other pools count the CPUs they are pinned to)
-    ficus     FIC_WORKERS=<n>, 0 for one core (0: everything on the loop thread)
+    fmn     FMN_WORKERS=<n>, 0 for one core (0: everything on the loop thread)
 
 A rust case may give `pool_min`: a program that waits inside its own pool deadlocks with a pool of
 one; it gets the larger pool and is still pinned to n cores.
@@ -42,8 +42,8 @@ def apply(lang, n, cmd, env, pool_min=1):
         env["OMP_NUM_THREADS"] = str(n)
     elif lang == "rust":
         env["RAYON_NUM_THREADS"] = str(max(n, pool_min))
-    elif lang == "ficus":
-        env["FIC_WORKERS"] = str(n if n > 1 else 0)
+    elif lang == "firmiana":
+        env["FMN_WORKERS"] = str(n if n > 1 else 0)
     elif lang is not None:
         raise ValueError("unknown lang %r" % lang)
     return cmd, env

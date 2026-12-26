@@ -1,6 +1,6 @@
 {-# LANGUAGE OverloadedStrings #-}
--- | PUB-0 (docs/notes/WIN-D4P.md): is the package of `publish` a Ficus package? Asked before the first request to the network:
--- a Ficus package must not go to Elm's package site, where Elm users would get a package that Elm cannot compile.
+-- | PUB-0 (docs/notes/WIN-D4P.md): is the package of `publish` a Firmiana package? Asked before the first request to the network:
+-- a Firmiana package must not go to Elm's package site, where Elm users would get a package that Elm cannot compile.
 module PublishGuard
   ( check
   )
@@ -20,7 +20,7 @@ import qualified AST.Source as Src
 import qualified Elm.Outline as Outline
 import qualified Elm.Package as Pkg
 import qualified Elm.Version as V
-import qualified Ficus.JsOverlay as JsOverlay
+import qualified Firmiana.JsOverlay as JsOverlay
 import qualified File
 import qualified Json.Decode as D
 import qualified Json.String as Json
@@ -29,7 +29,7 @@ import qualified Reporting.Annotation as A
 import qualified Root as R
 
 
--- | (the file, what it has that only Ficus has) for the first mark found: the manifest, then `src` (.fic modules, then the
+-- | (the file, what it has that only Firmiana has) for the first mark found: the manifest, then `src` (.fmn modules, then the
 -- .elm modules in the order of their paths). Nothing for applications and for what `publish` reports itself (no manifest, a bad one).
 check :: R.Root -> R.PackageCache -> IO (Maybe (FilePath, String))
 check root cache =
@@ -39,12 +39,12 @@ check root cache =
         do  bytes <- File.readUtf8 manifest
             kind <- D.fromByteString (D.field "type" D.jsonString) bytes
             keys <- D.fromByteString D.keys bytes
-            hasFicusJson <- Dir.doesFileExist (R.toAbsolutePath root (R.Relative "ficus.json"))
+            hasFirmianaJson <- Dir.doesFileExist (R.toAbsolutePath root (R.Relative "firmiana.json"))
             case kind :: Either (D.Error ()) Json.String of
               Right t | Json.toChars t == "package" ->
-                if hasFicusJson then return (Just ("ficus.json", "has a ficus.json"))
-                else if either (const False) (elem "ficus") (keys :: Either (D.Error ()) [BS.ByteString])
-                  then return (Just (R.manifestName root, "has a \"ficus\" object in " ++ R.manifestName root))
+                if hasFirmianaJson then return (Just ("firmiana.json", "has a firmiana.json"))
+                else if either (const False) (elem "firmiana") (keys :: Either (D.Error ()) [BS.ByteString])
+                  then return (Just (R.manifestName root, "has a \"firmiana\" object in " ++ R.manifestName root))
                   else checkSources root cache
 
               _ ->
@@ -55,9 +55,9 @@ checkSources :: R.Root -> R.PackageCache -> IO (Maybe (FilePath, String))
 checkSources root cache =
   do  files <- List.sort <$> sourceFiles (R.src root)
       let relative file = "src" </> FP.makeRelative (R.src root) file
-      case List.find ((== ".fic") . FP.takeExtension) files of
+      case List.find ((== ".fmn") . FP.takeExtension) files of
         Just file ->
-          return (Just (relative file, "has a .fic module"))
+          return (Just (relative file, "has a .fmn module"))
 
         Nothing ->
           do  outline <- Outline.read root
@@ -65,33 +65,33 @@ checkSources root cache =
                 Right (Outline.Pkg (Outline.PkgOutline pkg _ _ _ _ deps _ _)) ->
                   do  provided <- exposedBy cache (Map.keys deps)
                       let own = map (moduleName . FP.makeRelative (R.src root)) files
-                      -- a name of the package's own or of a dependency is not Ficus's; with a dependency that is not in the
-                      -- cache that cannot be told (the build then fails on a Ficus import: a package sees no overlay)
-                      let ficusOnly = case provided of
+                      -- a name of the package's own or of a dependency is not Firmiana's; with a dependency that is not in the
+                      -- cache that cannot be told (the build then fails on a Firmiana import: a package sees no overlay)
+                      let firmianaOnly = case provided of
                             Just names -> filter (`notElem` (own ++ names)) (map JsOverlay.joModule JsOverlay.jsOverlays)
                             Nothing -> []
-                      first (checkModule pkg ficusOnly relative) [ f | f <- files, FP.takeExtension f == ".elm" ]
+                      first (checkModule pkg firmianaOnly relative) [ f | f <- files, FP.takeExtension f == ".elm" ]
 
                 _ ->
                   return Nothing
 
 
 checkModule :: Pkg.Name -> [String] -> (FilePath -> FilePath) -> FilePath -> IO (Maybe (FilePath, String))
-checkModule pkg ficusOnly relative file =
+checkModule pkg firmianaOnly relative file =
   do  source <- File.readUtf8 file
       result <- Parse.fromByteString (Parse.Package pkg) source
       case result of
         Right (Src.Module _ _ _ imports _ _ _ _ _) ->
           return $
-            case [ name | Src.Import (A.At _ m) _ _ <- imports, let name = Module.toChars m, name `elem` ficusOnly ] of
-              name : _ -> Just (relative file, "imports " ++ name ++ ", a module that only Ficus has")
+            case [ name | Src.Import (A.At _ m) _ _ <- imports, let name = Module.toChars m, name `elem` firmianaOnly ] of
+              name : _ -> Just (relative file, "imports " ++ name ++ ", a module that only Firmiana has")
               [] -> Nothing
 
         Left _ ->
           -- `extern` is no Elm: a .elm file with such a declaration does not parse as Elm
-          do  ficus <- Parse.fromByteStringFic True (Parse.Package pkg) source
+          do  firmiana <- Parse.fromByteStringFmn True (Parse.Package pkg) source
               return $
-                case ficus of
+                case firmiana of
                   Right _ | any isExtern (BS8.lines source) -> Just (relative file, "has an `extern` declaration")
                   _ -> Nothing
 
@@ -117,7 +117,7 @@ sourceFiles dir =
                   isDir <- Dir.doesDirectoryExist path
                   if isDir
                     then sourceFiles path
-                    else return [ path | FP.takeExtension name `elem` [".elm", ".fic"] ]
+                    else return [ path | FP.takeExtension name `elem` [".elm", ".fmn"] ]
 
 
 moduleName :: FilePath -> String

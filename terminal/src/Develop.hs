@@ -7,7 +7,7 @@ module Develop
   where
 
 -- WIN-D4b3 (docs/notes/WIN-D4B.md): `reactor` in both compilers. Develop.Rules decides every answer, Develop.Serve is the server (Snap in
--- the Haskell compiler; Kernel.Serve in the self-hosted one, ficus-tools/t5/kernel/Terminal/Develop/Serve.fic). The default address is
+-- the Haskell compiler; Kernel.Serve in the self-hosted one, firmiana-tools/t5/kernel/Terminal/Develop/Serve.fmn). The default address is
 -- localhost (127.0.0.1 and ::1), and then a request must name it (421 against DNS rebinding); --host gives another one. The self-hosted
 -- compiler compiles each page in a child process of its own executable (`child`, the hidden command `__reactor-page`): a crash of the
 -- compiler is a page with status 500, and the server goes on.
@@ -83,14 +83,14 @@ ready host port =
 
 
 -- | ELM_HOME alone makes each process say that it is deprecated (on a terminal; Root.warnElmHome, once per process): a child of ours would
--- say it for every page. The home is FICUS_HOME for the children, which is the same folder. (As ReplEval's.)
+-- say it for every page. The home is FIRMIANA_HOME for the children, which is the same folder. (As ReplEval's.)
 keepHomeForChildren :: IO ()
 keepHomeForChildren =
-  do  ficusHome <- Env.lookupEnv "FICUS_HOME"
+  do  firmianaHome <- Env.lookupEnv "FIRMIANA_HOME"
       elmHome <- Env.lookupEnv "ELM_HOME"
-      case (ficusHome, elmHome) of
-        (Nothing, Just home@(_:_)) -> Env.setEnv "FICUS_HOME" home
-        (Just "", Just home@(_:_)) -> Env.setEnv "FICUS_HOME" home
+      case (firmianaHome, elmHome) of
+        (Nothing, Just home@(_:_)) -> Env.setEnv "FIRMIANA_HOME" home
+        (Just "", Just home@(_:_)) -> Env.setEnv "FIRMIANA_HOME" home
         _ -> return ()
 
 

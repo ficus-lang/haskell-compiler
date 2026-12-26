@@ -9,14 +9,14 @@ module Canonicalize.Environment.PreludeBits
   where
 
 
--- Ficus (BITOPS): a `.fic` module sees the operators `&&&`, `|||`, `^^^`, `<<<`, `>>>` without an import, as if the
+-- Firmiana (BITOPS): a `.fmn` module sees the operators `&&&`, `|||`, `^^^`, `<<<`, `>>>` without an import, as if the
 -- prelude had `import Bits exposing ((&&&), (|||), (^^^), (<<<), (>>>))`.  The import is soft, like the one of `Vector`
 -- (Canonicalize.Environment.PreludeVector): the parser adds it with the zero region that no import in the source has,
--- only to a `.fic` module whose text has one of the operators, and createInitialEnv applies it last (addOperators).  A
+-- only to a `.fmn` module whose text has one of the operators, and createInitialEnv applies it last (addOperators).  A
 -- module `Bits` of the project or of a package wins: it cannot declare operators, so nothing is added from it.
 --
 -- A module that has an operator, or a `where` constraint for one of the attached functions behind them, also imports
--- `FicOverlayBits` (nothing exposed): the functions that are those of `Int` in a build to JavaScript.
+-- `FmnOverlayBits` (nothing exposed): the functions that are those of `Int` in a build to JavaScript.
 -- `.elm` modules never get either (they follow Elm 0.19.3).
 
 
@@ -43,7 +43,7 @@ bitsModule = Module.fromString (S.fromChars "Bits")
 
 
 intModule :: Module.Name
-intModule = Module.fromString (S.fromChars "FicOverlayBits")
+intModule = Module.fromString (S.fromChars "FmnOverlayBits")
 
 
 operatorTexts :: [String]

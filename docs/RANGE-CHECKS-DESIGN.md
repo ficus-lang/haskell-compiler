@@ -1,6 +1,6 @@
 # RANGE-2: bounds checked once in a loop over a range (the design; built by RANGE-3, see "As built" at the end)
 
-**Measured** (12 Dec, `ficus-tools/range_checks_bench.py`, 10,000 elements in cache, `-O2`, GCC 16 / Clang 17, user cycles per element, best of
+**Measured** (12 Dec, `firmiana-tools/range_checks_bench.py`, 10,000 elements in cache, `-O2`, GCC 16 / Clang 17, user cycles per element, best of
 5, load 3 to 7). "checked": today's C. "guarded": the form below, made by patching the C. In `set` the write has a second test.
 
 | loop | element | `0 .. length v - 1` | `0 .. 3 .. length v - 1` | `lo .. hi` |
@@ -19,7 +19,7 @@ Neither compiler removes the test in any of the 36 cells (seen in the instructio
 costs 0 to 383 %, above 5 % in 22 of the 24 sum and update cells and in none of the 12 cells whose body waits for its own last result;
 without the tests Clang, and GCC for Word8, also vectorize. With 8 elements per loop (Int) guarded is 2 to 73 % faster, once 8 % slower.
 
-**Rule.** A pass after `Hoist` and before the C generator (new module `Ficus.Mono.RangeGuard`) looks at each self tail loop of an `Iter`
+**Rule.** A pass after `Hoist` and before the C generator (new module `Firmiana.Mono.RangeGuard`) looks at each self tail loop of an `Iter`
 copy whose state is that of `rangeCounted`/`rangeByCounted`: (k elements left, x, whole). If it tests `x` against the length of a vector
 `v` (`get`, `set`, `update`, also by a literal offset `x + c`), it gets a second copy F of the loop without those tests, and at its entry
 `if (k > 0 && !whole && 0 <= x && x < n && k - 1 <= (n - 1 - x) / step) goto F` (counting down: `x / -step`), with n the length; an offset
@@ -32,37 +32,37 @@ shifts both ends; several vectors give one condition. Otherwise the loop runs as
    of `set`/`update`/`swap` on it (Hoist's family). `push`, `slice`, `append` or an unknown call on v: refused.
 3. *No wrap:* after `0 <= x < n` every term of the condition is in 0 .. maxInt, and the last index x + (k - 1) * step is in 0 .. n - 1.
 4. *Nothing to see:* a test that is always true gives the same value with or without it; an early exit only makes the guard stricter
-   than needed. `-DFIC_CHECK` keeps testing the reads of F. `HoistCheck`'s style: the claims of F are verified by a separate checker.
+   than needed. `-DFMN_CHECK` keeps testing the reads of F. `HoistCheck`'s style: the claims of F are verified by a separate checker.
 
 **Code size.** One copy per loop: +50 to 390 bytes (GCC), +160 to 960 (Clang) in the loops above. Limits: innermost loops, at most 80
-nodes (longer bodies gain little), never a loop that K4 has already copied; switch `FICUS_NO_RANGEGUARD=1`; a counter in
-`FICUS_KNOWN_STATS`. C without such loops does not change. JavaScript: not applied.
+nodes (longer bodies gain little), never a loop that K4 has already copied; switch `FIRMIANA_NO_RANGEGUARD=1`; a counter in
+`FIRMIANA_KNOWN_STATS`. C without such loops does not change. JavaScript: not applied.
 
 **Not covered:** `x // 2`, an index from another vector, hand-written tail loops, nested loops with a product as index (`y * w + x`:
 possible later, as an offset fixed in the inner loop). **Estimate:** 1.5 to 2 sessions. **Question:** build it, with literal steps only?
 
 # RANGE-3: as built
 
-**Modules.** `Ficus.Mono.RangeGuard` (after Hoist, counted builds only) changes no clone: it writes a claim per loop (`RangeClaim`, `mpGuards`).
-`Ficus.Mono.RangeGuardCheck` proves each claim from the loop's body alone and defines F (`fastBody`: a proved test is replaced by its true
-branch, `set`/`swap` by `unsafeSet`/`unsafeSwap`). `Ficus.Mono.CGen.RangeGuard` writes the condition. `RcCheck.rcCheck` runs the
+**Modules.** `Firmiana.Mono.RangeGuard` (after Hoist, counted builds only) changes no clone: it writes a claim per loop (`RangeClaim`, `mpGuards`).
+`Firmiana.Mono.RangeGuardCheck` proves each claim from the loop's body alone and defines F (`fastBody`: a proved test is replaced by its true
+branch, `set`/`swap` by `unsafeSet`/`unsafeSwap`). `Firmiana.Mono.CGen.RangeGuard` writes the condition. `RcCheck.rcCheck` runs the
 checker and then checks the counts and Hoist's claims again with each F in the place of its loop. The pass asks the checker before it keeps a
 claim, so what cannot be proved is refused, never an error for the user. F is a first `for (;;)` in the loop's own C function:
-`int rg_fast = condition;`, then Hoist's `fic_vector_own` (once, for both loops), then `if (__builtin_expect(rg_fast, 1)) { for (;;) { F } }`,
+`int rg_fast = condition;`, then Hoist's `fmn_vector_own` (once, for both loops), then `if (__builtin_expect(rg_fast, 1)) { for (;;) { F } }`,
 then the loop as it was. (Without the hint GCC puts F out of line and unaligned: 1.0 to 2.0 cycles for the same instructions.) (Until the review F was a second function entered by `return f12_name_rg(..)`, which cost a second frame of the C stack in a recursion
 through a function argument: 22 to 30 % fewer levels on WASM, gcc -O0 and TinyC; review S1.)
 
-**Loops that a call can come back to** (`Ficus.Mono.Reenter`, counter `comes-back`). One function was not enough for S1: a function with two loops has
+**Loops that a call can come back to** (`Firmiana.Mono.Reenter`, counter `comes-back`). One function was not enough for S1: a function with two loops has
 a larger frame than one with a single loop, also where the C compiler had already inlined F (WASM: 1,806 levels in both forms, 2,323 without the guard).
 So a loop whose body calls an unknown function, or a function from which an unknown one or the loop itself can be reached, gets no fast loop. It gains
 little there: with a function value called in each turn the guard saved 0 to 3 % in three of four loops, 19 % in one (Clang, `set i (f (get i w)) w`).
 In a recursive function with a loop of its own, which the C compiler may inline, the levels are equal with and without the guard on WASM, gcc -O0, gcc -O2
 and TinyC; with clang -O2 the frame grows from 64 to 80 bytes (13.4 instead of 16.7 million levels).
 
-**Tail positions** (review S2). `Ficus.Mono.Tail` has the one list of the positions from which a self tail call is a jump. `RangeGuardCheck`,
+**Tail positions** (review S2). `Firmiana.Mono.Tail` has the one list of the positions from which a self tail call is a jump. `RangeGuardCheck`,
 `HoistCheck` and `Hoist` read it, and the C generator (`genRet`) asks it before it writes a jump: a jump that is not in the list is an internal
 error, not C for which nothing was proved. `RcCheck.tailCheck` keeps its own walk and reports a position that it does not know.
-`FICUS_TAIL_MUTATE=MDrop` (or another node) takes an entry out of the list, for the test.
+`FIRMIANA_TAIL_MUTATE=MDrop` (or another node) takes an entry out of the list, for the test.
 
 **Which vectors** (review S3). A vector is claimed for the tests whose every index is the element plus a literal. `swap i (n - i) w` gives no claim
 for w and leaves the claim for another vector alone.
@@ -80,26 +80,26 @@ for w and leaves the claim for another vector alone.
    scheduler counts its own steps (runtime/), and a fused loop runs inside one. So F has nothing to count. If such points are added to the C
    generator's loops, F gets them too, as it is made by the same function from the same body. A stop between two turns is harmless: F's
    state is the original's (k, x, whole), and the proof holds at the head of each turn.
-5. *Counts.* F keeps every dup, drop, `fic_vector_own` and unique test. `unsafeSet` is `set` without the range test: same unique test, same
+5. *Counts.* F keeps every dup, drop, `fmn_vector_own` and unique test. `unsafeSet` is `set` without the range test: same unique test, same
    slow path. The tests compare the totals (allocations, dups, drops, updates in place, copies) of the program with and without the pass.
 
 **Names.** Claims are by name. A name may be bound more than once only by `let`s of the same expression (what `Iter.filter` makes);
 other repeated names are never looked through.
 
-**Refused** (counters `range-guard-refused-..` of `FICUS_KNOWN_STATS`, the loop then runs as before): `step` (not a literal, callers with
+**Refused** (counters `range-guard-refused-..` of `FIRMIANA_KNOWN_STATS`, the loop then runs as before): `step` (not a literal, callers with
 different literals, 0, no negation), `offset` (above 2^31), `vector` (no tested vector keeps its length: `push`, `slice`, `append`, an unknown
 call), `comes-back` (above), `index` (a `swap` with an index that is not the element plus a literal), `inner-loop` (has a loop inside), `size` (F above 80 nodes), `copied` (K4 has copied the loop), `names`, `dispatch` and `hoist` (the claims of
 Hoist do not fit), `check` (the checker says no; not seen). When one vector is refused and another is not, only the tests of the second go.
 **Not counted, no test in the loop:** a `get` or `update` that the compiler left as a call (`Vector.get i v == Nothing`,
 `update` of strings with a function that captures): its test is in the other function.
 
-**Switches.** `FICUS_NO_RANGEGUARD=1`: the C is that of the compiler without the pass, byte for byte (RANGE-3: elmficRANGE2; after the review: elmficINTEG9). `-DFIC_CHECK`: F's reads and writes test their index and abort.
-`FICUS_RC_MUTATE=gN`: the N-th wrong claim or changed body, which the checker must reject.
+**Switches.** `FIRMIANA_NO_RANGEGUARD=1`: the C is that of the compiler without the pass, byte for byte (RANGE-3: elmficRANGE2; after the review: elmficINTEG9). `-DFMN_CHECK`: F's reads and writes test their index and abort.
+`FIRMIANA_RC_MUTATE=gN`: the N-th wrong claim or changed body, which the checker must reject.
 
-**Tests.** `ficus-tests/rangeguard` (gate step `rangeguard`); the tests of the soundness review (docs/notes/RANGE-3-REVIEW.md),
-`ficus-tests/range3r` (a part of them is the gate step `range3r`).
+**Tests.** `firmiana-tests/rangeguard` (gate step `rangeguard`); the tests of the soundness review (docs/notes/RANGE-3-REVIEW.md),
+`firmiana-tests/range3r` (a part of them is the gate step `range3r`).
 
-**Speed** (12 Dec, after the review, `ficus-tools/range_checks_bench.py`, as the first table; GCC / Clang, load 3 to 4; checked = `FICUS_NO_RANGEGUARD=1`,
+**Speed** (12 Dec, after the review, `firmiana-tools/range_checks_bench.py`, as the first table; GCC / Clang, load 3 to 4; checked = `FIRMIANA_NO_RANGEGUARD=1`,
 guarded = the compiler's own C):
 
 | loop | element | `0 .. length v - 1` | `0 .. 3 .. length v - 1` | `lo .. hi` |

@@ -16,7 +16,7 @@ import qualified Literals
 
 import qualified Elm.String as ES
 import Parse.Primitives (Parser, Cursor, slide, newline, ltAddr, leAddr, notLtAddr, eqAddr, eqIndex, neIndex)
-import qualified Ficus.Flags as Flags
+import qualified Firmiana.Flags as Flags
 import qualified Parse.ElmStrict as ElmStrict
 import qualified Parse.Number as Number
 import qualified Parse.Primitives as P
@@ -131,7 +131,7 @@ string toExpectation toError =
           singleString pos1 end (slide cur 1)
       of
         Ok newPos newCur0 utf8 ->
-          do  -- Ficus track E4: the layout after a multi-line string; (fix/elm-strict) Elm's column in the Elm mode
+          do  -- Firmiana track E4: the layout after a multi-line string; (fix/elm-strict) Elm's column in the Elm mode
               let !elm = not multi || ElmStrict.isStrict modes
               let !newCur = if elm then newCur0 else StringLayout.afterMultiline cur newCur0
               let !newState = P.State newPos end indent newCur modes
@@ -348,7 +348,7 @@ eatUnicode pos end cur =
     else if code < 0 || 0x10FFFF < code then
       EscapeProblem cur $ E.BadUnicodeCode (fromIntegral (3 + P.minus newPos pos))
 
-    else if Flags.ficusChecks () && 0xD800 <= code && code <= 0xDFFF then
+    else if Flags.firmianaChecks () && 0xD800 <= code && code <= 0xDFFF then
       EscapeProblem cur $ E.BadUnicodeSurrogate (fromIntegral (3 + P.minus newPos pos))
 
     else if numDigits < 4 || 6 < numDigits then

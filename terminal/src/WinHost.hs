@@ -13,8 +13,8 @@ module WinHost
   )
   where
 
--- WIN-D3 (docs/notes/WIN-D.md): what `ficus` does differently when it runs on Windows itself: the C compiler's name and place, batch files,
--- the exit codes of programs. `onWindows` guards every use: nothing here changes what ficus does on another system.
+-- WIN-D3 (docs/notes/WIN-D.md): what `fmn` does differently when it runs on Windows itself: the C compiler's name and place, batch files,
+-- the exit codes of programs. `onWindows` guards every use: nothing here changes what fmn does on another system.
 
 import qualified Data.Char as Char
 import qualified Data.List as List
@@ -30,7 +30,7 @@ onWindows =
 
 
 
--- THE COMMAND OF --cc, FICUS_CC AND CC
+-- THE COMMAND OF --cc, FIRMIANA_CC AND CC
 
 
 -- | the words of a compiler command. On Windows a folder often has a space in its name (C:\Program Files), so there a text that names a
@@ -56,14 +56,14 @@ withExe path =
 
 
 
--- LLVM-MINGW BESIDE FICUS.EXE
+-- LLVM-MINGW BESIDE FIRMIANA.EXE
 
 
--- | <bin>/../share/ficus/llvm-mingw
+-- | <bin>/../share/firmiana/llvm-mingw
 besideDir :: IO FilePath
 besideDir =
   do  exe <- Env.getExecutablePath
-      return (FP.takeDirectory (FP.takeDirectory exe) FP.</> "share" FP.</> "ficus" FP.</> "llvm-mingw")
+      return (FP.takeDirectory (FP.takeDirectory exe) FP.</> "share" FP.</> "firmiana" FP.</> "llvm-mingw")
 
 
 besideCompiler :: FilePath -> FilePath
@@ -87,7 +87,7 @@ batchProblem prog args =
              ++ "\n"
              ++ "    " ++ arg ++ "\n"
              ++ "\n"
-             ++ "Name the compiler's .exe instead (--cc=PATH, FICUS_CC or CC), or use names and folders without \" % ! & | < > ^" )
+             ++ "Name the compiler's .exe instead (--cc=PATH, FIRMIANA_CC or CC), or use names and folders without \" % ! & | < > ^" )
   where
     isBatch = onWindows && map Char.toLower (FP.takeExtension prog) `elem` [ ".bat", ".cmd" ]
     shown c = if c == '\r' || c == '\n' then "\"end of line\"" else [c]
@@ -119,7 +119,7 @@ noCompiler dir why =
   ++ "\n"
   ++ "    " ++ besideCompiler dir ++ "\n"
   ++ "\n"
-  ++ "Or put its bin folder on PATH, or name the compiler with --cc (or in FICUS_CC or CC)."
+  ++ "Or put its bin folder on PATH, or name the compiler with --cc (or in FIRMIANA_CC or CC)."
 
 
 -- | how a program ended that did not end well: Windows gives a crash as a large code (0xC0000005), which comes here as a negative number
@@ -142,5 +142,5 @@ endedByCtrlC n =
 ccHelp :: String
 ccHelp =
   if onWindows
-    then "The C compiler. The default is $FICUS_CC, else $CC, else llvm-mingw in <bin>/../share/ficus/llvm-mingw, else the one on PATH."
+    then "The C compiler. The default is $FIRMIANA_CC, else $CC, else llvm-mingw in <bin>/../share/firmiana/llvm-mingw, else the one on PATH."
     else "The C compiler. The default is $CC, else cc."

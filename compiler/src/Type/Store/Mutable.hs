@@ -1,6 +1,6 @@
 {-# OPTIONS_GHC -funbox-strict-fields #-}
 {-# LANGUAGE BangPatterns, GeneralizedNewtypeDeriving #-}
--- Ficus (T5-A4): the store of the type checker over IO (see Type.Store, which chooses it).  The union find is Elm's
+-- Firmiana (T5-A4): the store of the type checker over IO (see Type.Store, which chooses it).  The union find is Elm's
 -- Type.UnionFind, unchanged.
 module Type.Store.Mutable
   ( M
@@ -55,8 +55,8 @@ run (M io) =
   unsafePerformIO io
 
 
--- | Ficus (STACK-1): `step` again and again from `start`, until it gives Right.  In Ficus this is a loop
--- (kernel/Compiler/Type/Store/Persistent.fic): a recursion through `>>=` keeps a C frame for each round there.
+-- | Firmiana (STACK-1): `step` again and again from `start`, until it gives Right.  In Firmiana this is a loop
+-- (kernel/Compiler/Type/Store/Persistent.fmn): a recursion through `>>=` keeps a C frame for each round there.
 loop :: (s -> M d (Either s a)) -> s -> M d a
 loop step start =
   do  r <- step start
@@ -243,7 +243,7 @@ redundant point =
 -- POOLS
 
 
--- Ficus (POOLS): the vector is behind a reference, so that growing it is seen by every holder of the pools
+-- Firmiana (POOLS): the vector is behind a reference, so that growing it is seen by every holder of the pools
 newtype Pools d =
   Pools (IORef (MVector.IOVector [Point d]))
 

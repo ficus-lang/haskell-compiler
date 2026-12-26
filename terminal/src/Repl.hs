@@ -35,7 +35,7 @@ import qualified AST.Source as Src
 import qualified AST.Prim.Module as Module
 import qualified AST.Prim.Name as N
 import qualified AST.Prim.TypeName as T
-import qualified Ficus.Dist as Dist
+import qualified Firmiana.Dist as Dist
 import qualified Parse.Expression as PE
 import qualified Parse.Declaration as PD
 import qualified Parse.Module as PM
@@ -80,13 +80,13 @@ run () flags =
 -- WELCOME
 
 
--- WIN-FIX1: Ficus and its own version (Ficus.Dist), 80 columns as Elm's; no link (Elm's page is about Elm's repl, and the guide in
+-- WIN-FIX1: Firmiana and its own version (Firmiana.Dist), 80 columns as Elm's; no link (Elm's page is about Elm's repl, and the guide in
 -- docs/guide has no section on the repl yet)
 printWelcomeMessage :: IO ()
 printWelcomeMessage =
   let
-    vsn = Dist.ficusVersion
-    title = "Ficus" <+> D.fromChars vsn
+    vsn = Dist.firmianaVersion
+    title = "Firmiana" <+> D.fromChars vsn
     dashes = replicate (68 - length vsn) '-'
   in
   D.toAnsi IO.stdout $
@@ -300,9 +300,9 @@ attemptDeclOrExpr :: Lines -> IO CategorizedInput
 attemptDeclOrExpr lines =
   let
     src = linesToByteString lines
-    -- REPL-FIC: `a .. b` as in a .fic file (Parse.RangeSugar)
-    exprParser = RangeSugar.withFicus True (P.specialize (toExprPosition src) PE.expression)
-    declParser = RangeSugar.withFicus True (P.specialize (toDeclPosition src) PD.declaration)
+    -- REPL-FMN: `a .. b` as in a .fmn file (Parse.RangeSugar)
+    exprParser = RangeSugar.withFirmiana True (P.specialize (toExprPosition src) PE.expression)
+    declParser = RangeSugar.withFirmiana True (P.specialize (toDeclPosition src) PD.declaration)
   in
   do  dResult <- P.fromByteString declParser endFailure src
       case dResult of
@@ -390,7 +390,7 @@ toDeclPosition src decl c =
 
     !(Report.Report title (A.Region cur _) _ _) = report
   in
-  -- REPL-FIC: more lines cannot repair `[a .. b]`
+  -- REPL-FMN: more lines cannot repair `[a .. b]`
   Failure (A.Position cur) (title == "RANGE IN A LIST")
 
 

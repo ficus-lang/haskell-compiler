@@ -144,7 +144,7 @@ char =
   B.charUtf8
 
 
--- a Char given by its number: for a surrogate the three bytes that `char` writes, where Ficus has no such Char
+-- a Char given by its number: for a surrogate the three bytes that `char` writes, where Firmiana has no such Char
 codePoint :: Int -> B.Builder
 codePoint =
   B.charUtf8 . unsafeChr

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""gate.py -- the gate steps `bench` and `benchtime` of ficus-tests/gates.sh (BENCH-T).
+"""gate.py -- the gate steps `bench` and `benchtime` of firmiana-tests/gates.sh (BENCH-T).
 
   gate.py bench --elm B --work DIR
-      every Ficus program of gourdon.json, bench/clbg/cases.json and bench/morphic/cases.json is built and
+      every Firmiana program of gourdon.json, bench/clbg/cases.json and bench/morphic/cases.json is built and
       run dry (run.py --dry) at a small size against a committed expected output, once per mode (and per
       thread count). Needs nothing under the workspace's bench/ref.
   gate.py benchtime --elm B --work DIR --results DIR [--logs GATE_LOGS] [--script GATES_SH] [--dry]
@@ -10,7 +10,7 @@
       (quiet.sh, whose lines are printed), run.py, results in DIR/<job>/ (the job: the last part of
       GATE_LOGS). The set is that of --set, else of the job name benchtime-<set> (nq/submit.sh passes a
       step nothing else). Rows named ann-* (the set [js]) and compile-* ([compile]) are made by jsset.py and
-      compileset.py; `layouts=K` times a Ficus or clbg C row over K code layouts (layouts.py). A machine that does not get quiet prints SKIPPED-noisy and exits 0.
+      compileset.py; `layouts=K` times a Firmiana or clbg C row over K code layouts (layouts.py). A machine that does not get quiet prints SKIPPED-noisy and exits 0.
       Needs bench/ref (C references, Morphic, Koka). Refuses to time inside a run with other gate steps.
 """
 import argparse, datetime, importlib.util, json, os, re, shutil, subprocess, sys, tempfile
@@ -60,12 +60,12 @@ def all_cases():
     return out
 
 
-def is_ficus(suite, case):
+def is_firmiana(suite, case):
     if "lang" in case:
-        return case["lang"] == "ficus"
+        return case["lang"] == "firmiana"
     if suite == "gourdon":
         return case["cmd"][0].startswith("{dir}/")
-    return case["name"].endswith("-ficus")
+    return case["name"].endswith("-firmiana")
 
 
 def program_of(case):
@@ -82,10 +82,10 @@ def timed_cases():
 
 
 def build_task(prog, elm, out):
-    """a tasks program (BENCH-MT): the Ficus one NAME and the Haskell one NAME-hs, by tasks/build.py"""
+    """a tasks program (BENCH-MT): the Firmiana one NAME and the Haskell one NAME-hs, by tasks/build.py"""
     name = prog[:-len("-hs")] if prog.endswith("-hs") else prog
     capped([sys.executable, "-B", os.path.join(BENCH, "tasks", "build.py"), "--dir", out, "--compiler", elm, "--only", name] +
-           (["--haskell-only"] if prog.endswith("-hs") else ["--ficus-only"]), 3600)
+           (["--haskell-only"] if prog.endswith("-hs") else ["--firmiana-only"]), 3600)
 
 
 def build(suite, prog, elm, out):
@@ -98,11 +98,11 @@ def build(suite, prog, elm, out):
                       "pagesieve": ("pagesieve", "PageSieve")}.get(prog, (None, None))
         if src is None:
             raise Broken("no source for the Gourdon program %s (gate.py)" % prog)
-        capped([elm, "make", "src/%s.fic" % src, "--output=%s.c" % exe], 900, os.path.join(BENCH, where))
+        capped([elm, "make", "src/%s.fmn" % src, "--output=%s.c" % exe], 900, os.path.join(BENCH, where))
         capped(["gcc", "-std=c99", "-O2", "-mpopcnt", "-ffp-contract=off", exe + ".c", "-o", exe, "-lm", "-lpthread"], 900)
     else:
-        name = prog if suite == "clbg" else prog[:-len("-ficus")]
-        capped([elm, "make", "src/Main.fic", "--optimize", "--output=" + exe], 900, os.path.join(BENCH, suite, name))
+        name = prog if suite == "clbg" else prog[:-len("-firmiana")]
+        capped([elm, "make", "src/Main.fmn", "--optimize", "--output=" + exe], 900, os.path.join(BENCH, suite, name))
 
 
 def made_cases(names, elm, out):
@@ -121,30 +121,30 @@ def made_cases(names, elm, out):
 
 
 def c_file(suite, prog, out):
-    """the C that build() (morphic: morphic/build.py) had `ficus make` write for out/prog"""
+    """the C that build() (morphic: morphic/build.py) had `fmn make` write for out/prog"""
     if suite == "gourdon":
         return os.path.join(out, prog + ".c")
     if suite not in ("clbg", "morphic"):
         raise Broken("%s: no layouts for the suite %s" % (prog, suite))
-    name = prog if suite == "clbg" else prog[:-len("-ficus")]
-    return os.path.join(BENCH, suite, name, "elm-stuff", "ficus-native", prog + ".c")
+    name = prog if suite == "clbg" else prog[:-len("-firmiana")]
+    return os.path.join(BENCH, suite, name, "elm-stuff", "firmiana-native", prog + ".c")
 
 
 def layout_exes(suite, case, k, out):
-    """the k binaries of a Ficus case, or of a C reference of clbg"""
+    """the k binaries of a Firmiana case, or of a C reference of clbg"""
     prog = os.path.basename(case["cmd"][0])
     stem = os.path.join(out, "layouts-" + prog)
     if os.path.exists("%s.%d" % (stem, k - 1)):
         return ["%s.%d" % (stem, i) for i in range(k)]
     run = lambda cmd: capped(cmd, 900)
     try:
-        if case["cmd"][0].startswith("{dir}/") and is_ficus(suite, case):
-            return layouts.ficus_layouts(c_file(suite, prog, out), prog, k, stem, run)
+        if case["cmd"][0].startswith("{dir}/") and is_firmiana(suite, case):
+            return layouts.firmiana_layouts(c_file(suite, prog, out), prog, k, stem, run)
         if case["cmd"][0].startswith("{ref}/clbg/build/") and case.get("lang") == "c":
             return layouts.c_ref_layouts(os.path.join(WORK, "bench", "ref", "clbg"), prog, k, stem, run)
     except (ValueError, subprocess.CalledProcessError) as e:
         raise Broken("layouts of %s: %s" % (case["name"], e))
-    raise Broken("%s: layouts are for Ficus programs and the clbg C references" % case["name"])
+    raise Broken("%s: layouts are for Firmiana programs and the clbg C references" % case["name"])
 
 
 def small_case(suite, case, out):
@@ -171,7 +171,7 @@ def small_case(suite, case, out):
         if stdin:       # the game's small inputs are the output of fasta 1000
             c["stdin"] = os.path.join(BENCH, "clbg", "fasta", "small.txt")
         return (suite, prog), c
-    name = prog[:-len("-ficus")]
+    name = prog[:-len("-firmiana")]
     c["cmd"] = ["{dir}/" + prog]
     fixture = os.path.join(HERE, "gate", name)
     if os.path.exists(fixture + ".stdin"):     # a short input of our own: the paper's is in bench/ref
@@ -200,7 +200,7 @@ def harness(cases, out, extra, limit):
 def bench(a, out):
     cases, seen, broken = [], set(), []
     for suite, case in all_cases():
-        if not is_ficus(suite, case):
+        if not is_firmiana(suite, case):
             continue
         try:
             key, c = small_case(suite, case, out)
@@ -211,7 +211,7 @@ def bench(a, out):
             cases.append(c)
         except Broken as e:
             broken.append("%s: %s" % (case["name"], e))
-    rc, text = harness(cases, out, ["--dry", "--ficus", a.elm, "--md", os.path.join(out, "r.md")], 1800)
+    rc, text = harness(cases, out, ["--dry", "--firmiana", a.elm, "--md", os.path.join(out, "r.md")], 1800)
     for line in text.splitlines():
         if line.startswith("FAIL"):
             print(line)
@@ -287,7 +287,7 @@ def benchtime(a, out):
         elif case["cmd"][0].startswith("{dir}/"):
             build(suite, program_of(case), a.elm, out)
         cases.append(case)
-    if morphic:     # inputs, the Ficus and Koka programs, one checked run of each
+    if morphic:     # inputs, the Firmiana and Koka programs, one checked run of each
         capped([sys.executable, "-B", os.path.join(BENCH, "morphic", "build.py"), "--dir", out, "--only",
                 ",".join(dict.fromkeys(morphic)), "--compiler", a.elm, "--ref", os.path.join(WORK, "bench", "ref")], 3600)
     for case in cases:
@@ -301,7 +301,7 @@ def benchtime(a, out):
             return 0
     dest = os.path.join(a.results, job or "manual-" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S"))
     os.makedirs(dest, exist_ok=True)
-    rc, text = harness(cases, out, ["--ficus", a.elm, "--no-load-check", "--json", os.path.join(dest, "benchtime.json"),
+    rc, text = harness(cases, out, ["--firmiana", a.elm, "--no-load-check", "--json", os.path.join(dest, "benchtime.json"),
                                     "--md", os.path.join(dest, "benchtime.md")] + (["--dry"] if a.dry else []), 10800)
     for line in text.splitlines():
         if line.startswith("FAIL"):

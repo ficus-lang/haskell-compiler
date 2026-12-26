@@ -88,7 +88,7 @@ type Variable =
     UF.Point Descriptor
 
 
--- Ficus (T5-A4): the monad of the type checker (Type.Store)
+-- Firmiana (T5-A4): the monad of the type checker (Type.Store)
 type Check =
     Store.M Descriptor
 
@@ -647,7 +647,7 @@ getVarNames var takenNames =
 
 
 
--- Ficus (FIX-2207, elm/compiler#2207): take getVarNamesMark off again. Solve.run calls toAnnotation on each
+-- Firmiana (FIX-2207, elm/compiler#2207): take getVarNamesMark off again. Solve.run calls toAnnotation on each
 -- definition in turn, and the definitions of a recursive group share type variables. With the marks left on, the
 -- second getVarNames saw nothing (the names the first call gave were missing from its Forall, so an importing module
 -- crashed in srcTypeToVar) and its fresh names could repeat them. Only called after solving, so noMark is safe.

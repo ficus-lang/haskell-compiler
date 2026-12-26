@@ -1,0 +1,61 @@
+# The programs whose JavaScript differs from Elm 0.19.3's on purpose (jsid.sh, jsc/identity.sh, the elmdiff summary, the
+# webhttp, webfile, webhtml and compat steps; see jsid_diff.py, which also checks that nothing else differs). PROGRAM MODE REASON; PROGRAM and MODE are shell patterns.
+#
+# COMPAT-2 (#1813 #2268 #2017 #2221): Elm's tail call loop lets a closure see the variables of a later iteration. A loop that
+# makes such a closure runs each iteration in a function of its own.
+jsid/sievepq                                      *  tail loop with a closure: SievePQ.primesPQ
+jsid/sievestream                                  *  tail loop with a closure: SieveStream.primesStream
+apps/compiler-master/src/API/Main.elm             *  tail loops with closures (canonicalize, nitpick, optimize, format, elm-pretty-printer)
+apps/compiler-master/src/Terminal/Main.elm        *  tail loops with closures (the same modules, and Terminal.Chomp)
+apps/elm-compiler-in-elm-main/src/Test/Main.elm   *  tail loops with closures (canonicalize, nitpick, optimize, elm/http, elm-pretty-printer)
+# COMPAT-2 (#2149): a Browser.application hands a clicked target="_self" link to onUrlRequest.
+apps/elm-spa-example-master/src/Main.elm          *  Browser.application: the _self test in _Browser_application; COMPAT-3 setter guards
+# The programs of the webhttp and compat steps (post-18).
+webhttp/HGet                *  tail loop with a closure: Http.updateReqs (elm/http)
+compat/wrapapp              *  Browser.application: the _self test in _Browser_application
+compat/ellie-graphicsvg     *  the _self test; tail loop with a closure: GraphicSVG.createSVG
+compat/graphicsvg-tick      *  the _self test; tail loop with a closure: GraphicSVG.createSVG
+compat/elmui-table          *  tail loop with a closure: Internal.Model.gatherAttrRecursive (elm-ui); KEYED-JS repair A (elm-ui: VirtualDom.keyedNode)
+compat/elm-ui-form          *  tail loop with a closure: Internal.Model.gatherAttrRecursive (elm-ui); KEYED-JS repair A (elm-ui: VirtualDom.keyedNode)
+compat/markdown-elmui       *  tail loops with closures: Markdown.Block.foldl, gatherAttrRecursive; '<!--' escaped in the page (issue 2039); KEYED-JS repair A (elm-ui: VirtualDom.keyedNode)
+compat/markdown-simplehtml  *  tail loop with a closure: Markdown.Block.foldl; '<!--' escaped in the page (issue 2039)
+# COMPAT-3 (#2032 #2060 #2144 #2245): a program that sets properties or attributes (Html.Attributes, Svg.Attributes, VirtualDom)
+# gets elm/virtual-dom's kernel with setter guards (Firmiana.JsDomPatch): a property the DOM refuses is set as its attribute, an
+# attribute name it refuses is skipped. Programs listed above for other reasons may have these differences too. The recovery
+# from DOM changes made outside the program is off for JavaScript unless `fmn make --dom-recover=on` (none of these use it).
+compat/static               *  COMPAT-3 setter guards
+compat/wrapsandbox          *  COMPAT-3 setter guards
+compat/wrapelement          *  COMPAT-3 setter guards
+compat/filesandbox          *  COMPAT-3 setter guards
+compat/fileelement          *  COMPAT-3 setter guards
+compat/propbool             *  COMPAT-3 setter guards
+compat/emptyflags           *  COMPAT-3 setter guards
+compat/twomain              *  COMPAT-3 setter guards
+compat/visualization-pie    *  COMPAT-3 setter guards
+compat/visualization-bar    *  COMPAT-3 setter guards
+webfile/FMeta               *  COMPAT-3 setter guards
+webhtml/BEBasic             *  COMPAT-3 setter guards (Elm's index.html)
+# KEYED-JS (docs/notes/KEYED-1.md): a program that reaches a keyed node (VirtualDom.keyedNode, keyedNodeNS) has repair A in the
+# kernel's keyed diff, one that reaches a lazy node (VirtualDom.lazy to lazy8) repair B in _VirtualDom_addDomNodesHelp
+# (Firmiana.JsDomPatch). Of the programs whose JavaScript is compared with Elm's these are the three of elm-ui above (A); none of the
+# jsid fixtures, of corpus/apps, webhttp, webfile and the pages of webhtml compared with Elm's. The programs below are compared by
+# their pages, not by their text; they are listed for the record (and for a comparison by hand).
+dom/DomKeyed                *  KEYED-JS repair A
+dom/DomLazy                 *  KEYED-JS repair B
+dom/DomView                 *  KEYED-JS repairs A and B
+dom/BBig                    *  KEYED-JS repair A
+dom/BDoc                    *  KEYED-JS repair A
+dom/BELazy                  *  KEYED-JS repairs A and B
+dom/BKeyed                  *  KEYED-JS repair A
+dom/BLazy                   *  KEYED-JS repair B
+dom/BPorts                  *  KEYED-JS repair A
+dom/BRedraw                 *  KEYED-JS repair A
+dom/BUnicode                *  KEYED-JS repair A
+dom/KStale                  *  KEYED-JS repair A
+dom/KLazyMove               *  KEYED-JS repairs A and B
+dom/KLazyRoot               *  KEYED-JS repairs A and B
+dom/KFuzz                   *  KEYED-JS repairs A and B
+dom/KProto                  *  KEYED-JS repairs A and B
+compat3/OTranslate          *  KEYED-JS repair B
+compat3/OKeyed              *  KEYED-JS repair A
+webhtml/BDoc-debug          *  KEYED-JS repair A

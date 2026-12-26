@@ -11,16 +11,16 @@ import re
 import sys
 
 READ = re.compile(
-    r"if \(INT64_C\(0\) <= (\w+)\) \{\n\s*int64_t (\w+) = FIC_VECTOR_LEN\(\w+\);\n"
+    r"if \(INT64_C\(0\) <= (\w+)\) \{\n\s*int64_t (\w+) = FMN_VECTOR_LEN\(\w+\);\n"
     r"\s*(\w+) = \(\1 < \2\);\n\s*\} else \{\n\s*\3 = 0;\n\s*\}")
 
 
 def main():
     source, target, names = sys.argv[1], sys.argv[2], sys.argv[3:]
     text = open(source).read()
-    text = text.replace("#define FIC_VECTOR_IN_RANGE(",
-                        "#define FIC_IN_RANGE_STANDIN(v, i) ((void)(v), (void)(i), 1)\n"
-                        "#define FIC_VECTOR_IN_RANGE(", 1)
+    text = text.replace("#define FMN_VECTOR_IN_RANGE(",
+                        "#define FMN_IN_RANGE_STANDIN(v, i) ((void)(v), (void)(i), 1)\n"
+                        "#define FMN_VECTOR_IN_RANGE(", 1)
     for name in names:
         found = list(re.finditer(r"^static [\w ]+ f\d+_%s\([^;{]*\{\n.*?^\}" % re.escape(name),
                                  text, re.M | re.S))
@@ -29,8 +29,8 @@ def main():
         count = 0
         for m in reversed(found):
             body, reads = READ.subn(r"\3 = 1;", m.group(0))
-            writes = body.count("FIC_VECTOR_IN_RANGE(")
-            body = body.replace("FIC_VECTOR_IN_RANGE(", "FIC_IN_RANGE_STANDIN(")
+            writes = body.count("FMN_VECTOR_IN_RANGE(")
+            body = body.replace("FMN_VECTOR_IN_RANGE(", "FMN_IN_RANGE_STANDIN(")
             text = text[:m.start()] + body + text[m.end():]
             count += reads + writes
         print("%-16s %d functions, %d range tests" % (name, len(found), count))

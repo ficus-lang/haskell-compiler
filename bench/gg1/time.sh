@@ -11,7 +11,7 @@ echo "gg1-time: gg1 = $GG1, vecloop = $VL, load $(cut -d' ' -f1-3 /proc/loadavg)
 for t in gg1 vecloop; do
   [ $t = gg1 ] && F=$GG1 || F=$VL
   rm -rf "${S:?}/$t"; mkdir -p "$S/$t"; cp -r "$W/bench/gourdon" "$S/$t/g"; rm -rf "${S:?}/$t/g/elm-stuff"
-  ( cd "$S/$t/g" && systemd-run --user --scope -q -p MemoryMax=10G -p MemorySwapMax=0 -- timeout 1800 env ELM_HOME=/home/gordon/claude-tmp/h228/home "$F" make src/CountSplit.fic --optimize --output="$S/$t/countsplit" > "$S/$t/make.log" 2>&1 ) || { tail -20 "$S/$t/make.log"; exit 1; }
+  ( cd "$S/$t/g" && systemd-run --user --scope -q -p MemoryMax=10G -p MemorySwapMax=0 -- timeout 1800 env ELM_HOME=/home/gordon/claude-tmp/h228/home "$F" make src/CountSplit.fmn --optimize --output="$S/$t/countsplit" > "$S/$t/make.log" 2>&1 ) || { tail -20 "$S/$t/make.log"; exit 1; }
 done
 systemd-run --user --scope -q -p MemoryMax=10G -p MemorySwapMax=0 -- timeout 3600 sh -c "python3 '$W/bench/gg1/mm.py' 5 g16 hsv2=x vecloop='$S/vecloop/countsplit' gg1='$S/gg1/countsplit' && python3 '$W/bench/gg1/mm.py' 5 s10 hsv2=x vecloop='$S/vecloop/countsplit' gg1='$S/gg1/countsplit'" | tee "$S/time.txt"
 echo "gg1-time: done, $S/time.txt"

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-# gen_kernels.py -- the culling kernels of the Ficus page sieve (FICUS-SIEVE), as the Template Haskell of the Haskell program makes them
+# gen_kernels.py -- the culling kernels of the Firmiana page sieve (FIRMIANA-SIEVE), as the Template Haskell of the Haskell program makes them
 # and as bench/rust-primes-safe/sieve/gen_kernels.py writes them for safe Rust (the tables below are copied from it).
-#   python3 gen_kernels.py            writes src/Kernels.fic and src/Dense.fic next to this script
-# Kernels.fic: the 64 "extreme loop unrolling" functions of ExtremeLoopUnrollingTH.hs (case n = base prime wheel position
+#   python3 gen_kernels.py            writes src/Kernels.fmn and src/Dense.fmn next to this script
+# Kernels.fmn: the 64 "extreme loop unrolling" functions of ExtremeLoopUnrollingTH.hs (case n = base prime wheel position
 #   index * 8 + relative cull wheel position index), from the table whlStates of Indexing.hs.
-# Dense.fic: the dense culling functions of DenseCullingTH.hs for the base primes 23 to DENSEMAX (113), dispatched on the wheel bit index.
+# Dense.fmn: the dense culling functions of DenseCullingTH.hs for the base primes 23 to DENSEMAX (113), dispatched on the wheel bit index.
 import os, sys
 
 RSDS = [1, 7, 11, 13, 17, 19, 23, 29]
@@ -144,7 +144,7 @@ def word_masks(p):
 
 
 def w64(m, width=0):
-    """a Word64 literal; Ficus takes literals below 2^63 only, so the others are written as the complement of their inverse"""
+    """a Word64 literal; Firmiana takes literals below 2^63 only, so the others are written as the complement of their inverse"""
     if m < 1 << 63:
         return f"0x{m:0{width}X}"
     return f"(Word64.complement 0x{m ^ (2 ** 64 - 1):0{width}X})"
@@ -267,7 +267,7 @@ def gen_dense():
 
 
 here = os.path.dirname(os.path.abspath(__file__))
-with open(os.path.join(here, "src", "Kernels.fic"), "w") as f:
+with open(os.path.join(here, "src", "Kernels.fmn"), "w") as f:
     f.write(gen_kernels())
-with open(os.path.join(here, "src", "Dense.fic"), "w") as f:
+with open(os.path.join(here, "src", "Dense.fmn"), "w") as f:
     f.write(gen_dense())

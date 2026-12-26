@@ -37,7 +37,7 @@ module Lsp.Rules
   )
   where
 
--- L1 (docs/notes/LSP-D.md): what `ficus lsp` answers, without any input or output: the messages, the state, the diagnostics made
+-- L1 (docs/notes/LSP-D.md): what `fmn lsp` answers, without any input or output: the messages, the state, the diagnostics made
 -- from the child's `--report=json` text, the document symbols. Lsp.Transport frames the messages, Lsp.Server does the rest.
 -- Translated by t5 later (the self-hosted twin, L5): plain Haskell.
 
@@ -58,7 +58,7 @@ import qualified Lsp.Index as Index
 import qualified Lsp.Query as Query
 import qualified Parse.Recover as Recover
 import qualified AST.Source as Src
-import qualified Ficus.ElmStrict as ElmStrict
+import qualified Firmiana.ElmStrict as ElmStrict
 import qualified Json.Decode as D
 import qualified Json.Encode as E
 import Json.Encode ((==>))
@@ -156,7 +156,7 @@ data Message
   | DidChange [Char] [Char]            -- URI, the whole text
   | Deleted [[Char]]                   -- URIs of watched files that are gone
   | CodeAction Id [Char] Int Int       -- URI, first and last line from 0
-  | Sync Id                            -- `ficus/sync`, for tests: answered when no check runs
+  | Sync Id                            -- `firmiana/sync`, for tests: answered when no check runs
   | DocumentSymbol Id [Char]
   | Query Id Ask [Char] Int Int        -- URI, line and UTF-16 character from 0
   | UnknownRequest Id [Char]
@@ -198,7 +198,7 @@ messageDecoder =
                     (first, final) <- D.field "range" ((,) <$> D.field "start" (D.field "line" D.int) <*> D.field "end" (D.field "line" D.int))
                     return (CodeAction i uri first final)
 
-            ("ficus/sync", Just i) -> return (Sync i)
+            ("firmiana/sync", Just i) -> return (Sync i)
             ("initialized", _) -> return Initialized
             ("shutdown", Just i) -> return (Shutdown i)
             ("exit", _) -> return Exit
@@ -506,7 +506,7 @@ capabilities =
           , "definitionProvider" ==> E.bool True
           , "codeActionProvider" ==> E.bool True
           ]
-    , "serverInfo" ==> E.object [ "name" ==> E.chars "ficus" ]
+    , "serverInfo" ==> E.object [ "name" ==> E.chars "firmiana" ]
     ]
 
 
@@ -525,7 +525,7 @@ step state@(State docs published shutdown indexes extra@(Extra options broken er
       (State docs published shutdown indexes (Extra given broken errors symbols typed), [ Send (reply i capabilities) ])
 
     Initialized ->
-      (state, [ Send (logMessage 3 "ficus lsp: started") ])
+      (state, [ Send (logMessage 3 "fmn lsp: started") ])
 
     Shutdown i ->
       (State docs published True indexes extra, [ Send (reply i E.null) ])
@@ -719,7 +719,7 @@ timeoutReport :: [Char] -> [FileReport]
 timeoutReport how =
   [ FileReport Nothing
       [ Problem "CHECK TIMED OUT" (Span 1 1 1 1)
-          ("The check of this project " ++ how ++ ". Saving again starts a new check; the setting ficus.checkTimeout gives it longer.")
+          ("The check of this project " ++ how ++ ". Saving again starts a new check; the setting firmiana.checkTimeout gives it longer.")
       ]
   ]
 
@@ -841,7 +841,7 @@ hint sourceLines found message =
     [ "range" ==> range sourceLines (spanOfIndex found)
     , "severity" ==> E.int 3
     , "code" ==> E.chars "MISSING ANNOTATION"
-    , "source" ==> E.chars "ficus"
+    , "source" ==> E.chars "firmiana"
     , "message" ==> E.chars message
     ]
 
@@ -868,7 +868,7 @@ diagnostic sourceLines (Problem title region message) =
     [ "range" ==> range sourceLines region
     , "severity" ==> E.int 1
     , "code" ==> E.chars title
-    , "source" ==> E.chars "ficus"
+    , "source" ==> E.chars "firmiana"
     , "message" ==> E.chars message
     ]
 
@@ -1014,8 +1014,8 @@ width c =
 -- | the declarations of the parsed module; of one that does not parse, those that L4's recovery keeps (a broken one is listed
 -- when it has a stub)
 parseSymbols :: Bool -> [Char] -> IO (Maybe E.Value)
-parseSymbols fic source =
-  do  let parse = ElmStrict.parse fic (ElmStrict.isElmModule fic) Parse.Application
+parseSymbols fmn source =
+  do  let parse = ElmStrict.parse fmn (ElmStrict.isElmModule fmn) Parse.Application
       let found modul = Just (E.array (moduleSymbols (List.lines source) modul))
       result <- parse (BU.fromString source)
       case result of
@@ -1139,7 +1139,7 @@ spanOf (A.Region start end) =
 
 isSourcePath :: FilePath -> Bool
 isSourcePath path =
-  List.isSuffixOf ".elm" path || List.isSuffixOf ".fic" path
+  List.isSuffixOf ".elm" path || List.isSuffixOf ".fmn" path
 
 
 -- | the file of a `file:` URI; on Windows `file:///c%3A/a` is `c:/a`

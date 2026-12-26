@@ -58,8 +58,8 @@ termHelp start =
               Var.Unqualified n -> Src.PCtor     region   n []
               Var.Qualified h n -> Src.PCtorQual region h n []
     ,
-      -- a negative literal, `-1` (Ficus, syntax track E1): an Int pattern
-      ElmStrict.ficusOnly E.PStart $     -- (fix/elm-strict) not in the Elm mode
+      -- a negative literal, `-1` (Firmiana, syntax track E1): an Int pattern
+      ElmStrict.firmianaOnly E.PStart $     -- (fix/elm-strict) not in the Elm mode
       do  negativeStart
           number <- Number.number E.PStart E.PNumber
           end <- getPosition
@@ -96,7 +96,7 @@ termHelp start =
 
 
 
--- NEGATIVE LITERAL (Ficus, syntax track E1)
+-- NEGATIVE LITERAL (Firmiana, syntax track E1)
 
 
 -- a minus sign directly followed by a digit; otherwise the pattern parser does not consume anything (the `-` of `->` ends
@@ -135,7 +135,7 @@ wildcard =
               P.cok () newState
 
         _ ->
-          -- Ficus (track E4): `_b_` is a variable with a leading underscore (read by Var.lower), not a
+          -- Firmiana (track E4): `_b_` is a variable with a leading underscore (read by Var.lower), not a
           -- wildcard followed by letters; (fix/elm-strict) Elm's error in the Elm mode
           if ElmStrict.isStrict modes
             then do  name <- N.fromAddr pos badPos

@@ -3,7 +3,7 @@
 No server. Elm owns the state (`src/Main.elm`, new `Project.elm`, `History.elm`, `Clock.elm`); the JS glue carries it
 out: `js/store.mjs` (IndexedDB: projects, snapshots, last project), `js/zip.mjs` (a minimal zip reader and writer written
 here: stored and deflate via CompressionStream; nothing vendored), `js/files.mjs` (Download, Open, drag and drop),
-`js/share.mjs` (`#p=` carries every module; PG-2's `#elm=` and `#fic=` links still open).
+`js/share.mjs` (`#p=` carries every module; PG-2's `#elm=` and `#fmn=` links still open).
 
 **Saving.** A save comes 1 s after typing stops; structural changes (new, rename, module, restore) save at once. On
 `visibilitychange` and `pagehide` the glue asks Elm for a save and also writes a draft to localStorage, read back at the
@@ -14,7 +14,7 @@ next load. Elm's outgoing port delivers one message per `setTimeout(0)` tick: fa
 older); past 20, the interior snapshot with the smallest gap for its age goes. `test/history/sim.sh`: an 8 h day (481
 saves) keeps 20 reaching back 8 h; a week of sessions keeps 20 reaching back 6.1 days.
 
-**Projects.** New, rename, delete (confirmed), switch; modules as tabs (`.elm`, `.fic`); examples, opened files and
+**Projects.** New, rename, delete (confirmed), switch; modules as tabs (`.elm`, `.fmn`); examples, opened files and
 share links become new projects. A downloaded zip (`bundle/elm.json`, `src/`) builds with `bin/elmficHead make
 src/Main.elm`.
 

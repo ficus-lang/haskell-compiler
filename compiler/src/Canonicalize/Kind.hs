@@ -1,4 +1,4 @@
--- The kind check of record extensions (Ficus track D10).
+-- The kind check of record extensions (Firmiana track D10).
 --
 -- Elm checks only the number of type arguments. A type like `{ a | x : Int }` needs `a` to be
 -- a record, but nothing checked that: `type alias A a = { a | x : () }` used as `A ()` or `A Int`
@@ -14,7 +14,7 @@
 -- type variable, which is checked where it is bound) and must not repeat a field.
 module Canonicalize.Kind
   ( checkTypes
-  , checkTypesFic
+  , checkTypesFmn
   )
   where
 
@@ -54,7 +54,7 @@ data State_ =
     { _cache :: Map.Map (ModuleName.Canonical, T.Name) (Map.Map T.Var Kind)
     , _kinds :: Map.Map T.Var Kind
     , _problems :: [Kind.Problem]   -- newest first
-    , _unmet :: Bool                -- check alias arguments against constrained parameters (case 2225; `.fic` only)
+    , _unmet :: Bool                -- check alias arguments against constrained parameters (case 2225; `.fmn` only)
     }
 
 type M = State State_
@@ -70,11 +70,11 @@ checkTypes =
   checkTypesWith False
 
 
--- | Ficus (fix/elm-mode): the same check with the D10 case 2225 rule as well (an alias argument that cannot satisfy a
+-- | Firmiana (fix/elm-mode): the same check with the D10 case 2225 rule as well (an alias argument that cannot satisfy a
 -- constrained parameter such as `comparable` is BAD TYPE ARGUMENT). Elm 0.19.3 accepts such programs, so the rule
--- holds only in `.fic` modules (Canonicalize.FicConstraintArgs).
-checkTypesFic :: [Can.Type] -> Maybe Kind.Problem
-checkTypesFic =
+-- holds only in `.fmn` modules (Canonicalize.FmnConstraintArgs).
+checkTypesFmn :: [Can.Type] -> Maybe Kind.Problem
+checkTypesFmn =
   checkTypesWith True
 
 

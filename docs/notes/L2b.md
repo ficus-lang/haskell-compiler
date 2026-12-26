@@ -1,4 +1,4 @@
-# L2b: `ficus lsp` after the review, and what the extension asked (19 Dec 2026, branch `fix/lsp2b`)
+# L2b: `fmn lsp` after the review, and what the extension asked (19 Dec 2026, branch `fix/lsp2b`)
 
 From `feat/lsp2` plus `review/lsp2`. Binary `bin/elmficLSP2B`; extension `vscode-ficus` branch `feat/lsp2b` (0.2.0).
 
@@ -23,7 +23,7 @@ From `feat/lsp2` plus `review/lsp2`. Binary `bin/elmficLSP2B`; extension `vscode
 - Hints (`Lsp.Hints`, severity 3) on open files; code action "Add type annotation". No action when the type names a module
   that is not imported, or when the buffer differs from the index.
 - Options arrive in `initializationOptions` (`missingAnnotation`, `checkTimeout`); the extension restarts the server on change.
-- Test-only request `ficus/sync`: answered when no check runs.
+- Test-only request `firmiana/sync`: answered when no check runs.
 
 ## Tests
 

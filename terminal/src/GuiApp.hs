@@ -28,11 +28,11 @@ module GuiApp
 -- gui-host/docs/PAYLOAD.md (payload version 2); a change there needs a new version number here.
 --
 -- R4b: natively (the default since GUI-R4f; --target=wasm gives the WASM app above) the app is the program itself, compiled natively and linked with the host library of
--- <bin>/../share/ficus/gui-native (HostReactor.compile); that executable's own `pack` writes the same payload around the native
+-- <bin>/../share/firmiana/gui-native (HostReactor.compile); that executable's own `pack` writes the same payload around the native
 -- page (PAYLOAD.md, "Native link").
 --
--- The host is <bin>/../share/ficus/gui-host, found as Ficus.Dist finds the wasi-sdk. gui.json is the raw bytes of the "gui"
--- value of the manifest's "ficus" object (FFI-D8), empty when there is none.
+-- The host is <bin>/../share/firmiana/gui-host, found as Firmiana.Dist finds the wasi-sdk. gui.json is the raw bytes of the "gui"
+-- value of the manifest's "firmiana" object (FFI-D8), empty when there is none.
 
 import qualified Control.Exception as Exception
 import qualified Data.ByteString as BS
@@ -48,8 +48,8 @@ import System.IO (hClose, hPutStrLn, openBinaryTempFile, stderr)
 import qualified System.Process as Proc
 
 import Chmod (chmod)
-import qualified Ficus.Manifest as Manifest
-import qualified Ficus.Mono.HostServices as HostServices
+import qualified Firmiana.Manifest as Manifest
+import qualified Firmiana.Mono.HostServices as HostServices
 import qualified File
 import qualified Json.Decode as JD
 import qualified Json.String as Json
@@ -71,7 +71,7 @@ data Plan =
 
 data Kind
   = WasmApp FilePath      -- the generic host to copy
-  | NativeApp FilePath    -- R4b: share/ficus/gui-native, to link the program with
+  | NativeApp FilePath    -- R4b: share/firmiana/gui-native, to link the program with
 
 
 -- | the gui-native directory of a native app, Nothing for a WASM one
@@ -82,11 +82,11 @@ nativeDir plan =
     WasmApp _ -> Nothing
 
 
--- | <bin>/../share/ficus
+-- | <bin>/../share/firmiana
 shareDir :: IO FilePath
 shareDir =
   do  exe <- Env.getExecutablePath
-      return (FP.takeDirectory (FP.takeDirectory exe) FP.</> "share" FP.</> "ficus")
+      return (FP.takeDirectory (FP.takeDirectory exe) FP.</> "share" FP.</> "firmiana")
 
 
 
@@ -104,7 +104,7 @@ prepare out idFlag paths debug target =
       let written = if win then Win64.exeName out else out
       let name = maybe (FP.takeBaseName out) id idFlag     -- for the report; the id itself is outputId's
       hasHost <- Dir.doesFileExist host
-      missing <- filterMissing [ native FP.</> file | file <- [ "libficgui.a", "fic_host.h", "link.txt" ] ]
+      missing <- filterMissing [ native FP.</> file | file <- [ "libfmngui.a", "fmn_host.h", "link.txt" ] ]
       isDir <- Dir.doesDirectoryExist written
       -- GUI-R4f (rev 575): native is the default; --target=wasm (on Windows: win64-wasm) the WASM app
       let isNative = target /= Just Wasm.TargetWasm && target /= Just Wasm.TargetWin64Wasm
@@ -159,13 +159,13 @@ idParser =
 -- GUI.JSON
 
 
--- | the bytes of "ficus"."gui" in elm.json or ficus.json, empty when absent; the shape is checked as the host reads it, so
+-- | the bytes of "firmiana"."gui" in elm.json or firmiana.json, empty when absent; the shape is checked as the host reads it, so
 -- that a bad one fails here and not at the app's start. The service names are checked against the list the host installs
--- (share/ficus/gui-host-services.txt, one name per line), when there is one.
+-- (share/firmiana/gui-host-services.txt, one name per line), when there is one.
 readGuiJson :: R.Root -> IO (Either String BS.ByteString)
 readGuiJson root =
   do  manifest <- File.readUtf8 (R.elm_json root)
-      case Manifest.rawField "ficus" manifest >>= Manifest.rawField "gui" of
+      case Manifest.rawField "firmiana" manifest >>= Manifest.rawField "gui" of
         Nothing -> return (Right BS.empty)
         Just raw ->
           do  result <- JD.fromByteString guiDecoder raw
@@ -178,7 +178,7 @@ readGuiJson root =
                       return $
                         case [ (port, service) | Just names <- [known], (port, service) <- used, notElem (BS8.pack service) names ] of
                           [] ->
-                            -- GUI-R3c: "allow" names only services of the GUI host (Ficus.Mono.HostServices keeps the list)
+                            -- GUI-R3c: "allow" names only services of the GUI host (Firmiana.Mono.HostServices keeps the list)
                             case [ s | s <- allow, s `notElem` HostServices.knownServices ] of
                               [] -> Right raw
                               s : _ -> Left (unknownAllowProblem (R.manifestName root) s)
@@ -215,7 +215,7 @@ allowOf raw =
 
 
 magic :: BS.ByteString
-magic = "FICUSGUI"
+magic = "FIRMIGUI"
 
 
 payloadVersion :: Int
@@ -355,7 +355,7 @@ entryProblem out =
   "@@ GUI APP ENTRY\n"
   ++ "A .gui app has one page, so it needs exactly one entry file:\n"
   ++ "\n"
-  ++ "    ficus make src/Main.fic --output=" ++ out
+  ++ "    fmn make src/Main.fmn --output=" ++ out
 
 
 debugProblem :: FilePath -> String
@@ -364,25 +364,25 @@ debugProblem out =
   ++ "--debug adds the Elm Debugger, which a .gui app (" ++ out ++ ") does not have. Remove --debug, or debug the program\n"
   ++ "as a page in a browser:\n"
   ++ "\n"
-  ++ "    ficus make src/Main.fic --debug --output=debug.html"
+  ++ "    fmn make src/Main.fmn --debug --output=debug.html"
 
 
 noNativeProblem :: FilePath -> String
 noNativeProblem file =
   "@@ NO NATIVE GUI LIBRARY\n"
-  ++ "A native .gui app is your program linked with the Ficus GUI host's library, but this file is missing:\n"
+  ++ "A native .gui app is your program linked with the Firmiana GUI host's library, but this file is missing:\n"
   ++ "\n"
   ++ "    " ++ file ++ "\n"
   ++ "\n"
-  ++ "It is part of the Linux x86-64 distribution, in share/ficus/gui-native beside the directory of the ficus executable.\n"
-  ++ "From the gui-host sources: make install PREFIX=<prefix>, with ficus in <prefix>/bin. Or build the app with\n"
+  ++ "It is part of the Linux x86-64 distribution, in share/firmiana/gui-native beside the directory of the fmn executable.\n"
+  ++ "From the gui-host sources: make install PREFIX=<prefix>, with fmn in <prefix>/bin. Or build the app with\n"
   ++ "--target=wasm: it runs your program as WebAssembly in the generic host."
 
 
 noWindowsNativeProblem :: FilePath -> String
 noWindowsNativeProblem file =
   "@@ NO NATIVE GUI LIBRARY FOR WINDOWS\n"
-  ++ "A native Windows .gui app is your program linked with the Ficus GUI host's library for Windows, but this file is missing:\n"
+  ++ "A native Windows .gui app is your program linked with the Firmiana GUI host's library for Windows, but this file is missing:\n"
   ++ "\n"
   ++ "    " ++ file ++ "\n"
   ++ "\n"
@@ -393,7 +393,7 @@ noWindowsNativeProblem file =
 noWindowsHostProblem :: FilePath -> String
 noWindowsHostProblem host =
   "@@ NO GUI HOST FOR WINDOWS\n"
-  ++ "A Windows .gui app is a copy of the Ficus GUI host for Windows with your page appended, but there is no host at\n"
+  ++ "A Windows .gui app is a copy of the Firmiana GUI host for Windows with your page appended, but there is no host at\n"
   ++ "\n"
   ++ "    " ++ host ++ "\n"
   ++ "\n"
@@ -416,7 +416,7 @@ noCompilerProblem out problem =
   ++ "\n"
   ++ "Or build the WebAssembly app, which needs no C compiler:\n"
   ++ "\n"
-  ++ "    ficus make src/Main.fic --output="
+  ++ "    fmn make src/Main.fmn --output="
   ++ (if FP.takeExtension out == ".exe" then FP.replaceExtension out "gui" ++ " --target=win64-wasm" else out ++ " --target=wasm")
 
 
@@ -463,18 +463,18 @@ noIdProblem name fromFlag =
   ++ (if fromFlag then "--id" else "the output name") ++ ",\n"
   ++ "and " ++ show name ++ " has none. Give one:\n"
   ++ "\n"
-  ++ "    ficus make src/Main.fic --output=app.gui --id=myapp"
+  ++ "    fmn make src/Main.fmn --output=app.gui --id=myapp"
 
 
 noHostProblem :: FilePath -> String
 noHostProblem host =
   "@@ NO GUI HOST\n"
-  ++ "A .gui app is a copy of the Ficus GUI host with your page appended, but there is no host at\n"
+  ++ "A .gui app is a copy of the Firmiana GUI host with your page appended, but there is no host at\n"
   ++ "\n"
   ++ "    " ++ host ++ "\n"
   ++ "\n"
-  ++ "It is part of the Linux x86-64 distribution, in share/ficus beside the directory of the ficus executable. From the\n"
-  ++ "gui-host sources: make install PREFIX=<prefix>, with ficus in <prefix>/bin."
+  ++ "It is part of the Linux x86-64 distribution, in share/firmiana beside the directory of the fmn executable. From the\n"
+  ++ "gui-host sources: make install PREFIX=<prefix>, with fmn in <prefix>/bin."
 
 
 idWithoutGuiProblem :: String
@@ -488,7 +488,7 @@ cliProblem out =
   "@@ COMMAND LINE PROGRAM AS A GUI APP\n"
   ++ "main is a Cli.program, which runs from a command line, not in a window (" ++ out ++ "). Build an executable instead:\n"
   ++ "\n"
-  ++ "    ficus make src/Main.fic --output=main"
+  ++ "    fmn make src/Main.fmn --output=main"
 
 
 unknownAllowProblem :: String -> String -> String
@@ -503,7 +503,7 @@ unknownAllowProblem manifest service =
 badGuiJsonProblem :: String -> String
 badGuiJsonProblem manifest =
   "@@ BAD GUI SETTINGS\n"
-  ++ "The \"gui\" value of the \"ficus\" object in " ++ manifest ++ " goes into the app as its gui.json, and it must be an\n"
+  ++ "The \"gui\" value of the \"firmiana\" object in " ++ manifest ++ " goes into the app as its gui.json, and it must be an\n"
   ++ "object like this (\"allow\" and \"ports\" are optional):\n"
   ++ "\n"
   ++ "    \"gui\": { \"allow\": [\"dialog.open\", \"file.read\"],\n"

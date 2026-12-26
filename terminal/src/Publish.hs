@@ -73,9 +73,9 @@ getEnv :: Task.Task Exit.Publish Env
 getEnv =
   do  root <- Task.mio Exit.PublishNoOutline $ R.findRoot
       cache <- Task.io $ R.getPackageCache
-      -- PUB-0: before the first request: a Ficus package does not go to Elm's package site
+      -- PUB-0: before the first request: a Firmiana package does not go to Elm's package site
       mark <- Task.io $ PublishGuard.check root cache
-      mapM_ (\(file, what) -> Task.throw (Exit.PublishFicusPackage file what)) mark
+      mapM_ (\(file, what) -> Task.throw (Exit.PublishFirmianaPackage file what)) mark
       manager <- Task.io $ Http.getManager
       registry <- Task.eio Exit.PublishMustHaveLatestRegistry $ R.withRegistryLock cache $ \writer -> Registry.latest writer manager cache
       outline <- Task.eio Exit.PublishBadOutline $ Outline.read root

@@ -1,7 +1,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 module Parse.Module
   ( fromByteString
-  , fromByteStringFic
+  , fromByteStringFmn
   , fromByteStringMode
   , fromByteStringRepl
   , ProjectType(..)
@@ -42,22 +42,22 @@ import qualified Reporting.Error.Syntax as E
 
 fromByteString :: ProjectType -> BS.ByteString -> IO (Either E.Error Src.Module)
 fromByteString =
-  fromByteStringFic False
+  fromByteStringFmn False
 
 
--- Ficus (FFI-a1): True for a .fic module, whose declarations may be `extern` (Parse.Extern)
-fromByteStringFic :: Bool -> ProjectType -> BS.ByteString -> IO (Either E.Error Src.Module)
-fromByteStringFic fic =
-  fromByteStringMode fic False
+-- Firmiana (FFI-a1): True for a .fmn module, whose declarations may be `extern` (Parse.Extern)
+fromByteStringFmn :: Bool -> ProjectType -> BS.ByteString -> IO (Either E.Error Src.Module)
+fromByteStringFmn fmn =
+  fromByteStringMode fmn False
 
 
--- Ficus (fix/elm-strict): with the Elm mode of Parse.ElmStrict (True for a .elm module of a project): no Ficus syntax
+-- Firmiana (fix/elm-strict): with the Elm mode of Parse.ElmStrict (True for a .elm module of a project): no Firmiana syntax
 fromByteStringMode :: Bool -> Bool -> ProjectType -> BS.ByteString -> IO (Either E.Error Src.Module)
-fromByteStringMode fic =
-  fromByteStringWith fic fic
+fromByteStringMode fmn =
+  fromByteStringWith fmn fmn
 
 
--- REPL-FIC: the source of `repl` reads `a .. b` as a .fic module does, but has no `extern` declarations (`extern "a" = 1` keeps its
+-- REPL-FMN: the source of `repl` reads `a .. b` as a .fmn module does, but has no `extern` declarations (`extern "a" = 1` keeps its
 -- Elm meaning)
 fromByteStringRepl :: ProjectType -> BS.ByteString -> IO (Either E.Error Src.Module)
 fromByteStringRepl =
@@ -65,10 +65,10 @@ fromByteStringRepl =
 
 
 fromByteStringWith :: Bool -> Bool -> Bool -> ProjectType -> BS.ByteString -> IO (Either E.Error Src.Module)
-fromByteStringWith range fic elm projectType source =
+fromByteStringWith range fmn elm projectType source =
   do  result <-
         P.fromByteString
-          (RangeSugar.withFicus range (ElmStrict.withMode elm (chompModule fic projectType)))     -- Ficcus (ITER-a): `..`
+          (RangeSugar.withFirmiana range (ElmStrict.withMode elm (chompModule fmn projectType)))     -- Ficcus (ITER-a): `..`
           E.ModuleBadEnd source
       case result of
         Right (modul, usedRange) -> return $ (if usedRange then fmap RangeImport.add else id) $ checkModule projectType modul
@@ -112,11 +112,11 @@ data Module =
 
 
 chompModule :: Bool -> ProjectType -> Parser E.Module Module
-chompModule fic projectType =
+chompModule fmn projectType =
   do  header <- chompHeader
       imports <- chompImports (if isCore projectType then [] else Imports.defaults)
       infixes <- if isKernel projectType then chompInfixes [] else return []
-      decls <- specialize E.Declarations $ chompDecls (if fic then [Extern.externDecl] else []) []
+      decls <- specialize E.Declarations $ chompDecls (if fmn then [Extern.externDecl] else []) []
       return (Module header imports infixes decls)
 
 
@@ -128,7 +128,7 @@ checkModule :: ProjectType -> Module -> Either E.Error Src.Module
 checkModule projectType (Module maybeHeader imports0 infixes decls) =
   let
     (values, unions, aliases, ports) = categorizeDecls [] [] [] [] decls
-    imports = Members.deriveImports values imports0     -- Ficus (A4a): Json.Encode, Json.Decode for derived members
+    imports = Members.deriveImports values imports0     -- Firmiana (A4a): Json.Encode, Json.Decode for derived members
   in
   case maybeHeader of
     Just (Header name effects exports docs) ->
@@ -433,10 +433,10 @@ chompAs :: A.Located Module.Name -> Parser E.Module Src.Import
 chompAs name =
   do  Keyword.as_ E.ImportAs
       Space.chompAndCheckIndent E.ModuleSpace E.ImportIndentAlias
-      elm <- ElmStrict.strict      -- Ficus (fix/elm-strict): Elm's single-name alias in the Elm mode
+      elm <- ElmStrict.strict      -- Firmiana (fix/elm-strict): Elm's single-name alias in the Elm mode
       alias <-
         if elm then Var.upper Module.prefixFromAddr E.ImportAlias
-        else fmap Module.toPrefix (Var.moduleName E.ImportAlias)   -- Ficus track E4: a dotted alias, `as Tree.Path`
+        else fmap Module.toPrefix (Var.moduleName E.ImportAlias)   -- Firmiana track E4: a dotted alias, `as Tree.Path`
       end <- getPosition
       Space.chomp E.ModuleSpace
       oneOf E.ImportEnd

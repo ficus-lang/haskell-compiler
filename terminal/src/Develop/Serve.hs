@@ -13,8 +13,8 @@ module Develop.Serve
   where
 
 -- WIN-D4b3 (docs/notes/WIN-D4B.md): the server of `reactor` in the Haskell compiler, Snap. Develop.Rules decides every answer; this module
--- only carries requests and answers, as ficus-tools/t5/kernel/Terminal/Develop/Serve.fic (the self-hosted compiler's twin, over
--- Kernel.Serve and t5_serve.c) does. What t5_serve.c refuses before Ficus sees a request is refused here too: another method than GET and
+-- only carries requests and answers, as firmiana-tools/t5/kernel/Terminal/Develop/Serve.fmn (the self-hosted compiler's twin, over
+-- Kernel.Serve and t5_serve.c) does. What t5_serve.c refuses before Firmiana sees a request is refused here too: another method than GET and
 -- HEAD (405), a path that is not valid UTF-8 or has NUL after decoding (400), HTTP/1.1 without Host (400).
 --
 -- `localhost` is 127.0.0.1 and ::1: Snap binds one address per server, so there are two servers in two threads, each with its own

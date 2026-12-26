@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""H21 Ficus level sort benchmark. One program per (pattern, operation), data from the LCG of bench_kernel.c, 1e6 Int; the wall time of the
+"""H21 Firmiana level sort benchmark. One program per (pattern, operation), data from the LCG of bench_kernel.c, 1e6 Int; the wall time of the
 process is measured (median of 5) and the time of the program that only generates the list ("gen") is subtracted, so list generation is
 excluded. Operations: fromList (List to Vector), toList (Vector to List, fromList subtracted), vsort (Vector.sort of a unique vector, in place;
 fromList subtracted), lsort (List.sort), lsortWith (List.sortWith compare), lsortBy (List.sortBy (\\x -> x)).
@@ -72,7 +72,7 @@ main =
         , subscriptions = \\_ -> Sub.none
         }
 '''
-ELMJSON = open(os.path.join(HERE, "..", "..", "ficus-tests", "fic-exe-rc.sh")).read().split("<<'JSON'\n")[1].split("\nJSON")[0]
+ELMJSON = open(os.path.join(HERE, "..", "..", "firmiana-tests", "fmn-exe-rc.sh")).read().split("<<'JSON'\n")[1].split("\nJSON")[0]
 res = {}
 if a.patterns: PAT = {k: v for k, v in PAT.items() if k in a.patterns.split(",")}
 if a.ops: OPS = {k: v for k, v in OPS.items() if k in a.ops.split(",")}
@@ -85,8 +85,8 @@ for pat, pe in PAT.items():
         # the lcg values are used as the elements; "k" and "n" are the index and the size
         src = src.replace("(@", "(").replace("1000000\n", "1000000\n")
         src = src.replace("gen n (k + 1) s2 (", "gen n (k + 1) s2 (")
-        open(d + "/src/Main.fic", "w").write(src)
-        r = subprocess.run([elm, "make", "src/Main.fic", "--output=x.c", "--rc"], cwd=d, env=env, capture_output=True, text=True)
+        open(d + "/src/Main.fmn", "w").write(src)
+        r = subprocess.run([elm, "make", "src/Main.fmn", "--output=x.c", "--rc"], cwd=d, env=env, capture_output=True, text=True)
         if r.returncode: print("compile failed", pat, op, r.stdout[-400:], r.stderr[-400:]); sys.exit(1)
         r = subprocess.run(["gcc", "-std=c99", "-O2", "-ffp-contract=off", "-w", "-I", W + "/targets/c", "x.c", "-o", "x", "-lm"], cwd=d, capture_output=True, text=True)
         if r.returncode: print("cc failed", pat, op, r.stderr[-400:]); sys.exit(1)

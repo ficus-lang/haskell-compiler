@@ -4,9 +4,9 @@ effect module Concurrent where { command = MyCmd, subscription = MySub } exposin
     , channel, toAddress, listen, sendCmd
     )
 
-{-| Ficus T1a (docs/T1-THREADING-DESIGN.md T1-D2 to T1-D6; docs/attach/T1A-NOTES.md): green processes with typed mailboxes on the
+{-| Firmiana T1a (docs/T1-THREADING-DESIGN.md T1-D2 to T1-D6; docs/attach/T1A-NOTES.md): green processes with typed mailboxes on the
 scheduler of the run time, one thread. Every operation is a `Task`; run them with `Task.perform` / `Task.attempt` from `init` or
-`update`, or inside a process. Importable from `.fic` modules only.
+`update`, or inside a process. Importable from `.fmn` modules only.
 
     spawn         : run a task as a process; its result is `Done a`, its failure `Failed err`, a kill `Killed`
     spawnWith     : the same, the body gets its own `Mailbox` (only the body may receive from it)
@@ -24,9 +24,9 @@ process starts when the current one waits or ends. A process runs until it waits
 the run time) or ends. A process that waits forever does not keep the program alive. Messages of channels reach `update` only through
 this module's effect manager, so the model keeps one writer.
 
-The module is added to the source directories of every build (Ficus.Mono.Concurrent); a module `Concurrent` of the project wins. The
+The module is added to the source directories of every build (Firmiana.Mono.Concurrent); a module `Concurrent` of the project wins. The
 types are run time objects (the constructors below are never built: they mark the types as built-ins). The functions of the section
-KERNELS are the kernels `elm/core:Concurrent.<name>` (runtime/fic_conc.h; in JavaScript runtime/fic_conc.js); their bodies only give
+KERNELS are the kernels `elm/core:Concurrent.<name>` (runtime/fmn_conc.h; in JavaScript runtime/fmn_conc.js); their bodies only give
 the types (and, for JavaScript, the dependency on the scheduler).
 
 -}
@@ -38,31 +38,31 @@ import Task exposing (Task)
 {-| a spawned process: await it, kill it, send to it
 -}
 type Pid exit msg
-    = FicConcPidBuiltin
+    = FmnConcPidBuiltin
 
 
 {-| the right to send to a process or a channel
 -}
 type Address msg
-    = FicConcAddressBuiltin
+    = FmnConcAddressBuiltin
 
 
 {-| the right to receive; only the body given to `spawnWith` gets it
 -}
 type Mailbox msg
-    = FicConcMailboxBuiltin
+    = FmnConcMailboxBuiltin
 
 
 {-| an address whose messages reach `update` through `listen`
 -}
 type Channel msg
-    = FicConcChannelBuiltin
+    = FmnConcChannelBuiltin
 
 
 {-| a channel seen by the effect manager (any message type)
 -}
 type ChanRef
-    = FicConcChanRefBuiltin
+    = FmnConcChanRefBuiltin
 
 
 {-| how a process ended
@@ -174,7 +174,7 @@ deliverChan router subs none ref =
 
 
 
--- KERNELS (runtime/fic_conc.h, runtime/fic_conc.js)
+-- KERNELS (runtime/fmn_conc.h, runtime/fmn_conc.js)
 
 
 {-| kernel: a new process running the body on its own mailbox; `killed` is its exit value when it is killed

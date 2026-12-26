@@ -1,0 +1,11 @@
+-- NAME CLASH ----------------------------------------------------- src/Main.fmn
+
+The `T` type has multiple attached `zero` functions. One here:
+
+12|         zero =
+            ^^^^
+And another one here:
+
+8|         zero =
+           ^^^^
+How can I know which one you want? Rename one of them!

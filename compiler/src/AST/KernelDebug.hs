@@ -1,7 +1,7 @@
 {-# OPTIONS_GHC -Wall #-}
 module AST.KernelDebug (debugKernel) where
 
--- Ficus (DBG-1): `Elm.Kernel.Debug.toString` and `Elm.Kernel.Debug.log` written in a package body (elm-explorations/test)
+-- Firmiana (DBG-1): `Elm.Kernel.Debug.toString` and `Elm.Kernel.Debug.log` written in a package body (elm-explorations/test)
 -- are aliases of `Debug.toString` and `Debug.log`: they are typed, recorded and specialized as those are.
 
 import qualified Data.Map.Strict as Map

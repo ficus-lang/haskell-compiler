@@ -1,12 +1,12 @@
 # JS-c: `Vector` on the JavaScript output (design note)
 
-30 Nov 2026, branch design/js-c from ficus ddb3f73c. Read: docs/JS-FEATURES-DESIGN.md (sections 2, 3), runtime/fic_sized.js,
-overlay/Vector.elm, runtime/fic_vector.h, `Ficus.JsOverlay`, the header of `Ficus.JsElab`, `CGen` (Vector show/eq/cmp),
-docs/E3-PORTS-DESIGN.md D9. Tags: **[src]** read, **[run]** measured here (node v21.5.0, `ficus-tools/jsvec/`), **[asm]** assumed.
+30 Nov 2026, branch design/js-c from ficus ddb3f73c. Read: docs/JS-FEATURES-DESIGN.md (sections 2, 3), runtime/fmn_sized.js,
+overlay/Vector.elm, runtime/fmn_vector.h, `Firmiana.JsOverlay`, the header of `Firmiana.JsElab`, `CGen` (Vector show/eq/cmp),
+docs/E3-PORTS-DESIGN.md D9. Tags: **[src]** read, **[run]** measured here (node v21.5.0, `firmiana-tools/jsvec/`), **[asm]** assumed.
 
 ## 0. Summary
 
-`Vector` has no `JsOverlay` row today: no JS kernels at all **[src]**. JS-c adds `runtime/fic_vector.js`. A Vector is a
+`Vector` has no `JsOverlay` row today: no JS kernels at all **[src]**. JS-c adds `runtime/fmn_vector.js`. A Vector is a
 **handle**: the newest version holds the buffer (typed array or Array), an older one a link to a newer handle plus one undo
 entry. **Per element kind kernels**, emitted as separate source text, are picked by elaboration. Prototype **[run]**:
 
@@ -26,7 +26,7 @@ kernel sees one buffer kind, hence per kind kernels, and not from a factory.
 
 ## 1. Representation
 
-**Handle** (`_FicVec`, one class, one shape): `k` the kind, `a` the buffer or `null`, `n` this version's length, `p` the next
+**Handle** (`_FmnVec`, one class, one shape): `k` the kind, `a` the buffer or `null`, `n` this version's length, `p` the next
 newer handle, `i`/`x` the undo entry (the index and the old value; for a block entry, `i` the start and `x` an array of old
 slots), `w` the reroot budget (section 2; meaningful on the root only).
 
@@ -48,9 +48,9 @@ slots), `w` the reroot budget (section 2; meaningful on the root only).
 | `Word64` | `u64` | `BigUint64Array` |
 | everything else (`Bool`, `Char`, `String`, records, tuples, custom types, functions, Vectors), and unknown | `any` | `Array` |
 
-**Choosing the kind (elaboration, `Ficus.JsElab`).** A rule 1 analogue, with a new head kind for the overlay functions of
+**Choosing the kind (elaboration, `Firmiana.JsElab`).** A rule 1 analogue, with a new head kind for the overlay functions of
 `Vector`. Where the instance type of `a` is known (the recorder gives it), `Vector.get` becomes the per kind copy
-`_FicVec_u8_get`, and so on. The building functions (`empty`, `withCapacity`,
+`_FmnVec_u8_get`, and so on. The building functions (`empty`, `withCapacity`,
 `singleton`, `repeat`, `initialize`, `fromList`) and the result side of `map`/`indexedMap` get the kind of their result
 type. `sortPerm`/`sortIdx` always give `f64`.
 
@@ -62,7 +62,7 @@ polymorphic helper, so each per kind kernel tests `v.k === K` once per call and 
 **Recommendation:** kind in the object plus `any` fallback now. Dictionary passing of the kind (rule 2, a hidden parameter
 per polymorphic function over `Vector a`) later, only if the gate shows a polymorphic hot path (Q1).
 
-**Emission:** `fic_vector.js` is a template with `$K` placeholders. The generator instantiates it once per kind the program
+**Emission:** `fmn_vector.js` is a template with `$K` placeholders. The generator instantiates it once per kind the program
 uses: separate source text, separate V8 feedback (the 2.9x row). Unreached kernels are dropped.
 
 ## 2. Operations
@@ -77,7 +77,7 @@ uses: separate source text, separate V8 feedback (the 2.9x row). Unreached kerne
 | `slice` | O(len) copy, always (a shared `subarray` would see later in place stores) | reroot, then copy |
 | `map`, `indexedMap`, `filter`, `initialize`, `repeat`, `fromList` | O(n) into a fresh buffer, no handle per element | reroot once |
 | `foldl`, `foldr`, `toList`, `toIndexedList` | O(n) | reroot once |
-| `sort`, `sortBy`, `sortWith`, `sortPerm` | O(n log n) on a fresh copy, the merge order of `fic_sort.h` (Powersort, stable, L15) | reroot once |
+| `sort`, `sortBy`, `sortWith`, `sortPerm` | O(n log n) on a fresh copy, the merge order of `fmn_sort.h` (Powersort, stable, L15) | reroot once |
 
 `d` is the number of updates between the version read and the root. `Array` conversion goes through `List` (the overlay
 has no `Array` functions) **[src]**.
@@ -95,7 +95,7 @@ at most about `n`, O(1) amortized per element copied. Undo log memory needs no l
 ## 3. Soundness
 
 Elm's `_Utils_eq` walks object keys and `_Debug_toAnsiString` prints objects as records **[asm: Elm kernel]**, which would
-expose `a`, `p`, `w`. `fic_vector.js` wraps both, as `fic_sized.js` wraps the printer for `bigint` **[src]**:
+expose `a`, `p`, `w`. `fmn_vector.js` wraps both, as `fmn_sized.js` wraps the printer for `bigint` **[src]**:
 
 - **`==`:** two handles are equal when their lengths are equal and their elements are equal element by element (reroot both
   first). Typed kinds compare with `===`: NaN is unequal, `-0 == 0`, as Elm does on numbers. `any` compares with Elm's
@@ -103,7 +103,7 @@ expose `a`, `p`, `w`. `fic_vector.js` wraps both, as `fic_sized.js` wraps the pr
   `compareFn` (scope 2) gain a `Vector` case: element member `eq`/`compare`, then lexicographic order with length last, as
   C's `vectorCmp` does **[src]**.
 - **`Debug.toString`:** `Vector.fromList [` + elements joined by `,` + `]`, as C prints them **[src: CGen showStmt]**. The
-  element printer comes from the kind: `f32` uses `_FicSized_f32ToString`, so a `Vector Float32` prints like C even though
+  element printer comes from the kind: `f32` uses `_FmnSized_f32ToString`, so a `Vector Float32` prints like C even though
   a scalar `Float32` keeps the KNOWN difference of JS-a. `u64` prints decimal. The rest use Elm's printer.
 - **Closures holding old versions, a version reached from two places:** a handle *is* the value. No operation changes a
   handle's content, only where the buffer is; a closure holding an old handle reads it later through a reroot.
@@ -118,17 +118,17 @@ expose `a`, `p`, `w`. `fic_vector.js` wraps both, as `fic_sized.js` wraps the pr
 2. Content(h) is fixed for the handle's lifetime: every kernel leaves the content of every reachable handle unchanged.
 3. No kernel holds a buffer across a call into Elm code.
 4. An update runs: compute, allocate, then stores only. No throwing call after the first store.
-5. Every stored element is normalized for its type (section 4). In an `any` buffer, the scalar invariant of `fic_sized.js`
+5. Every stored element is normalized for its type (section 4). In an `any` buffer, the scalar invariant of `fmn_sized.js`
    holds.
 6. `==`, `compare`, `Debug.toString`, ports and Json see only the content: never the kind, the capacity, the chain or the
    budget. In particular an `any` and a `u8` vector with the same elements are equal and print alike, except for `Float32`
    elements in an `any` vector, which print as doubles (KNOWN, as the scalar).
-7. An Elm-only program never reaches `fic_vector.js`: the redirect is guarded by the marker `FicVectorBuiltin`, as in
+7. An Elm-only program never reaches `fmn_vector.js`: the redirect is guarded by the marker `FmnVectorBuiltin`, as in
    JS-a.
 
 ## 4. Sized element semantics
 
-Scalars are already normalized on JS (`fic_sized.js`: sign extended IntN, zero extended WordN, `Math.fround` Float32, BigInt
+Scalars are already normalized on JS (`fmn_sized.js`: sign extended IntN, zero extended WordN, `Math.fround` Float32, BigInt
 Word64) **[src]**. A typed array store converts again: `ToInt8` .. `ToUint32` wrap modulo 2^w, `Float32Array` rounds as
 `Math.fround`, `BigUint64Array` applies `BigInt.asUintN(64, ..)`. On normalized values these are the identity, so typed and
 `any` buffers hold the same element, and a missed normalization is still caught. Two cases need care:
@@ -155,34 +155,34 @@ Word64) **[src]**. A typed array store converts again: `ToInt8` .. `ToUint32` wr
 - **A typed array inside an incoming `Json.Value`:** Elm's `_Json_isArray` rejects it (`Decode.list` fails); C converts it
   (D9). Recommendation: keep Elm's decoder (Elm-only identity), document it (Q5).
 
-**As built (JS-c3, 30 Nov 2026).** `Ficus.JsPorts` (called by `Optimize.Port`) and the chunk `runtime/fic_ports_fic.js`, emitted once and
-only when a port reaches it, so a program without such a port is generated as before. A `.fic` module built to JavaScript now
-accepts every Ficus payload type, the same set as C (`Canonicalize.FicPayload`). The decoders are Elm `PRIM` decoders (a function
+**As built (JS-c3, 30 Nov 2026).** `Firmiana.JsPorts` (called by `Optimize.Port`) and the chunk `runtime/fmn_ports_fmn.js`, emitted once and
+only when a port reaches it, so a program without such a port is generated as before. A `.fmn` module built to JavaScript now
+accepts every Firmiana payload type, the same set as C (`Canonicalize.FmnPayload`). The decoders are Elm `PRIM` decoders (a function
 from the raw value to a Result), so a failing element gives Elm's own `Index i (Failure ..)`, exactly the error a List decoder
-builds. A value that is neither an Array nor a typed array gives C's text (`runtime/fic_ports.h` `fic_pd_explain`): `Expecting a raw
+builds. A value that is neither an Array nor a typed array gives C's text (`runtime/fmn_ports.h` `fmn_pd_explain`): `Expecting a raw
 vector of <ELEMENT> elements or an ARRAY` for a numeric Vector (INT, FLOAT, INT8 .. WORD64, FLOAT32), and `Expecting an ARRAY` for
 any other. WASM passes a non-array to C, so it gives the same text. The scalar texts are C's
-(`runtime/fic_ports_fic.h`): `an INT8 (a whole number from -128 to 127)` and so on, `a WORD64 (...)`, and `a FLOAT` for Float32.
+(`runtime/fmn_ports_fmn.h`): `an INT8 (a whole number from -128 to 127)` and so on, `a WORD64 (...)`, and `a FLOAT` for Float32.
 Word64, as a scalar and as an element, takes a BigInt from 0 to 2^64 - 1 or a whole Number from 0 to 2^53. A typed array of
 exactly the kind is sliced without checks, except for `Vector Int`: Int and Float share `Float64Array`, so a `Vector Int` checks
-each element as Elm's Int decoder does (kernel `ficPortDecode_f64int`), and a 1.5 is refused. The sized scalars
+each element as Elm's Int decoder does (kernel `fmnPortDecode_f64int`), and a 1.5 is refused. The sized scalars
 (`Int8` .. `Word32`, `Float32`) are now valid port types on JavaScript: a JSON number out, the range check in. Tests:
-`ficus-tests/jsvec-ports/` (141 cases as data in `cases.json`, `drive.js`, `run.py`; gates.sh step `jsvec-ports`).
+`firmiana-tests/jsvec-ports/` (141 cases as data in `cases.json`, `drive.js`, `run.py`; gates.sh step `jsvec-ports`).
 - **Q5 as built:** a typed array inside a `Json.Value` is refused by Elm's decoders (`Decode.list` fails with `Expecting a
   LIST`; `Decode.field "0"` reads it, as on Elm). **WASM** converts it as C does (D9), so here the two backends differ by design.
 - **Texts against C:** the element errors are equal, and so is the text for a non-array where a Vector is expected, kind by kind.
 
 ## 6. Benchmark gate
 
-**Programs** (`ficus-tests/jsvec-bench/`, each a `.fic` built to C and to JS, output equal to C, then timed):
+**Programs** (`firmiana-tests/jsvec-bench/`, each a `.fmn` built to C and to JS, output equal to C, then timed):
 1. **sieve:** `Vector Word8`, n = 5e6, prime count. Mostly `set`.
 2. **n-body:** 5 bodies, positions and velocities in `Vector Float` (`f64`), 1e6 steps, energy printed. `get`/`set` mix,
    Float printing.
 3. **byte buffer:** 1e6 `push` of `Word8`, a `foldl` checksum, chunks re-joined by `slice` + `append`, the length and the
    checksum printed.
 
-**Baselines:** `ficus-tools/jsvec/baselines/{sieve,nbody,bytes}.js`, the same algorithms by hand on mutable typed arrays,
-same output. **Runner:** `ficus-tools/jsvec/gate.py`: best of 5, ratio = Ficus JS / baseline.
+**Baselines:** `firmiana-tools/jsvec/baselines/{sieve,nbody,bytes}.js`, the same algorithms by hand on mutable typed arrays,
+same output. **Runner:** `firmiana-tools/jsvec/gate.py`: best of 5, ratio = Firmiana JS / baseline.
 
 **Targets** (from the prototype): sieve at most 10x (measured 7x), n-body at most 6x [asm], byte buffer at most 3x (push
 0.55x, fold about 1x). A copy on update fallback or a lost per kind kernel would show up as 100x or as 3 to 6x on the
@@ -236,10 +236,10 @@ through the first result's buffer, because a cut gives that result a copy.
   version reaches at most `2·cmax + 1` (`cmax` the largest family budget of the run). The constructed worst case at 4096
   elements reaches exactly `2·c0 - 1` handles for each kind (127 for `u8`, `c0 = 64`; 1023 for `f64`, `c0 = 512`).
 
-**Measured (JS-c4, node v21.5.0, best of 5, node startup subtracted, plain node; `ficus-tools/jsvec/gate.py`; the peak heap comes
+**Measured (JS-c4, node v21.5.0, best of 5, node startup subtracted, plain node; `firmiana-tools/jsvec/gate.py`; the peak heap comes
 from `--trace-gc`).**
 
-| program | Ficus JS | baseline | ratio | target | peak heap |
+| program | Firmiana JS | baseline | ratio | target | peak heap |
 |---|---|---|---|---|---|
 | sieve | 1218 ms | 20 ms | **60x** | 10x | **746 MB** |
 | n-body | 2482 ms | 73 ms | **34x** | 6x | **11 MB** |
@@ -250,16 +250,16 @@ on plain node. The sieve is still large: `n` is 5e6, so one family may hold 5M h
 than the 5 MB buffer, and `A2` keeps one family alive. A budget in bytes (for example a family of at most `n / 8` stores) would
 lower this at the cost of more copies. That choice is left open.
 
-**Measured (JS-c5, the byte budget, node v21.5.0, plain node, gate.py through gates.sh).** Ratios Ficus JS / baseline (report
+**Measured (JS-c5, the byte budget, node v21.5.0, plain node, gate.py through gates.sh).** Ratios Firmiana JS / baseline (report
 only): sieve 16.2x, peak heap 56 MB (JS-c4: 746 MB); n-body 28.4x, 19 MB; bytes 2.5x, 4 MB. All outputs equal C and the
-baselines. The S1 line (s1.fic): exhausted base 1025 ms, one store short 18 ms. The sieve's 60x of JS-c4 was mostly the GC moving
+baselines. The S1 line (s1.fmn): exhausted base 1025 ms, one store short 18 ms. The sieve's 60x of JS-c4 was mostly the GC moving
 old handles; the budget question above is decided (JS-c5).
 
 ## 7. Slices, tests, questions
 
 | slice | content | tests |
 |---|---|---|
-| **JS-c1** (Sonnet) | `fic_vector.js`: handle, reroot, flatten, every overlay kernel for kind `any`; `JsOverlay` row (marker `FicVectorBuiltin`); `==`/`Debug.toString` wraps; sort from `fic_sort.h` | `ficus-tools/jsvec/test_vector.js`: random operations against a copying model, old and distant versions (flatten), callbacks updating the same family, a throwing callback; `vector-*` attach cases JS = C; `test_sort.c` vectors |
+| **JS-c1** (Sonnet) | `fmn_vector.js`: handle, reroot, flatten, every overlay kernel for kind `any`; `JsOverlay` row (marker `FmnVectorBuiltin`); `==`/`Debug.toString` wraps; sort from `fmn_sort.h` | `firmiana-tools/jsvec/test_vector.js`: random operations against a copying model, old and distant versions (flatten), callbacks updating the same family, a throwing callback; `vector-*` attach cases JS = C; `test_sort.c` vectors |
 | **JS-c2** (Sonnet) | per kind kernels: template, elaboration by element type, `v.k` fallback; `Float32`/`Word64` printers; `eqFn`/`compareFn` Vector case | jsc cases per element type, a polymorphic helper feeding a typed use, `Debug.toString`/`==`/derived `compare` equal to C; sized fuzz JS leg over vectors |
 | **JS-c3** (Sonnet) | port encoders/decoders, benchmark programs, baselines, `gate.py`, gates.sh step | node port harness (each element type, nested, out of range, BigInt and Number Word64, foreign typed kinds); gate report |
 | **review** (Opus) | invariants 1 to 7, Elm-only identity, gate numbers | |

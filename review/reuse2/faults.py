@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""REUSE2-REV: the fault kinds of FICUS_RC_MUTATE on one program, compile only: every mutant must be refused by RcCheck.
-  faults.py SRC.fic [--prefixes n,r,s,] [--sample 1.0]   ("" = any dup or drop removed)
+"""REUSE2-REV: the fault kinds of FIRMIANA_RC_MUTATE on one program, compile only: every mutant must be refused by RcCheck.
+  faults.py SRC.fmn [--prefixes n,r,s,] [--sample 1.0]   ("" = any dup or drop removed)
 A mutant that is accepted is kept as miss_<prefix><K>.c for a run under the sanitizers."""
 import argparse, os, random, shutil, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -17,14 +17,14 @@ def main():
     mod = os.path.splitext(os.path.basename(a.src))[0]
     work = os.path.join(rev.S, "f_" + mod); shutil.rmtree(work, ignore_errors=True); os.makedirs(os.path.join(work, "src"))
     shutil.copy(a.src, os.path.join(work, "src")); open(os.path.join(work, "elm.json"), "w").write(rev.ELM_JSON)
-    env0 = dict(os.environ, ELM_HOME=os.path.join(rev.S, "home")); env0.pop("FICUS_HOME", None)
+    env0 = dict(os.environ, ELM_HOME=os.path.join(rev.S, "home")); env0.pop("FIRMIANA_HOME", None)
     rng = random.Random(1); total = missed = 0
     for prefix in a.prefixes.split(","):
         n = caught = 0; k = 0
         while True:
             take = prefix != "" or a.sample >= 1.0 or rng.random() < a.sample or k % 400 == 0
             if take:
-                p = subprocess.run([a.elm, "make", "src/" + mod + ".fic", "--output=x.c", "--rc"], cwd=work, env=dict(env0, FICUS_RC_MUTATE=prefix + str(k)), capture_output=True, text=True)
+                p = subprocess.run([a.elm, "make", "src/" + mod + ".fmn", "--output=x.c", "--rc"], cwd=work, env=dict(env0, FIRMIANA_RC_MUTATE=prefix + str(k)), capture_output=True, text=True)
                 text = p.stdout + p.stderr
                 if any(t in text for t in END): break
                 n += 1

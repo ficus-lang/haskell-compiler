@@ -1,7 +1,0 @@
-{
- "desc": "A2: the constrained functions come from a package compiled separately (the constrained scheme travels in the interface), the type from another package",
- "deps": [
-  "ficus/algebra@1.0.0",
-  "ficus/money@1.0.0"
- ]
-}

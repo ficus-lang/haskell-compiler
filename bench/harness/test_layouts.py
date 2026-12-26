@@ -46,7 +46,7 @@ class Layouts(unittest.TestCase):
             with open(src, "w") as f:
                 f.write(C)
             run = lambda cmd: subprocess.run(cmd, check=True)
-            exes = layouts.ficus_layouts(src, "p", 3, os.path.join(tmp, "p"), run)
+            exes = layouts.firmiana_layouts(src, "p", 3, os.path.join(tmp, "p"), run)
             cases, out, md = (os.path.join(tmp, n) for n in ("c.json", "r.json", "r.md"))
             with open(cases, "w") as f:
                 json.dump([{"name": "p", "cmd": ["p"], "exes": exes, "expect": "2\n", "metric": "kernel", "runs": 4},

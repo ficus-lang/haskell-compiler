@@ -1,0 +1,23 @@
+module T5.Crash exposing (crash, error)
+
+
+{-| `$(Crash.crash 'name) message`: a fault of the compiler itself. The text is the one Haskell shows for a `Crash`.
+-}
+crash : String -> Int -> String -> a
+crash name line message =
+    stop (message ++ "\n\n" ++ name ++ " (line " ++ String.fromInt line ++ ")")
+
+
+{-| `error`: GHC also prints the call stack.
+-}
+error : String -> a
+error message =
+    stop message
+
+
+{-| Prints the message and ends the program. Only the type is used: with FIRMIANA_SELFHOST=1 the compiler takes the call for the kernel of
+Debug.todo (compiler/src/Firmiana/Mono/Cell.hs), which `--optimize` would refuse here. Without it, and in JavaScript, a crash does not return.
+-}
+stop : String -> a
+stop message =
+    stop message

@@ -5,7 +5,7 @@ HERE=$(cd "$(dirname "$0")" && pwd); W=$(cd "$HERE/../../.." && pwd); O=$1; CC=$
 ELM=${ELM:-$W/bin/elmficINTEG27b}
 CAP="systemd-run --user --scope -q -p MemoryMax=10G -p MemorySwapMax=0 -- timeout 900"
 mkdir -p "$O"
-[ -f "$O/base.c" ] || (cd "$HERE/../gourdon" && $CAP "$ELM" make src/CountSplit.fic --output="$O/base.c" > "$O/make.log" 2>&1)
+[ -f "$O/base.c" ] || (cd "$HERE/../gourdon" && $CAP "$ELM" make src/CountSplit.fmn --output="$O/base.c" > "$O/make.log" 2>&1)
 python3 "$HERE/trial.py" "$O/base.c" "$O"
 # two compilers at a time (the limit of the workspace)
 printf '%s\n' ${VARIANTS:-base cull cull-flat cull-ptr cull-fresh steps steps-ptr standin reads reads-steps} |

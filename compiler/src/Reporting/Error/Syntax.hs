@@ -75,7 +75,7 @@ data Error
   | NoPortsInPackage (A.Located N.Name)
   | NoPortModulesInPackage A.Region
   | NoEffectsOutsideKernel A.Region
-  | ElmStrictSyntax Error             -- Ficus (fix/elm-strict): Elm's error for Ficus syntax in a .elm module, with a hint
+  | ElmStrictSyntax Error             -- Firmiana (fix/elm-strict): Elm's error for Firmiana syntax in a .elm module, with a hint
   | ParseError Module
 
 
@@ -143,10 +143,10 @@ data Decl
   | DeclDef N.Name DeclDef Cursor
   --
   | DeclFreshLineAfterDocComment Cursor
-  | DeclExtern Extern Cursor          -- Ficus (FFI-a1): an `extern` declaration of a .fic module
+  | DeclExtern Extern Cursor          -- Firmiana (FFI-a1): an `extern` declaration of a .fmn module
 
 
--- Ficus (FFI-a1): the parts of `extern "symbol" name : Type`
+-- Firmiana (FFI-a1): the parts of `extern "symbol" name : Type`
 data Extern
   = ExternSymbol Cursor
   | ExternSpace Space Cursor
@@ -166,7 +166,7 @@ data DeclDef
   | DeclDefNameMatch N.Name Cursor
   --
   | DeclDefIndentType Cursor
-  | DeclDefConstraint Cursor           -- Ficus (ATTACH A2): a line of the `where` block of a signature
+  | DeclDefConstraint Cursor           -- Firmiana (ATTACH A2): a line of the `where` block of a signature
   | DeclDefIndentConstraint Cursor
   | DeclDefIndentEquals Cursor
   | DeclDefIndentBody Cursor
@@ -203,7 +203,7 @@ data TypeAlias
   --
   | AliasIndentEquals Cursor
   | AliasIndentBody Cursor
-  | AliasWhere Cursor                 -- Ficus (ATTACH A1): a type alias cannot carry members
+  | AliasWhere Cursor                 -- Firmiana (ATTACH A1): a type alias cannot carry members
 
 
 data CustomType
@@ -219,9 +219,9 @@ data CustomType
   | CT_IndentAfterBar Cursor
   | CT_IndentAfterEquals Cursor
   --
-  | CT_Member Decl Cursor             -- Ficus (ATTACH A1): a member in the `where` block
+  | CT_Member Decl Cursor             -- Firmiana (ATTACH A1): a member in the `where` block
   | CT_IndentMember Cursor
-  | CT_Derive Cursor                  -- Ficus (A4a): a member name expected after `derive` or a comma
+  | CT_Derive Cursor                  -- Firmiana (A4a): a member name expected after `derive` or a comma
   | CT_DeriveComma Cursor             -- a comma expected between the names of a `derive` line
   | CT_DeriveSpace Space Cursor
 
@@ -363,7 +363,7 @@ data Def
   | DefIndentType Cursor
   | DefIndentBody Cursor
   | DefAlignment Indent Cursor
-  | DefWhere Cursor                    -- Ficus (ATTACH A2): a `where` block on the signature of a local definition
+  | DefWhere Cursor                    -- Firmiana (ATTACH A2): a `where` block on the signature of a local definition
 
 
 data Destruct
@@ -1694,7 +1694,7 @@ toDeclStartReport source cur =
 -- PORT
 
 
--- Ficus (FFI-a1)
+-- Firmiana (FFI-a1)
 toExternReport :: Code.Source -> Extern -> Cursor -> Report.Report
 toExternReport source extern startCur =
   case extern of
@@ -1705,9 +1705,9 @@ toExternReport source extern startCur =
     ExternIndent cur -> problem cur
       "The name, the colon and the type of an extern go on the same line as `extern` (or on indented lines after it), like this:"
     ExternName cur -> problem cur
-      "After the C function name in quotes, I was expecting the Ficus name of the function, starting with a lower-case letter, like this:"
+      "After the C function name in quotes, I was expecting the Firmiana name of the function, starting with a lower-case letter, like this:"
     ExternColon cur -> problem cur
-      "After the Ficus name of the function, I was expecting a colon and its type, like this:"
+      "After the Firmiana name of the function, I was expecting a colon and its type, like this:"
   where
     problem cur text =
       let
@@ -2315,7 +2315,7 @@ toCustomTypeReport source customType startCur =
         \ separated by commas."
 
 
--- Ficus (A4a)
+-- Firmiana (A4a)
 deriveReport :: Code.Source -> Cursor -> Cursor -> D.Doc -> Report.Report
 deriveReport source startCur cur message =
   let
@@ -2366,7 +2366,7 @@ customTypeNote =
 -- DECL DEF
 
 
--- Ficus (ATTACH A2)
+-- Firmiana (ATTACH A2)
 constraintReport :: Code.Source -> N.Name -> Cursor -> Cursor -> [Char.Char] -> Report.Report
 constraintReport source name startCur cur title =
   let

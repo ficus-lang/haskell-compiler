@@ -1,4 +1,4 @@
-The files under src/Sieve and src/CountPrimes.fic are a Ficus port of the prime sieve of arithmoi
+The files under src/Sieve and src/CountPrimes.fmn are a Firmiana port of the prime sieve of arithmoi
 (https://github.com/GordonBGood/arithmoi, branch Gourdon-Counting-and-Sieving), used under its MIT licence:
 
 Copyright (c) 2011 Daniel Fischer, 2016-2017 Andrew Lelechenko, Carter Schonwald, Google Inc.

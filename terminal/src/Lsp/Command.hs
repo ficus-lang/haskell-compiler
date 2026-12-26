@@ -15,11 +15,11 @@ lsp :: Terminal.Command
 lsp =
   let
     details =
-      "The `lsp` command is the language server of Ficus, for editors: it speaks the Language Server Protocol on standard\
+      "The `lsp` command is the language server of Firmiana, for editors: it speaks the Language Server Protocol on standard\
       \ input and output. It reports the errors of a project when a file is opened or saved, and the declarations of a file."
 
     example =
-      reflow "An editor starts it: ficus lsp"
+      reflow "An editor starts it: fmn lsp"
   in
   Terminal.command "lsp" Uncommon details example noArgs
     (flags Server.Flags |-- onOff "stdio" "Standard input and output; this is the only transport.")

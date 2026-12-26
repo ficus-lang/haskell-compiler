@@ -1,4 +1,4 @@
-# DIST-static: the toolchain image for a fully static (musl) ficus. Built and used by scripts/dist-static.sh.
+# DIST-static: the toolchain image for a fully static (musl) fmn. Built and used by scripts/dist-static.sh.
 # Every path that can end up in the binary is under /build: no host path, and nothing that contains "/home/".
 FROM docker.io/library/alpine:3.20
 

@@ -1,6 +1,6 @@
 # RANGE-3: soundness review
 
-Review of feat/range3 3d93b3ea (binary elmficRANGE3), 12 Dec 2026, branch review/range3. Tests: `ficus-tests/range3r`. No compiler or runtime
+Review of feat/range3 3d93b3ea (binary elmficRANGE3), 12 Dec 2026, branch review/range3. Tests: `firmiana-tests/range3r`. No compiler or runtime
 file was changed.
 
 **Verdict: the proof and the fast loop are sound. Nothing must be fixed before a merge.** No program, random or written for the purpose, made F
@@ -29,8 +29,8 @@ function argument that comes back to the same loop (`far` in the case) holds bot
 | TinyC | 802,740 | 1,113,287 | -28% |
 | gcc -O2, clang -O2 | > 2.9 million | > 2.9 million | none seen |
 
-So `far 2000` prints its result with `FICUS_NO_RANGEGUARD=1` and ends in a stack trap with the guard. Remedy: write F as a first `for (;;)` in the
-same function, behind the condition, instead of a function of its own (one frame; `fic_vector_own` then also stands once). A clang `musttail` on
+So `far 2000` prints its result with `FIRMIANA_NO_RANGEGUARD=1` and ends in a stack trap with the guard. Remedy: write F as a first `for (;;)` in the
+same function, behind the condition, instead of a function of its own (one frame; `fmn_vector_own` then also stands once). A clang `musttail` on
 wasm32 needs the tail call feature in the engine.
 
 **S2. The checker and the C generator each have their own list of tail positions.** (by reading only)
@@ -71,11 +71,11 @@ Assumed, not checked by it:
 | assumption | why it holds | where it would break |
 |---|---|---|
 | `tails` = the jumps of `genRet` | read, equal today | S2 |
-| a length is below 2^62 | `len` counts elements that are in memory, at least 1 byte each (an empty record too; `fic_vector_new` aborts on size 0) | a vector without storage |
-| `add`, `sub` wrap, `toInt` keeps the value, an element is kept in normal form | `FIC_ADD64`/`FIC_SUB64` go through uint64_t; test of section 4 | - |
+| a length is below 2^62 | `len` counts elements that are in memory, at least 1 byte each (an empty record too; `fmn_vector_new` aborts on size 0) | a vector without storage |
+| `add`, `sub` wrap, `toInt` keeps the value, an element is kept in normal form | `FMN_ADD64`/`FMN_SUB64` go through uint64_t; test of section 4 | - |
 | a claimed parameter is a vector when the condition reads its length | it is in a claimed test of the typed body | a parameter passed as a dummy |
-| evaluation order: the condition is first, before `fic_vector_own` | `genFunctionAs`; `own` keeps the length | - |
-| no update kernel changes a length except `push`, `slice`, `append` | read in `fic_vector.h`; the checker lists only `set`, `swap` and their unsafe forms | a new kernel added to that list |
+| evaluation order: the condition is first, before `fmn_vector_own` | `genFunctionAs`; `own` keeps the length | - |
+| no update kernel changes a length except `push`, `slice`, `append` | read in `fmn_vector.h`; the checker lists only `set`, `swap` and their unsafe forms | a new kernel added to that list |
 | two names of the IR are two names in C; `rg_x` is no local | locals have the prefix `v_` | - |
 | no loop with `ucDispatch` | refused by the pass, not by the checker; F would only leave for the unique clone | - |
 
@@ -84,14 +84,14 @@ Assumed, not checked by it:
 Read, and run in `C02SameVector` (one vector as both parameters), `C03Captured` (held by closures, closures stored in the vector that is written),
 `C04ValueUses` (a value computed from the whole vector, a slice and a push of it), `C05Nested` (vectors in vectors; a tree whose new element holds the
 vector that is being written), `C15Capacity` (room behind the end, a cut in place). The value is computed before the count is tested; a shared vector
-takes `fic_vector_set`/`fic_vector_swap`, which keep the length; the drop of an old element cannot reach the vector, as that would need a second
+takes `fmn_vector_set`/`fmn_vector_swap`, which keep the length; the drop of an old element cannot reach the vector, as that would need a second
 count. `slice` is the only update that shortens in place, and it ends the claim.
 
 ## 3. Hoist together with F
 
-The condition is computed before `fic_vector_own`, F does its own `own`, the slow loop is not entered: one copy of a shared vector, as before (equal
+The condition is computed before `fmn_vector_own`, F does its own `own`, the slow loop is not entered: one copy of a shared vector, as before (equal
 `vec_copy`). `uniqueExpr` can only gain by a removed branch, and `HoistCheck` runs again on the program with F. 11 of the cases have a
-fast loop with `own` and writes without a count test; FIC_CHECK confirms the count of 1 at each. Random programs also ran with `FICUS_NO_HOIST=1` (6) and `FICUS_HOIST_DISPATCH=1` (6): no difference.
+fast loop with `own` and writes without a count test; FMN_CHECK confirms the count of 1 at each. Random programs also ran with `FIRMIANA_NO_HOIST=1` (6) and `FIRMIANA_HOIST_DISPATCH=1` (6): no difference.
 Early exit: `C06EarlyExit`; a panic in the third turn: `C07Panic`, same output and exit.
 
 ## 4. The condition
@@ -105,7 +105,7 @@ Early exit: `C06EarlyExit`; a panic in the third turn: `C07Panic`, same output a
 
 ## 5. Programs
 
-`run.py`: guard on against off, gcc with ASan + UBSan + FIC_CHECK + FIC_DROP_ALL (equal FIC_STATS), clang with ASan + UBSan without FIC_CHECK, gcc -O2 and
+`run.py`: guard on against off, gcc with ASan + UBSan + FMN_CHECK + FMN_DROP_ALL (equal FMN_STATS), clang with ASan + UBSan without FMN_CHECK, gcc -O2 and
 -O3 -march=native, clang -O2, `--no-rc`; `--rc` elsewhere. Result: 16 programs written by hand and 101 random ones
 (`gen.py`: 232 guarded loops; types, steps, offsets, filters, early exits, eight kinds of element, shared, unique and aliased vectors, ranges at and
 over the ends): 0 differences. All 16 and 74 of the random ones also ran as WASM commands under wasmtime. Six programs showed
@@ -115,8 +115,8 @@ on or off (they ran again without that call and count above). Seeds 0 to 59 are 
 tests do see a wrong guard.
 TinyC: 4 programs, output equal to gcc.
 
-`mt/run.py`, FIC_WORKERS=4: this branch has no workers (T1c-1 only), so it ran with a throw-away merge of 3d93b3ea and fix/t1c4-kill 9c312a16 (not
-committed). 12 domains, one shared and one own vector each: 156 runs with 0, 1 and 4 workers, gcc -O2, ASan + UBSan + FIC_CHECK and
+`mt/run.py`, FMN_WORKERS=4: this branch has no workers (T1c-1 only), so it ran with a throw-away merge of 3d93b3ea and fix/t1c4-kill 9c312a16 (not
+committed). 12 domains, one shared and one own vector each: 156 runs with 0, 1 and 4 workers, gcc -O2, ASan + UBSan + FMN_CHECK and
 ThreadSanitizer: 0 differences, 0 reports. Run it again after the real merge.
 
 ## 6. WASM
@@ -127,5 +127,5 @@ section 5 ran as WASM commands too (see there). The stack: S1.
 
 ## Running the tests
 
-`python3 ficus-tests/range3r/run.py --elm BIN --elm-home DIR [--wasm] [--gen 100..128] [--env K=V] [--weaken]`, `cond.py`, `mt/run.py`, `depth.py`
+`python3 firmiana-tests/range3r/run.py --elm BIN --elm-home DIR [--wasm] [--gen 100..128] [--env K=V] [--weaken]`, `cond.py`, `mt/run.py`, `depth.py`
 with the same `--elm` and `--elm-home`; `model.c` by hand. 30 to 60 seconds per program. A short part of them is the gate step `range3r`.

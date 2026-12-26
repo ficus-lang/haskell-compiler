@@ -1,0 +1,32 @@
+module Main exposing (main)
+
+{-| IO-c: two processes wait for stdin at once: the requests are answered in the order they were made. The order the three domains make
+them in is fixed on one thread only, so case.json sets FMN_WORKERS=0 (T1c-3). -}
+
+import Cli
+import Clock
+import Concurrent
+import Console
+import Io
+import Process
+import Task exposing (Task)
+
+
+reader : String -> Task x ()
+reader name =
+    Console.readLine
+        |> Task.map (Maybe.withDefault "Nothing")
+        |> Task.onError (\_ -> Task.succeed "error")
+        |> Task.andThen (\l -> Console.printLine (name ++ ": " ++ l))
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString
+        (Concurrent.spawn (reader "A")
+            |> Task.andThen (\_ -> Concurrent.spawn (reader "B"))
+            |> Task.andThen (\_ -> Concurrent.spawn (reader "C"))
+            |> Task.andThen (\_ -> Process.sleep 600)
+            |> Task.andThen (\_ -> Console.printLine "main: end")
+            |> Task.map (\_ -> 0)
+        )

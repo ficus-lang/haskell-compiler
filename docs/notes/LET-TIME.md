@@ -5,7 +5,7 @@ Branch `fix/lettime` from fix/pools 802f12d8. Case: n definitions after `first =
 ## 1. Cause
 
 Not the type checker. With output to C or `.types` the time was flat; it grew only where the module is elaborated for JavaScript
-(`Ficus.JsElab`: `--output=/dev/null`, `.js`). Counted in elmficPOOLS: a `let` was entered 2^(n+1) - 1 times (n = 4, 6, 8, 10, 12: 31,
+(`Firmiana.JsElab`: `--output=/dev/null`, `.js`). Counted in elmficPOOLS: a `let` was entered 2^(n+1) - 1 times (n = 4, 6, 8, 10, 12: 31,
 127, 511, 2047, 8191), and every time its scope was elaborated twice.
 
 `elabExpr` at a `let` elaborated the definition and its scope, and when the count of unresolved uses ("troubles") had grown it put the
@@ -15,7 +15,7 @@ trouble that no copy takes away (JavaScript has no `comparable` at `Id`) made ev
 
 ## 2. Fix
 
-`Ficus.JsElab.Needs` and `Ficus.JsElab.LetChoice`. The rule is the same: as it is when that has no trouble, else copies when those have
+`Firmiana.JsElab.Needs` and `Firmiana.JsElab.LetChoice`. The rule is the same: as it is when that has no trouble, else copies when those have
 none, else as it is. What is new is how the choice is found.
 
 1. The outermost `let` is surveyed: everything is elaborated once as it is. No trouble: that is the result (as before, and as fast).
@@ -30,8 +30,8 @@ of before.
 
 ## 3. Checks
 
-- `ficus-tests/lettime/run.py` (gate step `lettime`): 23 shapes at 10, 20, 40 and 80 definitions, bytes allocated.
-- `ficus-tests/lettime/fuzz.py` (by hand, when JsElab changes): random `let` programs, objects, interfaces and error texts equal to
+- `firmiana-tests/lettime/run.py` (gate step `lettime`): 23 shapes at 10, 20, 40 and 80 definitions, bytes allocated.
+- `firmiana-tests/lettime/fuzz.py` (by hand, when JsElab changes): random `let` programs, objects, interfaces and error texts equal to
   those of a reference compiler.
   Equal on 16,800 modules (two versions of the fix; 2,400 of them at depth 3). Four faults put in on purpose (a clause dropped,
   instances confused, variables not renamed, the own name kept) gave 10 to 1,230 differences in 2,400 modules.

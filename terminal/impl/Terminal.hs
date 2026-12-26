@@ -25,7 +25,7 @@ import System.IO (hPutStr, hPutStrLn, stdout)
 import qualified Text.PrettyPrint.ANSI.Leijen as P
 import qualified Text.Read as Read
 
-import qualified Ficus.Dist as Dist
+import qualified Firmiana.Dist as Dist
 import Terminal.Internal
 import qualified Terminal.Chomp as Chomp
 import qualified Terminal.Error as Error

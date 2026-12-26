@@ -1,12 +1,12 @@
-# 4. Where Ficus differs from Elm 0.19.3
+# 4. Where Firmiana differs from Elm 0.19.3
 
-The goal is that a program that compiles with Elm 0.19.x compiles with Ficus and prints the same bytes. This page lists
+The goal is that a program that compiles with Elm 0.19.x compiles with Firmiana and prints the same bytes. This page lists
 every place where it does not, and why. The numbers L0 to L48 name the library decisions listed in 4.6. Where a block says
 "Elm 0.19.3 prints", it is real output.
 
 The rule behind most differences (L0): where Elm's kernel is wrong against its own documentation or arithmetic,
-Ficus gives the right answer, unless published packages depend on the wrong behaviour (then Elm's behaviour is kept,
-and said so). Library functions are total: where Elm would crash, loop or give a NaN typed as `Int`, Ficus gives a
+Firmiana gives the right answer, unless published packages depend on the wrong behaviour (then Elm's behaviour is kept,
+and said so). Library functions are total: where Elm would crash, loop or give a NaN typed as `Int`, Firmiana gives a
 defined result.
 
 JavaScript output keeps Elm's semantics: `--output=x.js` and `--output=x.html` are Elm 0.19.3's generator (doubles,
@@ -15,7 +15,7 @@ where Elm's output has a bug, listed in 4.11 (checked by a JS identity suite and
 
 ## 4.1 What compiles to C and WebAssembly
 
-`ficus make src/Main.fic --output=main` (native), `--output=main.wasm` (WASI command) or `--output=main.c`; `.elm` files
+`fmn make src/Main.fmn --output=main` (native), `--output=main.wasm` (WASI command) or `--output=main.c`; `.elm` files
 build too. Programs that use `Platform.worker`, ports, `Task`, `Process`, `Time`, `Html` and `Browser` compile; a browser
 program runs in a page (WebAssembly). Command line programs are in chapter 6. A program that reaches something the C output
 does not have stops with a message that says what it is.
@@ -29,7 +29,7 @@ them without a dependency gets Elm's own error. Every example here has `elm/core
 L2 and the numbers section of the decisions file. `Int` has 64 bits on every target, not 32 or 53. Arithmetic wraps
 around in 64 bit two's complement (observed below; the decisions file has no entry for overflow). An integer literal above 9223372036854775807 is a compile error.
 
-<!-- guide: d-int/Main.fic -->
+<!-- guide: d-int/Main.fmn -->
 ```elm
         _ =
             Debug.log "2 ^ 40" (2 ^ 40)
@@ -77,7 +77,7 @@ A program that relied on Elm's rounding above 2^53 (hashes computed in doubles, 
 
 <!-- guide-out: d-literal err -->
 ```text
--- INTEGER TOO LARGE ---------------------------------------------- src/Main.fic
+-- INTEGER TOO LARGE ---------------------------------------------- src/Main.fmn
 
 This integer is too large for an `Int`:
 
@@ -93,7 +93,7 @@ The smallest `Int` has no literal: write `-9223372036854775807 - 1`. Only C buil
 
 ## 4.3 Division, powers and rounding are total (L1, L2, L4, L5)
 
-<!-- guide: d-div/Main.fic -->
+<!-- guide: d-div/Main.fmn -->
 ```elm
         _ =
             Debug.log "10 // 0" (10 // 0)
@@ -153,7 +153,7 @@ logBase 10 1000: 2.9999999999999996
 RUN ERROR: Error: Cannot perform mod 0. Division by zero error.
 ```
 
-Ficus prints `modBy 0 5: 0` for the same program, and `remainderBy 0 5: 0` where Elm prints `NaN`.
+Firmiana prints `modBy 0 5: 0` for the same program, and `remainderBy 0 5: 0` where Elm prints `NaN`.
 
 ## 4.4 Strings and Chars (L8, L9, L12, L14)
 
@@ -169,7 +169,7 @@ does in Elm.** A half still counts 1, and prints as Elm's half prints. Cut at th
 loop that takes a text apart is fast. **A short rest therefore keeps its whole long text in memory**, as in JavaScript engines. To keep
 only a small part of a large text for a long time, store `s ++ ""`: this makes a copy of its own.
 
-<!-- guide: d-string/Main.fic -->
+<!-- guide: d-string/Main.fmn -->
 ```elm
         _ =
             Debug.log "length \"a😀b\"" (String.length "a😀b")
@@ -246,7 +246,7 @@ shiftRightZfBy 0 -1: 4294967295
 shiftRightBy 1 -8: -4
 ```
 
-Elm prints the same six lines. Ficus adds a module **`Bitwise64`** (`.fic` files; `import Bitwise64`) with the same seven functions
+Elm prints the same six lines. Firmiana adds a module **`Bitwise64`** (`.fmn` files; `import Bitwise64`) with the same seven functions
 (`and or xor complement shiftLeftBy shiftRightBy shiftRightZfBy`, count first) on the whole 64 bit `Int`, count taken `& 63`.
 `shiftRightZfBy` returns the 64 bit pattern read back as a signed `Int`.
 
@@ -264,9 +264,9 @@ shiftLeftBy 64 1: 1
 
 `Bitwise64` does not exist in Elm. A module `Bitwise64` of your own wins over it (see 3.6).
 
-### 4.5.1 The bit operators `&&&` `|||` `^^^` `<<<` `>>>` (`.fic` files only)
+### 4.5.1 The bit operators `&&&` `|||` `^^^` `<<<` `>>>` (`.fmn` files only)
 
-`.fic` modules have five bit operators, without an import. A `.elm` module does not have them (Elm's `I do not recognize the
+`.fmn` modules have five bit operators, without an import. A `.elm` module does not have them (Elm's `I do not recognize the
 (&&&) operator`), and a module `Bits` of your project or of a package takes their place (its names are imported as usual;
 the operators are then unknown).
 
@@ -292,7 +292,7 @@ or `//`; `^^^` with `+` or `-`; a shift with `^`) is Elm's error "You cannot mix
 in zeros), and your own types that define them. A shift count is taken modulo the width of the type: `1 <<< 64` is `1` for an
 `Int`, and `n <<< 8` is `n` for an `Int8`. `complement` and `shiftRightZfBy` stay ordinary functions.
 
-<!-- guide: d-bitops/Main.fic -->
+<!-- guide: d-bitops/Main.fmn -->
 ```elm
 pack : Int -> Int -> Int
 pack hi lo =
@@ -326,7 +326,7 @@ does not have one.
 
 Elm's behaviour is kept unless a row says otherwise. "Kept" means a known Elm quirk that packages depend on.
 
-| id | topic | Ficus |
+| id | topic | Firmiana |
 |---|---|---|
 | L0 | kernel bugs | fixed, not copied, unless packages depend on them (refined at L33) |
 | L1 | `//`, `modBy`, `remainderBy` by 0 | all 0 (4.3) |
@@ -403,7 +403,7 @@ Elm: `RangeError: Invalid array length` (L47). `Regex.split "," ""` is `[""]` in
 decode string: Just "�("
 ```
 
-Elm decodes the invalid bytes C3 28 to `Just "è"` (a wrong string); Ficus replaces each maximal invalid part by U+FFFD, as
+Elm decodes the invalid bytes C3 28 to `Just "è"` (a wrong string); Firmiana replaces each maximal invalid part by U+FFFD, as
 WHATWG's `TextDecoder` (L23). Both give `Nothing` when a lead byte asks for more bytes than the `Bytes` value
 has left.
 
@@ -420,7 +420,7 @@ The two `Random.int` draws from seed 42 equal Elm's (L31). `Random.float 10 0` e
 - **Regex step budget (L48).** One regex search stops after 400,000,000 steps, or when its backtracking stack passes
   2^25 entries (about 800 MB), with a message and an abort. Elm has no limit and would run for a very long time.
 
-<!-- guide: d-regex-budget/Main.fic -->
+<!-- guide: d-regex-budget/Main.fmn -->
 ```elm
         rx =
             Maybe.withDefault Regex.never (Regex.fromString "(a*)*b")
@@ -430,12 +430,12 @@ The two `Random.int` draws from seed 42 equal Elm's (L31). `Random.float 10 0` e
 
 <!-- guide-out: d-regex-budget stderr -->
 ```text
-Ficus: a regular expression exceeded its step budget
+Firmiana: a regular expression exceeded its step budget
 ```
 
   The program prints nothing else and exits with a failure (the C `abort`, status 134 in a shell). Rewrite the pattern
-  (`a*b` instead of `(a*)*b`) or shorten the text. `FIC_RE_BUDGET` and `FIC_RE_MAX_STACK` are fixed constants of the runtime, not options.
-- **Stack.** `main` runs on a thread with a 1 GB stack (address space only: `-DFIC_STACK_MB=n` changes it; `-DFIC_NO_BIG_STACK`
+  (`a*b` instead of `(a*)*b`) or shorten the text. `FMN_RE_BUDGET` and `FMN_RE_MAX_STACK` are fixed constants of the runtime, not options.
+- **Stack.** `main` runs on a thread with a 1 GB stack (address space only: `-DFMN_STACK_MB=n` changes it; `-DFMN_NO_BIG_STACK`
   runs on the process stack). Deep non-tail recursion that Elm's JavaScript would overflow works; beyond the stack the program is killed.
   Self tail calls become loops.
 - **JSON nesting** 1,000,000 levels (L41), **Regex** see above, **`Int`** 64 bit.
@@ -449,7 +449,7 @@ Ficus: a regular expression exceeded its step budget
   (the same function object), stops the program with "Trying to use `(==)` on functions" here. A `.elm` file built to JavaScript
   is not affected.
 
-<!-- guide: x-once-fn/Main.fic -->
+<!-- guide: x-once-fn/Main.fmn -->
 ```elm
         p =
             ( \x -> x + n, [] )
@@ -473,7 +473,7 @@ Trying to use `(==)` on functions.
   the same object is `True` even though `NaN /= NaN`; with two instances the lists are two objects, so the comparison runs
   and gives `False`. This is a silent difference in the result, with no error.
 
-<!-- guide: x-once-nan/Main.fic -->
+<!-- guide: x-once-nan/Main.fmn -->
 ```elm
         p =
             ( [], [ toFloat k / toFloat k ] )
@@ -495,11 +495,11 @@ same nan list: False
   Elm 0.19.3 prints `same nan list: True`. Both differences come from the same cause; a value that is not polymorphic, or that is
   used at one type, behaves as in Elm.
 - **`==` on a record or a custom type value that holds NaN (C and WebAssembly).** Elm's `==` first asks whether both sides are
-  the same JavaScript object, so a value compares equal to itself even when a field is NaN. Ficus compares the fields, and
+  the same JavaScript object, so a value compares equal to itself even when a field is NaN. Firmiana compares the fields, and
   `NaN /= NaN`, so the same value compares unequal to itself. A list compares as in Elm here. This is a silent difference in
   the result, with no error.
 
-<!-- guide: x-nan-identity/Main.fic -->
+<!-- guide: x-nan-identity/Main.fmn -->
 ```elm
         unique =
             Unique (zero / zero)
@@ -528,10 +528,10 @@ same value: (True,True,True)
 - **A `case` or an `if` that chooses the program on the way to `main` (C and WebAssembly, for now).** `main` may reach
   `Browser.sandbox`, `element`, `document` or `application` through function calls and `let`s, but not through a `case` or an
   `if` that picks one of several. With `app config = case config of Nothing -> Browser.sandbox {..}; Just s -> Browser.sandbox {..}`
-  and `main = app (Just "configured")`, Elm 0.19.3's page shows `configured`; `ficus make` stops with:
+  and `main = app (Just "configured")`, Elm 0.19.3's page shows `configured`; `fmn make` stops with:
 
 ```text
--- FICUS: the program cannot be compiled to C yet ------------------------------
+-- FIRMIANA: the program cannot be compiled to C yet ------------------------------
 
 `main` reaches `Browser.sandbox` through `CaseMain.app` in a way that is not supported: main must reach it through function calls and `let`s only (no `if` or `case`
 choosing it), as in
@@ -541,8 +541,8 @@ choosing it), as in
   `Browser.sandbox`. JavaScript output (`--output=x.js` or `x.html` without `--target=wasm`) builds such a program as Elm does.
 - **Flags of type `Json.Value` must be given (WebAssembly pages).** A browser program whose flags are `Json.Value` (also
   `Maybe Json.Value`) does not start when the page gives no flags: Elm passes JavaScript's `undefined` into the value, which a
-  Ficus `Json.Value` cannot hold. For `main : Program Json.Decode.Value () ()` started without flags, Elm 0.19.3's page shows
-  the view (`started`, and with `Maybe Json.Value` the flags are `Just undefined`); the Ficus page throws from its `init`:
+  Firmiana `Json.Value` cannot hold. For `main : Program Json.Decode.Value () ()` started without flags, Elm 0.19.3's page shows
+  the view (`started`, and with `Maybe Json.Value` the flags are `Just undefined`); the Firmiana page throws from its `init`:
 
 ```text
 Error: Problem with the flags given to your Elm program on initialization.
@@ -551,16 +551,16 @@ Problem with the given value:
 
 undefined
 
-Expecting a value: no flags were given, and Ficus does not pass JavaScript's undefined into a Json.Value
+Expecting a value: no flags were given, and Firmiana does not pass JavaScript's undefined into a Json.Value
 ```
 
   Give the flags when the page starts the program. Other flag types behave as in Elm (`{}` and `()` take any value).
-- Cases that Elm 0.19.3 accepts and Ficus rejects: a recursive group that Elm's generalization bug lets through
+- Cases that Elm 0.19.3 accepts and Firmiana rejects: a recursive group that Elm's generalization bug lets through
   (one package, `mdgriffith/elm-markup 3.0.1`, in 581 packages scanned).
 
 ## 4.9 Differences and limits, short list
 
-- `.elm` files follow Elm 0.19.3 exactly. `.fic` files get the Ficus features: `Vector` without an import, `List.List`, `Lazy`, members, `derive`.
+- `.elm` files follow Elm 0.19.3 exactly. `.fmn` files get the Firmiana features: `Vector` without an import, `List.List`, `Lazy`, members, `derive`.
 - Http and File are refused on native C. A WASM command needs the browser host for Http and File.
 - `derive` is refused on JavaScript output. `Vector` works on JavaScript.
 - `elm-explorations/markdown` is JavaScript only.
@@ -568,13 +568,13 @@ Expecting a value: no flags were given, and Ficus does not pass JavaScript's und
   custom type value holding NaN is `False` even for the same value (Elm: `True`); a WebAssembly page must give flags of type
   `Json.Value`.
 - Known rejects: one package, `mdgriffith/elm-markup 3.0.1` (4.8).
-- `ficus test` is a first version: it runs the tests of a project as a native executable, or on WebAssembly with `--target=wasm` (see `ficus test --help`).
+- `fmn test` is a first version: it runs the tests of a project as a native executable, or on WebAssembly with `--target=wasm` (see `fmn test --help`).
 - The C foreign function interface (`extern`) is in chapter 7; it is new and open to change.
 
 ## 4.10 Sized integers, and what is planned
 
 The sized types `Int8`, `Int16`, `Int32`, `Int64`, `Word8`, `Word16`, `Word32`, `Word64`, `Float32` and `Float64` are
-available in `.fic` files, one module each (`import Word8 exposing (Word8)`), for C, WebAssembly and JavaScript output.
+available in `.fmn` files, one module each (`import Word8 exposing (Word8)`), for C, WebAssembly and JavaScript output.
 Integer arithmetic wraps around, division by zero gives 0, and a literal out of range is a compile error. A `Vector` of a
 sized type stores each element at its own width.
 
@@ -585,7 +585,7 @@ integers.
 
 Each row of the table is an open Elm issue; everything else in a JavaScript file stays byte for byte Elm's.
 
-| Elm issue | Elm 0.19.3 | Ficus |
+| Elm issue | Elm 0.19.3 | Firmiana |
 |---|---|---|
 | #1813, #2268, #2017, #2221 | a function made inside a self tail call loop sees the variables of the last iteration: `loop (n - 1) ((\() -> n) :: list)` gives `[0,0,0]`; a continuation passed on calls itself until the stack overflows | it captures its own iteration's values, as C and WebAssembly do. Only a loop that makes such a function is written differently |
 | #1450 | two ports of one name compile, and the program throws at start | JavaScript as Elm; C and WebAssembly builds refuse it (DUPLICATE PORT NAME) |
@@ -596,7 +596,7 @@ Each row of the table is an open Elm issue; everything else in a JavaScript file
 | #2149 | a link with `target="_self"` reloads a `Browser.application` instead of calling `onUrlRequest` | it calls `onUrlRequest`, as a link without a target (also in WebAssembly pages) |
 | #2032, #2060, #2144, #2245 | setting a property that the DOM refuses (`type` of a `textarea`, `className` of an SVG element: they have getters only), or an attribute whose name the DOM refuses (`""`, `"a b"`), throws in the view (a `TypeError` or a `DOMException`) and the program stops | the property is set as its attribute instead (`class`, `for`, else its own name) and a refused attribute name is skipped; also in WebAssembly pages. Only a program that reaches a property or attribute setter is written differently: every `Browser` program does, through Elm's own code; a static `Html` page that sets none does not |
 
-Two more are in how Elm draws `Html.Keyed` and `Html.Lazy` nodes (`Svg.Keyed` and `Svg.Lazy` too). Ficus draws the view in both
+Two more are in how Elm draws `Html.Keyed` and `Html.Lazy` nodes (`Svg.Keyed` and `Svg.Lazy` too). Firmiana draws the view in both
 cases, in JavaScript and in WebAssembly. In JavaScript only a program that uses such nodes is written differently, by one
 condition or one line.
 

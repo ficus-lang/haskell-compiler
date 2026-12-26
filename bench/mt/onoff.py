@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """onoff.py -- MT-F2: wall time and user cycles of the shared queue, off against on, interleaved. Run it under the exclusive gate lock:
 
-  bash ficus-tests/gatelock.sh run -x NAME python3 bench/mt/onoff.py DIR [--rounds 10] [--only TEXT] [--ref REF] [--json OUT]
+  bash firmiana-tests/gatelock.sh run -x NAME python3 bench/mt/onoff.py DIR [--rounds 10] [--only TEXT] [--ref REF] [--json OUT]
 
 DIR holds countsplit, pagesieve, binarytrees (built with the new runtime) and, when there, NAME-base (the runtime before). Variants: base,
-off (FIC_MT_PIN=1), on, rust (bench/ref/primes-rs-safe). Every round runs each variant once, in a rotated order; the outputs are compared.
+off (FMN_MT_PIN=1), on, rust (bench/ref/primes-rs-safe). Every round runs each variant once, in a rotated order; the outputs are compared.
 Medians, and the ratios of on to off and to rust."""
 import argparse, json, os, statistics, subprocess, sys, time
 W = "/".join(os.path.abspath(__file__).split("/")[:-4])
@@ -39,8 +39,8 @@ res = {}
 for name, n, exe, args, rust, stdin, want in CASES:
     if a.only and not any(x in name for x in a.only.split(",")): continue
     if not os.path.exists(P(exe)): continue
-    vs = {"off": ([P(exe)] + args, {"FIC_WORKERS": str(n), "FIC_MT_PIN": "1"}, None), "on": ([P(exe)] + args, {"FIC_WORKERS": str(n)}, None)}
-    if os.path.exists(P(exe + "-base")): vs["base"] = ([P(exe + "-base")] + args, {"FIC_WORKERS": str(n)}, None)
+    vs = {"off": ([P(exe)] + args, {"FMN_WORKERS": str(n), "FMN_MT_PIN": "1"}, None), "on": ([P(exe)] + args, {"FMN_WORKERS": str(n)}, None)}
+    if os.path.exists(P(exe + "-base")): vs["base"] = ([P(exe + "-base")] + args, {"FMN_WORKERS": str(n)}, None)
     if rust: vs["rust"] = (rust, {}, stdin)
     keys = [k for k in vs if k in a.variants.split(",")]; got = {k: [] for k in keys}; ref = want
     for r in range(a.rounds):

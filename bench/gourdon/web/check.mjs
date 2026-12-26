@@ -2,7 +2,7 @@
 //
 //     node --experimental-websocket web/check.mjs PATH/index.html [LIMIT=ANSWER ...]
 //
-// The page is the one `ficus make src/CountPage.fic` writes (WebAssembly inside, so it loads from a
+// The page is the one `fmn make src/CountPage.fmn` writes (WebAssembly inside, so it loads from a
 // file). For each limit: the time the page reports, the number of progress texts seen, and the
 // longest time the page's thread was busy, which must stay under 100 ms (GAPS=1 lists the long
 // ones). Cancel, tried at several points of a count of 10^17, must answer within 200 ms.

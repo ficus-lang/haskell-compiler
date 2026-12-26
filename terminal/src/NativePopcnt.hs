@@ -3,11 +3,11 @@ module NativePopcnt
   )
   where
 
--- RT-PERF1 (part 4): the bit count of Int64 and Word64 (`popCount`) is the POPCNT instruction when the C is built with -mpopcnt (runtime/fic_sized.h),
--- and a program built with it asks the processor once at start (runtime/fic_rt.h). The flag exists only for x86-64 compilers that take it, so
+-- RT-PERF1 (part 4): the bit count of Int64 and Word64 (`popCount`) is the POPCNT instruction when the C is built with -mpopcnt (runtime/fmn_sized.h),
+-- and a program built with it asks the processor once at start (runtime/fmn_rt.h). The flag exists only for x86-64 compilers that take it, so
 -- the C compiler is asked, with a small program and -E, whether `-mpopcnt` gives it __x86_64__ and __POPCNT__: gcc and clang on x86-64 say yes
 -- (a Windows build with llvm-mingw or `zig cc` too); a compiler for aarch64 or wasm32, which refuses the flag, TinyC, which has no such flag, and
--- every other say no, and the program is built as before. FICUS_NO_POPCNT=1 asks no question and passes nothing. The compile of a program is
+-- every other say no, and the program is built as before. FIRMIANA_NO_POPCNT=1 asks no question and passes nothing. The compile of a program is
 -- the one place that calls it per build (Native.compile, Win64.compileTo, HostReactor.compile).
 
 import qualified Control.Exception as E
@@ -17,7 +17,7 @@ import qualified System.Exit as Exit
 import qualified System.IO as IO
 import qualified System.Process as Proc
 
-import qualified Ficus.DevBuild as DevBuild
+import qualified Firmiana.DevBuild as DevBuild
 import qualified NullDevice
 
 
@@ -25,7 +25,7 @@ import qualified NullDevice
 -- small program (it is removed again)
 flags :: String -> [String] -> FilePath -> IO [String]
 flags prog more probeFile =
-  do  off <- Env.lookupEnv "FICUS_NO_POPCNT"
+  do  off <- Env.lookupEnv "FIRMIANA_NO_POPCNT"
       dev <- DevBuild.get     -- DEV-1: a development build asks no question
       case off of
         _ | dev -> return []

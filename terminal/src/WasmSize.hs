@@ -9,9 +9,9 @@ module WasmSize
 -- WASM-SIZE-1 (docs/notes/WASM-SIZE.md): what makes the WebAssembly of a page (a release reactor: NAME.mjs, NAME.html, the page
 -- in a .gui) smaller. WASI commands, --debug builds and native builds take none of it.
 --
--- * The flags of clang: FIC_PAGE (runtime/fic_rt.h: an empty free list is a call, the pool pop stays inline); with --small -Oz
---   and FIC_SMALL (the whole allocator is a function).
--- * binaryen's wasm-opt, when there is one: FICUS_WASM_OPT, else wasm-opt on PATH. It is run here and named in the output; the
+-- * The flags of clang: FMN_PAGE (runtime/fmn_rt.h: an empty free list is a call, the pool pop stays inline); with --small -Oz
+--   and FMN_SMALL (the whole allocator is a function).
+-- * binaryen's wasm-opt, when there is one: FIRMIANA_WASM_OPT, else wasm-opt on PATH. It is run here and named in the output; the
 --   link switches clang's own run of it off (Wasm: --no-wasm-opt), so the module never depends silently on the machine.
 -- * The shim without comment lines, blank lines and indentation.
 
@@ -28,8 +28,8 @@ import qualified System.Process as Proc
 pageFlags :: Bool -> Bool -> [String]
 pageFlags debug small
   | debug = []
-  | small = [ "-Oz", "-DFIC_PAGE", "-DFIC_SMALL" ]
-  | otherwise = [ "-DFIC_PAGE" ]
+  | small = [ "-Oz", "-DFMN_PAGE", "-DFMN_SMALL" ]
+  | otherwise = [ "-DFMN_PAGE" ]
 
 
 -- | -Oz without the memory packing pass (it splits the data at runs of zeros: fewer raw bytes, but the module compresses worse),
@@ -43,11 +43,11 @@ wasmOptFlags =
 
 
 -- | run wasm-opt over the module `wasm` in place, when there is one, and `say` which; without one nothing happens. A wasm-opt
--- that FICUS_WASM_OPT names and that fails is an error (Left = the report); one found on PATH that fails leaves the module as
+-- that FIRMIANA_WASM_OPT names and that fails is an error (Left = the report); one found on PATH that fails leaves the module as
 -- clang made it, and says so.
 optimize :: (String -> IO ()) -> FilePath -> IO (Either String ())
 optimize say wasm =
-  do  chosen <- Env.lookupEnv "FICUS_WASM_OPT"
+  do  chosen <- Env.lookupEnv "FIRMIANA_WASM_OPT"
       case chosen of
         Just prog | not (null prog) -> runOpt say True prog wasm
         _ ->
@@ -74,12 +74,12 @@ runOpt say explicit prog wasm =
       if explicit then
         return $ Left $
           "@@ WASM OPT FAILED\n"
-          ++ "I could not optimize " ++ wasm ++ " with the wasm-opt that FICUS_WASM_OPT names:\n"
+          ++ "I could not optimize " ++ wasm ++ " with the wasm-opt that FIRMIANA_WASM_OPT names:\n"
           ++ "\n"
           ++ "    " ++ prog ++ "\n"
           ++ "    " ++ why ++ "\n"
           ++ "\n"
-          ++ "Set FICUS_WASM_OPT to a wasm-opt of binaryen, or unset it: wasm-opt is optional."
+          ++ "Set FIRMIANA_WASM_OPT to a wasm-opt of binaryen, or unset it: wasm-opt is optional."
       else
         do  say ("Note: " ++ prog ++ " failed (" ++ why ++ "), so " ++ wasm ++ " is as clang made it.")
             return (Right ())

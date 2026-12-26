@@ -41,7 +41,7 @@ def main():
     bad = []
     for name in (a.only.split(",") if a.only else CASES):
         exe = os.path.join(a.build, name)
-        make = subprocess.run(CAP + ["600", a.compiler, "make", "src/Main.fic", "--output=" + exe, "--optimize"],
+        make = subprocess.run(CAP + ["600", a.compiler, "make", "src/Main.fmn", "--output=" + exe, "--optimize"],
                               cwd=os.path.join(HERE, name), capture_output=True, text=True)
         if make.returncode:
             print(name, "BUILD FAILED\n" + make.stdout[-3000:] + make.stderr[-3000:])

@@ -1,0 +1,300 @@
+# affected.map -- which gate steps a changed file can affect (GATES-speed2; read by firmiana-tests/affected.py, used by
+# `gates.sh --affected [BASE]` and the `affected` step of nq/submit.sh).
+#
+#   PATTERN... : STEP...        a changed file takes the steps of the FIRST line with a pattern that matches its path
+#   @group = STEP...            a named set of steps (use it as @group)
+# Patterns are relative to the repository: '*' within one path part, '**' any number of parts. Steps: names of gates.sh steps,
+# '-' none, '*' every step, '-name' removes a step (after '*'). Names that gates.sh does not have are ignored (a step of another
+# branch). A file that no line matches gives every step; so does '*'. `summary` is added when any step is chosen.
+# Built from the step comments of gates.sh and the paths each harness reads (2026-11-30). Rule: a change under runtime/ or to the
+# runner (gates.sh, its helpers, nq/) always includes effects-e2 and effects-e3.
+
+@jsonly  = jsid jsc-identity elmdiff
+# GATES-R4b: suite compiles with the binary under test, so C changes take it; goldens (Elm only) and eco-js (front end) they do not;
+# eco-native (22 min) only for the passes named below and runtime/
+# SITE-GATE: site (the website to WebAssembly) goes with runtime/, the C back end (which writes the WASM) and Wasm.hs
+# INTEG-23: pgwasm (PG-1) reuses fixedpoint's stage 1, so it is left out wherever fixedpoint is: full runs only
+# INTEG-24: playground and help (PG-3) are left out of the broad rules too; their own files take them (rules below)
+@c       = * -fixedpoint -devself -pgwasm -pgpkgs -site -winself -playground -help -jsid -jsc-identity -elmdiff -types -wasm-bench -goldens -eco-js -eco-native
+@jsrt    = attach jsc jsc-resolve io t1a dx0 effects-e2 effects-e3 dom webmisc jsvec-ports jsvec-bench jsfeat
+@js      = @jsrt @jsonly elmmode listamb lettime
+@shared  = @c @jsrt jsid jsc-identity elmmode listamb
+@runner  = runtime effects-e2 effects-e3
+@prog    = goldens examples ex-dropall ex-rcsan fbip rcfaults rcfaults-big e1p-identity rcgate-san stringdiff sized-fuzz jsc
+@safe    = examples ex-dropall ex-rcsan fbip stringdiff typed lib-rcsan rcgate-san
+# INTEG-25: a project module may have the name of an overlay module (firmiana-tests/bits and BITOPS' Bits), so every overlay file takes these
+@overlay = examples ex-dropall ex-rcsan iterbid itereid
+
+# no step: documentation and files no harness reads
+# GUIDE-gate: the guide's examples and the blocks of docs/guide (a block names its example; guide-io blocks name io cases)
+docs/guide/** firmiana-tests/guide/** : guide
+docs/** **/*.md LICENSE hints/** installers/** rename/** : -
+# the prime counting benchmark: no gate step builds it; its page is checked by hand (bench/gourdon/web/check.mjs)
+bench/gourdon/src/** : t1c4 bench     # T1c-4: CountSplit.fmn is its acceptance program
+bench/gourdon/** : -
+# BENCH-T: the benchmark programs, their cases and the harness
+bench/** : bench
+# STACK-MSG: the test alone; its runtime file is under runtime/ (every C step)
+firmiana-tests/stackmsg/** : stackmsg
+.gitignore **/.gitignore : -
+# T5-harness: the translator and its differential harness (the compiler's own modules take every step, this one included)
+# WIN-D4b2: the server's own test first; the kernel's other modules are below it too
+firmiana-tests/t5/serve.py firmiana-tests/t5/serve/** : t5serve
+# WIN-D4b3: reactor in both compilers: the rules (Develop.Rules), Snap (Develop.Serve; the twins are in firmiana-tools/t5/kernel), the index;
+# reactorcmds.py is a part of e1smoke (step fixedpoint), which also compares the Haskell reactor with Elm's
+terminal/src/Lsp/** firmiana-tests/lsp/** : lsp     # L1, L2: `fmn lsp` (Main only; the self-hosted compiler has no lsp)
+terminal/src/Develop.hs terminal/src/Develop/** : t5 t5serve dx0 fixedpoint
+# PG-3: `fmn playground` (server, page) and `fmn help`; Playground is translated, so also the translator's steps
+terminal/src/Playground.hs terminal/src/Playground/** : playground t5 t5serve
+# PG-6: the online playground (build scripts, page, package bundles): step pgpkgs builds the WASM compiler and every bundle
+firmiana-tools/pg/local/** : playground t5 t5serve pgpkgs
+firmiana-tools/pg/** firmiana-tests/pg/** : pgwasm pgpkgs
+firmiana-tests/playground/help_check.py : help
+firmiana-tools/pg/page/test/pg_pkg_test.mjs : playground
+# the command list and its routing: the front end's set, help kept
+terminal/src/Commands.hs terminal/src/Main.hs : * -eco-native -fixedpoint -pgwasm -pgpkgs -site -winself -playground
+firmiana-tests/playground/** : playground
+firmiana-tools/t5/** firmiana-tests/t5/** : t5 t5serve fixedpoint winself     # GATES-R4c: fixedpoint is in no other rule's `*`: a small change to the compiler leaves it to the post job
+# packing the testers' build: no harness reads these
+scripts/dist*.sh scripts/Containerfile.static : -
+
+# WEB-http: elm/http's core package, binding and shim side (also the C steps that read every program's runtime, and the reactor's)
+core-packages/elm/http/** : webhttp webfile compat typed
+runtime/fmn_http.h runtime/fmn_wasm_http.* : webhttp webfile wasm-ports wasmyield effects-e2 effects-e3 site
+# WEB-file: elm/file's core package, values and bindings, the shim's part (elm/http's core package sends a File's handle: webhttp too)
+core-packages/elm/file/** : webfile webhttp compat typed
+runtime/fmn_file.h runtime/fmn_wasm_file.* : webfile webhttp wasm-ports wasmyield dom effects-e2 effects-e3 site
+compiler/src/Firmiana/Mono/WebFile.hs : webfile webhttp @c
+compiler/src/Firmiana/Mono/WebHttp.hs : webhttp @c
+# WEB-size2: the embedded page's unpacking of its .wasm
+runtime/fmn_wasm_unpack.js : webhtml effects-e2 effects-e3 site
+# the runtime: every C step (a .js file: the JavaScript steps); always effects-e2/e3
+# GUI-R3a: Firmiana.Host (its overlay module and Firmiana.Mono.HostApi take the lines below: @shared, @c)
+runtime/fmn_host_task.h runtime/fmn_host_call.js : hostrx wasm-ports wasmyield webhtml io effects-e2 effects-e3 site
+compiler/src/Firmiana/Mono/HostApi.hs : @shared
+# GUI-R3b, R3c: the wrappers (written only to a project that imports them) and the "allow" check of --output=NAME.gui
+overlay/Firmiana/Host/** : guiapp wasm-ports hostrx io webhtml @overlay
+compiler/src/Firmiana/Mono/HostServices.hs : guiapp wasm-ports hostrx io webhtml
+compiler/src/Firmiana/Mono/GuiAllow.hs : guiapp gui-cmd
+runtime/fmn_host*.h runtime/fmn_host_rx.c terminal/src/HostReactor.hs : hostrx t1c4r win site     # R4a: the GUI host's native reactor (no program's C reads them)
+runtime/fmn_transport_*.js : @jsrt wasm-ports wasmyield webhtml webhttp webfile guir5 site     # GUI-R5: the shim's transports
+runtime/fmn_wasm_dom*.js : @jsrt wasm-ports wasmyield webhtml webhttp webfile guir5 guiapp compat compat3 site     # COMPAT-3: the DOM layer (guards, outside changes)
+runtime/fmn_wasm_*.js : @jsrt wasm-ports wasmyield webhtml webhttp webfile guir5 site     # the reactor's shim and DOM glue (WASM-yield)
+runtime/fmn_lazy.js : lazy1 @jsrt site     # LAZY-1b: the JavaScript cells
+runtime/fmn_vector_view.js : @jsrt vecview site     # H22-8: the JavaScript views
+runtime/*.js : @jsrt site
+runtime/test* runtime/gen_* runtime/fdlibm_diff* : runtime effects-e2 effects-e3 site
+runtime/fmn_ffi.h : @c eco-native guide site     # FFI-GUIDE: the guide's shims are compiled against it
+runtime/** : @c eco-native site
+
+# a core package read by one step only (VENDOR-la); the table itself (builder/) takes every step
+core-packages/elm-explorations/linear-algebra/** : corepkg-la
+
+# WIN-A: --target=win64 and its gate step
+terminal/src/Win64.hs : win guiapp gui-cmd webhtml dx0 winself
+firmiana-tests/win/** : win guiapp gui-cmd webhtml dx0
+
+# TEST-1: `fmn test` and its runner's sources
+terminal/src/FirmianaTest.hs terminal/src/FirmianaTest/** : test1 dx0 t5
+overlay/test/** : test1 dx0 t5 @overlay
+# WIN-D3: the rules of fmn on Windows, and the system part of `run` and `test`, which firmiana-tools/t5/kernel has by hand
+terminal/src/WinHost.hs terminal/src/CommandIO.hs : dx0 test1 win guiapp webhtml t5 winself
+terminal/src/FfiProject.hs : test1 dx0 ffi guide t5 win winself     # FFI-test: make and test both go through it
+
+# the compiler: JavaScript code generation only, else everything
+# COMPAT-3: elm/virtual-dom's kernel as linked (browser programs' JavaScript)
+compiler/src/Firmiana/JsDomPatch.hs : @js compat3 webhtml webhttp webfile compat guiapp eco-js
+compiler/src/Generate/JavaScript.hs compiler/src/Generate/JavaScript/** compiler/src/Firmiana/Js*.hs : @js eco-js
+# GATES-speed3: the C back end (Firmiana/Mono) only generates or checks C; elmdiff, types and suite (the front end against Elm) are taken
+# only by a front-end path (the `*` line below). Mono modules and overlay texts that C and JavaScript both read (Io FileSystem
+# Concurrent Sized Overlay, overlay/**) take the C and JavaScript steps but not elmdiff, types, suite (Elm-only programs never read
+# them); Embed Facts Class Ir ManagerOrder (builder, Type.Dump, the IR everything shares) keep `*`.
+# H22-1: the evaluator runs only with FIRMIANA_CTE_STATS=1 (a dry run); t5 because the translated compiler has it
+compiler/src/Firmiana/Mono/Eval.hs compiler/src/Firmiana/Mono/Eval/** : cte t5 fixedpoint
+# H22-2: residuals and static data change the C of every program that has a top level value (the compiler's own sources too)
+compiler/src/Firmiana/Mono/Cte.hs compiler/src/Firmiana/Mono/CGen/StaticData.hs : @c fixedpoint eco-native site
+compiler/src/Firmiana/Mono/Spec*.hs compiler/src/Firmiana/Mono/Spec/** compiler/src/Firmiana/Mono/Erase*.hs compiler/src/Firmiana/Mono/Lift*.hs : @c eco-native site
+compiler/src/Firmiana/Mono/CGen/Items.hs compiler/src/Firmiana/Mono/CGen/Split.hs : csplit t5     # CS-2: they read the finished C
+compiler/src/Firmiana/Mono/Known*.hs compiler/src/Firmiana/Mono/CGen*.hs compiler/src/Firmiana/Mono/CGen/** : @c eco-native site
+compiler/src/Firmiana/Mono/Embed.hs compiler/src/Firmiana/Mono/Facts.hs compiler/src/Firmiana/Mono/Class.hs : * -fixedpoint -pgwasm -pgpkgs -site -winself -playground -help
+compiler/src/Firmiana/Mono/Ir.hs compiler/src/Firmiana/Mono/ManagerOrder.hs : * -fixedpoint -pgwasm -pgpkgs -site -winself -playground -help
+compiler/src/Firmiana/Mono/Io.hs compiler/src/Firmiana/Mono/FileSystem.hs compiler/src/Firmiana/Mono/Concurrent.hs compiler/src/Firmiana/Mono/Lazy.hs : @shared
+overlay/Iter.fmn overlay/Step.elm compiler/src/Firmiana/IterOverlay.hs : iter goldens @shared     # ITER-a
+compiler/src/Firmiana/Mono/Sized.hs compiler/src/Firmiana/Mono/Overlay.hs overlay/** : @shared
+compiler/src/Firmiana/Mono/** terminal/src/Wasm.hs terminal/src/WasmReactor.hs : @c site
+# WASM-SIZE-1: a page's flags, wasm-opt and the compacted shim (also the steps that run page modules)
+terminal/src/WasmSize.hs : wasmsize wasm-ports wasmyield dom webhtml webhttp webfile guir5 compat t5 site
+# INTEG-25: rules that must stand above the generic compiler/** ... terminal/** line, else they never match
+terminal/src/GuiApp.hs terminal/src/HostReactor.hs firmiana-tests/guiapp/** : guiapp gui-cmd webhtml dx0     # R4b: HostReactor.compile, the native .gui
+terminal/src/GuiCmd.hs firmiana-tests/guicmd/** : gui-cmd     # G1: fmn gui run / gui pack
+terminal/src/Publish.hs terminal/src/PublishGuard.hs terminal/src/PublishGit.hs firmiana-tests/t5/publishcmds.py : publishcmds     # PUB-0: publish, the parts that need no upload
+# REG-R1: git installs with firmiana.lock (docs/notes/REGISTRY.md); gitpkgcmds.py is also a part of e1smoke (step fixedpoint) and of winsmoke (step winself)
+builder/src/Firmiana/TreeHash.hs builder/src/Firmiana/GitSource.hs builder/src/Firmiana/Lock.hs builder/src/Firmiana/GitProblem.hs builder/src/Firmiana/GitPackages.hs builder/src/Firmiana/GitPolicy.hs terminal/src/GitCommands.hs terminal/src/Install.hs firmiana-tests/t5/gitpkgcmds.py : gitpkgcmds t5 fixedpoint winself
+# WIN-D4c: ExecHost is a child process on Windows (firmiana-tools/t5/kernel/Terminal/ExecHost.fmn), Diff gives the registry lock back; wingui.py is a part of winsmoke
+terminal/src/ExecHost.hs terminal/src/Diff.hs : gui-cmd t5 winself
+# WIN-D4b1: repl in the self-hosted compiler: ReplInput (Haskeline.IO; plain twin), ReplEval (a child process), t5_repl.c; replcmds.py and the pseudo-terminal test are parts of e1smoke (step fixedpoint)
+terminal/src/Repl.hs terminal/src/ReplEval.hs terminal/src/ReplInput.hs terminal/src/SelfMain.hs terminal/src/Commands.hs firmiana-tools/t5/kernel/t5_repl.c firmiana-tools/t5/kernel/Terminal/ReplInput.fmn firmiana-tests/repl/** : t5 fixedpoint winself
+
+# elm.cabal and cabal.*: no step of their own (the build job rebuilds), but a runner smoke; with a changed .hs file the union applies
+elm.cabal cabal.* : @runner
+compiler/** builder/** terminal/** reactor/** worker/** core-packages/** : * -eco-native -fixedpoint -pgwasm -pgpkgs -site -winself -playground -help     # the front end: eco-js, not eco-native
+
+firmiana-tests/site/** : site
+
+# the acceptance suite of targets/
+targets/** : suite
+
+# the runner and its helpers (GATES-speed): a smoke of the runner, plus the harnesses each helper changes
+nq/** firmiana-tests/gates.sh firmiana-tests/gatelock.sh firmiana-tests/gateverdict.py firmiana-tests/gateverdict_test.sh firmiana-tests/gatesr4a_test.py firmiana-tests/gatesr4b_test.py firmiana-tests/gatesr4c_test.py firmiana-tests/affected.py firmiana-tests/affected.map : @runner
+firmiana-tests/gatecache.py firmiana-tests/gatecache.sh : @runner attach attach-wasm examples ex-dropall ex-rcsan
+firmiana-tests/workerhome.py : @runner attach attach-wasm jsc jsc-resolve sized-fuzz typed
+firmiana-tests/idref.py firmiana-tests/identity_expect.py firmiana-tests/identity-expect.txt : a3b-identity e1p-identity t1a dx0 t1c2 iterbid itereid
+firmiana-tests/safepath.* firmiana-tools/safe/** : @safe
+firmiana-tools/wasm/** : wasm attach-wasm wasm-bench wasm-ports wasmyield
+firmiana-tools/wasmprof/** : -
+firmiana-tools/t5a4/pools/** : pools     # POOLS: its first case
+firmiana-tools/t5a4/** : -     # T5-A4: compare.py is run by hand
+
+# one harness, its step(s)
+firmiana-tests/attach/** : attach attach-wasm
+firmiana-tests/jsc/attach_js.py : attach jsc
+firmiana-tests/jsc/** : jsc jsc-resolve jsc-identity
+firmiana-tests/jsfeat.py : jsfeat
+firmiana-tests/derive/** : derive
+firmiana-tests/p1/** : p1
+firmiana-tests/dom/** : dom webhtml guir5
+firmiana-tests/guir5/** : guir5
+firmiana-tests/compat/** : compat
+firmiana-tests/deadlock/** : deadlock
+firmiana-tools/dom/** : dom webhtml wasmyield compat pkgfix webhttp webfile guir5 compat2 compat3
+firmiana-tests/webhtml/** : webhtml
+firmiana-tests/wasmsize/** : wasmsize
+firmiana-tests/r1rev/** : gitpkgcmds     # REG-R1b: the review's probe
+firmiana-tests/t5/wingui.py firmiana-tests/t5/winsmoke.py firmiana-tests/t5/pkgcmds.py : winself
+firmiana-tests/wasmports/** : wasm-ports wasmyield
+firmiana-tests/webhttp/** : webhttp webfile     # webfile uses its server.mjs
+firmiana-tests/webfile/** : webfile
+firmiana-tests/pkgfix/** : pkgfix
+firmiana-tests/wasmyield/** : wasmyield
+firmiana-tests/hostrx/driver.c firmiana-tests/hostrx/ffi_cases.py firmiana-tests/hostrx/run.py : hostrx t1c4r     # t1c4r/gui.py builds with them
+firmiana-tests/hostrx/** : hostrx
+firmiana-tests/ffi/** : ffi
+firmiana-tests/io/** : io guide     # guide-io blocks of docs/guide/06 name io cases
+firmiana-tests/listamb/** : listamb
+firmiana-tests/fix2207/** : fix2207
+firmiana-tests/pools/** : pools     # POOLS
+firmiana-tests/lettime/** : lettime     # LET-TIME (fuzz.py is run by hand)
+firmiana-tests/borrowpath/** firmiana-tests/rcfuzz.py : borrowpath rcfaults     # PERF-borrow
+firmiana-tests/strloop/** : strloop     # STR-1, STR-3
+firmiana-tests/corepkg-la/** : corepkg-la
+firmiana-tests/elmmode/** : elmmode
+firmiana-tests/dx0/** : dx0
+firmiana-tests/w64lit/** : w64lit     # W64-LIT
+firmiana-tests/sized/** : sized-fuzz
+firmiana-tests/g30/** : g30 attach attach-wasm     # G30: run.py, and gen_cases.py writes attach cases
+firmiana-tests/stringdiff.py firmiana-tests/strunits.py firmiana-tests/strunits/** : stringdiff
+firmiana-tests/jsid.sh firmiana-tests/jsid/** : jsid
+firmiana-tests/examples.py firmiana-tests/expected/** firmiana-tests/xfail.py firmiana-tests/xfail.tsv : examples ex-dropall ex-rcsan goldens
+firmiana-tests/rejects.py firmiana-tests/kernel_sigs.py firmiana-tests/float_format.py : examples ex-dropall ex-rcsan
+firmiana-tests/goldens.py firmiana-tests/elm-differs.txt firmiana-tests/elm-cannot.txt firmiana-tests/vecshim/** : goldens
+firmiana-tests/eco/** : eco-js eco-native
+firmiana-tests/fbip_check.py firmiana-tests/fbip/** : fbip examples ex-dropall ex-rcsan rcfaults rcfaults-big
+firmiana-tests/casesw/** : casesw
+firmiana-tests/closuren/** : closure-n
+firmiana-tests/dbg1/** : dbg1
+firmiana-tests/test1/** : test1
+firmiana-tests/lazy1/** : lazy1 t1c2
+firmiana-tests/bitops/** : bitops     # BITOPS
+firmiana-tests/successflush/** : successflush     # FLUSH
+firmiana-tests/vecview/** : vecview     # H22-8
+firmiana-tests/vecops/** : vecops     # VEC-OPS
+firmiana-tests/lazyrc/** : rcfaults
+firmiana-tests/iter/** : iter k4 goldens     # k4/run.py imports iter/run.py
+firmiana-tests/iterfuse/** : iterfuse goldens     # ITER-b
+firmiana-tests/recabi/** : recabi goldens     # PERF-recabi
+firmiana-tests/iterb_identity.py : iterbid itereid
+firmiana-tests/listfuse/** : listfuse goldens     # ITER-e
+firmiana-tests/itere_identity.py : itereid
+firmiana-tests/iterhoist/** : iterhoist     # ITER-c
+firmiana-tests/inlineq/** : inlineq     # INLINE-q
+firmiana-tests/rangeguard/** : rangeguard jsfeat     # RANGE-3
+firmiana-tests/strideguard/** : strideguard     # PT-1
+firmiana-tests/erase1/** : erase1     # ERASE-1
+firmiana-tests/erase1_identity.py : -     # ERASE-1: run by hand against the compiler before it
+firmiana-tests/liftconst/** : liftconst     # LIFT-const
+firmiana-tests/cte/** : cte     # H22-1
+firmiana-tests/liftconst_identity.py : -     # LIFT-const: run by hand against the compiler before it
+firmiana-tests/range3r/gen.py firmiana-tests/range3r/run.py : range3r strideguard     # PT-1 uses both
+firmiana-tests/range3r/** : range3r     # the review of RANGE-3
+firmiana-tests/compat1/** : compat1     # COMPAT-1
+firmiana-tests/compatfix1/** : compatfix1     # COMPAT-fix1
+firmiana-tests/destruct/letgen.py : destruct erase1 liftconst     # DESTRUCT-poly: their generators use it
+firmiana-tests/destruct/run.py : destruct once     # ONCE-1: firmiana-tests/once takes its legs
+firmiana-tests/destruct/** : destruct     # DESTRUCT-poly
+firmiana-tests/once/** : once     # ONCE-1
+firmiana-tests/compat2/** : compat2     # COMPAT-2
+firmiana-tests/compat3/** : compat3     # COMPAT-3
+firmiana-tests/err7/** : err7     # ERR-7
+firmiana-tests/bigmod/** : bigmod     # PERF-big
+firmiana-tests/tyext/** : tyext     # FIX-tyext
+firmiana-tests/k4/** : k4 goldens     # PERF-K4
+firmiana-tests/w1depth/** : -     # run by hand: no gate step uses it
+firmiana-tests/csplit/** terminal/src/NativeSplit.hs terminal/src/NativeChoice.hs : csplit     # CS-2; the self-hosted compiler: devself, full runs only
+firmiana-tests/devbuild/** : devbuild     # DEV-1; devself needs fixedpoint: full runs only
+firmiana-tests/tcc/** : tcc     # ANN-tcc
+firmiana-tests/jsid-expect.txt firmiana-tests/jsid_diff.py : jsid jsc-identity elmdiff webhttp compat summary
+firmiana-tests/hoist1/** : hoist1 iterhoist range3r     # range3r/tails.py reads a case
+firmiana-tools/range_checks_bench.py firmiana-tools/iter_bench.py firmiana-tools/iter_chain_bench.py firmiana-tools/iter_vec_bench.py firmiana-tools/list_chain_bench.py : -
+firmiana-tests/cache/** : cache
+firmiana-tests/effects_e2.py : effects-e2
+firmiana-tests/effects2/** : effects-e2 t1a t1c2 e1p-identity a3b-identity e2review jsc
+firmiana-tests/effects_e3.py : effects-e3
+firmiana-tests/effects3/** : effects-e3 t1a e2review t1c2
+firmiana-tests/t1a/** : t1a t1c2 t1c3
+firmiana-tests/t1c2/** : t1c2 t1c3
+firmiana-tests/t1c3/** : t1c3
+firmiana-tests/t1c3r/run.py : t1c4 t1c4r mtf1 mtf2     # t1c4/run.py, t1c4r/run.py, mtf1/run.py and mtf2/run.py run their cases in this loop
+firmiana-tests/mtf1/** : mtf1 mtf2     # MT-F1; mtf2/run.py loads mtf1/run.py
+firmiana-tests/mtf2/** : mtf2     # MT-F2
+firmiana-tests/al2/** : -     # AL-2: the benchmark programs of docs/notes/AL-2.md
+firmiana-tests/al1b/** : -    # AL-1b: benchmark scripts of docs/notes/AL-1b.md
+firmiana-tests/al1c/** : -    # AL-1c: the stress loop of its job
+firmiana-tests/t1c4/shim.c : t1c4 t1c4r
+firmiana-tests/t1c4/** : t1c4
+firmiana-tests/t1c4r/** : t1c4r     # T1c-4 review
+firmiana-tests/t1c3r/** : -     # no gate step: the stress loop of nq (t1c3r/nq.sh)
+firmiana-tests/e1_review.py : e1review
+firmiana-tests/effects_e1.py : effects-e1
+firmiana-tests/effects/** : effects-e1 e1review a3b-identity e1p-identity rcfaults rcfaults-big
+firmiana-tests/e1p_measure.py : e1p
+firmiana-tests/e1p/** : e1p e1p-identity a3b-identity rcfaults rcfaults-big
+firmiana-tests/e1p_review.py firmiana-tests/e1pr/** : e1pr
+firmiana-tests/e1p_identity.py : e1p-identity
+firmiana-tests/a3b_identity.py : a3b-identity
+firmiana-tests/e2_review.py firmiana-tests/e2review/** : e2review t1a t1c2
+firmiana-tests/rccheck_faults.py : rcfaults rcfaults-big
+firmiana-tests/rc_gate.py firmiana-tests/fannkuch/** firmiana-tests/fmn/** : rcgate-san
+firmiana-tests/runall/** : a3b-identity e1p-identity rcgate-san tcc devbuild
+firmiana-tests/typed_check.py : typed
+firmiana-tests/libsuite.sh firmiana-tests/libexpect.json firmiana-tests/libcases/** : lib-rcsan
+firmiana-tests/libshape.py : borrowpath lib-rcsan
+
+# the test programs of examples.py (firmiana-tests/expected/NAME.*) and rccheck_faults.py; some are also read by other harnesses
+firmiana-tests/acc/** firmiana-tests/arr/** firmiana-tests/bits/** firmiana-tests/clo/** firmiana-tests/clos/** firmiana-tests/comp/** : @prog
+firmiana-tests/consts/** firmiana-tests/consts64/** firmiana-tests/dbg/** firmiana-tests/dict/** firmiana-tests/eqcmp/** firmiana-tests/eqfun/** : @prog
+firmiana-tests/evo/** firmiana-tests/fib/** firmiana-tests/groups/** firmiana-tests/grow1/** firmiana-tests/grow2/** firmiana-tests/grow3/** firmiana-tests/grow4/** firmiana-tests/grow5/** : @prog
+firmiana-tests/indirectbytes/** firmiana-tests/indirectjson/** firmiana-tests/indirectregex/** firmiana-tests/init/** firmiana-tests/init2/** : @prog
+firmiana-tests/initlazy/** firmiana-tests/inl/** firmiana-tests/jsondeep/** firmiana-tests/jsondeep1m/** firmiana-tests/known*/** : @prog
+firmiana-tests/rcalias/** firmiana-tests/rcroots/** : @prog
+firmiana-tests/reusetree/** : @prog     # REUSE-2 2a
+firmiana-tests/slots/** : rcfaults     # CLO-RET 2
+firmiana-tests/readorder/** : @prog readorder     # READ-ORDER
+firmiana-tests/reuserev/** firmiana-tests/reuserev2/** : @prog     # REUSE2-REV
+firmiana-tests/letnum/** firmiana-tests/numlet/** firmiana-tests/letop/** firmiana-tests/letunused/** firmiana-tests/lists/** firmiana-tests/lit/** firmiana-tests/log/** : @prog
+firmiana-tests/marks/** firmiana-tests/nan/** firmiana-tests/num/** firmiana-tests/order/** firmiana-tests/ovl/** firmiana-tests/parse/** : @prog
+firmiana-tests/poly/** firmiana-tests/poly3a/** firmiana-tests/rand/** firmiana-tests/rec/** firmiana-tests/recfn/** firmiana-tests/regexex/** : @prog
+firmiana-tests/reuse/** firmiana-tests/rows/** firmiana-tests/silly/** firmiana-tests/str/** firmiana-tests/str2/** firmiana-tests/synt/** : @prog
+firmiana-tests/unres/** firmiana-tests/upd/** firmiana-tests/vec/** firmiana-tests/vecdiff/** firmiana-tests/vecorder/** firmiana-tests/vecself/** : @prog
+
+# review and benchmark directories that no gate step reads
+firmiana-tests/a3br/** firmiana-tests/a4br/** firmiana-tests/e3ar/** firmiana-tests/e3cr/** firmiana-tests/t1ar/** firmiana-tools/*.py firmiana-tools/*.sh : -

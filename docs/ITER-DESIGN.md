@@ -12,17 +12,17 @@ where `Debug.*` is reachable; Float ranges `lo + i * step` with a precomputed co
 direct loop at 10^6, 10^8 and 10^9 (10^9 in the night queue, memory recorded).
 
 New in this refresh: section 1 (what changed in the compiler since 28 Nov), the HOIST rule for vector loops (section 4), the `..` range
-operator for `.fic` (section 6), the ITER-a to ITER-f slice plan (section 8) and new questions (section 9).
+operator for `.fmn` (section 6), the ITER-a to ITER-f slice plan (section 8) and new questions (section 9).
 
 ## 1. What changed since 28 Nov
 
 | change | effect on this design |
 |---|---|
-| **Known pass** (`Ficus.Mono.Known`, 939 lines **[src]**): W1 direct calls, W2 builder expansion, rule C, rule F, W3 specialization by key, H16 stage 2 rule 1b (spine specialization), budgets 200 nodes per expansion, 300 per specialization, 32 copies per origin, a program floor of 20,000 | Still no K1 to K3: a builder is a function whose body (after lets) is a lifted closure or a builder call (`Known.hs:153`), so `map f (Iter s h step) = Iter s h (...)` is not one. **But rule 1b already resolves `case G of ...` on a static value inside Known** (`Known.hs:377`): K2 has a precedent and can share its substitution code. |
+| **Known pass** (`Firmiana.Mono.Known`, 939 lines **[src]**): W1 direct calls, W2 builder expansion, rule C, rule F, W3 specialization by key, H16 stage 2 rule 1b (spine specialization), budgets 200 nodes per expansion, 300 per specialization, 32 copies per origin, a program floor of 20,000 | Still no K1 to K3: a builder is a function whose body (after lets) is a lifted closure or a builder call (`Known.hs:153`), so `map f (Iter s h step) = Iter s h (...)` is not one. **But rule 1b already resolves `case G of ...` on a static value inside Known** (`Known.hs:377`): K2 has a precedent and can share its substitution code. |
 | **Inline's quiet set** (`Inline.tQuiet`: no `Debug` kernel and no unknown call, transitively, a greatest fixpoint **[src: Inline.hs:85, 142]**) | The transitive Debug check that the rewrite rules need exists; ITER-e uses it, no new analysis. |
 | **SPEC-64** (`Spec.Growth`: only instances on a growing chain count, 64 per definition **[src: notes/SPEC-64.md]**) | Every pipeline has its own state type, so `foldl`, `map` and the collectors get one type instance per pipeline. A recursion that wraps an `Iter` at each level (`go n it = go (n-1) (map f it)`) is a growing chain and stops at 64 with the SPEC message: correct, and listed as "does not fuse". |
 | **CLOSURE-N** (closures of any arity, chunks of 9 **[src: CGen/ClosureChain.hs]**) | The unfused path no longer has an arity limit: a `zip3` step with many captures, or `Stream` built from such a step, compiles. Fused code is unaffected (direct calls of specialized clones). |
-| **LAZY-1** (`overlay/Lazy.elm`, memoized `makeLazy`/`lazyValue` kernels, `runtime/fic_lazy.h` **[src]**) | `Lazy` exists, so the bridge (ITER-f) no longer waits for it. The separation of 28 Nov holds: `Lazy` is computed once and shared, `Iter` is a recipe re-run per traversal. |
+| **LAZY-1** (`overlay/Lazy.elm`, memoized `makeLazy`/`lazyValue` kernels, `runtime/fmn_lazy.h` **[src]**) | `Lazy` exists, so the bridge (ITER-f) no longer waits for it. The separation of 28 Nov holds: `Lazy` is computed once and shared, `Iter` is a recipe re-run per traversal. |
 | **HOIST-1, HOIST-1b** (copy at entry for self tail loops owning a vector; fresh vectors unique; `firstIterOk` **[src: notes/HOIST-1.md]**) | Fused vector loops can lose the per-update test. Section 4 says which shapes meet the rule. |
 | **Vector overlay**: `withCapacity`, `push`, `unsafeGet`, `unsafeSet`; `map`/`initialize` push into `withCapacity n` **[src: overlay/Vector.elm:199-236]** | The 28 Nov assumption "Vector has an initialise-then-set path" is true. `Vector.map` allocates a new vector; nothing maps in place yet. |
 | **T5-A6 survey** (T4 rows) and rev 557 | The parser loops (`oneOf`, `chompExprEnd`, `chompListEnd`, `chompLetDefs`, `chompCaseEnd`, `chompIfEnd`, `chompDecls`, `chompVariants`, `Type.expression`) and `Type.Solve:solve` need a `loop` with `Step` **[src: T5-A6-SURVEY rows 43-56]**. Section 2. |
@@ -42,7 +42,7 @@ loop : state -> (state -> Step state a) -> a
 * **T4 (translated compiler):** the parser kernel's `loop` combinator for the nine T5-A6 sites returns `Step`; `Solve:solve`'s work list
   is a `Step.loop`. Rev 557: these loops are rewritten in Haskell first and carried over by the translation rules, so the Haskell side
   uses a Haskell `Step` with the same constructor names and the rule maps one to the other. One type for T4 and T5 means the translated
-  code and hand-written Ficus read the same.
+  code and hand-written Firmiana read the same.
 * **Iter:** early exit consumers use `Step` for their result: `Iter.foldlWhile : (a -> b -> Step b b) -> b -> Iter s a -> b`, `Iter.find`.
 * **User code:** `Step.loop` is the general tail loop. It is self tail recursive with a known function argument, so W3 already
   specializes it into a C loop **[src: H16 1.4]**: no new pass.
@@ -56,7 +56,7 @@ Example: `Iter.range 1 n |> Iter.map f |> Iter.foldl g z`, `foldl` calling a rec
 * **K1, constructor builders.** Extend `builders` (`Known.hs:153`): a body whose tail, after lets, is a constructor or record literal with
   at least one lifted closure in a field counts as a builder. W2's expansion then copies `map`, `filter`,
   `range`, `Vector.toIter` at the call site with known arguments substituted. Rule F must not float such a literal to a global when a
-  field captures locals (invariant S); the scope checker (`FICUS_KNOWN_CHECK=1`) is the test.
+  field captures locals (invariant S); the scope checker (`FIRMIANA_KNOWN_CHECK=1`) is the test.
 * **K2, case of a known constructor inside Known.** `foldl (Iter s h stepK) = case it of Iter a b c -> go c g z a` binds `c` to the
   known `stepK` before `go` is keyed, so W3 keys `go` on `(stepK, g)` instead of `Dyn`. Rule 1b's branch selection with
   substitution (`Known.hs:377-430`) is the model; K2 generalizes "static spine" to "literal produced by K1 in this body".
@@ -112,7 +112,7 @@ source) qualify; `filter` keeps the fresh-vector collector.
 * `Lazy` bridge: `LList a = Nil | Cons a (Lazy (LList a))`, `LList.toIter`, `LList.fromIter`.
 * JS: plain Elm output, correct and unfused; generic `has fromIter` waits for JS-FEATURES option A.
 
-## 6. Range sugar for `.fic`
+## 6. Range sugar for `.fmn`
 
 **Elm grammar check [src: Parse/Symbol.hs:33-66, Parse/Number.hs:142-160; elm/* `infix` lists; run: elm0193, ITER-a]:** the operator lexer
 accepts any run of symbol characters, but between two terms `a .. b` never reaches it: the argument parser takes the first `.` as a record
@@ -120,7 +120,7 @@ accessor and fails (EXPECTING RECORD ACCESSOR; `1..n`: WEIRD NUMBER). Only `(..)
 package declares `infix ..` (the declared set is `&& * + ++ - / // /= :: < </> << <= <?> <| == > >= >> ^ |. |= |> ||`),
 and since 0.19 no other package may. `1..5` fails earlier, in the number lexer (`NumberDot`). `..` appears elsewhere only in
 `exposing (..)` and `T(..)`, parsed separately. **Every expression containing `..` is therefore an error in Elm**, so any meaning given
-to it in `.fic` changes no valid Elm program. `.elm` files keep Elm's error (elm-strict mode).
+to it in `.fmn` changes no valid Elm program. `.elm` files keep Elm's error (elm-strict mode).
 
 | option | example | for | against |
 |---|---|---|---|
@@ -129,28 +129,28 @@ to it in `.fic` changes no valid Elm program. `.elm` files keep Elm's error (elm
 | R2. list brackets | `[1 .. n]` | Haskell look | suggests a `List`; either allocates (then it is `List.range`) or is an `Iter` dressed as a list: confusing in both cases |
 | R3. R1 plus step and exclusive forms | `a ..< b`, `[a, a+s .. b]` | complete | more syntax; `rangeBy` covers it |
 
-**Recommendation R1:** `a .. b` in `.fic` desugars in the parser to the canonical `Iter.range a b` (resolved without an import of `Iter`,
-like `::`), inclusive like `List.range`; step and exclusive ranges stay functions (`Iter.rangeBy`, `Iter.until`). Also teach the `.fic`
+**Recommendation R1:** `a .. b` in `.fmn` desugars in the parser to the canonical `Iter.range a b` (resolved without an import of `Iter`,
+like `::`), inclusive like `List.range`; step and exclusive ranges stay functions (`Iter.rangeBy`, `Iter.until`). Also teach the `.fmn`
 number lexer that digits followed by `..` end the number, so `1..n` works without spaces (in `.elm` it stays `NumberDot`). Error texts:
-in `.elm`, Elm's own report with the existing elm-strict hint to rename the file to `.fic` (the source parses as Ficcus); `[a .. b]`
-in `.fic` is RANGE IN A LIST.
+in `.elm`, Elm's own report with the existing elm-strict hint to rename the file to `.fmn` (the source parses as Ficcus); `[a .. b]`
+in `.fmn` is RANGE IN A LIST.
 
 **RANGE-2 (12 Dec, decided): the step form.** `a .. step .. b` is `Iter.rangeBy a b step`; the step is the difference (as in F#), not the
 second element (as in Haskell). Section 7.8.
 
 ## 7. Tests and benchmarks
 
-**Tests** (`ficus-tests/iter/`): goldens from Elm 0.19.3 with the same `Iter`/`Step` modules (`vecshim` for Vector; `..` cases compared
+**Tests** (`firmiana-tests/iter/`): goldens from Elm 0.19.3 with the same `Iter`/`Step` modules (`vecshim` for Vector; `..` cases compared
 with their `Iter.range` spelling). Groups: adapters and edges (empty range, `range 0 255 : Word8`, Float digits, `take 0`); Set/Dict order
 against `toList`; `fromIter` by result type, the ambiguity text, a user member; must not fuse (`Debug.log` in `f`, `concatMap`, a growing
-chain); must fuse: no allocation per element by the runtime counters and no `fic_ap` in the loop's C; HOIST shapes of section 4 with
+chain); must fuse: no allocation per element by the runtime counters and no `fmn_ap` in the loop's C; HOIST shapes of section 4 with
 `vec_copy` counts. `rcfuzz.py` gets an `iter_shape`. The 16 suite programs stay byte identical.
 
-**Benchmarks** (`results/iter/`, `ficus-tools/iter_bench.py` for `hamnthstream`, median of 5, idle machine, answers equal):
+**Benchmarks** (`results/iter/`, `firmiana-tools/iter_bench.py` for `hamnthstream`, median of 5, idle machine, answers equal):
 
 | program | compared with | gate |
 |---|---|---|
-| **`hamnthstream` (d), `HamNthIter.fic`**: the same `St` and `step` as (b), as `Iter.unfold` + `Iter.nth` | (a) direct loop: 12.3 ms at 10^6, 652 ms at 10^8 **[run, 8 Dec, below]**; 6,960 ms at 10^9 **[run, 17 Nov, not re-run]** | **(d) <= 1.2 x (a)**, 10^9 in the night queue |
+| **`hamnthstream` (d), `HamNthIter.fmn`**: the same `St` and `step` as (b), as `Iter.unfold` + `Iter.nth` | (a) direct loop: 12.3 ms at 10^6, 652 ms at 10^8 **[run, 8 Dec, below]**; 6,960 ms at 10^9 **[run, 17 Nov, not re-run]** | **(d) <= 1.2 x (a)**, 10^9 in the night queue |
 | range, map, filter, sum at 10^8 | hand written loop | <= 1.2 x |
 | `Vector.toIter`, `map`, `Vector.fromIter` at 10^7 | `Vector.map` | <= 1.2 x; in place after ITER-c: faster than `Vector.map` |
 | vector update over a range (section 4) | the same loop written by hand (HOIST applied) | <= 1.2 x, `vec_copy` equal |
@@ -160,34 +160,34 @@ chain); must fuse: no allocation per element by the runtime counters and no `fic
 **`hamnthstream` baselines, 8 Dec (ITER-a, bin/elmficITERA1, no fusion).** `--rc`, gcc 16.2.1 `-O2 -ffp-contract=off`, wall time of the
 whole program, **median of 7**, one run at a time under a 4 GB cap, **not an idle machine**: `nice -n 10` and `taskset -c 2,3` (two
 physical cores), load average 2 to 5 from other work. Answers equal in all four. Command:
-`nice -n 10 taskset -c 2,3 python3 ficus-tools/iter_bench.py --elm bin/elmficITERA1 --elm-home H --out DIR --runs 7`.
+`nice -n 10 taskset -c 2,3 python3 firmiana-tools/iter_bench.py --elm bin/elmficITERA1 --elm-home H --out DIR --runs 7`.
 
 | variant | 10^6: ms (min .. max) | x (a) | peak MB | 10^8: ms (min .. max) | x (a) | peak MB |
 |---|---|---|---|---|---|---|
-| (a) direct loop, `HamNth.fic` | 12.3 (11.8 .. 15.0) | 1.00 | 9.3 | 652 (641 .. 666) | 1.00 | 29.4 |
-| (b) CIS stream, `HamNthStream.fic` | 41.3 (40.5 .. 43.9) | 3.36 | 11.6 | 3,413 (3,396 .. 3,491) | 5.24 | 38.7 |
-| (c) CIS, list queues, `HamNthStreamList.fic` | 177 (170 .. 195) | 14.4 | 6.1 | 78,309 (74,772 .. 79,355) | 120 | 83.4 |
-| (d) unfused `Iter`, `HamNthIter.fic` | 33.9 (33.6 .. 35.6) | **2.75** | 11.6 | 2,978 (2,898 .. 3,305) | **4.57** | 38.7 |
+| (a) direct loop, `HamNth.fmn` | 12.3 (11.8 .. 15.0) | 1.00 | 9.3 | 652 (641 .. 666) | 1.00 | 29.4 |
+| (b) CIS stream, `HamNthStream.fmn` | 41.3 (40.5 .. 43.9) | 3.36 | 11.6 | 3,413 (3,396 .. 3,491) | 5.24 | 38.7 |
+| (c) CIS, list queues, `HamNthStreamList.fmn` | 177 (170 .. 195) | 14.4 | 6.1 | 78,309 (74,772 .. 79,355) | 120 | 83.4 |
+| (d) unfused `Iter`, `HamNthIter.fmn` | 33.9 (33.6 .. 35.6) | **2.75** | 11.6 | 2,978 (2,898 .. 3,305) | **4.57** | 38.7 |
 
 ITER-b's gate, (d) <= 1.2 x (a), is therefore about 14.8 ms at 10^6 and 782 ms at 10^8; unfused (d) is already a little faster than (b).
 
 ### 7.1 Measured today: four ways to sum (8 Dec, bin/elmficHead, no compiler change)
 
-Programs in the session scratchpad (`Main.fic` with `Cli.arguments` choosing the mode; `hand.c`). gcc 16.2 `-O2 -ffp-contract=off`,
-median of 5, `Clock.monotonic` around the fold only, under the 4G memory cap; allocations per element = `FIC_STATS` allocs of the mode
+Programs in the session scratchpad (`Main.fmn` with `Cli.arguments` choosing the mode; `hand.c`). gcc 16.2 `-O2 -ffp-contract=off`,
+median of 5, `Clock.monotonic` around the fold only, under the 4G memory cap; allocations per element = `FMN_STATS` allocs of the mode
 minus those of a mode that only builds the data, at 10^6. Answers equal in every run. `GLIBC_TUNABLES=glibc.malloc.hugetlb=1` for all
-rows: without it the Ficus vector (built by `push` into `withCapacity`) got no transparent huge pages here (THP = madvise) and the
+rows: without it the Firmiana vector (built by `push` into `withCapacity`) got no transparent huge pages here (THP = madvise) and the
 known fold took 0.94 ns, although its loop is the same five instructions as the hand-written one (checked in the disassembly).
 
 | way | Vector Int, 10^8: ns/elem | allocs/elem | List Int, 10^7: ns/elem | allocs/elem |
 |---|---|---|---|---|
 | (1) hand-written C | 0.23 (not vectorized at `-O2`: GCC's very-cheap cost model; `-O3` vectorizes, 0.20) | 0 | 0.98 | 0 |
-| (2) `foldl (+)`, known function | 0.24 (W3 loop, `+` inlined) | 0 | 3.57 (`fic_o_ip` cells, Int inline; gap is memory layout, not analyzed) | 0 |
-| (3) `foldl f`, `f` chosen at run time | 1.35 (`fic_ap2` per element) | 0 | 4.05 | 0 |
-| (4) `{sum, count}` accumulator, unknown `f` | 4.56 | **1** (the record is boxed to pass through `fic_ap2`) | 7.31 | **1** |
+| (2) `foldl (+)`, known function | 0.24 (W3 loop, `+` inlined) | 0 | 3.57 (`fmn_o_ip` cells, Int inline; gap is memory layout, not analyzed) | 0 |
+| (3) `foldl f`, `f` chosen at run time | 1.35 (`fmn_ap2` per element) | 0 | 4.05 | 0 |
+| (4) `{sum, count}` accumulator, unknown `f` | 4.56 | **1** (the record is boxed to pass through `fmn_ap2`) | 7.31 | **1** |
 
 **What ITER fusion recovers in (3), and what not.** K1 to K3 specialize on *known* functions; they remove the iterator's own costs
-(the `Next` value, the step closure, the state) but leave a call of an unknown `f` as `fic_ap2`: (3) stays at about 1.1 ns above (2) per
+(the `Next` value, the step closure, the state) but leave a call of an unknown `f` as `fmn_ap2`: (3) stays at about 1.1 ns above (2) per
 element, with no inlining and no vectorization. Not recoverable by any pass: an `f` that really comes from data, a port, or a parameter
 of a function the specializer is refused (budgets, H22a). Recoverable by a rule outside ITER (proposal **K4, known alternatives**): when
 the unknown function is an `if`/`case` over a few known closures, as here, unswitch the loop (`foldl (if c then f else g)` becomes
@@ -197,9 +197,9 @@ the record stays a C struct, 0 allocations.
 
 ### 7.2 ITER-a as built (feat/iter-a, bin/elmficITERA1)
 
-`overlay/Step.elm`, `overlay/Iter.fic` (C and JavaScript builds, `.fic` importers only); `Parse.RangeSugar`, `Parse.RangeImport`,
-`Canonicalize.RangeSugar`, `Ficus.IterOverlay`; tests `ficus-tests/iter` (gate step `iter`). `..` is read only by `.fic` parses; a module
-that uses it gets `import Iter as FicRange`, so other programs build as before. No fusion.
+`overlay/Step.elm`, `overlay/Iter.fmn` (C and JavaScript builds, `.fmn` importers only); `Parse.RangeSugar`, `Parse.RangeImport`,
+`Canonicalize.RangeSugar`, `Firmiana.IterOverlay`; tests `firmiana-tests/iter` (gate step `iter`). `..` is read only by `.fmn` parses; a module
+that uses it gets `import Iter as FmnRange`, so other programs build as before. No fusion.
 
 Departures from the note above:
 * Conversions are `Iter.fromList`/`toList`, `fromArray`/`toArray`, `fromSet`/`toSet`, `fromDict`/`toDict`, `fromVector`/`toVector`, not
@@ -213,16 +213,16 @@ Departures from the note above:
   `Float32`, `rangeBy` at every type, the JavaScript build).
 
 **ITER-c range decision (feat/iter-c, bin/elmficITERC1).** In the C build, `Iter.range` and `Iter.until` at `Int` (`Int64`) and at the
-sized integer types are `Iter.rangeCounted` and `Iter.untilCounted` of the overlay (same types; `Ficus.Mono.Spec.IterRange`, called from
+sized integer types are `Iter.rangeCounted` and `Iter.untilCounted` of the overlay (same types; `Firmiana.Mono.Spec.IterRange`, called from
 `Spec.Resolve` when the element type at the use is exact). Their state is ( remaining, element, whole ): the length is exact,
-`ficToBits hi - ficToBits lo + 1` in wrapping `Int` arithmetic (`ficToBits` is `identity` at `Int` and the type's `toInt` kernel at a sized
+`fmnToBits hi - fmnToBits lo + 1` in wrapping `Int` arithmetic (`fmnToBits` is `identity` at `Int` and the type's `toInt` kernel at a sized
 type, the bit pattern for `Word64`), the element steps by `add x (fromInt 1)` and is not compared, and `whole` is read only when the
 count reaches 0. Fused, this is a counted loop: no `fromInt` of an index, no moved check, no `more` flag per element. The size hint is
 `Just n`, so `Iter.toVector` allocates once (`withCapacity`); other sources keep `Nothing` and grow as before. Edges: a range of more
 than `maxInt` elements (only `Int` and `Word64`) counts down through the negative numbers and has hint `Nothing`; the whole 64 bit domain
 (2^64 elements, `minInt .. maxInt`, `0 .. Word64.maxValue`) starts at count 0 with `whole`, so all 2^64 elements come. `rangeBy` stays
 generic (an `Int` step count needs a division that `Word64` cannot do in signed `Int`; RANGE-2, section 7.8: counted too, with that
-division written out). Tests: `ficus-tests/iterfuse` RangeEdges
+division written out). Tests: `firmiana-tests/iterfuse` RangeEdges
 (the 8 bit domains, the tops of `Int` and `Word64`, the whole domains taken from, above `maxInt`, empty, single, `until`; literal
 goldens) and FuseCollect (allocations of `toVector` the same at two sizes).
 * `Set` and `Dict` iterators walk `toList` (the tree constructors are not visible to the overlay): no lazy tree walk, and the 1.5x
@@ -234,12 +234,12 @@ goldens) and FuseCollect (allocations of `toVector` the same at two sizes).
 
 ### 7.3 ITER-b as built (feat/iter-b, bin/elmficITERB1)
 
-New modules `Ficus.Mono.KnownIter` (pure helpers), `Ficus.Mono.IterState` (a pass between Inline and Unbox); hooks in `Known`
-(`iterOn`: `FICUS_NO_ITERFUSE` unset, expansion on, the program has `Iter` clones) and `Unbox`. Switches: `FICUS_NO_ITERFUSE=1` (all of
-ITER-b off), `FICUS_ITERFUSE_NO_K3=1` (test only). Counters in `FICUS_KNOWN_STATS`: `iter-expansions`, `iter-expand:<name>`,
+New modules `Firmiana.Mono.KnownIter` (pure helpers), `Firmiana.Mono.IterState` (a pass between Inline and Unbox); hooks in `Known`
+(`iterOn`: `FIRMIANA_NO_ITERFUSE` unset, expansion on, the program has `Iter` clones) and `Unbox`. Switches: `FIRMIANA_NO_ITERFUSE=1` (all of
+ITER-b off), `FIRMIANA_ITERFUSE_NO_K3=1` (test only). Counters in `FIRMIANA_KNOWN_STATS`: `iter-expansions`, `iter-expand:<name>`,
 `iter-value-copies`, `iter-case-reductions`, `iter-inlined-once`, `iter-tuple-reductions`, `iter-state-args/params/results`, refusals
-`iter-refused-*`, `iter-case-refused-*`, `iter-inline-refused-*`. Tests `ficus-tests/iterfuse` (step `iterfuse`) and
-`ficus-tests/iterb_identity.py` (step `iterbid`); `ficus-tools/iter_chain_bench.py`.
+`iter-refused-*`, `iter-case-refused-*`, `iter-inline-refused-*`. Tests `firmiana-tests/iterfuse` (step `iterfuse`) and
+`firmiana-tests/iterb_identity.py` (step `iterbid`); `firmiana-tools/iter_chain_bench.py`.
 
 * **K1.** Builders are the `Iter` module's functions whose tail is the `Iter` constructor (grown by saturated tail calls of builders).
   At an `Iter` parameter position (a parameter only scrutinized by an `Iter` pattern or passed on at such a position) a builder call is
@@ -253,7 +253,7 @@ ITER-b off), `FICUS_ITERFUSE_NO_K3=1` (test only). Counters in `FICUS_KNOWN_STAT
   calls pass that struct: without it `St` and tuple/record accumulators were boxed per element. `Unbox`: a reference pattern variable
   bound to a struct field becomes that struct (its uses are arguments; the generator boxes them) and constructor arguments are flattened
   at the layout's field classes; before, the variable was bound to the struct's first leaf (latent, RcCheck "read when not alive").
-  `overlay/Iter.fic`: `range`/`rangeBy` steps have one `Yield` leaf (Inline's rule A does not copy a non-tiny branch twice).
+  `overlay/Iter.fmn`: `range`/`rangeBy` steps have one `Yield` leaf (Inline's rule A does not copy a non-tiny branch twice).
 * **Departures.** `Debug.log` in `f` fuses (the pull order is Elm's; NoFuse checks the output only). `take`, `indexedMap`, `zip` fuse
   but allocate per element (a struct in a struct is boxed). The "146 compiles" set was not found; `iterb_identity.py` compares 228
   (114 programs, --rc and --no-rc): identical to elmficITERA1.
@@ -269,24 +269,24 @@ ITER-b off), `FICUS_ITERFUSE_NO_K3=1` (test only). Counters in `FICUS_KNOWN_STAT
 
 * **Counted ranges and preallocation:** section 7.2, "ITER-c range decision".
 * **In place map (section 4).** `Canonicalize.IterInPlace` writes `Iter.toVector (Iter.map f (Iter.fromVector v))` (calls, `|>`, `<|`)
-  as `Iter.ficMapVector f v` (that chain, in the overlay). At `f : a -> a` with exact types the resolver sends it to
-  `ficMapVectorInPlace`, a loop of `Vector.update i f` ending on a counter: HOIST tests the vector once at entry (copies a shared one
+  as `Iter.fmnMapVector f v` (that chain, in the overlay). At `f : a -> a` with exact types the resolver sends it to
+  `fmnMapVectorInPlace`, a loop of `Vector.update i f` ending on a counter: HOIST tests the vector once at entry (copies a shared one
   there), the updates are in place. The redirect matches the use with the target's own scheme (`Spec.Resolve.viaCloneOwn`). Inside a
   function polymorphic in the element type (class keyed) the chain stays the fresh-vector collector. JavaScript: the generic chain.
-* **HOIST conditions:** `ficus-tests/iterhoist` (gate step `iterhoist`, hoist1's runner with `--cases`, EXPECT names may be
+* **HOIST conditions:** `firmiana-tests/iterhoist` (gate step `iterhoist`, hoist1's runner with `--cases`, EXPECT names may be
   `Module.function`): collect into a new vector `fresh`, update over a range and the in place map `hoisted` with `vec_copy` equal to
-  `FICUS_NO_HOIST=1`, a loop decided by the vector's elements refused. Gate step `hoist1` (17 cases) added to gates.sh.
+  `FIRMIANA_NO_HOIST=1`, a loop decided by the vector's elements refused. Gate step `hoist1` (17 cases) added to gates.sh.
 * **Measured (8 Dec, elmficITERC1, `nice -n 10 taskset -c 2,3`, median of 7, answers equal).** Chain at 10^8: 50.3 against 50.5 ms
   = **1.00** (10^6: 1.10; load 5). hamnthstream (d)/(a) at 10^6: 16.5 / 14.4 ms = **1.15** (load 5). Vector at 10^7, 10 rounds:
   toIter/map/fromIter 151 ms against `Vector.map` 466 ms = **0.32** (in place); update over a range 128 against 134 ms = **0.96**,
   `vec_copy` 0 = 0 (load 4.5). gourdon (CountPrimes, M, T) C identical to elmficITERB1; programs without Iter 228/228 identical.
 * **Departures.** `rangeBy` stays generic. The test runner accepts one gcc warning, `-Wfree-nonheap-object` on a static nullary object
-  (`fic_nul<k>`, immortal) in an unfused `take` loop (RangeEdges); it was seen in ITER-b too.
+  (`fmn_nul<k>`, immortal) in an unfused `take` loop (RangeEdges); it was seen in ITER-b too.
 
 ### 7.5 ITER-d as built (feat/iter-d, bin/elmficITERD1)
 
 New modules `AST.IterMembers` (containers, member types), `Canonicalize.IterMembers` (the names), `Reporting.Error.Iter` (texts).
-Tests: `ficus-tests/iter` Members, Selectors and three rejects (66 checks). `Known`, `KnownIter` and `Canonicalize.IterInPlace` are
+Tests: `firmiana-tests/iter` Members, Selectors and three rejects (66 checks). `Known`, `KnownIter` and `Canonicalize.IterInPlace` are
 unchanged.
 
 * **Where the names exist:** only in a module that has the core `Iter` (an `import Iter`, or `..`). Without it, `List.toIter` is Elm's
@@ -307,8 +307,8 @@ unchanged.
 
 ### 7.6 ITER-e as built (feat/iter-e, bin/elmficITERE1)
 
-* **Where.** `Ficus.Mono.ListFuse`, on the specializer's output before Known, counted builds only (the `--no-rc` oracle text does not
-  change; JavaScript never sees Mono, so `.elm` JS is unchanged by construction). `FICUS_NO_LISTFUSE=1` off, `FICUS_LISTFUSE_STATS=1`
+* **Where.** `Firmiana.Mono.ListFuse`, on the specializer's output before Known, counted builds only (the `--no-rc` oracle text does not
+  change; JavaScript never sees Mono, so `.elm` JS is unchanged by construction). `FIRMIANA_NO_LISTFUSE=1` off, `FIRMIANA_LISTFUSE_STATS=1`
   prints the number of chains rewritten. A program where nothing is rewritten is returned as it was.
 * **The table.** Consumer `List.foldl g z`, `List.sum`, `List.product`, `List.length` (the last three recognised as core writes them,
   `foldl g0 z0` of their parameter); stages `List.map f`, `List.filter p`, any number, nested as direct arguments (Spec has already
@@ -316,7 +316,7 @@ unchanged.
   becomes a call of a new self tail recursive clone `listFuseLoop g z f1 .. fn xs` (or `.. a b`): its arguments are the chain's own,
   in Elm's order of evaluation, so `Debug.log` in `z` or `xs` keeps its place; a partial application (`let _pa = v in clone`) and any
   value that is not a variable/literal/function is bound before the call in that order, so Known sees the functions and specializes the
-  loop to direct calls (no `fic_ap`, no allocation per element for a range source).
+  loop to direct calls (no `fmn_ap`, no allocation per element for a range source).
 * **The Debug condition: not `tQuiet` alone.** Elm runs `map`/`filter` from the right end (`foldr`) before the consumer; the loop runs each
   element through all stages. Every function the loop calls must be *calm*: in `Inline.quietClones` (= `tQuiet`, now exported) and,
   narrower, no crash and no escape: kernels only the first order ones of `Basics`, `Bitwise`, `Char`, `String`, `List`, `Tuple`, `Sized`
@@ -324,15 +324,15 @@ unchanged.
   types without functions (Elm's crash 5; deep through `mpUnions`), every function clone named in the body calm, no call of a top level
   value. **Finding (for Inline's owner):** `tQuiet` itself counts as quiet a body that passes a printing function to a higher order
   kernel (`String.map (\c -> Debug.log ..) s`) or calls a function-typed top level value (`pick = if c then loud else identity`); ITER-e
-  closes both for its own use and does not change Inline. `modBy 0` is 0 in Ficus (decision L1), so arithmetic is calm.
-* **Tests.** `ficus-tests/listfuse` (gate step `listfuse`, 33): FuseList 19 chains (captures, partial applications, kernels and
+  closes both for its own use and does not change Inline. `modBy 0` is 0 in Firmiana (decision L1), so arithmetic is calm.
+* **Tests.** `firmiana-tests/listfuse` (gate step `listfuse`, 33): FuseList 19 chains (captures, partial applications, kernels and
   constructors as functions, records, tuples and strings, Float, empty and negative ranges, Debug.log in `z` and `xs`), FuseRange 5
   (allocations equal at size 1000 and 2000), NoFuse 0 (Debug.log in f, g, p, through a call, through `String.map`, a function-typed
   value, an unknown function: Elm's line order, map from the right), CrashTodo and CrashEq (the crash Elm reaches first: `f at 5`, not
-  `f at 3`); Elm 0.19.3 goldens; --rc gcc/clang/ASan+UBSan/DROP_ALL and FICUS_NO_LISTFUSE=1. `ficus-tests/itere_identity.py` (step
+  `f at 3`); Elm 0.19.3 goldens; --rc gcc/clang/ASan+UBSan/DROP_ALL and FIRMIANA_NO_LISTFUSE=1. `firmiana-tests/itere_identity.py` (step
   `itereid`): the iterbid programs against elmficITERC1, identical where nothing is rewritten, identical with the switch where something
-  is (clo 5 chains, lists 2, acc 2, dict, letnum, rand, E2Random, E2Seed 1). `iterbid` now runs with FICUS_NO_LISTFUSE=1.
-* **Measured (8 Dec, `ficus-tools/list_chain_bench.py`, `nice -n 10 taskset -c 2,3`, median of 7, load 8, answers equal), 10^7.**
+  is (clo 5 chains, lists 2, acc 2, dict, letnum, rand, E2Random, E2Seed 1). `iterbid` now runs with FIRMIANA_NO_LISTFUSE=1.
+* **Measured (8 Dec, `firmiana-tools/list_chain_bench.py`, `nice -n 10 taskset -c 2,3`, median of 7, load 8, answers equal), 10^7.**
   `List.range 1 n |> List.map |> List.filter |> List.sum`: fused 0.52 ns/elem, hand C 0.57, table off 64.2 (**0.91x hand**, 123x faster
   than today). `List.foldl (+) 0 (List.map f data)` over a built list: fused 1.05, hand 1.06, off 34.3 (**0.99x hand**). The plain
   `List.foldl (+) 0 data` (no rule) measured 1.04 against hand 1.13 here, not section 7.1's 3.6x: this list is built in order by
@@ -352,7 +352,7 @@ unchanged.
   enclosing functions. ITER-b's state unboxing adds a second fault: the layout holds `next` as a struct while the closure captures a
   reference. **Not Iter only:** any case on the call of an unboxed Known worker whose alternative uses a pattern variable only in a
   closure (a recursive `pick g n` returning `A Int Int`, `case pick f n of A v w -> .. \() -> v ..`) failed the same way.
-* **Fix** (`Ficus.Mono.UnboxCapture`, hooks in Unbox): a variable captured by a clone that the alternative refers to is used (bound from
+* **Fix** (`Firmiana.Mono.UnboxCapture`, hooks in Unbox): a variable captured by a clone that the alternative refers to is used (bound from
   its slots); a struct field that some site binds to a reference variable captured by a closure, directly or through an alias
   (`let _pa = next`, the arguments of a lifted partial application `inside step next`), is a reference in the family's layout (the
   constructor leaf boxes the struct, one box per element for that consumer only). Programs without such a site: C unchanged (iterbid 228/228 with and without the List table, iter/iterfuse programs
@@ -368,7 +368,7 @@ unchanged.
   it: `..-` is one operator to the lexer (as with a negative end before). The arguments are evaluated in the order of the call
   (first, last, step), which only `Debug.log` can show.
 * **Count.** In the C and WASM builds `rangeBy` at `Int` and the sized integers is `rangeByCounted` of the overlay (`Spec.IterRange`): the
-  state of `rangeCounted`, the number of elements `distance / |step| + 1` in unsigned 64 bit arithmetic (`ficUnsignedDiv`, written in
+  state of `rangeCounted`, the number of elements `distance / |step| + 1` in unsigned 64 bit arithmetic (`fmnUnsignedDiv`, written in
   signed `Int`), then only `add x step`. The new functions stand at the end of the overlay, so the C of other programs keeps its positions. Only a step of 1 or -1 over a whole 64 bit domain has 2^64 elements (`whole`). Size hint `Just n`
   up to `maxInt`, so `Iter.toVector` allocates once. `Float`, `Float32` and JavaScript keep the generic form.
 * **Speed.** 1 to 6 * 10^8 by 3 through map and filter, user cycles, GCC / Clang: generic 1.23 / 1.22 G, counted 0.41 / 0.75 G, the loop
@@ -376,7 +376,7 @@ unchanged.
 * **Tests.** iter `Steps` and rejects; iterfuse `FuseStep` (must fuse), `StepEdges` (every step and start of the 8 bit types against a loop
   over `Int`; the ends of `Int` and `Word64`), `StepCounts` (`stepcounts.py`: 800 ranges of `Int` and `Word64` against Python). On
   JavaScript an `Int` is a double: the `Int end` lines of `StepEdges` are a known difference in `jsfeat.py`.
-* **Bounds tests of `Vector.get` in such loops:** made once before the loop since RANGE-3 (docs/RANGE-CHECKS-DESIGN.md, "As built"; `Ficus.Mono.RangeGuard`).
+* **Bounds tests of `Vector.get` in such loops:** made once before the loop since RANGE-3 (docs/RANGE-CHECKS-DESIGN.md, "As built"; `Firmiana.Mono.RangeGuard`).
 
 ## 8. Slice plan
 
@@ -385,8 +385,8 @@ Order follows rev 556 (ITER slices from 14 Dec). Each slice: own worktree, `bin/
 
 | slice | content | size | model | targeted gates |
 |---|---|---|---|---|
-| **ITER-a** core | `Step` module (`Step`, `Next`, `loop`) with T4's names; `Iter` library (`range`, `rangeBy`, `unfold`, `map`, `filter`, `take`, `zip`, `concatMap`, `foldl`, `foldlWhile`, `nth`, `toStream`); `toIter`/`fromIter` module functions for List/Array/Vector/Set/Dict; ranges over sized types and Float; `..` operator and `1..n` lexing in `.fic`; `HamNthIter.fic` unfused baseline | 2 sessions | Sonnet | `ficus-tests/iter` (Elm goldens, C and JS legs); elm-strict `..` refusal; suite byte identical; attach unchanged |
-| **ITER-b** fusion | K1, K2, K3 in Known; counters in `FICUS_KNOWN_STATS`; switch `FICUS_NO_ITERFUSE=1` | 2.5 to 3.5 | Opus High | **hamnthstream (d) <= 1.2 x (a) at 10^6 and 10^8** (10^9 queued for the night); chain benchmark; `FICUS_KNOWN_CHECK=1` and RcCheck on all iter cases; must-fuse and must-not-fuse groups; h16/stage2/known steps; suite and C of non-Iter programs byte identical |
+| **ITER-a** core | `Step` module (`Step`, `Next`, `loop`) with T4's names; `Iter` library (`range`, `rangeBy`, `unfold`, `map`, `filter`, `take`, `zip`, `concatMap`, `foldl`, `foldlWhile`, `nth`, `toStream`); `toIter`/`fromIter` module functions for List/Array/Vector/Set/Dict; ranges over sized types and Float; `..` operator and `1..n` lexing in `.fmn`; `HamNthIter.fmn` unfused baseline | 2 sessions | Sonnet | `firmiana-tests/iter` (Elm goldens, C and JS legs); elm-strict `..` refusal; suite byte identical; attach unchanged |
+| **ITER-b** fusion | K1, K2, K3 in Known; counters in `FIRMIANA_KNOWN_STATS`; switch `FIRMIANA_NO_ITERFUSE=1` | 2.5 to 3.5 | Opus High | **hamnthstream (d) <= 1.2 x (a) at 10^6 and 10^8** (10^9 queued for the night); chain benchmark; `FIRMIANA_KNOWN_CHECK=1` and RcCheck on all iter cases; must-fuse and must-not-fuse groups; h16/stage2/known steps; suite and C of non-Iter programs byte identical |
 | **ITER-c** vector collectors in place | `Vector.fromIter` preallocation; in place map rule (section 4); the three HOIST conditions checked by a test that reads the HOIST counters | 1 to 1.5 | Opus Medium | hoist1 step (17 cases, `vec_copy` equal); gourdon and sieve unchanged; Vector benchmarks above; `--san` |
 | **ITER-d** attached members | `fromIter`/`toIter` in `builtinHas` with the `BContainer` split; ambiguity error text; user members via G70 | 1 to 1.5 | Sonnet | a5/a4b/attach steps; iter member cases; typetests unchanged |
 | **ITER-e** List rewrite table | the fixed table, `tQuiet` as the Debug condition, direct-argument check | 1 to 1.5 | Opus Medium | Debug order cases against Elm; corpus (compat) unchanged; List chain benchmark reported |
@@ -400,9 +400,9 @@ direct argument (`Iter.foldlWith step g z s`), which W3 already specializes.
 
 ## 9. Questions for the user
 
-1. **Range sugar:** `a .. b` as an inclusive `.fic` operator desugaring to `Iter.range` (R1), with `1..n` lexed in `.fic`; step and
+1. **Range sugar:** `a .. b` as an inclusive `.fmn` operator desugaring to `Iter.range` (R1), with `1..n` lexed in `.fmn`; step and
    exclusive ranges as functions? *Recommend yes (R1).*
-2. **`[a .. b]`:** leave it an error in `.fic` too (it reads as a List)? *Recommend yes; `List.range` and `1 .. n |> List.fromIter`
+2. **`[a .. b]`:** leave it an error in `.fmn` too (it reads as a List)? *Recommend yes; `List.range` and `1 .. n |> List.fromIter`
    cover it.*
 3. **In place map (ITER-c):** only for length-preserving chains with `f : a -> a`, `filter` always into a fresh vector? *Recommend yes.*
 4. **T4 sharing:** the Haskell side gets a `Step` type with the same constructor names, mapped by the translation rule to `Step.Step`,

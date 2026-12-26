@@ -2,7 +2,7 @@
 
 **Bundle design.**
 - `page/packages.json` (the picker's list; `pg_pkglist.py` makes it from PG-PACKAGES.md): 107 packages offered, 122 releases with their dependencies. Sources come from the workspace's offline homes; the 109 also in `~/.elm` are identical. Kernel JS ships unchanged.
-- `pg_pkgs.py`: the WASM compiler, under node, builds every package's `artifacts-ficus.dat`, so bundles must be rebuilt with every WASM. Four packages (html-parser, elm-ui, elm-css, elm-syntax) overflow the page's 4 MB stack, so the builder is the same C relinked with 64 MB (deepest use 14.7 MB).
+- `pg_pkgs.py`: the WASM compiler, under node, builds every package's `artifacts-firmiana.dat`, so bundles must be rebuilt with every WASM. Four packages (html-parser, elm-ui, elm-css, elm-syntax) overflow the page's 4 MB stack, so the builder is the same C relinked with 64 MB (deepest use 14.7 MB).
 - One `pkg/<author>/<name>-<version>.tgz` each (elm.json, LICENSE, src, artifacts), and `pkg/index.json` (version, dependencies, size, hash).
 - The start project now uses the curated versions (json 1.1.4, html 1.0.1, virtual-dom 1.0.5); its 7 packages are in `home-prebuilt.tar`.
 
@@ -24,7 +24,7 @@ The 115 `.tgz` total 3,151,322. elm/browser is already in the start project; a f
 
 **Step 0** (a07152a9): online picker 16/16 Chrome, 16/16 Firefox; `pg_client` 136/0 Haskell and self-hosted.
 
-**Acceptance** (`ficus-tests/pg/pkgs/run.py`; programs generated into `programs.json`). Same `main.js` from native Haskell, native self-hosted and WASM with bundles, 10 of 10: elm-geometry, elm/browser, elm/http, elm/core, elm-css, elm-ui, webgl, elm-visualization, elm-playground, elm-syntax.
+**Acceptance** (`firmiana-tests/pg/pkgs/run.py`; programs generated into `programs.json`). Same `main.js` from native Haskell, native self-hosted and WASM with bundles, 10 of 10: elm-geometry, elm/browser, elm/http, elm/core, elm-css, elm-ui, webgl, elm-visualization, elm-playground, elm-syntax.
 
 **Browser** (`page/test/pg_pkgs_test.mjs`): 21/21 in Chrome 158 and Firefox 162. No bundle request at start; search; Add elm-geometry (index and 8 bundles, about 350 ms on localhost); compile and run; after a reload it compiles and Adds again with no request; a failed fetch leaves elm.json unchanged.
 PG-5's online picker (updated) 16/16, local picker 35/35, store, theme and page tests: 0 failed.
@@ -36,5 +36,5 @@ PG-5's online picker (updated) 16/16, local picker 35/35, store, theme and page 
 **Limits.**
 - **Chrome and Vector:** once the session's elm.json differs from the start project's (any Add, or a switch of project), the Vector overlay is type-checked again (2.1 MB of stack) and Chrome's Worker traps, until a reload with the start elm.json. Firefox is fine. The cause predates this slice (PG-2; PG-5's Add already changed elm.json). Fix: bound the type checker's recursion.
 - elm.json naming another version (a project saved with elm/json 1.1.3) is refused with a message; there is no solver.
-- Elm packages from the list only: no git or ficus-lang packages.
+- Elm packages from the list only: no git or firmiana-lang packages.
 - A static host must serve `.tgz` as is, or with Content-Encoding (both are read).

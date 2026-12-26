@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""case_lib.py DIR: in DIR/src/Parse.fic and ParseLoop.fic (a copy of bench/morphic/common), write `Maybe.andThen` and `Maybe.map` of a
+"""case_lib.py DIR: in DIR/src/Parse.fmn and ParseLoop.fmn (a copy of bench/morphic/common), write `Maybe.andThen` and `Maybe.map` of a
 parser's result as `case`. What CR-4 of docs/notes/CLO-RET.md would do in the compiler; the note's figures for calc have this edit."""
 import os, sys
 
@@ -24,7 +24,7 @@ POST = ("""            parseFrom i s p
 
 def edit(directory):
     for module in ("Parse", "ParseLoop"):
-        path = os.path.join(directory, "src", module + ".fic")
+        path = os.path.join(directory, "src", module + ".fmn")
         text = open(path).read()
         for old, alternative in (MAP, THEN, PRE):
             if text.count(old) != 1: sys.exit(path + ": expected once: " + old)

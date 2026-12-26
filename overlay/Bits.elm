@@ -1,6 +1,6 @@
 module Bits exposing ((&&&), (|||), (^^^), (<<<), (>>>))
 
-{-| Ficus (BITOPS): the bitwise operators of `.fic` modules. A `.fic` module has them without an import; a module `Bits` of
+{-| Firmiana (BITOPS): the bitwise operators of `.fmn` modules. A `.fmn` module has them without an import; a module `Bits` of
 the project or of a package wins over this one.
 
 `x &&& y`, `x ||| y` and `x ^^^ y` call the attached functions `and`, `or` and `xor` of the type of `x`. `x <<< n` is
@@ -11,43 +11,43 @@ functions have them.
 import Basics exposing (Int)
 
 
-infix right 7 (&&&) = ficAnd
-infix right 6 (^^^) = ficXor
-infix right 5 (|||) = ficOr
-infix left  8 (<<<) = ficShiftLeft
-infix left  8 (>>>) = ficShiftRight
+infix right 7 (&&&) = fmnAnd
+infix right 6 (^^^) = fmnXor
+infix right 5 (|||) = fmnOr
+infix left  8 (<<<) = fmnShiftLeft
+infix left  8 (>>>) = fmnShiftRight
 
 
-ficAnd : a -> a -> a
+fmnAnd : a -> a -> a
     where
         a has and as andMember : a -> a -> a
-ficAnd x y =
+fmnAnd x y =
     andMember x y
 
 
-ficOr : a -> a -> a
+fmnOr : a -> a -> a
     where
         a has or as orMember : a -> a -> a
-ficOr x y =
+fmnOr x y =
     orMember x y
 
 
-ficXor : a -> a -> a
+fmnXor : a -> a -> a
     where
         a has xor as xorMember : a -> a -> a
-ficXor x y =
+fmnXor x y =
     xorMember x y
 
 
-ficShiftLeft : a -> Int -> a
+fmnShiftLeft : a -> Int -> a
     where
         a has shiftLeftBy as shiftLeftMember : Int -> a -> a
-ficShiftLeft x n =
+fmnShiftLeft x n =
     shiftLeftMember n x
 
 
-ficShiftRight : a -> Int -> a
+fmnShiftRight : a -> Int -> a
     where
         a has shiftRightBy as shiftRightMember : Int -> a -> a
-ficShiftRight x n =
+fmnShiftRight x n =
     shiftRightMember n x

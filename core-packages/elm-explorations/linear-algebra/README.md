@@ -1,14 +1,14 @@
-# elm-explorations/linear-algebra, Ficus core package
+# elm-explorations/linear-algebra, Firmiana core package
 
 The four modules (`Math.Vector2/3/4`, `Math.Matrix4`) of `elm-explorations/linear-algebra` **1.0.3** without kernel code,
 copied unchanged from `ficus-lang/linear-algebra@ebb2410` (a private repository; PKG-la). Its README
 there has the representation, the differences from the original (only visible through `Debug`) and the tests.
 
 In a build to C or WASM of a project whose `elm.json` depends on `elm-explorations/linear-algebra` at a version in
-**`1.0.0 <= v < 2.0.0`** (table: `builder/src/Ficus/CorePackages.hs`), these modules are compiled in place of the Elm package.
-JavaScript builds use the original package. `"ficus-core-packages": false` in the project's `elm.json` turns this off.
+**`1.0.0 <= v < 2.0.0`** (table: `builder/src/Firmiana/CorePackages.hs`), these modules are compiled in place of the Elm package.
+JavaScript builds use the original package. `"firmiana-core-packages": false` in the project's `elm.json` turns this off.
 
-Gate step: `corepkg-la` (`ficus-tests/corepkg-la/`). Licence: BSD-3-Clause (`LICENSE`).
+Gate step: `corepkg-la` (`firmiana-tests/corepkg-la/`). Licence: BSD-3-Clause (`LICENSE`).
 
 The arithmetic is translated from the original's `src/Elm/Kernel/MJS.js`, which carries this notice:
 

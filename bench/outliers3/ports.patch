@@ -1,6 +1,6 @@
-### favec: bench/clbg/fasta/src/Main.fic
---- a/bench/clbg/fasta/src/Main.fic
-+++ b/bench/clbg/fasta/src/Main.fic
+### favec: bench/clbg/fasta/src/Main.fmn
+--- a/bench/clbg/fasta/src/Main.fmn
++++ b/bench/clbg/fasta/src/Main.fmn
 @@ -89,10 +89,10 @@
  
  
@@ -36,9 +36,9 @@
  
  
  unlines : List String -> String
-### kn1: bench/clbg/k-nucleotide/src/Main.fic
---- a/bench/clbg/k-nucleotide/src/Main.fic
-+++ b/bench/clbg/k-nucleotide/src/Main.fic
+### kn1: bench/clbg/k-nucleotide/src/Main.fmn
+--- a/bench/clbg/k-nucleotide/src/Main.fmn
++++ b/bench/clbg/k-nucleotide/src/Main.fmn
 @@ -5,6 +5,7 @@
  -}
  
@@ -71,9 +71,9 @@
              in
              if lengthLeft > 1 then
                  count (i + 1) key2 mask (lengthLeft - 1) codes keys counts used
-### kn2: bench/clbg/k-nucleotide/src/Main.fic
---- a/bench/clbg/k-nucleotide/src/Main.fic
-+++ b/bench/clbg/k-nucleotide/src/Main.fic
+### kn2: bench/clbg/k-nucleotide/src/Main.fmn
+--- a/bench/clbg/k-nucleotide/src/Main.fmn
++++ b/bench/clbg/k-nucleotide/src/Main.fmn
 @@ -5,6 +5,7 @@
  -}
  
@@ -275,9 +275,9 @@
  
              else
                  0
-### fkp8: bench/clbg/fannkuch-redux/src/Main.fic
---- a/bench/clbg/fannkuch-redux/src/Main.fic
-+++ b/bench/clbg/fannkuch-redux/src/Main.fic
+### fkp8: bench/clbg/fannkuch-redux/src/Main.fmn
+--- a/bench/clbg/fannkuch-redux/src/Main.fmn
++++ b/bench/clbg/fannkuch-redux/src/Main.fmn
 @@ -7,13 +7,14 @@
  import Console
  import Task exposing (Task)
@@ -396,9 +396,9 @@
  
  
  run : Int -> Task String ()
-### nql: bench/morphic/nqueens_functional/src/Main.fic
---- a/bench/morphic/nqueens_functional/src/Main.fic
-+++ b/bench/morphic/nqueens_functional/src/Main.fic
+### nql: bench/morphic/nqueens_functional/src/Main.fmn
+--- a/bench/morphic/nqueens_functional/src/Main.fmn
++++ b/bench/morphic/nqueens_functional/src/Main.fmn
 @@ -7,67 +7,52 @@
  
  import Cli

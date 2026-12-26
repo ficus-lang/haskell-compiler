@@ -71,7 +71,7 @@ import qualified Reporting.Annotation as A
 -- PARSER
 
 
--- T5-A1: a first order step type (rank 1, so it can be translated to Ficus).
+-- T5-A1: a first order step type (rank 1, so it can be translated to Firmiana).
 -- The parser stays in IO: names and strings are copied out of the buffer.
 
 

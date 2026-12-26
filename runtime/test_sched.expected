@@ -31,5 +31,5 @@ tick 0
 tick 0
 woke 0
 stop 0
-FIC_STATS: allocs 138 live 0 peak 21 dup 116 drop 175 free_slow 113 reuse_hit 0 reuse_miss 0 inplace 0 copied 0 pap_steal 0 clo_steal 0 vec_copy 0
+FMN_STATS: allocs 138 live 0 peak 21 dup 116 drop 175 free_slow 113 reuse_hit 0 reuse_miss 0 inplace 0 copied 0 pap_steal 0 clo_steal 0 vec_copy 0
 clock 110 timers 0

@@ -13,9 +13,9 @@ licence text stays because section 6 refers to it).
 T
 sub1(qr/\(the build uses Alpine Linux 3\.20's package of GMP 6\.3\.0, unmodified\)/, "(the build uses the copy that comes with GHC 9.10.3, unmodified)");
 sub1(qr/WRITTEN OFFER\..*?cost of providing the copy\.\n/s, <<'T');
-RELINKING. The complete source of ficus and its build scripts are public at https://github.com/ficus-lang/haskell-compiler
-at the tagged release commit of this build (`ficus version` prints that commit), and cabal.project.freeze there names every
-library version, so ficus can be built and linked again with a modified version of GMP.
+RELINKING. The complete source of fmn and its build scripts are public at https://github.com/firmiana-lang/haskell-compiler
+at the tagged release commit of this build (`fmn version` prints that commit), and cabal.project.freeze there names every
+library version, so fmn can be built and linked again with a modified version of GMP.
 
 WRITTEN OFFER. That source and those build scripts are also available on request from the person who sent you this
 tarball. The offer is valid for at least three years from the date you received the tarball, at no more than the cost of

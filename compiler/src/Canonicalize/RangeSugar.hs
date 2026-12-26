@@ -1,5 +1,5 @@
 {-# OPTIONS_GHC -Wall #-}
--- Ficcus (ITER-a, docs/ITER-DESIGN.md section 6): `a .. b` in the operator chain of a `.fic` module. It takes part in the
+-- Ficcus (ITER-a, docs/ITER-DESIGN.md section 6): `a .. b` in the operator chain of a `.fmn` module. It takes part in the
 -- precedence rules as a non-associative operator of precedence 4 (that of the comparisons): `0 .. n - 1` is
 -- `0 .. (n - 1)`, `1 .. n |> Iter.sum` is `(1 .. n) |> Iter.sum`. The result is the call `Iter.range a b`, through the
 -- import that Parse.RangeImport adds, so `range`'s attached function constraints are resolved as for a written call.
@@ -38,14 +38,14 @@ isRange op =
 
 
 -- | the operator of the chain. `..` is there when the module `Iter` behind the added import is the core one (it exposes
--- `ficIterOverlay`; a module `Iter` of the project or of a package wins over the core one and has no range operator)
+-- `fmnIterOverlay`; a module `Iter` of the project or of a package wins over the core one and has no range operator)
 findBinop :: A.Region -> Env.Env -> Op.Name -> Result.Result i w Error.Error Env.Binop
 findBinop region env@(Env.Env home _ _ _ _ qvs _ _) op
   | not (isRange op) = Env.findBinop region env op
   | maybe False (Map.member marker) (Map.lookup RangeImport.prefix qvs) = Result.ok (placeholder home)
   | otherwise = Result.throw (Error.NotFoundBinop region op Set.empty)
   where
-    marker = N.fromString (S.fromChars "ficIterOverlay")
+    marker = N.fromString (S.fromChars "fmnIterOverlay")
 
 
 -- | only the precedence and associativity are used: `rewrite` replaces the node that carries the rest

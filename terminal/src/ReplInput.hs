@@ -11,7 +11,7 @@ module ReplInput
   where
 
 -- WIN-D4b1: the line input of `repl`, out of Repl, which t5 translates. This is the Haskell compiler's (Haskeline: history file, arrow keys,
--- completion, prefilled text, Ctrl+C that drops a line); ficus-tools/t5/kernel/Terminal/ReplInput.fic is the translated compiler's twin
+-- completion, prefilled text, Ctrl+C that drops a line); firmiana-tools/t5/kernel/Terminal/ReplInput.fmn is the translated compiler's twin
 -- (plain lines). The Haskell compiler evaluates in its own process (`childEval`), the translated one in a child.
 --
 -- System.Console.Haskeline.IO runs an InputT action in a thread of its own and Haskeline's Ctrl+C handler (withInterrupt) is installed by the

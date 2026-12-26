@@ -1,0 +1,5 @@
+{
+    "firmiana": {
+        "c-ffi": { "sources": ["c/shim.c"] }
+    }
+}

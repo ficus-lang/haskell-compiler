@@ -1,7 +1,7 @@
-# ANN-js: how much of Ficus's JavaScript equals Elm 0.19.3's (2026-12-11)
+# ANN-js: how much of Firmiana's JavaScript equals Elm 0.19.3's (2026-12-11)
 
-For announcement claim 1 (drafts row 1). Ficus: `bin/elmficHead` (d2557145). Elm: `bin/elm0193`.
-Script: `ficus-tests/ann_js.py` (`--work DIR`, `--summary`).
+For announcement claim 1 (drafts row 1). Firmiana: `bin/elmficHead` (d2557145). Elm: `bin/elm0193`.
+Script: `firmiana-tests/ann_js.py` (`--work DIR`, `--summary`).
 
 ## Method
 
@@ -22,8 +22,8 @@ Script: `ficus-tests/ann_js.py` (`--work DIR`, `--summary`).
 | byte-identical (every mode that compiles) | **1128** (59.0%) |
 | differ only by intended fixes | **781** (40.8%) |
 | differ in any other way | **0** |
-| Ficus refuses | **3** (0.16%) |
-| Elm refuses, Ficus accepts | **0** |
+| Firmiana refuses | **3** (0.16%) |
+| Elm refuses, Firmiana accepts | **0** |
 | not compared: a dependency is not cached | 59 |
 | not compared: both refuse the package | 7 |
 
@@ -48,7 +48,7 @@ compared in dev mode only.
 A package can have more than one. 461 have only the setter guards, which every program that sets a DOM property or
 attribute gets.
 
-## Ficus refuses (3, one cause)
+## Firmiana refuses (3, one cause)
 
 - `mdgriffith/elm-markup` 3.0.1: TYPE MISMATCH in `src/Mark/Edit.elm`.
 - `the-sett/salix`, `the-sett/salix-aws-spec`: only because they depend on elm-markup.
@@ -69,8 +69,8 @@ dillonkearns/elm-review-no-primitive-type-alias) and compiled identically when r
 
 ## Proposed wording
 
-> We compiled 1,912 published Elm packages with both Elm 0.19.3 and Ficus. The JavaScript is byte-identical on 1,128
-> of 1,912. On another 781 the only differences are our deliberate fixes for known Elm bugs. The remaining 3 Ficus
+> We compiled 1,912 published Elm packages with both Elm 0.19.3 and Firmiana. The JavaScript is byte-identical on 1,128
+> of 1,912. On another 781 the only differences are our deliberate fixes for known Elm bugs. The remaining 3 Firmiana
 > rejects, because of a type error in one library that Elm 0.19.3 fails to catch.
 
 Short form: "byte-identical JavaScript on 1,128 of 1,912 packages; every other difference is a deliberate bug fix"

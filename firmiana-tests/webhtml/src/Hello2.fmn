@@ -1,0 +1,12 @@
+module Hello2 exposing (main)
+
+-- WEB-html: `fmn make src/Hello.fmn` with src/Hello.fmn is a second Cli entry: several executables, an error asking for --output.
+
+import Cli
+import Console
+import Task
+
+
+main : Cli.Program
+main =
+    Cli.program identity (Console.printLine "hello from Cli" |> Task.map (\_ -> 0))

@@ -2,14 +2,14 @@
 
 **New: this chapter and the C interface are open to change.** Tell us where it is wrong or hard.
 
-A `.fic` module can declare functions that you write in C, in a small file (the *shim*) which includes `fic_ffi.h`
+A `.fmn` module can declare functions that you write in C, in a small file (the *shim*) which includes `fmn_ffi.h`
 and which the project file names. This works for native, WASM and Windows programs, not for JavaScript (7.7).
 
 ## 7.1 A first extern
 
-In a new project (`ficus init`), replace `src/Main.fic` with:
+In a new project (`fmn init`), replace `src/Main.fmn` with:
 
-<!-- guide: f-first/Main.fic -->
+<!-- guide: f-first/Main.fmn -->
 ```elm
 module Main exposing (main)
 
@@ -33,38 +33,38 @@ run =
         |> Task.map (\_ -> 0)
 ```
 
-`"demo_add"` is the name of the C function, `add` the Ficus name. Write the function in `c/shim.c`:
+`"demo_add"` is the name of the C function, `add` the Firmiana name. Write the function in `c/shim.c`:
 
 <!-- guide: f-first/c/shim.c -->
 ```c
-#include "fic_ffi.h"
+#include "fmn_ffi.h"
 
 int64_t demo_add(int64_t a, int64_t b) {
   return a + b;
 }
 ```
 
-There is nothing to copy: `ficus` finds the header in the download (`share/ficus/include`). A `fic_ffi.h` beside the
-shim or in `include-dirs` wins over it, so delete an old copy. A `ficus` built from source, without `share/ficus`, needs
-`runtime/fic_ffi.h` beside the shim.
+There is nothing to copy: `fmn` finds the header in the download (`share/firmiana/include`). A `fmn_ffi.h` beside the
+shim or in `include-dirs` wins over it, so delete an old copy. A `fmn` built from source, without `share/firmiana`, needs
+`runtime/fmn_ffi.h` beside the shim.
 
-Add a `"ficus"` member to `elm.json`, after the other members (mind the comma before it):
+Add a `"firmiana"` member to `elm.json`, after the other members (mind the comma before it):
 
 <!-- guide: f-first/cffi.json -->
 ```json
-    "ficus": {
+    "firmiana": {
         "c-ffi": { "sources": ["c/shim.c"] }
     }
 ```
 
-`ficus run src/Main.fic` prints:
+`fmn run src/Main.fmn` prints:
 
 <!-- guide-out: f-first -->
 ```text
 42
 ```
 
-`--output=app` with `ficus make` writes a native program (`--optimize` for the fast production build). A project with C sources of
+`--output=app` with `fmn make` writes a native program (`--optimize` for the fast production build). A project with C sources of
 its own is never compiled by `tcc` unless you ask for it with `--cc=tcc`: your C may need more than `tcc` offers.
 
 ## 7.2 The project file
@@ -83,23 +83,23 @@ Shims use the program's C compiler (`--cc`, `$CC`, else `cc`). Packages cannot c
 
 ## 7.3 Types
 
-The compiler decides the C signature from the Ficus type:
+The compiler decides the C signature from the Firmiana type:
 
-| Ficus | C argument | C result |
+| Firmiana | C argument | C result |
 |---|---|---|
 | `Int`; `Int8` to `Int32`; `Word8` to `Word64` | `int64_t`; `int8_t` to `int32_t`; `uint8_t` to `uint64_t` | the same |
 | `Float`; `Float32` | `double`; `float` | the same |
 | `Bool` | `int`, 0 or 1 | `int`, non zero is `True` |
 | `Char` | `uint32_t`, a code point | the same; invalid becomes U+FFFD |
-| `String` | `const char *p, size_t n` | `fic_str` from `fic_ffi_string` |
-| `Vector a`, `a` a number type above | `const T *data, size_t len` | `fic_ffi_vec` from `fic_ffi_vector_alloc` |
-| `Bytes` | `const uint8_t *data, size_t len` | `fic_ffi_bytes_t` from `fic_ffi_bytes` |
+| `String` | `const char *p, size_t n` | `fmn_str` from `fmn_ffi_string` |
+| `Vector a`, `a` a number type above | `const T *data, size_t len` | `fmn_ffi_vec` from `fmn_ffi_vector_alloc` |
+| `Bytes` | `const uint8_t *data, size_t len` | `fmn_ffi_bytes_t` from `fmn_ffi_bytes` |
 | `( a, b )`, `( a, b, c )` | refused | `void`; out pointers after the arguments |
 | `Maybe a` | refused | `int`, 0 is `Just`; an out pointer after the arguments |
 
 Records, lists, custom types, functions and `()` are refused.
 
-<!-- guide: f-types/Main.fic -->
+<!-- guide: f-types/Main.fmn -->
 ```elm
 extern "demo_isqrt" isqrt : Int -> Maybe Int
 
@@ -131,11 +131,11 @@ void demo_divmod(int64_t a, int64_t b, int64_t *q, int64_t *r) {
 <!-- guide: f-types/c/shim.c -->
 ```c
 /* a Vector result: allocate it, fill it, return it */
-fic_ffi_vec demo_squares(int64_t n) {
+fmn_ffi_vec demo_squares(int64_t n) {
   int64_t *out;
-  fic_ffi_vec v;
-  if (n < 0) fic_ffi_crash("demo_squares: negative length");
-  v = fic_ffi_vector_alloc(FIC_EL_I64, (size_t)n, (void **)&out);
+  fmn_ffi_vec v;
+  if (n < 0) fmn_ffi_crash("demo_squares: negative length");
+  v = fmn_ffi_vector_alloc(FMN_EL_I64, (size_t)n, (void **)&out);
   for (int64_t i = 0; i < n; i++) out[i] = i * i;
   return v;
 }
@@ -146,12 +146,12 @@ fic_ffi_vec demo_squares(int64_t n) {
 **Arguments are borrowed.** A `String`, `Vector` or `Bytes` argument is valid only during the call: do not change it, keep
 the pointer or free it. A `String` is UTF-8 **without a terminating NUL**, so do not give `p` to `strlen` or `fopen`.
 
-**Results are new.** `fic_ffi_string` copies your bytes (invalid UTF-8 becomes U+FFFD), so your buffer stays yours. Return
-each vector from `fic_ffi_vector_alloc` exactly once. Never free a result: the program does.
+**Results are new.** `fmn_ffi_string` copies your bytes (invalid UTF-8 becomes U+FFFD), so your buffer stays yours. Return
+each vector from `fmn_ffi_vector_alloc` exactly once. Never free a result: the program does.
 
 <!-- guide: f-strings/c/shim.c -->
 ```c
-  out = fic_ffi_string(buf, n);   /* copies the bytes */
+  out = fmn_ffi_string(buf, n);   /* copies the bytes */
   free(buf);
   return out;
 ```
@@ -163,7 +163,7 @@ the compiler may drop, reorder or repeat the call. With worker threads it can ru
 
 C with effects is an `extern task`; it runs each time the task runs.
 
-<!-- guide: f-task/Main.fic -->
+<!-- guide: f-task/Main.fmn -->
 ```elm
 extern task "demo_getenv" getEnv : String -> Task String String
 ```
@@ -173,15 +173,15 @@ The shim returns 0 to succeed with `*ok`, any other value to fail with `*err`:
 <!-- guide: f-task/c/shim.c -->
 ```c
 /* 0: succeed with *ok. 1: fail with *err */
-int demo_getenv(const char *p, size_t n, fic_str *ok, fic_str *err) {
+int demo_getenv(const char *p, size_t n, fmn_str *ok, fmn_str *err) {
   char name[256];
   const char *value;
-  if (n >= sizeof name) { *err = fic_ffi_string("name too long", 13); return 1; }
+  if (n >= sizeof name) { *err = fmn_ffi_string("name too long", 13); return 1; }
   memcpy(name, p, n);
   name[n] = 0;   /* a String argument has no NUL of its own */
   value = getenv(name);
-  if (value == NULL) { *err = fic_ffi_string("not set", 7); return 1; }
-  *ok = fic_ffi_string(value, strlen(value));
+  if (value == NULL) { *err = fmn_ffi_string("not set", 7); return 1; }
+  *ok = fmn_ffi_string(value, strlen(value));
   return 0;
 }
 ```
@@ -191,10 +191,10 @@ that thread wait.
 
 ### A task that answers from another thread
 
-For long work, use `extern task async`: the shim gets a token `pt`, returns `FIC_FFI_PENDING`, and the token is completed
+For long work, use `extern task async`: the shim gets a token `pt`, returns `FMN_FFI_PENDING`, and the token is completed
 exactly once, later.
 
-<!-- guide: f-thread/Main.fic -->
+<!-- guide: f-thread/Main.fmn -->
 ```elm
 extern task async "demo_count" countPrimes : Int -> Task String Int
 ```
@@ -204,9 +204,9 @@ extern task async "demo_count" countPrimes : Int -> Task String Int
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
-#include "fic_ffi.h"
+#include "fmn_ffi.h"
 
-typedef struct { int64_t limit; fic_ffi_pending pt; } Job;
+typedef struct { int64_t limit; fmn_ffi_pending pt; } Job;
 ```
 
 <!-- guide: f-thread/c/shim.c -->
@@ -219,7 +219,7 @@ static void *work(void *arg) {
     while (d * d <= n && n % d != 0) d++;
     found += d * d > n;
   }
-  fic_ffi_succeed_int(job->pt, found);   /* allowed from any thread */
+  fmn_ffi_succeed_int(job->pt, found);   /* allowed from any thread */
   free(job);
   return NULL;
 }
@@ -227,12 +227,12 @@ static void *work(void *arg) {
 
 <!-- guide: f-thread/c/shim.c -->
 ```c
-static int failed(fic_str *err, const char *why) {
-  *err = fic_ffi_string(why, strlen(why));
+static int failed(fmn_str *err, const char *why) {
+  *err = fmn_ffi_string(why, strlen(why));
   return 1;
 }
 
-int demo_count(int64_t limit, int64_t *ok, fic_str *err, fic_ffi_pending pt) {
+int demo_count(int64_t limit, int64_t *ok, fmn_str *err, fmn_ffi_pending pt) {
   pthread_t thread;
   Job *job;
   (void)ok;   /* the result comes from the thread */
@@ -243,7 +243,7 @@ int demo_count(int64_t limit, int64_t *ok, fic_str *err, fic_ffi_pending pt) {
   job->pt = pt;
   if (pthread_create(&thread, NULL, work, job) != 0) { free(job); return failed(err, "no thread"); }
   pthread_detach(thread);
-  return FIC_FFI_PENDING;
+  return FMN_FFI_PENDING;
 }
 ```
 
@@ -256,34 +256,34 @@ Add `"cflags": ["-pthread"], "ldflags": ["-pthread"]` to
 negative limit
 ```
 
-On your own threads call only `fic_ffi_succeed...`, `fic_ffi_fail_...` and `fic_post`; `fic_ffi_string` and the other
-builders belong to the program's thread. `fic_ffi_on_cancel` tells the shim that the waiting process was killed.
+On your own threads call only `fmn_ffi_succeed...`, `fmn_ffi_fail_...` and `fmn_post`; `fmn_ffi_string` and the other
+builders belong to the program's thread. `fmn_ffi_on_cancel` tells the shim that the waiting process was killed.
 
 ## 7.6 Errors
 
 Return `Maybe` when a pure function can fail, and fail the task with your error type in a task. For a state that cannot
-happen, `fic_ffi_crash("message")` ends the program, as `Debug.todo` does. A crash in C gets no help from Ficus: build with
+happen, `fmn_ffi_crash("message")` ends the program, as `Debug.todo` does. A crash in C gets no help from Firmiana: build with
 `--debug --output=app` and use `gdb`.
 
 ## 7.7 What does not work
 
 - **JavaScript.** `--output=x.js`, `x.html` and `--debug` pages stop with `C FFI NOT AVAILABLE` if the program reaches an
-  extern; so does `ficus make` of a page program when wasi-sdk is not found.
+  extern; so does `fmn make` of a page program when wasi-sdk is not found.
 - **WASM** (`--target=wasm`): `extern` and `extern task` work, and the shims are compiled with wasi-sdk, so they can use only
   what WASI offers. `extern task async` is refused.
 - **Windows** (`--target=win64`): all three kinds build, and their test cases passed on real Windows 11; Windows 10 is untested.
-  The shims are compiled with llvm-mingw. `fic_ffi_watch` takes other parameters there; see the header.
-- **Tests:** `ficus test` builds your shims too, also with `--target=wasm`.
-- `.elm` files cannot declare `extern`; C cannot call Ficus functions.
+  The shims are compiled with llvm-mingw. `fmn_ffi_watch` takes other parameters there; see the header.
+- **Tests:** `fmn test` builds your shims too, also with `--target=wasm`.
+- `.elm` files cannot declare `extern`; C cannot call Firmiana functions.
 
 ## 7.8 A wrong shim can break memory safety
 
-**Nothing checks your C against the Ficus type.** If `demo_add` takes `double` while the
-Ficus type says `Int`, the program still builds, and prints garbage. Writing into an argument, keeping its pointer, writing past
+**Nothing checks your C against the Firmiana type.** If `demo_add` takes `double` while the
+Firmiana type says `Int`, the program still builds, and prints garbage. Writing into an argument, keeping its pointer, writing past
 a vector or freeing a result can corrupt the program far from the shim. Compare your signatures with the compiler's:
 
 ```sh
-ficus make src/Main.fic --output=x.c && grep "fic_ffi_ extern" x.c
+fmn make src/Main.fmn --output=x.c && grep "fmn_ffi_ extern" x.c
 ```
 
-This lists plain externs only (the `fic_io_` ones are Ficus's own). For tasks, follow 7.5 and `fic_ffi.h`.
+This lists plain externs only (the `fmn_io_` ones are Firmiana's own). For tasks, follow 7.5 and `fmn_ffi.h`.

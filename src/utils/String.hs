@@ -359,7 +359,7 @@ dropBytes (I# n) (String ba) =
 
 
 
--- CS-2: places in a long text (Ficus.Mono.CGen.Items)
+-- CS-2: places in a long text (Firmiana.Mono.CGen.Items)
 
 
 -- | the byte at a place, -1 outside

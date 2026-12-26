@@ -1,4 +1,4 @@
-// gen_fdlibm_test.js: test inputs and node's results for the Float functions of fic_fdlibm.h (decision L18).
+// gen_fdlibm_test.js: test inputs and node's results for the Float functions of fmn_fdlibm.h (decision L18).
 //   node gen_fdlibm_test.js bin DIR N [SEED]   one file per function in DIR: N records of (x, [y,] result) as little endian doubles
 //   node gen_fdlibm_test.js embed N            the C header test_fdlibm_cases.h (N random inputs per function, plus the edge values)
 const fs = require('fs');

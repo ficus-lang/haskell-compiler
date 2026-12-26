@@ -1,6 +1,6 @@
 -- T5-A5: what the two implementations of ThreadSafe.Fork (src/threaded, src/sequential) share: the context added to an
 -- exception that leaves a forked action. T5-src2: also what Reporting asks about an exception of any type. The port has one type
--- for the failures of an action, not GHC's classes, so this module is written by hand there (ficus-tools/t5/kernel).
+-- for the failures of an action, not GHC's classes, so this module is written by hand there (firmiana-tools/t5/kernel).
 module ThreadSafe.Context
   ( recrashWith
   , isInterrupt

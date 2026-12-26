@@ -27,7 +27,7 @@ import qualified Root as R
 run :: () -> InitFiles.Flags -> IO ()
 run () flags =
   Reporting.attempt Exit.initToReport $
-  do  exists <- (||) <$> Dir.doesFileExist "elm.json" <*> Dir.doesFileExist "ficus.json"   -- FFI-a2
+  do  exists <- (||) <$> Dir.doesFileExist "elm.json" <*> Dir.doesFileExist "firmiana.json"   -- FFI-a2
       if exists
         then return (Left Exit.InitAlreadyExists)
         else
@@ -92,7 +92,7 @@ init flags =
                         do  root <- R.pwd
                             Dir.createDirectoryIfMissing True (R.src root)
                             Outline.write writer root (InitFiles.outline flags directs indirects)
-                      -- DX0: src/Main.fic and .gitignore of an application (InitFiles)
+                      -- DX0: src/Main.fmn and .gitignore of an application (InitFiles)
                       written <- InitFiles.writeStarter flags "."
                       putStrLn ("Okay, I created " ++ concatMap (\f -> f ++ ", ") written ++ "elm.json. Now read that link!")
                       return (Right ())

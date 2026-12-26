@@ -1,4 +1,4 @@
-# TEST-1: `ficus test`
+# TEST-1: `fmn test`
 
 ## elm-test (node-test-runner 0.19.1-revision12)
 
@@ -11,7 +11,7 @@
 
 All the above, monochrome only. `Format`, `Monochrome`, `Highlightable` and `Diff` are copied (BSD-3) so failure texts are equal. Not copied: watch, colour, JSON/JUnit, globs in quotes, parallel workers, `init`, `install`.
 
-## Ficus has already
+## Firmiana has already
 
 `Test.Runner`, `runThunk` (no catch: a crash ends the run), `Debug.toString`, `Random`, `Cli`/`Console`, native and WASM builds.
 
@@ -19,12 +19,12 @@ All the above, monochrome only. `Format`, `Monochrome`, `Highlightable` and `Dif
 
 1. Find files; compile them (no output).
 2. Keep exposed values whose interface type is `Test` (replaces the run-time check).
-3. Write `elm-stuff/ficus-test/` (elm.json, `.fic` main, reporter).
+3. Write `elm-stuff/firmiana-test/` (elm.json, `.fmn` main, reporter).
 4. Build native (or `.wasm`, run by `wasmtime`), run, return its exit code.
 
 ## Slice 1 as built (2026-12-07)
 
-`terminal/src/FicusTest.hs`, `FicusTest/Find.hs`, `overlay/test/`. Gate step `test1`.
+`terminal/src/FirmianaTest.hs`, `FirmianaTest/Find.hs`, `overlay/test/`. Gate step `test1`.
 
 - **Seeds:** `Test.Runner.fnvHash` multiplies past 2^53 and relies on JavaScript's rounding. It now rounds as `Random.peel` does (L31); before, every fuzz test got other values. Proposed as part of L31.
 - **Equal to elm-test** (report byte for byte, each test's result; native and WASM): list-extra 219, elm-integer 134, elm-fast-dict 121, passing and with injected bugs. elm-pretty-printer 162 passing, native.

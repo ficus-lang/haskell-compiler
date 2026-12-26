@@ -1,0 +1,264 @@
+{
+  "description": "Firmiana acceptance subset: the tests of targets/suite.json that the Firmiana compiler can already compile (see docs/STAGE3-PLAN.md); run with run.sh",
+  "c_flags": [
+    "-std=c99",
+    "-pedantic",
+    "-Wall",
+    "-Wextra",
+    "-Wno-unused-function",
+    "-ffp-contract=off",
+    "-O2"
+  ],
+  "tests": [
+    {
+      "name": "fibonacci",
+      "elm": {
+        "dir": "fib",
+        "main": "src/Fibonacci.elm",
+        "js": "fib.js"
+      },
+      "c": {
+        "file": "fibonacci.c"
+      },
+      "fmn": "../fib/src/Fibonacci.fmn"
+    },
+    {
+      "name": "bintree",
+      "elm": {
+        "dir": "bintree",
+        "main": "src/BinaryTrees.elm",
+        "js": "bintree.js"
+      },
+      "c": {
+        "file": "bintree.c"
+      },
+      "fmn": "../bintree/src/BinaryTrees.fmn"
+    },
+    {
+      "name": "sievestream",
+      "elm": {
+        "dir": "sievestream",
+        "main": "src/SieveStream.elm",
+        "js": "prm.js"
+      },
+      "c": {
+        "file": "sievestream.c"
+      },
+      "large": {
+        "elm_sub": [
+          [
+            "cLIMIT = 1000000",
+            "cLIMIT = 100000000"
+          ]
+        ],
+        "c_args": [
+          "100000000"
+        ],
+        "elm_timeout": 600
+      },
+      "fmn": "../sievestream/src/SieveStream.fmn"
+    },
+    {
+      "name": "sievepq",
+      "elm": {
+        "dir": "sievepq",
+        "main": "src/SievePQ.elm",
+        "js": "prmpq.js"
+      },
+      "c": {
+        "file": "sievepq.c"
+      },
+      "large": {
+        "elm_sub": [
+          [
+            "cLIMIT = 1000000",
+            "cLIMIT = 100000000"
+          ]
+        ],
+        "c_args": [
+          "100000000"
+        ],
+        "elm_timeout": 600
+      },
+      "fmn": "../sievepq/src/SievePQ.fmn"
+    },
+    {
+      "name": "hamheap",
+      "elm": {
+        "dir": "hamheap",
+        "main": "src/HammingHeap.elm",
+        "js": "hamheap.js"
+      },
+      "c": {
+        "file": "hamheap.c"
+      },
+      "fmn": "../hamheap/src/HammingHeap.fmn"
+    },
+    {
+      "name": "hamming",
+      "elm": {
+        "dir": "ham",
+        "main": "src/Hamming.elm",
+        "js": "ham.js"
+      },
+      "c": {
+        "file": "hamming.c"
+      },
+      "fmn": "../ham/src/Hamming.fmn"
+    },
+    {
+      "name": "hamming_heap_records",
+      "elm": {
+        "dir": "ham",
+        "main": "src/Hamming.elm",
+        "js": "ham.js"
+      },
+      "c": {
+        "file": "hamming_heap.c"
+      },
+      "fmn": "../ham/src/Hamming.fmn"
+    },
+    {
+      "name": "hamvec",
+      "elm": {
+        "dir": "hamvec",
+        "main": "src/HammingVec.elm",
+        "js": "hamvec.js"
+      },
+      "c": {
+        "file": "hamvec.c"
+      },
+      "fmn": "../hamvec/src/HammingVec.fmn"
+    },
+    {
+      "name": "sieve_user",
+      "elm": {
+        "dir": "sieve",
+        "main": "src/Sieve.elm",
+        "js": "sieve.js"
+      },
+      "c": {
+        "file": "primebench.c",
+        "flags": [
+          "-DNUMLOOPS=1000"
+        ],
+        "sub": [
+          [
+            "\\s*for \\d+ loops in \\d+ milliseconds[^.]*\\.?",
+            "."
+          ]
+        ]
+      },
+      "fmn": "../sieve/src/Sieve.fmn"
+    },
+    {
+      "name": "sieve_plain",
+      "elm": {
+        "dir": "sieve",
+        "main": "src/Sieve.elm",
+        "js": "sieve.js"
+      },
+      "c": {
+        "file": "sieve_plain.c",
+        "flags": [
+          "-DNUMLOOPS=1000"
+        ],
+        "sub": [
+          [
+            "\\s*for \\d+ loops in \\d+ milliseconds[^.]*\\.?",
+            "."
+          ]
+        ]
+      },
+      "fmn": "../sieve/src/Sieve.fmn"
+    },
+    {
+      "name": "sieve_plain_hoist",
+      "elm": {
+        "dir": "sieve",
+        "main": "src/Sieve.elm",
+        "js": "sieve.js"
+      },
+      "c": {
+        "file": "sieve_plain.c",
+        "flags": [
+          "-DNUMLOOPS=1000",
+          "-DHOIST"
+        ],
+        "sub": [
+          [
+            "\\s*for \\d+ loops in \\d+ milliseconds[^.]*\\.?",
+            "."
+          ]
+        ]
+      },
+      "fmn": "../sieve/src/Sieve.fmn"
+    },
+    {
+      "name": "wordfreq",
+      "elm": {
+        "dir": "wordfreq",
+        "main": "src/WordFreq.elm",
+        "js": "wordfreq.js"
+      },
+      "c": {
+        "file": "wordfreq.c"
+      },
+      "fmn": "../wordfreq/src/WordFreq.fmn"
+    },
+    {
+      "name": "mandel",
+      "elm": {
+        "dir": "mandel",
+        "main": "src/Mandelbrot.elm",
+        "js": "mandel.js"
+      },
+      "c": {
+        "file": "mandel.c"
+      },
+      "fmn": "../mandel/src/Mandelbrot.fmn"
+    },
+    {
+      "name": "nbody",
+      "elm": {
+        "dir": "nbody",
+        "main": "src/NBody.elm",
+        "js": "nbody.js"
+      },
+      "c": {
+        "file": "nbody.c"
+      },
+      "san": {
+        "flags": [
+          "-DSTEPS=20000"
+        ],
+        "compare": false
+      },
+      "fmn": "../nbody/src/NBody.fmn"
+    },
+    {
+      "name": "fannkuch",
+      "elm": {
+        "dir": "fannkuch",
+        "main": "src/Fannkuch.elm",
+        "js": "fannkuch.js"
+      },
+      "c": {
+        "file": "fannkuch.c"
+      },
+      "fmn": "../fannkuch/src/Fannkuch.fmn"
+    },
+    {
+      "name": "spectral",
+      "elm": {
+        "dir": "spectral",
+        "main": "src/Spectral.elm",
+        "js": "spectral.js"
+      },
+      "c": {
+        "file": "spectral.c"
+      },
+      "fmn": "../spectral/src/Spectral.fmn"
+    }
+  ]
+}

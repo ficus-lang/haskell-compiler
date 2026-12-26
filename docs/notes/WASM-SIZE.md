@@ -6,7 +6,7 @@ gz is `gzip -9`, br is `brotli -q 11`.
 
 ## Summary
 
-- The largest cause is the allocator. `fic_alloc` is `always_inline`, and its copies are **half of the code section**
+- The largest cause is the allocator. `fmn_alloc` is `always_inline`, and its copies are **half of the code section**
   (1.34 of 2.68 MB). Making it a real function takes the site's module from 2.84 to 1.54 MB, gz 387 to 291 KB.
 - The second is copies of code. `Parser.Advanced` is 42 % of the code by itself: one parser lambda has 110 copies. They
   come from the Known pass (a combinator is copied for each call site with its known function arguments substituted),
@@ -34,13 +34,13 @@ gz is `gzip -9`, br is `brotli -q 11`.
 
 - The command was taken from `terminal/src/Wasm.hs` and confirmed with a `clang` wrapper in a stand-in
   `WASI_SDK_PATH` that logs its arguments. One clang call, one translation unit (`main.mjs.reactor.c` includes the
-  program's C): `--target=wasm32-wasip1 -std=c99 -ffp-contract=off -O2 -fno-jump-tables -DFIC_NO_BIG_STACK
+  program's C): `--target=wasm32-wasip1 -std=c99 -ffp-contract=off -O2 -fno-jump-tables -DFMN_NO_BIG_STACK
   -mexec-model=reactor -Wl,--stack-first -Wl,-z,stack-size=8388608 -Wl,--max-memory=4294967296 -Wl,--strip-all -lm`.
 - The site was built from a copy. The module is byte-identical to `website/build-wasm/main.wasm`.
 - Breakdown: `-Wl,--Map` (link map) and `llvm-dwarfdump --debug-line` on a `-gline-tables-only` link whose code section
-  has the same size. `wasm-objdump` and `twiggy` are not installed. Script: `ficus-tools/wasm/size/attrib.py`. Package,
+  has the same size. `wasm-objdump` and `twiggy` are not installed. Script: `firmiana-tools/wasm/size/attrib.py`. Package,
   module and source function come from the `/* cN package:Module.name */` comment above each definition in the C.
-- Trials: `ficus-tools/wasm/size/trials.py` (sizes) and `speed.py` (13 wasm-bench programs, wasmtime and node, best of 5,
+- Trials: `firmiana-tools/wasm/size/trials.py` (sizes) and `speed.py` (13 wasm-bench programs, wasmtime and node, best of 5,
   variants taking turns, output checked against the golden files); variants are in `variants.py`.
 
 ## Breakdown of the site's module (today)
@@ -57,7 +57,7 @@ program's lambdas are.
 |---|---:|---:|
 | program: closure entry wrappers | 1298071 | 48.5% |
 | program: generated functions | 822145 | 30.7% |
-| program: fic_init (all top level values, inlined) | 322469 | 12.1% |
+| program: fmn_init (all top level values, inlined) | 322469 | 12.1% |
 | libc and compiler-rt (dlmalloc, printf, float scan) | 43490 | 1.6% |
 | kernel elm/virtual-dom + elm/browser | 37619 | 1.4% |
 | program: other generated (main, per type helpers, ports) | 32095 | 1.2% |
@@ -70,9 +70,9 @@ program's lambdas are.
 | runtime: reference counting (out of line) | 3689 | 0.1% |
 | kernel elm/parser | 1629 | 0.1% |
 | kernel elm/url | 1512 | 0.1% |
-| runtime: core (fic_rt.h) | 799 | 0.0% |
-| runtime: core (fic_debug.h) | 573 | 0.0% |
-| runtime: core (fic_base.h) | 464 | 0.0% |
+| runtime: core (fmn_rt.h) | 799 | 0.0% |
+| runtime: core (fmn_debug.h) | 573 | 0.0% |
+| runtime: core (fmn_base.h) | 464 | 0.0% |
 | runtime: WASM host glue | 306 | 0.0% |
 
 ### Code by source line (an inlined function counts for itself)
@@ -82,7 +82,7 @@ program's lambdas are.
 | allocation | 1344804 | 50.3% |
 | program: elm/parser | 291557 | 10.9% |
 | reference counting: dup, drop, free, reuse | 245899 | 9.2% |
-| runtime: core (fic_rt.h) | 163155 | 6.1% |
+| runtime: core (fmn_rt.h) | 163155 | 6.1% |
 | no line | 149594 | 5.6% |
 | runtime: closures (pap, ap) | 98713 | 3.7% |
 | program: dillonkearns/elm-markdown | 89544 | 3.3% |
@@ -104,20 +104,20 @@ Reference counting, by function (inline copies):
 
 | family | bytes | share |
 |---|---:|---:|
-| fic_drop | 155958 | 5.8% |
-| fic_free_obj | 75525 | 2.8% |
-| fic_reuse | 6842 | 0.3% |
-| fic_drop_shared | 6048 | 0.2% |
+| fmn_drop | 155958 | 5.8% |
+| fmn_free_obj | 75525 | 2.8% |
+| fmn_reuse | 6842 | 0.3% |
+| fmn_drop_shared | 6048 | 0.2% |
 
 Per type dup and drop code written out in generated functions is counted with those functions.
 
-### Generated code by module (whole functions, without `fic_init`)
+### Generated code by module (whole functions, without `fmn_init`)
 
 | family | bytes | share |
 |---|---:|---:|
 | elm/parser:Parser.Advanced | 1114123 | 41.6% |
 | dillonkearns/elm-markdown:Markdown.Parser | 154815 | 5.8% |
-| author/project:SyntaxHighlight.Language.Fic | 106427 | 4.0% |
+| author/project:SyntaxHighlight.Language.Fmn | 106427 | 4.0% |
 | elm/core:List | 102891 | 3.8% |
 | dillonkearns/elm-markdown:Markdown.InlineParser | 86458 | 3.2% |
 | dillonkearns/elm-markdown:Markdown.Entity | 73213 | 2.7% |
@@ -156,9 +156,9 @@ Per type dup and drop code written out in generated functions is counted with th
 | elm/core:Dict.balance | 5 | 5 | 9858 | 0.4% |
 
 All copies of the first six have the same specialization key `()`: they are not type specializations. They come from
-`Ficus.Mono.Known` (H16 stage 1: a closure builder such as `map2 f pa pb` or `oneOf ps` is copied at the call site with
+`Firmiana.Mono.Known` (H16 stage 1: a closure builder such as `map2 f pa pb` or `oneOf ps` is copied at the call site with
 its known arguments, lifted lambdas included). In the generated C, `Parser.Advanced.lambda@281:13` has 442 definitions
-today, 36 with `FICUS_NO_KNOWN=1`, and 503 with the three Inline switches off (so Inline is not the source). The table
+today, 36 with `FIRMIANA_NO_KNOWN=1`, and 503 with the three Inline switches off (so Inline is not the source). The table
 counts only what reaches the module. `entry` and `entry_own` then compile each body twice.
 
 ### Data
@@ -166,18 +166,18 @@ counts only what reaches the module. `entry` and `entry_own` then compile each b
 | family | bytes | share |
 |---|---:|---:|
 | string literals | 47576 | 29.2% |
-| fic_upper_tab | 30500 | 18.7% |
-| fic_slower_tab | 28660 | 17.6% |
-| fic_lower_tab | 28660 | 17.6% |
+| fmn_upper_tab | 30500 | 18.7% |
+| fmn_slower_tab | 28660 | 17.6% |
+| fmn_lower_tab | 28660 | 17.6% |
 | closure code descriptors | 13680 | 8.4% |
 | cloN | 5448 | 3.3% |
-| fic_ignorable_tab | 3496 | 2.1% |
+| fmn_ignorable_tab | 3496 | 2.1% |
 
 The case tables are 92,572 raw / 23,629 gz / 9,471 br, about half of the data section's gz.
 
 ### bounce (today)
 
-Code section 536,485: generated functions 34.9 %, closure wrappers 21.8 %, `fic_init` 9.0 %, libc 8.1 %, virtual-dom and
+Code section 536,485: generated functions 34.9 %, closure wrappers 21.8 %, `fmn_init` 9.0 %, libc 8.1 %, virtual-dom and
 browser kernels 7.0 %, closures runtime 5.7 %. By source line: allocation 34.0 %, closures 9.9 %, reference counting
 8.9 %. `GraphicSVG` is 33 % of the code.
 
@@ -189,8 +189,8 @@ programs run 5 to 15 ms and mostly measure engine start. The machine was loaded 
 two runs agreed to 0.01 on the mean, single programs vary by about 10 %. A dash: not timed.
 
 Names: `X-ool` = that runtime function made `noinline` in a copy of the generated C; `alloc-refill-ool` = the pool pop
-stays inline, an empty free list is a call; `init-cold` = top level values use the existing `fic_alloc_cold`; `no-packing`
-= `wasm-opt --skip-pass=memory-packing` (same code, only the data differs); `no-...` = `FICUS_NO_...` set for the compile.
+stays inline, an empty free list is a call; `init-cold` = top level values use the existing `fmn_alloc_cold`; `no-packing`
+= `wasm-opt --skip-pass=memory-packing` (same code, only the data differs); `no-...` = `FIRMIANA_NO_...` set for the compile.
 
 #### One change at a time: flags and link
 
@@ -306,7 +306,7 @@ generation, not in flags:
 
 1. Copies of the parser lambdas. With today's switches on top of the best settings, `no-known` + `no-clo-steal` give
    site wasm 661,967 / 193,831 / 138,599 (gz -15 %) at time 1.28 / 1.28. Too slow as it stands. A smaller budget for
-   Known in page builds (`FICUS_KNOWN_BUDGET` exists, not tried here) needs its own measurement, with a parser-heavy
+   Known in page builds (`FIRMIANA_KNOWN_BUDGET` exists, not tried here) needs its own measurement, with a parser-heavy
    timing.
 2. One body for `entry` and `entry_own`: `no-clo-steal` alone is gz -9 % of the best build's wasm, time 1.07 / 1.05 on
    the unchanged build.
@@ -316,12 +316,12 @@ generation, not in flags:
 
 Applies to release reactors (`x.mjs`, `x.html`). WASI commands and `--debug` stay as they are.
 
-1. New `terminal/src/WasmSize.hs`: the page flags (`-Oz -fno-jump-tables -DFIC_SMALL`), finding and running `wasm-opt`,
+1. New `terminal/src/WasmSize.hs`: the page flags (`-Oz -fno-jump-tables -DFMN_SMALL`), finding and running `wasm-opt`,
    trimming the shim.
 2. `Wasm.hs`: the reactor branch takes those flags. Every WASM link gets `--no-wasm-opt`; `wasm-opt` is then run by us
-   (`FICUS_WASM_OPT`, else `PATH`) with `-Oz --skip-pass=memory-packing` and the feature flags of `variants.py`
+   (`FIRMIANA_WASM_OPT`, else `PATH`) with `-Oz --skip-pass=memory-packing` and the feature flags of `variants.py`
    (`WOPT_FEATURES`). Without one, the step is skipped: site wasm 1,340,421 / 253,031 / 163,660 instead.
-3. `runtime/fic_rt.h`: under `FIC_SMALL`, `fic_alloc` is `static FIC_NOINLINE`. No other runtime function changes.
+3. `runtime/fmn_rt.h`: under `FMN_SMALL`, `fmn_alloc` is `static FMN_NOINLINE`. No other runtime function changes.
 4. `WasmReactor.shimText`: drop whole-line comments, blank lines and indentation (8 KB gz). Check the multi-line
    template literals when doing it; only the site's two pages were run here.
 

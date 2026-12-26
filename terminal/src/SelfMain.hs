@@ -3,7 +3,7 @@ module SelfMain
   )
   where
 
--- T5-E1: the main of the translated compiler (ficus-tools/t5: its `main` is the program, as Main's): every command but `publish` (WIN-D4b1: `repl` evaluates in a child of this program, the hidden command `__repl-eval`; WIN-D4b3: `reactor` compiles each page in one, `__reactor-page`; PG-3: `playground` each compile, `__playground-compile`; L5: `lsp` each check, `__lsp-check`).
+-- T5-E1: the main of the translated compiler (firmiana-tools/t5: its `main` is the program, as Main's): every command but `publish` (WIN-D4b1: `repl` evaluates in a child of this program, the hidden command `__repl-eval`; WIN-D4b3: `reactor` compiles each page in one, `__reactor-page`; PG-3: `playground` each compile, `__playground-compile`; L5: `lsp` each check, `__lsp-check`).
 -- The Haskell compiler does not call it.
 
 import Prelude hiding (init)

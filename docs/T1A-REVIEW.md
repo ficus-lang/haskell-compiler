@@ -1,7 +1,7 @@
 # T1a review: Concurrent (green processes, channels, effect manager, JS reference)
 
 27 Nov 2026, branch `review/t1a` from `feat/t1a` f3650ba9, binary `bin/elmficT1b`. Read only: no compiler or runtime edits. Scratch tests
-in `ficus-tests/t1ar/` (`run.sh`, 9 cases, expected outputs). Every case was built --rc at -O2 and under ASan+UBSan (no pool), and
+in `firmiana-tests/t1ar/` (`run.sh`, 9 cases, expected outputs). Every case was built --rc at -O2 and under ASan+UBSan (no pool), and
 run under node where JavaScript applies.
 
 ## Verdict
@@ -31,22 +31,22 @@ I would take (a) now and (c) with the next Concurrent slice.
 orders by real time and by timer-list id (renewed when a list is rescheduled): in 8 runs it gave `r: Just 1` three times and
 `r: Nothing` five times. This is an E2 property, not a Concurrent one, but `receiveWithin` makes it easy to hit. The T1a cases avoid
 it by using distinct deadlines, as the notes say. Fix: give `effects2/ref/run.js` a virtual clock (fake `setTimeout` and `clearTimeout`
-ordered by deadline then creation, `Date.now` from `FIC_TIME`). Until then, the harness should reject or flag a case where two timers
+ordered by deadline then creation, `Date.now` from `FMN_TIME`). Until then, the harness should reject or flag a case where two timers
 share a virtual deadline.
 
 ## Hardening (cheap; may go in with the merge)
 
-**F3 (O3): nothing checks the `fic_router` prefix layout.** `fic_sched_receive` reads `((fic_router *)r->router)->mgr` from a
-`fic_conc_router`. A field added to `fic_router` before `mgr`, or a change of `proc`'s type, would read garbage silently. Add a C99
-compile-time check in fic_conc.h:
-`typedef char fic_conc_router_layout[offsetof(fic_router, mgr) == offsetof(fic_conc_router, mgr) ? 1 : -1];`.
-The reserved slot itself is sound. `fic_mgr_def` fills at most 64 slots, `fic_conc_slot` aborts on the first block if slot 63 is
-taken, nothing iterates past `fic_nmgr`, and teardown clears the slot. Moving the check to start-up would make it fail early (abort
+**F3 (O3): nothing checks the `fmn_router` prefix layout.** `fmn_sched_receive` reads `((fmn_router *)r->router)->mgr` from a
+`fmn_conc_router`. A field added to `fmn_router` before `mgr`, or a change of `proc`'s type, would read garbage silently. Add a C99
+compile-time check in fmn_conc.h:
+`typedef char fmn_conc_router_layout[offsetof(fmn_router, mgr) == offsetof(fmn_conc_router, mgr) ? 1 : -1];`.
+The reserved slot itself is sound. `fmn_mgr_def` fills at most 64 slots, `fmn_conc_slot` aborts on the first block if slot 63 is
+taken, nothing iterates past `fmn_nmgr`, and teardown clears the slot. Moving the check to start-up would make it fail early (abort
 before any output); either is acceptable.
 
 **F4 (O11): the load-time check does not test the field names.** It tests `$` of a binding (2) and of succeed (0). It does not test
 `b`/`c` (binding callback and kill), `f` (process root), `h` (router process) or the SELF tag `{$: 0, a: …}` of a self message, all
-of which `fic_conc.js` uses. The failure modes differ. If `c` were renamed, kill would no longer cancel a `receiveWithin` timer. If
+of which `fmn_conc.js` uses. The failure modes differ. If `c` were renamed, kill would no longer cancel a `receiveWithin` timer. If
 `f` were renamed, a killed process would keep running. Both are silent. If `h` were renamed, the first channel send would crash
 (loud). Add: `var b = _Scheduler_binding(0); b.b === 0 && 'c' in b`; `_Platform_sendToSelf.toString()` contains `router.h` and `$: 0`;
 `_Scheduler_step.toString()` contains `proc.f`. The risk is low while elm/core stays 1.0.5 and the kernel field shortening is
@@ -54,24 +54,24 @@ unchanged.
 
 **F5 (O2): the anchors cannot match in the wrong place, but the patch does not cover new step sites.** Both anchors are exact
 multi-line texts inside one function each. Duplicated text fails with `#error`, and missing text fails too. But a future second site
-that steps processes (for example the E3e post queue draining outside `fic_sched_enqueue`) would bypass the patch with no error.
-`fic_conc_cur` would then abort (loud: "a Concurrent operation outside a process"), but the shuffle would silently skip that site.
-Recommend a comment at the anchor in fic_sched.h ("patched by Ficus.Mono.Concurrent.patchSched; every step goes through here"),
-and a check in run.py that `fic_sched_step(` occurs once in the patched text.
+that steps processes (for example the E3e post queue draining outside `fmn_sched_enqueue`) would bypass the patch with no error.
+`fmn_conc_cur` would then abort (loud: "a Concurrent operation outside a process"), but the shuffle would silently skip that site.
+Recommend a comment at the anchor in fmn_sched.h ("patched by Firmiana.Mono.Concurrent.patchSched; every step goes through here"),
+and a check in run.py that `fmn_sched_step(` occurs once in the patched text.
 
 ## Notes (no action)
 
-- **O4, negated id.** `fic_sched_guid` starts at 0, so the first Concurrent id is -1; the id 0 and overflow (int64) cannot clash. The
-  E2 id has no other reader in fic_sched.h; JavaScript compares process objects. One limit: the timeout processes of `receiveWithin`
+- **O4, negated id.** `fmn_sched_guid` starts at 0, so the first Concurrent id is -1; the id 0 and overflow (int64) cannot clash. The
+  E2 id has no other reader in fmn_sched.h; JavaScript compares process objects. One limit: the timeout processes of `receiveWithin`
   and the `Process.spawn` children of Concurrent processes have positive ids. The shuffle therefore treats them as the app's FIFO
   domain and never reorders them among themselves.
 - **Kill (item 3).** Each case below gives the stated result and live 0 (`R1KillAwaiter`):
   - A process killed while blocked in `await b` stays in b's awaiter list, holding its E2 process, until b ends. b's wake is then
-    dropped by `fic_sched_raw_send` (root none); JS checks `p.f !== null`.
+    dropped by `fmn_sched_raw_send` (root none); JS checks `p.f !== null`.
   - A receiver woken by a send and killed before it runs never runs; its pending wake mail is freed with the process.
   - A process that awaits itself is killed cleanly.
   - Self kill is covered by T1aKill.
-  - A `receiveWithin` timeout cannot race a kill: a fired timer drains the queue at once (`fic_sched_raw_spawn` outside a step), and
+  - A `receiveWithin` timeout cannot race a kill: a fired timer drains the queue at once (`fmn_sched_raw_spawn` outside a step), and
     the epoch together with `waiting` guards a stale timeout.
   - An exit delivered to a process that has ended or been killed is dropped (raw_send).
   - Under seeds 1 to 30: R2 to R5 always give one output; R1 gives two legal orders with the same last line.
@@ -81,12 +81,12 @@ and a check in run.py that `fic_sched_step(` occurs once in the patched text.
 - **O12.** A channel record cannot be freed while subscribed, because each `Listen` closure captures the channel. Messages sent before
   `attach` are dropped and counted; messages queued at teardown are freed (`R5Teardown`).
 - **Edge delays.** `receiveWithin` with 0, -5, NaN and 1e12 becomes 1 ms on both C and node (`R2Within0`, C = JS).
-- **O10.** The JS substitution and the C redirect both need the marker constructor `FicConcPidBuiltin` in `author/project:Concurrent`,
+- **O10.** The JS substitution and the C redirect both need the marker constructor `FmnConcPidBuiltin` in `author/project:Concurrent`,
   so a project's own `Concurrent` module is safe. Parsing as `Pkg.kernel` is limited to the overlay file (path prefix of the extra source
   dir). It is fragile only to a move of the overlay directory or to a second effect-module overlay, and either would fail at compile
   time.
 - **Combined programs (item 2).** `R4Combined` (Time.every, Random.generate, sendCmd, a channel listen) gives C = JS, live 0, and one
-  output under 30 seeds. `R6Ports` (incoming port → sendCmd → worker → channel → outgoing port, `FIC_PORTS_IN`) gives the right output
+  output under 30 seeds. `R6Ports` (incoming port → sendCmd → worker → channel → outgoing port, `FMN_PORTS_IN`) gives the right output
   with live 0 under ASan.
 
 ## O9: buffer a channel until its first listen?

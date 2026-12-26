@@ -1,4 +1,4 @@
-FIC_DROP_ALL: 3 objects checked, 0 bad, 0 live after the free
+FMN_DROP_ALL: 3 objects checked, 0 bad, 0 live after the free
 ok list of Ints
 ok list of strings
 ok list of lists

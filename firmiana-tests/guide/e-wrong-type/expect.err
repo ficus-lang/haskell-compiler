@@ -1,0 +1,11 @@
+-- ATTACHED FUNCTION MISMATCH ------------------------------------- src/Main.fmn
+
+This `sum` call needs the attached `plus` function with this type:
+
+26|     Debug.log "r" (sum [ T 1 ]) |> always ()
+                       ^^^
+    T -> T -> T
+
+But `T.plus` has this type:
+
+    T -> Int -> T

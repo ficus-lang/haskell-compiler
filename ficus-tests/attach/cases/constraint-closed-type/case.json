@@ -1,6 +1,0 @@
-{
- "desc": "G70 (rev 176): Vault is exported without (..) but its members are visible (only secret): the constraint needs add and zero, so NO MEMBER lists secret (A2b said: no members seen)",
- "deps": [
-  "ficus/vault@1.0.0"
- ]
-}

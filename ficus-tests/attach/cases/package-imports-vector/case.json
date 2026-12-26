@@ -1,1 +1,0 @@
-{"desc": "STAGE4-FIX2 step 4: a package that imports the core Vector builds (the package gets the core overlay; JS-c1: also on JavaScript)", "deps": ["ficus/vecpkg@1.0.0"]}

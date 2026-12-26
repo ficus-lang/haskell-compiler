@@ -38,8 +38,8 @@ import System.IO (hFlush, hPutStr, hPutStrLn, stderr, stdout)
 import qualified AST.Prim.Module as Module
 import qualified Elm.Package as Pkg
 import qualified Elm.Version as V
-import qualified Ficus.FsProblem as FsProblem
-import qualified Ficus.JsonMode as JsonMode
+import qualified Firmiana.FsProblem as FsProblem
+import qualified Firmiana.JsonMode as JsonMode
 import qualified Json.Encode as Encode
 import Reporting.Doc ((<+>))
 import qualified Reporting.Doc as D
@@ -116,7 +116,7 @@ attemptWithStyle style toReport work =
 
             Terminal mvar ->
               do  Cell.read mvar
-                  hFlush stdout        -- Ficus: the "Success! Compiled" line of the front end comes before the report, also when stdout is a pipe
+                  hFlush stdout        -- Firmiana: the "Success! Compiled" line of the front end comes before the report, also when stdout is a pipe
                   Exit.toStderr (toReport x)
                   Exit.exitFailure
 
@@ -365,7 +365,7 @@ toFinalMessage done result =
 -- GENERATE
 
 
--- | Ficus T1c-4: one line for the programmer beside a successful build (stderr; nothing with --report=json)
+-- | Firmiana T1c-4: one line for the programmer beside a successful build (stderr; nothing with --report=json)
 note :: Style -> String -> IO ()
 note style line =
   case style of

@@ -8,7 +8,7 @@ built: section 7** (16 December, branch `perf/borrow-path`).
 
 ## 1. Today
 
-`Ficus.Mono.Borrow.inferBorrow` starts with every reference parameter borrowed and makes it owned, to a fixed point over all
+`Firmiana.Mono.Borrow.inferBorrow` starts with every reference parameter borrowed and makes it owned, to a fixed point over all
 clones (so mutual recursion is covered), when:
 
 - it is used in an owned position: returned, stored, captured, bound by `let`, given to an owned parameter, an `o` letter of
@@ -27,7 +27,7 @@ So it depends on the value type. `Dict k Int` already borrows; `Dict k (List Int
 node. In the self-hosted compiler 30 of 67 copies of `Dict.get` and 18 of `Dict.member` own the dictionary.
 `Dict.foldl` and `List.member` own only where an element goes to an unknown function; specialized copies borrow.
 
-The rule cannot simply go: without it (`FICUS_BORROW_S3=1`) wordfreq needs 12.6 % more instructions, because `Dict.insert`
+The rule cannot simply go: without it (`FIRMIANA_BORROW_S3=1`) wordfreq needs 12.6 % more instructions, because `Dict.insert`
 no longer reuses its path.
 
 ## 2. Measured
@@ -78,7 +78,7 @@ a name and recurses.
 | Tail calls | `tailBad` covers self calls only. A tail call to another function of the recursive group that gives an owned value to a newly borrowed parameter would need a drop after it. Such a parameter must stay owned: extend the test to the group, only for parameters the new rule frees. |
 | Memory freed later | The caller keeps the structure until the call returns, where a unique one was freed node by node. Peak of the compiler: 98 to 99 MB. |
 | Stack depth | Unchanged, given that tail call test. |
-| FIC_MT | The caller's count keeps the object alive during the call. Fewer atomic counts on shared objects; not measured. |
+| FMN_MT | The caller's count keeps the object alive during the call. Fewer atomic counts on shared objects; not measured. |
 | RcCheck | No change: it reads `mdOwn` and accepts borrowed scrutinees. My first script made a use after free (a field view whose parent was dropped before the call); the pass tracks view roots, but this needs a fault test. |
 | `--no-rc`, JavaScript | No change: the inference runs only inside the Rc pass. |
 
@@ -87,7 +87,7 @@ a name and recurses.
 From memory, not checked against their sources or papers.
 
 - **Lean 4** infers borrowing for parameters, also from "all borrowed" to a fixed point. It owns a parameter when a *projection*
-  of it is owned, to prepare reuse (our `FICUS_BORROW_PROJ=1`), so it should own the tree in `get` too. It also owns to keep
+  of it is owned, to prepare reuse (our `FIRMIANA_BORROW_PROJ=1`), so it should own the tree in `get` too. It also owns to keep
   self tail calls.
 - **Koka** owns by default so that memory is freed as early as possible; borrowing is an annotation (`^`), not inferred.
 
@@ -99,7 +99,7 @@ I know of neither using a path test. Safety does not rest on it: the counts are 
 
 | Slice | Lines (estimate) | Risk |
 |---|---:|---|
-| 1. Path rule in a new module `Ficus.Mono.BorrowPath`, used by `hybridOwned`, with the tail call test; switch `FICUS_NO_BORROW_PATH=1` | about 100 | low: an error costs speed or stack, and wrong counts are caught by RcCheck |
+| 1. Path rule in a new module `Firmiana.Mono.BorrowPath`, used by `hybridOwned`, with the tail call test; switch `FIRMIANA_NO_BORROW_PATH=1` | about 100 | low: an error costs speed or stack, and wrong counts are caught by RcCheck |
 | 2. Tests (below) | about 150 | none |
 | 3. Not recommended: borrow in consuming folds | about 60 | +2 % when unique, no gain on the compiler |
 
@@ -114,8 +114,8 @@ Scripts (not in the repository): `/home/gordon/claude-tmp/perfborrow`.
 
 ## 7. Built (slices 1 and 2)
 
-- `Ficus.Mono.BorrowPath`: `pathOwned` (the rule) and `groupTailOwned` (the tail calls), used by `Borrow.inferBorrow`.
-  `FICUS_NO_BORROW_PATH=1` gives the C of b13460bf byte for byte: checked on the 115 programs of iterbid and itereid, the 50 of
+- `Firmiana.Mono.BorrowPath`: `pathOwned` (the rule) and `groupTailOwned` (the tail calls), used by `Borrow.inferBorrow`.
+  `FIRMIANA_NO_BORROW_PATH=1` gives the C of b13460bf byte for byte: checked on the 115 programs of iterbid and itereid, the 50 of
   a3b-identity and the self-hosted compiler (70 MB of C).
 - *The parameters the new rule frees* are found exactly: the fixed point of the old rules is computed as well, starting from the new
   one. One case was not in the design: a function that its own group also uses as a **closure** stays owned, because the closure's
@@ -135,14 +135,14 @@ Measured with the compiler, `instructions:u`:
 | interpreter | 163.9 M | 148.5 M | -9.4 % | |
 | wordfreq | 875 M | 875 M | same C | |
 | the 16 suite programs | | | same C | 1 % loss |
-| eight processes reading one dictionary (FIC_MT, 8 workers) | 37.2 M | 11.2 M | -70 % | |
+| eight processes reading one dictionary (FMN_MT, 8 workers) | 37.2 M | 11.2 M | -70 % | |
 | text of the self-hosted compiler | 19,671,756 | 19,672,988 | +0.01 % | +0.5 % |
 | Haskell compiler on test1 | 27.58 G | 26.70 G | -3.2 % | +1 % |
 
 test1 alone stays under the 3 % of the first task, as section 6 said. The edited compilers of section 2 gained a little less on test1
 (-2.5 %): the rule also frees other functions of that shape. Both compilers write the same C and HTML.
 
-Tests: gate step `borrowpath` (output = Elm, ASan+UBSan and FIC_DROP_ALL with 0 objects live, ten million steps of mutual tail calls
+Tests: gate step `borrowpath` (output = Elm, ASan+UBSan and FMN_DROP_ALL with 0 objects live, ten million steps of mutual tail calls
 in 8 MB, and the same without `groupTailOwned`, which must overflow), `fbip_check` path-*, `rcfuzz` shapes (`libshape.path_shape`),
-`t1c3/src/T1c3Dict.fic` (O2, ASan, FIC_CHECK, ThreadSanitizer), and `FICUS_RC_MUTATE=dK`: the owner of a lent view dropped before the
+`t1c3/src/T1c3Dict.fmn` (O2, ASan, FMN_CHECK, ThreadSanitizer), and `FIRMIANA_RC_MUTATE=dK`: the owner of a lent view dropped before the
 call. RcCheck refuses every one.

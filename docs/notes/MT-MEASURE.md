@@ -22,8 +22,8 @@ All counts were right: 2623557157654233 and 4118054813 in every run.
 
 ## 2. The worker count
 
-`fic_mt_workers_start` (`runtime/fic_mt_work.h`), once, at the first spawn: `FIC_WORKERS` if set, else the online logical CPUs
-minus one (15 here), at most 255. `FIC_TIME`, tcc and WASI force 0. So 16 can be set (`FIC_WORKERS=16`, checked). The loop thread
+`fmn_mt_workers_start` (`runtime/fmn_mt_work.h`), once, at the first spawn: `FMN_WORKERS` if set, else the online logical CPUs
+minus one (15 here), at most 255. `FMN_TIME`, tcc and WASI force 0. So 16 can be set (`FMN_WORKERS=16`, checked). The loop thread
 is extra; it does 0.35% of Gourdon's instructions. The default counts hardware threads, not cores, and ignores a CPU affinity mask
 (`taskset`). No thread is pinned, and the kernel does put two workers on one core: with one CPU per core allowed, 8 Gourdon workers
 took 170 G cycles instead of 201 to 210 G.
@@ -34,13 +34,13 @@ G = 10^9. "8 cores" = 8 workers, one CPU per core.
 
 | program | threads | s | G instructions | G cycles | GHz | IPC | M L2 misses |
 |---|---|---|---|---|---|---|---|
-| Gourdon 10^17 | 1 (FIC_WORKERS=0) | 29.1 | 582 | 144 | 4.95 | 4.0 | 20 |
+| Gourdon 10^17 | 1 (FMN_WORKERS=0) | 29.1 | 582 | 144 | 4.95 | 4.0 | 20 |
 | | 8 | 7.8 to 8.1 | 582 | 201 to 210 | 4.1 | 2.8 | 44 to 49 |
 | | 8 cores | 8.1 | 582 | 170 | 4.2 | 3.4 | 55 |
 | primecount 10^17 | 1 | 6.7 | 89 | 29.9 | 4.5 | 3.0 | 6 |
 | | 8 | 1.29 | 92 | 41.6 | | 2.2 | |
 | | 16 | 0.98 | 92 | 47.4 | | 1.9 | |
-| page sieve 10^11 | 1 (FIC_WORKERS=0) | 34.1 | 695 | 150 | 4.4 | 4.6 | 186 |
+| page sieve 10^11 | 1 (FMN_WORKERS=0) | 34.1 | 695 | 150 | 4.4 | 4.6 | 186 |
 | | 8 | 6.8 | 695 | 194 | 4.0 | 3.6 | 1406 |
 | | 8 cores | 6.0 | 695 | 174 | 4.0 | 4.0 | 778 |
 | primesieve 10^11 | 1 | 7.7 | 50 | 34.9 | 4.6 | 1.4 | 132 |
@@ -55,8 +55,8 @@ waits" holds less for this code than for primesieve (IPC 1.4). Do not expect 8x 
 
 ## 4. Scaling: causes, ranked
 
-**1. `await` of an ended process waits for a busy worker.** `fic_conc_await_entry` (`fic_mt_ops.h`) posts every await to the home
-worker of the process. A worker reads its inbox only between turns, a turn is up to 64 steps (`FIC_MT_BUDGET`), and one step of
+**1. `await` of an ended process waits for a busy worker.** `fmn_conc_await_entry` (`fmn_mt_ops.h`) posts every await to the home
+worker of the process. A worker reads its inbox only between turns, a turn is up to 64 steps (`FMN_MT_BUDGET`), and one step of
 these programs is a whole piece of work. `Farm.inOrder` starts the next piece only when the oldest await is answered.
 Seen in the trace at 16 workers (sieve): piece 9 ended at 187 ms on worker 9. Its await was answered at 451 ms, when piece 25 ended
 on that worker, and piece 33 started at 451 ms, on worker 1. Pieces running at once, share of the time:
@@ -78,7 +78,7 @@ scheduling alone, piece costs unchanged:
 
 These are ceilings, before causes 3 and 4. Reading the inbox more often does not help; the await itself must not need the worker.
 
-**2. Pieces are pinned round robin** (`fic_mt_place`), and Gourdon's pieces are very uneven: of 26592 pages of 16 KB, the first 8
+**2. Pieces are pinned round robin** (`fmn_mt_place`), and Gourdon's pieces are very uneven: of 26592 pages of 16 KB, the first 8
 hold 19% of the work and the first 24 hold 27%. Instructions per worker at 8 workers: 60 to 87 G, mean 72 G, so at best 6.6x; at 16
 workers 28 to 57 G, at best 10x. Workers were idle 20% of the time at 8 and 60% at 16 (sieve: 9% and 52%).
 
@@ -103,9 +103,9 @@ Cycles, one thread (perf record): counted culling `cullD` 23%, queries `countAt`
 | 64-bit division | 1.21x | primecount 35.9 G cycles with the divide instruction, 29.6 G with precomputed reciprocals. Ours: 3.5 G divisions, the divider busy for 31 G cycles (20%, overlapped with other work) |
 | SIMD | 1.02x | primecount SSE4.2 build 29.6 G cycles, AVX-512 29.1 G |
 | range tests | about 1.07x of the 3.1x | a scratch copy of the generated C without any: -15% instructions, -7% cycles at 10^16 |
-| reference counting | under 1% | no dup or drop in the hot loops; `fic_vector_own` 0.4% |
+| reference counting | under 1% | no dup or drop in the hot loops; `fmn_vector_own` 0.4% |
 | cache misses | none | pages of 16 KB stay in L1 |
-| popcount | none here | built with -mpopcnt. `ficus make` itself passes no such flag (`Native.hs`): 14% more instructions, about 15% more cycles |
+| popcount | none here | built with -mpopcnt. `fmn make` itself passes no such flag (`Native.hs`): 14% more instructions, about 15% more cycles |
 
 The 3.1x: a counted cull takes 33 instructions and there is one per hit; a query takes about 45 (a multiply for `v / 30`, the wheel
 lookup, two table reads, popcount); primecount's leaf loops were not compared step by step. Two compiler probes did NOT help:
@@ -144,23 +144,23 @@ cycles, 32 KB 22.4 G; with the unrolled loop 11.6 and 25.1), because every prime
 
 | # | slice | expected | size |
 |---|---|---|---|
-| MT-F1 | **await without the home worker:** publish the exit value before the state (release), an ended process answers at once, else the waiter joins the record's list under a short lock | ceiling at 16 workers: sieve 7.8 to 15.0, Gourdon 6.2 to 9.4 | C 120 in `fic_mt_ops.h`, `fic_mt_deliver.h`, `fic_conc_end`; TSan cases 150; 1 session, Opus review |
+| MT-F1 | **await without the home worker:** publish the exit value before the state (release), an ended process answers at once, else the waiter joins the record's list under a short lock | ceiling at 16 workers: sieve 7.8 to 15.0, Gourdon 6.2 to 9.4 | C 120 in `fmn_mt_ops.h`, `fmn_mt_deliver.h`, `fmn_conc_end`; TSan cases 150; 1 session, Opus review |
 | MT-F2 | **a shared queue of processes that have not started:** idle workers take the next one; the home is fixed at its first step | Gourdon at 8 workers 6.4 to 7.3 | C 250, tests 200; 1 to 2 sessions, Opus |
-| MT-F3 | `Farm`: window 4N in place of 24, and the first pages cut into parts | Gourdon at 16 workers 11.0 to at most 14.7 | Ficus 150; half a session |
+| MT-F3 | `Farm`: window 4N in place of 24, and the first pages cut into parts | Gourdon at 16 workers 11.0 to at most 14.7 | Firmiana 150; half a session |
 | MT-F4 | worker count from the affinity mask; an option to place workers one per core | up to 18% fewer cycles at 8 workers | C 60; small |
 | PT-1 | range test and data pointer hoisted from loops with a variable step (extends RangeGuard) | sieve 1.27x | Haskell 250; 1 session |
-| PT-2 | byte culling over the word page (after H22-8) | sieve 1.57x with PT-1 | Ficus 60 |
-| PT-3 | sieve algorithm: pattern up to 163, small primes in L1 chunks | a share of the remaining 2.7x | Ficus 300; 1 session |
-| PT-4 | alpha sweep for the Ficus kernels, on a quiet machine | up to 1.28x (Gourdon) | Ficus 10, one benchtime job |
-| PT-5 | precomputed reciprocals for the leaf divisions (needs a 64 x 64 to high 64 bit multiply on Word64) | up to 1.2x (Gourdon) | kernel 60, Ficus 100 |
-| PT-6 | hardware popcount in `ficus make` (a run time test or target clones) | 1.15x for programs that count bits, without flags | C and Haskell 60 |
+| PT-2 | byte culling over the word page (after H22-8) | sieve 1.57x with PT-1 | Firmiana 60 |
+| PT-3 | sieve algorithm: pattern up to 163, small primes in L1 chunks | a share of the remaining 2.7x | Firmiana 300; 1 session |
+| PT-4 | alpha sweep for the Firmiana kernels, on a quiet machine | up to 1.28x (Gourdon) | Firmiana 10, one benchtime job |
+| PT-5 | precomputed reciprocals for the leaf divisions (needs a 64 x 64 to high 64 bit multiply on Word64) | up to 1.2x (Gourdon) | kernel 60, Firmiana 100 |
+| PT-6 | hardware popcount in `fmn make` (a run time test or target clones) | 1.15x for programs that count bits, without flags | C and Haskell 60 |
 
 Order: MT-F1 first (small, and everything at 16 workers waits for it), then MT-F2, PT-4 and PT-1.
 
 ## 9. Files
 
 `bench/mt/`: `job.sh` (the queued script; `DRY=1` checks it at small sizes), `build.sh`, `variants.py`, `trace.py`,
-`src/PageTrace.fic` and `src/TaskFarm.fic` (countsplit with the start and end of every piece). Left from before the scope change of
-rev 1012 and not part of the job: `src/PingPong.fic`, `src/SpawnMany.fic`, `hs/PingPong.hs`, `hs/SpawnMany.hs` (`MICRO=1 build.sh
+`src/PageTrace.fmn` and `src/TaskFarm.fmn` (countsplit with the start and end of every piece). Left from before the scope change of
+rev 1012 and not part of the job: `src/PingPong.fmn`, `src/SpawnMany.fmn`, `hs/PingPong.hs`, `hs/SpawnMany.hs` (`MICRO=1 build.sh
 DIR`); they give right sums at 0, 1, 8 and 16 workers. One unrepeated run: a spawn and await of a tiny process takes about 10 us with
-workers and 0.3 us with `FIC_WORKERS=0`, against 0.4 to 0.7 us in GHC. That is the same posted await, plus a thread wake.
+workers and 0.3 us with `FMN_WORKERS=0`, against 0.4 to 0.7 us in GHC. That is the same posted await, plus a thread wake.

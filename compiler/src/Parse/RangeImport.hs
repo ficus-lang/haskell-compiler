@@ -1,6 +1,6 @@
 {-# OPTIONS_GHC -Wall #-}
--- Ficcus (ITER-a): the import behind `a .. b`. A `.fic` module whose expressions use the operator (Parse.RangeSugar) gets
--- `import Iter as FicRange`, so the build crawls `Iter` and Canonicalize.RangeSugar can name `Iter.range` without an import
+-- Ficcus (ITER-a): the import behind `a .. b`. A `.fmn` module whose expressions use the operator (Parse.RangeSugar) gets
+-- `import Iter as FmnRange`, so the build crawls `Iter` and Canonicalize.RangeSugar can name `Iter.range` without an import
 -- of the program. The zero region marks it: no import of a source has it.
 module Parse.RangeImport
   ( add
@@ -22,7 +22,7 @@ iterModule =
 
 prefix :: Module.Prefix
 prefix =
-  Module.toPrefix (Module.fromString (S.fromChars "FicRange"))
+  Module.toPrefix (Module.fromString (S.fromChars "FmnRange"))
 
 
 add :: Src.Module -> Src.Module

@@ -1,6 +1,6 @@
 # WASM spike: the emitted C on wasm32-wasi (2026-11-29)
 
-Question: does the C that Ficus emits run unchanged as WebAssembly, with Elm's output, and how fast?
+Question: does the C that Firmiana emits run unchanged as WebAssembly, with Elm's output, and how fast?
 Answer for sieve, nbody and bintree: yes, byte for byte, with no change to the compiler or the runtime;
 wasmtime runs at 2.2 to 3 times native C, and node's WASM at 2 to 8 times native.
 Claims marked *(not measured)* are judgement, not results of this spike.
@@ -12,20 +12,20 @@ Claims marked *(not measured)* are judgement, not results of this spike.
 | C generator | `bin/elmficJD3` (feat/js-d2 ccdcaa19, merged into ficus as f8666566), `make --rc` |
 | compiler, linker | clang 17.0.0 and wasm-ld from a Swift 6.1.2 toolchain |
 | WASI sysroot | a local wasi-libc build, `wasi-sdk-25-18-g4720b34` (2025-06-02), target `wasm32-wasi` (preview1); nothing downloaded |
-| runners | wasmtime 29.0.1; node v21.5.0 `node:wasi` (preview1, experimental) via `ficus-tools/wasm/run_wasi.mjs` (11 lines) |
+| runners | wasmtime 29.0.1; node v21.5.0 `node:wasi` (preview1, experimental) via `firmiana-tools/wasm/run_wasi.mjs` (11 lines) |
 | optional | binaryen wasm-opt 123 (from an existing emsdk install) |
 | native reference | gcc 16.2.1 |
 
 ## Flags
 
-`clang --target=wasm32-wasi --sysroot=$SR -std=c99 -O2 -ffp-contract=off -DFIC_NO_BIG_STACK -nodefaultlibs -Wl,--stack-first -Wl,-z,stack-size=67108864 prog.c -o prog.wasm -lc -lm`
+`clang --target=wasm32-wasi --sysroot=$SR -std=c99 -O2 -ffp-contract=off -DFMN_NO_BIG_STACK -nodefaultlibs -Wl,--stack-first -Wl,-z,stack-size=67108864 prog.c -o prog.wasm -lc -lm`
 
-- `-DFIC_NO_BIG_STACK`: WASI preview1 has no threads, so `main` runs the program itself (the runtime already guards `<pthread.h>` with it). The stack size is set at link time instead.
+- `-DFMN_NO_BIG_STACK`: WASI preview1 has no threads, so `main` runs the program itself (the runtime already guards `<pthread.h>` with it). The stack size is set at link time instead.
 - `-nodefaultlibs ... -lc -lm`: clang's wasm32-wasi driver always links `libclang_rt.builtins.a`, which this toolchain lacks. A bare `wasm-ld` link of the three programs showed no undefined symbol, so they need no builtin. Code that uses `long double` (128-bit on wasm32) or `__int128` would need them *(not measured)*.
 - `-Wl,--stack-first`: clang 17 does not pass it. Without it the stack grows down into static data, so an overflow corrupts memory silently; with it an overflow traps.
 - Stack size: with `--stack-first`, all three pass at 2 KB and trap at 1 KB, so the programs need under 2 KB (they loop and do not recurse deeply). The 64 MB from the brief costs only address space inside the 4 GB linear memory.
 
-Scripts: `ficus-tools/wasm/build.sh [WORKDIR]` (generates C and JS, builds, runs, diffs; needs `WASI_SYSROOT`; `WASM_OPT=...` adds the wasm-opt builds) and `ficus-tools/wasm/bench.py WORKDIR [--opt]` (best of 5, whole-process wall time). Run both under `ficus-tools/safe`.
+Scripts: `firmiana-tools/wasm/build.sh [WORKDIR]` (generates C and JS, builds, runs, diffs; needs `WASI_SYSROOT`; `WASM_OPT=...` adds the wasm-opt builds) and `firmiana-tools/wasm/bench.py WORKDIR [--opt]` (best of 5, whole-process wall time). Run both under `firmiana-tools/safe`.
 
 ## Correctness
 
@@ -37,7 +37,7 @@ Output is compared with `targets/golden` after removing Debug.log's `: ()`, as `
 | nbody (`nbody.txt`) | same, 0 | same, 0 | same, 0 | same, 0 | same, same |
 | bintree (`bintree.txt`) | same, 0 | same, 0 | same, 0 | same, 0 | same, same |
 
-No differences. nbody's Float printing (`fic_fmt_float` on wasi-libc's `snprintf`) prints the same digits as JavaScript.
+No differences. nbody's Float printing (`fmn_fmt_float` on wasi-libc's `snprintf`) prints the same digits as JavaScript.
 
 ## Timing (ms, best of 5, whole process, inputs as in the Elm sources)
 
@@ -68,10 +68,10 @@ Process startup alone: `node -e 0` 14 ms. A second run without wasm-opt agreed w
 
 ## What a WASM backend would still need *(not measured; design notes)*
 
-- **Build**: a `--target=wasm` path in `ficus make` (like DX0's native path) with the flags above and a pinned wasi-sdk; `FIC_NO_BIG_STACK` is implied. Deep non-tail recursion is limited by the linked stack size, so set a generous default (64 MB) and report overflow traps clearly.
-- **Runtime**: wasm32 has 32-bit pointers; the object header and value structs compiled unchanged here, but every size assumption in `ficrt` and the code generator needs a check (for example 8-byte slots for Word8 until G30). Look at the allocator speed on wasm (bintree).
+- **Build**: a `--target=wasm` path in `fmn make` (like DX0's native path) with the flags above and a pinned wasi-sdk; `FMN_NO_BIG_STACK` is implied. Deep non-tail recursion is limited by the linked stack size, so set a generous default (64 MB) and report overflow traps clearly.
+- **Runtime**: wasm32 has 32-bit pointers; the object header and value structs compiled unchanged here, but every size assumption in `fmnrt` and the code generator needs a check (for example 8-byte slots for Word8 until G30). Look at the allocator speed on wasm (bintree).
 - **Stdout and exit**: WASI fd_write and proc_exit are enough for workers and Debug.log. In a browser this needs a WASI shim or our own imports.
-- **Effects and ports**: WASM cannot block, so the scheduler (`fic_conc.h`, T1) must return to the JS event loop: timers, Http and ports become imported JS functions plus exported callbacks, with values marshalled through linear memory (UTF-8 strings, JSON for ports, as the E3 port value API does). Other options are Asyncify or JSPI.
+- **Effects and ports**: WASM cannot block, so the scheduler (`fmn_conc.h`, T1) must return to the JS event loop: timers, Http and ports become imported JS functions plus exported callbacks, with values marshalled through linear memory (UTF-8 strings, JSON for ports, as the E3 port value API does). Other options are Asyncify or JSPI.
 - **Threads**: T1 concurrency on wasm needs wasm32-wasip1-threads and SharedArrayBuffer, or stays single threaded.
 - **DOM**: a JS patch shim. The WASM side runs view and diff and writes a patch list into linear memory, and JS applies it to the DOM and sends events back as exported calls. Elm's virtual-dom semantics must hold byte for byte in the produced HTML.
 - **Size**: gzip sizes are already close to the JS backend's (13 to 27 KB against 16 to 18 KB). Most of it is the runtime, so dead-code elimination in the runtime matters more than wasm-opt.

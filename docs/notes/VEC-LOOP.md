@@ -26,7 +26,7 @@ The counted cull adds the same for the block count (`c >> 6`); `compact` one tes
 
 Hand edit: before each loop a guarded fast loop (one test at entry, then `d[c] |= m`), else the generated loop.
 
-Built (79d8869a, Ficus.Mono.VecLoop; PT-1's StrideGuardCheck proves them from the body; FICUS_NO_VECLOOP=1 gives PT-1's C byte for byte):
+Built (79d8869a, Firmiana.Mono.VecLoop; PT-1's StrideGuardCheck proves them from the body; FIRMIANA_NO_VECLOOP=1 gives PT-1's C byte for byte):
 
 - **R1 flipped exit:** `if x < e then T else X`, all self tail calls in T, is the up loop `x >= e -> X`.
 - **R2 followers:** an Int parameter f passed on as `f + s` (the counter's step) may stand for the counter in an index. Entry

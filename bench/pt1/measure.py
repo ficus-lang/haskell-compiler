@@ -12,7 +12,7 @@ got = {n: [] for n in names}
 for _ in range(rounds):
     for n in names:
         r = subprocess.run(["perf", "stat", "-x,", "-e", "instructions:u,cycles:u", "%s/%s-%s" % (d, cc, n)] + args,
-                           capture_output=True, text=True, env=dict(os.environ, FIC_WORKERS="0", LC_ALL="C"))
+                           capture_output=True, text=True, env=dict(os.environ, FMN_WORKERS="0", LC_ALL="C"))
         if r.stdout.split()[:1] != [want]: sys.exit("FAIL %s: %r" % (n, r.stdout))
         got[n].append([int(l.split(",")[0]) / 1e9 for l in r.stderr.splitlines() if ":u" in l])
 print("%s %s, %d rounds, load %.1f" % (case, cc, rounds, os.getloadavg()[0]))

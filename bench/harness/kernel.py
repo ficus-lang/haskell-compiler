@@ -5,7 +5,7 @@ Morphic writes a JSON report to the file named by MORPHIC_PROFILE_PATH (bench/re
     {"clock_res_nanos": 1, "timings": [{"function": "...", "specializations":
         [{"total_calls": 10, "total_clock_nanos": 123456, ...}, ...]}]}
 The kernel time is the sum of total_clock_nanos: one function is profiled, in all its specialisations.
-The Ficus and Koka programs print `kernel_ms T` on stderr.
+The Firmiana and Koka programs print `kernel_ms T` on stderr.
 """
 import json, re
 

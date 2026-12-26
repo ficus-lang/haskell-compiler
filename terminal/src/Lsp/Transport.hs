@@ -10,7 +10,7 @@ module Lsp.Transport
 
 -- L1 (docs/notes/LSP-D.md): the framing of the Language Server Protocol over standard input and output: header lines that end with
 -- CR LF, one of them `Content-Length: N`, an empty line, N bytes. The self-hosted compiler has a hand-written twin (L5),
--- ficus-tools/t5/kernel/Terminal/Lsp/Transport.fic over t5_lsp.c.
+-- firmiana-tools/t5/kernel/Terminal/Lsp/Transport.fmn over t5_lsp.c.
 
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Builder as B

@@ -2,10 +2,10 @@
 
 Written for: the user and the Sonnet sessions that will implement W5 to W9. Branch `feat/known-pass` at fc2303d2 (binary `elmficK5`).
 Read first: `docs/H16-DESIGN.md` section 6 (the outline this note replaces), `docs/H16-EXPERIMENTS.md` (W1, W2), and on branch
-`bench/h16a` `docs/H16A.md` (hand versions S1, S2). `M.` = `compiler/src/Ficus/Mono/`. A2 = `targets/p1/src/JsonCombV.elm`.
+`bench/h16a` `docs/H16A.md` (hand versions S1, S2). `M.` = `compiler/src/Firmiana/Mono/`. A2 = `targets/p1/src/JsonCombV.elm`.
 
 Inputs that are not in the repository and were pasted by the user: the W3 report (step 3 measurement), the K4/K5 verification report
-(allocation sites, `FICUS_ALLOC_SITES=1`), and the intermediate report on the 12 suite programs whose `--rc` text changes with the pass on.
+(allocation sites, `FIRMIANA_ALLOC_SITES=1`), and the intermediate report on the 12 suite programs whose `--rc` text changes with the pass on.
 
 ## 0. Measured state (P1 A2, 50 MB, pass on = elmficK4/K5)
 
@@ -18,12 +18,12 @@ Inputs that are not in the repository and were pasted by the user: the W3 report
 | dups / drops | | not measured | 184 M / 169 M | 52.8 M / 58.2 M |
 | C text / `.text` | 645 KB / 109 KB | 688 KB / 103 KB | | |
 
-`fic_free_slow` is 48 % of the whole run (W3 perf). The allocation sites with `FICUS_ALLOC_SITES=1`: stage 2 of the program makes 490.2 M
+`fmn_free_slow` is 48 % of the whole run (W3 perf). The allocation sites with `FIRMIANA_ALLOC_SITES=1`: stage 2 of the program makes 490.2 M
 allocations, stage 1 makes 63.5 M, so 426.7 M are parse. The top 15 sites cover 36 % of the run (table in the K5 report). They come as pairs:
 a `Good` cell and a **box** of equal count (13.5/13.5 M in `oneOfHelp` f65, 12.4/12.4 M at lambda@215, 7.0/7.0 M at lambda@56,
 7.1/7.1 M in f187). The box is the `State` record: a struct field of a constructor is always boxed (CGen.hs:351, `boxedClass`), so
 **every `Good c a s` costs two allocations**. The other boxes (rows 2 and 3, 25.7 M + 17.2 M, freed in the same activation) are the `State`
-argument boxed for the uniform closure ABI (`fic_ap1` in `oneOfHelp`'s call `p s`, CGen.hs:633). These three facts explain the costs:
+argument boxed for the uniform closure ABI (`fmn_ap1` in `oneOfHelp`'s call `p s`, CGen.hs:633). These three facts explain the costs:
 
 1. `Step` results with the `State` box inside: two heap objects per successful step and one per failure.
 2. `oneOfHelp` still calls its alternatives through a list of closures: one `State` box per attempt (43 M), and their results cannot be
@@ -34,7 +34,7 @@ argument boxed for the uniform closure ABI (`fic_ap1` in `oneOfHelp`'s call `p s
 
 ### 1a. Inline the small capture-free copies, then the existing rule A
 
-W3 made capture-free lifted clones eligible for Inline (Inline.hs, eligibility behind `FICUS_NO_KNOWN`). Rule A (Inline.hs:424) takes apart
+W3 made capture-free lifted clones eligible for Inline (Inline.hs, eligibility behind `FIRMIANA_NO_KNOWN`). Rule A (Inline.hs:424) takes apart
 `case e of ...` when every leaf of `e` is a constructor application or a producer call (`candidate`, Inline.hs:273). After inlining
 `symbol 44`'s copy into `ignore`'s copy, `case (if .. then Good True () {..} else Bad False "symbol") of ...` is a candidate. Rule A rewrites it
 to the branch bodies with the fields let-bound. No cell or box is made.
@@ -94,7 +94,7 @@ in another worker:
 * **Worker `f_w`** has the same parameters and returns the record class `CStruct (CU32 : slots)`. The slots are the fields of all
   constructors of `T` at that key. A slot is shared between constructors when the class is equal (A2's `Step (Json)`: tag, `c`, `a`, the
   `State` as a nested struct, `m` sharing `a`'s slot when both are `CRef`: 4 to 5 words). A slot not used by the active constructor holds a
-  **filler**: 0 for scalars, the immortal sentinel (`FIC_IMMORTAL` header, as `fic_nul0` and the JSON objects in `runtime/fic_json.h`) for
+  **filler**: 0 for scalars, the immortal sentinel (`FMN_IMMORTAL` header, as `fmn_nul0` and the JSON objects in `runtime/fmn_json.h`) for
   references, and fillers component-wise for structs. Every leaf `C x1..xn` of the body becomes the record `{tag = k, slots}`. A tail call
   of a worker in the same set becomes a tail call of its worker. Any other leaf of type `T` (a variable, an unknown call) becomes
   `case e of C.. -> {..}`, and the worker is refused when more than half of its leaves are of that kind.
@@ -137,19 +137,19 @@ Rejected alternatives:
 * **`--no-rc`:** the rule lives in a new module `M.Unbox`, called only in the `rcMode` branch of Make.hs:208:
   `Rc.rcProgram (Twin.twinProgram (Unbox.unboxProgram (Inline.inlineProgram (Known.knownProgram p))))`. Spec is untouched, so the
   `--no-rc` text is byte identical by construction, checked by `norc_identity.py` without `--update`.
-* **Pass-off identity:** with `FICUS_NO_STAGE2=1` the `--rc` text equals `elmficK5`'s pass-on text. With `FICUS_NO_KNOWN=1` it equals
+* **Pass-off identity:** with `FIRMIANA_NO_STAGE2=1` the `--rc` text equals `elmficK5`'s pass-on text. With `FIRMIANA_NO_KNOWN=1` it equals
   `elmficA19` (as now).
 
 ### 2.3 Scope: needs a user decision
 
 Rule 2 is general: `Maybe` and `Result` returning library functions (`Dict.get`, `List.head`, `String.toInt`) qualify, and that would change
 most programs. **Recommendation:** in stage 2, apply it only to clones created by `M.Known` (copies, specializations) and the functions in
-their SCCs. Keep a switch `FICUS_UNBOX_ALL=1` for a measured experiment on the 16 suite programs and elmdiff afterwards.
+their SCCs. Keep a switch `FIRMIANA_UNBOX_ALL=1` for a measured experiment on the 16 suite programs and elmdiff afterwards.
 
 ## 3. Rule 3: scalar replacement of `State` and of small records; invariant fields
 
 A `State` is already a struct passed by value in direct calls. It is boxed only inside a constructor (removed by rule 2, where it becomes a
-nested struct slot) and across `fic_ap` (removed by 1a/1b where the call becomes direct). **Rule 3 therefore removes almost no allocations.**
+nested struct slot) and across `fmn_ap` (removed by 1a/1b where the call becomes direct). **Rule 3 therefore removes almost no allocations.**
 Its gain is in counts: every `{ s | offset = s.offset + 1 }` dups `s.src` and drops the old `State`. This is S2's part (b), and the dups
 fall from 184 M to 53 M between S1 and S2.
 
@@ -170,7 +170,7 @@ fall from 184 M to 53 M between S1 and S2.
 ## 4. Expected effect, and a prediction of the 50 MB time
 
 **Time model:** a straight line through the two hand versions, t = 0.61 s + 8.5 ns x allocations (S1: 158 M, 1.95 s; S2: 22.8 M, 0.80 s).
-It gives 4.23 s for A2 pass on (measured 4.45 s, the rest being `fic_ap` and closures) and 7.7 s for pass off (measured 8.5 s, with 165 M
+It gives 4.23 s for A2 pass on (measured 4.45 s, the rest being `fmn_ap` and closures) and 7.7 s for pass off (measured 8.5 s, with 165 M
 closures). It is good to about 10 %, and the slope includes the dup/drop/free work an allocation carries.
 
 **Breakdown of the 427 M parse allocations.** It is estimated: the site table shows only the top 15, and the long tail (64 %) I could not
@@ -180,8 +180,8 @@ see.
 |---|---|---|
 | T: tree, vectors, slices (needed) | ~23 M | S2's total |
 | P: paps 5 M, closures 6.7 M | ~12 M | W3 counters |
-| O1: `State` boxes for `fic_ap1` in `oneOfHelp` | 43 M | sites 2, 3 |
-| O2: results of the alternatives called through `fic_ap1` (Good + box, Bad) | ~63 M | 21 M Goods (= rebuilt count) x 2 + ~22 M Bads |
+| O1: `State` boxes for `fmn_ap1` in `oneOfHelp` | 43 M | sites 2, 3 |
+| O2: results of the alternatives called through `fmn_ap1` (Good + box, Bad) | ~63 M | 21 M Goods (= rebuilt count) x 2 + ~22 M Bads |
 | O3: `oneOfHelp` rebuilds | 41 M | sites 4, 5, 9, 10 |
 | C: `Step` cells and boxes in combinator chains, `More`/`Done`, the rest | ~245 M | remainder |
 
@@ -196,7 +196,7 @@ see.
 **Prediction at 50 MB:**
 * **Rules 1, 1b, 2, 3:** 45-80 M allocations, 0.61 s + 0.5 s = 1.1 s from the line. With what the compiler keeps and S2 did not (the
   commit flags as data, the message, wrapper rebuilds, counts not removed by 3), **1.3 s, likely range 1.0 to 1.8 s**.
-* **Without 1b:** 1c, 1a and 2 leave ~170 to 220 M, plus the remaining `fic_ap1` calls: **2.3 s, range 2.0 to 2.8 s**. That meets the old stage 1
+* **Without 1b:** 1c, 1a and 2 leave ~170 to 220 M, plus the remaining `fmn_ap1` calls: **2.3 s, range 2.0 to 2.8 s**. That meets the old stage 1
   time target only at the good end.
 
 ## 5. Slice plan, gates, fuzzing, budgets
@@ -205,16 +205,16 @@ see.
 |---|---|---|---|
 | E | experiments E1 to E4 (section 7), no source change kept | half a day | go/no-go on the predicted shares |
 | W5 | 1a (whatever E1 shows is missing for inlining the copies; Inline only, behind a switch) and 1c (case identity, retyping by layout); test known10 | ~300 lines | A2 1 MB and 50 MB |
-| W6 | 1b spine keys in `M.Known` (static list detection, key, memo, budget, refusals in `FICUS_KNOWN_STATS`); test known11 | ~300 lines | **checkpoint: 50 MB <= 2.6 s, allocations <= 200 M**, else stop and report |
-| W7 | rule 2, new `M.Unbox`: worker set, slot layout, fillers, wrappers, call sites, sweep, `FICUS_UNBOX_CHECK` (each wrapper is the case on its worker, every leaf matched, slot classes consistent); test known12 | ~350 lines | A2; the 16 suite programs (text changes only through Known clones) |
+| W6 | 1b spine keys in `M.Known` (static list detection, key, memo, budget, refusals in `FIRMIANA_KNOWN_STATS`); test known11 | ~300 lines | **checkpoint: 50 MB <= 2.6 s, allocations <= 200 M**, else stop and report |
+| W7 | rule 2, new `M.Unbox`: worker set, slot layout, fillers, wrappers, call sites, sweep, `FIRMIANA_UNBOX_CHECK` (each wrapper is the case on its worker, every leaf matched, slot classes consistent); test known12 | ~350 lines | A2; the 16 suite programs (text changes only through Known clones) |
 | W8 | rule 3 in `M.Unbox`: parameter split, dead fields, invariant result slot; tests known13, known14 | ~300 lines | A2 with dups/drops |
 | W9 | validation only: full `gates.sh` with `KEEP=1` and the variant rows, elmdiff size and compile time, suite timing, final table, proposed decisions-file entry | machine time | final |
 
-**Switches** (environment, read once, like `FICUS_NO_KNOWN`):
-* one per rule, so that each rule can be measured on its own: `FICUS_S2_NO_INLINE`, `FICUS_S2_NO_IDENT`, `FICUS_S2_NO_SPINE`,
-  `FICUS_S2_NO_UNBOX`, `FICUS_S2_NO_SRA`;
-* `FICUS_NO_STAGE2` (all of them off);
-* `FICUS_UNBOX_CHECK` (on in all tests).
+**Switches** (environment, read once, like `FIRMIANA_NO_KNOWN`):
+* one per rule, so that each rule can be measured on its own: `FIRMIANA_S2_NO_INLINE`, `FIRMIANA_S2_NO_IDENT`, `FIRMIANA_S2_NO_SPINE`,
+  `FIRMIANA_S2_NO_UNBOX`, `FIRMIANA_S2_NO_SRA`;
+* `FIRMIANA_NO_STAGE2` (all of them off);
+* `FIRMIANA_UNBOX_CHECK` (on in all tests).
 
 **Every new switch goes into `rcfuzz.py` as a setting** (`s2off`, `noident`, `nospine`, `nounbox`, `nosra`) and into `known_tests.py`'s
 settings.
@@ -231,7 +231,7 @@ settings.
 
 **Gates after each slice:**
 * `norc_identity.py` 16/16, never `--update`;
-* pass-off identity: `FICUS_NO_STAGE2=1` against K5 pass-on, and `FICUS_NO_KNOWN=1` against A19, on the 16 programs and known1-9;
+* pass-off identity: `FIRMIANA_NO_STAGE2=1` against K5 pass-on, and `FIRMIANA_NO_KNOWN=1` against A19, on the 16 programs and known1-9;
 * `targets/run_all.py --san`;
 * `known_tests.py` in all settings under ASan and `-O2`;
 * rcfuzz and v2fuzz with 200 seeds per setting;
@@ -292,7 +292,7 @@ closures" changes nothing, since every specialization was already of that kind. 
 
 ## 7. Open questions (need an experiment first) and the biggest risk
 
-* **E1, why rule A does not fire today.** With W3's eligibility change on, dump (`FICUS_KNOWN_STATS`, Inline's rule A/B counts) which
+* **E1, why rule A does not fire today.** With W3's eligibility change on, dump (`FIRMIANA_KNOWN_STATS`, Inline's rule A/B counts) which
   specialized copies are inlined in A2 and which are refused, and why (size, `tProd`, SCC, the call going through the list). The 1a estimate
   (120 to 170 M) depends on it. **This is the biggest risk:** if the copies cannot be inlined for a structural reason, W5 grows and every
   later estimate shrinks with it (rule 2 then does the work of rule 1 at higher cost).
@@ -301,11 +301,11 @@ closures" changes nothing, since every specialization was already of that kind. 
   here removes.
 * **E3, struct return in C.** A hand C micro-benchmark of a 5-word struct return (sret) with filler dups and drops against today's
   heap `Good` + box. Compile it with gcc, clang and TinyC, including a nested `State` struct inside a result struct (CGen.hs:316 suggests
-  nested structs are supported; not verified for TinyC). Check that `fic_dup` and `fic_drop` treat `FIC_IMMORTAL` as a no-op on the inline
-  path (the K5 report implies it for `fic_nul0`; I did not read the runtime code).
-* **E4, `Bad` never freed** (site 14, 5.6 M, no free seen). Confirm that it is reuse, not a leak, under ASan with `FIC_NO_POOL`.
+  nested structs are supported; not verified for TinyC). Check that `fmn_dup` and `fmn_drop` treat `FMN_IMMORTAL` as a no-op on the inline
+  path (the K5 report implies it for `fmn_nul0`; I did not read the runtime code).
+* **E4, `Bad` never freed** (site 14, 5.6 M, no free seen). Confirm that it is reuse, not a leak, under ASan with `FMN_NO_POOL`.
 * **E5, compile time.** Stage 1 compile time of A2 and of elmdiff, pass on against off. It is in no report, and stage 2 adds to it.
-* **Later:** `FICUS_UNBOX_ALL` on the suite and elmdiff (2.3); the union encoding if the fillers cost (2.1); the `unres`
+* **Later:** `FIRMIANA_UNBOX_ALL` on the suite and elmdiff (2.3); the union encoding if the fillers cost (2.1); the `unres`
   `-Wfree-nonheap-object` warning (K5 report). Fillers use the same immortal sentinel, so the warning may appear in more programs.
 
 ## 8. What I could not check

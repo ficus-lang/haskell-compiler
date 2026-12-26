@@ -1,29 +1,29 @@
 /* Standalone test of RT-PERF2 5: the regex engine skips the positions where no match can start (a table of the possible first bytes made when the
-   pattern is compiled, fic_regex_first.h) and tests ASCII characters without decoding (a mask of the ASCII characters in every class instruction).
-   The results must equal those of the engine before (test_rt2_regex_old.h, a copy of runtime/fic_regex.h of c7768bc0): the program is built
-   twice, with that header (-DFIC_RT2_OLD_ENGINE) and with the new one, and prints the same line when every match, with every group and index, of every
+   pattern is compiled, fmn_regex_first.h) and tests ASCII characters without decoding (a mask of the ASCII characters in every class instruction).
+   The results must equal those of the engine before (test_rt2_regex_old.h, a copy of runtime/fmn_regex.h of c7768bc0): the program is built
+   twice, with that header (-DFMN_RT2_OLD_ENGINE) and with the new one, and prints the same line when every match, with every group and index, of every
    case is the same: a checksum of all of them (test.sh runs both and compares them with the expected line, so a difference in either shows).
    The cases: a list of patterns with every feature the table has to be careful with (empty matches, alternatives, classes, negated classes, the i
    flag with its special case foldings, the m flag, lookahead and lookbehind, back references, anchors, word boundaries, counted repeats, lazy
    quantifiers, non-ASCII text and patterns) on a list of texts, and 400,000 random patterns on random texts (ASCII mixed with non-ASCII). Every
    search is the matchAll of Regex.find: from 0, after a match from its end, after an empty match one character further. */
-#ifndef FIC_COUNT_OBJECTS
-#define FIC_COUNT_OBJECTS 1
+#ifndef FMN_COUNT_OBJECTS
+#define FMN_COUNT_OBJECTS 1
 #endif
 #include <stdio.h>
-#include "fic_rt.h"
-#include "fic_pool.h"
-#include "fic_base.h"
-#include "fic_string.h"
-#include "fic_num.h"
-#include "fic_format.h"
-#include "fic_closure.h"
-#include "fic_case.h"
-#include "fic_strview.h"
-#include "fic_ustring.h"
+#include "fmn_rt.h"
+#include "fmn_pool.h"
+#include "fmn_base.h"
+#include "fmn_string.h"
+#include "fmn_num.h"
+#include "fmn_format.h"
+#include "fmn_closure.h"
+#include "fmn_case.h"
+#include "fmn_strview.h"
+#include "fmn_ustring.h"
 #include "test_rt2_regex_ref.h"
-#include "fic_regex.h"
-#include "fic_regex_first.h"
+#include "fmn_regex.h"
+#include "fmn_regex_first.h"
 
 static uint64_t rng = 0x9E3779B97F4A7C15ull;
 static uint32_t rnd(uint32_t n) { rng ^= rng << 13; rng ^= rng >> 7; rng ^= rng << 17; return (uint32_t)((rng >> 11) % n); }
@@ -39,24 +39,24 @@ static void mix(int64_t v) { int i; for (i = 0; i < 8; i++) { sum ^= (uint64_t)(
    length, or -1 when a search ran out of steps (the two engines may differ there: the case is not compared) */
 #define RUN_ENGINE(NAME, P) \
 static int NAME(const char *pat, int flags, const char *text, int64_t *out, int cap) { \
-  fic_ref ps = fic_str_new(pat, (int64_t)strlen(pat)), re = fic_##P##_compile(flags, ps), s = fic_str_new(text, (int64_t)strlen(text)); \
+  fmn_ref ps = fmn_str_new(pat, (int64_t)strlen(pat)), re = fmn_##P##_compile(flags, ps), s = fmn_str_new(text, (int64_t)strlen(text)); \
   int64_t from = 0, fromindex = 0, g, n, len = (int64_t)strlen(text); \
   int cnt = 0, matches = 0, ex0 = exhausted; \
-  out[cnt++] = fic_##P##_valid(re); \
-  if (fic_##P##_valid(re)) { \
-    n = fic_##P##_groups(re); out[cnt++] = n; \
+  out[cnt++] = fmn_##P##_valid(re); \
+  if (fmn_##P##_valid(re)) { \
+    n = fmn_##P##_groups(re); out[cnt++] = n; \
     while (from <= len && matches < 200) { \
-      fic_ref caps = fic_##P##_exec(re, s, from, fromindex); \
-      if (!fic_##P##_found(caps)) { fic_drop(caps); break; } \
+      fmn_ref caps = fmn_##P##_exec(re, s, from, fromindex); \
+      if (!fmn_##P##_found(caps)) { fmn_drop(caps); break; } \
       matches++; \
       if (cnt + 4 + 2 * n >= cap) abort(); \
-      for (g = 0; g < 4 + 2 * n; g++) out[cnt++] = fic_##P##_cap(caps, g); \
-      from = fic_##P##_cap(caps, 1); fromindex = fic_##P##_cap(caps, 3); \
-      if (fic_##P##_cap(caps, 0) == fic_##P##_cap(caps, 1)) { int64_t nx = fic_##P##_advance(s, from); fromindex += 1; from = nx; if (nx > len) { fic_drop(caps); break; } } \
-      fic_drop(caps); \
+      for (g = 0; g < 4 + 2 * n; g++) out[cnt++] = fmn_##P##_cap(caps, g); \
+      from = fmn_##P##_cap(caps, 1); fromindex = fmn_##P##_cap(caps, 3); \
+      if (fmn_##P##_cap(caps, 0) == fmn_##P##_cap(caps, 1)) { int64_t nx = fmn_##P##_advance(s, from); fromindex += 1; from = nx; if (nx > len) { fmn_drop(caps); break; } } \
+      fmn_drop(caps); \
     } \
   } \
-  fic_drop(re); fic_drop(s); fic_drop(ps); \
+  fmn_drop(re); fmn_drop(s); fmn_drop(ps); \
   return exhausted != ex0 ? -1 : cnt; \
 }
 RUN_ENGINE(run_new, re)
@@ -143,11 +143,11 @@ static const char *const talpha[] = { "a", "b", "c", "A", "B", "x", "0", "1", " 
 #define NTALPHA ((int)(sizeof talpha / sizeof *talpha))
 
 int main(int argc, char **argv) {
-  size_t live0 = fic_live_objects;
+  size_t live0 = fmn_live_objects;
   size_t i, j;
   int64_t k, ncases = argc > 1 ? atoll(argv[1]) : 400000;
   int ok = 1;
-  fic_re_exhausted_hook = hook; fic_ro_exhausted_hook = hook;
+  fmn_re_exhausted_hook = hook; fmn_ro_exhausted_hook = hook;
   for (i = 0; i < sizeof lpats / sizeof *lpats; i++)
     for (j = 0; j < sizeof ltexts / sizeof *ltexts; j++) { int f; for (f = 0; f < 4; f++) run_case(lpats[i], f, ltexts[j]); }
   for (k = 0; k < ncases; k++) {
@@ -159,7 +159,7 @@ int main(int argc, char **argv) {
   }
   if (n_bad != 0) ok = 0;
   if (n_skipped * 100 > n_cases) { printf("FAIL %lld of %lld searches ran out of steps: the generator makes too many patterns that backtrack a lot\n", (long long)n_skipped, (long long)n_cases); ok = 0; }
-  if (fic_live_objects != live0) { printf("FAIL live objects %zu, before %zu\n", fic_live_objects, live0); ok = 0; }
+  if (fmn_live_objects != live0) { printf("FAIL live objects %zu, before %zu\n", fmn_live_objects, live0); ok = 0; }
   if (n_valid < n_cases / 2 || n_matches < n_cases / 4) { printf("FAIL the cases are too weak: %lld valid of %lld, %lld matches\n", (long long)n_valid, (long long)n_cases, (long long)n_matches); ok = 0; }
   if (ok) printf("ok   regex: the matches of %lld searches equal those of the engine before RT-PERF2 (checksum %016llx)\n", (long long)(n_cases - n_skipped), (unsigned long long)sum);
   if (argc > 2) fprintf(stderr, "cases %lld skipped %lld valid %lld matches %lld\n", (long long)n_cases, (long long)n_skipped, (long long)n_valid, (long long)n_matches);

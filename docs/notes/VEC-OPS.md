@@ -1,6 +1,6 @@
 # VEC-OPS (2026-12-23)
 
-Two rules in code generation (`Ficus.Mono.CGen.VecOps`), from bench requests 1 and 2 (FICUS-SIEVE).
+Two rules in code generation (`Firmiana.Mono.CGen.VecOps`), from bench requests 1 and 2 (FIRMIANA-SIEVE).
 
 ## Rules
 
@@ -13,7 +13,7 @@ All of: `n > 0`; both indices at least 0; both whole ranges in bounds; source an
 
 Never for: reference elements, other steps or directions, loops with other work or other changing arguments, builds without reference counting, or functions that already have a range or stride guard.
 
-Off switch for both rules: `FICUS_NO_VECOPS=1` at compile time.
+Off switch for both rules: `FIRMIANA_NO_VECOPS=1` at compile time.
 
 ## Page sieve port at 1e10
 

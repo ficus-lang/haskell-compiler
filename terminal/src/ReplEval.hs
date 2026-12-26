@@ -66,14 +66,14 @@ initEnv maybeAlternateInterpreter noColors =
 
 
 -- | ELM_HOME alone makes each process say that it is deprecated (on a terminal; Root.warnElmHome, once per process): a child of ours would say it
--- for every input. The home is FICUS_HOME for the children, which is the same folder.
+-- for every input. The home is FIRMIANA_HOME for the children, which is the same folder.
 keepHomeForChildren :: IO ()
 keepHomeForChildren =
-  do  ficusHome <- Env.lookupEnv "FICUS_HOME"
+  do  firmianaHome <- Env.lookupEnv "FIRMIANA_HOME"
       elmHome <- Env.lookupEnv "ELM_HOME"
-      case (ficusHome, elmHome) of
-        (Nothing, Just home@(_:_)) -> Env.setEnv "FICUS_HOME" home
-        (Just "", Just home@(_:_)) -> Env.setEnv "FICUS_HOME" home
+      case (firmianaHome, elmHome) of
+        (Nothing, Just home@(_:_)) -> Env.setEnv "FIRMIANA_HOME" home
+        (Just "", Just home@(_:_)) -> Env.setEnv "FIRMIANA_HOME" home
         _ -> return ()
 
 
@@ -94,7 +94,7 @@ evaluate (Env root interpreter ansi) source maybePrint =
   do  result <-
         R.withRootLock root $ \writer stuff ->
         Task.run $
-        do  -- REPL-FIC: the modules that Ficus adds to the core library (Vector, ...), as `make` to JavaScript has them
+        do  -- REPL-FMN: the modules that Firmiana adds to the core library (Vector, ...), as `make` to JavaScript has them
             _ <- Task.io (Make.writeJsOverlays root)
 
             details <-
@@ -150,7 +150,7 @@ withTempFile template write use =
 inChild :: Env -> BS.ByteString -> Maybe N.Name -> IO Bool
 inChild (Env _ interpreter ansi) source maybePrint =
   do  exe <- Env.getExecutablePath
-      withTempFile "ficus-repl.elm" (\handle -> B.hPutBuilder handle (B.byteString source)) $ \path ->
+      withTempFile "firmiana-repl.elm" (\handle -> B.hPutBuilder handle (B.byteString source)) $ \path ->
         do  IO.hFlush IO.stdout
             let args = ["__repl-eval", interpreter, if ansi then "1" else "0", maybe "-" N.toChars maybePrint, path]
             code <- Proc.withCreateProcess ((Proc.proc exe args) { Proc.delegate_ctlc = True }) $ \_ _ _ handle ->

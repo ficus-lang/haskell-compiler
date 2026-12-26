@@ -13,7 +13,7 @@ module Reporting.Exit
   , Solver(..)
   , Outline(..)
   , OutlineProblem(..)
-  , FicusProblem(..)
+  , FirmianaProblem(..)
   , Details(..)
   , DetailsBadDep(..)
   , PackageProblem(..)
@@ -50,7 +50,7 @@ import qualified Elm.Magnitude as M
 import qualified Elm.Package as Pkg
 import qualified Elm.Version as V
 import qualified File
-import qualified Ficus.GitProblem as GitProblem
+import qualified Firmiana.GitProblem as GitProblem
 import qualified Http
 import qualified Json.Decode as Decode
 import qualified Json.Encode as Encode
@@ -356,7 +356,7 @@ data Publish
   | PublishBadDetails Details
   | PublishMustHaveLatestRegistry RegistryProblem
   | PublishApplication
-  | PublishFicusPackage FilePath String     -- PUB-0: the file, what only Ficus has
+  | PublishFirmianaPackage FilePath String     -- PUB-0: the file, what only Firmiana has
   | PublishNotInitialVersion V.Version
   | PublishAlreadyPublished V.Version
   | PublishInvalidBump V.Version V.Version
@@ -407,13 +407,13 @@ publishToReport publish =
     PublishApplication ->
       Help.report "UNPUBLISHABLE" Nothing "I cannot publish applications, only packages!" []
 
-    PublishFicusPackage file what ->
-      Help.report "FICUS PACKAGE" (Just file)
-        "I cannot publish this package: it is a Ficus package, and Ficus packages cannot go to Elm's package site."
+    PublishFirmianaPackage file what ->
+      Help.report "FIRMIANA PACKAGE" (Just file)
+        "I cannot publish this package: it is a Firmiana package, and Firmiana packages cannot go to Elm's package site."
         [ D.reflow $ "It " ++ what ++ "."
         , D.reflow $
             "Nothing was sent. A package of Elm code only publishes as before. There is no package site for\
-            \ Ficus packages yet."
+            \ Firmiana packages yet."
         ]
 
     PublishNotInitialVersion vsn ->
@@ -976,11 +976,11 @@ data Outline
   | OutlineNoAppCore
   | OutlineNoAppJson
   | OutlineTwoManifests FilePath                       -- FFI-a2: the project root
-  | OutlineBadFicus FilePath (Decode.Error FicusProblem) -- FFI-a2: the manifest's name, its "ficus" object
+  | OutlineBadFirmiana FilePath (Decode.Error FirmianaProblem) -- FFI-a2: the manifest's name, its "firmiana" object
 
 
--- FFI-a2 (FFI-D8): problems in the "ficus" object of elm.json or ficus.json
-data FicusProblem
+-- FFI-a2 (FFI-D8): problems in the "firmiana" object of elm.json or firmiana.json
+data FirmianaProblem
   = FP_UnknownCField BS.ByteString
 
 
@@ -1065,18 +1065,18 @@ toOutlineReport problem =
         ]
 
     OutlineTwoManifests root ->
-      Help.report "TWO PROJECT FILES" (Just "ficus.json")
-        "I found both an elm.json and a ficus.json in the project directory:"
+      Help.report "TWO PROJECT FILES" (Just "firmiana.json")
+        "I found both an elm.json and a firmiana.json in the project directory:"
         [ D.indent 4 $ D.red $ D.fromChars root
         , D.reflow $
-            "A project has one of them: elm.json for a project that Elm can build too (Ficus\
-            \ settings go in its \"ficus\" object, which Elm ignores), or ficus.json for a\
-            \ project that only Ficus builds. Remove one of the two files."
+            "A project has one of them: elm.json for a project that Elm can build too (Firmiana\
+            \ settings go in its \"firmiana\" object, which Elm ignores), or firmiana.json for a\
+            \ project that only Firmiana builds. Remove one of the two files."
         ]
 
-    OutlineBadFicus file decodeError ->
-      Json.toReport file (Json.FailureToReport toFicusProblemReport) decodeError $
-        Json.ExplicitReason ("I ran into a problem with the \"ficus\" object of your " ++ file ++ " file.")
+    OutlineBadFirmiana file decodeError ->
+      Json.toReport file (Json.FailureToReport toFirmianaProblemReport) decodeError $
+        Json.ExplicitReason ("I ran into a problem with the \"firmiana\" object of your " ++ file ++ " file.")
 
     OutlineNoAppJson ->
       Help.report "MISSING DEPENDENCY" (Just "elm.json")
@@ -1089,8 +1089,8 @@ toOutlineReport problem =
         ]
 
 
-toFicusProblemReport :: FilePath -> Code.Source -> Json.Context -> A.Region -> FicusProblem -> Help.Report
-toFicusProblemReport path source _ region problem =
+toFirmianaProblemReport :: FilePath -> Code.Source -> Json.Context -> A.Region -> FirmianaProblem -> Help.Report
+toFirmianaProblemReport path source _ region problem =
   case problem of
     FP_UnknownCField name ->
       Help.jsonReport "UNKNOWN C-FFI FIELD" (Just path) $
@@ -1335,7 +1335,7 @@ data Details
 data DetailsBadDep
   = BD_BadDownload Pkg.Name V.Version PackageProblem
   | BD_BadBuild Pkg.Name V.Version (Map.Map Pkg.Name V.Version)
-  | BD_CarriesC Pkg.Name V.Version   -- FFI-a2: a dependency with "ficus"."c-ffi" (packages carrying C come in FFI-a3)
+  | BD_CarriesC Pkg.Name V.Version   -- FFI-a2: a dependency with "firmiana"."c-ffi" (packages carrying C come in FFI-a3)
   | BD_Surrogate Pkg.Name V.Version Module.Name Report.Report   -- ERR-1: decision L9 in a module of a dependency
 
 
@@ -1435,7 +1435,7 @@ toDetailsReport details =
 
             BD_CarriesC pkg vsn ->
               Help.report "PACKAGE CARRIES C" Nothing
-                "The manifest of this dependency has a \"ficus\" object with \"c-ffi\" settings:"
+                "The manifest of this dependency has a \"firmiana\" object with \"c-ffi\" settings:"
                 [ D.indent 4 $ D.red $ D.fromChars $ Pkg.toChars pkg ++ " " ++ V.toChars vsn
                 , D.reflow $
                     "Packages carrying C are not supported yet. Only the project itself can list\
@@ -1691,7 +1691,7 @@ data Make
   | MakeNonMainFilesIntoJavaScript Module.Name [Module.Name]
   | MakeCannotBuild BuildProblem
   | MakeBadGenerate Generate
-  | MakeFicus [String]     -- Ficus: the specializer or the C generator refuses the program
+  | MakeFirmiana [String]     -- Firmiana: the specializer or the C generator refuses the program
   | MakeGit GitProblem.Problem     -- REG-R1: a package from git
 
 
@@ -1699,7 +1699,7 @@ makeToReport :: Make -> Help.Report
 makeToReport make =
   case make of
     -- SIZED: a message that starts with "@@ TITLE" is a report of its own, in Elm's voice (a literal out of range)
-    MakeFicus (('@' : '@' : ' ' : titled) : more) ->
+    MakeFirmiana (('@' : '@' : ' ' : titled) : more) ->
       let (title, body) = break (== '\n') titled
       in Help.docReport title Nothing
            (D.vcat (map D.fromChars (drop 1 (lines body) ++ more)))
@@ -1708,8 +1708,8 @@ makeToReport make =
     MakeGit problem ->
       GitProblem.toReport problem
 
-    MakeFicus msgs ->
-      Help.docReport "FICUS: the program cannot be compiled to C yet" Nothing
+    MakeFirmiana msgs ->
+      Help.docReport "FIRMIANA: the program cannot be compiled to C yet" Nothing
         (D.vcat (map D.fromChars msgs))
         []
 
@@ -1910,7 +1910,7 @@ toProjectProblemReport projectProblem =
 
     BP_WithBadExtension path ->
       Help.report "UNEXPECTED FILE EXTENSION" Nothing
-        "I can only compile Elm files (with a .elm extension) or Ficus files (with a .fic extension) but you want me to compile:"
+        "I can only compile Elm files (with a .elm extension) or Firmiana files (with a .fmn extension) but you want me to compile:"
         [ D.indent 4 $ D.red $ D.fromChars path
         , D.reflow $ "Is there a typo? Can the file extension be changed?"
         ]
@@ -2063,9 +2063,9 @@ toModuleNameConventionTable srcDir names =
 data Generate
   = GenerateCannotLoadArtifacts
   | GenerateCannotOptimizeDebugValues Module.Name [Module.Name]
-  | GenerateConstrainedFunctions [String]     -- Ficus (ATTACH A2)
-  | GenerateDerivedMembers [String]           -- Ficus (A4a): `Main.Color derives compare, hash`
-  | GenerateCFfi [String]                    -- Ficus (FFI-a1, FFI-D9): `Main.cbrt (C symbol cbrt)`
+  | GenerateConstrainedFunctions [String]     -- Firmiana (ATTACH A2)
+  | GenerateDerivedMembers [String]           -- Firmiana (A4a): `Main.Color derives compare, hash`
+  | GenerateCFfi [String]                    -- Firmiana (FFI-a1, FFI-D9): `Main.cbrt (C symbol cbrt)`
 
 
 toGenerateReport :: Generate -> Help.Report
@@ -2096,7 +2096,7 @@ toGenerateReport problem =
         , D.reflow
             "The JavaScript backend has no C FFI. Use the C backend (an output file that ends in `.c`, or a native\
             \ executable), or a package without externs: the pure `BigInt` core package has the same API as a GMP binding."
-        , D.indent 4 $ D.green "ficus make src/Main.fic --output=main.c"
+        , D.indent 4 $ D.green "fmn make src/Main.fmn --output=main.c"
         ]
 
     GenerateDerivedMembers types ->

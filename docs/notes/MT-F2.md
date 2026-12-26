@@ -1,6 +1,6 @@
 # MT-F2: a shared queue of processes that have not started
 
-25 December 2026, branch perf/mtf2 from integ/dec32 c7e2ac924, `bin/elmficMTF2`. Runtime only: `runtime/fic_mt_shared.h`.
+25 December 2026, branch perf/mtf2 from integ/dec32 c7e2ac924, `bin/elmficMTF2`. Runtime only: `runtime/fmn_mt_shared.h`.
 
 **Cause, confirmed.** `bench/mt` now traces countsplit's real, graded pages with their spawn times. Idle worker time at 8 workers:
 
@@ -21,8 +21,8 @@ The rest is `Farm`'s window: 24 pieces, merged in order, and three of the first 
 - *Wakes.* One worker is woken at a time; it wakes the next. Without this, small spawns were 15 to 20% slower than before.
 - *End.* Queued processes count as busy; a stop drops them after the join.
 
-**Switch.** `FIC_MT_PIN=1` in the environment of the program: the round robin of before. One worker alone uses its inbox as before
-(`FIC_MT_PIN=0` forces the queue).
+**Switch.** `FMN_MT_PIN=1` in the environment of the program: the round robin of before. One worker alone uses its inbox as before
+(`FMN_MT_PIN=0` forces the queue).
 
 **Speed.** Medians, interleaved under the gate lock, 3 to 20 rounds.
 
@@ -43,7 +43,7 @@ offsets. The instruction count and the five hot functions are the same (one diff
 **For GG-PLAN.** Scratch copies, 8 workers, queue on: 1e16 721 ms with window 64, 604 ms without a limit (1.08 times Rust); 1e17 2192 ms at 64
 (0.97 times). `bench/gourdon` is unchanged.
 
-**Tests.** `ficus-tests/mtf2`, gate step `mtf2`: seven programs at 1, 2, 8 and 16 workers under O2, TSan, ASan+UBSan and FIC_CHECK, with and
+**Tests.** `firmiana-tests/mtf2`, gate step `mtf2`: seven programs at 1, 2, 8 and 16 workers under O2, TSan, ASan+UBSan and FMN_CHECK, with and
 without delays: 0 failed. Without the fairness rule, the balance rule or the kept items they fail.
 
 **Limit.** A started process never moves, so ones that become busy later can still share a worker.

@@ -265,13 +265,13 @@ chompLowerVar pos end cur =
     (# pos, cur #)
 
 
--- Ficus (fix/elm-strict): in the Elm mode a name does not start with an underscore (Elm reads no name there)
+-- Firmiana (fix/elm-strict): in the Elm mode a name does not start with an underscore (Elm reads no name there)
 refusedUnderscore :: P.Modes -> P.Pos -> P.Pos -> Bool
 refusedUnderscore modes pos end =
   ltAddr pos end && eqIndex pos 0 0x5F {-_-} && ElmStrict.isStrict modes
 
 
--- Ficus (track E4): a name may start with an underscore when a letter, digit or underscore follows,
+-- Firmiana (track E4): a name may start with an underscore when a letter, digit or underscore follows,
 -- `_b_`; a lone `_` stays the wildcard
 underscoreName :: P.Pos -> P.Pos -> Bool
 underscoreName pos end =

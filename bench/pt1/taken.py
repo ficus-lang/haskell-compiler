@@ -16,7 +16,7 @@ head = ('static long rg_n[%d][3];\nstatic inline int rg_count(int i, int c, int 
 u = u.replace('#define RG_YES(', head + '#define RG_YES(', 1)          # after the runtime's own includes
 open(d + "/taken.c", "w").write(u)
 subprocess.run(["gcc", "-std=c99", "-O2", "-mpopcnt", "-ffp-contract=off", d + "/taken.c", "-o", d + "/taken", "-lm", "-lpthread"], check=True)
-runs = [(a, subprocess.Popen([d + "/taken"] + a, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=dict(os.environ, FIC_WORKERS="0")))
+runs = [(a, subprocess.Popen([d + "/taken"] + a, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=dict(os.environ, FMN_WORKERS="0")))
         for a in (["-s", "10000000000"], ["1000000000000000"])]
 for a, p in runs:
     o, e = p.communicate(); print(" ".join(a), "=", o.split()[0]); print(e, end="")

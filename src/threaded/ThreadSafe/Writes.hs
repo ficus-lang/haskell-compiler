@@ -1,7 +1,7 @@
 {-# LANGUAGE BangPatterns #-}
 -- T5-A5: the background writes of File.Writer. The default build: a thread per write; `withWrites` waits for all of them.
 --
--- Ficus: GHC lets one process open a file for writing only once at a time ("resource busy (file is locked)"), and
+-- Firmiana: GHC lets one process open a file for writing only once at a time ("resource busy (file is locked)"), and
 -- `Details.generate` starts the write of `d.dat` in a thread while the build may write it again. One lock per path,
 -- taken in the order in which the writes are asked for, makes the two writes follow each other.
 module ThreadSafe.Writes
@@ -31,7 +31,7 @@ withWrites callback =
       result <- callback (Writes workList)
       mvars <- takeMVar workList
       failures <- traverse takeMVar mvars
-      -- Ficus: a write that failed in its thread is raised here, after all the writes have ended
+      -- Firmiana: a write that failed in its thread is raised here, after all the writes have ended
       case [ e | Just e <- reverse failures ] of
         e : _ -> throwIO e
         []    -> return result
@@ -49,7 +49,7 @@ writeBehind (Writes workList) path body =
       -- the lock of the path is taken here, before the write is forked: a later write of the same path
       -- (the final `d.dat` of a build after the one `Details.generate` started) waits for this one
       lock <- lockPath path
-      -- Ficus: the MVar is filled whatever the write does (forkFinally), with the exception if it failed;
+      -- Firmiana: the MVar is filled whatever the write does (forkFinally), with the exception if it failed;
       -- `withWrites` waits for it and raises the exception, instead of waiting for ever
       _ <- forkFinally (body `finally` unlockPath lock) (putMVar mvar . either Just (const Nothing))
       oldWork <- takeMVar workList

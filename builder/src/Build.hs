@@ -52,15 +52,15 @@ import qualified Elm.Docs as Docs
 import qualified Elm.Interface as I
 import qualified Elm.ModuleName as ModuleName
 import qualified Elm.Package as Pkg
-import qualified Ficus.ParserCompat as ParserCompat
-import qualified Ficus.ElmStrict as ElmStrict
-import qualified Ficus.BackendMark as BackendMark
-import qualified Ficus.CacheStamp as CacheStamp
-import qualified Ficus.IfaceMark as IfaceMark
-import qualified Ficus.Flags as Flags
-import qualified Ficus.IterOverlay as IterOverlay
+import qualified Firmiana.ParserCompat as ParserCompat
+import qualified Firmiana.ElmStrict as ElmStrict
+import qualified Firmiana.BackendMark as BackendMark
+import qualified Firmiana.CacheStamp as CacheStamp
+import qualified Firmiana.IfaceMark as IfaceMark
+import qualified Firmiana.Flags as Flags
+import qualified Firmiana.IterOverlay as IterOverlay
 import qualified File
-import qualified Ficus.TypesFile as TypesFile
+import qualified Firmiana.TypesFile as TypesFile
 import qualified Type.Readout as Typed
 import qualified Json.Encode as E
 import qualified Parse.Module as Parse
@@ -97,7 +97,7 @@ makeEnv key root stuff (Details.Details _ validOutline buildID locals foreigns _
   case validOutline of
     Details.ValidApp givenSrcDirs ->
       do  srcDirs0 <- traverse (toAbsoluteSrcDir root) (NE.toList givenSrcDirs)
-          extra <- Flags.getExtraSrcDir  -- Ficus: the overlay module's directory
+          extra <- Flags.getExtraSrcDir  -- Firmiana: the overlay module's directory
           let srcDirs = srcDirs0 ++ maybe [] (\d -> [AbsoluteSrcDir d]) extra
           return $ Env key root stuff Parse.Application srcDirs buildID locals foreigns
 
@@ -137,7 +137,7 @@ fromExposed writer style root stuff details docsGoal exposed@(NE.List e es) =
   Reporting.trackBuild style $ \key ->
   do  env <- makeEnv key root stuff details
       typedOutput <- Flags.getTypedOutput
-      if typedOutput then BackendMark.recordC stuff else return ()     -- Ficus (JS-b)
+      if typedOutput then BackendMark.recordC stuff else return ()     -- Firmiana (JS-b)
       dmvar <- Details.loadInterfaces stuff details
 
       -- crawl
@@ -191,7 +191,7 @@ fromPaths writer style root stuff details paths =
   Reporting.trackBuild style $ \key ->
   do  env <- makeEnv key root stuff details
       typedOutput <- Flags.getTypedOutput
-      if typedOutput then BackendMark.recordC stuff else return ()     -- Ficus (JS-b)
+      if typedOutput then BackendMark.recordC stuff else return ()     -- Firmiana (JS-b)
 
       elroots <- findRoots env paths
       case elroots of
@@ -275,7 +275,7 @@ crawlModule env@(Env _ root stuff projectType srcDirs buildID locals foreigns) m
 
       paths0 <- concat <$> traverse (\d -> map AbsoluteElm <$> File.existingModuleFiles (coerce (toAbsoluteElm d baseName))) srcDirs
 
-      -- Ficus (module rule, V2): a module that Ficus adds to the core library (the overlay directory: Vector, Bitwise64, ...) yields to
+      -- Firmiana (module rule, V2): a module that Firmiana adds to the core library (the overlay directory: Vector, Bitwise64, ...) yields to
       -- a module of the project and to a module of a package of the same name, so that Elm's "ambiguous module" error does not appear
       -- in builds to C for a program that has its own `Vector`
       extraDir <- Flags.getExtraSrcDir
@@ -293,7 +293,7 @@ crawlModule env@(Env _ root stuff projectType srcDirs buildID locals foreigns) m
             Nothing ->
               do  newTime <- File.getTime path
                   typedOutput <- Flags.getTypedOutput
-                  -- Ficus (JS-b): objects written by a build to C are stale for a build to JavaScript (Ficus.BackendMark)
+                  -- Firmiana (JS-b): objects written by a build to C are stale for a build to JavaScript (Firmiana.BackendMark)
                   cObjects <- if typedOutput then return False else BackendMark.jsStale stuff
                   case Map.lookup name locals of
                     Nothing ->
@@ -329,7 +329,7 @@ crawlModule env@(Env _ root stuff projectType srcDirs buildID locals foreigns) m
                 return $ SBadImport Import.NotFound
 
 
--- Ficus (H21b, module rule): the sorts of the overlay (FicOverlaySort) are written on the overlay's `Vector`. When a package of the program
+-- Firmiana (H21b, module rule): the sorts of the overlay (FmnOverlaySort) are written on the overlay's `Vector`. When a package of the program
 -- exposes a module named `Vector`, that module wins over the overlay's (see `crawlModule`) and the sorts would import it: then the list
 -- variant that `writeOverlay` (Make.hs) writes beside it is read instead (a `Vector` of the project itself is found by `writeOverlay`)
 sortOverlaySource :: Map.Map Module.Name Details.Foreign -> FilePath -> Module.Name -> B.ByteString -> IO B.ByteString
@@ -338,7 +338,7 @@ sortOverlaySource foreigns path name source =
       let inOverlay = maybe False (\d -> FP.addTrailingPathSeparator d `List.isPrefixOf` path) extra
       let variant =
             case Module.toChars name of
-              "FicOverlaySort" -> Just "FicOverlaySort.list.txt"
+              "FmnOverlaySort" -> Just "FmnOverlaySort.list.txt"
               "Iter" -> Just IterOverlay.iterNoVectorFileName     -- ITER-a: without the Vector conversions
               _ -> Nothing
       case variant of
@@ -348,15 +348,15 @@ sortOverlaySource foreigns path name source =
           return source
 
 
--- Ficus: the overlay modules that may hold what only a kernel package may: Concurrent (T1a-2, an effect module,
--- Ficus.Mono.Concurrent) and Bits (BITOPS, its `infix` declarations)
+-- Firmiana: the overlay modules that may hold what only a kernel package may: Concurrent (T1a-2, an effect module,
+-- Firmiana.Mono.Concurrent) and Bits (BITOPS, its `infix` declarations)
 isKernelOverlay :: FilePath -> Module.Name -> IO Bool
 isKernelOverlay path name =
   do  inOverlay <- isOverlayPath path
       return (inOverlay && Module.toChars name `elem` ["Concurrent", "Bits"])
 
 
--- | Ficus (COMPAT-FIX1): the files of one module name without the overlay's, when the project has one of that name
+-- | Firmiana (COMPAT-FIX1): the files of one module name without the overlay's, when the project has one of that name
 preferProjectFiles :: [FilePath] -> IO [FilePath]
 preferProjectFiles files =
   do  inOverlay <- mapM isOverlayPath files
@@ -364,7 +364,7 @@ preferProjectFiles files =
       return (if null other then files else other)
 
 
--- | Ficus: a module of the overlay directory (Flags.getExtraSrcDir: elm-stuff/ficus-overlay or ficus-overlay-js)
+-- | Firmiana: a module of the overlay directory (Flags.getExtraSrcDir: elm-stuff/firmiana-overlay or firmiana-overlay-js)
 isOverlayPath :: FilePath -> IO Bool
 isOverlayPath path =
   do  extra <- Flags.getExtraSrcDir
@@ -375,7 +375,7 @@ crawlFile :: Env -> Cell.Cell StatusDict -> DocsNeed -> Module.Name -> AbsoluteE
 crawlFile env@(Env _ _ _ projectType _ buildID _ foreigns) mvar docsNeed expectedName (AbsoluteElm path) time lastChange =
   do  source0 <- File.readUtf8 path
       source <- sortOverlaySource foreigns path expectedName source0
-      -- Ficus T1a-2: the overlay's `Concurrent` is an effect module of the core library: parsed as a module of a kernel package;
+      -- Firmiana T1a-2: the overlay's `Concurrent` is an effect module of the core library: parsed as a module of a kernel package;
       -- (BITOPS) the overlay's `Bits` too, for its `infix` declarations
       kernelOverlay <- isKernelOverlay path expectedName
       result <- parseFor path (if kernelOverlay then Parse.Package Pkg.kernel else projectType) source
@@ -465,7 +465,7 @@ checkModule writer env@(Env _ _ stuff projectType _ _ _ _) foreigns resultsMVar 
 
     SChanged local@(Details.Local path time deps _ _ lastCompile) source modul@(Src.Module _ _ _ imports _ _ _ _ _) docsNeed ->
       do  results <- Cell.read resultsMVar
-          hidden <- hiddenImports env path imports      -- Ficus (L42; fix/elm-strict)
+          hidden <- hiddenImports env path imports      -- Firmiana (L42; fix/elm-strict)
           depsStatus <- if null hidden then checkDeps stuff results deps lastCompile else return DepsBlock
           case hidden of
            h : hs ->
@@ -577,7 +577,7 @@ checkDepsHelp stuff results deps new same cached importProblems isBlocked lastDe
 
 
 
--- Ficus (L42): the imports of a program module that name a module of a package which is importable only because an overlay
+-- Firmiana (L42): the imports of a program module that name a module of a package which is importable only because an overlay
 -- module needs it (Elm.Details.verifyApp, Flags.getOverlayOnlyPkgs): for the program they are not found, as in Elm, with Elm's
 -- message. A module in the overlay directory may import them.
 overlayOnlyImports :: Env -> FilePath -> [Src.Import] -> IO [(Module.Name, Import.Problem)]
@@ -595,19 +595,19 @@ overlayOnlyImports (Env _ _ _ _ _ _ _ foreigns) path imports =
         ]
 
 
--- Ficus (fix/elm-strict): the imports that Elm would not find: those of L42 and (Ficus.ElmStrict) those of a .elm module that only
+-- Firmiana (fix/elm-strict): the imports that Elm would not find: those of L42 and (Firmiana.ElmStrict) those of a .elm module that only
 -- the overlay answers, in the order of the imports
 hiddenImports :: Env -> FilePath -> [Src.Import] -> IO [(Module.Name, Import.Problem)]
 hiddenImports env path imports =
   do  l42 <- overlayOnlyImports env path imports
-      fic <- isFicCode path
-      strict <- ElmStrict.overlayImports (onlyOverlay env) (ElmStrict.isElmModule fic) imports
+      fmn <- isFmnCode path
+      strict <- ElmStrict.overlayImports (onlyOverlay env) (ElmStrict.isElmModule fmn) imports
       let order = map Src.getImportName imports
           position (n, _) = List.elemIndex n order
       return (List.sortOn position (List.nubBy (\a b -> fst a == fst b) (l42 ++ strict)))
 
 
--- | Ficus (fix/elm-strict): a module name that only a module of the overlay answers (no module of the project's source
+-- | Firmiana (fix/elm-strict): a module name that only a module of the overlay answers (no module of the project's source
 -- directories, no module of a package)
 onlyOverlay :: Env -> Module.Name -> IO Bool
 onlyOverlay (Env _ _ _ _ srcDirs _ _ foreigns) name =
@@ -835,29 +835,29 @@ checkInside name p1 status =
 -- COMPILE MODULE
 
 
--- | Ficus: the one check that tells a `.fic` module from a `.elm` one; it gives Parse.Module its `fic` flag (FFI-a1: `extern`)
+-- | Firmiana: the one check that tells a `.fmn` module from a `.elm` one; it gives Parse.Module its `fmn` flag (FFI-a1: `extern`)
 -- and Canonicalize its mode (fix/elm-mode: Canonicalize.Mode)
-isFicPath :: FilePath -> Bool
-isFicPath path =
-  FP.takeExtension path == ".fic"
+isFmnPath :: FilePath -> Bool
+isFmnPath path =
+  FP.takeExtension path == ".fmn"
 
 
--- | Ficus (fix/elm-mode): the mode of Canonicalize: a `.fic` module, or a module of the overlay (Ficus code in `.elm` files, which
+-- | Firmiana (fix/elm-mode): the mode of Canonicalize: a `.fmn` module, or a module of the overlay (Firmiana code in `.elm` files, which
 -- uses the built-in `List.List`); every other `.elm` module follows Elm 0.19.3
-isFicCode :: FilePath -> IO Bool
-isFicCode path =
-  if isFicPath path then return True else isOverlayPath path
+isFmnCode :: FilePath -> IO Bool
+isFmnCode path =
+  if isFmnPath path then return True else isOverlayPath path
 
 
--- | Ficus (fix/elm-strict): parse a module of the project: `extern` in a .fic file, the Elm mode (Ficus.ElmStrict) in a .elm
+-- | Firmiana (fix/elm-strict): parse a module of the project: `extern` in a .fmn file, the Elm mode (Firmiana.ElmStrict) in a .elm
 -- module that is not one of the overlay
 parseFor :: FilePath -> Parse.ProjectType -> B.ByteString -> IO (Either Syntax.Error Src.Module)
 parseFor path projectType source =
-  do  fic <- isFicCode path
-      result <- ElmStrict.parse (isFicPath path) (ElmStrict.isElmModule fic) projectType source
-      -- Ficcus (PRELUDE-1): the soft prelude import of the built-in `Vector` in a `.fic` module (Canonicalize.Environment.PreludeVector)
+  do  fmn <- isFmnCode path
+      result <- ElmStrict.parse (isFmnPath path) (ElmStrict.isElmModule fmn) projectType source
+      -- Ficcus (PRELUDE-1): the soft prelude import of the built-in `Vector` in a `.fmn` module (Canonicalize.Environment.PreludeVector)
       -- (BITOPS) and the one of the bitwise operators (Canonicalize.Environment.PreludeBits)
-      return $ if isFicPath path then fmap (PreludeBits.addSoftImport source . PreludeVector.addSoftImport source) result else result
+      return $ if isFmnPath path then fmap (PreludeBits.addSoftImport source . PreludeVector.addSoftImport source) result else result
 
 
 compile :: File.Writer R.PROJECT -> Env -> DocsNeed -> Details.Local -> B.ByteString -> Map.Map Module.Name I.Interface -> Src.Module -> IO Result
@@ -866,14 +866,14 @@ compile writer (Env key _ stuff projectType _ buildID _ _) docsNeed (Details.Loc
     pkg = projectTypeToPkg projectType
   in
   do  typedOutput <- Flags.getTypedOutput
-      -- Ficus (fix/elm-mode): Ficus-only rules hold in a `.fic` module; (E3c) one of a build to C (typed output) may have
-      -- ports of the Ficus payload types, (JS-b) a `.fic` module of a build to JavaScript ports of `Word64`
-      fic <- isFicCode path
-      let mode = Mode.Mode fic (typedOutput && fic) (not typedOutput && isFicPath path)
+      -- Firmiana (fix/elm-mode): Firmiana-only rules hold in a `.fmn` module; (E3c) one of a build to C (typed output) may have
+      -- ports of the Firmiana payload types, (JS-b) a `.fmn` module of a build to JavaScript ports of `Word64`
+      fmn <- isFmnCode path
+      let mode = Mode.Mode fmn (typedOutput && fmn) (not typedOutput && isFmnPath path)
       let compiled =
             if typedOutput
               then fmap (\(a, t) -> (a, Just t)) (Compile.compileTypedWith mode pkg ifaces modul)
-              else fmap (\a -> (a, Nothing)) (Compile.compileJs mode pkg ifaces modul)     -- Ficus (JS-d1)
+              else fmap (\a -> (a, Nothing)) (Compile.compileJs mode pkg ifaces modul)     -- Firmiana (JS-d1)
       compileHelp writer key stuff pkg path time deps main lastChange buildID docsNeed source modul compiled
 
 
@@ -903,7 +903,7 @@ compileHelp writer key stuff pkg path time deps main lastChange buildID docsNeed
 
                     _ ->
                       do  -- iface may be lazy still
-                          IfaceMark.record writer stuff (Details.buildNumber buildID)     -- Ficus (#2368)
+                          IfaceMark.record writer stuff (Details.buildNumber buildID)     -- Firmiana (#2368)
                           CacheStamp.writeWhole writer elmi I.eInterface iface
                           Reporting.report key Reporting.BDone
                           let local = Details.Local path time deps main buildID buildID
@@ -914,7 +914,7 @@ compileHelp writer key stuff pkg path time deps main lastChange buildID docsNeed
         Error.Module (Src.getName modul) path time source err
 
 
--- Ficus: the `.types` dump of one module, written next to its .elmo
+-- Firmiana: the `.types` dump of one module, written next to its .elmo
 writeTypes :: File.Writer R.PROJECT -> R.Stuff -> Module.Name -> Can.Module -> Typed.Typed -> IO ()
 writeTypes writer stuff name canonical typed =
   TypesFile.write True writer (R.typesFile stuff name) name canonical typed
@@ -928,7 +928,7 @@ projectTypeToPkg projectType =
 
 
 
--- Ficus (JS-b): after a build to JavaScript in which every module compiled, its objects are JavaScript's (Ficus.BackendMark)
+-- Firmiana (JS-b): after a build to JavaScript in which every module compiled, its objects are JavaScript's (Firmiana.BackendMark)
 recordBackend :: Bool -> R.Stuff -> Map.Map Module.Name Result -> IO ()
 recordBackend typedOutput stuff results =
   if typedOutput || not (all compiled results) then return () else BackendMark.recordJs stuff
@@ -1014,7 +1014,7 @@ addImportProblems results name problems =
 -- DOCS
 
 
--- | what `fromExposed` does with the docs (T5-A7: a record in place of a GADT, which Ficus does not have)
+-- | what `fromExposed` does with the docs (T5-A7: a record in place of a GADT, which Firmiana does not have)
 data DocsGoal docs =
   DocsGoal
     { _goalNeed :: DocsNeed
@@ -1086,7 +1086,7 @@ data ReplArtifacts =
 fromRepl :: File.Writer R.PROJECT -> R.Root -> R.Stuff -> Details.Details -> B.ByteString -> IO (Either Exit.Repl ReplArtifacts)
 fromRepl writer root stuff details source =
   do  env0 <- makeEnv Reporting.ignorer root stuff details
-      -- REPL-FIC: makeEnv adds the overlay directory to an application only; the repl's own project is a package
+      -- REPL-FMN: makeEnv adds the overlay directory to an application only; the repl's own project is a package
       env@(Env _ _ _ projectType _ _ _ _) <- withOverlayDir env0
       result <- Parse.fromByteStringRepl projectType source
       case result of
@@ -1133,7 +1133,7 @@ finalizeReplArtifacts env@(Env _ root stuff projectType _ _ _ _) source modul@(S
       projectTypeToPkg projectType
 
     compileInput ifaces =
-      -- REPL-FIC: as `make` to JavaScript (`a .. b` and `Vector` call constrained functions); plain Elm gets what `compile` gives
+      -- REPL-FMN: as `make` to JavaScript (`a .. b` and `Vector` call constrained functions); plain Elm gets what `compile` gives
       case Compile.compileJs Mode.elm pkg ifaces modul of
         Right (Compile.Artifacts canonical annotations objects) ->
           let
@@ -1228,7 +1228,7 @@ getRootInfo env path =
 
 getRootInfoHelp :: Env -> FilePath -> FilePath -> IO (Either Exit.BuildProjectProblem RootInfo)
 getRootInfoHelp (Env _ _ _ _ allSrcDirs _ _ _) path absolutePath =
-  do  -- Ficus (COMPAT-a C3): a root in the overlay directory belongs to that directory alone: a source directory "." holds it too
+  do  -- Firmiana (COMPAT-a C3): a root in the overlay directory belongs to that directory alone: a source directory "." holds it too
       extra <- Flags.getExtraSrcDir
       overlay <- isOverlayPath absolutePath
       let srcDirs = if overlay then [ d | d@(AbsoluteSrcDir p) <- allSrcDirs, Just p == extra ] else allSrcDirs
@@ -1255,7 +1255,7 @@ rootInfoIn srcDirs path absolutePath =
       [(_, Right names)] ->
         do  let name = Module.fromString (S.fromChars (List.intercalate "." names))
             matchingFiles0 <- concat <$> traverse (\d -> File.existingModuleFiles (coerce (toAbsoluteElm d (FP.joinPath names)))) srcDirs
-            -- Ficus (COMPAT-FIX1 (4)): the module rule of `crawlModule` for a root too: an overlay module (Clock, Bits, Vector, ...)
+            -- Firmiana (COMPAT-FIX1 (4)): the module rule of `crawlModule` for a root too: an overlay module (Clock, Bits, Vector, ...)
             -- yields to the project's root of the same name
             matchingFiles <- preferProjectFiles matchingFiles0
             case matchingFiles of
@@ -1365,7 +1365,7 @@ checkRoot writer env@(Env _ _ stuff _ _ _ _ _) results rootStatus =
       return (ROutsideErr err)
 
     SOutsideOk local@(Details.Local path time deps _ _ lastCompile) source modul@(Src.Module _ _ _ imports _ _ _ _ _) ->
-      do  hidden <- hiddenImports env path imports      -- Ficus (fix/elm-strict)
+      do  hidden <- hiddenImports env path imports      -- Firmiana (fix/elm-strict)
           depsStatus <- if null hidden then checkDeps stuff results deps lastCompile else return DepsBlock
           case hidden of
            h : hs ->
@@ -1398,12 +1398,12 @@ compileOutside writer (Env key _ stuff projectType _ _ _ _) (Details.Local path 
     name = Src.getName modul
   in
   do  typedOutput <- Flags.getTypedOutput
-      -- Ficus (COMPAT-FIX1 (5)): a root outside the source directories, which Elm accepts, is compiled with its types in a build
+      -- Firmiana (COMPAT-FIX1 (5)): a root outside the source directories, which Elm accepts, is compiled with its types in a build
       -- to C and its `.types` dump registered, as `compile` does for the project's modules: the C generator finds its `main`
-      let fic = isFicPath path
+      let fmn = isFmnPath path
       if typedOutput
         then
-          case Compile.compileTypedWith (Mode.Mode fic fic False) pkg ifaces modul of
+          case Compile.compileTypedWith (Mode.Mode fmn fmn False) pkg ifaces modul of
             Right (Compile.Artifacts canonical annotations objects, typed) ->
               do  writeTypes writer stuff name canonical typed
                   Reporting.report key Reporting.BDone
@@ -1412,7 +1412,7 @@ compileOutside writer (Env key _ stuff projectType _ _ _ _) (Details.Local path 
             Left errors ->
               return $ ROutsideErr $ Error.Module name path time source errors
         else
-          case Compile.compileWith (Mode.Mode fic False False) pkg ifaces modul of   -- Ficus (fix/elm-mode; never the overlay)
+          case Compile.compileWith (Mode.Mode fmn False False) pkg ifaces modul of   -- Firmiana (fix/elm-mode; never the overlay)
             Right (Compile.Artifacts canonical annotations objects) ->
               do  Reporting.report key Reporting.BDone
                   return $ ROutsideOk name (I.fromModule pkg canonical annotations) objects

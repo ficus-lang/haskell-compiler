@@ -8,11 +8,11 @@ module Canonicalize.Environment.PreludeVector
   where
 
 
--- Ficcus (PRELUDE-1, packages request 17): a `.fic` module sees the built-in type `Vector` without `import Vector exposing (Vector)`,
--- as if the prelude had that import. The import is soft: the parser adds it (addSoftImport, only to a `.fic` module whose text
+-- Ficcus (PRELUDE-1, packages request 17): a `.fmn` module sees the built-in type `Vector` without `import Vector exposing (Vector)`,
+-- as if the prelude had that import. The import is soft: the parser adds it (addSoftImport, only to a `.fmn` module whose text
 -- mentions `Vector`, so that a program that never says the word compiles exactly as before) with the zero region that no import in the
 -- source has, and createInitialEnv applies it last (addVectorType), only when
---   * the interface of the module `Vector` is the built-in one (its type has the constructor `FicVectorBuiltin`; a module `Vector` of
+--   * the interface of the module `Vector` is the built-in one (its type has the constructor `FmnVectorBuiltin`; a module `Vector` of
 --     the project or of a package wins), and
 --   * no import already exposes a type `Vector` (an explicit `import X exposing (Vector)` takes precedence; a local type `Vector`
 --     takes precedence in Canonicalize.Environment.Local, which overwrites foreign types).
@@ -44,7 +44,7 @@ vectorType = T.nameFromString (S.fromChars "Vector")
 
 
 marker :: N.Name
-marker = N.fromString (S.fromChars "FicVectorBuiltin")
+marker = N.fromString (S.fromChars "FmnVectorBuiltin")
 
 
 -- | the soft import is added when the source text mentions `Vector` and the module is not itself `Vector`

@@ -32,7 +32,7 @@ import qualified Elm.Package as Pkg
 import qualified Elm.Outline as Outline
 import qualified Elm.Version as V
 import qualified File
-import qualified Ficus.Flags as Flags
+import qualified Firmiana.Flags as Flags
 import qualified Http
 import qualified Json.Decode as D
 import qualified Reporting.Exit as Exit
@@ -43,7 +43,7 @@ import qualified Root as R
 -- SOLVER
 
 
--- T5-A1r: a first order step type (rank 1, so it can be translated to Ficus). A solution (Found) carries the way to resume
+-- T5-A1r: a first order step type (rank 1, so it can be translated to Firmiana). A solution (Found) carries the way to resume
 -- the search for the next one.
 
 

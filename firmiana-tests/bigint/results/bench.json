@@ -1,0 +1,618 @@
+{
+ "fact": {
+  "firmiana": {
+   "median": 0.048308368990547024,
+   "min": 0.04786359300487675,
+   "max": 0.052749990005395375,
+   "rss_kb": 2868,
+   "ok": true,
+   "counters": "allocs 63887 live 0 peak 11889 dup 23966 drop 54005 free_slow 30043 reuse_hit 1 reuse_miss 0 inplace 25568545 copied 6 pap_steal 0 clo_steal 0 vec_copy 0",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": "full"
+  },
+  "ref": {
+   "median": 0.03732685100112576,
+   "min": 0.032424315009848215,
+   "max": 0.03792361899104435,
+   "rss_kb": 1876,
+   "ok": true,
+   "counters": "",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": "full"
+  },
+  "gmp": {
+   "median": 0.01232091200654395,
+   "min": 0.01182237699686084,
+   "max": 0.012364802998490632,
+   "rss_kb": 2472,
+   "ok": true,
+   "counters": "",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": "full"
+  },
+  "firmiana-s": {
+   "median": 0.0069391369906952605,
+   "min": 0.006711244001053274,
+   "max": 0.00712885799293872,
+   "rss_kb": 2484,
+   "ok": true,
+   "counters": "allocs 11601 live 0 peak 1914 dup 4639 drop 10323 free_slow 5687 reuse_hit 1 reuse_miss 0 inplace 774645 copied 4 pap_steal 0 clo_steal 0 vec_copy 0",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": {
+    "FACT": 2000,
+    "FIB": 100000,
+    "POW": 100000,
+    "DIG": 100000,
+    "REP": 10000,
+    "DEN": 590,
+    "DDIG": 2100,
+    "MX": 1500,
+    "MY": 1000
+   }
+  },
+  "elm": {
+   "median": 6.337553793011466,
+   "min": 6.298771991991089,
+   "max": 6.5120779819990275,
+   "rss_kb": 94144,
+   "ok": true,
+   "counters": "",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": {
+    "FACT": 2000,
+    "FIB": 100000,
+    "POW": 100000,
+    "DIG": 100000,
+    "REP": 10000,
+    "DEN": 590,
+    "DDIG": 2100,
+    "MX": 1500,
+    "MY": 1000
+   }
+  }
+ },
+ "fib": {
+  "firmiana": {
+   "median": 0.1602575959987007,
+   "min": 0.15484091600228567,
+   "max": 0.16412207699613646,
+   "rss_kb": 2860,
+   "ok": true,
+   "counters": "allocs 212414 live 0 peak 6969 dup 202328 drop 307453 free_slow 105129 reuse_hit 1 reuse_miss 0 inplace 114628702 copied 6 pap_steal 0 clo_steal 0 vec_copy 0",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": "full"
+  },
+  "ref": {
+   "median": 0.07366785401245579,
+   "min": 0.07294316000479739,
+   "max": 0.07866239199938718,
+   "rss_kb": 2004,
+   "ok": true,
+   "counters": "",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": "full"
+  },
+  "gmp": {
+   "median": 0.017435012006899342,
+   "min": 0.017174619002616964,
+   "max": 0.02327367599355057,
+   "rss_kb": 2408,
+   "ok": true,
+   "counters": "",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": "full"
+  },
+  "firmiana-s": {
+   "median": 0.15988233999814838,
+   "min": 0.15608018499915488,
+   "max": 0.17004196198831778,
+   "rss_kb": 2656,
+   "ok": true,
+   "counters": "allocs 212414 live 0 peak 6969 dup 202328 drop 307453 free_slow 105129 reuse_hit 1 reuse_miss 0 inplace 114628702 copied 6 pap_steal 0 clo_steal 0 vec_copy 0",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": {
+    "FACT": 2000,
+    "FIB": 100000,
+    "POW": 100000,
+    "DIG": 100000,
+    "REP": 10000,
+    "DEN": 590,
+    "DDIG": 2100,
+    "MX": 1500,
+    "MY": 1000
+   }
+  },
+  "elm": {
+   "median": 5.025230018000002,
+   "min": 4.996256696002092,
+   "max": 5.053953215989168,
+   "rss_kb": 84276,
+   "ok": true,
+   "counters": "",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": {
+    "FACT": 2000,
+    "FIB": 100000,
+    "POW": 100000,
+    "DIG": 100000,
+    "REP": 10000,
+    "DEN": 590,
+    "DDIG": 2100,
+    "MX": 1500,
+    "MY": 1000
+   }
+  }
+ },
+ "pow3": {
+  "firmiana": {
+   "median": 0.154571485996712,
+   "min": 0.15416912900400348,
+   "max": 0.16037575500376988,
+   "rss_kb": 3348,
+   "ok": true,
+   "counters": "allocs 81305 live 0 peak 36387 dup 22096 drop 62986 free_slow 40895 reuse_hit 1 reuse_miss 0 inplace 61894371 copied 8 pap_steal 0 clo_steal 0 vec_copy 0",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": "full"
+  },
+  "ref": {
+   "median": 0.15525580599205568,
+   "min": 0.14998967299470678,
+   "max": 0.15626755300036166,
+   "rss_kb": 2012,
+   "ok": true,
+   "counters": "",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": "full"
+  },
+  "gmp": {
+   "median": 0.007367040001554415,
+   "min": 0.006959424004890025,
+   "max": 0.008091775001958013,
+   "rss_kb": 2920,
+   "ok": true,
+   "counters": "",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": "full"
+  },
+  "firmiana-s": {
+   "median": 0.04760499300027732,
+   "min": 0.04340279700409155,
+   "max": 0.047838245998718776,
+   "rss_kb": 3052,
+   "ok": true,
+   "counters": "allocs 36792 live 0 peak 15906 dup 9142 drop 26724 free_slow 17587 reuse_hit 1 reuse_miss 0 inplace 16090136 copied 7 pap_steal 0 clo_steal 0 vec_copy 0",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": {
+    "FACT": 2000,
+    "FIB": 100000,
+    "POW": 100000,
+    "DIG": 100000,
+    "REP": 10000,
+    "DEN": 590,
+    "DDIG": 2100,
+    "MX": 1500,
+    "MY": 1000
+   }
+  },
+  "elm": {
+   "median": 1.524458913001581,
+   "min": 1.5021853529906366,
+   "max": 1.5495775529998355,
+   "rss_kb": 84484,
+   "ok": true,
+   "counters": "",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": {
+    "FACT": 2000,
+    "FIB": 100000,
+    "POW": 100000,
+    "DIG": 100000,
+    "REP": 10000,
+    "DEN": 590,
+    "DDIG": 2100,
+    "MX": 1500,
+    "MY": 1000
+   }
+  }
+ },
+ "build": {
+  "firmiana": {
+   "median": 0.022574007001821883,
+   "min": 0.022343169010127895,
+   "max": 0.02300158100842964,
+   "rss_kb": 2484,
+   "ok": true,
+   "counters": "allocs 17487 live 0 peak 40 dup 11491 drop 28973 free_slow 17483 reuse_hit 0 reuse_miss 0 inplace 8307518 copied 0 pap_steal 0 clo_steal 0 vec_copy 0",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": "full"
+  },
+  "ref": {
+   "median": 0.012735622003674507,
+   "min": 0.01242089799779933,
+   "max": 0.013390045991400257,
+   "rss_kb": 2132,
+   "ok": true,
+   "counters": "",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": "full"
+  },
+  "gmp": {
+   "median": 0.0073537849966669455,
+   "min": 0.007147722993977368,
+   "max": 0.007421179994707927,
+   "rss_kb": 2512,
+   "ok": true,
+   "counters": "",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": "full"
+  },
+  "firmiana-s": {
+   "median": 0.012176945005194284,
+   "min": 0.01190199499251321,
+   "max": 0.013186868993216194,
+   "rss_kb": 2516,
+   "ok": true,
+   "counters": "allocs 5823 live 0 peak 35 dup 3838 drop 9656 free_slow 5819 reuse_hit 0 reuse_miss 0 inplace 2527498 copied 0 pap_steal 0 clo_steal 0 vec_copy 0",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": {
+    "FACT": 2000,
+    "FIB": 100000,
+    "POW": 100000,
+    "DIG": 100000,
+    "REP": 10000,
+    "DEN": 590,
+    "DDIG": 2100,
+    "MX": 1500,
+    "MY": 1000
+   }
+  },
+  "elm": {
+   "median": 1.5169320169952698,
+   "min": 1.5050973870093003,
+   "max": 1.5731707209924934,
+   "rss_kb": 84248,
+   "ok": true,
+   "counters": "",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": {
+    "FACT": 2000,
+    "FIB": 100000,
+    "POW": 100000,
+    "DIG": 100000,
+    "REP": 10000,
+    "DEN": 590,
+    "DDIG": 2100,
+    "MX": 1500,
+    "MY": 1000
+   }
+  }
+ },
+ "tostr": {
+  "firmiana": {
+   "median": 0.1700378640089184,
+   "min": 0.16542792999825906,
+   "max": 0.1752348570007598,
+   "rss_kb": 3560,
+   "ok": true,
+   "counters": "allocs 84487 live 0 peak 38423 dup 22605 drop 64641 free_slow 42041 reuse_hit 1 reuse_miss 0 inplace 67861156 copied 8 pap_steal 0 clo_steal 0 vec_copy 0",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": "full"
+  },
+  "ref": {
+   "median": 0.16594790598901454,
+   "min": 0.165869880001992,
+   "max": 0.1752892289950978,
+   "rss_kb": 2084,
+   "ok": true,
+   "counters": "",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": "full"
+  },
+  "gmp": {
+   "median": 0.007526335000875406,
+   "min": 0.007258629004354589,
+   "max": 0.007685440999921411,
+   "rss_kb": 2920,
+   "ok": true,
+   "counters": "",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": "full"
+  },
+  "firmiana-s": {
+   "median": 0.048182516009546816,
+   "min": 0.042465136997634545,
+   "max": 0.04871681700751651,
+   "rss_kb": 2904,
+   "ok": true,
+   "counters": "allocs 36792 live 0 peak 15906 dup 9142 drop 26724 free_slow 17587 reuse_hit 1 reuse_miss 0 inplace 16090136 copied 7 pap_steal 0 clo_steal 0 vec_copy 0",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": {
+    "FACT": 2000,
+    "FIB": 100000,
+    "POW": 100000,
+    "DIG": 100000,
+    "REP": 10000,
+    "DEN": 590,
+    "DDIG": 2100,
+    "MX": 1500,
+    "MY": 1000
+   }
+  },
+  "elm": {
+   "median": 1.5210067370062461,
+   "min": 1.5009269489964936,
+   "max": 1.564341327000875,
+   "rss_kb": 84396,
+   "ok": true,
+   "counters": "",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": {
+    "FACT": 2000,
+    "FIB": 100000,
+    "POW": 100000,
+    "DIG": 100000,
+    "REP": 10000,
+    "DEN": 590,
+    "DDIG": 2100,
+    "MX": 1500,
+    "MY": 1000
+   }
+  }
+ },
+ "fromstr": {
+  "firmiana": {
+   "median": 0.0734179610008141,
+   "min": 0.07313650898868218,
+   "max": 0.07476544100791216,
+   "rss_kb": 2768,
+   "ok": true,
+   "counters": "allocs 22251 live 0 peak 6 dup 5 drop 22253 free_slow 22248 reuse_hit 1 reuse_miss 0 inplace 59542592 copied 0 pap_steal 0 clo_steal 0 vec_copy 0",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": "full"
+  },
+  "ref": {
+   "median": 0.03253099300491158,
+   "min": 0.03214074799325317,
+   "max": 0.033165700995596126,
+   "rss_kb": 1752,
+   "ok": true,
+   "counters": "",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": "full"
+  },
+  "gmp": {
+   "median": 0.007065159996272996,
+   "min": 0.0067510059889173135,
+   "max": 0.007483065011911094,
+   "rss_kb": 2792,
+   "ok": true,
+   "counters": "",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": "full"
+  },
+  "firmiana-s": {
+   "median": 0.07354217198735569,
+   "min": 0.07100417200126685,
+   "max": 0.07883616499020718,
+   "rss_kb": 2728,
+   "ok": true,
+   "counters": "allocs 22251 live 0 peak 6 dup 5 drop 22253 free_slow 22248 reuse_hit 1 reuse_miss 0 inplace 59542592 copied 0 pap_steal 0 clo_steal 0 vec_copy 0",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": {
+    "FACT": 2000,
+    "FIB": 100000,
+    "POW": 100000,
+    "DIG": 100000,
+    "REP": 10000,
+    "DEN": 590,
+    "DDIG": 2100,
+    "MX": 1500,
+    "MY": 1000
+   }
+  },
+  "elm": {
+   "median": 0.10423730799811892,
+   "min": 0.10391522099962458,
+   "max": 0.11400137501186691,
+   "rss_kb": 107664,
+   "ok": true,
+   "counters": "",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": {
+    "FACT": 2000,
+    "FIB": 100000,
+    "POW": 100000,
+    "DIG": 100000,
+    "REP": 10000,
+    "DEN": 590,
+    "DDIG": 2100,
+    "MX": 1500,
+    "MY": 1000
+   }
+  }
+ },
+ "divmod": {
+  "firmiana": {
+   "median": 0.5085844150016783,
+   "min": 0.4982289600011427,
+   "max": 0.5142395379953086,
+   "rss_kb": 2960,
+   "ok": true,
+   "counters": "allocs 55960 live 0 peak 16677 dup 20936 drop 56564 free_slow 35654 reuse_hit 1 reuse_miss 0 inplace 313670952 copied 7 pap_steal 0 clo_steal 0 vec_copy 0",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": "full"
+  },
+  "ref": {
+   "median": 0.3051380090037128,
+   "min": 0.3018026099889539,
+   "max": 0.30886300100246444,
+   "rss_kb": 2084,
+   "ok": true,
+   "counters": "",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": "full"
+  },
+  "gmp": {
+   "median": 0.012572388994158246,
+   "min": 0.012286728990147822,
+   "max": 0.01837114900990855,
+   "rss_kb": 2920,
+   "ok": true,
+   "counters": "",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": "full"
+  },
+  "firmiana-s": {
+   "median": 0.007309734006412327,
+   "min": 0.006953862990485504,
+   "max": 0.007452328005456366,
+   "rss_kb": 2360,
+   "ok": true,
+   "counters": "allocs 506 live 0 peak 171 dup 162 drop 399 free_slow 262 reuse_hit 1 reuse_miss 0 inplace 42522 copied 0 pap_steal 0 clo_steal 0 vec_copy 0",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": {
+    "FACT": 2000,
+    "FIB": 100000,
+    "POW": 100000,
+    "DIG": 100000,
+    "REP": 10000,
+    "DEN": 590,
+    "DDIG": 2100,
+    "MX": 1500,
+    "MY": 1000
+   }
+  },
+  "elm": {
+   "median": 4.95659342900035,
+   "min": 4.889147169000353,
+   "max": 5.1715622449992225,
+   "rss_kb": 103144,
+   "ok": true,
+   "counters": "",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": {
+    "FACT": 2000,
+    "FIB": 100000,
+    "POW": 100000,
+    "DIG": 100000,
+    "REP": 10000,
+    "DEN": 590,
+    "DDIG": 2100,
+    "MX": 1500,
+    "MY": 1000
+   }
+  }
+ },
+ "mulbig": {
+  "firmiana": {
+   "median": 0.11561273499683011,
+   "min": 0.11464570100361016,
+   "max": 0.13005331000022124,
+   "rss_kb": 2904,
+   "ok": true,
+   "counters": "allocs 207848 live 0 peak 50 dup 136410 drop 344194 free_slow 207795 reuse_hit 1 reuse_miss 0 inplace 62864239 copied 0 pap_steal 0 clo_steal 0 vec_copy 0",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": "full"
+  },
+  "ref": {
+   "median": 0.03774671099381521,
+   "min": 0.037704050992033444,
+   "max": 0.04281776100106072,
+   "rss_kb": 2304,
+   "ok": true,
+   "counters": "",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": "full"
+  },
+  "gmp": {
+   "median": 0.007214908007881604,
+   "min": 0.006792863990995102,
+   "max": 0.011813439996330999,
+   "rss_kb": 2928,
+   "ok": true,
+   "counters": "",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": "full"
+  },
+  "firmiana-s": {
+   "median": 0.00724298000568524,
+   "min": 0.007006821004324593,
+   "max": 0.0073491470102453604,
+   "rss_kb": 2456,
+   "ok": true,
+   "counters": "allocs 179 live 0 peak 17 dup 113 drop 228 free_slow 126 reuse_hit 1 reuse_miss 0 inplace 40274 copied 0 pap_steal 0 clo_steal 0 vec_copy 0",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": {
+    "FACT": 2000,
+    "FIB": 100000,
+    "POW": 100000,
+    "DIG": 100000,
+    "REP": 10000,
+    "DEN": 590,
+    "DDIG": 2100,
+    "MX": 1500,
+    "MY": 1000
+   }
+  },
+  "elm": {
+   "median": 1.6713427240028977,
+   "min": 1.6410838869924191,
+   "max": 1.7504574360063998,
+   "rss_kb": 85784,
+   "ok": true,
+   "counters": "",
+   "copy_warnings": [],
+   "runs": 5,
+   "sizes": {
+    "FACT": 2000,
+    "FIB": 100000,
+    "POW": 100000,
+    "DIG": 100000,
+    "REP": 10000,
+    "DEN": 590,
+    "DDIG": 2100,
+    "MX": 1500,
+    "MY": 1000
+   }
+  }
+ }
+}

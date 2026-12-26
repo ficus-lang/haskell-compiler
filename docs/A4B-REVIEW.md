@@ -2,8 +2,8 @@
 
 Branch `review/a4b` from `feat/a4b` 639eeb26 (code ae24c16f), binary `bin/elmficA4bb`. Read only: no compiler change. Sources read:
 `docs/attach/A4B-NOTES.md`, `docs/A4-DERIVE-DESIGN.md` (design/a4), `docs/A3B-REVIEW.md`, `docs/attach/A5C-NOTES.md`, and the diff
-75e3ed9a..ae24c16f of `Type/Unify.hs`, `Type/Members.hs`, `AST/WellKnown.hs`, `Canonicalize/Derive.hs`, `Ficus/Mono/{Spec,CGen,
-Derived,Ir,Kernel}.hs`. Scratch cases: `ficus-tests/a4br/` (README there has every case and its verdict).
+75e3ed9a..ae24c16f of `Type/Unify.hs`, `Type/Members.hs`, `AST/WellKnown.hs`, `Canonicalize/Derive.hs`, `Firmiana/Mono/{Spec,CGen,
+Derived,Ir,Kernel}.hs`. Scratch cases: `firmiana-tests/a4br/` (README there has every case and its verdict).
 
 ## Verdict
 
@@ -18,8 +18,8 @@ complete and the "always" switch is one change.
 
 ## What was run
 
-* 52 scratch cases under `ficus-tests/a4br/cases` with `run.py` (a copy of the A5a review runner: `--no-rc` gcc -O2 and `--rc`
-  gcc -O1 with ASan+UBSan, FIC_STATS, FIC_NO_POOL; twins on `bin/elm0193` + node). 11 cases have Elm twins. The rest are expected
+* 52 scratch cases under `firmiana-tests/a4br/cases` with `run.py` (a copy of the A5a review runner: `--no-rc` gcc -O2 and `--rc`
+  gcc -O1 with ASan+UBSan, FMN_STATS, FMN_NO_POOL; twins on `bin/elm0193` + node). 11 cases have Elm twins. The rest are expected
   rejections, measurements, or outputs I checked by hand (`mutual`, `alias`, `values`).
 * `elmficA5c` (ficcus 75e3ed9a) was used as the "before" binary for P1, M1 and the NaN sort.
 * Scratch build of the gate flip (`comparableContainers = True`), reusing a copy of a4b's `dist-newstyle`: 9 s, one module.
@@ -57,13 +57,13 @@ Fix (both parts):
 
 ```elm
 type T r = T { r | x : Int }  where derive compare, hash
-T { x = 1, y = 2 } < T { x = 1, y = 3 }          -- Ficus False, Elm-twin True
-compare (T { age = 5, name = "zz" }) (T { age = 5, name = "a" })   -- Ficus LT, twin GT
+T { x = 1, y = 2 } < T { x = 1, y = 3 }          -- Firmiana False, Elm-twin True
+compare (T { age = 5, name = "zz" }) (T { age = 5, name = "a" })   -- Firmiana LT, twin GT
 ```
 
 Cases `row-var-derive` and `row-var-derive-string-rev`, both against twins, under `--no-rc` and `--rc`. The union shape keeps the
-field as the row-less record `{ x : Int }`. The helper then compares a one-field struct (`fic_o_SiE`) read out of the real wider
-object (`fic_o_SiiE`), slot 0. That is whichever field comes first in the real layout, so the order and the hash are wrong
+field as the row-less record `{ x : Int }`. The helper then compares a one-field struct (`fmn_o_SiE`) read out of the real wider
+object (`fmn_o_SiiE`), slot 0. That is whichever field comes first in the real layout, so the order and the hash are wrong
 without any error. With refs first in the layout, a ref field of the shape always lands on a ref, so I could not make it crash
 under ASan. A function in the row is refused correctly (`row-var-derive-fn`, `-hash-fn`), because the deriver constrains the row
 variable and the unifier checks closed records.
@@ -116,7 +116,7 @@ for the user.
 **F4. A project's own module `Vector` (point 8).**
 * `Type.Unify.comparableContainerIds` and `Canonicalize.Derive.vectorId` recognise the core Vector by the id
   `author/project:Vector.Vector` alone. The C generator (`isVectorType`) and `Spec`'s `vecOn` also check the marker constructor
-  `FicVectorBuiltin`, so C is never wrong.
+  `FmnVectorBuiltin`, so C is never wrong.
 * Without its own members, the user's `Vector Int` is accepted as comparable. The C generator then refuses it: "comparison at
   Vector Int is not supported by the C generator" (`own-vector`).
 * With its own written `compare`, the user's member decides as it should (`own-vector-member`, twin ok).
@@ -227,7 +227,7 @@ refusal can be lifted. For the decisions file as an open item.
 
 ## Proposed text for the shared files (for the user or the planning chat)
 
-* `docs/Ficus-Design-Decisions.md`:
+* `docs/Firmiana-Design-Decisions.md`:
   > **NOTE (27 Nov) A4b review (`review/a4b`, docs/A4B-REVIEW.md):** merge after M1 (the compiler does not stop on derived
   > `compare`/`hash` over mutually non-regular types; bound `derivedAt` and extend the deriver's non-regular check to the mutual
   > group) and M2 (refuse `derive` over an extensible-record field: the helpers read the row-less record). F1 (`a has compare`

@@ -4,8 +4,8 @@ Base: ficus `cdb280d6`, branch `perf/str1`. Part 1 is implemented; sections 2 an
 
 ## 1. Done: the known count is not counted again
 
-`fic_us_slice` and `fic_us_uncons` pass on the code point count they know (`to - from`, `n - 1`). Test:
-`runtime/test_ustring_cps.c` (since STR-2 `test_ustring_units.c`). Benchmark: `ficus-tests/strloop/run.py`. 200,000 characters, ms, start-up subtracted:
+`fmn_us_slice` and `fmn_us_uncons` pass on the code point count they know (`to - from`, `n - 1`). Test:
+`runtime/test_ustring_cps.c` (since STR-2 `test_ustring_units.c`). Benchmark: `firmiana-tests/strloop/run.py`. 200,000 characters, ms, start-up subtracted:
 
 | loop, text | Elm (node) | C before | C now | WASM before | WASM now |
 |---|---|---|---|---|---|
@@ -21,12 +21,12 @@ Both loops are still quadratic: the rest is copied at every step.
 (Decided with the pointer layout and built: `STR-3.md`.)
 
 **Layout.** Every string gets a data pointer: `{ hdr, len, cps, data, bytes[] }`. In an ordinary string `data` points to its own
-`bytes`. A view has `nptr = 1`, no bytes, and its parent in the word after `data`. The tag stays `FIC_TAG_STRING`, so tests of the
-tag keep working. `FIC_STR(s)->data` compiles unchanged and costs one load instead of an addition, without a branch. The
+`bytes`. A view has `nptr = 1`, no bytes, and its parent in the word after `data`. The tag stays `FMN_TAG_STRING`, so tests of the
+tag keep working. `FMN_STR(s)->data` compiles unchanged and costs one load instead of an addition, without a branch. The
 alternative, a flag tested at every access, keeps the header at 24 bytes but changes every use and adds a branch.
 
-To change by hand: the 8 places that allocate a string, the literals, `fic_is_leaf` and `fic_free_slow` (a view releases its
-parent), `FIC_DROP_ALL`, and the MT files.
+To change by hand: the 8 places that allocate a string, the literals, `fmn_is_leaf` and `fmn_free_slow` (a view releases its
+parent), `FMN_DROP_ALL`, and the MT files.
 
 **Literals.** The static struct gets the pointer to its own bytes: 8 bytes and one relocation each in a position independent
 executable, nothing at start-up in WASM. A literal can be a parent; its count works as now.
@@ -41,8 +41,8 @@ of `uncons`. Below 256 bytes, copy: such strings fit the pool, and copying costs
 copy leaves a parent at most a quarter as large, so a loop copies at most a third of the text in all. `slice` must not use this
 rule: `dropLeft pos src` would copy at every step of the last quarter. A long-lived `dropLeft` result therefore keeps its parent.
 
-**Writes into a unique string.** There are none today: `fic_str_append` always allocates, and every writer fills a string
-before anyone else sees it (`fic_hv_string_seal` has its own tag until then). A future in-place append needs count 1 and
+**Writes into a unique string.** There are none today: `fmn_str_append` always allocates, and every writer fills a string
+before anyone else sees it (`fmn_hv_string_seal` has its own tag until then). A future in-place append needs count 1 and
 `nptr == 0`; a parent with views has a count above 1, so it is safe.
 
 **Hash, `==`, compare.** They read `len` and `data`; no change.
@@ -51,14 +51,14 @@ before anyone else sees it (`fic_hv_string_seal` has its own tag until then). A 
 same holds for bytes. Otherwise each new view would evict the cached string. The cache holds a count on the parent, which the
 retention rule must allow for.
 
-**MT.** The crossing walk (`FIC_FOR_KIDS`) must visit the parent, and `fic_obj_bytes` must know the view's size. A deep copy
+**MT.** The crossing walk (`FMN_FOR_KIDS`) must visit the parent, and `fmn_obj_bytes` must know the view's size. A deep copy
 turns a view into an ordinary string. A view sent to another thread makes its parent shared.
 
 **FFI, WASM, ports.** Shims get `data` and `len`, with the NUL in place. No JavaScript file reads the string layout. The pointer
 is valid for as long as it is now.
 
 **`--rc` checks.** Ownership does not change: `slice` and `uncons` borrow their argument and return an owned string.
-`FIC_DROP_ALL` also checks that the parent is not a view and that the view ends where its parent ends.
+`FMN_DROP_ALL` also checks that the parent is not a view and that the view ends where its parent ends.
 
 **Cost for programs with short strings only** (scratch pilot of the new header, C, 12 runs each):
 
@@ -83,14 +83,14 @@ can follow later; it saves two allocations per step.
 
 **Tests.** The runtime test with every suffix of short and long texts, views of views, release in both orders, and the 256 byte and
 quarter limits; `stringdiff` with texts over 256 bytes; a case that keeps small views and checks peak memory; views through ports,
-FFI and threads (TSan); `--rc` with ASan and `FIC_DROP_ALL`; `strloop` as a gate step that bounds the growth from 100,000 to
+FFI and threads (TSan); `--rc` with ASan and `FMN_DROP_ALL`; `strloop` as a gate step that bounds the growth from 100,000 to
 200,000 characters.
 
 ## 3. Positions in UTF-16 units, text in UTF-8
 
 **What changes.** `length`, `slice`, `left`, `right`, `dropLeft`, `dropRight`, `indexes`, and so `pad`. Parser offsets and Regex
 `index` too. Parser columns do not change: Elm already counts one per character (checked on 0.19.3: after `a😀`, column 3, offset
-3). C and WASM would then agree with Ficus's own JavaScript output and with DOM positions such as `selectionStart`.
+3). C and WASM would then agree with Firmiana's own JavaScript output and with DOM positions such as `selectionStart`.
 
 **Header.** The UTF-16 length replaces `cps`; both are not needed. ASCII is still `units == len`, since every longer character has
 fewer units than bytes. Nothing but positions uses the code point count.
@@ -119,7 +119,7 @@ Char needs it too. It changes `sort` and `Dict` order only for texts that mix th
 **Views and the cache.** Both work with units in place of code points. The cache must also say that an index falls inside a
 character. A suffix that starts there is copied, so a loop that adds 1 for an emoji copies once per emoji.
 
-**Work.** About 150 lines in 5 runtime headers (`base`, `string`, `ustring`, `parser`, `regex`), plus the `FIC_DROP_ALL` check and
+**Work.** About 150 lines in 5 runtime headers (`base`, `string`, `ustring`, `parser`, `regex`), plus the `FMN_DROP_ALL` check and
 the length of literals in `CText.hs`. Also the 17 uses of `String.length`, `slice` and `left` in the T5 kernels: they stand for
 Haskell's code point functions.
 
@@ -129,8 +129,8 @@ Haskell's code point functions.
 - Guide: pages 00 and 04 (4.4, 4.7, 4.9), examples `d-string`, `d-parser`, `d-regex`.
 
 **Against keeping code points.** Code points are simpler, and no slice can cut a character. But a correct Elm program that adds 2
-for an emoji breaks without a message, and the same source gives different positions in C and in JavaScript. A Ficus program that
+for an emoji breaks without a message, and the same source gives different positions in C and in JavaScript. A Firmiana program that
 adds 1 would break instead; `String.length (String.fromChar c)` is right under both rules.
 
 **Recommendation.** Change to UTF-16 units, with U+FFFD for halves and the order unchanged. Do it before views, because both rewrite
-`fic_us_off` and the cache. It reverses L11 and L22, so it is your decision. (Decided and built: `STR-2.md`.)
+`fmn_us_off` and the cache. It reverses L11 and L22, so it is your decision. (Decided and built: `STR-2.md`.)

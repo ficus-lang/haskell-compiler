@@ -1,5 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
--- Ficus (A4a): the errors of a `derive` line (docs/A4-DERIVE-DESIGN.md, section 1); Canonicalize.Derive finds them.
+-- Firmiana (A4a): the errors of a `derive` line (docs/A4-DERIVE-DESIGN.md, section 1); Canonicalize.Derive finds them.
 module Reporting.Error.Derive
   ( Error(..)
   , Reason(..)

@@ -18,13 +18,13 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(REPO, "bench", "morphic"))
 import build as morphic                                                    # the cases and input files of bench/morphic/build.py
 
-OFF = {"FICUS_NO_VOLATILE_LOADS": "1", "FICUS_NO_REUSE_TREES": "1", "FICUS_BORROW_REUSE": "0"}
+OFF = {"FIRMIANA_NO_VOLATILE_LOADS": "1", "FIRMIANA_NO_REUSE_TREES": "1", "FIRMIANA_BORROW_REUSE": "0"}
 CONFIGS = {                                                               # the slices that are ON: d = 2d, a = 2a, b = 2b
     "off": OFF,
-    "d": {"FICUS_NO_REUSE_TREES": "1", "FICUS_BORROW_REUSE": "0"},
-    "a": {"FICUS_NO_VOLATILE_LOADS": "1", "FICUS_BORROW_REUSE": "0"},
-    "da": {"FICUS_BORROW_REUSE": "0"},
-    "ab": {"FICUS_NO_VOLATILE_LOADS": "1"},
+    "d": {"FIRMIANA_NO_REUSE_TREES": "1", "FIRMIANA_BORROW_REUSE": "0"},
+    "a": {"FIRMIANA_NO_VOLATILE_LOADS": "1", "FIRMIANA_BORROW_REUSE": "0"},
+    "da": {"FIRMIANA_BORROW_REUSE": "0"},
+    "ab": {"FIRMIANA_NO_VOLATILE_LOADS": "1"},
     "all": {},
 }
 MORPHIC = ["cfold", "deriv", "rbtree", "rbtree_ck", "nqueens_functional", "nqueens_iterative", "primes_sieve", "text_stats", "calc",
@@ -72,7 +72,7 @@ def main():
                     shutil.copytree(os.path.join(REPO, group, "common"), os.path.join(root, "common"), ignore=shutil.ignore_patterns("elm-stuff"))
             exe = os.path.join(work, "%s-%s" % (name, cfg))
             env = dict(os.environ); [env.pop(k, None) for k in OFF]; env.update(CONFIGS[cfg])
-            p = subprocess.run([a.compiler, "make", "src/Main.fic", "--optimize", "--output=" + exe], cwd=os.path.join(root, sub), env=env,
+            p = subprocess.run([a.compiler, "make", "src/Main.fmn", "--optimize", "--output=" + exe], cwd=os.path.join(root, sub), env=env,
                                capture_output=True, text=True)
             if p.returncode:
                 print("%-19s %-4s COMPILE FAILED %s" % (name, cfg, (p.stdout + p.stderr)[-600:])); bad += 1; continue

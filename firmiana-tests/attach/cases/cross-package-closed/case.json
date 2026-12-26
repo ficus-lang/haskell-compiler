@@ -1,0 +1,6 @@
+{
+ "desc": "G70 (rev 176): Vault is exported without (..): the member secret is reachable like peek (members follow the type name); was REJECT under A2b",
+ "deps": [
+  "firmiana/vault@1.0.0"
+ ]
+}

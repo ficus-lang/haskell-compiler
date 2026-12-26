@@ -46,12 +46,12 @@ flags ccFlag debug scratch
   | otherwise =
       do  (prog, more, _) <- Native.resolve ccFlag
           Dir.createDirectoryIfMissing True scratch
-          let src = scratch FP.</> "ficus-harden.c"
-              exe = scratch FP.</> "ficus-harden"
+          let src = scratch FP.</> "firmiana-harden.c"
+              exe = scratch FP.</> "firmiana-harden"
               base = more ++ Native.ccFlags debug ++ ["-Werror"]
               try args = probe prog (base ++ args ++ [src, "-o", exe])
           writeFile src probeProgram
-          predefined <- not <$> try ["-DFICUS_NO_FORTIFY_GIVEN"]
+          predefined <- not <$> try ["-DFIRMIANA_NO_FORTIFY_GIVEN"]
           let fortify = if debug || predefined then [] else [["-U_FORTIFY_SOURCE", "-D_FORTIFY_SOURCE=2"]]
               compileGroups = [["-fPIE"], ["-fstack-protector-strong"], ["-fstack-clash-protection"]] ++ fortify
               linkGroups = [["-pie"], ["-Wl,-z,relro,-z,now"]]
@@ -91,14 +91,14 @@ probe prog args =
           Left e -> let _ = e :: E.IOException in False
 
 
--- | a program that uses a buffer and a fortified call (so FORTIFY's warnings, if any, appear); with -DFICUS_NO_FORTIFY_GIVEN it
+-- | a program that uses a buffer and a fortified call (so FORTIFY's warnings, if any, appear); with -DFIRMIANA_NO_FORTIFY_GIVEN it
 -- fails to compile when the compiler defines _FORTIFY_SOURCE itself
 probeProgram :: String
 probeProgram =
   unlines
     [ "#include <stdio.h>"
     , "#include <string.h>"
-    , "#if defined(FICUS_NO_FORTIFY_GIVEN) && defined(_FORTIFY_SOURCE)"
+    , "#if defined(FIRMIANA_NO_FORTIFY_GIVEN) && defined(_FORTIFY_SOURCE)"
     , "#error the compiler defines _FORTIFY_SOURCE"
     , "#endif"
     , "int main(int argc, char **argv) {"

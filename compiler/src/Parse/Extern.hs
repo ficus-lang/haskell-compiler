@@ -6,7 +6,7 @@ module Parse.Extern
   where
 
 
--- Ficus (FFI-a1, docs/FFI-DESIGN.md FFI-D1): `extern "symbol" name : Type` in a .fic module.
+-- Firmiana (FFI-a1, docs/FFI-DESIGN.md FFI-D1): `extern "symbol" name : Type` in a .fmn module.
 -- FFI-e1 (FFI-D6): `extern task "symbol" name : A -> Task E V` binds the synchronous task form (AST.ExternTask).
 -- FFI-e2: `extern task async "symbol" name : A -> Task E V` binds the asynchronous form (AST.ExternTask.asyncBody).
 --

@@ -43,17 +43,17 @@ r=1
 while [ $r -le $ROUNDS ]; do
   for m in "gourdon $GN $G" "sieve $CN -s $C"; do
     set -- $m; k=$1; want=$2; shift 2
-    run $k-1 $want env FIC_WORKERS=1 "$S/countsplit" "$@"
-    run $k-8 $want env FIC_WORKERS=8 "$S/countsplit" "$@"
-    run $k-8-cores $want taskset -c "$CORES" env FIC_WORKERS=8 "$S/countsplit" "$@"
-    run $k-16 $want env FIC_WORKERS=16 "$S/countsplit" "$@"
+    run $k-1 $want env FMN_WORKERS=1 "$S/countsplit" "$@"
+    run $k-8 $want env FMN_WORKERS=8 "$S/countsplit" "$@"
+    run $k-8-cores $want taskset -c "$CORES" env FMN_WORKERS=8 "$S/countsplit" "$@"
+    run $k-16 $want env FMN_WORKERS=16 "$S/countsplit" "$@"
   done
   for t in 1 8; do
     run primecount-$t $GN "$P/primecount-v9.1" $G -t$t
     run primesieve-$t $CN "$P/primesieve-v13.0" $C -c1 -q -t$t
   done
-  for v in countsplit v-guard v-byte v-unroll8; do run $v-sieve-small $VN env FIC_WORKERS=0 "$S/$v" -s $V; done
-  for v in countsplit v-nochk v-unroll8; do run $v-gourdon-small $VGN env FIC_WORKERS=0 "$S/$v" $VG; done
+  for v in countsplit v-guard v-byte v-unroll8; do run $v-sieve-small $VN env FMN_WORKERS=0 "$S/$v" -s $V; done
+  for v in countsplit v-nochk v-unroll8; do run $v-gourdon-small $VGN env FMN_WORKERS=0 "$S/$v" $VG; done
   r=$((r + 1))
 done
 
@@ -63,13 +63,13 @@ rec() {
   $CAP perf record -q -e cycles:u -c 10000000 -o "$S/rec.data" "$@" > /dev/null 2>&1
   { echo "== $rn"; perf report -i "$S/rec.data" --stdio --sort sym 2>/dev/null | grep -v '^#' | grep . | head -16 | cut -c1-110; } > "$O/record-$rn.txt"
 }
-for n in 1 8 16; do rec gourdon-$n env FIC_WORKERS=$n "$S/countsplit" $G; rec sieve-$n env FIC_WORKERS=$n "$S/countsplit" -s $C; done
+for n in 1 8 16; do rec gourdon-$n env FMN_WORKERS=$n "$S/countsplit" $G; rec sieve-$n env FMN_WORKERS=$n "$S/countsplit" -s $C; done
 for t in 1 8; do rec primecount-$t "$P/primecount-v9.1" $G -t$t; rec primesieve-$t "$P/primesieve-v13.0" $C -c1 -q -t$t; done
 
 # where the workers wait: the start and end of every piece
 for m in "g $G" "s $C"; do
   set -- $m
-  for n in 1 8 16; do $CAP env FIC_WORKERS=$n "$S/pagetrace" $1 $2 > "$O/trace-$1$n.txt" || { say "FAIL trace $1 $n"; BAD=1; }; done
+  for n in 1 8 16; do $CAP env FMN_WORKERS=$n "$S/pagetrace" $1 $2 > "$O/trace-$1$n.txt" || { say "FAIL trace $1 $n"; BAD=1; }; done
   python3 "$HERE/trace.py" "$O/trace-${1}1.txt" 8:"$O/trace-${1}8.txt" 16:"$O/trace-${1}16.txt" > "$O/trace-$1.txt" || { say "FAIL trace.py $1"; BAD=1; }
   cat "$O/trace-$1.txt" >> "$SUM"
 done

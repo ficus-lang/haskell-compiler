@@ -4,8 +4,8 @@ module Playground.Work
   )
   where
 
--- PG-5 (docs/notes/PG-5.md): the work that `ficus playground` does in a child besides compiling (`__playground-compile MB` and then
--- one of these): add a package (`ficus install`'s own code, GitCommands, its question answered with yes), remove one (Uninstall),
+-- PG-5 (docs/notes/PG-5.md): the work that `fmn playground` does in a child besides compiling (`__playground-compile MB` and then
+-- one of these): add a package (`fmn install`'s own code, GitCommands, its question answered with yes), remove one (Uninstall),
 -- fetch the package list.
 
 import qualified Data.ByteString as BS

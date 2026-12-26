@@ -1,0 +1,1 @@
+{"wasm": "reject", "exit": 1, "env": {"FMN_WORKERS": "2"}, "stderr": "fmn_port_send was called on a worker thread"}

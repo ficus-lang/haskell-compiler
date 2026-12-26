@@ -5,10 +5,10 @@ module Run
   )
   where
 
--- DX0: `ficus run src/Main.fic [-- args]`: build a temporary executable (as `make --output=NAME`), run it, remove it, and exit
+-- DX0: `fmn run src/Main.fmn [-- args]`: build a temporary executable (as `make --output=NAME`), run it, remove it, and exit
 -- with the program's exit code. The messages of the build go to stderr, so that stdout is the program's alone. The arguments
--- after `--` are the program's argv. IO-b (IO-D4 item 1): the runtime itself gives a worker its argv as flags when FIC_FLAGS and
--- FIC_FLAGS_FILE are not set (runtime/fic_runner.h), so `ficus run` and a built executable agree; nothing is passed here.
+-- after `--` are the program's argv. IO-b (IO-D4 item 1): the runtime itself gives a worker its argv as flags when FMN_FLAGS and
+-- FMN_FLAGS_FILE are not set (runtime/fmn_runner.h), so `fmn run` and a built executable agree; nothing is passed here.
 
 import qualified Control.Exception as E
 import qualified System.Directory as Dir
@@ -42,7 +42,7 @@ splitArgs args =
 run :: [String] -> FilePath -> Flags -> IO ()
 run progArgs path (Flags debug optimize cc) =
   do  tmp <- Dir.getTemporaryDirectory
-      (exe, h) <- IO.openTempFile tmp (WinHost.withExe "ficus-run")     -- WIN-D3: Windows starts NAME.exe only
+      (exe, h) <- IO.openTempFile tmp (WinHost.withExe "firmiana-run")     -- WIN-D3: Windows starts NAME.exe only
       IO.hClose h
       maybeRoot <- R.findRoot
       let cleanup =

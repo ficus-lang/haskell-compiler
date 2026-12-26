@@ -4,7 +4,7 @@ def sites(path):
     out = {}
     for m in re.finditer(r"\n/\* (c\d+) (\S+)\s+key: \(([^)]*)\)([^\n]*)\*/\n(.*?)(?=\n/\* c\d+ |\Z)", text, re.S):
         body = m.group(5)
-        out[m.group(2) + " (" + m.group(3) + ")"] = (body.count("fic_reuse("), body.count("fic_alloc("), body.count("fic_dup("), body.count("fic_drop("), m.group(4).strip())
+        out[m.group(2) + " (" + m.group(3) + ")"] = (body.count("fmn_reuse("), body.count("fmn_alloc("), body.count("fmn_dup("), body.count("fmn_drop("), m.group(4).strip())
     return out
 a, b = sites(sys.argv[1]), sites(sys.argv[2])
 for k in sorted(set(a) | set(b)):

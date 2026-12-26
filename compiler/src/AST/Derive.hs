@@ -1,4 +1,4 @@
--- Ficus (A4a): the `derive` line of a custom type (docs/A4-DERIVE-DESIGN.md).
+-- Firmiana (A4a): the `derive` line of a custom type (docs/A4-DERIVE-DESIGN.md).
 --
 --     type Color = Red | Green | Blue
 --         where
@@ -8,7 +8,7 @@
 -- member names (`[compare, hash, toString]`, each with its region).  `$` cannot occur in a name of a program, and the
 -- name has no `$$`, so it is never taken for a member.  Canonicalize.Derive takes these values out before anything
 -- else sees them, checks them, and replaces each listed member by an ordinary member `Color$$compare` with a
--- synthesized signature.  In A4a its body is a stub (`Elm.Kernel.FicDerive.<Type.member>`) that the C generator
+-- synthesized signature.  In A4a its body is a stub (`Elm.Kernel.FmnDerive.<Type.member>`) that the C generator
 -- refuses; the bodies come with the slices A4b to A4f.
 module AST.Derive
   ( placeholder
@@ -111,9 +111,9 @@ needsJson member =
 -- THE STUB BODY (A4a)
 
 
--- | the kernel module of the stubs: `Elm.Kernel.FicDerive.Color.compare`
+-- | the kernel module of the stubs: `Elm.Kernel.FmnDerive.Color.compare`
 kernelHome :: String
-kernelHome = "FicDerive"
+kernelHome = "FmnDerive"
 
 
 -- | the kernel name of the stub of `Color.compare`

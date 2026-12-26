@@ -68,14 +68,14 @@ publish =
   let
     details =
       "The `publish` command publishes your package on <https://package.elm-lang.org>\
-      \ so that anyone in the Ficus community can use it."
+      \ so that anyone in the Firmiana community can use it."
 
     example =
       stack
         [ reflow
             "Think hard if you are ready to publish NEW packages though!"
         , reflow
-            "Part of what makes Ficus great is the packages ecosystem. The fact that\
+            "Part of what makes Firmiana great is the packages ecosystem. The fact that\
             \ there is usually one option (usually very well done) makes it way\
             \ easier to pick packages and become productive. So having a million\
             \ packages would be a failure in Elm. We do not need twenty of\

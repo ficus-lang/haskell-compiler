@@ -1,8 +1,8 @@
-# 0. How compatible is Ficus with Elm?
+# 0. How compatible is Firmiana with Elm?
 
 State: 28 Nov 2026, `elmficR1`. Draft (COMPAT-1). *Unverified* marks claims with no test result behind them.
 
-Short answer: on every corpus run so far, Ficus accepted and rejected exactly what Elm 0.19.3 did (one typed corpus program is an exception, *unverified* which), and its JavaScript output is Elm's own, apart from the Elm bugs it fixes there (chapter 4, 4.11: a program that sets DOM properties or attributes gets setter guards). The C
+Short answer: on every corpus run so far, Firmiana accepted and rejected exactly what Elm 0.19.3 did (one typed corpus program is an exception, *unverified* which), and its JavaScript output is Elm's own, apart from the Elm bugs it fixes there (chapter 4, 4.11: a program that sets DOM properties or attributes gets setter guards). The C
 backend gives Elm's results for pure and library code, apart from the deviations below, but cannot yet run browser,
 HTTP or file programs.
 
@@ -47,7 +47,7 @@ Elm quirks that packages depend on are kept: NaN ordering (L3), 32 bit `Bitwise`
 
 ## 0.3 Known limits of the C backend
 
-`ficus make` builds native programs, WASM and `.c` files (chapter 4, 4.1; chapter 5), and command line programs read stdin,
+`fmn make` builds native programs, WASM and `.c` files (chapter 4, 4.1; chapter 5), and command line programs read stdin,
 files and set an exit code (chapter 6). `Platform.worker`, ports, `Task`, `Process`, `Time`, `Html` and `Browser` programs
 compile; a browser program runs in a page (WebAssembly). The limits, on C and WebAssembly:
 
@@ -69,11 +69,11 @@ compile; a browser program runs in a page (WebAssembly). The limits, on C and We
   needed that each come from an instance at a smaller type". Elm accepts these programs. Give the function a fixed
   type or hide the growth in a custom type (tests `grow1`, `grow2`, `grow4`).
 
-## 0.4 What Ficus adds
+## 0.4 What Firmiana adds
 
 All optional.
 
-- `.fic` files beside `.elm`; native programs through C99, reference counted, no garbage collector.
+- `.fmn` files beside `.elm`; native programs through C99, reference counted, no garbage collector.
 - 64 bit `Int`, sized integers `Int8` to `Word64` and `Float32`, `Bitwise64`, and `Vector` (chapter 3).
 - Attached functions and `derive` for `compare`, `hash`, `toString` and enumeration (chapter 2).
 - `Concurrent` (lightweight processes, C and JS).

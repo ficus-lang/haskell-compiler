@@ -3,12 +3,12 @@ module Bitwise64 exposing
     , shiftLeftBy, shiftRightBy, shiftRightZfBy
     )
 
-{-| Ficus: the 64 bit counterpart of `Bitwise` (decision L6 reversed; docs/lib-issues/Bitwise64.md). Two's complement
+{-| Firmiana: the 64 bit counterpart of `Bitwise` (decision L6 reversed; docs/lib-issues/Bitwise64.md). Two's complement
 on the full 64 bit `Int`, shift counts taken `& 63`, `shiftRightZfBy` reads the logical result back as a signed Int.
 
 The bodies below only give the types: the specializer replaces every call by the kernel function
-`elm/core:Bitwise64.<name>` (`fic_bw64_*` in runtime/fic_num.h). The module is added to the source directories of
-`.c` and `.mono` builds (Ficus.Mono.Overlay), so `import Bitwise64` works there only.
+`elm/core:Bitwise64.<name>` (`fmn_bw64_*` in runtime/fmn_num.h). The module is added to the source directories of
+`.c` and `.mono` builds (Firmiana.Mono.Overlay), so `import Bitwise64` works there only.
 -}
 
 import Basics exposing (Int)
@@ -51,6 +51,6 @@ shiftRightZfBy _ a =
 
 {-| not exposed: tells the compiler that this is the overlay's module and not a module `Bitwise64` of the project or of a package
 -}
-ficBitwise64Overlay : Int
-ficBitwise64Overlay =
+fmnBitwise64Overlay : Int
+fmnBitwise64Overlay =
     0

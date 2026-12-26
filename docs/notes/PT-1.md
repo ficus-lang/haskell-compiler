@@ -1,6 +1,6 @@
 # PT-1: one range test before a plain tail loop (design, trial, built)
 
-Built on `perf/pt1` (6e9c53a6, `elmficPT1`) from c7768bc0 (`elmficINTEG27b`), without the data pointer. `FICUS_NO_STRIDEGUARD=1` turns it
+Built on `perf/pt1` (6e9c53a6, `elmficPT1`) from c7768bc0 (`elmficINTEG27b`), without the data pointer. `FIRMIANA_NO_STRIDEGUARD=1` turns it
 off. Not merged. **Open: the compiler's own C grows by 2.27%, over the limit of 2%** (section 6).
 
 ## 1. The loops

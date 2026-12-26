@@ -5,8 +5,8 @@ Base: ficus b1ea0315 (`bin/elmficHb1ea0315`) against `bin/elm0193` under node 21
 ## What works today
 
 `Debug.toString` and `Debug.log` already use option (a): `elm/core:Debug.toString` is a root of the `Printed` mark
-(`Ficus.Mono.Marks.printedRoots`); the mark keys every type variable that reaches it by its exact type, and
-`CGen.Expr` emits `showStmt` at that type, with one `fic_show_N` helper per type (`CGen.Helpers`).
+(`Firmiana.Mono.Marks.printedRoots`); the mark keys every type variable that reaches it by its exact type, and
+`CGen.Expr` emits `showStmt` at that type, with one `fmn_show_N` helper per type (`CGen.Helpers`).
 
 Repro A (all equal to Elm byte for byte, on C and WASM): records (Elm's field order), custom types with negative
 and nested arguments, `Dict`, `Set`, `Array`, tuples, `()`, `Result`, functions (`<function>`), String escapes
@@ -72,6 +72,6 @@ Slices:
    name, so `Printed` reaches the owner; `Spec.Resolve` and `Spec.Expr`: resolve it like `VarDebug`. Tests: repros
    A and B on C and WASM against Elm; JS identity unchanged (Elm's kernel stays on JS).
 2. **DBG-2 `Test.runThunk`.** C/WASM: call the thunk and wrap in `Ok`. Elm catches a `Debug.todo` crash and gives
-   `Err`; Ficus has no exceptions, so a crash in a test ends the program. Needs a decision; recommend accept and record.
+   `Err`; Firmiana has no exceptions, so a crash in a test ends the program. Needs a decision; recommend accept and record.
 3. **DBG-3 re-sweep** elm-review and its 89 dependents (survey and supplement), with the row-variable fix if merged.
    `HtmlAsJson` (Test.Html) only if a ranked package needs it.

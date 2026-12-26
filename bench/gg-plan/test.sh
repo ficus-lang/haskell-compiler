@@ -9,7 +9,7 @@ set -- 1000000000:50847534 10000000000:455052511 100000000000:4118054813 1000000
 pass=0; fail=0
 check() {   # LIMIT WANT WORKERS ARGS...
   x=$1; want=$2; w=$3; shift 3
-  got=$(FIC_WORKERS=$w $P "$@" $x 2>&1)
+  got=$(FMN_WORKERS=$w $P "$@" $x 2>&1)
   if [ "$got" = "$want" ]; then pass=$((pass+1)); r=ok; else fail=$((fail+1)); r="FAIL got $got"; fi
   echo "$x w$w $* : $r"
 }

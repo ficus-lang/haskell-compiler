@@ -5,7 +5,7 @@ module ExecHost
   where
 
 -- G1: this process becomes the GUI host (execv). WIN-D4a: out of GuiCmd; the translated compiler has this module by hand
--- (ficus-tools/t5/kernel/Terminal/ExecHost.fic), because a foreign import has no rule in t5.
+-- (firmiana-tools/t5/kernel/Terminal/ExecHost.fmn), because a foreign import has no rule in t5.
 
 import Foreign.C.Error (throwErrno)
 import Foreign.C.String (CString)
@@ -28,7 +28,7 @@ foreign import ccall unsafe "signal.h signal" c_signal :: CInt -> Ptr () -> IO (
 
 
 -- | Linux: this process becomes the host (execv). Windows has no exec (WIN-D4c): the host is a child with this process's stdin, stdout and
--- stderr, Ctrl+C is the child's too (delegate_ctlc, as in `ficus run`), and this process ends with its exit code (also one of more than 8 bits)
+-- stderr, Ctrl+C is the child's too (delegate_ctlc, as in `fmn run`), and this process ends with its exit code (also one of more than 8 bits)
 execHost :: FilePath -> [String] -> IO a
 execHost host args
   | WinHost.onWindows =

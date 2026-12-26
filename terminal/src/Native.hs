@@ -12,8 +12,8 @@ module Native
   )
   where
 
--- DX0: native executables. `make --output=NAME` (no extension) writes the generated C to elm-stuff/ficus-native/NAME.c and runs
--- the system C compiler on it. The generated C carries its whole runtime (Ficus.Mono.CRuntime embeds runtime/*.h), so no
+-- DX0: native executables. `make --output=NAME` (no extension) writes the generated C to elm-stuff/firmiana-native/NAME.c and runs
+-- the system C compiler on it. The generated C carries its whole runtime (Firmiana.Mono.CRuntime embeds runtime/*.h), so no
 -- include directory is needed. The compiler is `--cc=PROG`, else $CC, else `cc`; either may hold words ("ccache gcc").
 
 import qualified Control.Exception as E
@@ -26,7 +26,7 @@ import qualified System.Process as Proc
 
 import Terminal (Parser(..))
 
-import qualified Ficus.DevBuild as DevBuild
+import qualified Firmiana.DevBuild as DevBuild
 import qualified NativePopcnt
 import qualified NativeSplit
 import qualified WinHost
@@ -43,10 +43,10 @@ ccParser =
     }
 
 
--- | where the C of executable `exe` is written, relative to the project root: elm-stuff/ficus-native/<file name>.c
+-- | where the C of executable `exe` is written, relative to the project root: elm-stuff/firmiana-native/<file name>.c
 cPathFor :: FilePath -> FilePath
 cPathFor exe =
-  "elm-stuff" FP.</> "ficus-native" FP.</> (FP.takeFileName exe FP.<.> "c")
+  "elm-stuff" FP.</> "firmiana-native" FP.</> (FP.takeFileName exe FP.<.> "c")
 
 
 -- | the flags of the recipe of targets/run_all.py and the gates, without the warning flags (those are for the tests):
@@ -62,7 +62,7 @@ devCcFlags =
   ["-std=c99", "-ffp-contract=off", "-O0"]
 
 
--- | the flags of this build: a development build (Ficus.DevBuild), else those of `ccFlags`
+-- | the flags of this build: a development build (Firmiana.DevBuild), else those of `ccFlags`
 buildFlags :: Bool -> IO [String]
 buildFlags debug =
   do  dev <- DevBuild.get
@@ -81,7 +81,7 @@ resolve flag =
             _ -> return ("cc", [], "the default")
 
 
--- | Nothing when the C compiler is there, else the report (in the "@@ TITLE" form of Exit.MakeFicus)
+-- | Nothing when the C compiler is there, else the report (in the "@@ TITLE" form of Exit.MakeFirmiana)
 precheck :: Maybe String -> FilePath -> IO (Maybe String)
 precheck flag exe =
   do  (prog, _, from) <- resolve flag
@@ -146,7 +146,7 @@ compile flag debug parts cFile exe objects linkFlags =
                    ++ "\n"
                    ++ "    " ++ List.unwords (prog : args) ++ "\n"
                    ++ "\n"
-                   ++ "The C that Ficus generates should always compile, so this is probably a bug in Ficus (or a C compiler\n"
+                   ++ "The C that Firmiana generates should always compile, so this is probably a bug in Firmiana (or a C compiler\n"
                    ++ "that does not accept C99)."
                  )
 

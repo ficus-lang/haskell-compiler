@@ -58,8 +58,8 @@ term =
                     chompTupleEnd start tipe []
               ]
         ,
-          -- lists: `[a]` is `List a` (Ficus, syntax track E2)
-          ElmStrict.ficusOnly E.TStart $     -- (fix/elm-strict) not in the Elm mode
+          -- lists: `[a]` is `List a` (Firmiana, syntax track E2)
+          ElmStrict.firmianaOnly E.TStart $     -- (fix/elm-strict) not in the Elm mode
           inContext E.TList (word1 0x5B {-[-} E.TStart) $
             do  Space.chompAndCheckIndent E.TListSpace E.TListIndentType
                 (tipe, end) <- specialize E.TListType expression

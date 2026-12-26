@@ -1,0 +1,8 @@
+#!/bin/bash
+# fmn SRC.fmn -o OUT.c : compile one Firmiana program to C with the Firmiana compiler.
+#   FIRMIANA_ELM  the compiler binary (default: elm on the PATH)   ELM_HOME  package cache   FIRMIANA_FLAGS  extra flags (e.g. --rc)
+# The project root is the nearest directory above SRC that holds elm.json.
+src=$(realpath "$1"); out=$(realpath -m "$3")
+d=$(dirname "$src")
+while [ ! -f "$d/elm.json" ] && [ "$d" != / ]; do d=$(dirname "$d"); done
+cd "$d" && exec "${FIRMIANA_ELM:-elm}" make "${src#$d/}" --output="$out" $FIRMIANA_FLAGS

@@ -4,15 +4,15 @@
 compiler or runtime change.
 
 **Gate:** counting to 1e10 and to 1e11 within 1.10 times primesieve 13.0, at one thread and at eight.
-**Start:** the Ficus page sieve (`countsplit -s`) took 10.3 to 11.3 G cycles at 1e10 on one thread, against 2.6 for
+**Start:** the Firmiana page sieve (`countsplit -s`) took 10.3 to 11.3 G cycles at 1e10 on one thread, against 2.6 for
 primesieve.
 
 **Answer:**
 
 - **1e10:** the C ceiling reaches the gate, at 1.05 to 1.11 times on one thread and level at eight.
 - **1e11:** it falls just short, at 1.12 times on one thread and 1.13 to 1.20 times at eight.
-- **Ficus:** with the compiler's kernels but the present program shape, Ficus reaches about 2.2 times. The rest of the
-  way needs source changes that Ficus can already express (section 4), plus kernels from the compiler.
+- **Firmiana:** with the compiler's kernels but the present program shape, Firmiana reaches about 2.2 times. The rest of the
+  way needs source changes that Firmiana can already express (section 4), plus kernels from the compiler.
 
 Every count was right at every step. Figures are from interactive runs, pinned to one core, under background load,
 where cycles vary by up to 10 percent. The held job `sieve-state` (section 6) measures them all again on a quiet
@@ -21,7 +21,7 @@ machine.
 ## 1. The C ceiling (`bench/sieve-state/ceiling.c`)
 
 The ceiling is the page sieve of `bench/gourdon` written in C, with the same wheel (one byte per 30 numbers, a set bit
-is composite) and the same count. It is compiled as `ficus make` compiles C (`gcc -std=c99 -O2 -ffp-contract=off`, plus
+is composite) and the same count. It is compiled as `fmn make` compiles C (`gcc -std=c99 -O2 -ffp-contract=off`, plus
 `-mpopcnt`). Every step is a run time switch, so a single binary measures all of them.
 
 **What was taken from reading primesieve** (method only, no code):
@@ -39,7 +39,7 @@ The kernel code and the overflow handling of the ceiling are written from that d
 
 | step | switches | G instr | G cycles | × primesieve |
 |---|---|---:|---:|---:|
-| the Ficus algorithm in C | `-k 0 -s 0 -P 17` | 39.4 | 11.31 | 4.3 |
+| the Firmiana algorithm in C | `-k 0 -s 0 -P 17` | 39.4 | 11.31 | 4.3 |
 | + kept state | `-k 0 -s 1` | 39.1 | 9.15 | 3.5 |
 | + L1 chunks, culling by planes (dropped) | `-c 32768` | 53.4 | 12.79 | 4.9 |
 | + 64 kernels (8 culls per turn, byte writes, literal masks) | `-k 1 -s 1 -c 32768 -P 17` | 11.8 | 6.12 | 2.3 |
@@ -86,14 +86,14 @@ pass. That pass ORs up to six pattern streams per 64-byte block, through `restri
   - 1e10: 170 to 183 ms, against 178 to 183 for primesieve: level;
   - 1e11: 1502 to 1533 ms, against 1280 to 1324: 1.13 to 1.20 times.
 
-## 2. Kept state in Ficus (`bench/gourdon/src/Sieve/Kept.fic`, `countsplit -k PAGE`)
+## 2. Kept state in Firmiana (`bench/gourdon/src/Sieve/Kept.fmn`, `countsplit -k PAGE`)
 
 The program keeps one vector of next positions per task (`8 * byte + wheel position`) and updates it in place with
 `Vector.set`. The present cull loop (8 strided planes) is unchanged.
 
-- **Copies:** none in the page loop. `FIC_WARN_COPY=1` reports only the first copy of a process. That copy comes from the
+- **Copies:** none in the page loop. `FMN_WARN_COPY=1` reports only the first copy of a process. That copy comes from the
   base-prime sieve (`Sieve.Pattern.copyWords` of a shared `Vector.repeat` page), which predates this work. So the check
-  used a `-DFIC_STATS` build instead: `vec_copy` is 2 at every limit and every page size.
+  used a `-DFMN_STATS` build instead: `vec_copy` is 2 at every limit and every page size.
 - **Speed at 1e10, one thread, 512 KB pages:** 45.4 G instructions and 10.13 G cycles, against 52.2 and 10.32 for `-s`.
   The divisions are gone, but the planes loop dominates.
 - **Small pages do not pay:**
@@ -105,18 +105,18 @@ The program keeps one vector of next positions per task (`8 * byte + wheel posit
 ## 3. The C kernels in the generated C (`bench/sieve-state/kernels.py`)
 
 The script replaces only the body of the generated `cullKept` with the ceiling's 64 switch-entry kernels, called on
-p mod 30. State, pages, pattern and count stay Ficus.
+p mod 30. State, pages, pattern and count stay Firmiana.
 
 | program, 1e10, one thread | G instr | G cycles |
 |---|---:|---:|
-| Ficus, kept state, planes (`-k 524288`) | 45.4 | 10.13 |
-| Ficus, kept state, C kernels (`kk -k 524288`) | 15.4 | **5.79** |
+| Firmiana, kept state, planes (`-k 524288`) | 45.4 | 10.13 |
+| Firmiana, kept state, C kernels (`kk -k 524288`) | 15.4 | **5.79** |
 | `kk` at 128 KB pages / 32 KB pages | | 6.56 / 10.11 |
 | C, same shape (`-k 1 -s 1 -c 0 -g 524288 -P 83`) | 5.5 | 4.92 |
 | C ceiling (aligned, chunks, one-pass fill) | 5.6 | 2.87 |
 
-Once the compiler makes the kernels, the present Ficus shape reaches about 2.2 times primesieve. It is within 18 percent
-of C of the same shape. The remaining gap to C of that shape is the per-page work in Ficus: the `Vector.map` of start
+Once the compiler makes the kernels, the present Firmiana shape reaches about 2.2 times primesieve. It is within 18 percent
+of C of the same shape. The remaining gap to C of that shape is the per-page work in Firmiana: the `Vector.map` of start
 positions, the tuple return per prime, and the count.
 
 Small pages still lose (214 M branch misses at 32 KB pages). The switch-entry kernel pays its entry and tail on every
@@ -127,7 +127,7 @@ page, so small pages need the aligned form.
 **What the C lacks at 1e11 and at eight threads:**
 
 - **Wider SIMD.** primesieve's binary picks AVX-512 pre-sieve and count routines at run time (`presieve2_x86_avx512`).
-  `ficus make` has no `-march`, so it is limited to SSE2.
+  `fmn make` has no `-march`, so it is limited to SSE2.
   - Built with `-march=native`, the ceiling counts to 1e11 in 34.5 G cycles at pattern 83, and in 35.0 at pattern 163
     with 15 percent fewer instructions. That is 1.06 times primesieve, against 35.8 (1.09) without it, measured in the
     same session.
@@ -143,11 +143,11 @@ page, so small pages need the aligned form.
 **Fair gate** (proposal):
 
 - 1e10 within 1.10 times, at one thread and at eight. The ceiling meets this.
-- 1e11 within 1.15 times at one thread and 1.20 times at eight, under `ficus make`'s flags. Or 1.10 times, if the gate may
+- 1e11 within 1.15 times at one thread and 1.20 times at eight, under `fmn make`'s flags. Or 1.10 times, if the gate may
   build with `-march=native`.
-- For Ficus, until the H22 kernels exist: the present shape with kept state, 2.2 times, as measured in section 3.
+- For Firmiana, until the H22 kernels exist: the present shape with kept state, 2.2 times, as measured in section 3.
 
-**The steps to the ceiling, for Ficus source:**
+**The steps to the ceiling, for Firmiana source:**
 
 1. Kept state per class (done here).
 2. Group the primes by p mod 30 into eight vectors per tier, and keep each next multiple aligned to a wheel turn.
@@ -155,7 +155,7 @@ page, so small pages need the aligned form.
 4. Cull the small primes per 32 KB chunk.
 5. Pre-cull the pattern in one pass of unit-stride word ORs.
 
-All five can be written in Ficus today. Only the kernel bodies need the compiler (section 5).
+All five can be written in Firmiana today. Only the kernel bodies need the compiler (section 5).
 
 ## 5. Kernel specification for the compiler (H22-5, H22-8; extends `cull8` in docs/H22-DESIGN.md)
 
@@ -189,7 +189,7 @@ static int64_t across_7(uint8_t *s, int64_t t, int64_t end, int64_t p, int64_t q
 This is 8 `or byte [reg+reg], imm8` instructions plus `add`, `cmp` and `jl` per turn. There is no load of a mask, a
 length or a header inside the loop, and no uniqueness test (HOIST-1 lifts it).
 
-**The page as a local.** `data` is a flexible array member of `fic_vector`, so the C compiler can keep `s` in a register.
+**The page as a local.** `data` is a flexible array member of `fmn_vector`, so the C compiler can keep `s` in a register.
 The masks must be literals, not fields (dec 481).
 
 ### The counted kernel (the Gourdon partial sieve)
@@ -204,7 +204,7 @@ also returns the number of survivors removed. Each of the 8 culls is:
 
 `blk` (`uint16_t *`) and `removed` are locals, and there is no branch on `e`.
 
-### The shortest Ficus source
+### The shortest Firmiana source
 
 ```elm
 {-# SPECIALIZE across r #-}
@@ -249,7 +249,7 @@ The counted form replaces `orAt` by a `cut i bit (page, blocks, removed)`, which
 - **H22-4:** after substitution, `(r * k) // 30` and `mask r k` become C literals. Without H22-4 they are calls.
 - **H22-8:** the byte view of the word page (`fromWord64s` before culling, `toWord64s` to count).
 - **HOIST-1 and Inline:** the uniqueness test hoisted out of the loop, `orAt` inlined, and the tail call made a loop.
-- **Acceptance:** the generated C of `across` for r = 7 has the eight `|=` with the literal masks above and no `fic_`
+- **Acceptance:** the generated C of `across` for r = 7 has the eight `|=` with the literal masks above and no `fmn_`
   call inside the loop, and `countsplit` reaches the kernel figures of section 3 (5.8 G cycles at 1e10) or better.
 
 ## 6. Timing job and files
@@ -268,8 +268,8 @@ The counted form replaces `orAt` by a `cut i bit (page, blocks, removed)`, which
 - `bench/sieve-state/ceiling.c`;
 - `bench/sieve-state/kernels.py`;
 - `bench/sieve-state/job.sh`;
-- `bench/gourdon/src/Sieve/Kept.fic`;
-- `CountSplit.fic`, which gains `-k PAGE`;
-- `Sieve/Segment.fic`, which now exports `firstMultiple`.
+- `bench/gourdon/src/Sieve/Kept.fmn`;
+- `CountSplit.fmn`, which gains `-k PAGE`;
+- `Sieve/Segment.fmn`, which now exports `firstMultiple`.
 
 No compiler binary was built, so `bin/BUILDS.txt` is unchanged.

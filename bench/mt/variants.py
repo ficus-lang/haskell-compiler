@@ -10,14 +10,14 @@ import re, sys
 
 src, out = sys.argv[1], sys.argv[2]
 s = open(src).read()
-# the copy of markStride whose page is known to be unique (the other one starts with fic_vector_own)
-hits = list(re.finditer(r"static fic_ref f\d+_markStride\(int64_t v_byte[^;{]*\{\n(?!  v_page = fic_vector_own)", s))
+# the copy of markStride whose page is known to be unique (the other one starts with fmn_vector_own)
+hits = list(re.finditer(r"static fmn_ref f\d+_markStride\(int64_t v_byte[^;{]*\{\n(?!  v_page = fmn_vector_own)", s))
 if len(hits) != 1:
     sys.exit("FAIL variants.py: %d copies of markStride" % len(hits))
 at = hits[0].end()
-GUARD = "  if (v_byte >= 0 && v_to <= 8 * FIC_VECTOR_LEN(v_page) && v_stride > 0) {\n    int64_t b = v_byte;\n%s\n    return v_page;\n  }\n"
-WORDS = "    uint64_t *d = &FIC_VECTOR_AT(v_page, uint64_t, 0);\n"
-BYTES = "    uint8_t *d = (uint8_t *)&FIC_VECTOR_AT(v_page, uint64_t, 0);\n"
+GUARD = "  if (v_byte >= 0 && v_to <= 8 * FMN_VECTOR_LEN(v_page) && v_stride > 0) {\n    int64_t b = v_byte;\n%s\n    return v_page;\n  }\n"
+WORDS = "    uint64_t *d = &FMN_VECTOR_AT(v_page, uint64_t, 0);\n"
+BYTES = "    uint8_t *d = (uint8_t *)&FMN_VECTOR_AT(v_page, uint64_t, 0);\n"
 turn = " ".join("d[b + %d * s] |= M;" % k for k in range(8))
 kernels = {
     "guard": WORDS + "    for (; b < v_to; b += v_stride) { uint64_t x = 8 * (uint64_t)b + (uint64_t)v_bit; d[x >> 6] |= (uint64_t)1 << (x & 63); }",
@@ -29,9 +29,9 @@ kernels = {
 for name, body in kernels.items():
     with open("%s/v-%s.c" % (out, name), "w") as f:
         f.write(s[:at] + GUARD % body + s[at:])
-reads = re.compile(r"if \(INT64_C\(0\) <= (\w+)\) \{\s*int64_t (\w+) = FIC_VECTOR_LEN\((\w+)\);\s*(\w+) = \(\1 < \2\);\s*\} else \{\s*\4 = 0;\s*\}")
+reads = re.compile(r"if \(INT64_C\(0\) <= (\w+)\) \{\s*int64_t (\w+) = FMN_VECTOR_LEN\((\w+)\);\s*(\w+) = \(\1 < \2\);\s*\} else \{\s*\4 = 0;\s*\}")
 t, n = reads.subn(lambda m: "%s = 1;" % m[4], s)
-t, k = re.subn(r"#define FIC_VECTOR_IN_RANGE\(v, i\).*", "#define FIC_VECTOR_IN_RANGE(v, i) ((void)(v), (void)(i), 1)", t)
+t, k = re.subn(r"#define FMN_VECTOR_IN_RANGE\(v, i\).*", "#define FMN_VECTOR_IN_RANGE(v, i) ((void)(v), (void)(i), 1)", t)
 if n == 0 or k != 1:
     sys.exit("FAIL variants.py: %d range tests of reads, %d definitions of the test of writes" % (n, k))
 with open(out + "/v-nochk.c", "w") as f:

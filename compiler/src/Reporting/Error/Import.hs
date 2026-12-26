@@ -12,7 +12,7 @@ import qualified Data.Set as Set
 
 import qualified AST.Prim.Module as Module
 import qualified Elm.Package as Pkg
-import Ficus.Mono.HostServices (wrapperModuleNames, wrapperNeedsJson)
+import Firmiana.Mono.HostServices (wrapperModuleNames, wrapperNeedsJson)
 import qualified Reporting.Doc as D
 import qualified Reporting.Render.Code as Code
 import qualified Reporting.Report as Report
@@ -64,14 +64,14 @@ toReport source (Error region name unimportedModules problem) =
                   map D.fromModule (toSuggestions name unimportedModules)
               ,
                 case Map.lookup name Pkg.suggestions of
-                  -- Ficus (SIZED, recommendation f): the sized integer and Float32 modules exist in builds to C only
+                  -- Firmiana (SIZED, recommendation f): the sized integer and Float32 modules exist in builds to C only
                   Nothing | Module.toChars name `elem` sizedModuleNames ->
                     D.toSimpleHint $
-                      "`" ++ Module.toChars name ++ "` is a Ficus module for builds to C (`elm make Main.elm --output=main.c`).\
+                      "`" ++ Module.toChars name ++ "` is a Firmiana module for builds to C (`elm make Main.elm --output=main.c`).\
                       \ The JavaScript output does not support the 64 bit integers `Int64` and `Word64` (yet), so this program\
                       \ cannot be compiled to JavaScript."
 
-                  -- Ficus GUI-R3b: Ficus.Host.Dialog and Ficus.Host.File need elm/json
+                  -- Firmiana GUI-R3b: Firmiana.Host.Dialog and Firmiana.Host.File need elm/json
                   Nothing | Module.toChars name `elem` wrapperModuleNames ->
                     D.toSimpleHint (wrapperNeedsJson (Module.toChars name))
 
@@ -174,7 +174,7 @@ toSuggestions name unimportedModules =
     Suggest.sort (Module.toChars name) Module.toChars (Set.toList unimportedModules)
 
 
--- | the sized integer modules that builds to JavaScript do not have yet (JS-a: Int8 .. Word32, Float32, Float64 are in Ficus.JsOverlay;
+-- | the sized integer modules that builds to JavaScript do not have yet (JS-a: Int8 .. Word32, Float32, Float64 are in Firmiana.JsOverlay;
 -- JS-b: Int64, Word64 too, so none is left and the hint is not given)
 sizedModuleNames :: [String]
 sizedModuleNames =

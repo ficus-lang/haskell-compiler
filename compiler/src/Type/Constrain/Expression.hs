@@ -48,7 +48,7 @@ type RTV =
   Map.Map T.Var Type
 
 
--- Ficus: the rigid variables plus, in typed mode, the type recorder.
+-- Firmiana: the rigid variables plus, in typed mode, the type recorder.
 -- Without a recorder (Nothing, JavaScript output) constraints are exactly the
 -- ones Elm generates.
 data Env =
@@ -95,7 +95,7 @@ constrainHelp env region expression expected =
     Can.VarTopLevel _ name ->
       return (CLocal region name expected)
 
-    -- Ficus (DBG-1): the kernels of Debug have their types (AST.KernelDebug)
+    -- Firmiana (DBG-1): the kernels of Debug have their types (AST.KernelDebug)
     Can.VarKernel _ _
       | Just (name, annotation) <- KernelDebug.debugKernel expression ->
           return $ CForeign region name ModuleName.debug annotation expected
@@ -276,7 +276,7 @@ getName (A.At _ expr) =
   case expr of
     Can.VarLocal name        -> FuncName name
     Can.VarTopLevel _ name   -> FuncName name
-    -- Ficus (BITOPS): the function of a bitwise operator is named as the operator in the messages
+    -- Firmiana (BITOPS): the function of a bitwise operator is named as the operator in the messages
     Can.VarForeign home name _
       | Just op <- BitOps.operatorOf home name -> OpName (Op.fromString (S.fromChars op))
       | otherwise -> FuncName name
@@ -836,7 +836,7 @@ argsHelp maybeRec args state =
 -- CONSTRAIN TYPED ARGS
 
 
--- Ficus (ATTACH A2): the hidden parameters of a constrained definition are not counted in "the 2nd argument"
+-- Firmiana (ATTACH A2): the hidden parameters of a constrained definition are not counted in "the 2nd argument"
 isHidden :: Can.Pattern -> Bool
 isHidden (A.At _ pattern) =
   case pattern of

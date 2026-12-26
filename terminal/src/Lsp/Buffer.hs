@@ -10,7 +10,7 @@ module Lsp.Buffer
 import qualified AST.Source as Src
 import qualified Data.ByteString.UTF8 as BU
 import qualified AST.Prim.Name as N
-import qualified Ficus.ElmStrict as ElmStrict
+import qualified Firmiana.ElmStrict as ElmStrict
 import qualified Lsp.Index as Index
 import qualified Parse.Module as Parse
 import qualified Parse.Recover as Recover
@@ -19,8 +19,8 @@ import qualified Reporting.Annotation as A
 
 -- | the names (of a `where` member: its own name) and rows (from 1) of the values with an annotation
 annotated :: Bool -> [Char] -> IO (Maybe [([Char], Int)])
-annotated fic source =
-  do  let parse = ElmStrict.parse fic (ElmStrict.isElmModule fic) Parse.Application
+annotated fmn source =
+  do  let parse = ElmStrict.parse fmn (ElmStrict.isElmModule fmn) Parse.Application
       result <- parse (BU.fromString source)
       case result of
         Right modul ->

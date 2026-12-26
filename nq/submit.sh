@@ -1,7 +1,7 @@
 #!/bin/sh
 # Night queue: submit one job.  [BIN=elmficX|/abs/path] [MINFREE_GB=8] [MERGE_REASON=..] nq/submit.sh NAME WORKTREE COMMIT STEP...
-# STEP: build | a step name of WORKTREE/ficus-tests/gates.sh | run:FILE (sh FILE in the worktree) | affected (GATES-speed2: the
-# steps that the files COMMIT changed since its merge base with ficus can affect, by ficus-tests/affected.map). See docs/NQ.md.
+# STEP: build | a step name of WORKTREE/firmiana-tests/gates.sh | run:FILE (sh FILE in the worktree) | affected (GATES-speed2: the
+# steps that the files COMMIT changed since its merge base with ficus can affect, by firmiana-tests/affected.map). See docs/NQ.md.
 # A pending job of the same branch (same worktree when detached) is replaced by this one, whatever its name, and moved to replaced/.
 set -eu
 NQ=${NQ_DIR:-$(cd "$(dirname "$0")" && pwd)}
@@ -15,12 +15,12 @@ HEAD=$(git -C "$WT" rev-parse HEAD)
 [ "$HEAD" = "$COMMIT" ] || die "$WT HEAD is $HEAD, not $COMMIT"
 [ -z "$(git -C "$WT" status --porcelain --untracked-files=no)" ] || die "$WT has uncommitted changes"
 BRANCH=$(git -C "$WT" symbolic-ref --short -q HEAD || echo detached)
-GATES=$WT/ficus-tests/gates.sh; [ -f "$GATES" ] || GATES=$WT/ficcus-tests/gates.sh; BUILD=; GATE=
+GATES=$WT/firmiana-tests/gates.sh; [ -f "$GATES" ] || GATES=$WT/ficcus-tests/gates.sh; BUILD=; GATE=
 ALL=
 for s in "$@"; do      # GATES-speed2: `affected` becomes the steps it stands for
   if [ "$s" = affected ]; then
-    [ -f "$WT/ficus-tests/affected.py" ] || die "affected: $WT has no ficus-tests/affected.py"
-    AFF=$(python3 "$WT/ficus-tests/affected.py" steps --repo "$WT" --rev "$COMMIT") || die "affected: affected.py failed"
+    [ -f "$WT/firmiana-tests/affected.py" ] || die "affected: $WT has no firmiana-tests/affected.py"
+    AFF=$(python3 "$WT/firmiana-tests/affected.py" steps --repo "$WT" --rev "$COMMIT") || die "affected: affected.py failed"
     echo "nq submit: affected = ${AFF:-no gate steps}"; ALL="$ALL $AFF"
   else ALL="$ALL $s"; fi
 done

@@ -1,5 +1,5 @@
 {-# OPTIONS_GHC -Wall #-}
--- Ficus (ATTACH, stage A2): constrained functions in the object graph.
+-- Firmiana (ATTACH, stage A2): constrained functions in the object graph.
 module Nitpick.Constraints
   ( constrainedNodes
   , markInferred
@@ -20,7 +20,7 @@ import qualified AST.Prim.Name as N
 import qualified AST.Prim.TypeName as T
 import qualified AST.Prim.TypeVar as TV
 import qualified AST.WellKnown as WK
-import qualified Ficus.JsElab as JsElab
+import qualified Firmiana.JsElab as JsElab
 import qualified Elm.ModuleName as ModuleName
 import qualified Reporting.Doc as D
 import qualified Reporting.Render.Type as RT
@@ -55,10 +55,10 @@ constrainedNodes nodes =
         _ -> []
 
     isMarker (Opt.Global h name) =
-      Selectors.isAttachedHome h                                                   -- Ficus (A5b): a selector
-        || name == Constraints.customOperators || Derive.markerText name /= Nothing    -- Ficus (A4a): a `derive` line
-        || Constraints.splitInferredMarker name /= Nothing                         -- Ficus (A5a, D6): an inferred `where`
-        || JsElab.isRefusal name                                                   -- Ficus (JS-d1): a call that was not elaborated
+      Selectors.isAttachedHome h                                                   -- Firmiana (A5b): a selector
+        || name == Constraints.customOperators || Derive.markerText name /= Nothing    -- Firmiana (A4a): a `derive` line
+        || Constraints.splitInferredMarker name /= Nothing                         -- Firmiana (A5a, D6): an inferred `where`
+        || JsElab.isRefusal name                                                   -- Firmiana (JS-d1): a call that was not elaborated
 
     hiddenFirst body =
       case body of
@@ -71,7 +71,7 @@ constrainedNodes nodes =
 
 
 
--- | Ficus (A5a, D6): a top level definition without a type annotation whose requirements were inferred (its scheme
+-- | Firmiana (A5a, D6): a top level definition without a type annotation whose requirements were inferred (its scheme
 -- is `Constraints.isInferred`) gets a marker node `name$inferred`, a dependency of its own node so that it is in the
 -- graph of every program that uses it; the JavaScript output refuses the marker like a constrained function and
 -- suggests a type annotation
@@ -98,7 +98,7 @@ markInferred localizer home annotations graph@(Opt.LocalGraph main nodes fields)
 
 
 
--- | Ficus (A5b): a selector (a bare attached function name, AST.Selectors) is a use of `elm/core:$attached.m`, which no
+-- | Firmiana (A5b): a selector (a bare attached function name, AST.Selectors) is a use of `elm/core:$attached.m`, which no
 -- module defines.  Each one a module uses gets a node of that name in the module's graph (no code, no dependencies), so
 -- the graph is complete, and the JavaScript output refuses it like a constrained function.  A module without selectors
 -- (every Elm module) keeps its graph.

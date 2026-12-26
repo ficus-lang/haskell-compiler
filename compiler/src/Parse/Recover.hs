@@ -29,7 +29,7 @@ import qualified AST.Source as Src
 import qualified Reporting.Error.Syntax as E
 
 
--- | how the caller parses a module (Ficus.ElmStrict.parse with its flags)
+-- | how the caller parses a module (Firmiana.ElmStrict.parse with its flags)
 type Parser =
   BS.ByteString -> IO (Either E.Error Src.Module)
 

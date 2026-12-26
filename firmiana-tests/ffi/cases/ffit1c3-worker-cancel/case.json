@@ -1,0 +1,1 @@
+{"wasm": "reject", "exit": 1, "env": {"FMN_WORKERS": "2"}, "stderr": "fmn_ffi_on_cancel was called on a worker thread"}

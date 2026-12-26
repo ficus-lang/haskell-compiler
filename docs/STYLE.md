@@ -1,7 +1,7 @@
-# Ficus code style
+# Firmiana code style
 
-Design note, branch `design/style`, 2 Dec 2026. Applies to `.fic` and `.elm` sources: the overlay modules, the libraries, the T5
-translation of the compiler, and the tests. Layout (indentation, blank lines, line breaks) belongs to `ficus format` and is not covered
+Design note, branch `design/style`, 2 Dec 2026. Applies to `.fmn` and `.elm` sources: the overlay modules, the libraries, the T5
+translation of the compiler, and the tests. Layout (indentation, blank lines, line breaks) belongs to `fmn format` and is not covered
 here. Everything else follows Elm's style guide (https://elm-lang.org/docs/style-guide) unless a rule below says otherwise.
 
 Each rule has a reason and a short example. The size limits are soft: break one when the result reads better, and say why in a comment.
@@ -9,7 +9,7 @@ Each rule has a reason and a short example. The size limits are soft: break one 
 ## 1. Naming
 
 **Elm conventions.** `camelCase` values, `PascalCase` types and constructors, module names as nouns (`Console`, `Vector`).
-*Why:* Ficus code should read as Elm code; readers come from Elm.
+*Why:* Firmiana code should read as Elm code; readers come from Elm.
 
 **Use names qualified.** Expose only types and operators by name; call functions through their module.
 *Why:* in a large program the module prefix says where a name comes from (Elm's guide: "`Set.union` is always preferable to `union`").
@@ -122,7 +122,7 @@ An exported type carries its members whether or not it is exposed with `(..)` (G
 other modules; see section 5.
 
 **No partial functions.** Return `Maybe` or `Result`; never loop forever or crash on a bad input. *Why:* Elm programs do not crash,
-and Ficus keeps that. The library's own choice for out-of-range writes (`Vector.set` leaves the vector unchanged) is documented, not
+and Firmiana keeps that. The library's own choice for out-of-range writes (`Vector.set` leaves the vector unchanged) is documented, not
 copied: new functions return `Maybe` or `Result`.
 
 ```elm
@@ -158,7 +158,7 @@ List.range 1 n |> List.map square |> List.foldl (+) 0   -- two lists built and d
 ```
 
 **Write vector updates so the vector is unique.** Pass the vector on and do not use the old name after the update; read what you need
-first. The code is clean when `FIC_WARN_COPY=1` (and later the compiler's "this update copies" diagnostic) reports nothing.
+first. The code is clean when `FMN_WARN_COPY=1` (and later the compiler's "this update copies" diagnostic) reports nothing.
 *Why:* an update of a shared vector copies all of it (guide 3.3); one stray read makes a loop quadratic.
 
 ```elm
@@ -172,7 +172,7 @@ bump i n v =
     if Vector.length v < 0 then w else bump (i + 1) n w
 ```
 
-`Array` stays the choice for code that must also build as Elm or run on JavaScript without the Ficus JS extensions.
+`Array` stays the choice for code that must also build as Elm or run on JavaScript without the Firmiana JS extensions.
 
 ## 5. Attached functions
 
@@ -196,7 +196,7 @@ type Invoice = Invoice Data
 generic code nothing. *Why:* the invariant and the shared abstraction live in one module; importers get both without the constructors.
 
 ```elm
--- good: Money.fic hides the constructor, its members still meet `sum`'s constraint
+-- good: Money.fmn hides the constructor, its members still meet `sum`'s constraint
 module Money exposing (Money, fromCents)
 
 type Money
@@ -210,7 +210,7 @@ type Money
         add (Money a) (Money b) =
             Money (a + b)
 
--- Algebra.fic
+-- Algebra.fmn
 sum : List a -> a
     where
         a has zero : a
@@ -218,7 +218,7 @@ sum : List a -> a
 sum values =
     List.foldl add zero values
 
--- Main.fic
+-- Main.fmn
 import Algebra
 import Money exposing (Money)
 
@@ -276,10 +276,10 @@ a function without a test is a function nobody has compared.
 
 ## 8. Translating Haskell (T5)
 
-The T5 port turns the Haskell compiler into Ficus. These rules keep the port reviewable against its source.
+The T5 port turns the Haskell compiler into Firmiana. These rules keep the port reviewable against its source.
 
 **Type classes become attached functions or functions of the type's module.** `Ord` on a type the port owns becomes its member `compare`;
-`Eq` is `==`. A class over type constructors (`Functor`, `Applicative`, `Monad`, `Foldable`, `Traversable`; not planned in Ficus) becomes
+`Eq` is `==`. A class over type constructors (`Functor`, `Applicative`, `Monad`, `Foldable`, `Traversable`; not planned in Firmiana) becomes
 plain functions of the module that defines the type: `M.map`, `M.ok`, `M.andMap`, `M.chain`, `M.traverse`, where `M` is the module of the
 monad's own type (`Parser`, `Annotation`, ...), or its `T5` library module for a type that Haskell's libraries define (`T5.Either`, `T5.State`). Code that is generic in the monad takes the functions it needs as leading
 arguments. *Why:* the call says which monad it is in, the names are the same in every module, and a reviewer finds the instance where
@@ -296,7 +296,7 @@ traversePair : ((b -> ( k, b )) -> fB -> fPair) -> (a -> fB) -> ( k, a ) -> fPai
 ```
 
 **Monad stacks become `Result` and state-passing pipelines.** `ExceptT e (State s) a` becomes `s -> ( Result e a, s )`, chained with
-small named helpers. *Why:* Ficus has no do-notation and no higher-kinded types; an explicit state is visible to the reader and to the
+small named helpers. *Why:* Firmiana has no do-notation and no higher-kinded types; an explicit state is visible to the reader and to the
 uniqueness that lets vectors update in place.
 
 ```elm
@@ -307,10 +307,10 @@ step : State -> ( Result Error Value, State )
 ```
 
 **`IO a` becomes `T5.IO.IO a`, an alias of `Task Error a`.** It runs on the main thread, one step after the other. The actions that ask the
-system for something are in `Kernel.IO` and in one table (`ficus-tools/t5/t5-io.tsv`); everything else about `IO` is ordinary Ficus in `T5.IO`.
+system for something are in `Kernel.IO` and in one table (`firmiana-tools/t5/t5-io.tsv`); everything else about `IO` is ordinary Firmiana in `T5.IO`.
 An action that is not in the table is not translated. *Why:* the table is the list of what the compiler needs from the system.
 
-| Haskell | Ficus | |
+| Haskell | Firmiana | |
 |---|---|---|
 | `do x <- a; b` | `T5.IO.chain a <\| \x -> b` | `<-` with a pattern that can fail is not translated: write the `case` in the Haskell source |
 | `let` in a `do` | `let` around the rest of the steps | evaluated when the steps in front of it have run, never before them |
@@ -325,7 +325,7 @@ An action that is not in the table is not translated. *Why:* the table is the li
 | `catch`, `handle`, `try` at `SomeException` | `T5.IO.catchAny`, `T5.IO.tryAny` | catches an exit too |
 | `catch`, `try` at any other type | not translated | rewrite the Haskell source |
 | `finally`, `onException`, `bracket`, `bracket_`, `bracketOnError` | the same names in `T5.IO` | when action and cleanup both fail, the cleanup's failure goes on |
-| `evaluate x` | `T5.IO.ok x` | Ficus has evaluated `x` already |
+| `evaluate x` | `T5.IO.ok x` | Firmiana has evaluated `x` already |
 | `$(Crash.crashIO 'f) s`, `error s` | `T5.IO.crash`, `T5.Crash.error` | ends the program; nothing can catch it |
 | `main :: IO ()` | `main : T5.IO.Program`, `T5.IO.program (...)` | exit code, and the text of an uncaught failure, as GHC |
 | `setLocaleEncoding`, `hSetEncoding` | `T5.IO.ok ()` | text is UTF-8 always |
@@ -343,12 +343,12 @@ readOr default path =
 and no `finally`. *Why:* then 1,000,000 rounds need no more stack or memory than one; a step that waits for the call is kept for each round.
 
 **The type checker's store is a value.** `Type.*` works in `Check a`, a function from the store to the result and the new store
-(`Type.Store.Persistent`); there is no mutable reference in the port. *Why:* Ficus has none outside a kernel, and both stores give the same
+(`Type.Store.Persistent`); there is no mutable reference in the port. *Why:* Firmiana has none outside a kernel, and both stores give the same
 output in Haskell.
 
-**`where` becomes `let`.** *Why:* Elm has no `where` on functions; in Ficus `where` means a type's members or a constraint block.
+**`where` becomes `let`.** *Why:* Elm has no `where` on functions; in Firmiana `where` means a type's members or a constraint block.
 
-**Evan's module layout is kept.** One Ficus module per Haskell module, same names and order of definitions, even when a module passes the
+**Evan's module layout is kept.** One Firmiana module per Haskell module, same names and order of definitions, even when a module passes the
 1,000 line limit. *Why:* a reviewer diffs the port against the Haskell file; moving code breaks that. Split a long module only after
 the port is complete and verified.
 

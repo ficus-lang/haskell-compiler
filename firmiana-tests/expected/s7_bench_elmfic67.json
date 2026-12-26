@@ -1,0 +1,551 @@
+{
+ "node_baseline_ms": 20.779116021003574,
+ "runs": 5,
+ "compiler": "elmfic67",
+ "rows": {
+  "fibonacci": {
+   "firmiana": {
+    "allocs": 6,
+    "live": 0,
+    "peak": 3,
+    "dups": 0,
+    "drops": 6,
+    "free_slow": 6,
+    "reuse_hit": 0,
+    "reuse_miss": 0,
+    "inplace": 0,
+    "copied": 0,
+    "pap_steal": 0,
+    "checks": 0,
+    "ms": 2.483165997546166,
+    "error": null
+   },
+   "hand": {
+    "ms": 1.9912969000870363e-05,
+    "wall_ms": 19.912969000870362,
+    "error": null,
+    "allocs": null
+   },
+   "elm_optimize": {
+    "ms": 16.456998011562973,
+    "error": null,
+    "net": 0.1
+   },
+   "elm_dev": {
+    "ms": 18.898528011050075,
+    "error": null,
+    "net": 0.1
+   }
+  },
+  "bintree": {
+   "firmiana": {
+    "allocs": 30102982,
+    "live": 0,
+    "peak": 393236,
+    "dups": 30277666,
+    "drops": 174832,
+    "free_slow": 174828,
+    "reuse_hit": 0,
+    "reuse_miss": 0,
+    "inplace": 0,
+    "copied": 0,
+    "pap_steal": 0,
+    "checks": 0,
+    "ms": 179.91533898748457,
+    "error": null
+   },
+   "hand": {
+    "ms": 157.2567760013044,
+    "wall_ms": 157.2567760013044,
+    "error": null,
+    "allocs": 29971824
+   },
+   "elm_optimize": {
+    "ms": 397.8705840127077,
+    "error": null,
+    "net": 377.0914679917041
+   },
+   "elm_dev": {
+    "ms": 409.9554519925732,
+    "error": null,
+    "net": 389.17633597156964
+   }
+  },
+  "sievestream": {
+   "firmiana": {
+    "allocs": 5270291,
+    "live": 0,
+    "peak": 1828,
+    "dups": 58,
+    "drops": 813225,
+    "free_slow": 813218,
+    "reuse_hit": 3484473,
+    "reuse_miss": 0,
+    "inplace": 0,
+    "copied": 0,
+    "pap_steal": 0,
+    "checks": 3484473,
+    "ms": 43.41460598516278,
+    "error": null
+   },
+   "hand": {
+    "ms": 29.415832899394445,
+    "wall_ms": 588.3166579878889,
+    "error": null,
+    "allocs": 894116
+   },
+   "elm_optimize": {
+    "ms": 123.9204159937799,
+    "error": null,
+    "net": 103.14129997277632
+   },
+   "elm_dev": {
+    "ms": 127.71589800831862,
+    "error": null,
+    "net": 106.93678198731504
+   }
+  },
+  "sievepq": {
+   "firmiana": {
+    "allocs": 968904,
+    "live": 0,
+    "peak": 188,
+    "dups": 420979,
+    "drops": 420802,
+    "free_slow": 7,
+    "reuse_hit": 3034724,
+    "reuse_miss": 0,
+    "inplace": 0,
+    "copied": 0,
+    "pap_steal": 0,
+    "checks": 3034724,
+    "ms": 28.09492699452676,
+    "error": null
+   },
+   "hand": {
+    "ms": 21.61590725008864,
+    "wall_ms": 432.3181450017728,
+    "error": null,
+    "allocs": 78686
+   },
+   "elm_optimize": {
+    "ms": 110.9792300267145,
+    "error": null,
+    "net": 90.20011400571093
+   },
+   "elm_dev": {
+    "ms": 107.98144899308681,
+    "error": null,
+    "net": 87.20233297208324
+   }
+  },
+  "hamheap": {
+   "firmiana": {
+    "allocs": 86467,
+    "live": 0,
+    "peak": 869,
+    "dups": 57743,
+    "drops": 110806,
+    "free_slow": 53930,
+    "reuse_hit": 110412,
+    "reuse_miss": 0,
+    "inplace": 0,
+    "copied": 0,
+    "pap_steal": 0,
+    "checks": 110412,
+    "ms": 4.15114001953043,
+    "error": null
+   },
+   "hand": {
+    "ms": 1.089435770001728,
+    "wall_ms": 1089.435770001728,
+    "error": null,
+    "allocs": 864
+   },
+   "elm_optimize": {
+    "ms": 35.227257991209626,
+    "error": null,
+    "net": 14.448141970206052
+   },
+   "elm_dev": {
+    "ms": 38.242762006120756,
+    "error": null,
+    "net": 17.463645985117182
+   }
+  },
+  "hamming": {
+   "firmiana": {
+    "allocs": 40372,
+    "live": 0,
+    "peak": 592,
+    "dups": 464920,
+    "drops": 137424,
+    "free_slow": 8228,
+    "reuse_hit": 19,
+    "reuse_miss": 15983,
+    "inplace": 5,
+    "copied": 15986,
+    "pap_steal": 0,
+    "checks": 31993,
+    "ms": 3.971547994296998,
+    "error": null
+   },
+   "hand": {
+    "ms": 0.1998829999938607,
+    "wall_ms": 199.88299999386072,
+    "error": null,
+    "allocs": 26
+   },
+   "elm_optimize": {
+    "ms": 28.93157899961807,
+    "error": null,
+    "net": 8.152462978614494
+   },
+   "elm_dev": {
+    "ms": 30.99061900866218,
+    "error": null,
+    "net": 10.211502987658605
+   }
+  },
+  "hamming_heap_records": {
+   "firmiana": {
+    "allocs": 40372,
+    "live": 0,
+    "peak": 592,
+    "dups": 464920,
+    "drops": 137424,
+    "free_slow": 8228,
+    "reuse_hit": 19,
+    "reuse_miss": 15983,
+    "inplace": 5,
+    "copied": 15986,
+    "pap_steal": 0,
+    "checks": 31993,
+    "ms": 3.930571023374796,
+    "error": null
+   },
+   "hand": {
+    "ms": 0.27901058399584144,
+    "wall_ms": 279.01058399584144,
+    "error": null,
+    "allocs": 8177
+   },
+   "elm_optimize": {
+    "ms": 28.43350500916131,
+    "error": null,
+    "net": 7.654388988157734
+   },
+   "elm_dev": {
+    "ms": 30.210732016712427,
+    "error": null,
+    "net": 9.431615995708853
+   }
+  },
+  "hamvec": {
+   "firmiana": {
+    "allocs": 8259,
+    "live": 0,
+    "peak": 505,
+    "dups": 93876,
+    "drops": 101598,
+    "free_slow": 7723,
+    "reuse_hit": 7916,
+    "reuse_miss": 0,
+    "inplace": 416,
+    "copied": 7748,
+    "pap_steal": 0,
+    "checks": 16080,
+    "ms": 2.9152979841455817,
+    "error": null
+   },
+   "hand": {
+    "ms": 0.03449175399146043,
+    "wall_ms": 34.49175399146043,
+    "error": null,
+    "allocs": 13
+   },
+   "elm_optimize": {
+    "ms": 24.884120997739956,
+    "error": null,
+    "net": 4.105004976736382
+   },
+   "elm_dev": {
+    "ms": 27.697009005350992,
+    "error": null,
+    "net": 6.917892984347418
+   }
+  },
+  "sieve_user": {
+   "firmiana": {
+    "allocs": 1613,
+    "live": 0,
+    "peak": 1590,
+    "dups": 1717352,
+    "drops": 1716833,
+    "free_slow": 11,
+    "reuse_hit": 595746,
+    "reuse_miss": 0,
+    "inplace": 595746,
+    "copied": 0,
+    "pap_steal": 0,
+    "checks": 1191492,
+    "ms": 6.043091008905321,
+    "error": null
+   },
+   "hand": {
+    "ms": 0.031049887998960912,
+    "wall_ms": 31.049887998960912,
+    "error": null,
+    "allocs": null
+   },
+   "elm_optimize": {
+    "ms": 61.379510996630415,
+    "error": null,
+    "net": 40.60039497562684
+   },
+   "elm_dev": {
+    "ms": 67.41684000007808,
+    "error": null,
+    "net": 46.63772397907451
+   }
+  },
+  "sieve_plain": {
+   "firmiana": {
+    "allocs": 1613,
+    "live": 0,
+    "peak": 1590,
+    "dups": 1717352,
+    "drops": 1716833,
+    "free_slow": 11,
+    "reuse_hit": 595746,
+    "reuse_miss": 0,
+    "inplace": 595746,
+    "copied": 0,
+    "pap_steal": 0,
+    "checks": 1191492,
+    "ms": 6.171918998006731,
+    "error": null
+   },
+   "hand": {
+    "ms": 0.592724955000449,
+    "wall_ms": 592.724955000449,
+    "error": null,
+    "allocs": null
+   },
+   "elm_optimize": {
+    "ms": 60.47197699081153,
+    "error": null,
+    "net": 39.69286096980795
+   },
+   "elm_dev": {
+    "ms": 65.45038300100714,
+    "error": null,
+    "net": 44.671266980003566
+   }
+  },
+  "sieve_plain_hoist": {
+   "firmiana": {
+    "allocs": 1613,
+    "live": 0,
+    "peak": 1590,
+    "dups": 1717352,
+    "drops": 1716833,
+    "free_slow": 11,
+    "reuse_hit": 595746,
+    "reuse_miss": 0,
+    "inplace": 595746,
+    "copied": 0,
+    "pap_steal": 0,
+    "checks": 1191492,
+    "ms": 6.162642006529495,
+    "error": null
+   },
+   "hand": {
+    "ms": 0.15523462599958293,
+    "wall_ms": 155.23462599958293,
+    "error": null,
+    "allocs": null
+   },
+   "elm_optimize": {
+    "ms": 59.846096992259845,
+    "error": null,
+    "net": 39.06698097125627
+   },
+   "elm_dev": {
+    "ms": 64.5727539958898,
+    "error": null,
+    "net": 43.793637974886224
+   }
+  },
+  "wordfreq": {
+   "firmiana": {
+    "allocs": 3894959,
+    "live": 0,
+    "peak": 455625,
+    "dups": 2577400,
+    "drops": 2847178,
+    "free_slow": 729360,
+    "reuse_hit": 218073,
+    "reuse_miss": 0,
+    "inplace": 0,
+    "copied": 0,
+    "pap_steal": 0,
+    "checks": 218073,
+    "ms": 103.47962900414132,
+    "error": null
+   },
+   "hand": {
+    "ms": 84.23011580016463,
+    "wall_ms": 421.1505790008232,
+    "error": null,
+    "allocs": 908293
+   },
+   "elm_optimize": {
+    "ms": 353.3890990074724,
+    "error": null,
+    "net": 332.6099829864688
+   },
+   "elm_dev": {
+    "ms": 6971.762166009285,
+    "error": null,
+    "net": 6950.983049988281
+   }
+  },
+  "mandel": {
+   "firmiana": {
+    "allocs": 1574814,
+    "live": 0,
+    "peak": 23699,
+    "dups": 817466,
+    "drops": 1891372,
+    "free_slow": 1177217,
+    "reuse_hit": 0,
+    "reuse_miss": 0,
+    "inplace": 0,
+    "copied": 0,
+    "pap_steal": 0,
+    "checks": 0,
+    "ms": 78.98603100329638,
+    "error": null
+   },
+   "hand": {
+    "ms": 77.59617139818147,
+    "wall_ms": 387.98085699090734,
+    "error": null,
+    "allocs": 601
+   },
+   "elm_optimize": {
+    "ms": 598.378992988728,
+    "error": null,
+    "net": 577.5998769677244
+   },
+   "elm_dev": {
+    "ms": 599.0835900011007,
+    "error": null,
+    "net": 578.3044739800971
+   }
+  },
+  "nbody": {
+   "firmiana": {
+    "allocs": 29029155,
+    "live": 0,
+    "peak": 64,
+    "dups": 69069202,
+    "drops": 90090211,
+    "free_slow": 22022042,
+    "reuse_hit": 20019998,
+    "reuse_miss": 3,
+    "inplace": 20019998,
+    "copied": 3,
+    "pap_steal": 0,
+    "checks": 40040002,
+    "ms": 267.20923199900426,
+    "error": null
+   },
+   "hand": {
+    "ms": 184.53529720427466,
+    "wall_ms": 922.6764860213734,
+    "error": null,
+    "allocs": 2
+   },
+   "elm_optimize": {
+    "ms": 3480.7079619786236,
+    "error": null,
+    "net": 3459.92884595762
+   },
+   "elm_dev": {
+    "ms": 3485.934107011417,
+    "error": null,
+    "net": 3465.1549909904134
+   }
+  },
+  "fannkuch": {
+   "firmiana": {
+    "allocs": 13789454,
+    "live": 0,
+    "peak": 11,
+    "dups": 17418244,
+    "drops": 13789455,
+    "free_slow": 6894729,
+    "reuse_hit": 137668197,
+    "reuse_miss": 3265920,
+    "inplace": 137668197,
+    "copied": 3265920,
+    "pap_steal": 0,
+    "checks": 281868234,
+    "ms": 732.2883299784735,
+    "error": null
+   },
+   "hand": {
+    "ms": 185.98257200210355,
+    "wall_ms": 929.9128600105178,
+    "error": null,
+    "allocs": 3265922
+   },
+   "elm_optimize": {
+    "ms": 3728.336150001269,
+    "error": null,
+    "net": 3707.5570339802653
+   },
+   "elm_dev": {
+    "ms": 3040.5072040157393,
+    "error": null,
+    "net": 3019.7280879947357
+   }
+  },
+  "spectral": {
+   "firmiana": {
+    "allocs": 2829,
+    "live": 0,
+    "peak": 131,
+    "dups": 19971874,
+    "drops": 19971113,
+    "free_slow": 267,
+    "reuse_hit": 0,
+    "reuse_miss": 0,
+    "inplace": 0,
+    "copied": 0,
+    "pap_steal": 0,
+    "checks": 0,
+    "ms": 36.74740801216103,
+    "error": null
+   },
+   "hand": {
+    "ms": 13.24901399978747,
+    "wall_ms": 39.74704199936241,
+    "error": null,
+    "allocs": 84
+   },
+   "elm_optimize": {
+    "ms": 175.05324000376277,
+    "error": null,
+    "net": 154.2741239827592
+   },
+   "elm_dev": {
+    "ms": 212.46698300819844,
+    "error": null,
+    "net": 191.68786698719487
+   }
+  }
+ }
+}

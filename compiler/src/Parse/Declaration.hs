@@ -39,7 +39,7 @@ import qualified Reporting.Error.Syntax as E
 data Decl
   = Value (Maybe Src.Comment) (A.Located Src.Value)
   | Union (Maybe Src.Comment) (A.Located Src.Union)
-  | UnionWith (Maybe Src.Comment) (A.Located Src.Union) [A.Located Src.Value]   -- Ficus (ATTACH A1): with a `where` block; the values have mangled names
+  | UnionWith (Maybe Src.Comment) (A.Located Src.Union) [A.Located Src.Value]   -- Firmiana (ATTACH A1): with a `where` block; the values have mangled names
   | Alias (Maybe Src.Comment) (A.Located Src.Alias)
   | Port (Maybe Src.Comment) Src.Port
 
@@ -49,7 +49,7 @@ declaration =
   declarationWith []
 
 
--- Ficus (FFI-a1): with extra declaration parsers tried first (`extern` in a .fic module, Parse.Extern)
+-- Firmiana (FFI-a1): with extra declaration parsers tried first (`extern` in a .fmn module, Parse.Extern)
 declarationWith :: [Maybe Src.Comment -> A.Position -> Space.Parser E.Decl Decl] -> Space.Parser E.Decl Decl
 declarationWith extras =
   do  maybeDocs <- chompDocComment
@@ -101,7 +101,7 @@ valueDeclWith checkLine maybeDocs start =
                 do  word1 0x3A {-:-} E.DeclDefEquals
                     Space.chompAndCheckIndent E.DeclDefSpace E.DeclDefIndentType
                     (tipe0, typeEnd) <- specialize E.DeclDefType Type.expression
-                    -- Ficus (ATTACH A2): a `where` block of constraints makes hidden leading parameters
+                    -- Firmiana (ATTACH A2): a `where` block of constraints makes hidden leading parameters
                     -- (fix/elm-strict) not in the Elm mode
                     elm <- ElmStrict.strict
                     (tipe, hidden) <- if elm then return (tipe0, []) else Constraints.signatureWhere typeEnd tipe0
@@ -127,7 +127,7 @@ chompMemberDocComment =
     Nothing
 
 
--- Ficus (ATTACH A1): one member of a `where` block, an ordinary definition (its documentation comment is ignored)
+-- Firmiana (ATTACH A1): one member of a `where` block, an ordinary definition (its documentation comment is ignored)
 memberDecl :: Space.Parser E.Decl (A.Located Src.Value)
 memberDecl =
   do  maybeDocs <- chompMemberDocComment
@@ -193,7 +193,7 @@ typeDecl maybeDocs start =
               do  Space.chompAndCheckIndent E.AliasSpace E.AliasIndentEquals
                   (name, args) <- chompAliasNameToEquals
                   (tipe, end) <- specialize E.AliasBody Type.expression
-                  elm <- ElmStrict.strict                 -- Ficus (fix/elm-strict): Elm's path in the Elm mode
+                  elm <- ElmStrict.strict                 -- Firmiana (fix/elm-strict): Elm's path in the Elm mode
                   if elm then return () else Members.noWhere end
                   let alias = A.at start end (Src.Alias name args tipe)
                   return (Alias maybeDocs alias, end)
@@ -202,7 +202,7 @@ typeDecl maybeDocs start =
               do  (name, args) <- chompCustomNameToEquals
                   (firstVariant, firstEnd) <- Type.variant
                   (variants, variantsEnd) <- chompVariants [firstVariant] firstEnd
-                  elm <- ElmStrict.strict                 -- Ficus (fix/elm-strict): no `where` block in the Elm mode
+                  elm <- ElmStrict.strict                 -- Firmiana (fix/elm-strict): no `where` block in the Elm mode
                   (members, end) <- if elm then return ([], variantsEnd) else Members.whereBlock memberDecl variantsEnd
                   let union = A.at start variantsEnd (Src.Union name args variants)
                   case members of

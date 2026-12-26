@@ -198,7 +198,7 @@ chompTag vs es fs fpc pos end cur revChunks =
                   Nothing    -> pure $ Answer (reverse revChunks) pos cur
 
 
--- Ficus (CACHE-1): the name of a tag never takes a quote, which ends a string such as '__1_STYLE' there. A guard of its own,
+-- Firmiana (CACHE-1): the name of a tag never takes a quote, which ends a string such as '__1_STYLE' there. A guard of its own,
 -- whatever Parse.Variable takes as the characters of a source name (the primed names of E4 once lost that quote here).
 chompTagName :: P.Pos -> P.Pos -> Cursor -> (# P.Pos, Cursor #)
 chompTagName pos end !cur =

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""gen_cases.py -- write cases.json: every program in Ficus, C, Rust and Haskell, at 1 and 8 threads.
+"""gen_cases.py -- write cases.json: every program in Firmiana, C, Rust and Haskell, at 1 and 8 threads.
 
-"{dir}" holds the Ficus ports (check.py --build DIR), "{ref}" is the workspace's bench/ref.
+"{dir}" holds the Firmiana ports (check.py --build DIR), "{ref}" is the workspace's bench/ref.
 The Haskell flags besides -N are those of the game's command lines.
 """
 import json, os
@@ -32,9 +32,9 @@ def case(name, lang, exe, args, stdin, out):
 
 def cases():
     for name, (arg, stdin, rts) in PROGRAMS.items():
-        for lang in ("ficus", "c", "rust", "haskell"):
-            exe = "{dir}/" + name if lang == "ficus" else BINARY[lang] % name
-            args = [arg] if arg else ["0"] if lang != "ficus" else []
+        for lang in ("firmiana", "c", "rust", "haskell"):
+            exe = "{dir}/" + name if lang == "firmiana" else BINARY[lang] % name
+            args = [arg] if arg else ["0"] if lang != "firmiana" else []
             if lang == "c" and name == "fannkuch-redux":
                 args = ["-t", "{threads}"] + args
             if lang == "haskell" and rts:
@@ -43,7 +43,7 @@ def cases():
             if lang == "rust" and name == "regex-redux":
                 c["pool_min"] = 2     # waits on a channel inside rayon::scope: deadlocks in a pool of 1
             yield c
-    yield case("pidigits-gmp", "ficus", "{dir}/pidigits-gmp", ["10000"], None, "pidigits")
+    yield case("pidigits-gmp", "firmiana", "{dir}/pidigits-gmp", ["10000"], None, "pidigits")
 
 
 if __name__ == "__main__":

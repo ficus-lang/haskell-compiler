@@ -303,7 +303,7 @@ expectationToReport :: FilePath -> Code.Source -> Context -> A.Region -> DecodeE
 expectationToReport path source context (A.Region start end) expectation reason =
   let
     region =
-      if A.toRow start == A.toRow end then A.Region start end else A.Region start start   -- Ficus: was `then region` (a <<loop>>: every one-line expectation hung)
+      if A.toRow start == A.toRow end then A.Region start end else A.Region start start   -- Firmiana: was `then region` (a <<loop>>: every one-line expectation hung)
 
     introduction =
       case context of

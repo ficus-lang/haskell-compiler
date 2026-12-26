@@ -18,10 +18,10 @@ The user's fixed position (effects through Task/Cmd, no real threads, C only, GM
 
 ### FFI-D1. Syntax
 
-**Recommend:** a top level declaration in `.fic` modules only:
+**Recommend:** a top level declaration in `.fmn` modules only:
 
 ```elm
-extern "fic_fx_add" addI : Int -> Int -> Int
+extern "fmn_fx_add" addI : Int -> Int -> Int
 extern "cbrt" cbrt : Float -> Float
 ```
 
@@ -37,7 +37,7 @@ annotation: invisible to tools that ignore pragmas. (c) C symbol = Ficcus name: 
 
 **Recommend: the compiler emits the C prototype from the Ficcus type; the generated C file includes no user header.** A scalar only
 extern may name a library function directly when its real prototype is exactly the mapped one (`cbrt`); anything else goes through a
-**shim** the binding author writes against `fic_ffi.h`. This keeps the generated C text independent of system headers.
+**shim** the binding author writes against `fmn_ffi.h`. This keeps the generated C text independent of system headers.
 
 | Ficcus | argument | result |
 |---|---|---|
@@ -45,24 +45,24 @@ extern may name a library function directly when its real prototype is exactly t
 | `Float`, `Float32` | `double`, `float` | same |
 | `Bool` | `int` (0/1) | `int`, any non zero is `True` |
 | `Char` | `uint32_t` code point | `uint32_t`, invalid scalar → U+FFFD |
-| `String` | `const char *p, size_t n` (two arguments, UTF-8, borrowed) | `fic_str` built by `fic_ffi_string(p, n)` (copies, validates) |
-| `Vector T`, T fixed width | `const T *data, size_t len` (borrowed view) | built by `fic_ffi_vector_alloc(elem, n, &data)` |
-| handle type (D5) | `void *` to the payload (borrowed) | built by `fic_ffi_handle_new(&cls, &payload)` |
+| `String` | `const char *p, size_t n` (two arguments, UTF-8, borrowed) | `fmn_str` built by `fmn_ffi_string(p, n)` (copies, validates) |
+| `Vector T`, T fixed width | `const T *data, size_t len` (borrowed view) | built by `fmn_ffi_vector_alloc(elem, n, &data)` |
+| handle type (D5) | `void *` to the payload (borrowed) | built by `fmn_ffi_handle_new(&cls, &payload)` |
 | `( a, b )`, `( a, b, c )` | refused | `void` return, out pointers appended: `T1 *o1, T2 *o2` |
 | `Maybe a` | refused | `int` return (0 = `Just`), out pointer for `a` |
 
 Pointer plus length, not a struct by value: no struct ABI question between tcc and a gcc built shim. **Refused** with a message naming handles or ports: records, `List`, `Array`, `Dict`, custom types, functions,
 `Json.Value`, `Maybe` arguments, nested tuples, `()`. Records are refused because their C layout would be a second ABI (FFI-D10).
 
-**As built (FFI-b):** a narrow result is not built in a separate buffer: `fic_ffi_vector_alloc` makes the Vector itself (8 bytes per element) and the shim writes natural width elements at its start; the generated code's `fic_ffi_vector_finish` widens in place from the last element down and checks the kind and a single return (runtime/fic_ffi_vec.h). Arguments are staged per call as below. The C texts are in Ficus.Mono.FfiMap (element kinds from E3's PortFic.rawElem; the narrow/widen loops are twins of runtime/fic_ports_fic.h's, which only programs with ports contain). `enum fic_el` is declared by both runtime/fic_ffi.h and runtime/fic_ports_api.h under one guard (`FIC_EL_DEFINED`), so a shim may include them in either order.
+**As built (FFI-b):** a narrow result is not built in a separate buffer: `fmn_ffi_vector_alloc` makes the Vector itself (8 bytes per element) and the shim writes natural width elements at its start; the generated code's `fmn_ffi_vector_finish` widens in place from the last element down and checks the kind and a single return (runtime/fmn_ffi_vec.h). Arguments are staged per call as below. The C texts are in Firmiana.Mono.FfiMap (element kinds from E3's PortFmn.rawElem; the narrow/widen loops are twins of runtime/fmn_ports_fmn.h's, which only programs with ports contain). `enum fmn_el` is declared by both runtime/fmn_ffi.h and runtime/fmn_ports_api.h under one guard (`FMN_EL_DEFINED`), so a shim may include them in either order.
 
 **As built (IO-d):** the `Bytes` row (elm/bytes): argument `const uint8_t *data, size_t len`, a borrowed view of the Bytes value
-itself (a raw vector of 1 byte elements, no copy); result `fic_ffi_bytes_t` built by `fic_ffi_bytes(p, n)` (copies). It is a scalar
-like `String` for pure externs and extern tasks (`FBytes` in Ficus.Mono.Extern; runtime/fic_ffi_bytes.h, emitted with user externs and
+itself (a raw vector of 1 byte elements, no copy); result `fmn_ffi_bytes_t` built by `fmn_ffi_bytes(p, n)` (copies). It is a scalar
+like `String` for pure externs and extern tasks (`FBytes` in Firmiana.Mono.Extern; runtime/fmn_ffi_bytes.h, emitted with user externs and
 with FileSystem's shims).
 
 **Vectors of narrow elements before G30 (as E3 D10):** a `Vector Word8` argument is narrowed into a staging buffer per call, freed
-after it; a result is built in a staging buffer and widened by `fic_ffi_vector_finish`. The API does not change when G30 lands; then
+after it; a result is built in a staging buffer and widened by `fmn_ffi_vector_finish`. The API does not change when G30 lands; then
 both become zero copy. Strings validate on the way in (decision rev 134 (8)).
 
 Alternatives: (a) include the user's header, emit no prototype (checked match, but the generated file depends on include paths and
@@ -74,7 +74,7 @@ tcc must parse every library header); (b) C's own types (`long`, `size_t`): need
 
 - C must not keep or write argument data (views are `const`); no `retain` in layer 1. The Rc pass treats extern parameters as borrowed, which avoids a dup/drop pair per argument [A: that the Rc
   pass's borrowed parameter convention (rule 2 `Borrow`) can be applied to an extern call site unchanged; checked in FFI-a].
-- Results are built only through the `fic_ffi_*` constructors, which return unique objects, so a result vector or handle can be
+- Results are built only through the `fmn_ffi_*` constructors, which return unique objects, so a result vector or handle can be
   written in place by the next Ficcus operation (Perceus reuse as usual).
 - In place (`owned`) arguments: FFI-D11.
 
@@ -90,7 +90,7 @@ is undefined behaviour at the language level (as `unsafePerformIO`); the docs sa
 Consequence for handles: a pure extern must not modify an argument handle's payload, so GMP shims allocate the result
 (`mpz_init(r); mpz_add(r, a, b)`). That costs one allocation per operation; FFI-f can remove it for unique arguments.
 
-**Errors:** a pure extern cannot throw. Expected failure is `Maybe a` (D2). An impossible state calls `fic_ffi_crash(msg)`, which ends
+**Errors:** a pure extern cannot throw. Expected failure is `Maybe a` (D2). An impossible state calls `fmn_ffi_crash(msg)`, which ends
 the program as `Debug.todo` does (stdout flushed, message, exit 1). Out of range values cannot arrive: arguments are in range by type,
 results are exact C types, strings and chars are repaired to U+FFFD, `Bool` is normalised. A C crash or UB is the shim's bug; the
 sanitizer gate (FFI-D12) is the defence.
@@ -107,26 +107,26 @@ arithmetic unusable).
 **Recommend:**
 
 ```elm
-extern type Mpz = "fic_gmp_mpz"        -- C defines: const fic_handle_class fic_gmp_mpz;
+extern type Mpz = "fmn_gmp_mpz"        -- C defines: const fmn_handle_class fmn_gmp_mpz;
 ```
 
 ```c
-typedef struct fic_handle_class {
+typedef struct fmn_handle_class {
     const char *name;
     size_t size;                                    /* payload size, stored inline after the header */
     void (*finalize)(void *payload);                /* required */
     void (*copy)(void *dst, const void *src);       /* optional: needed by FFI-f `owned` arguments */
     int  (*equal)(const void *a, const void *b);    /* optional: needed by == */
     int  (*compare)(const void *a, const void *b);  /* optional: a `compare` member */
-} fic_handle_class;
+} fmn_handle_class;
 ```
 
 - A handle type has no constructors; values come only from externs. It is an ordinary opaque type for the module system, so A3
   `where` members (written in Ficcus over externs) attach to it and `+` works on a GMP `BigInt` (decision rev 425).
 - **Object:** the standard header (`nptr` 0), a pointer to the class, then the payload inline (`mpz_t` is 16 bytes [A]); one
-  allocation, no second `malloc`. [A: whether `cls` can mark "handle" so the drop path calls `finalize`; read `fic_rt.h` in FFI-c.]
+  allocation, no second `malloc`. [A: whether `cls` can mark "handle" so the drop path calls `finalize`; read `fmn_rt.h` in FFI-c.]
 - **Finalizer** runs synchronously when the count reaches zero, on the loop thread. It must not allocate Ficcus values, call
-  externs or touch the scheduler; it may call `free`, `mpz_clear`, `close`. Teardown (`FIC_DROP_ALL`) runs the finalizers of
+  externs or touch the scheduler; it may call `free`, `mpz_clear`, `close`. Teardown (`FMN_DROP_ALL`) runs the finalizers of
   everything still reachable; under `--rc` handles are counted in `live` like any object.
 - `==` calls `equal`; without it, a runtime crash with Elm's wording for functions (`Trying to use (==) on ...`), because pointer
   identity would let CSE change results. `Debug.toString` gives `<internals>` (as T1a O7 [S]). Handles are refused in port payloads.
@@ -148,7 +148,7 @@ Alternatives: (a) a `void *` payload malloc'd by C (two allocations; kept as `si
 **Recommend:**
 
 ```elm
-extern task "fic_fs_read" readFile : String -> Task Int (Vector Word8)
+extern task "fmn_fs_read" readFile : String -> Task Int (Vector Word8)
 ```
 
 - Arguments and results use D2's table; the error type is a mapped type too (`Int` code or `String`); the binding maps it to a custom
@@ -159,10 +159,10 @@ extern task "fic_fs_read" readFile : String -> Task Int (Vector Word8)
 
 ```c
 /* synchronous: finishes now */
-int fic_fs_read(const char *p, size_t n, fic_vec *ok, int64_t *err);     /* 0 = succeed, 1 = fail */
-/* asynchronous: returns FIC_FFI_PENDING after keeping the pending token */
-int fic_fs_read(const char *p, size_t n, fic_ffi_pending *pt);
-void fic_ffi_succeed(fic_ffi_pending pt, ...);  void fic_ffi_fail(fic_ffi_pending pt, ...);   /* loop thread only */
+int fmn_fs_read(const char *p, size_t n, fmn_vec *ok, int64_t *err);     /* 0 = succeed, 1 = fail */
+/* asynchronous: returns FMN_FFI_PENDING after keeping the pending token */
+int fmn_fs_read(const char *p, size_t n, fmn_ffi_pending *pt);
+void fmn_ffi_succeed(fmn_ffi_pending pt, ...);  void fmn_ffi_fail(fmn_ffi_pending pt, ...);   /* loop thread only */
 ```
 
   The asynchronous form is the runtime's binding (`start` + `resume` + cancel, EFFECTS-DESIGN 3.6 [S]) with the boxing hidden. `extern
@@ -180,22 +180,22 @@ void fic_ffi_succeed(fic_ffi_pending pt, ...);  void fic_ffi_fail(fic_ffi_pendin
   `Cli.exit` on a worker waits for a call that runs on the loop thread, however long: the limit of 100 ms covers workers only. So C
   that blocks for seconds delays the end by as much, and C that waits for something only a worker gives may never return.
 - **Long work:** the shim starts its own thread, copies the borrowed arguments before returning `PENDING`, and completes through E3's thread safe post [A: the D14 function set, not read here], whose callback runs on the loop
-  thread and calls `fic_ffi_succeed`. No Ficcus value is touched off the loop thread, so non atomic counts stay sound (T1-D8/D9 not
+  thread and calls `fmn_ffi_succeed`. No Ficcus value is touched off the loop thread, so non atomic counts stay sound (T1-D8/D9 not
   needed). This is the user's "host's own threads through the E3 API".
 - **`Concurrent`:** spawning an extern task gives concurrent waiting, not computing (its C runs on the loop thread, with workers too).
 
 **As built (FFI-e2):** `extern task async "sym" f : A -> Task E V`, native C only (`--target=wasm` refuses it: the reactor's token path
-is answered by JavaScript, WASI has no threads). Shim `int sym(args, V *ok, E *err, fic_ffi_pending pt)`: 0/1 finish at once, `FIC_FFI_PENDING`
-keeps `pt`. Completion from any thread by class (`fic_ffi_succeed`, `_int`, `_float`, `_string`, `_bytes`, `fic_ffi_fail_*`): it copies the
-result and posts it (`fic_post`, a mutex FIFO plus a self pipe; the loop polls it with the next deadline); the loop applies it at the top
-of a later turn. `fic_ffi_on_cancel(pt, fn, env)` runs once on kill or teardown. Tokens: generation << 32 | slot; stale completions
-counted, a second one refused in debug builds. The scheduler hooks are text patches (Ficus.Mono.ExternAsync), so other programs' C is
-unchanged. E3e should build on `fic_post`.
+is answered by JavaScript, WASI has no threads). Shim `int sym(args, V *ok, E *err, fmn_ffi_pending pt)`: 0/1 finish at once, `FMN_FFI_PENDING`
+keeps `pt`. Completion from any thread by class (`fmn_ffi_succeed`, `_int`, `_float`, `_string`, `_bytes`, `fmn_ffi_fail_*`): it copies the
+result and posts it (`fmn_post`, a mutex FIFO plus a self pipe; the loop polls it with the next deadline); the loop applies it at the top
+of a later turn. `fmn_ffi_on_cancel(pt, fn, env)` runs once on kill or teardown. Tokens: generation << 32 | slot; stale completions
+counted, a second one refused in debug builds. The scheduler hooks are text patches (Firmiana.Mono.ExternAsync), so other programs' C is
+unchanged. E3e should build on `fmn_post`.
 
-**As built (FFI-hold, 1 Dec):** `void fic_ffi_no_hold(fic_ffi_pending pt)`, from the start call or any host thread: the token's thread waits
-on the program (a timer, a message), so under `FIC_TIME` the token does not hold the virtual clock (`fic_loop_holds`; it is marked as the
-stdin tokens are, `onfd`). From the loop thread it applies at once, from another thread it is posted (`fic_post`). Harmless twice, after the
-completion or kill, for a stale token; without `FIC_TIME` it does nothing (the token keeps the loop alive as before). Only the
+**As built (FFI-hold, 1 Dec):** `void fmn_ffi_no_hold(fmn_ffi_pending pt)`, from the start call or any host thread: the token's thread waits
+on the program (a timer, a message), so under `FMN_TIME` the token does not hold the virtual clock (`fmn_loop_holds`; it is marked as the
+stdin tokens are, `onfd`). From the loop thread it applies at once, from another thread it is posted (`fmn_post`). Harmless twice, after the
+completion or kill, for a stale token; without `FMN_TIME` it does nothing (the token keeps the loop alive as before). Only the
 declaration is the shim's: a thread that waits on something the program never provides still stalls the program. Cases `ffihold-*`
 (`ffihold-stall` proves the stall without the call). The text of programs without an asynchronous extern task is unchanged.
 
@@ -205,8 +205,8 @@ Alternatives: (a) externs as `Cmd msg` (a Cmd home per extern needs effect modul
 ### FFI-D7. Callbacks from C into Ficcus
 
 **Recommend: no Ficcus closures passed to C in Phase 1** (function types are refused, D2). C reaches Ficcus only by (1) completing a
-pending task, (2) `fic_port_send` to an incoming port (E3, D12's rules), from outside any drain or from a post. **A synchronous extern
-(layer 1 or `task`) must not call `fic_port_send`, `fic_run` or any scheduler entry**: it runs inside a process step, and a nested
+pending task, (2) `fmn_port_send` to an incoming port (E3, D12's rules), from outside any drain or from a post. **A synchronous extern
+(layer 1 or `task`) must not call `fmn_port_send`, `fmn_run` or any scheduler entry**: it runs inside a process step, and a nested
 `update` there would replace the model under a running task. Debug builds check a "in extern" flag and crash with a message; release
 builds do not check. Subscriptions to C event sources use an incoming port (or later a `Concurrent.Channel` with a host send
 function).
@@ -214,22 +214,22 @@ function).
 Alternatives: (a) pure callbacks (a `qsort` comparator as a borrowed closure): sound and useful, Phase 2 (a trampoline per type).
 (b) Re-entrant port sends from synchronous externs: E3 D12's argument covers only manager callbacks.
 
-**Known deviation (R2 review #8, 2 Dec 2026): posted work at the program's end.** `fic_ffia_teardown` drains the post queue
-(`fic_loop_drain`, `runtime/fic_ffi_async.h`, `runtime/fic_loop.h`) inside `fic_platform_teardown`. A function a shim posted with
-`fic_post` therefore runs during teardown, after `Cli.exit`: if it sends to a port (E3 D14 allows that in a post) it runs Ficus
-updates then, and IO's `fic_io_code` stops their steps partway, so that batch is processed only in part. A host thread that posts
-after this drain leaks its item, which never runs. Accepted; `runtime/fic_ffi.h` states it for shim authors.
+**Known deviation (R2 review #8, 2 Dec 2026): posted work at the program's end.** `fmn_ffia_teardown` drains the post queue
+(`fmn_loop_drain`, `runtime/fmn_ffi_async.h`, `runtime/fmn_loop.h`) inside `fmn_platform_teardown`. A function a shim posted with
+`fmn_post` therefore runs during teardown, after `Cli.exit`: if it sends to a port (E3 D14 allows that in a post) it runs Firmiana
+updates then, and IO's `fmn_io_code` stops their steps partway, so that batch is processed only in part. A host thread that posts
+after this drain leaks its item, which never runs. Accepted; `runtime/fmn_ffi.h` states it for shim authors.
 
 **Restart in one process (T1c-4 review, 12 Dec 2026).** A native .gui can stop and start its program again (a reload) while threads of the
 user's C live on.
 - *Tokens*: the generations go on over the teardown, so a token of an earlier run never matches; its completion is ignored and counted.
-- *Posts* (known limit): the queue of `fic_post` does not belong to a run. An item posted before the stop can run in the next run, or in
-  the teardown's drain when the program has asynchronous extern tasks. The shim must be ready for that; `runtime/fic_ffi.h` says how.
+- *Posts* (known limit): the queue of `fmn_post` does not belong to a run. An item posted before the stop can run in the next run, or in
+  the teardown's drain when the program has asynchronous extern tasks. The shim must be ready for that; `runtime/fmn_ffi.h` says how.
 
-**R2 review #4 (2 Dec 2026): the builders are the program's thread's.** `fic_ffi_string`, `fic_ffi_vector_alloc`, `fic_ffi_bytes`
-and `fic_ffi_on_cancel` use the non-atomic allocator; a host thread passes values through the completion functions, which copy. In a
+**R2 review #4 (2 Dec 2026): the builders are the program's thread's.** `fmn_ffi_string`, `fmn_ffi_vector_alloc`, `fmn_ffi_bytes`
+and `fmn_ffi_on_cancel` use the non-atomic allocator; a host thread passes values through the completion functions, which copy. In a
 program with asynchronous extern tasks a debug build ends with a message when another thread calls a builder
-(`Ficus.Mono.FfiBuilderCheck`); `runtime/fic_ffi.h` states the contract.
+(`Firmiana.Mono.FfiBuilderCheck`); `runtime/fmn_ffi.h` states the contract.
 
 ---
 
@@ -300,7 +300,7 @@ and must return it as the result. This is Perceus reuse across the boundary and 
   0 at exit, `equal` absent, sync/async tasks, host thread completion, cancel on kill, the re-entrancy crash, and every refusal.
 - **Oracles:** expected outputs are hand reasoned for the fixture (no Elm reference exists); for GMP, **differential** against the pure
   Ficcus BigInt (same API, fuzzed operation sequences) and `cmditch/elm-bigint` under node.
-- **Gates per slice:** ASan+UBSan on generated C and shims; `FIC_DROP_ALL`; `--rc` live 0; a tcc build; a3b identity (C text of
+- **Gates per slice:** ASan+UBSan on generated C and shims; `FMN_DROP_ALL`; `--rc` live 0; a tcc build; a3b identity (C text of
   every program without externs unchanged); JS identity 28; suite 16/16; attach, types, effects e1-e3, t1a as now; rcfuzz settings
   over the FFI cases.
 
@@ -315,7 +315,7 @@ All slices Sonnet.
 | FFI-a | D1 parsing, D2 scalars and strings, D3 borrowed call sites, D9 refusal, D8 manifest, fixture, tcc trial | 700 / 150 / 40 cases | short (Rc treatment of call sites) |
 | FFI-b | vectors (views, staging), tuple and `Maybe` results | 350 / 120 / 25 | no (in FFI-c's) |
 | FFI-c | D5 handles: class, inline payload, finalize on drop, teardown, `==`, `toString`, `live` | 450 / 200 / 30 | **yes** (RC soundness) |
-| FFI-d | GMP binding package, BigInt on GMP, substitution, piDigits, measurement | 50 / 250 + 600 `.fic` / differential fuzz | no |
+| FFI-d | GMP binding package, BigInt on GMP, substitution, piDigits, measurement | 50 / 250 + 600 `.fmn` / differential fuzz | no |
 | FFI-e | D6/D7 `extern task` sync and async, cancel, host thread completion, debug check | 500 / 250 / 25 | **yes** (scheduler, re-entrancy) |
 | FFI-f | D11 `owned` arguments, if FFI-d shows the allocation matters | 300 / 50 / 20 | **yes** (uniqueness) |
 

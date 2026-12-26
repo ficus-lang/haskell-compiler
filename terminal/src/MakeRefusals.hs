@@ -6,7 +6,7 @@ module MakeRefusals
   where
 
 
--- Ficus (COMPAT-2): builds that `make` refuses before it generates anything.
+-- Firmiana (COMPAT-2): builds that `make` refuses before it generates anything.
 
 
 import qualified AST.Prim.Module as Module

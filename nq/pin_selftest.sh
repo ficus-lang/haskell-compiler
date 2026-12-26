@@ -5,9 +5,9 @@
 set -u
 D=$(cd "$(dirname "$0")" && pwd); RUN=$D/run.sh
 T=$(mktemp -d "${CLAUDE_CODE_TMPDIR:-${TMPDIR:-/tmp}}/nqpin.XXXXXX"); trap 'rm -rf "$T"' EXIT
-mkdir -p "$T/nq/jobs" "$T/wt/ficus-tests"; cd "$T/wt" || exit 2
+mkdir -p "$T/nq/jobs" "$T/wt/firmiana-tests"; cd "$T/wt" || exit 2
 git init -q -b main . && git config user.name t && git config user.email t@t
-cat > ficus-tests/gates.sh <<'G'
+cat > firmiana-tests/gates.sh <<'G'
 #!/bin/bash
 W=$(cd "$(dirname "$0")/../.." && pwd); R=${R:-$(cd "$(dirname "$0")/.." && pwd)}
 LOCK=/nonexistent

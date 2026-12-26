@@ -4,7 +4,7 @@ module Uninstall
   )
   where
 
--- PG-5 (docs/notes/PG-5.md): drop a direct dependency. There is no `ficus uninstall` command; the playground's Remove runs this in
+-- PG-5 (docs/notes/PG-5.md): drop a direct dependency. There is no `fmn uninstall` command; the playground's Remove runs this in
 -- a child.
 --
 -- An application's elm.json pins every package of one solution. The new one is made as Install makes it, with the same ladder of
@@ -25,7 +25,7 @@ import qualified Elm.Details as Details
 import qualified Elm.Package as Pkg
 import qualified Elm.Outline as Outline
 import qualified Elm.Version as V
-import qualified Ficus.GitPackages as GitPackages
+import qualified Firmiana.GitPackages as GitPackages
 import qualified Reporting
 import qualified Reporting.Exit as Exit
 import qualified Reporting.Task as Task
@@ -57,7 +57,7 @@ attempt pkg =
 
         Just root ->
           Task.run $
-            do  -- PG-6b: in a Ficus project the packages of ficus.lock go into the cache, as `make` does, and into the solver's registry
+            do  -- PG-6b: in a Firmiana project the packages of firmiana.lock go into the cache, as `make` does, and into the solver's registry
                 stuff <- Task.io $ R.getStuff root
                 Task.eio Exit.InstallGit $ GitPackages.prepare root stuff False False
                 Solver.Env cache manager connection elmRegistry <- Task.eio Exit.InstallBadRegistry $ Solver.initEnv

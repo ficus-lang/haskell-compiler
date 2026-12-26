@@ -1,7 +1,7 @@
 # GATES-speed: faster gate runs, several runs on one machine
 
 Branch feat/gates-speed (from ficus 27699268). Gate infrastructure only: no compiler change, no step command or expected
-count of `ficus-tests/gates.sh` changed.
+count of `firmiana-tests/gates.sh` changed.
 
 ## 1. Where the time goes
 
@@ -13,7 +13,7 @@ Wall time per step, the median over the nq summaries in `nq/done/` up to 2026-11
 |---:|---|---:|---:|---:|---:|---|
 | 1 | rcfaults | 1723 | 27.1% | - | 2814 (-j 4) | ~2400 compiler runs, one after the other |
 | 2 | typed | 675 | 10.6% | 669 | - | compiler only (two runs per corpus project) |
-| 3 | elmdiff | 553 | 8.7% | - | - | compiler only (elm0193 and Ficus on the corpus) |
+| 3 | elmdiff | 553 | 8.7% | - | - | compiler only (elm0193 and Firmiana on the corpus) |
 | 4 | attach | 512 | 8.1% | 525 | 1242 | C builds: gcc + clang -O2 + ASan, ~75% of a case |
 | 5 | e1p-identity | 294 | 4.6% | 298 | - | compiler only (text comparison) |
 | 6 | lib-rcsan | 291 | 4.6% | 294 | - | compiler + ASan builds (workspace tests/lib) |
@@ -35,17 +35,17 @@ A full run is ~6360 s of steps (sum of medians). Peak memory was measured only f
 are far under the 8 GB margin, so the heavy list (section 3) follows the known ASan, corpus and load-sensitive steps. One attach case, measured: compiler 0.8 s for C (+0.8 s --rc), gcc -O2
 0.9 s, clang -O2 1.1 s, gcc ASan 3.3 s, runs ~0.02 s.
 
-## 2. Result cache (`ficus-tests/gatecache.py`, `gatecache.sh`)
+## 2. Result cache (`firmiana-tests/gatecache.py`, `gatecache.sh`)
 
-The harness compiles a case with the Ficus compiler as before; before the C compile and the run it asks the cache. Key
+The harness compiles a case with the Firmiana compiler as before; before the C compile and the run it asks the cache. Key
 (sha256) of one check: the generated output (C, JS, or the C the wasm target links), every file it includes with `"..."`
 (resolved like the compiler: own directory, then -I), the harness file, the expected output (and the expected.tsv row), the
-build flags, the mode (--rc, --san, FIC_DROP_ALL, wasm), and each tool used as "absolute path: first line of --version"
+build flags, the mode (--rc, --san, FMN_DROP_ALL, wasm), and each tool used as "absolute path: first line of --version"
 (gcc, clang, node, the wasi-sdk clang, wasmtime). Only passes are stored; a hit skips the C compile and the run.
 
 - Store: `$W/results/gatecache/` (outside the repository; `GATECACHE_DIR` moves it). `GATES_NOCACHE=1` turns it off.
-  `ficus-tests/gatecache.sh stats | clear | versions TOOL...`.
-- Never cached: a case whose `.elm`/`.fic` sources use `Time.now/every/here`, `Random.generate/independentSeed`,
+  `firmiana-tests/gatecache.sh stats | clear | versions TOOL...`.
+- Never cached: a case whose `.elm`/`.fmn` sources use `Time.now/every/here`, `Random.generate/independentSeed`,
   `Process.sleep`, `Clock.*` or animation frames, and a case.json with `"nocache"` or `"flaky"`.
 - Users, by the ranking (the top steps that build C after the compiler): `attach` (three keyed parts per RUN case: the node
   run, gcc+clang -O2 build and run, --rc ASan build and run; a case counts as cached when every part it ran was a hit),
@@ -61,7 +61,7 @@ build flags, the mode (--rc, --san, FIC_DROP_ALL, wasm), and each tool used as "
 - Not used by the compiler-only steps (rcfaults, typed, elmdiff, e1p-identity, a3b-identity, jsc-resolve): nothing after
   the compile to skip. ffi and io (~25 s each) are left for later.
 
-## 3. Locks by resource (`ficus-tests/gatelock.sh`)
+## 3. Locks by resource (`firmiana-tests/gatelock.sh`)
 
 `gates.sh` sources gatelock.sh (two lines changed: the lock lines and `step()`); each step takes a lock for itself when it
 starts and gives it back when the next starts. The steps of one run stay in order; the parallelism is between runs.
@@ -93,18 +93,18 @@ on fib, acc, e1p/H1Helper and on vec, reuse with --sample 0.05). Finding: the co
 one home four compiles took 1.9 s against 2.6 s serial; with a reflink copy each, 0.9 s. Every other `-j` harness that
 shares one home (attach -j 2, typed --jobs 2, ...) is limited the same way: a candidate for later.
 
-### 4a. One ELM_HOME per worker in every parallel harness (`ficus-tests/workerhome.py`)
+### 4a. One ELM_HOME per worker in every parallel harness (`firmiana-tests/workerhome.py`)
 
 `workerhome.Homes(home)` gives each worker thread a reflink copy of the harness's home the first time it asks
 (`wh.wrap(fn)` swaps the home argument; `WORKERHOME=0` turns it off). Used by attach, attach-wasm, jsc, jsc-resolve,
 attach_js, sized-fuzz and typed. ffi and io already make a home per case; their `elm-same` cases (and io's elm0193
-build) now give elm0193 a home of its own instead of the one the Ficus compiler just wrote 0.19.3 artifacts into, the
+build) now give elm0193 a home of its own instead of the one the Firmiana compiler just wrote 0.19.3 artifacts into, the
 likely cause of the one ffi-elm-module flake under nq (its text was not in the log; not reproduced). Measured: 40 attach
 cases, -j 4, no cache: 33 s with one home, 16 s with one per worker.
 
-## 5. Verdicts against the expected counts (`ficus-tests/gateverdict.py`)
+## 5. Verdicts against the expected counts (`firmiana-tests/gateverdict.py`)
 
-nq/run.sh calls `ficus-tests/gateverdict.py` (of the worktree, else of its own repository; the old awk when neither has it).
+nq/run.sh calls `firmiana-tests/gateverdict.py` (of the worktree, else of its own repository; the old awk when neither has it).
 A step passes only when
 
 1. no line matches FAILRE (as before), and `runtime` prints 0 first;
@@ -120,7 +120,7 @@ rcgate-san, summary (no expected text), elmdiff (its counts are printed by the s
 
 Run over the 50 nq logs of nq/done with today's gates.sh, it fails what the old check passed: `wasm-ports` with
 `run.py: error: argument --elm-home: expected one argument` (w2-targeted, w2-targeted2: the case that started this),
-`suite` with `wasm-ld: error` (a wasm clang first in PATH: w1-targeted, ficus-full), `types` with `missing .../tools/safe`
+`suite` with `wasm-ld: error` (a wasm clang first in PATH: w1-targeted, firmiana-full), `types` with `missing .../tools/safe`
 (dx0-full), `e1p_identity: 212 failures` and `t1a: 1 failures` (r1-full, dx0-full: before "failures" was in FAILRE), and
 the count drift of older logs against today's comments. Stale comments today: ffi says 46 cases (58 run), attach-wasm 258
 (259 since JS-c1); with this check those steps fail until the counts are updated (not done here: no expected count is
@@ -155,7 +155,7 @@ The cache saves less than its share suggested: with the C builds skipped, the th
 what is left, and the workers of attach (-j 2) and attach-wasm (-j 4) share one ELM_HOME, whose lock serializes them
 (section 4). A home per worker, as in rcfaults, is the next step for both.
 
-Forced miss: `runtime/fic_json.h` got one comment line, a test binary was built from it (reverted afterwards), and
+Forced miss: `runtime/fmn_json.h` got one comment line, a test binary was built from it (reverted afterwards), and
 `examples.py --only <the 54 RUN programs>` ran on the warm cache with GATECACHE_TRACE: 100 hits, 6 misses = jsondeep,
 jsondeep1m, indirectjson x gcc, clang, exactly the programs whose generated C contains the line (each compiled and
 checked); they reran and passed. (`rand` uses host randomness: never cached.) The runtime is embedded in the generated C,
@@ -168,7 +168,7 @@ runtime text changed since R1; DX0_REF in gates.sh is still elmficR1).
 
 Locks: a scripted test with a private lock directory (one shared step, then a heavy one, then six shared): the heavy
 step waited only for the running shared step, no shared step started while it waited, at most 4 shared ran at once;
-under a parent holding the old lock the step locks are skipped. `ficus-tests/gateverdict_test.sh`: 10 checks
+under a parent holding the old lock the step locks are skipped. `firmiana-tests/gateverdict_test.sh`: 10 checks
 (steps with broken arguments, wrong count, missing result line, exit status 1 also in a subshell, an exempt status).
 
 ## 7. Not done / risks
@@ -185,18 +185,18 @@ under a parent holding the old lock the step locks are skipped. `ficus-tests/gat
 
 ## 8. GATES-speed2: identity against the merge base, affected steps, job replacement
 
-**Identity reference** (`ficus-tests/idref.py`, `identity_expect.py`, `identity-expect.txt`). a3b-identity, t1a (identity part)
+**Identity reference** (`firmiana-tests/idref.py`, `identity_expect.py`, `identity-expect.txt`). a3b-identity, t1a (identity part)
 and dx0 (HTML, hello output, `--output=x.c`) compare against a build of the merge base of HEAD with ficus, not a fixed binary.
 idref.py builds it once per merge base in a private worktree `results/gatecache/refs/src` (detached, checked out at each base,
 so builds are incremental; the first one seeds its dist-newstyle with a reflink copy) and keeps the binary at
-`results/gatecache/refs/<commit>/ficus`; gates.sh resolves it once, before the first step, under the exclusive lock (only when an
+`results/gatecache/refs/<commit>/fmn`; gates.sh resolves it once, before the first step, under the exclusive lock (only when an
 identity step is in the run). No merge base or a failed build: each step keeps its fixed reference (ID_REF, elmficR0,
 elmficR1; A3B_REF, T1A_REF, DX0_REF still override) and prints `idref: fixed reference NAME used (...)`.
-A branch lists its intended differences in `ficus-tests/identity-expect.txt` (`PROGRAM MODE REASON`, shell patterns): listed
+A branch lists its intended differences in `firmiana-tests/identity-expect.txt` (`PROGRAM MODE REASON`, shell patterns): listed
 differences print as `listed ...` and do not count. The file should be emptied on ficus after a merge (two branches' lists
 would otherwise accumulate).
 
-**Affected steps** (`ficus-tests/affected.map`, `affected.py`). `gates.sh --affected [BASE]` runs only the steps that the files
+**Affected steps** (`firmiana-tests/affected.map`, `affected.py`). `gates.sh --affected [BASE]` runs only the steps that the files
 changed since BASE (default the merge base with ficus; uncommitted and untracked files included) can affect; `gates.sh --steps
 "a b"` runs the steps named; both run a subset script of gates.sh (as nq does). The map: `PATTERN... : STEP...`, first match
 wins, `@group`s, `*` all, `-name` removes; an unmapped file gives every step; a change under runtime/ or to the runner always
@@ -209,13 +209,13 @@ includes effects-e2/e3; step names gates.sh lacks are ignored. `nq/submit.sh ...
 **Tests (2026-11-30).**
 - Reference: the first build of merge base 27699268 took 23 s (seeded); a3b-identity of elmficGS1 (same source) against it:
   100 compiles compared, 0 differ.
-- Deliberate difference: a test branch (from this branch) adds one comment line to runtime/fic_ports.h. a3b-identity against
+- Deliberate difference: a test branch (from this branch) adds one comment line to runtime/fmn_ports.h. a3b-identity against
   its merge base build: nothing listed: 4 differ (E2Ports, E2PortsIn, both modes), exit 1; `E2Ports* *` listed: 0 differ
   (4 listed), exit 0; `E2Ports* --rc` only: 2 differ (2 listed), exit 1. dx0 with REF=elmficIB5 (hello.c differs): 1 failed;
   with `hello c` listed: 0 failed, `(listed: ...)`. dx0 against the merge base: 27 checks, 0 failed (it failed against
   elmficR1); t1a identity: 66 C texts identical, 0 differ.
-- Affected: runtime/fic_json.h: 36 steps (all but jsid, jsc-identity, elmdiff, types, wasm-bench, suite) + summary;
-  runtime/fic_vector.js: attach io dx0 jsc jsc-resolve effects-e2 effects-e3 t1a summary; compiler/src/Ficus/JsVector.hs:
+- Affected: runtime/fmn_json.h: 36 steps (all but jsid, jsc-identity, elmdiff, types, wasm-bench, suite) + summary;
+  runtime/fmn_vector.js: attach io dx0 jsc jsc-resolve effects-e2 effects-e3 t1a summary; compiler/src/Firmiana/JsVector.hs:
   those plus listamb elmmode jsid jsc-identity elmdiff; docs only: none (`gates.sh --affected` prints `steps: none`, exit 0).
 - Replacement: a resubmit under another name replaced the pending job; a NAME pending for another branch was refused and
   the same-branch job was left in place.
@@ -231,11 +231,11 @@ includes effects-e2/e3; step names gates.sh lacks are ignored. `nq/submit.sh ...
 
 - e1p-identity: part 1 (split off against the reference) uses the merge base build and identity-expect.txt, as a3b-identity, t1a
   and dx0 do. Parts 2 and 3 no longer use a reference: they compare the binary under test with itself run with
-  FICUS_NO_LEAFSPLIT=1, same --rc/--no-rc flags (part 2: --no-rc byte identical; part 3: --rc, every differing function has a
-  split in FICUS_SPLIT_STATS). Against the pinned elmficG70a, parts 2 and 3 had failed on every program (prelude drift), so the
+  FIRMIANA_NO_LEAFSPLIT=1, same --rc/--no-rc flags (part 2: --no-rc byte identical; part 3: --rc, every differing function has a
+  split in FIRMIANA_SPLIT_STATS). Against the pinned elmficG70a, parts 2 and 3 had failed on every program (prelude drift), so the
   gate's purpose was lost; the merge base would also have the split. Local run: all ok. The nq/expected.txt exemptions are gone.
 - examples, ex-dropall, ex-rcsan: the golden indirectbytes.mono was stale on ficus since WEB-misc (9b5fe120) moved
-  overlay/FicOverlayBytes.elm by two lines (25 lines, line numbers only); regenerated. The steps now print DIFF lines as well as
+  overlay/FmnOverlayBytes.elm by two lines (25 lines, line numbers only); regenerated. The steps now print DIFF lines as well as
   FAIL lines, so the log names the cause.
 - gatecache.py clear and stats leave refs/ (the merge base builds) alone.
 - Expected comments checked against the run (ffi 80 cases, io 17, webmisc 8, dx0 28 checks, attach 406, attach-wasm 260,
@@ -251,14 +251,14 @@ Targeted jobs were long because any change to a compiler `.hs` file (or a module
 the exclusive heavy ones (elmdiff 15 min, typed, types, suite, lib-rcsan, stringdiff, ex-rcsan, rcgate-san) waiting on each
 other (w4b-sync: 264 min wall for 106 min of steps). Scripts and the map only; no compiler change.
 
-- `affected.map`: `compiler/src/Ficus/Mono/**`, `terminal/src/Wasm.hs`, `terminal/src/WasmReactor.hs` take `@c` (every step but
+- `affected.map`: `compiler/src/Firmiana/Mono/**`, `terminal/src/Wasm.hs`, `terminal/src/WasmReactor.hs` take `@c` (every step but
   jsid, jsc-identity, elmdiff, types, wasm-bench, suite). Mono modules that C and JavaScript both read (Io, FileSystem,
   Concurrent, Sized, Overlay) and `overlay/**` take `@shared` (`@c` plus the JavaScript steps, still no elmdiff, types, suite).
   Embed, Facts, Class, Ir, ManagerOrder (builder, Type.Dump, the shared IR) and all other compiler, builder, terminal paths
-  keep `*`. `elm.cabal`, `cabal.*`: `@runner` only (the build job rebuilds). `ficus-tools/wasmprof/**`: no step.
+  keep `*`. `elm.cabal`, `cabal.*`: `@runner` only (the build job rebuilds). `firmiana-tools/wasmprof/**`: no step.
   elmdiff, types and suite are so taken only by a front-end path (or `targets/**` for suite); otherwise the nightly full set runs
   them. runtime/ and runner changes still always take effects-e2 and effects-e3.
-- `gates.sh` outside nq/run.sh refuses more than 5 steps or any heavy step (`GATES_HEAVY` list) unless `FICUS_GATES_FORCE=1`,
+- `gates.sh` outside nq/run.sh refuses more than 5 steps or any heavy step (`GATES_HEAVY` list) unless `FIRMIANA_GATES_FORCE=1`,
   with one line naming nq/submit.sh. The guard line contains the word `flock`, so nq's `gates_subset` drops it: nq runs are not refused.
 - `affected.py selftest`: old map (`ficus`) against this one, for the diff of each merged branch; minutes = sum of the medians of
   the `STEP name status Ns` lines of the nq summaries (steps without a summary count 0, so the totals are a lower bound).

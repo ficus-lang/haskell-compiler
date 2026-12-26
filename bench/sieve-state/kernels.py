@@ -3,11 +3,11 @@
 
 usage: kernels.py COUNTSPLIT.c OUT.c
 
-In the C that `ficus make` generated from bench/gourdon (CountSplit.fic), the body of the one
+In the C that `fmn make` generated from bench/gourdon (CountSplit.fmn), the body of the one
 function f<N>_cullKept (Sieve.Kept.cullKept) is replaced by a call of the kernels of
 bench/sieve-state/ceiling.c: one pass, 8 culls per wheel turn, byte writes, literal masks, entered at
 the entry's wheel position. Nothing else changes: the kept state, the pages, the pattern and the
-count stay Ficus. For measuring only; compare the answers with the unedited program's.
+count stay Firmiana. For measuring only; compare the answers with the unedited program's.
 """
 import os
 import re
@@ -26,8 +26,8 @@ def kernels():
 
 BODY = """{
   /* SIEVE-STATE step 3: the C kernels stand in for the generated cull */
-  v_words = fic_vector_own(v_words, "Sieve.Kept.cullKept");
-  uint8_t *s = (uint8_t *)&FIC_VECTOR_AT(v_words, uint64_t, 0);
+  v_words = fmn_vector_own(v_words, "Sieve.Kept.cullKept");
+  uint8_t *s = (uint8_t *)&FMN_VECTOR_AT(v_words, uint64_t, 0);
   int64_t i = (v_entry >> 3) - v_startByte, q = v_prime / 30;
   uint8_t j = (uint8_t)(v_entry & 7);
   switch (v_prime % 30) {
@@ -40,7 +40,7 @@ BODY = """{
     case 23: cull_6(s, v_pageBytes, v_prime, q, &i, &j); break;
     default: cull_7(s, v_pageBytes, v_prime, q, &i, &j); break;
   }
-  return (fic_s_pi){ v_words, 8 * (v_startByte + v_pageBytes + i) + j };
+  return (fmn_s_pi){ v_words, 8 * (v_startByte + v_pageBytes + i) + j };
 }
 """
 
@@ -48,8 +48,8 @@ BODY = """{
 def main():
     source, target = sys.argv[1], sys.argv[2]
     text = open(source).read()
-    found = list(re.finditer(r"^static fic_s_pi f\d+_cullKept\(int64_t v_prime, int64_t v_entry, "
-                             r"int64_t v_startByte, int64_t v_pageBytes, fic_ref v_words\) \{\n.*?^\}\n",
+    found = list(re.finditer(r"^static fmn_s_pi f\d+_cullKept\(int64_t v_prime, int64_t v_entry, "
+                             r"int64_t v_startByte, int64_t v_pageBytes, fmn_ref v_words\) \{\n.*?^\}\n",
                              text, re.M | re.S))
     if len(found) != 1:
         sys.exit("FAIL: %d definitions of cullKept, not 1" % len(found))

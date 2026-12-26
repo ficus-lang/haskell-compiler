@@ -4,21 +4,21 @@ module FfiProject
   )
   where
 
--- FFI-test: `ficus test` builds a project of its own under elm-stuff/ficus-test, but the "c-ffi" settings are those of the
--- project under test, and their paths are relative to it. `ficus test` names that folder in $FICUS_TEST_CFFI for the build
+-- FFI-test: `fmn test` builds a project of its own under elm-stuff/firmiana-test, but the "c-ffi" settings are those of the
+-- project under test, and their paths are relative to it. `fmn test` names that folder in $FIRMIANA_TEST_CFFI for the build
 -- of the test program; that `make` then reads the settings there (NativeFfi) and runs the C compiler in that folder, so
 -- relative paths in "cflags" and "ldflags" mean what they mean to `make` in the project. Nothing changes without "c-ffi".
 
 import qualified System.Directory as Dir
 import qualified System.Environment as Env
 
-import qualified Ficus.Manifest as Manifest
+import qualified Firmiana.Manifest as Manifest
 import qualified Root as R
 
 
 variable :: String
 variable =
-  "FICUS_TEST_CFFI"
+  "FIRMIANA_TEST_CFFI"
 
 
 -- | runs `action`, a build of the generated project of the project `root` in the folder `rootDir`
@@ -36,7 +36,7 @@ building root rootDir action =
           action
 
 
--- | in a build of `ficus test`, `action` with the tested project as root and current folder; else with `root`, where we are
+-- | in a build of `fmn test`, `action` with the tested project as root and current folder; else with `root`, where we are
 inProject :: R.Root -> (R.Root -> IO a) -> IO a
 inProject root action =
   do  named <- Env.lookupEnv variable

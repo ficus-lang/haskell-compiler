@@ -30,9 +30,9 @@ ok   dag of 2 dicts: kept message marks 29
 ok   resend marks nothing
 ok   dag of 2 dicts: shared message freed
 ok   vector shared with one holder
-ok   fic_vector_own reclaims it in place
+ok   fmn_vector_own reclaims it in place
 ok   two holders: copied
-ok   FIC_VECTOR_UNIQUE_AT reclaims
+ok   FMN_VECTOR_UNIQUE_AT reclaims
 ok   nothing live after the exclusive rule
 ok   remote frees reach the owner's list
 ok   the owner takes them back (no new slab)

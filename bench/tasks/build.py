@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """build.py -- build the BENCH-MT task programs into DIR (BENCH-MT).
 
-  build.py --dir DIR --compiler elmficNN [--only pingpong,spawn] [--haskell-only | --ficus-only]
+  build.py --dir DIR --compiler elmficNN [--only pingpong,spawn] [--haskell-only | --firmiana-only]
 
-DIR/NAME is the Ficus program, DIR/NAME-hs the Haskell one (GHC -O2 -threaded, -j1). Every step runs under a
+DIR/NAME is the Firmiana program, DIR/NAME-hs the Haskell one (GHC -O2 -threaded, -j1). Every step runs under a
 memory cap; the Haskell build uses +RTS -M6g.
 """
 import argparse, os, shutil, subprocess, sys, tempfile
@@ -19,10 +19,10 @@ def capped(cmd, limit, cwd=None):
         raise SystemExit("build.py: %s: exit %d: %s" % (" ".join(cmd[:4]), p.returncode, (p.stdout + p.stderr).strip()[-1500:]))
 
 
-def build_ficus(name, compiler, out):
+def build_firmiana(name, compiler, out):
     exe = os.path.join(out, name)
     if not os.path.exists(exe):
-        capped([compiler, "make", "src/Main.fic", "--optimize", "--output=" + exe], 900, os.path.join(HERE, name))
+        capped([compiler, "make", "src/Main.fmn", "--optimize", "--output=" + exe], 900, os.path.join(HERE, name))
 
 
 def build_haskell(name, out):
@@ -40,13 +40,13 @@ def main():
     ap.add_argument("--compiler")
     ap.add_argument("--only")
     ap.add_argument("--haskell-only", action="store_true")
-    ap.add_argument("--ficus-only", action="store_true")
+    ap.add_argument("--firmiana-only", action="store_true")
     a = ap.parse_args()
     os.makedirs(a.dir, exist_ok=True)
     for name in (a.only.split(",") if a.only else PROGRAMS):
         if not a.haskell_only:
-            build_ficus(name, os.path.abspath(a.compiler), os.path.abspath(a.dir))
-        if not a.ficus_only:
+            build_firmiana(name, os.path.abspath(a.compiler), os.path.abspath(a.dir))
+        if not a.firmiana_only:
             build_haskell(name, os.path.abspath(a.dir))
     print("build.py: built in " + a.dir)
 

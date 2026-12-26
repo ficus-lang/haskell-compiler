@@ -1,4 +1,4 @@
-// hamnth.rs -- safe Rust for HamNth.fic: the nth Hamming number by the linear three pointer merge over exponent triples,
+// hamnth.rs -- safe Rust for HamNth.fmn: the nth Hamming number by the linear three pointer merge over exponent triples,
 // ordered by i ln2 + j ln3 + k ln5 in f64. The queue is a Vec cut off in front by drain when the dead part is >= 65536 and as long
 // as the live part. rustc --edition 2021 -C opt-level=3 -C debug-assertions=no hamnth.rs   (TARGET: first argument, default 1000000)
 #[derive(Clone, Copy)]

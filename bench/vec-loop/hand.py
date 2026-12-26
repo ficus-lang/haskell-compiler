@@ -7,9 +7,9 @@ kinds = set((sys.argv[3] if len(sys.argv) > 3 else "turns,stride,counted,cstride
 s = open(src).read()
 P62, E56 = "(INT64_C(1) << 62)", "(INT64_C(1) << 56)"
 BASE = "v_p > 0 && v_p <= %s && v_to <= %s" % (P62, E56)
-def LEN(v): return "FIC_VECTOR_LEN(%s)" % v
-def D8(v): return "((uint8_t *)(void *)FIC_VECTOR(%s)->data)" % v
-def D16(v): return "((uint16_t *)(void *)FIC_VECTOR(%s)->data)" % v
+def LEN(v): return "FMN_VECTOR_LEN(%s)" % v
+def D8(v): return "((uint8_t *)(void *)FMN_VECTOR(%s)->data)" % v
+def D16(v): return "((uint16_t *)(void *)FMN_VECTOR(%s)->data)" % v
 MASKS = [1 << k for k in range(8)]
 STEP = re.search(r"int64_t v__pv\d+ = (f\d+_step)\(v_factors", s).group(1)
 def fast(name, args):
@@ -38,7 +38,7 @@ def fast(name, args):
     if name == "compact" and "compact" in kinds:
         # found grows by 0 or 1 a turn: found + (length - t) <= len(selected) bounds every store
         return ("  if (v_t >= 0 && v_found >= 0 && v_length <= (INT64_C(1) << 40) && v_t <= v_length && v_found <= (INT64_C(1) << 40)"
-                " && v_found + (v_length - v_t) <= %s) {\n    int64_t *vl_s = (int64_t *)(void *)FIC_VECTOR(v_selected)->data;\n"
+                " && v_found + (v_length - v_t) <= %s) {\n    int64_t *vl_s = (int64_t *)(void *)FMN_VECTOR(v_selected)->data;\n"
                 "    while (v_t < v_length) { int64_t vl_i = v_first + v_t; vl_s[v_found] = vl_i; v_found += %s(v_factors, vl_i, v_prime); v_t += 1; }\n  }\n") % (LEN("v_selected"), STEP)
     return None
 out, n, i = [], 0, 0

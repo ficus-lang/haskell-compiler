@@ -1,0 +1,54 @@
+cabal-version:      2.4
+name:               t5
+version:            0.1.0
+synopsis:           Rule based translator of the Firmiana compiler's Haskell sources to Firmiana (docs/T5-TRANSLATOR-DESIGN.md)
+build-type:         Simple
+
+-- only packages of the global GHC 9.10.3 package database, so nothing is ever downloaded
+common shared
+    default-language: GHC2021
+    ghc-options:      -O1 -Wall -Wno-name-shadowing -Wno-unused-do-bind
+    build-depends:    base, array, bytestring, containers, directory, filepath, ghc, mtl, process, template-haskell
+
+library
+    import:           shared
+    -- Firmiana.Mono.Embed: the compiler's own choice between the ST and the MT text of a runtime file
+    hs-source-dirs:   src, ../../compiler/src
+    other-modules:    Firmiana.Mono.Embed
+    exposed-modules:  T5.Front
+                      T5.Generic
+                      T5.Project
+                      T5.Fixity
+                      T5.Types
+                      T5.Survey
+                      T5.Fmn
+                      T5.Cells
+                      T5.Print
+                      T5.Names
+                      T5.Equality
+                      T5.Exhaust
+                      T5.Embedded
+                      T5.Endless
+                      T5.Expect
+                      T5.Match
+                      T5.InIO
+                      T5.Delay
+                      T5.Hand
+                      T5.Held
+                      T5.Late
+                      T5.Lazy
+                      T5.Monads
+                      T5.Numbers
+                      T5.Settle
+                      T5.Reach
+                      T5.Shows
+                      T5.Sink
+                      T5.Translate
+                      T5.Module
+
+executable t5
+    import:           shared
+    hs-source-dirs:   app
+    main-is:          Main.hs
+    build-depends:    t5
+    ghc-options:      -rtsopts "-with-rtsopts=-M6g -A64m"

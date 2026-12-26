@@ -1,1 +1,0 @@
-{"wasm": "reject", "exit": 1, "env": {"FIC_WORKERS": "2"}, "stderr": "fic_port_send was called on a worker thread"}

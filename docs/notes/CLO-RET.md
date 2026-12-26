@@ -1,22 +1,22 @@
 # CLO-RET: closure calls that return structs (design, 21 December 2026)
 
 No compiler change. Branch `design/clo-ret` from c7768bc0, compiler `bin/elmficINTEG27b`, trial scripts in
-`bench/clo-ret/`. "Slots" is the flat struct of rule 2 (W7a, `Ficus.Mono.Unbox`): tag plus field leaves.
+`bench/clo-ret/`. "Slots" is the flat struct of rule 2 (W7a, `Firmiana.Mono.Unbox`): tag plus field leaves.
 
 ## Recommendation
 
-Keep the entry that returns `fic_word` and add a typed one that the call tests for:
+Keep the entry that returns `fmn_word` and add a typed one that the call tests for:
 
 ```c
-typedef struct fic_code { void (*fn)(void); unsigned arity; void (*own)(void);
-                          unsigned rsig; void (*fnr)(void); void (*ownr)(void); } fic_code;
+typedef struct fmn_code { void (*fn)(void); unsigned arity; void (*own)(void);
+                          unsigned rsig; void (*fnr)(void); void (*ownr)(void); } fmn_code;
 
-const fic_code *c = FIC_CLO(f)->code;
-if (c->rsig == RSIG_2_pie) s = ((fic_s_pie (*)(fic_ref, fic_word, fic_word))c->fnr)(f, a0, a1);
-else                       s = unflat_pie(fic_ap2(f, mask, a0, a1).p);
+const fmn_code *c = FMN_CLO(f)->code;
+if (c->rsig == RSIG_2_pie) s = ((fmn_s_pie (*)(fmn_ref, fmn_word, fmn_word))c->fnr)(f, a0, a1);
+else                       s = unflat_pie(fmn_ap2(f, mask, a0, a1).p);
 ```
 
-`fnr` returns the slots of a custom type, or the C struct of a tuple or record; arguments stay `fic_word`; `ownr` is
+`fnr` returns the slots of a custom type, or the C struct of a tuple or record; arguments stay `fmn_word`; `ownr` is
 the typed twin of `own`. `rsig` is a number per (arity, result type constructor, classes of its arguments), 0 for no
 typed entry. A typed-only convention is not possible: the runtime, and callers that see the result as a variable,
 need `fn`. The test removes any proof of which closure reaches which call.
@@ -25,7 +25,7 @@ need `fn`. The test removes any proof of which closure reaches which call.
 
 | case | what happens |
 |---|---|
-| partial application | a known one is already a lifted closure (`_pa`/`_pb`, Spec/Resolve) with a typed entry; a `fic_mkpap` object has `rsig` 0: fallback |
+| partial application | a known one is already a lifted closure (`_pa`/`_pb`, Spec/Resolve) with a typed entry; a `fmn_mkpap` object has `rsig` 0: fallback |
 | over-application | `rsig` includes the arity: fallback |
 | closures of the runtime and FFI, chains over 9 parameters | their initialisers stop before `rsig`: 0 |
 | the runtime calling a closure (task callbacks, JSON decoders) | `fn`: no gain, no change |
@@ -37,15 +37,15 @@ calls `fn`. A callee whose whole result is one (`always`, `<<`) has `rsig` 0, an
 of struct class is typed like a tuple.
 
 **3. Ownership.** Function and arguments as today; both entries come from one stub. The slots are owned: each
-reference slot holds one count, an unused one the counted sentinel `fic_nul0`, as for a worker. RcCheck must verify
+reference slot holds one count, an unused one the counted sentinel `fmn_nul0`, as for a worker. RcCheck must verify
 that a slots call is an unknown call whose value is taken apart exactly once, by the unpack of a `case` or as the
 whole result of a worker with the same layout, and is never stored, captured or duplicated. A structure check must
 verify that the worker behind `fnr` has the canonical layout of its result type and that `fn` is `box(fnr)`. The
-generated `box` and `unflat` are outside RcCheck; the live-object count and `FIC_UNBOX_CHECK` cover them.
+generated `box` and `unflat` are outside RcCheck; the live-object count and `FMN_UNBOX_CHECK` cover them.
 
 **4. Targets.** gcc, clang, TinyC and WASM (closure-maybe only) pass the trial. The call casts `fnr` to its exact
 type, as WASM's indirect call requires. The trial's 24 byte structs are returned through memory.
-Under `FIC_MT` only the uniqueness test of the consuming call changes (`FIC_RC_READ`); not measured. Size: calc's
+Under `FMN_MT` only the uniqueness test of the consuming call changes (`FMN_RC_READ`); not measured. Size: calc's
 text +5% with one shared dispatch, +9% with the test at each call.
 
 **5. Specialising higher-order functions instead.** Known already does it: most of calc is direct calls. It cannot
@@ -101,7 +101,7 @@ it needs more layouts than the script has.
 
 | slice | content | sessions |
 |---|---|--:|
-| CR-1 | `fic_code` fields, `gen_closure.py`; typed entries and tested calls for tuple and record results; new module `CGen/ClosureRet.hs` | 1 |
+| CR-1 | `fmn_code` fields, `gen_closure.py`; typed entries and tested calls for tuple and record results; new module `CGen/ClosureRet.hs` | 1 |
 | CR-2 | canonical layout per type; workers for closure clones; `case f x of` and tail closure calls as slots sites; `box`/`unflat`; RcCheck and structure rules; new module `Mono/UnboxClosure.hs` | 2 |
 | CR-3 | rule 2 version C: call cycles, variable leaves, clones below Known's base | 2 |
 | CR-4 | inline `Maybe.andThen`, `Maybe.map` on a call result; built as a general rule, any small function that takes a call's result apart (`Mono/InlineMatch.hs`) | 1 |

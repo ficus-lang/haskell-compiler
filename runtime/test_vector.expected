@@ -1,4 +1,4 @@
-FIC_STATS: allocs 15099 live 0 peak 6001 dup 5046 drop 57 free_slow 36 reuse_hit 0 reuse_miss 0 inplace 115243 copied 2095 pap_steal 0 clo_steal 0 vec_copy 10
+FMN_STATS: allocs 15099 live 0 peak 6001 dup 5046 drop 57 free_slow 36 reuse_hit 0 reuse_miss 0 inplace 115243 copied 2095 pap_steal 0 clo_steal 0 vec_copy 10
 ok   an empty vector: length 0, a leaf for the drop
 ok   100 pushes: length 100, capacity 128, the elements
 ok   growth is amortized: 6 moves (4, 8, .. 128), 94 pushes in place, no copy of a shared vector

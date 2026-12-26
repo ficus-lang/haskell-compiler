@@ -3,7 +3,7 @@
     python3 bench/clbg/check.py                  # the sample sizes, against the game's own outputs
     python3 bench/clbg/check.py --size official  # the measured sizes, against the reference C
 
-Timing: `check.py --build DIR` leaves the Ficus programs in DIR, then
+Timing: `check.py --build DIR` leaves the Firmiana programs in DIR, then
 `python3 bench/harness/run.py --cases bench/clbg/cases.json --dir DIR` runs them and the C, Rust and
 Haskell references at 1 and 8 threads (`gen_cases.py` writes `cases.json`).
 
@@ -13,7 +13,7 @@ Haskell references at 1 and 8 threads (`gen_cases.py` writes `cases.json`).
 The reference sources, their build script and outputs are in the workspace, `bench/ref/clbg/`.
 `pidigits` uses `BigInt`; `pidigits-gmp` calls GMP through the C interface. No timing here.
 
-Parallel (one process per piece, `common/src/Bench.fic`): binary-trees, fannkuch-redux, spectral-norm,
+Parallel (one process per piece, `common/src/Bench.fmn`): binary-trees, fannkuch-redux, spectral-norm,
 mandelbrot, k-nucleotide, regex-redux (the counts). Serial: n-body, fasta, reverse-complement, pidigits.
 
 ## Official sizes and reference programs
@@ -34,6 +34,6 @@ The fastest entry per language on the game's measurement pages, read 18 December
 | pidigits | 10000 | [gcc #2](https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/pidigits-gcc-2.html) | [rust #4](https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/pidigits-rust-4.html) | [ghc #6](https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/pidigits-ghc-6.html) |
 
 The programs are under the Revised (3-clause) BSD licence of the Benchmarks Game, copyright Brent
-Fulgham and Isaac Gouy; each source names its contributors. The Ficus ports are new code that follows
+Fulgham and Isaac Gouy; each source names its contributors. The Firmiana ports are new code that follows
 the same algorithms. k-nucleotide C also needs `khash.h` of klib (MIT,
 https://github.com/attractivechaos/klib).

@@ -1,1 +1,0 @@
-{"wasm": "reject", "exit": 1, "stderr": "fic_ffi_string was called from a thread that does not run the program"}

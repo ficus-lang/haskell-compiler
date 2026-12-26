@@ -34,7 +34,7 @@ import qualified Elm.Package as Pkg
 import qualified Elm.Version as V
 import qualified File
 import qualified ThreadSafe.Fork as Fork
-import qualified Ficus.ElmStrict as ElmStrict
+import qualified Firmiana.ElmStrict as ElmStrict
 import qualified Lsp.Index as Index
 import Lsp.Index (Index(..), Spot(..), Target(..))
 import qualified Lsp.Recovery as Recovery
@@ -106,7 +106,7 @@ one project outDir (number, path) =
   do  result <- E.try (indexOf project path)
       case result of
         Left problem ->
-          IO.hPutStrLn IO.stderr ("ficus lsp: no index of " ++ path ++ ": " ++ show (problem :: E.SomeException))
+          IO.hPutStrLn IO.stderr ("fmn lsp: no index of " ++ path ++ ": " ++ show (problem :: E.SomeException))
 
         Right (found, report) ->
           do  case found of
@@ -126,8 +126,8 @@ pkgOf projectType =
 
 parser :: Parse.ProjectType -> FilePath -> BS.ByteString -> IO (Either Syntax.Error Src.Module)
 parser projectType path bytes =
-  let fic = FP.takeExtension path == ".fic" in
-  ElmStrict.parse fic (ElmStrict.isElmModule fic) projectType bytes
+  let fmn = FP.takeExtension path == ".fmn" in
+  ElmStrict.parse fmn (ElmStrict.isElmModule fmn) projectType bytes
 
 
 -- | the index of a module and, for one that does not parse (L4), the report that replaces the one of `make`
@@ -184,13 +184,13 @@ indexOf project path =
 
 modeOf :: FilePath -> Mode.Mode
 modeOf path =
-  let fic = FP.takeExtension path == ".fic" in
-  Mode.Mode fic False fic
+  let fmn = FP.takeExtension path == ".fmn" in
+  Mode.Mode fmn False fmn
 
 
 prepare :: FilePath -> BS.ByteString -> Src.Module -> Src.Module
 prepare path bytes modul =
-  if FP.takeExtension path == ".fic" then PreludeVector.addSoftImport bytes modul else modul
+  if FP.takeExtension path == ".fmn" then PreludeVector.addSoftImport bytes modul else modul
 
 
 interfacesOf :: Project -> Src.Module -> IO (Map.Map Module.Name I.Interface)
@@ -314,7 +314,7 @@ moduleFile project own (ModuleName.Canonical pkg name) =
 
 firstFile :: [FilePath] -> Module.Name -> IO (Maybe FilePath)
 firstFile dirs name =
-  search [ dir </> Module.toFilePath name <.> ext | dir <- dirs, ext <- [ "elm", "fic" ] ]
+  search [ dir </> Module.toFilePath name <.> ext | dir <- dirs, ext <- [ "elm", "fmn" ] ]
   where
     search paths =
       case paths of

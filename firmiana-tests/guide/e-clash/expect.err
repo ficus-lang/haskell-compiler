@@ -1,0 +1,15 @@
+-- NAME CLASH ----------------------------------------------------- src/Main.fmn
+
+The line `a has add` gives the name `add`, but that is already the name of a
+definition. The name is first defined here:
+
+5| add a b =
+   ^^^
+And the `where` line is here:
+
+11|         a has add : a -> a -> a
+                  ^^^
+Inside the definition the name could mean either one, so give the attached
+function another name here with `as`:
+
+    a has add as add_ : ...

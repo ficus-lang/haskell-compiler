@@ -2,29 +2,29 @@
 
 Prime counting by Gourdon's method, a page-segmented sieve and the nth prime, single threaded.
 
-    ELM_HOME=<package cache> ficus make src/CountPrimes.fic --output=countprimes.c
+    ELM_HOME=<package cache> fmn make src/CountPrimes.fmn --output=countprimes.c
     gcc -std=c99 -O2 -mpopcnt -ffp-contract=off countprimes.c -o countprimes -lm -lpthread
     ./countprimes 1000000000000      # 37607912018
     ./countprimes -s 1000000000      # 50847534, by sieving
     ./countprimes -n 1000000         # 15485863
 
 Needs a compiler with `Word64.countTrailingZeros`; one with packed sized vectors (G30) halves the
-memory (10^16: 12.7 MB, 6.5 s). Counted builds only. `src/M.fic` is an old probe
+memory (10^16: 12.7 MB, 6.5 s). Counted builds only. `src/M.fmn` is an old probe
 that needs more memory than any machine has when built with `--no-rc`.
 
 ## On several threads
 
-    ELM_HOME=<package cache> ficus make src/CountSplit.fic --optimize --output=countsplit
-    FIC_WORKERS=8 ./countsplit 10000000000000000      # 279238341033925
-    FIC_WORKERS=8 ./countsplit -s 100000000000        # 4118054813, by sieving
+    ELM_HOME=<package cache> fmn make src/CountSplit.fmn --optimize --output=countsplit
+    FMN_WORKERS=8 ./countsplit 10000000000000000      # 279238341033925
+    FMN_WORKERS=8 ./countsplit -s 100000000000        # 4118054813, by sieving
 
 The same counts with every page (16 pages when sieving) a `Concurrent` process, merged in page order.
-`FIC_WORKERS` is the number of worker threads (default: one less than the processors; 0: one thread);
+`FMN_WORKERS` is the number of worker threads (default: one less than the processors; 0: one thread);
 the answer does not depend on it. The building of the tables and the Phi0 and Sigma terms are not split.
 
 ## Web page
 
-    ficus make src/CountPage.fic                      # index.html, WebAssembly inside
+    fmn make src/CountPage.fmn                      # index.html, WebAssembly inside
     node --experimental-websocket web/check.mjs index.html 1e12=37607912018
 
 Needs the wasi-sdk (`WASI_SDK_PATH`). `web/check.mjs` drives the page in headless Chrome: answers,

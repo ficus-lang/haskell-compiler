@@ -4,8 +4,8 @@ module Chmod
   )
   where
 
--- T5-E1: the chmod of GuiApp, alone, so that the port writes it by hand (ficus-tools/t5/kernel/Terminal/Chmod.fic,
--- Kernel.IO.setMode). The mode is an Int there: a literal at CMode has no Ficus type.
+-- T5-E1: the chmod of GuiApp, alone, so that the port writes it by hand (firmiana-tools/t5/kernel/Terminal/Chmod.fmn,
+-- Kernel.IO.setMode). The mode is an Int there: a literal at CMode has no Firmiana type.
 
 import Foreign.C.Error (throwErrnoPathIfMinus1_)
 import Foreign.C.String (CString)

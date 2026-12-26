@@ -69,8 +69,8 @@ r=1
 while [ $r -le $ROUNDS ]; do
   for m in "gourdon-lo $GN1 $G1" "gourdon-hi $GN2 $G2"; do
     set -- $m; k=$1; want=$2; x=$3
-    run "$k-1" "$want" env FIC_WORKERS=0 "$S/countsplit" "$x"
-    run "$k-8" "$want" env FIC_WORKERS=8 "$S/countsplit" "$x"
+    run "$k-1" "$want" env FMN_WORKERS=0 "$S/countsplit" "$x"
+    run "$k-8" "$want" env FMN_WORKERS=8 "$S/countsplit" "$x"
     hsrun "$k-hs-ncg" "$want" hs-ncg "$x"                       # gate, one thread
     hsrun "$k-hs-llvm" "$want" hs-llvm "$x"                      # target, one thread
     hsrun "$k-hs-ncg-8" "$want" hs-ncg-t "$x" +RTS -N8 -qg -A64m -RTS
@@ -83,8 +83,8 @@ while [ $r -le $ROUNDS ]; do
   done
   for m in "sieve-lo $CN1 $C1" "sieve-hi $CN2 $C2"; do
     set -- $m; k=$1; want=$2; x=$3
-    run "$k-1" "$want" env FIC_WORKERS=0 "$S/countsplit" -s "$x"
-    run "$k-8" "$want" env FIC_WORKERS=8 "$S/countsplit" -s "$x"
+    run "$k-1" "$want" env FMN_WORKERS=0 "$S/countsplit" -s "$x"
+    run "$k-8" "$want" env FMN_WORKERS=8 "$S/countsplit" -s "$x"
     run "$k-primesieve-1" "$want" "$P/primesieve-v13.0" "$x" -c1 -q -t1
     run "$k-primesieve-8" "$want" "$P/primesieve-v13.0" "$x" -c1 -q -t8
   done
@@ -97,9 +97,9 @@ rec() {
   $CAP perf record -q -e cycles:u -c 10000000 -o "$S/rec.data" "$@" > /dev/null 2>&1
   { echo "== $rn"; perf report -i "$S/rec.data" --stdio --sort sym 2>/dev/null | grep -v '^#' | grep . | head -16 | cut -c1-110; } > "$O/record-$rn.txt"
 }
-rec gourdon-1 env FIC_WORKERS=0 "$S/countsplit" "$G1"
-rec gourdon-8 env FIC_WORKERS=8 "$S/countsplit" "$G1"
-rec sieve-1 env FIC_WORKERS=0 "$S/countsplit" -s "$C1"
+rec gourdon-1 env FMN_WORKERS=0 "$S/countsplit" "$G1"
+rec gourdon-8 env FMN_WORKERS=8 "$S/countsplit" "$G1"
+rec sieve-1 env FMN_WORKERS=0 "$S/countsplit" -s "$C1"
 for b in hs-ncg hs-llvm; do [ -x "$S/$b" ] && rec "gourdon-$b" "$S/$b" "$G1"; done
 
 say "done $(date '+%F %T'), BAD=$BAD; scratch $S"

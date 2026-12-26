@@ -17,7 +17,7 @@ functions (finding 3). With 74d0911a 34 of the first 59 cases fail.
 
 ## The change
 
-`Ficus.Mono.Spec.DestructPoly.rewrite`: when a pattern binds a name with a variable that is dead in this clone, the let means
+`Firmiana.Mono.Spec.DestructPoly.rewrite`: when a pattern binds a name with a variable that is dead in this clone, the let means
 
 ```elm
 _d = ( [ 1, 2 ], n )
@@ -59,7 +59,7 @@ rule (rev 776).
 
 ## The check
 
-`Ficus.Mono.ReprCheck`, in every compile to C, after the specializer: the representation class of a local variable at each use equals the class
+`Firmiana.Mono.ReprCheck`, in every compile to C, after the specializer: the representation class of a local variable at each use equals the class
 at its binding, and it is bound. One linear walk; on the pilot parser (10 MB of C) the cost is below the noise of `perf stat`
 (118.55 G instructions without, 118.52 G with), so there is no switch.
 
@@ -79,7 +79,7 @@ From `ficus-planning/reviews/DESTRUCT-soundness.md`; the compiler before this br
 
 ## Tests
 
-`ficus-tests/destruct`: the 53 programs of the review (R*), 7 more (S*), 5 of the review of this
+`firmiana-tests/destruct`: the 53 programs of the review (R*), 7 more (S*), 5 of the review of this
 branch (M*, T*, W*), Elm's output from 0.19.3; four legs (see run.py). RE7 and RE7p
 print `h n - h n` instead of `h 0` (2 ^ 70 is 0 at 64-bit Int by decision). `letgen.py` makes random let patterns that hold functions,
 records, lists and numbers, with local functions and one to three types per name; its `snippet` is also used by the generators of

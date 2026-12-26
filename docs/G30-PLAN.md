@@ -4,25 +4,25 @@ Branch `feat/g30` from `ficus` bcf4af18. A `Vector` of `Int8 Int16 Int32 Word8 W
 their natural width (1, 2, 4 bytes; `Float32` as C `float`). Values outside vectors keep the 8 byte slot; a read widens, a write
 narrows, exactly. `Int Float Word64` and every other element are unchanged, so programs without such vectors keep their C text. Records of sized fields in a vector are out of scope.
 
-New module `Ficus.Mono.VecStore`: `Store = Slot | Narrow Sized` from the exact element type (overlay types only, as E3c M1):
+New module `Firmiana.Mono.VecStore`: `Store = Slot | Narrow Sized` from the exact element type (overlay types only, as E3c M1):
 the storage C type, narrowing and widening texts.
 
 Sites and changes:
 
 * **CGen `vectorCall`** (`unsafeGet unsafeTake set unsafeSet swap unsafeSwap push repeat withCapacity`): `esize` and
-  `FIC_VECTOR_AT` use the storage type; the stored temporary is of the storage type.
+  `FMN_VECTOR_AT` use the storage type; the stored temporary is of the storage type.
   `empty` (`kernelValue`) likewise.
-* **Runtime vector kernels** (`fic_vector.h`: set, push, swap, copy, slice, append, take; `fic_rt.h` drop/check): already generic on
+* **Runtime vector kernels** (`fmn_vector.h`: set, push, swap, copy, slice, append, take; `fmn_rt.h` drop/check): already generic on
   `esize`; no change.
 * **Sort**: sized keys sort through `HVecCmp` (address comparator, now reading the storage type); `sortWith`'s `HVecSortCmp`,
-  `fromList`/`toList` (`HVecFromList`, `HVecToList`) get the `Store` in their key. `fic_sort.h` is generic on `esize`.
+  `fromList`/`toList` (`HVecFromList`, `HVecToList`) get the `Store` in their key. `fmn_sort.h` is generic on `esize`.
 * **Structural helpers** on `Vector e` (eq, compare, hash, `Debug.toString`): read with the storage type.
-* **Ports** (`fic_ports_fic.h`): every element kind is zero copy: `fic_hv_vector_alloc` makes the Vector itself at
-  `fic_el_size`; the narrowing/widening loops go.
+* **Ports** (`fmn_ports_fmn.h`): every element kind is zero copy: `fmn_hv_vector_alloc` makes the Vector itself at
+  `fmn_el_size`; the narrowing/widening loops go.
   CGen's JSON array decoder of a raw kind stores through the storage type.
-* **FFI** (`FfiMap`, `fic_ffi_vec.h`): every kind is a view of the Vector's data (no staging buffer); `fic_ffi_vector_alloc`
-  allocates `n * width` with `esize = width`; `fic_ffi_vector_finish` only checks kind and single return.
-* **WASM**: `fic_wasm_vec.c` and `fic_wasm_shim.js` already pass natural width data through the `fic_hv_vector*` API; only
+* **FFI** (`FfiMap`, `fmn_ffi_vec.h`): every kind is a view of the Vector's data (no staging buffer); `fmn_ffi_vector_alloc`
+  allocates `n * width` with `esize = width`; `fmn_ffi_vector_finish` only checks kind and single return.
+* **WASM**: `fmn_wasm_vec.c` and `fmn_wasm_shim.js` already pass natural width data through the `fmn_hv_vector*` API; only
   comments change.
 * **Bytes**: no kernel converts between `Bytes` and `Vector`; nothing changes.
 * **JS backend**: unchanged.
@@ -30,7 +30,7 @@ Sites and changes:
 Tests: the gates `runtime attach sized-fuzz jsc jsvec-ports effects-e2 effects-e3 wasm-ports ffi e1p-identity` (nq, with
 `affected`), and a new step `g30`: per kind, the generated C uses `sizeof(<natural type>)`, and the peak memory of a program
 holding a 4 * 10^6 element vector exceeds the empty program's by about `n * sizeof` (not `8 n`). Intended C text changes
-(programs with narrow vectors, ports or flags, pure externs) go in `ficus-tests/identity-expect.txt`.
+(programs with narrow vectors, ports or flags, pure externs) go in `firmiana-tests/identity-expect.txt`.
 
 Benchmark: `bench/gourdon` (`-s` and counting) at 10^10 and 10^16, time and peak RSS, built with the merge base reference and
 with the G30 binary.
@@ -40,7 +40,7 @@ with the G30 binary.
 Built as planned; no wasm32 runtime change was needed. Local runs: attach g30-ops-* 7/7 (C and WASM, output equal to the merge
 base), g30 10/10 (the merge base fails the 7 narrow kinds), ffi 101/101, effects-e3 ok, wasm-ports 183/183, runtime ok,
 e1p-identity ok, t1a identity: 50 port/flag C texts differ (listed). `effects_e3c.py` (not a gate) fails c_elm_port_int8 and
-c_fic_js on the merge base too (ELM-STRICT, JS sized modules): stale expectations, not G30.
+c_fmn_js on the merge base too (ELM-STRICT, JS sized modules): stale expectations, not G30.
 
 Gourdon (bench/gourdon, gcc -O2 -mpopcnt, best of 3, before/after interleaved on a loaded machine; before = merge base build):
 

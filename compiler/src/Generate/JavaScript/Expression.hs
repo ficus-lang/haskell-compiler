@@ -34,7 +34,7 @@ import qualified Elm.Compiler.Type.Extract as Extract
 import qualified Elm.Version as V
 import qualified Elm.ModuleName as ModuleName
 import qualified Elm.Package as Pkg
-import qualified Ficus.JsTailClosure as JsTailClosure
+import qualified Firmiana.JsTailClosure as JsTailClosure
 import qualified Generate.JavaScript.Builder as JS
 import qualified Generate.JavaScript.CharLiteral as CharLiteral
 import qualified Generate.JavaScript.Name as JsName
@@ -677,7 +677,7 @@ generateDef mode def =
 generateTailDef :: Mode.Mode -> N.Name -> [N.Name] -> Opt.Expr -> Code
 generateTailDef mode name argNames body =
   let
-    -- Ficus COMPAT-2: a loop that makes closures over its variables gives every iteration its own (Ficus.JsTailClosure)
+    -- Firmiana COMPAT-2: a loop that makes closures over its variables gives every iteration its own (Firmiana.JsTailClosure)
     scoped =
       JsTailClosure.closureInLoop argNames body
 
@@ -689,7 +689,7 @@ generateTailDef mode name argNames body =
         JS.While (JS.Bool True) $
           codeToStmt $ generate loopMode body
 
-    -- Ficus LAZY-doc (packages request 20), in programs that use `Lazy` only: under V8's on-stack replacement a parameter's stack slot
+    -- Firmiana LAZY-doc (packages request 20), in programs that use `Lazy` only: under V8's on-stack replacement a parameter's stack slot
     -- can keep the value it had when the optimized loop was entered, and with it every cell of a lazy stream forced after that one. So
     -- the loop runs on locals and the parameters are cleared first. Only when one JavaScript function has all the parameters (F2 to F9,
     -- or one): above that they are curried closures, and clearing an outer one would break a partial application that is used twice.

@@ -15,7 +15,7 @@ ap.add_argument("--cc", action="append")
 ap.add_argument("--flags", action="append", help="for example f64=-falign-functions=64; def= for none")
 ap.add_argument("files", nargs="+")
 A = ap.parse_args()
-BASE = ["-std=c99", "-ffp-contract=off", "-O2", "-mpopcnt", "-w"]  # those of ficus make (terminal/src/Native.hs)
+BASE = ["-std=c99", "-ffp-contract=off", "-O2", "-mpopcnt", "-w"]  # those of fmn make (terminal/src/Native.hs)
 START = re.compile(r"^(\t\.text\n)", re.M)
 END = re.compile(r"^(\t\.size\t[\w.$]+, *\.(?:Lfunc_end\d+)?-[\w.$]+\n)", re.M)  # the end of a function, gcc and clang
 

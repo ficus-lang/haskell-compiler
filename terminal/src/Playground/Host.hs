@@ -17,7 +17,7 @@ module Playground.Host
   where
 
 -- PG-3 (docs/notes/PG-3.md): what `playground` needs from the system that the translated modules cannot say. The self-hosted compiler
--- has a twin by hand, ficus-tools/t5/kernel/Terminal/Playground/Host.fic over Kernel.Serve (t5_serve.c with POST) and t5_playground.c.
+-- has a twin by hand, firmiana-tools/t5/kernel/Terminal/Playground/Host.fmn over Kernel.Serve (t5_serve.c with POST) and t5_playground.c.
 -- Playground.Rules decides every answer; Playground does the files and the compiles.
 --
 -- The server listens on 127.0.0.1 alone and answers one request at a time, except that children run while the others are answered
@@ -343,7 +343,7 @@ kill process =
 
 
 -- | In the child, before it compiles: at most `mb` megabytes of data (RLIMIT_DATA: what malloc and GHC's heap take). The tests make it
--- wait (FICUS_PLAYGROUND_CHILD_WAIT=1, to be killed) or use up its memory (=alloc).
+-- wait (FIRMIANA_PLAYGROUND_CHILD_WAIT=1, to be killed) or use up its memory (=alloc).
 limitChild :: Int -> IO ()
 limitChild mb =
   do
@@ -365,7 +365,7 @@ limitChild mb =
             now <- c_getppid
             when (now /= parent) (c_exit 9)
 #endif
-      hook <- Env.lookupEnv "FICUS_PLAYGROUND_CHILD_WAIT"
+      hook <- Env.lookupEnv "FIRMIANA_PLAYGROUND_CHILD_WAIT"
       when (hook == Just "1") $ forever (Concurrent.threadDelay 1000000)
       when (hook == Just "alloc") $ forever eat
 

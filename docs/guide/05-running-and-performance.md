@@ -5,12 +5,12 @@ quiet machine, median of 5 whole-process runs.
 
 ## 5.1 Build and run
 
-Chapter 1 shows the usual commands. `ficus make --optimize --output=main` writes the C and compiles it for you. Without `--optimize` you get a
+Chapter 1 shows the usual commands. `fmn make --optimize --output=main` writes the C and compiles it for you. Without `--optimize` you get a
 development build, which is made faster and runs several times slower; everything in this chapter is about production builds. To compile it yourself:
 the compiler writes one C99 file that contains the whole runtime.
 
 ```sh
-ficus make src/Main.fic --output=main.c
+fmn make src/Main.fmn --output=main.c
 gcc -std=c99 -O2 -ffp-contract=off main.c -o main -lm
 ./main
 ```
@@ -23,22 +23,22 @@ gcc -std=c99 -O2 -ffp-contract=off main.c -o main -lm
 
 ## 5.2 What you can set
 
-Compiler flags (`ficus make`): **`--rc`** (reference counting, the default, so the flag changes nothing) and **`--no-rc`**
+Compiler flags (`fmn make`): **`--rc`** (reference counting, the default, so the flag changes nothing) and **`--no-rc`**
 (no counting, 5.3) with `--output=x.c`. **`--dev`** writes the C of a development build.
 
 Build options of the generated C (all optional; names are provisional and may be renamed):
 
 | option | what it does |
 |---|---|
-| `-DFIC_STATS` | print one line of counters on stderr at exit (allocations, live and peak objects, in-place updates, copies, `vec_copy`; chapter 3); with counting, a nonzero exit status if objects are still live |
-| `-DFIC_CHECK` | runtime checks: index of a vector read, count overflow |
-| `-DFIC_NO_POOL` | plain `malloc`/`free` instead of the size-class pool; use it with valgrind and AddressSanitizer |
-| `-DFIC_STACK_MB=n` | stack of the program thread in MB (default 1024; reserved address space, pages are used on demand) |
-| `-DFIC_NO_BIG_STACK` | run `main` on the ordinary process stack; also what happens if the thread cannot be created, for example under a small `ulimit -v` |
-| `-DFIC_JSON_MAX_DEPTH=n` | nesting limit of `elm/json` (default 1,000,000; 2000 without the big stack) |
+| `-DFMN_STATS` | print one line of counters on stderr at exit (allocations, live and peak objects, in-place updates, copies, `vec_copy`; chapter 3); with counting, a nonzero exit status if objects are still live |
+| `-DFMN_CHECK` | runtime checks: index of a vector read, count overflow |
+| `-DFMN_NO_POOL` | plain `malloc`/`free` instead of the size-class pool; use it with valgrind and AddressSanitizer |
+| `-DFMN_STACK_MB=n` | stack of the program thread in MB (default 1024; reserved address space, pages are used on demand) |
+| `-DFMN_NO_BIG_STACK` | run `main` on the ordinary process stack; also what happens if the thread cannot be created, for example under a small `ulimit -v` |
+| `-DFMN_JSON_MAX_DEPTH=n` | nesting limit of `elm/json` (default 1,000,000; 2000 without the big stack) |
 
-Environment of the running program: `FIC_WARN_COPY=1` (the first copy of a shared vector prints a line, chapter 3).
-Sanitizer build: `gcc -std=c99 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -DFIC_NO_POOL -DFIC_STATS main.c -o main -lm`;
+Environment of the running program: `FMN_WARN_COPY=1` (the first copy of a shared vector prints a line, chapter 3).
+Sanitizer build: `gcc -std=c99 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -DFMN_NO_POOL -DFMN_STATS main.c -o main -lm`;
 a leak, a use after free or an undefined operation stops the program with a report.
 
 ## 5.3 `--no-rc` as an oracle
@@ -51,8 +51,8 @@ something else, crashes or leaves objects alive shows a compiler bug, not a prog
 ## 5.4 Memory
 
 - **Reference counting.** Every heap value has an 8-byte header `{count, tag, pointer count, size class}`. A value is freed when its
-  last holder goes away, at once, not at a later collection. A program ends with 0 live objects (`FIC_STATS` checks it). There is
-  no cycle collector and no tracing; cycles cannot be built (as in Elm). Counts are not atomic: one thread runs the Ficus code.
+  last holder goes away, at once, not at a later collection. A program ends with 0 live objects (`FMN_STATS` checks it). There is
+  no cycle collector and no tracing; cycles cannot be built (as in Elm). Counts are not atomic: one thread runs the Firmiana code.
 - **What is heap and what is not.** Records and tuples are C structs with value semantics (no allocation for a record that
   stays in a function); inside a list cell, a custom type or a closure they are stored inline. Custom types, lists, strings,
   closures and vectors are heap objects. `Bool` and `Order` and constructors without fields are plain numbers or shared constants.
@@ -61,15 +61,15 @@ something else, crashes or leaves objects alive shows a compiler bug, not a prog
 - **Arrays.** `Vector Int` is 8 bytes per element (`Vector Char` 4, `Bool` 1) plus a 40-byte header; a million `Int`s are 8 MB.
   The Elm `Array` costs more per element (boxed words in a tree). A byte buffer as `Vector Int` costs 8 bytes per byte (the P1 JSON benchmark peaks at
   640 MB for that reason; a `Vector Word8` stores one byte per element).
-- **Peak against hand C.** On the Hamming benchmark (10^8) the Ficus program uses 31 MB, hand-written C 26 MB, Rust 26 MB (5.5).
-  Run with `-DFIC_STATS` to see the peak number of live objects of your own program.
+- **Peak against hand C.** On the Hamming benchmark (10^8) the Firmiana program uses 31 MB, hand-written C 26 MB, Rust 26 MB (5.5).
+  Run with `-DFMN_STATS` to see the peak number of live objects of your own program.
 - **Stack.** 1 GB reserved (not used) so that a non-tail recursion such as a hand-written fold over a long list works.
   If the thread cannot be created (for example under a `ulimit -v` below the stack size) the program silently runs on the ordinary
-  process stack, typically 8 MB: build with `-DFIC_STACK_MB=64` for such a limit.
+  process stack, typically 8 MB: build with `-DFMN_STACK_MB=64` for such a limit.
 
 ## 5.5 What is fast and what is not
 
-Rule of thumb from the measurements: Ficus C is close to hand-written C for programs that build and take apart persistent
+Rule of thumb from the measurements: Firmiana C is close to hand-written C for programs that build and take apart persistent
 values (lists, trees, `Dict`, closures, heaps), and close to hand-written C and safe Rust for loops over a `Vector`.
 It is slower where the Elm code uses `Array`, and where Rust or C can mutate a record in place.
 
@@ -84,7 +84,7 @@ answers of all versions agree):
 | sieve (1 MB) | 322.6 | **29.0** | 24.8 plain, 9.0 unrolled | 13.9 | 11.1 | 1.17 (3.2 against unrolled) | 2.1 |
 | hamvec (1000 reps) | 171.7 | **29.3** | 29.4 | 27.3 | 5.9 | 1.00 | 1.07 |
 
-(Ficus: `--rc`, gcc -O2 -ffp-contract=off. Hand C: best of gcc and clang at -O2
+(Firmiana: `--rc`, gcc -O2 -ffp-contract=off. Hand C: best of gcc and clang at -O2
 and -O3. The sieve has one byte per flag in C and Rust and 8 bytes in a `Vector Int`.)
 
 The `Vector` programs are 1.6 to 11 times faster than the `Array` programs and within 1.0 to 1.4 of hand-written C except for the sieve against its unrolled version. Against safe Rust the
@@ -94,16 +94,16 @@ If speed matters in a C build, use `Vector`.
 
 **Hamming numbers, the n-th (10^8)** (a three-pointer merge over a growing and trimmed `Vector`):
 
-| 10^8 | Ficus `Vector` (gcc -O2) | best hand C (gcc -O2) | safe Rust O3 |
+| 10^8 | Firmiana `Vector` (gcc -O2) | best hand C (gcc -O2) | safe Rust O3 |
 |---|---|---|---|
 | time, ms | 629.5 | 511.7 | 631.7 |
 | max resident memory, MB | 31.1 | 25.8 | 26.4 |
-| Ficus / this | 1.00 | 1.23 | 1.00 |
+| Firmiana / this | 1.00 | 1.23 | 1.00 |
 
-**Persistent-structure programs** (14 Nov, Ficus gcc -O2; time of
-Ficus divided by the best hand-written C, and by safe Rust O3):
+**Persistent-structure programs** (14 Nov, Firmiana gcc -O2; time of
+Firmiana divided by the best hand-written C, and by safe Rust O3):
 
-| program | style | Ficus / best hand C | Ficus / Rust |
+| program | style | Firmiana / best hand C | Firmiana / Rust |
 |---|---|---|---|
 | bintree | allocation of trees | 1.20 | 0.27 (Rust `Box` with glibc `malloc` is 3.7 times slower; with an arena Rust is 0.8) |
 | mandel | records, `Float` loops | 1.10 | 1.24 |
@@ -118,8 +118,8 @@ allocation, in-place `BinaryHeap`).
 
 **What is slow, and what to do:**
 
-1. **`Array` in a hot loop.** Use `Vector` (`.fic` files).
-2. **A shared `Vector` updated in a loop.** Every update copies the whole vector: look at `vec_copy` in `FIC_STATS` (chapter 3).
+1. **`Array` in a hot loop.** Use `Vector` (`.fmn` files).
+2. **A shared `Vector` updated in a loop.** Every update copies the whole vector: look at `vec_copy` in `FMN_STATS` (chapter 3).
 3. **`Vector` of records with `String` or `List` fields** needs reference counts on every copy of an element; the remaining gap on nbody is mostly
    allocation of boxed records and closure calls of `foldl` (3.5 times Rust).
 4. **Byte buffers as `Vector Int`**: 8 times the memory of a byte array; use `Vector Word8`.
@@ -129,7 +129,7 @@ allocation, in-place `BinaryHeap`).
 
 ## 5.6 Lazy
 
-`import Lazy` (`.fic` modules) gives `Lazy a`, a value computed at most once: `makeLazy : (() -> a) -> Lazy a` and
+`import Lazy` (`.fmn` modules) gives `Lazy a`, a value computed at most once: `makeLazy : (() -> a) -> Lazy a` and
 `lazyValue : Lazy a -> a`.
 
 Use `Lazy` for values that are costly to compute (milliseconds) and may go unused or be read more than once: reading 10 of 50
@@ -168,7 +168,7 @@ To skip elements, store `Lazy` elements.
 
 ## 5.7 Iter, Stream and LList
 
-Three ways to write a sequence that is not a `List`, all importable in `.fic` modules (`import Iter`, `import LList`; `1 .. n` is
+Three ways to write a sequence that is not a `List`, all importable in `.fmn` modules (`import Iter`, `import LList`; `1 .. n` is
 `Iter.range 1 n` and needs no import):
 
 | | recomputes per traversal | keeps the elements | fuses into a loop | one type for any origin |
@@ -184,7 +184,7 @@ not show (iterators in a `List` or a record, the branches of an `if`). `Iter.fro
 **Ranges.** `a .. b` is `Iter.range a b`, both ends included. `a .. step .. b` is `Iter.rangeBy a b step`; the step is the difference
 from one element to the next, not the second element:
 
-<!-- guide: p-steps/Main.fic -->
+<!-- guide: p-steps/Main.fmn -->
 ```elm
 evens : Int -> Int
 evens n =
@@ -231,10 +231,10 @@ Two things make it smaller:
 - **`--small`** gives the smallest page: clang `-Oz`, and every allocation is a function call. Use it when the download
   matters more than speed, as for a page that mostly waits for the user. Code that allocates much runs slower: about 1.1
   times on average over the benchmarks, 1.7 times on the worst of them (binary trees).
-- **`wasm-opt`** of [binaryen](https://github.com/WebAssembly/binaryen) is optional. When `FICUS_WASM_OPT` names one, or
-  one is on `PATH`, ficus runs it on the page and prints which; it costs no speed.
+- **`wasm-opt`** of [binaryen](https://github.com/WebAssembly/binaryen) is optional. When `FIRMIANA_WASM_OPT` names one, or
+  one is on `PATH`, fmn runs it on the page and prints which; it costs no speed.
 
-Gzipped `.wasm` of the Ficus website, a large page with a Markdown parser and a syntax highlighter:
+Gzipped `.wasm` of the Firmiana website, a large page with a Markdown parser and a syntax highlighter:
 
 | | without `wasm-opt` | with `wasm-opt` |
 |---|--:|--:|

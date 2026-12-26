@@ -6,7 +6,7 @@ module Nitpick.Extern
   where
 
 
--- Ficus (FFI-a1, docs/FFI-DESIGN.md FFI-D9): the externs a JavaScript build reaches from its mains. The JavaScript backend has
+-- Firmiana (FFI-a1, docs/FFI-DESIGN.md FFI-D9): the externs a JavaScript build reaches from its mains. The JavaScript backend has
 -- no C FFI, so a build that reaches one is refused (Reporting.Exit.GenerateCFfi); an extern that no main reaches is allowed, so one
 -- package can serve both backends.
 
@@ -20,7 +20,7 @@ import qualified AST.Prim.Module as Module
 import qualified AST.Prim.Name as N
 import qualified Elm.ModuleName as ModuleName
 import qualified Elm.Package as Pkg
-import qualified Ficus.JsOverlay as JsO
+import qualified Firmiana.JsOverlay as JsO
 import qualified String as S
 
 
@@ -50,7 +50,7 @@ reachedExterns (Opt.GlobalGraph nodes _) roots =
       Module.toChars home ++ "." ++ N.toChars name ++ " (C symbol " ++ sym ++ ")"
 
 
--- IO-a (docs/IO-DESIGN.md IO-D14): an extern of a runtime owned overlay module (Ficus.JsOverlay: Cli, Console) has a JavaScript
+-- IO-a (docs/IO-DESIGN.md IO-D14): an extern of a runtime owned overlay module (Firmiana.JsOverlay: Cli, Console) has a JavaScript
 -- twin when the overlay's marker is in the graph (a project module of the same name has no marker and is refused as before)
     hasJsTwin (Opt.Global home@(ModuleName.Canonical p h) n) =
       case JsO.overlayOf (Pkg.toChars p) (Module.toChars h) of

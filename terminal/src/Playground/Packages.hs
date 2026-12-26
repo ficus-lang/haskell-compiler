@@ -12,7 +12,7 @@ module Playground.Packages
   )
   where
 
--- PG-5 (docs/notes/PG-5.md): what the package picker and the theme setting of `ficus playground` decide without input or output,
+-- PG-5 (docs/notes/PG-5.md): what the package picker and the theme setting of `fmn playground` decide without input or output,
 -- in both compilers (translated by t5).
 
 import qualified Data.ByteString as BS

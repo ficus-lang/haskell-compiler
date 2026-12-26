@@ -3,7 +3,7 @@
 
 Prepare DIR for `bench/harness/run.py --cases bench/morphic/cases.json --dir DIR`: the stdin of each
 case (the paper's inputs and repetition counts, bench/ref/morphic `crates/benchmark/src/main.rs`), its
-expected output, the Ficus ports and the Koka programs; then run every program once and compare its
+expected output, the Firmiana ports and the Koka programs; then run every program once and compare its
 output byte for byte with the Morphic borrow-inference output. No timing. Morphic itself is built by
 bench/ref/morphic-build/build-programs.sh, Koka 3.2.9 is in bench/ref/koka/.
 
@@ -16,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 WORK = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout"]
 
-# name: (repetitions, stdin after the repetition line, Ficus port, Koka program, Koka size argument)
+# name: (repetitions, stdin after the repetition line, Firmiana port, Koka program, Koka size argument)
 CASES = {
     "cfold": (10, "16\n", True, True, "16"),
     "deriv": (10, "8\n", True, True, "8"),
@@ -41,7 +41,7 @@ UPSTREAM_EXPECTED = {"primes_sieve": "primes_10000.txt", "calc": "calc_values.tx
 INPUT_FILES = {"text_stats": ["shakespeare.txt"], "calc": ["calc_exprs.txt"], "parse_json": ["citm_catalog.json"],
                "words_trie": ["udhr.txt", "udhr_queries.txt"], "unify": ["unify_problems.txt"],
                "lisp": ["lisp-interpreter.lisp"]}
-# a second Ficus port of a case, compared with the same Morphic programs
+# a second Firmiana port of a case, compared with the same Morphic programs
 VARIANT_OF = {"calc-adapted": "calc", "parse_json-adapted": "parse_json", "nql": "nqueens_functional"}
 AS_IS = {"text_stats", "lisp"}
 MORPHIC_MODES = ["default", "perceus"]
@@ -66,7 +66,7 @@ def main():
     bad = []
 
     for name in (a.only.split(",") if a.only else CASES):
-        reps, extra, has_ficus, has_koka, size = CASES[name]
+        reps, extra, has_firmiana, has_koka, size = CASES[name]
         base = VARIANT_OF.get(name, name)
         if extra is None:
             extra = b""
@@ -82,15 +82,15 @@ def main():
         programs = {}
         for mode in MORPHIC_MODES:
             programs["morphic-" + mode] = [os.path.join(a.ref, "morphic-build", "bin", base + "-" + mode)]
-        if has_ficus:
-            exe = os.path.join(out, name + "-ficus")
-            make = run([a.compiler, "make", "src/Main.fic", "--optimize", "--output=" + exe],
+        if has_firmiana:
+            exe = os.path.join(out, name + "-firmiana")
+            make = run([a.compiler, "make", "src/Main.fmn", "--optimize", "--output=" + exe],
                        cwd=os.path.join(HERE, name))
             if make.returncode:
-                bad.append(name + " ficus build")
+                bad.append(name + " fmn build")
                 sys.stdout.buffer.write(make.stderr[-4000:])
             else:
-                programs["ficus"] = [exe]
+                programs["firmiana"] = [exe]
         if has_koka:
             exe = os.path.join(out, name + "-koka")
             # inside the directory: Koka turns "_" in a path into module name parts

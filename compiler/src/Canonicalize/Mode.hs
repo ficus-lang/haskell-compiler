@@ -5,18 +5,18 @@ module Canonicalize.Mode
   where
 
 
--- Ficus (fix/elm-mode): what Canonicalize needs to know about the module it works on.
+-- Firmiana (fix/elm-mode): what Canonicalize needs to know about the module it works on.
 --
---   _fic          the module is a `.fic` file (Build.isFicPath, the check that also gives Parse.Module its `fic` flag).
---                 Ficus-only rules hold only then: the built-in `List.List` (Canonicalize.Environment.BuiltinList) and
---                 the D10 case 2225 reject (Canonicalize.FicConstraintArgs). A `.elm` module accepts and rejects what
+--   _fmn          the module is a `.fmn` file (Build.isFmnPath, the check that also gives Parse.Module its `fmn` flag).
+--                 Firmiana-only rules hold only then: the built-in `List.List` (Canonicalize.Environment.BuiltinList) and
+--                 the D10 case 2225 reject (Canonicalize.FmnConstraintArgs). A `.elm` module accepts and rejects what
 --                 Elm 0.19.3 does.
---   _ficPayloads  the ports may carry the Ficus payload types (E3c: a `.fic` module of a build to C; Canonicalize.FicPayload)
---   _jsPayloads   (JS-b) the ports may carry `Word64` (a `.fic` module of a build to JavaScript; E3 D5, Optimize.Port)
+--   _fmnPayloads  the ports may carry the Firmiana payload types (E3c: a `.fmn` module of a build to C; Canonicalize.FmnPayload)
+--   _jsPayloads   (JS-b) the ports may carry `Word64` (a `.fmn` module of a build to JavaScript; E3 D5, Optimize.Port)
 data Mode =
   Mode
-    { _fic :: !Bool
-    , _ficPayloads :: !Bool
+    { _fmn :: !Bool
+    , _fmnPayloads :: !Bool
     , _jsPayloads :: !Bool
     }
 

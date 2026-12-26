@@ -7,8 +7,8 @@ module GuiCmd
   where
 
 
--- G1: `ficus gui run PAGE.html [ARGS]` and `ficus gui pack PAGE.html -o OUT [--id NAME]`, so that testers never call the
--- GUI host by name. Both replace this process (execv) with <bin>/../share/ficus/gui-host, so its output and exit status are
+-- G1: `fmn gui run PAGE.html [ARGS]` and `fmn gui pack PAGE.html -o OUT [--id NAME]`, so that testers never call the
+-- GUI host by name. Both replace this process (execv) with <bin>/../share/firmiana/gui-host, so its output and exit status are
 -- the command's own. Main takes `gui` before Terminal's parser: the arguments of `gui run` after the page are the host's.
 
 
@@ -40,11 +40,11 @@ parse args =
     "run" : rest@(first : _)
       | first == "--help" -> Help
       | otherwise -> Run rest
-    [ "run" ] -> Bad "`ficus gui run` needs a page."
+    [ "run" ] -> Bad "`fmn gui run` needs a page."
     "pack" : rest
       | elem "--help" rest -> Help
       | otherwise -> parsePack Nothing Nothing Nothing rest
-    other : _ -> Bad ("There is no `ficus gui " ++ other ++ "` command.")
+    other : _ -> Bad ("There is no `fmn gui " ++ other ++ "` command.")
 
 
 parsePack :: Maybe FilePath -> Maybe FilePath -> Maybe String -> [String] -> Command
@@ -55,26 +55,26 @@ parsePack page out ident args =
     arg : rest
       | Just value <- List.stripPrefix "--id=" arg, Nothing <- ident -> parsePack page out (Just value) rest
       | take 1 arg /= "-", Nothing <- page -> parsePack (Just arg) out ident rest
-      | otherwise -> Bad ("`ficus gui pack` cannot use the argument " ++ show arg ++ " here.")
+      | otherwise -> Bad ("`fmn gui pack` cannot use the argument " ++ show arg ++ " here.")
     [] ->
       case (page, out) of
         (Just p, Just o) -> Pack p o ident
-        (Nothing, _) -> Bad "`ficus gui pack` needs a page."
-        (_, Nothing) -> Bad "`ficus gui pack` needs an output file: -o OUT"
+        (Nothing, _) -> Bad "`fmn gui pack` needs a page."
+        (_, Nothing) -> Bad "`fmn gui pack` needs an output file: -o OUT"
 
 
 usage :: String
 usage =
-  "Ficus: show a page in a desktop window, or pack it into a desktop app (Linux x86-64).\n\
+  "Firmiana: show a page in a desktop window, or pack it into a desktop app (Linux x86-64).\n\
   \\n\
-  \    ficus gui run PAGE.html [--size WxH] [--id NAME]\n\
+  \    fmn gui run PAGE.html [--size WxH] [--id NAME]\n\
   \        Open a window on the page. Closing the window ends the command.\n\
   \\n\
-  \    ficus gui pack PAGE.html -o OUT [--id NAME]\n\
+  \    fmn gui pack PAGE.html -o OUT [--id NAME]\n\
   \        Write OUT, one executable with the GUI host and the page inside. The app id\n\
   \        names the app's stored data; the default comes from OUT.\n\
   \\n\
-  \The page is what `ficus make src/Main.fic` writes without --output (index.html).\n"
+  \The page is what `fmn make src/Main.fmn` writes without --output (index.html).\n"
 
 
 run :: Command -> IO a
@@ -109,7 +109,7 @@ findHost =
 
 fail_ :: String -> IO a
 fail_ problem =
-  do  Report.toStderr (Report.makeToReport (Report.MakeFicus [problem]))
+  do  Report.toStderr (Report.makeToReport (Report.MakeFirmiana [problem]))
       Exit.exitFailure
 
 
@@ -119,4 +119,4 @@ noIdProblem out =
   ++ "The app id names the app's stored data. It is made of the ASCII letters and digits of the output name,\n"
   ++ "and " ++ show (FP.takeBaseName out) ++ " has none. Give one:\n"
   ++ "\n"
-  ++ "    ficus gui pack page.html -o app --id myapp"
+  ++ "    fmn gui pack page.html -o app --id myapp"

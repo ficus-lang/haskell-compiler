@@ -19,7 +19,7 @@ module Develop.Rules
 
 -- WIN-D4b3 (docs/notes/WIN-D4B.md): what `reactor` answers to a request, without a server: which path gives which answer, the MIME types,
 -- the index, not found, the code page, Last-Modified and 304, one range. Both compilers use it: the Haskell one below Snap
--- (Develop.Serve), the self-hosted one below Kernel.Serve (ficus-tools/t5/kernel/Terminal/Develop/Serve.fic). It is Elm's Develop.hs and
+-- (Develop.Serve), the self-hosted one below Kernel.Serve (firmiana-tools/t5/kernel/Terminal/Develop/Serve.fmn). It is Elm's Develop.hs and
 -- what it used of Snap's FileServe (serveDirectoryWith, serveFileAs, getSafePath), with the differences that the note lists. Translated
 -- by t5: plain Haskell, no Snap, no time library (the dates are computed here).
 
@@ -248,7 +248,7 @@ asset safe =
 -- FILES
 
 
--- | A source file (.elm, and .fic since WIN-D4b3) is compiled, a file of a known type is served as it is, anything else is shown as code.
+-- | A source file (.elm, and .fmn since WIN-D4b3) is compiled, a file of a known type is served as it is, anything else is shown as code.
 serveFile :: (FilePath -> IO Serve.Response) -> Maybe String -> Maybe String -> FilePath -> IO Serve.Response
 serveFile compile ifModifiedSince range path =
   if isSource path then
@@ -271,7 +271,7 @@ sourcePage builder =
 
 isSource :: FilePath -> Bool
 isSource path =
-  let ext = FP.takeExtension path in ext == ".elm" || ext == ".fic"
+  let ext = FP.takeExtension path in ext == ".elm" || ext == ".fmn"
 
 
 -- | Snap's serveFileAs: 304 when the file is not newer than If-Modified-Since (no headers then), Last-Modified, one range (206, or 416 with

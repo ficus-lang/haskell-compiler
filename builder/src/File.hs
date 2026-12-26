@@ -45,7 +45,7 @@ import GHC.Word (Word32)
 import qualified System.Directory as Dir
 import qualified System.FilePath as FP
 import qualified System.IO as IO
-import qualified Ficus.JsonMode as JsonMode
+import qualified Firmiana.JsonMode as JsonMode
 import qualified ThreadSafe.Writes as Writes
 import System.IO.Error (ioeGetErrorType, annotateIOError, modifyIOError)
 
@@ -121,7 +121,7 @@ writeBuilder_ (Writer writes) path builder =
 
 
 
--- CACHE-4: a write of the caller's own (Ficus.CacheStamp), locked and waited for as the others are
+-- CACHE-4: a write of the caller's own (Firmiana.CacheStamp), locked and waited for as the others are
 
 
 writeWith :: Writer t -> FilePath -> IO () -> IO ()
@@ -245,12 +245,12 @@ exists path =
 
 
 
--- SOURCE FILES (Ficus: .fic is accepted beside .elm)
+-- SOURCE FILES (Firmiana: .fmn is accepted beside .elm)
 
 
 sourceExtensions :: [String]
 sourceExtensions =
-  [".elm", ".fic"]
+  [".elm", ".fmn"]
 
 
 -- takes the extension with its dot, as FP.takeExtension gives it

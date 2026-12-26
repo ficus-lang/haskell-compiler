@@ -13,9 +13,9 @@ module Win64
   )
   where
 
--- WIN-A (docs/notes/WIN-A.md; GUI-W-DESIGN section 11, RW6 to RW8): `ficus make --target=win64` builds a Windows x86-64 program,
--- on Linux by cross-compiling. The generated C is the native one (runtime/fic_win.h is inside it); this module holds what differs:
--- the output name (NAME.exe), the C compiler (--cc, else $FICUS_CC, else mingw-w64 from PATH; it must target the UCRT), and the
+-- WIN-A (docs/notes/WIN-A.md; GUI-W-DESIGN section 11, RW6 to RW8): `fmn make --target=win64` builds a Windows x86-64 program,
+-- on Linux by cross-compiling. The generated C is the native one (runtime/fmn_win.h is inside it); this module holds what differs:
+-- the output name (NAME.exe), the C compiler (--cc, else $FIRMIANA_CC, else mingw-w64 from PATH; it must target the UCRT), and the
 -- link recipe (-static, -mwindows for a .gui, the hardening flags of GUI-W-DESIGN section 8, a manifest that sets the UTF-8
 -- code page). WIN-D3: on Windows itself it is the target of every executable, with the compiler of WinHost. --target=win64-wasm is the other Windows .gui: the WebAssembly page packed onto gui-host.exe (GuiApp).
 
@@ -38,7 +38,7 @@ import qualified Wasm
 import qualified WinHost
 
 
--- | the parser of `make --target` (`ficus test` keeps Wasm.targetParser)
+-- | the parser of `make --target` (`fmn test` keeps Wasm.targetParser)
 targetParser :: Parser Wasm.Target
 targetParser =
   Parser
@@ -94,7 +94,7 @@ outputProblem target out =
       Just ( "@@ WINDOWS WASM APP\n"
              ++ "--target=win64-wasm builds a Windows .gui app around the WebAssembly page, so it needs --output=NAME.gui:\n"
              ++ "\n"
-             ++ "    ficus make src/Main.fic --output=app.gui --target=win64-wasm\n"
+             ++ "    fmn make src/Main.fmn --output=app.gui --target=win64-wasm\n"
              ++ "\n"
              ++ "For a Windows command line program use --target=win64." )
     (Just Wasm.TargetWin64, OutExe name)
@@ -106,7 +106,7 @@ outputProblem target out =
           Just ( "@@ WINDOWS OUTPUT\n"
                  ++ "The output name " ++ name ++ " ends in .exe, which is a Windows program. To build one, say so:\n"
                  ++ "\n"
-                 ++ "    ficus make src/Main.fic --output=" ++ name ++ " --target=win64" )
+                 ++ "    fmn make src/Main.fmn --output=" ++ name ++ " --target=win64" )
     _ -> Nothing
   where
     windowsOutput =
@@ -114,7 +114,7 @@ outputProblem target out =
       ++ "--target=win64 builds a Windows program, so the output is NAME or NAME.exe (a command line program) or NAME.gui\n"
       ++ "(a desktop app), for example\n"
       ++ "\n"
-      ++ "    ficus make src/Main.fic --output=main --target=win64"
+      ++ "    fmn make src/Main.fmn --output=main --target=win64"
 
 
 -- | --target=win64 without --output, and main is not a Cli.program (whose default is NAME.exe)
@@ -123,8 +123,8 @@ noOutputProblem =
   "@@ WINDOWS OUTPUT\n"
   ++ "main is not a Cli.program, so say what --target=win64 should build: a command line program or a desktop app:\n"
   ++ "\n"
-  ++ "    ficus make src/Main.fic --output=main --target=win64\n"
-  ++ "    ficus make src/Main.fic --output=app.gui --target=win64"
+  ++ "    fmn make src/Main.fmn --output=main --target=win64\n"
+  ++ "    fmn make src/Main.fmn --output=app.gui --target=win64"
 
 
 -- | the Windows file of an output name: NAME, NAME.exe and NAME.gui all give NAME.exe
@@ -147,19 +147,19 @@ data Cc =
     }
 
 
--- | the compiler: --cc, else $FICUS_CC (either one is then the only candidate), else the first from PATH. It must be a
+-- | the compiler: --cc, else $FIRMIANA_CC (either one is then the only candidate), else the first from PATH. It must be a
 -- mingw-w64 compiler for x86-64 that uses the UCRT. Left = the report.
--- WIN-D3: on Windows $CC comes after $FICUS_CC, then llvm-mingw beside ficus.exe, then PATH; _prog is then the full path of the file
+-- WIN-D3: on Windows $CC comes after $FIRMIANA_CC, then llvm-mingw beside fmn.exe, then PATH; _prog is then the full path of the file
 resolve :: Maybe String -> IO (Either String Cc)
 resolve flag =
-  do  env <- Env.lookupEnv "FICUS_CC"
+  do  env <- Env.lookupEnv "FIRMIANA_CC"
       cc <- if WinHost.onWindows then Env.lookupEnv "CC" else return Nothing
       flagWords <- traverse WinHost.commandWords flag
       envWords <- traverse WinHost.commandWords env
       ccWords <- traverse WinHost.commandWords cc
       case (flagWords, envWords, ccWords) of
         (Just (p : more), _, _) -> explicit "--cc" (Cc p more)
-        (_, Just (p : more), _) -> explicit "FICUS_CC" (Cc p more)
+        (_, Just (p : more), _) -> explicit "FIRMIANA_CC" (Cc p more)
         (_, _, Just (p : more)) -> explicit "CC" (Cc p more)
         _ | WinHost.onWindows -> beside
           | otherwise -> fromPath candidates
@@ -250,7 +250,7 @@ noCrossCompiler why =
   ++ "\n"
   ++ "    https://github.com/mstorsjo/llvm-mingw/releases/tag/20261202\n"
   ++ "\n"
-  ++ "unpack it, and put its bin directory on PATH, or name the compiler with --cc (or in FICUS_CC):\n"
+  ++ "unpack it, and put its bin directory on PATH, or name the compiler with --cc (or in FIRMIANA_CC):\n"
   ++ "\n"
   ++ "    --cc=DIR/bin/x86_64-w64-mingw32-clang"
 
@@ -269,8 +269,8 @@ precheck flag =
 harden :: Cc -> FilePath -> IO NativeHarden.Harden
 harden cc scratch =
   do  Dir.createDirectoryIfMissing True scratch
-      let src = scratch FP.</> "ficus-win-probe.c"
-          exe = scratch FP.</> "ficus-win-probe.exe"
+      let src = scratch FP.</> "firmiana-win-probe.c"
+          exe = scratch FP.</> "firmiana-win-probe.exe"
           try args =
             do  result <- E.try (Proc.readProcessWithExitCode (_prog cc)
                                    (_more cc ++ ["-std=c99", "-O2", "-Werror"] ++ args ++ [src, "-o", exe, "-static"]) "")
@@ -294,7 +294,7 @@ harden cc scratch =
 
 
 -- | the manifest of a Windows program, compiled by windres to the object `base`.res.o. It sets the process code page to UTF-8
--- (paths of fopen and friends). A .gui also gets what the GUI host's window needs (gui-host src/w32/ficgui.manifest)
+-- (paths of fopen and friends). A .gui also gets what the GUI host's window needs (gui-host src/w32/fmngui.manifest)
 manifestObject :: Cc -> Bool -> FilePath -> IO (Either String FilePath)
 manifestObject cc gui base =
   do  let rc = base FP.<.> "rc"
@@ -424,7 +424,7 @@ compileTo flag debug parts cFile exe objects linkFlags =
                           title = "@@ C COMPILER FAILED"
                           why = "The C compiler failed on the generated C, so there is no executable " ++ exe ++ ".\n"
                                 ++ "\n"
-                                ++ "This is probably a bug in Ficus."
+                                ++ "This is probably a bug in Firmiana."
                       compiled <- if null parts then return (Right [cFile]) else NativeSplit.compileParts (_prog cc) first parts
                       let files = either (const []) id compiled
                           args = first ++ files ++ objects ++ [resource, "-o", exe]

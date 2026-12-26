@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """trace.py -- where the time of a farmed count goes (MT-MEASURE).
 
-  trace.py ONE_THREAD.trace [N:WORKERS.trace ...]      outputs of `pagetrace` with FIC_WORKERS=0 and with N workers
+  trace.py ONE_THREAD.trace [N:WORKERS.trace ...]      outputs of `pagetrace` with FMN_WORKERS=0 and with N workers
 
 For each run with workers, speed-up = N * serial * filled * even cost, where the parts lost are
   serial   time outside the farm (tables before it, last terms after it), all on the loop thread
   idle     workers without a piece inside the farm: nothing queued for them (pinned pieces, the ordered window)
   cost     the same pieces take longer beside each other (clock rate, shared caches and memory, SMT)
 Then the schedules, simulated with the one-thread piece times (cost of a piece unchanged, no overhead). "pinned" is
-Farm.fic on today's placement: piece i on worker i mod N, 24 under way, the next one started when the oldest is merged.
+Farm.fmn on today's placement: piece i on worker i mod N, 24 under way, the next one started when the oldest is merged.
   today               an await is a message to the ended piece's worker, read between turns; a turn runs all it has queued
-  inbox after each    FIC_MT_BUDGET 1 in effect: the inbox is read after every piece
+  inbox after each    FMN_MT_BUDGET 1 in effect: the inbox is read after every piece
   at once             an await of an ended piece needs no answer from its worker
   shared              pieces are not pinned: any free worker takes the next one
 """
@@ -32,7 +32,7 @@ def read(path):
 
 def pinned(cost, n, window, direct, whole_turn):
     """The end of the farm with piece i on worker i mod n. `direct`: an await of an ended piece is answered at once;
-    else (fic_mt_ops.h) it goes to the inbox of the piece's worker, which reads it only between two turns.
+    else (fmn_mt_ops.h) it goes to the inbox of the piece's worker, which reads it only between two turns.
     `whole_turn`: a turn runs every queued piece (the budget of 64 steps is never reached), else one piece."""
     m = len(cost)
     inbox, queue, idle = [[] for _ in range(n)], [[] for _ in range(n)], [True] * n
@@ -158,7 +158,7 @@ def main():
             per[i % n] += b - a
         head = pieces[0][1] - p["ready"]
         print("%2d workers: total %.0f ms, speed-up %.2f; serial %.1f%% of the time, idle %.1f%% of the workers' farm time, "
-              "pieces cost %.2f times one thread's; pinned (FIC_MT_PIN=1): busiest worker %.0f ms, least busy %.0f; piece 0 ends %.0f ms into the farm"
+              "pieces cost %.2f times one thread's; pinned (FMN_MT_PIN=1): busiest worker %.0f ms, least busy %.0f; piece 0 ends %.0f ms into the farm"
               % (n, t, total / t, 100 * (t - farm) / t, 100 * (1 - busy / (n * farm)), busy / work, max(per), min(per), head))
         w, z = waste(pieces, n, p["merged"])
         print("   idle worker time %.0f ms: %.0f ms (%.0f%%) while a spawned piece waited behind a busy worker, %.0f ms while none waited; "

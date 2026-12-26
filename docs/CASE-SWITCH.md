@@ -1,16 +1,16 @@
 # CASE-sw: `switch (tag)` for `case` on custom types
 
-Status: measured and implemented (branch feat/case-sw, binary elmficCS2; CS1 had no GCC pragma). Module `Ficus.Mono.CaseSwitch`, called from
-`CGen.genCase`; `FICUS_NO_CASESW=1` restores the chain.
+Status: measured and implemented (branch feat/case-sw, binary elmficCS2; CS1 had no GCC pragma). Module `Firmiana.Mono.CaseSwitch`, called from
+`CGen.genCase`; `FIRMIANA_NO_CASESW=1` restores the chain.
 
 ## Before
 
 `genCase` emitted one nested `if (cond) { .. } else { .. }` per branch; each condition re-reads the tag through the
-header (`((fic_hdr *)(s))->tag == Ku`), followed by the sub-pattern tests.
+header (`((fmn_hdr *)(s))->tag == Ku`), followed by the sub-pattern tests.
 
 ## Benchmark (part A)
 
-`ficus-tests/casesw/gen.py N REPS DIR [ext [runs]]`: a `Msg` with N constructors (shapes by `k % 4`: no argument, Int,
+`firmiana-tests/casesw/gen.py N REPS DIR [ext [runs]]`: a `Msg` with N constructors (shapes by `k % 4`: no argument, Int,
 `Maybe Int` matched as `Just x` / `Nothing` (nested patterns), two Ints; the last N/8 go to a final `_`), an `update`
 folded over 4096 messages, 24414 times (10^8 calls). Message order: uniformly random (16-bit LCG), or "runs" (the
 constructor changes every 16 messages). `casesw/toswitch.py` turns the generated chain into the hand-written switch.
@@ -102,7 +102,7 @@ N = 8..200). Suite check with GCC: only sievestream and wordfreq contain a switc
 0.045 / 0.042 / 0.043 and 0.110 / 0.112 / 0.112 s (no change); the other 11 programs have the same C text.
 
 Pragma check (`casesw/pragma_check.sh`, system GCC 16.2): after the pragma `-ffp-contract=off` still holds (no `vfmadd` for
-`a*b+c` with `-mfma`; the control with `-ffp-contract=fast` has one), -O2 still applies (the code of `fic_main` after the
+`a*b+c` with `-mfma`; the control with `-ffp-contract=fast` has one), -O2 still applies (the code of `fmn_main` after the
 pragma equals the build without the pragma and with `-fno-jump-tables`), and the `-Wall -Wextra` warnings still appear.
 If a GCC version ever fails this, the fallback is `Native.hs` detecting GCC and adding `-fno-jump-tables`.
 
@@ -115,18 +115,18 @@ The switch is used when 3 or more branches before the first catch-all test the t
 class CRef (tag in the header) or CEnum (the value is the tag); top-level aliases count. Each constructor gets a
 `case` in the order of its first branch. Its branches keep source order as an if chain of their sub-pattern tests
 only. A chain that can fail jumps to the catch-all with `goto d_<s>`; the label is written only when it is used, so
-`-Wall` stays quiet. When there is no catch-all, a failing chain ends in `FIC_UNREACHABLE()`. Elm's first-match
+`-Wall` stays quiet. When there is no catch-all, a failing chain ends in `FMN_UNREACHABLE()`. Elm's first-match
 order is kept because a branch of another constructor cannot match tag K, and nothing after a catch-all is reachable.
 
 Bool never qualifies (2 constructors, no arguments). Literals, String, lists, tuples and records stay chains.
 
 ## Tests
 
-- `ficus-tests/casesw/run.py` (the gate step `casesw`): the benchmarks at N = 4, 8, 16, 60 and 200, random and runs,
+- `firmiana-tests/casesw/run.py` (the gate step `casesw`): the benchmarks at N = 4, 8, 16, 60 and 200, random and runs,
   plus `Edge.elm` (goto fall-through, non-adjacent constructor branches, aliases, a variable catch-all, enum cases,
   case as a value, case in a tail loop). Each program is checked against Elm's output in these builds: switch C with
   gcc and clang at `-Wall -Wextra -pedantic` (no diagnostics), gcc with ASan and UBSan, the chain C, wasm32 with
   and without jump tables, and the pragma present exactly in the switch C. Expected result: 66 ok.
-- Identity: with `FICUS_NO_CASESW=1` the C text equals the merge base build for all 100 a3b-identity compiles and all
+- Identity: with `FIRMIANA_NO_CASESW=1` the C text equals the merge base build for all 100 a3b-identity compiles and all
   66 t1a identity compiles. With the switch on, 13 suite and effects programs and 9 effects3 / e2review programs differ.
   They are listed in `identity-expect.txt`.
