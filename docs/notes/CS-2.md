@@ -1,7 +1,7 @@
 # CS-2: the C of a large program in N files
 
-26 Dec 2026, perf/cs2 on perf/cs5. `make --output=PROG` (not a development build) of a program with more than 4 MB of its own C writes
-`elm-stuff/ficus-native/PROG.parts/program.h` and `partNN.c` (one for each 1.5 MB, 2 to 32) and compiles them side by side.
+26 Dec 2026, perf/cs2 on perf/cs5. `make --output=PROG` (production) of a program with more than 4 MB of its own C writes
+`elm-stuff/ficus-native/PROG.parts/program.h` and `partNN.c` (1.5 MB each, 2 to 32) and compiles them side by side.
 `--output=x.c` is one file, as before. Modules: `Ficus.Mono.CGen.Items` (cuts the finished C into top level items), `CGen.Split` (divides them),
 `NativeSplit` (writes, compiles).
 
@@ -16,7 +16,7 @@
 
 ## Compiling
 
-- The compilers are started together and waited for in order. That needs no thread: the self-hosted compiler does the same on every system (posix_spawn, CreateProcess).
+- The compilers are started together and waited for in order. That needs no thread: the self-hosted compiler does the same (posix_spawn, CreateProcess).
 - Number at a time: processors, but at most (free memory - 1 GB) / 500 MB; measured up to 370 MB each. Linux reads /proc; macOS asks sysctl and
   counts half of the memory; Windows takes NUMBER_OF_PROCESSORS, at most 4. `FICUS_CC_JOBS=N` overrides it, `FICUS_SPLIT_LIMIT=BYTES` the limit.
 - Messages go to a file and are shown when their compiler ends. The first failure stops the others and gives the report of today, with that
@@ -34,8 +34,7 @@ The compiler's own source, 99 MB of C, 32 files, 8 at a time; Ryzen 7840HS (8 co
 | gcc -O2 | 467 s | 61.3 s (48 files) | 58.0, 57.8 s | 54.8, 54.7 s |
 | gcc -O1 | 206 s | 36.7 s | 68.3, 69.1 s | 64.1 s |
 
-Peak of the compilers together: 1.7 GB (clang), 2.9 GB (gcc); as one file gcc takes 8.9 GB. The self-hosted compiler writes the same files and
-gets the same binary. Dividing takes 1.8 s (self-hosted 2.3 s). 64 files are no faster; 20 are slower (36 s).
+Peak of the compilers together: 1.7 GB (clang), 2.9 GB (gcc); as one file gcc takes 8.9 GB. The self-hosted compiler makes the same binary. Dividing takes 1.8 s (self-hosted 2.3 s). 64 files are no faster; 20 are slower (36 s).
 
 Size limit: 6.7 MB of own C as one file takes 25 s (gcc) or 13 s (clang), in 2 files 15 or 7 s; 30 MB takes 111 or 53 s, in 10 files 28 or 13 s.
 At 4 MB one file is about 15 or 8 s. The largest test program has 1.4 MB with the runtime.
