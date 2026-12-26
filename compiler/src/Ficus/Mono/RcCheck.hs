@@ -78,27 +78,33 @@ type CK a = StateT Cx (Either String) a
 -- | the violations of the counting rules in the program, as messages (empty: the program is correct)
 rcCheck :: MProgram -> [String]
 rcCheck program =
-  Timings.timed "check: counts and uniqueness" (\_ -> bodyCheck (const True) program)
+  Timings.timed "check: counts and uniqueness" (\_ -> bodyCheck caps0 (const True) program)
   -- CLO-RET 2: the closures that return slots, and the calls that take them (Ficus.Mono.UnboxClosureCheck)
   ++ Timings.timed "check: closure slots" (\_ -> slotsCheck program)
   -- RANGE-3: the claims of the fast loops (Ficus.Mono.RangeGuardCheck), then the counts and the uniqueness claims with each fast loop
   -- in the place of its loop
   ++ (if Map.null (mpGuards program) then [] else
-        case Timings.timed "check: range guards" (\_ -> RangeGuardCheck.rangeGuardCheck program (captures (mpClones program))) of
-          [] -> map ("fast loop: " ++) (Timings.timed "check: counts, range loops" (\_ -> bodyCheck (`Map.member` mpGuards program) (RangeGuardCheck.fastProgram program)))
+        case Timings.timed "check: range guards" (\_ -> RangeGuardCheck.rangeGuardCheck program caps0) of
+          [] -> map ("fast loop: " ++) (Timings.timed "check: counts, range loops" (\_ -> bodyCheckOf (`Map.member` mpGuards program) (RangeGuardCheck.fastProgram program)))
           errs -> errs)
   -- PT-1: the same for the plain tail loops (Ficus.Mono.StrideGuardCheck)
   ++ (if Map.null (mpStrides program) then [] else
-        case Timings.timed "check: stride guards" (\_ -> StrideGuardCheck.strideGuardCheck program (captures (mpClones program))) of
-          [] -> map ("fast loop: " ++) (Timings.timed "check: counts, stride loops" (\_ -> bodyCheck (`Map.member` mpStrides program) (StrideGuardCheck.strideFastProgram program (captures (mpClones program)))))
+        case Timings.timed "check: stride guards" (\_ -> StrideGuardCheck.strideGuardCheck program caps0) of
+          [] -> map ("fast loop: " ++) (Timings.timed "check: counts, stride loops" (\_ -> bodyCheckOf (`Map.member` mpStrides program) (StrideGuardCheck.strideFastProgram program caps0)))
           errs -> errs)
+  where
+    caps0 = captures (mpClones program)     -- CS-5: once for all the checks of this program
 
 
 -- the checks of the clones that `wanted` names (the uniqueness claims: of all)
-bodyCheck :: (CloneId -> Bool) -> MProgram -> [String]
-bodyCheck wanted program =
+bodyCheckOf :: (CloneId -> Bool) -> MProgram -> [String]
+bodyCheckOf wanted program = bodyCheck (captures (mpClones program)) wanted program
+
+
+-- `caps`: the captured variables of the clones of the program
+bodyCheck :: Map.Map CloneId [(String, Class)] -> (CloneId -> Bool) -> MProgram -> [String]
+bodyCheck caps wanted program =
   let clones = mpClones program
-      caps = captures clones
       byId = Map.fromList [ (mdClone d, d) | d <- clones ]
   in [ msg
      | d <- clones, wanted (mdClone d), Just (mdClone d) /= mpMain program, Just body <- [mdBody d]

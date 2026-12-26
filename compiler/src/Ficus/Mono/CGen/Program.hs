@@ -100,9 +100,10 @@ generateFor native order rcMode program =
     Just root ->
       let
         clones = mpClones program
+        caps = captures clones
         byId0 = Map.fromList [ (mdClone d, d) | d <- clones ]
         mgrs = managerSlots order byId0 root
-        info = Info byId0 (captures clones) (mpUnions program)
+        info = Info byId0 caps (mpUnions program)
                     (Set.fromList (allObjects clones)) (Set.fromList (structsOf clones)) mgrs (mapPairs clones) (mpMembers program)
                     (mpDerived program) (mpOwnMembers program) (BrowserProgram.viewOf byId0 root)
                     (BrowserProgram.extraOf BrowserProgram.urlChangeId byId0 root, BrowserProgram.extraOf BrowserProgram.urlRequestId byId0 root) (mpUnique program) (Erase.repsOf (Map.union (Sized.sizedEnums (mpUnions program)) (Map.map usEnum (mpUnions program))) (mpUnions program)) (if rcMode then mpGuards program else Map.empty)
@@ -110,7 +111,7 @@ generateFor native order rcMode program =
                     (mpSlots program)
                     -- GG-1 rule 1: the fast loops F of the stride guards (the loop as it is runs when F does not)
                     (LeafInline.hotLeaves clones (mpMain program) [ Maybe.maybeToList (mdBody f) | (_, f) <- Map.elems strided ])
-        strided = if rcMode then Map.intersectionWith (,) (mpStrides program) (StrideGuardCheck.strideFastDefs program (captures clones)) else Map.empty
+        strided = if rcMode then Map.intersectionWith (,) (mpStrides program) (StrideGuardCheck.strideFastDefs program caps) else Map.empty
         -- by name: gFast and gMt are both Bool (RANGE-3 review, N1), and a field left out is an error (see the top)
         g0 = G { gOut = [], gDone = [], gWords = Pieces.noWords, gIndent = 0, gTmp = 0, gErrors = [], gSelf = Nothing, gSelfParams = [], gLooped = False, gWhere = ""
                , gHelpers = Map.empty, gPending = [], gProtos = [], gExtraObjs = Set.empty, gExtraStructs = Set.empty, gNullary = Set.empty
