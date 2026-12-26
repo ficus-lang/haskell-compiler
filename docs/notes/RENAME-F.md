@@ -7,11 +7,12 @@ throw-away; the script and this note are the result.
 
 `integ/dec37` is the first attempt (command `firmiana`); it is kept and not used. In `integ/dec37b`:
 
-- **P** = `b1811278e`: integ/dec36 608a06ee3 + perf/cs5 + fix/stack-msg + `#define FIC_DEV 1` in development C + the
+- **P** = `d29f342f8`: integ/dec36 608a06ee3 + perf/cs5 + fix/stack-msg + `#define FIC_DEV 1` in development C + the
   script (with `FIRMIGUI` and the command `fmn`) + perf/cs2 775ef5ae2 with fix/post54 (which has fix/lettime-limit).
-  Built as `bin/elmficINTEG37P2`.
-- **R** = `0e2654be8`: `bash rename/firmiana.sh --apply` on P, nothing by hand.
-- After R, hand edits: the identity steps, `rename/outside.sh`, labels and the al1c binary (`elmficINTEG37c`),
+  `bin/elmficINTEG37P2` (b1811278e) has the same compiler
+  sources.
+- **R** = `16ef83200`: `bash rename/firmiana.sh --apply` on P, nothing by hand.
+- After R, hand edits: the identity steps, `rename/outside.sh`, labels and the al1c binary (`elmficINTEG37d`),
   `nq/post-steps.txt` (with `csplit`), two expected hashes, the include order in `float_format.py`.
 - `integ/dec37b-trial` (66826f565) is the same work before perf/cs2; R there was `9b135aed6`.
 
@@ -33,7 +34,7 @@ Still to do, after `ficus-post-54` has finished, in this order:
    ```
 
    then start `nq/run.sh` again. The list is that of `ficus-post-54` plus `stackmsg` and `csplit` (post-54 named `fixedpoint devself
-   winself` a second time after `summary`; here each step runs once). `stress.sh` takes `bin/elmficINTEG37c`.
+   winself` a second time after `summary`; here each step runs once). `stress.sh` takes `bin/elmficINTEG37d`.
 
 ## What `rename/outside.sh` does
 
@@ -62,10 +63,10 @@ be built, the steps fail.
 On the branch, with a clean tree:
 
 ```sh
-git merge b1811278e              # P: the last commit before the rename; resolve as usual
+git merge d29f342f8              # P: the last commit before the rename; resolve as usual
 bash rename/firmiana.sh --apply
 git commit -m 'Rename Ficus to Firmiana (rename/firmiana.sh --apply)'
-git merge -s ours 0e2654be8      # R: records it as merged; the tree already has its content
+git merge -s ours 16ef83200      # R: records it as merged; the tree already has its content
 git merge ficus                  # whatever came after R
 ```
 
@@ -98,6 +99,8 @@ tree; `firmiana-tests/` when going back): the script refuses to apply over such 
   repository `ficus-git-install-test`.
 - The 8-byte magic of a `.gui` trailer: `FICUSGUI` to `FIRMIGUI`.
 - Report header lines (`-- TITLE ---- file`) lose a dash per added letter.
+- A name recognised by byte values: `CGen/Items.hs` (CS-2) knows `fic_x12` by `f` (102) and `i` (105); without the
+  fixed place every divided build of the renamed compiler fails in the C compiler.
 - Fixed places (`FIXUPS`): `impl[6:]` in `bigint/bench/bench.py` becomes `impl[9:]`, a length of the name written as a
   number; `CGen/LiteralGuard.hs` and `t5/src/T5/Embedded.hs` spell `fic_` one character at a time (`"f" : "i" : "c" : "_"`).
   `--apply` stops if one no longer applies, or if a new letter-by-letter spelling is left.
