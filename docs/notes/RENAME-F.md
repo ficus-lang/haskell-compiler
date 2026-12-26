@@ -12,11 +12,12 @@ throw-away; the script and this note are the result.
   `bin/elmficINTEG37P2` (b1811278e) has the same compiler
   sources.
 - **R** = `16ef83200`: `bash rename/firmiana.sh --apply` on P, nothing by hand.
-- After R, hand edits: the identity steps, `rename/outside.sh`, labels and the al1c binary (`elmficINTEG37d`),
+- After R, hand edits: the identity steps, `rename/outside.sh`, labels and the al1c binary (`elmficINTEG37e`),
   `nq/post-steps.txt` (with `csplit`), two expected hashes, the include order in `float_format.py`.
+- fix/post54 44b7322fa (stdout is flushed before a note on stderr) is merged after R.
 - `integ/dec37b-trial` (66826f565) is the same work before perf/cs2; R there was `9b135aed6`.
 
-Still to do, after `ficus-post-54` has finished, in this order:
+Still to do, after `ficus-post-54` and its rerun `post54fix` have finished, in this order:
 
 1. Stop the night worker (`nq/run.sh --until 07:00`). `nq/jobs` and `nq/running` must be empty; `nq/` scripts are
    renamed, and a running shell script must not change under it. The held job `regr1b-affected` cannot run under the
@@ -34,7 +35,7 @@ Still to do, after `ficus-post-54` has finished, in this order:
    ```
 
    then start `nq/run.sh` again. The list is that of `ficus-post-54` plus `stackmsg` and `csplit` (post-54 named `fixedpoint devself
-   winself` a second time after `summary`; here each step runs once). `stress.sh` takes `bin/elmficINTEG37d`.
+   winself` a second time after `summary`; here each step runs once). `stress.sh` takes `bin/elmficINTEG37e`.
 
 ## What `rename/outside.sh` does
 
