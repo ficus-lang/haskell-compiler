@@ -29,47 +29,58 @@ import Firmiana.Mono.ReuseYield (freshClones)
 
 import Firmiana.Mono.Rc.Base (RS(..), Ctx(..))
 import Firmiana.Mono.Rc.Walk (rc)
+import qualified ThreadSafe.Workers as Workers
 
 
 
 -- | the program with counts; the root (`main = Platform.worker ...`) is left alone
-rcProgram :: MProgram -> Either [String] MProgram
-rcProgram = fst . rcProgramStats
+rcProgram :: MProgram -> IO (Either [String] MProgram)
+rcProgram = fmap fst . rcProgramStats
 
 
 -- | the program with counts, and (E1p) the splits per clone: (clone, definition name, number of splits), clones without a split left out
-rcProgramStats :: MProgram -> (Either [String] MProgram, [(CloneId, String, Int)])
+rcProgramStats :: MProgram -> IO (Either [String] MProgram, [(CloneId, String, Int)])
 rcProgramStats = rcProgramStatsWith Nothing
 
 
 -- | the same, with the n-th fault in the moved reads (`FIRMIANA_RC_MUTATE=oN`, Firmiana.Mono.ReadOrderFault), which the checker must reject
-rcProgramStatsWith :: Maybe Int -> MProgram -> (Either [String] MProgram, [(CloneId, String, Int)])
+rcProgramStatsWith :: Maybe Int -> MProgram -> IO (Either [String] MProgram, [(CloneId, String, Int)])
 rcProgramStatsWith fault program0 =
   let clones0 = Timings.timed "rc: borrow inference" (\_ -> inferBorrow (mpUnions program0) (mpMain program0) (mpClones program0))
       caps = captures clones0
       -- READ-ORDER: reads before the use that consumes the value, within one expression (Firmiana.Mono.ReadOrder), and their checker
       reordered = if readOrderOn then readOrder (mpMain program0) caps (ownCtx Set.empty caps clones0) clones0 else Map.empty
   in case maybe (Just reordered) (`readOrderFault` reordered) fault of
-       Nothing -> (Left ["FIRMIANA_RC_MUTATE: there is no moved read fault number " ++ maybe "" show fault], [])
+       Nothing -> return (Left ["FIRMIANA_RC_MUTATE: there is no moved read fault number " ++ maybe "" show fault], [])
        Just moved ->
          case readOrderCheck caps clones0 moved of
            [] -> insertCounts program0 caps clones0 moved
-           errs -> (Left errs, [])
+           errs -> return (Left errs, [])
 
 
 -- the counts, in the clones with the bodies of `moved` in the place of theirs
-insertCounts :: MProgram -> Map.Map CloneId [(String, Class)] -> [MDef] -> Map.Map CloneId MDef -> (Either [String] MProgram, [(CloneId, String, Int)])
+insertCounts :: MProgram -> Map.Map CloneId [(String, Class)] -> [MDef] -> Map.Map CloneId MDef -> IO (Either [String] MProgram, [(CloneId, String, Int)])
 insertCounts program0 caps clones0 moved =
   let clones = if Map.null moved then clones0 else [ Map.findWithDefault d (mdClone d) moved | d <- clones0 ]
       program = program0 { mpClones = clones }
       byId = Map.fromList [ (mdClone d, d) | d <- clones ]
       ctx = Ctx byId caps (ownCtx (freshClones clones) caps clones) Map.empty Map.empty Set.empty Set.empty (SplitFacts caps byId) leafSplitOn
-      counted = [ rcDef ctx (mpMain program) d | d <- clones ]
-      clones' = [ d | (d, _, _) <- counted ]
-      errs = concat [ es | (_, es, _) <- counted ]
-      splits = concat [ ss | (_, _, ss) <- counted ]
-      stats = [ (c, n, length g) | g@((c, n) : _) <- List.group splits ]
-  in (if null errs then Right (keepProgram program { mpClones = clones' }) else Left errs, stats)
+      counts = Counts . map (rcDef ctx (mpMain program))
+  in
+  do  counted <- fmap (concatMap (\(Counts ds) -> ds)) (Workers.mapParts evaluated counts clones)
+      let errs = concat [ es | (_, es, _) <- counted ]
+          splits = concat [ ss | (_, _, ss) <- counted ]
+          stats = [ (c, n, length g) | g@((c, n) : _) <- List.group splits ]
+      return (if null errs then Right (keepProgram program { mpClones = [ d | (d, _, _) <- counted ] }) else Left errs, stats)
+
+
+-- | what a worker makes of some clones (ThreadSafe.Workers)
+newtype Counts = Counts [(MDef, [String], [(CloneId, String)])]
+
+
+evaluated :: Counts -> ()
+evaluated (Counts ds) =
+  Timings.clones [ d | (d, _, _) <- ds ] `seq` Timings.texts (concat [ es ++ map snd ss | (_, es, ss) <- ds ])
 
 
 -- | one clone with counts, the errors and the splits, both in order. The names `rc_N` and `_spN` count from 0 in each clone (CS-7), so

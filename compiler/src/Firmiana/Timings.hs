@@ -22,6 +22,8 @@ module Firmiana.Timings
   , report
   , program
   , text
+  , clones
+  , texts
   )
   where
 
@@ -155,6 +157,15 @@ program = rnf
 
 text :: String -> ()
 text s = rnf (length s)
+
+
+-- | CS-7: the same for the results of ThreadSafe.Workers
+clones :: [MDef] -> ()
+clones = rnf
+
+
+texts :: [String] -> ()
+texts = rnf
 
 
 deriving instance Generic CloneId

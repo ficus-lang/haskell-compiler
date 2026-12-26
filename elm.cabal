@@ -654,6 +654,7 @@ executable fmn
         ThreadSafe.Context
         ThreadSafe.Fork
         ThreadSafe.Progress
+        ThreadSafe.Workers
         ThreadSafe.Writes
 
         -- helpers

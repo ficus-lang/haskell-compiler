@@ -146,12 +146,11 @@ uniqueExpr claims names = go
         _ -> False
 
 
--- | the violations of the uniqueness claims (empty: every claim is proved). `caps`: the captured variables of each lifted clone.
-hoistCheck :: MProgram -> Map.Map CloneId [(String, Class)] -> [String]
+-- | the first violation of the uniqueness claims in a clone (none: its claims are proved). `caps`: the captured variables of each lifted
+-- clone. Give it the first two arguments once: the tables of the program are made there (CS-7)
+hoistCheck :: MProgram -> Map.Map CloneId [(String, Class)] -> MDef -> [String]
 hoistCheck program caps =
-  [ "hoist check: " ++ mdName d ++ " (c" ++ show n ++ "): " ++ err
-  | d <- mpClones program, let CloneId n = mdClone d
-  , err <- take 1 (checkClone d) ]
+  \d -> let CloneId n = mdClone d in map (("hoist check: " ++ mdName d ++ " (c" ++ show n ++ "): ") ++) (take 1 (checkClone d))
   where
     claims = mpUnique program
     byId = Map.fromList [ (mdClone d, d) | d <- mpClones program ]

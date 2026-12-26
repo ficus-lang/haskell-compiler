@@ -4,7 +4,8 @@ module Firmiana.Mono.CGen.Closures
   ( maxArity
   , closureClones
   , closureClonesOf
-  , closureSection
+  , closureTypes
+  , genClosure
   , closureValue
   )
   where
@@ -23,7 +24,7 @@ import Firmiana.Mono.Distinct (distinctOn)
 import Firmiana.Mono.Ir
 import Firmiana.Mono.Layout
 
-import Firmiana.Mono.CGen.Base (G(..), CG, Info(..), emit, settle, indented, local, failWith, fresh, isFunction, restart)
+import Firmiana.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, local, failWith, fresh, isFunction, restart)
 import Firmiana.Mono.CGen.CText (functionName, cloneComment, abiClass, wordSel, wordMk)
 import Firmiana.Mono.CGen.Values (sitePre, sitePost, adapt, adaptOwn, siteName)
 import Firmiana.Mono.CGen.ClosureChain (chainLayouts, emitChain)
@@ -97,104 +98,107 @@ capLayouts info ds =
   distinctOn capType [ l | d <- ds, let l = capLayout (Map.findWithDefault [] (mdClone d) (iCaptured info)), not (null l) ]
 
 
--- the stubs, code descriptors and static closures, after the prototypes of the clones they call
-closureSection :: Info -> [MDef] -> CG ()
-closureSection info ds =
-  do  forM_ (distinctOn capType (capLayouts info ds ++ chainLayouts ds)) $ \l ->
-        emit (objectDefWith "const fmn_code *code; " (capType l) [ fc | (_, _, fc) <- l ])
-      forM_ ds $ \d ->
-        do  modify' (\g -> g { gWhere = functionName d, gSite = siteName d })
-            restart
-            let caps = Map.findWithDefault [] (mdClone d) (iCaptured info)
-            let layout = capLayout caps
-            -- CLO-RET 2: the entries of a closure that returns slots are its worker's (CGen.ClosureSlots)
-            slots <- ClosureSlots.entered info d
-            let target = maybe d (\(w, _, _) -> w) slots
-                cellBy = fmap (\(_, _, b) -> b) slots
-            let ps = mdParams target
-            when (null ps) $
-              void' (failWith "a closure of 0 parameters")
-            emit (cloneComment d)
-            -- CLO-RET: with a typed entry, the body below is that entry's and `stubName` boxes its struct (ClosureRet.boxEntry)
-            sigs <- gets gRets
-            let sig = maybe (ClosureRet.sigOf (length ps) (mdResult d) sigs) (\(_, s, _) -> Just s) slots
-                typed n = if sig == Nothing then n else n ++ "r"
-                retType = if sig == Nothing then "fmn_word " else classType (mdResult target) ++ " "
-                params = concat [ ", fmn_word a" ++ show i | (i, _) <- zip [0 :: Int ..] ps ]
-            emit ("static " ++ retType ++ typed (stubName d) ++ "(fmn_ref self" ++ params ++ ") {")
-            indented $
-              do  emit "(void)self;"
-                  capVals <-
-                    if null layout then return []
-                    else
-                      do  emit (capType layout ++ " *s = (" ++ capType layout ++ " *)self;")
-                          forM caps $ \(n, _) ->
-                            case [ i | (i, (m, _, _)) <- zip [0 :: Int ..] layout, m == n ] of
-                              i : _ -> return (fieldRead classType [ fc | (_, _, fc) <- layout ] i "s")
-                              [] -> failWith "internal: a captured variable is not in the closure layout"
-                  -- the entry takes every argument owned: an argument the function only borrows is dropped after the call (S3, f_entry)
-                  let owns = zip3 [0 :: Int ..] ps (paramOwns target)
-                  vals <- forM owns (\(i, (_, pc), o) ->
-                            let w = "a" ++ show i ++ wordSel pc
-                            in if o == Borrowed then adapt (abiClass pc) pc w else adaptOwn (abiClass pc) pc w)
-                  let drops = [ "fmn_drop(a" ++ show i ++ ".p);" | (i, (_, pc), o) <- owns, o == Borrowed, abiClass pc == CRef ]
-                  let call = functionName target ++ "(" ++ List.intercalate ", " (capVals ++ vals) ++ ")"
-                  res <-
-                    if null drops then return call
-                    else do { rv <- fresh "rv"; emit (classType (mdResult target) ++ " " ++ rv ++ " = " ++ call ++ ";"); mapM_ emit drops; return rv }
-                  if sig == Nothing
-                    then
-                      do  r <- adaptOwn (mdResult d) (abiClass (mdResult d)) res
-                          emit ("return " ++ wordMk (mdResult d) r ++ ";")
-                    else emit ("return " ++ ClosureSlots.returned info (mdResult target) res ++ ";")
-            emit "}"
-            when (sig /= Nothing) $
-              ClosureRet.boxEntry cellBy (stubName d) (typed (stubName d)) (length ps) (mdResult target)
-            rcMode <- gets gRc
-            -- S7 part 3 (Firmiana.Mono.Twin): the entry of a call that consumes a closure object nobody else holds: the captured values are
-            -- taken out of the object (their counts pass to the twin, which owns them), the object is freed (its shell only), the twin runs
-            ownEntry <-
-              case mdTwin target >>= \t -> Map.lookup t (iClones info) of
-                Just twin | rcMode, not (null layout), length ps <= maxArity ->
-                  do  emit ("static " ++ retType ++ typed (stubName d ++ "_own") ++ "(fmn_ref self" ++ params ++ ") {")
-                      indented $
-                        do  emit (capType layout ++ " *s = (" ++ capType layout ++ " *)self;")
-                            capVals <- forM caps $ \(n, cc) ->
-                              case [ i | (i, (m, _, _)) <- zip [0 :: Int ..] layout, m == n ] of
-                                i : _ -> do { t <- fresh "cv"; emit (classType cc ++ " " ++ t ++ " = " ++ fieldRead classType [ fc | (_, _, fc) <- layout ] i "s" ++ ";"); return t }
-                                [] -> failWith "internal: a captured variable is not in the closure layout"
-                            emit "FMN_STAT(fmn_n_clo_steal++);"
-                            emit "fmn_free_obj(self);"
-                            let owns = zip3 [0 :: Int ..] (mdParams twin) (paramOwns twin)
-                            vals <- forM owns (\(i, (_, pc), o) ->
-                                      let w = "a" ++ show i ++ wordSel pc
-                                      in if o == Borrowed then adapt (abiClass pc) pc w else adaptOwn (abiClass pc) pc w)
-                            let drops = [ "fmn_drop(a" ++ show i ++ ".p);" | (i, (_, pc), o) <- owns, o == Borrowed, abiClass pc == CRef ]
-                            let call = functionName twin ++ "(" ++ List.intercalate ", " (capVals ++ vals) ++ ")"
-                            res <-
-                              if null drops then return call
-                              else do { rv <- fresh "rv"; emit (classType (mdResult twin) ++ " " ++ rv ++ " = " ++ call ++ ";"); mapM_ emit drops; return rv }
-                            if sig == Nothing
-                              then
-                                do  r <- adaptOwn (mdResult twin) (abiClass (mdResult twin)) res
-                                    emit ("return " ++ wordMk (mdResult twin) r ++ ";")
-                              else emit ("return " ++ ClosureSlots.returned info (mdResult twin) res ++ ";")
-                      emit "}"
-                      when (sig /= Nothing) $
-                        ClosureRet.boxEntry cellBy (stubName d ++ "_own") (typed (stubName d ++ "_own")) (length ps) (mdResult twin)
-                      return (stubName d ++ "_own")
-                _ -> return "0"
-            -- CLOSURE-N: a closure of more than 9 parameters has code of arity 9 that returns the closure of the rest (ClosureChain)
-            (entry, arity) <-
-              if length ps <= maxArity then return (stubName d, length ps)
-              else do { e <- emitChain capType d (stubName d) (stubName d); return (e, maxArity) }
-            let ownWord = if ownEntry == "0" then "0" else "(void (*)(void))" ++ ownEntry
-                typedEntries = fmap (\s -> (s, typed (stubName d), if ownEntry == "0" then "0" else typed ownEntry)) sig
-            emit (ClosureRet.descriptor rcMode (codeName d) entry arity ownWord typedEntries)
-            when (null layout) $
-              emit ("static fmn_clo " ++ cloName d ++ " = { { FMN_IMMORTAL, FMN_TAG_CLOSURE, 0, 0 }, &" ++ codeName d ++ " };")
-            emit ""
-            settle
+-- the closure objects, before the closures themselves
+closureTypes :: Info -> [MDef] -> CG ()
+closureTypes info ds =
+  forM_ (distinctOn capType (capLayouts info ds ++ chainLayouts ds)) $ \l ->
+    emit (objectDefWith "const fmn_code *code; " (capType l) [ fc | (_, _, fc) <- l ])
+
+
+-- the stub, code descriptor and static closure of a clone, after the prototypes of the clones it calls
+genClosure :: Info -> MDef -> CG ()
+genClosure info d =
+  do  modify' (\g -> g { gWhere = functionName d, gSite = siteName d })
+      restart
+      let caps = Map.findWithDefault [] (mdClone d) (iCaptured info)
+      let layout = capLayout caps
+      -- CLO-RET 2: the entries of a closure that returns slots are its worker's (CGen.ClosureSlots)
+      slots <- ClosureSlots.entered info d
+      let target = maybe d (\(w, _, _) -> w) slots
+          cellBy = fmap (\(_, _, b) -> b) slots
+      let ps = mdParams target
+      when (null ps) $
+        void' (failWith "a closure of 0 parameters")
+      emit (cloneComment d)
+      -- CLO-RET: with a typed entry, the body below is that entry's and `stubName` boxes its struct (ClosureRet.boxEntry)
+      sigs <- gets gRets
+      let sig = maybe (ClosureRet.sigOf (length ps) (mdResult d) sigs) (\(_, s, _) -> Just s) slots
+          typed n = if sig == Nothing then n else n ++ "r"
+          retType = if sig == Nothing then "fmn_word " else classType (mdResult target) ++ " "
+          params = concat [ ", fmn_word a" ++ show i | (i, _) <- zip [0 :: Int ..] ps ]
+      emit ("static " ++ retType ++ typed (stubName d) ++ "(fmn_ref self" ++ params ++ ") {")
+      indented $
+        do  emit "(void)self;"
+            capVals <-
+              if null layout then return []
+              else
+                do  emit (capType layout ++ " *s = (" ++ capType layout ++ " *)self;")
+                    forM caps $ \(n, _) ->
+                      case [ i | (i, (m, _, _)) <- zip [0 :: Int ..] layout, m == n ] of
+                        i : _ -> return (fieldRead classType [ fc | (_, _, fc) <- layout ] i "s")
+                        [] -> failWith "internal: a captured variable is not in the closure layout"
+            -- the entry takes every argument owned: an argument the function only borrows is dropped after the call (S3, f_entry)
+            let owns = zip3 [0 :: Int ..] ps (paramOwns target)
+            vals <- forM owns (\(i, (_, pc), o) ->
+                      let w = "a" ++ show i ++ wordSel pc
+                      in if o == Borrowed then adapt (abiClass pc) pc w else adaptOwn (abiClass pc) pc w)
+            let drops = [ "fmn_drop(a" ++ show i ++ ".p);" | (i, (_, pc), o) <- owns, o == Borrowed, abiClass pc == CRef ]
+            let call = functionName target ++ "(" ++ List.intercalate ", " (capVals ++ vals) ++ ")"
+            res <-
+              if null drops then return call
+              else do { rv <- fresh "rv"; emit (classType (mdResult target) ++ " " ++ rv ++ " = " ++ call ++ ";"); mapM_ emit drops; return rv }
+            if sig == Nothing
+              then
+                do  r <- adaptOwn (mdResult d) (abiClass (mdResult d)) res
+                    emit ("return " ++ wordMk (mdResult d) r ++ ";")
+              else emit ("return " ++ ClosureSlots.returned info (mdResult target) res ++ ";")
+      emit "}"
+      when (sig /= Nothing) $
+        ClosureRet.boxEntry cellBy (stubName d) (typed (stubName d)) (length ps) (mdResult target)
+      rcMode <- gets gRc
+      -- S7 part 3 (Firmiana.Mono.Twin): the entry of a call that consumes a closure object nobody else holds: the captured values are
+      -- taken out of the object (their counts pass to the twin, which owns them), the object is freed (its shell only), the twin runs
+      ownEntry <-
+        case mdTwin target >>= \t -> Map.lookup t (iClones info) of
+          Just twin | rcMode, not (null layout), length ps <= maxArity ->
+            do  emit ("static " ++ retType ++ typed (stubName d ++ "_own") ++ "(fmn_ref self" ++ params ++ ") {")
+                indented $
+                  do  emit (capType layout ++ " *s = (" ++ capType layout ++ " *)self;")
+                      capVals <- forM caps $ \(n, cc) ->
+                        case [ i | (i, (m, _, _)) <- zip [0 :: Int ..] layout, m == n ] of
+                          i : _ -> do { t <- fresh "cv"; emit (classType cc ++ " " ++ t ++ " = " ++ fieldRead classType [ fc | (_, _, fc) <- layout ] i "s" ++ ";"); return t }
+                          [] -> failWith "internal: a captured variable is not in the closure layout"
+                      emit "FMN_STAT(fmn_n_clo_steal++);"
+                      emit "fmn_free_obj(self);"
+                      let owns = zip3 [0 :: Int ..] (mdParams twin) (paramOwns twin)
+                      vals <- forM owns (\(i, (_, pc), o) ->
+                                let w = "a" ++ show i ++ wordSel pc
+                                in if o == Borrowed then adapt (abiClass pc) pc w else adaptOwn (abiClass pc) pc w)
+                      let drops = [ "fmn_drop(a" ++ show i ++ ".p);" | (i, (_, pc), o) <- owns, o == Borrowed, abiClass pc == CRef ]
+                      let call = functionName twin ++ "(" ++ List.intercalate ", " (capVals ++ vals) ++ ")"
+                      res <-
+                        if null drops then return call
+                        else do { rv <- fresh "rv"; emit (classType (mdResult twin) ++ " " ++ rv ++ " = " ++ call ++ ";"); mapM_ emit drops; return rv }
+                      if sig == Nothing
+                        then
+                          do  r <- adaptOwn (mdResult twin) (abiClass (mdResult twin)) res
+                              emit ("return " ++ wordMk (mdResult twin) r ++ ";")
+                        else emit ("return " ++ ClosureSlots.returned info (mdResult twin) res ++ ";")
+                emit "}"
+                when (sig /= Nothing) $
+                  ClosureRet.boxEntry cellBy (stubName d ++ "_own") (typed (stubName d ++ "_own")) (length ps) (mdResult twin)
+                return (stubName d ++ "_own")
+          _ -> return "0"
+      -- CLOSURE-N: a closure of more than 9 parameters has code of arity 9 that returns the closure of the rest (ClosureChain)
+      (entry, arity) <-
+        if length ps <= maxArity then return (stubName d, length ps)
+        else do { e <- emitChain capType d (stubName d) (stubName d); return (e, maxArity) }
+      let ownWord = if ownEntry == "0" then "0" else "(void (*)(void))" ++ ownEntry
+          typedEntries = fmap (\s -> (s, typed (stubName d), if ownEntry == "0" then "0" else typed ownEntry)) sig
+      emit (ClosureRet.descriptor rcMode (codeName d) entry arity ownWord typedEntries)
+      when (null layout) $
+        emit ("static fmn_clo " ++ cloName d ++ " = { { FMN_IMMORTAL, FMN_TAG_CLOSURE, 0, 0 }, &" ++ codeName d ++ " };")
+      emit ""
   where void' act = act >> return ()
 
 

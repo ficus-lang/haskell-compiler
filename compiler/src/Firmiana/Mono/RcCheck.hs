@@ -47,6 +47,7 @@ import Firmiana.Mono.KeepCheck (keepCheck)
 import Firmiana.Mono.Kernel (applyOwnKernel, kernelResultBorrowed, kernelSig, isTakeKernel, setOfTake)
 import Firmiana.Mono.Layout (leavesOf, objSizeClass)
 import Firmiana.Mono.Reuse
+import qualified ThreadSafe.Workers as Workers
 
 
 data V =
@@ -76,49 +77,94 @@ type CK a = StateT Cx (Either String) a
 
 
 -- | the violations of the counting rules in the program, as messages (empty: the program is correct)
-rcCheck :: MProgram -> [String]
+--
+-- CS-7: every clone is checked by itself, so the workers of ThreadSafe.Workers share the clones and the tables' checks. The order of the
+-- messages is that of `messages`, for any number of workers.
+rcCheck :: MProgram -> IO [String]
 rcCheck program =
-  Timings.timed "check: counts and uniqueness" (\_ -> bodyCheck caps0 (const True) program)
-  -- CLO-RET 2: the closures that return slots, and the calls that take them (Firmiana.Mono.UnboxClosureCheck)
-  ++ Timings.timed "check: closure slots" (\_ -> slotsCheck program)
-  -- RANGE-3: the claims of the fast loops (Firmiana.Mono.RangeGuardCheck), then the counts and the uniqueness claims with each fast loop
-  -- in the place of its loop
-  ++ (if Map.null (mpGuards program) then [] else
-        case Timings.timed "check: range guards" (\_ -> RangeGuardCheck.rangeGuardCheck program caps0) of
-          [] -> map ("fast loop: " ++) (Timings.timed "check: counts, range loops" (\_ -> bodyCheckOf (`Map.member` mpGuards program) (RangeGuardCheck.fastProgram program)))
-          errs -> errs)
-  -- PT-1: the same for the plain tail loops (Firmiana.Mono.StrideGuardCheck)
-  ++ (if Map.null (mpStrides program) then [] else
-        case Timings.timed "check: stride guards" (\_ -> StrideGuardCheck.strideGuardCheck program caps0) of
-          [] -> map ("fast loop: " ++) (Timings.timed "check: counts, stride loops" (\_ -> bodyCheckOf (`Map.member` mpStrides program) (StrideGuardCheck.strideFastProgram program caps0)))
-          errs -> errs)
+  messages <$> Workers.mapParts (Timings.texts . messages . (: [])) (merged . map run) ([Slots, Ranges, Strides] ++ map Clone (mpClones program))
   where
+    run job =
+      case job of
+        Clone d -> checkClone d
+        -- CLO-RET 2: the closures that return slots, and the calls that take them (Firmiana.Mono.UnboxClosureCheck)
+        Slots -> none { fTables = Timings.timed "check: closure slots" (\_ -> slotsCheck program) }
+        -- RANGE-3: the claims of the fast loops (Firmiana.Mono.RangeGuardCheck), then the counts and the uniqueness claims with each fast loop
+        -- in the place of its loop
+        Ranges ->
+          if Map.null (mpGuards program) then none else
+            none { fTables =
+              case Timings.timed "check: range guards" (\_ -> RangeGuardCheck.rangeGuardCheck program caps0) of
+                [] -> map ("fast loop: " ++) (Timings.timed "check: counts, range loops" (\_ -> bodyCheckOf (`Map.member` mpGuards program) (RangeGuardCheck.fastProgram program)))
+                errs -> errs }
+        -- PT-1: the same for the plain tail loops (Firmiana.Mono.StrideGuardCheck)
+        Strides ->
+          if Map.null (mpStrides program) then none else
+            none { fTables =
+              case Timings.timed "check: stride guards" (\_ -> StrideGuardCheck.strideGuardCheck program caps0) of
+                [] -> map ("fast loop: " ++) (Timings.timed "check: counts, stride loops" (\_ -> bodyCheckOf (`Map.member` mpStrides program) (StrideGuardCheck.strideFastProgram program caps0)))
+                errs -> errs }
+    checkClone = cloneCheck caps0 (const True) program
     caps0 = captures (mpClones program)     -- CS-5: once for all the checks of this program
+
+
+data Job
+  = Clone MDef
+  | Slots
+  | Ranges
+  | Strides
+
+
+-- | messages by the check that found them
+data Found =
+  Found
+    { fCounts :: [String]
+    , fTails :: [String]
+    , fTakes :: [String]
+    , fKeeps :: [String]
+    , fClaims :: [String]
+    , fTables :: [String]       -- of the slots, the range guards, the stride guards: one job each, in this order in the list of jobs
+    }
+
+
+none :: Found
+none = Found [] [] [] [] [] []
+
+
+merged :: [Found] -> Found
+merged fs =
+  Found (concatMap fCounts fs) (concatMap fTails fs) (concatMap fTakes fs) (concatMap fKeeps fs) (concatMap fClaims fs) (concatMap fTables fs)
+
+
+messages :: [Found] -> [String]
+messages fs =
+  let f = merged fs in fCounts f ++ fTails f ++ fTakes f ++ fKeeps f ++ fClaims f ++ fTables f
 
 
 -- the checks of the clones that `wanted` names (the uniqueness claims: of all)
 bodyCheckOf :: (CloneId -> Bool) -> MProgram -> [String]
-bodyCheckOf wanted program = bodyCheck (captures (mpClones program)) wanted program
+bodyCheckOf wanted program =
+  let check = cloneCheck (captures (mpClones program)) wanted program in messages (map check (mpClones program))
 
 
--- `caps`: the captured variables of the clones of the program
-bodyCheck :: Map.Map CloneId [(String, Class)] -> (CloneId -> Bool) -> MProgram -> [String]
-bodyCheck caps wanted program =
-  let clones = mpClones program
-      byId = Map.fromList [ (mdClone d, d) | d <- clones ]
-  in [ msg
-     | d <- clones, wanted (mdClone d), Just (mdClone d) /= mpMain program, Just body <- [mdBody d]
-     , Left err <- [evalStateT (checkDef d caps body) (Cx Map.empty byId caps Map.empty Map.empty Map.empty)]
-     , let msg = "rc check: " ++ mdName d ++ ": " ++ err ]
-     ++ [ "rc check: " ++ mdName d ++ ": " ++ err
-        | d <- clones, wanted (mdClone d), Just (mdClone d) /= mpMain program, Just body <- [mdBody d], err <- tailCheck byId d body ]
-     ++ [ "rc check: " ++ mdName d ++ ": " ++ err
-        | d <- clones, wanted (mdClone d), Just (mdClone d) /= mpMain program, Just body <- [mdBody d], err <- takeCheck caps body ]
-     -- REUSE-2 2c: the fields that a reuse does not write (Firmiana.Mono.KeepCheck)
-     ++ [ "rc check: " ++ mdName d ++ ": " ++ err
-        | d <- clones, wanted (mdClone d), Just (mdClone d) /= mpMain program, Just body <- [mdBody d], err <- keepCheck body ]
-     -- HOIST-1: the uniqueness claims (Firmiana.Mono.HoistCheck)
-     ++ HoistCheck.hoistCheck program caps
+-- `caps`: the captured variables of the clones of the program. Give it the first three arguments once: the tables are made there
+cloneCheck :: Map.Map CloneId [(String, Class)] -> (CloneId -> Bool) -> MProgram -> MDef -> Found
+cloneCheck caps wanted program =
+  let byId = Map.fromList [ (mdClone d, d) | d <- mpClones program ]
+      claims = HoistCheck.hoistCheck program caps
+      said d err = "rc check: " ++ mdName d ++ ": " ++ err
+  in \d ->
+    case mdBody d of
+      Just body | wanted (mdClone d), Just (mdClone d) /= mpMain program ->
+        Found
+          { fCounts = either (\err -> [said d err]) (const []) (evalStateT (checkDef d caps body) (Cx Map.empty byId caps Map.empty Map.empty Map.empty))
+          , fTails = map (said d) (tailCheck byId d body)
+          , fTakes = map (said d) (takeCheck caps body)
+          , fKeeps = map (said d) (keepCheck body)       -- REUSE-2 2c: the fields that a reuse does not write (Firmiana.Mono.KeepCheck)
+          , fClaims = claims d                           -- HOIST-1: the uniqueness claims (Firmiana.Mono.HoistCheck)
+          , fTables = []
+          }
+      _ -> none { fClaims = claims d }
 
 
 bad :: String -> CK a
