@@ -885,26 +885,32 @@ static int fic_shutdown(void) {
 #  define FIC_STACK_DEFAULTED 1                            /* not the user's choice (fic_mt_work.h, the workers' stacks) */
 #endif
 #endif
+#ifndef FIC_STACK_H                                     /* STACK-MSG: fic_stack.h comes first in a program; not in the runtime's own tests */
+#  define fic_stack_call(f) (f)()
+#  define fic_stack_thread(f, arg) (f)(arg)
+#  define FIC_STACK_ATTR(a) ((void)(a))
+#endif
 #if !defined(FIC_NO_BIG_STACK) && (defined(__unix__) || defined(__APPLE__))
 #include <pthread.h>
 static int (*fic_main_fn)(void);
 static int fic_main_status;
-static void *fic_main_thread(void *arg) { (void)arg; fic_main_status = fic_main_fn(); return NULL; }
+static void *fic_main_thread(void *arg) { (void)arg; fic_main_status = fic_stack_call(fic_main_fn); return NULL; }
 static int fic_run_main(int (*f)(void)) {
   pthread_attr_t attr;
   pthread_t thread;
   fic_main_fn = f;
-  if (pthread_attr_init(&attr) != 0) return f();
+  if (pthread_attr_init(&attr) != 0) return fic_stack_call(f);
+  FIC_STACK_ATTR(&attr);
   if (pthread_attr_setstacksize(&attr, (size_t)FIC_STACK_MB << 20) != 0 || pthread_create(&thread, &attr, fic_main_thread, NULL) != 0) {
     pthread_attr_destroy(&attr);
-    return f();
+    return fic_stack_call(f);
   }
   pthread_attr_destroy(&attr);
   if (pthread_join(thread, NULL) != 0) return 70;
   return fic_main_status;
 }
 #elif !defined(FIC_WIN_MAIN)                           /* WIN-1: on Windows fic_run_main is fic_win.h's */
-static int fic_run_main(int (*f)(void)) { return f(); }
+static int fic_run_main(int (*f)(void)) { return fic_stack_call(f); }
 #endif
 
 /* ---- vectors (the Array standard library as a Vector) --------------------------------

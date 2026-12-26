@@ -291,7 +291,7 @@ static void *fic_mt_worker_entry(void *arg) {
   pthread_mutex_lock(&fic_mt_gate_mu);
   while ((g = fic_mt_gate) == 0) pthread_cond_wait(&fic_mt_gate_cv, &fic_mt_gate_mu);
   pthread_mutex_unlock(&fic_mt_gate_mu);
-  return g == 1 ? fic_mt_worker_main(arg) : NULL;
+  return g == 1 ? fic_stack_thread(fic_mt_worker_main, arg) : NULL;       /* STACK-MSG: fic_stack.h */
 }
 static void fic_mt_gate_set(int g) {
   pthread_mutex_lock(&fic_mt_gate_mu);
@@ -312,6 +312,7 @@ static int fic_mt_threads_start(size_t mb) {
   int e = pthread_attr_init(&at);
   if (e != 0) return e;
   if (mb != 0) e = mb > (size_t)-1 >> 20 ? EINVAL : pthread_attr_setstacksize(&at, mb << 20);
+  FIC_STACK_ATTR(&at);
   fic_mt_gate_set(0);
   for (i = 0; e == 0 && i < fic_mt_nw; i++) {
     e = pthread_create(&fic_mt_ws[i].th, &at, fic_mt_worker_entry, (void *)(uintptr_t)(i + 1));

@@ -51,13 +51,14 @@ __attribute__((constructor)) static void fic_win_init(void) {
 #define FIC_WIN_MAIN 1                                                  /* fic_rt.h then defines no fic_run_main */
 static int (*fic_win_main_fn)(void);
 static int fic_win_main_status;
-static unsigned __stdcall fic_win_main_thread(void *arg) { (void)arg; fic_win_main_status = fic_win_main_fn(); return 0; }
+static int fic_stack_call(int (*f)(void));                              /* STACK-MSG: fic_stack.h, which comes after this file */
+static unsigned __stdcall fic_win_main_thread(void *arg) { (void)arg; fic_win_main_status = fic_stack_call(fic_win_main_fn); return 0; }
 static __attribute__((unused)) int fic_run_main(int (*f)(void)) {
   uintptr_t t;
   fic_win_main_fn = f;
   /* 0x10000: STACK_SIZE_PARAM_IS_A_RESERVATION (address space only, as on Linux) */
   t = _beginthreadex(NULL, (unsigned)FIC_STACK_MB << 20, fic_win_main_thread, NULL, 0x10000u, NULL);
-  if (t == 0) return f();
+  if (t == 0) return fic_stack_call(f);
   WaitForSingleObject((void *)t, 0xFFFFFFFFul);
   CloseHandle((void *)t);
   return fic_win_main_status;
