@@ -63,4 +63,16 @@ CS-7 (elmficINTEG37e).
 
 ## Tests
 
-@@TESTS@@
+Binary: elmficCS7 (4a09d3e9d; later commits change only this note and `cnames.py`). Reference: elmficINTEG37e.
+
+- Old against new C after renaming (`firmiana-tests/cnames.py`), over the suite, the examples and the test and bench
+  programs, native, WASM and JS: 977 the same, 65 refused by both with the same message, no difference.
+  The compiler's own source: 2,380,080 lines the same.
+- Workers 1, 2, 8, 16 and reversed (`16r`, `1r`): one hash for the own source, also from the self-hosted compiler;
+  the programs above with 1 and `16r`: byte identical to the default.
+- `firmiana-tests/workers` (gate step `workers`): errors, order and names; 129 checks, 0 failed.
+- Gate steps passed: workers, csplit, devbuild, tcc, dx0, a3b-identity, iterbid, itereid, e1p-identity, t1a, t1c2, t1c3,
+  rcfaults, hoist1, inlineq. fbip, readorder, rangeguard and strideguard finished with 0 failures; the run was stopped
+  after them, before `gates.sh` printed their verdict lines.
+- Not run by hand: every other step, among them suite, types, lib-rcsan, typed, elmdiff and fixedpoint. They are in the
+  night queue's job `cs7` (all steps the branch affects).
