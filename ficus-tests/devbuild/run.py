@@ -111,7 +111,9 @@ def command(a, t, tmp):
         t.check("development builds leave production C alone", None if read(d, "first.c") == read(d, "again.c") else "first.c and again.c differ")
         t.check("--dev C is not production C", None if read(d, "first.c") != read(d, "dev.c") else "equal")
         rc, o = make(a, d, src, "--output=off.c", env=dict(a.env, **{"FICUS_NO_" + x: "1" for x in OFF}))
-        t.check("--dev C is the C without the %d passes" % len(OFF), o if rc else None if read(d, "off.c") == read(d, "dev.c") else "off.c and dev.c differ")
+        # INTEG-37: a development build also defines FIC_DEV (fic_stack.h's hint): one line, at the top of the C
+        dev = read(d, "dev.c")
+        t.check("--dev C is the C without the %d passes, plus `#define FIC_DEV 1`" % len(OFF), o if rc else None if dev.count(b"#define FIC_DEV 1\n") == 1 and read(d, "off.c") == dev.replace(b"#define FIC_DEV 1\n", b"", 1) else "off.c and dev.c differ")
 
     for name, flags, text in [
             ("--dev --optimize", ["--dev", "--optimize", "--output=no"], "TWO KINDS OF BUILD"),
