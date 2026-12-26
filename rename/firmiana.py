@@ -21,13 +21,16 @@ PROTECT = [
     # things that exist on GitHub under the old name, and commits of the past
     r"ficus-lang/linear-algebra@[0-9a-f]+", r"ficus-git-install-test",
     # git branch names
-    r"feat/repl-fic", r"origin/ficus(?![-\w./])",
+    r"feat/repl-fic",
+    # a pair of the branch and its remote (before the remote alone, which would hide it), a range up to a branch
+    r'(?<=\(")ficus(?=", "origin/ficus")', r"(?<==)ficus(?=\.\.\.)", r"(?<=On )ficus(?= \(after)",
+    r"origin/ficus(?![-\w./])",
     r"(?<![\w./-])ficus(?=`?\s+\(?`?(?=[0-9a-f]*[0-9])[0-9a-f]{7,40}\b)",     # `ficus` 1a2b3c4: the branch at a commit
     r"merge[ -]base[^.;:\n]{0,40}? with `?ficus(?![-\w./])",
     r"(?:(?<=into )|(?<=into `)|(?<=onto )|(?<=onto `)|(?<=emptied on ))ficus(?![-\w./])",
     r"(?<=since )ficus(?= has)", r"(?<=that )ficus(?= does not hold)", r"(?<=from )ficus(?= to commit)",
     r'(?<=BRANCH", ")ficus(?=")', r'(?<="-b", ")ficus(?=")', r'(?<="integ", ")ficus(?=")', r"(?<=, default )ficus(?=\))",
-    r'\("ficus", "origin/ficus"\)', r'ancestor\(wt, c, "ficus"\)', r'(?<="--old-map", default=")ficus(?=")',
+    r'ancestor\(wt, c, "ficus"\)', r'(?<="--old-map", default=")ficus(?=")',
     # history: what R1 did
     r"Ficcus (?:to|->|→) Ficus",
     # a regular expression that reads both names (FIXUPS writes it)
