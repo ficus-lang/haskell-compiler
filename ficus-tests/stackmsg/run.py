@@ -38,12 +38,12 @@ def run(cmd, env=None, pre="ulimit -c 0; "):
     return r.returncode, r.stdout, r.stderr
 
 
-def judge(name, got, want, hint=False, windows=False):
+def judge(name, got, want, hint=False, windows=False, after=False):
     code, out, err = got
     said = err.count(TEXT)
     if want == MESSAGE: ok = code == 1 and said == 1 and (HINT in err) == hint
     elif want == FINE: ok = code == 0 and said == 0
-    else: ok = said == 0 and (code not in (0, 1, 124) if windows else code == 139)
+    else: ok = said == 0 and (code not in ((0, 124) if after else (0, 1, 124)) if windows else code == 139)      # after: Wine ends a stack overflow that nobody handles with 1
     check("%s: %s" % (name, want), ok, "exit %d, %r, %r" % (code, out[-200:], err[-400:]))
 
 
@@ -136,7 +136,7 @@ def linux(a, work, env):
 def windows(a, work, env):
     mingw = os.path.realpath(os.path.join(os.environ.get("FICUS_MINGW") or os.path.join(splice.REPO, "..", "tools", "llvm-mingw-20261202"), "bin")) + "/x86_64-w64-mingw32-clang"
     if not os.path.isfile(mingw) or not shutil.which("wine"): print("stackmsg: SKIP Windows (no Wine or llvm-mingw)"); return
-    wenv = {"WINEPREFIX": os.path.join(work, "wine"), "WINEDEBUG": "-all", "WINEDLLOVERRIDES": "mscoree,mshtml="}
+    wenv = {"WINEPREFIX": os.path.join(work, "wine"), "WINEDEBUG": "-all", "WINEDLLOVERRIDES": "mscoree,mshtml=;winedbg.exe=d"}      # no debugger of its own on a crash: it hangs here
     kw = {"windows": True}
     js = []
     for name, more in () if "probes" not in a.part else (("O2", ["-O2"]), ("dev", ["-O0", "-DFIC_DEV"]), ("1mb", ["-O2", "-DFIC_STACK_MB=1"])):
@@ -146,11 +146,11 @@ def windows(a, work, env):
             js.append(("windows probe %s %s" % (name, m), (["wine", exe, m], wenv), w, dict(kw, hint=name == "dev" and w == MESSAGE)))
     cc = programs(a, work, env) if "programs" in a.part else None
     for n, modes in (("DeepSt", ST), ("DeepMt", MT)) if cc else ():
-        exe = cc(n, n + ".exe", [mingw, "-O2"] + STD, ["-static", "-lws2_32"])
+        exe = cc(n, n + ".exe", [mingw, "-O2"] + STD, ["-static", "-lpthread", "-lws2_32"])
         js += [("windows %s mode %s" % (n, m), (["wine", exe], dict(wenv, SM_MODE=m, FIC_WORKERS="2")), w, kw) for m, w in modes]
     if "gui" in a.part:
         rx = gui(a, work, env, "win64", mingw, "-lws2_32")
-        js += [("windows DeepRx %s" % " ".join("%s=%s" % kv for kv in e.items()), (["wine", rx], dict(wenv, **e)), w, kw) for e, w in RX]
+        js += [("windows DeepRx %s" % " ".join("%s=%s" % kv for kv in e.items()), (["wine", rx], dict(wenv, **e)), w, dict(kw, after="SM_AFTER" in e)) for e, w in RX]
     try:
         run(["wineboot", "-i"], wenv)
         jobs(js)

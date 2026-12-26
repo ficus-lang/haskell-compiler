@@ -33,7 +33,7 @@ def splice(text):
 def wrapper(name):
     here = os.path.dirname(os.path.abspath(sys.argv[0]))
     dirs = [d for d in os.environ.get("PATH", "").split(os.pathsep) if d and os.path.realpath(d) != os.path.realpath(here)]
-    if "mingw" in name: dirs.insert(0, os.path.join(os.environ.get("FICUS_MINGW") or os.path.join(REPO, "..", "tools", "llvm-mingw-20261202"), "bin"))
+    if "mingw" in name: dirs.insert(0, os.path.join(os.environ.get("SPLICE_MINGW") or os.path.join(REPO, "..", "tools", "llvm-mingw-20261202"), "bin"))
     real = next((os.path.join(d, name) for d in dirs if os.access(os.path.join(d, name), os.X_OK)), None)
     if real is None: sys.exit("%s: not found behind the wrapper" % name)
     args, made = [real], []
