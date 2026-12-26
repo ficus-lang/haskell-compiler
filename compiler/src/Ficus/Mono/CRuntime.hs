@@ -56,6 +56,7 @@ prelude =
   $(embedFiles
       [ "runtime/fic_win.h"        -- WIN-1: Windows only, first (it defines fic_run_main there); empty elsewhere
       , "runtime/fic_win_out.h"    -- WIN-C: Windows only (a closed output pipe)
+      , "runtime/fic_stack.h"      -- STACK-MSG: the message of a program that runs out of stack
       , "runtime/fic_rt.h"
       , "runtime/fic_pool.h"       -- AL-1: the pool with page bitmaps (single threaded programs only)
       , "runtime/fic_base.h"
@@ -73,6 +74,7 @@ preludeMt =
   $(embedFilesMt
       [ "runtime/fic_win.h"        -- WIN-B: as in prelude
       , "runtime/fic_win_out.h"
+      , "runtime/fic_stack.h"
       , "runtime/fic_rt.h"
       , "runtime/fic_base.h"
       , "runtime/fic_string.h"

@@ -1,0 +1,44 @@
+module DeepRx exposing (main)
+
+-- STACK-MSG: the same in a native reactor, whose program runs on the host's thread (host.c)
+
+import Browser
+import Html exposing (text)
+
+
+extern "sm_mode" mode : Int -> Int
+
+
+extern "sm_null" null : Int -> Int
+
+
+deep : Int -> Int
+deep n =
+    if n < 0 then
+        0
+
+    else
+        modBy 1000003 (n * 3 + deep (n + 1))
+
+
+run : Int -> Int
+run m =
+    case m of
+        1 ->
+            deep 1
+
+        2 ->
+            null 1
+
+        _ ->
+            7
+
+
+main : Program () Int ()
+main =
+    Browser.element
+        { init = \_ -> ( Debug.log "result" (run (mode 0)), Cmd.none )
+        , update = \_ n -> ( n, Cmd.none )
+        , view = \n -> text (String.fromInt n)
+        , subscriptions = \_ -> Sub.none
+        }

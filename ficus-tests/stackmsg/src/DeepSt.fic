@@ -1,0 +1,55 @@
+module DeepSt exposing (main)
+
+-- STACK-MSG: a recursion that never ends on the program thread; no process, so the C is single threaded (also for tcc)
+
+import Platform
+
+
+extern "sm_mode" mode : Int -> Int
+
+
+extern "sm_null" null : Int -> Int
+
+
+deep : Int -> Int
+deep n =
+    if n < 0 then
+        0
+
+    else
+        modBy 1000003 (n * 3 + deep (n + 1))
+
+
+bounded : Int -> Int
+bounded n =
+    if n == 0 then
+        0
+
+    else
+        modBy 1000003 (n * 3 + bounded (n - 1))
+
+
+run : Int -> Int
+run m =
+    case m of
+        1 ->
+            deep 1
+
+        2 ->
+            null 1
+
+        3 ->
+            -- a deep recursion that ends, then a fault far from the end of the stack
+            bounded 1000000 + null 1
+
+        _ ->
+            bounded 1000000
+
+
+main : Program () Int ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log "result" (run (mode 0)), Cmd.none )
+        , update = \_ n -> ( n, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

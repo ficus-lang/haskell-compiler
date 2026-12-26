@@ -596,6 +596,7 @@ static double fic_rx_ignored(void) {
 double fic_rx_start(const fic_rx_hooks *k, const char *flags, size_t n, int given, const char *href, size_t hn) {
   const char *e = getenv("FIC_LOCATION");
   if (fic_wasm_started) return fic_wasm_fail(FIC_E_INVALID, "fic_rx_start: the program has started already");
+  fic_stack_host_on();                                   /* STACK-MSG: the host's thread, until fic_rx_stop */
   if (k != NULL) fic_rx_k = *k;
   if (e != NULL && *e != 0) fic_rx_href_set(e, strlen(e));
   else if (href != NULL && hn != 0) fic_rx_href_set(href, hn);
@@ -788,6 +789,7 @@ int fic_rx_stop(void) {
   if (fic_wasm_app_rc != FIC_OK) {                       /* the start failed (the flags): fic_main ended before init, so its teardown */
     fic_rx_unwatch_all();                                /* would drop a model never made; nothing ran: only the reset (the */
     fic_rx_reset();                                      /* top-level constants of that start stay allocated) */
+    fic_stack_host_off();
     return 0;
   }
 #endif
@@ -795,6 +797,7 @@ int fic_rx_stop(void) {
   rc = fic_wasm_stop();
   fic_rx_unwatch_all();
   fic_rx_reset();                                        /* R4c: fic_rx_start may start the program again */
+  fic_stack_host_off();
   return rc;
 }
 
