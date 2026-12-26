@@ -72,7 +72,7 @@ idcheck "hello output equal to $RN .c + gcc" hello run 'FMN_FLAGS="[\"a\"]" ./he
 fmn make src/Hello.fmn --output=h.c > /dev/null 2>&1
 (cd "$S/projref" && ref make src/Hello.fmn --output=h.c > /dev/null 2>&1)
 # RT-inline: with `* * RUNTIME` in identity-expect.txt both C texts are compared with the embedded runtime text cut out (runtime_cut.py; unchanged copies when off)
-idcheck "--output=x.c equal to $RN" hello c 'under h.c h.back && python3 "$TD/runtime_cut.py" cut h.back h.cut "$(basename "$B")" && python3 "$TD/runtime_cut.py" cut "$S/projref/h.c" "$S/projref/h.cut" "ref $RN" && cmp -s h.cut "$S/projref/h.cut"'
+idcheck "--output=x.c equal to $RN" hello c 'under h.c h.back && python3 "$TD/runtime_cut.py" cut h.back h.cut "$(basename "$B")" && python3 "$TD/runtime_cut.py" cut "$S/projref/h.c" "$S/projref/h.cut" "ref $RN" && python3 "$TD/cnames.py" diff h.cut "$S/projref/h.cut"'
 fmn make src/Hello.fmn --output=hellodbg --debug > /dev/null 2>&1
 check "--debug builds with debug information" 'file hellodbg | grep -q "with debug_info"'
 

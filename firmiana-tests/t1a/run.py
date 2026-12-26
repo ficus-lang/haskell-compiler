@@ -147,6 +147,7 @@ def main():
         sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         import identity_expect      # GATES-identity: intended differences of the branch (firmiana-tests/identity-expect.txt)
         import runtime_cut
+        import cnames               # CS-7: a reference whose names count through the program
         import oldnames             # INTEG-37: a reference from before the rename
         expect = identity_expect.load()
         for d in IDENTITY_DIRS:
@@ -166,7 +167,7 @@ def main():
                         p = run([os.path.abspath(b), "make", src, "--output=" + o, flag], cwd=cwd, env=env)
                         texts.append(runtime_cut.cut(open(o).read(), runtime_cut.label(b)) if p.returncode == 0 and os.path.exists(o) else "COMPILE FAILED " + (p.stdout + p.stderr).decode()[-200:])     # RT-inline: `* * RUNTIME`
                     texts[0] = r1_names(texts[0]); texts[1] = oldnames.against(a.ref, texts[1])
-                    if texts[0] == texts[1] and not texts[0].startswith("COMPILE FAILED"): same += 1
+                    if cnames.same(*texts) and not texts[0].startswith("COMPILE FAILED"): same += 1
                     elif texts[0] == texts[1]: same += 1; print("note %s/%s %s: both refuse (same message)" % (d, m, flag))
                     elif identity_expect.listed("%s/%s" % (d, m), flag, expect):
                         nlisted += 1; print("listed %s/%s %s (%s)" % (d, m, flag, identity_expect.listed("%s/%s" % (d, m), flag, expect)))

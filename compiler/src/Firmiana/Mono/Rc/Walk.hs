@@ -28,7 +28,7 @@ import Firmiana.Mono.Rc.Base (Env, Live, RS(..), RM, Ctx(..), failRc, fresh, fvO
 import Firmiana.Mono.Rc.LateArms (lateArms, settle)
 import Firmiana.Mono.Rc.Reuse (lateOk, renameLocal, takeCall)
 import Firmiana.Mono.Rc.Tree (specTree)
-import Firmiana.Mono.ReuseTree (treesOn)
+import Firmiana.Mono.ReuseTree (inOrder, treesOn)
 import Firmiana.Mono.ReuseYield (placeYield)
 
 
@@ -89,7 +89,7 @@ trySplit ctx env live e
               modify' (\s -> s { rsSplitN = k + 1, rsSplits = (rsClone s, rsWhere s) : rsSplits s })
               let names = Map.fromList [ (i, f) | (i, f, _) <- plFields plan ]
                   -- by position (E1p review fix 1): a field called `f0` at another position cannot give a second variable of the same name
-                  var i = "_sp" ++ show k ++ "_" ++ show i ++ maybe "" ("_" ++) (Map.lookup i names)
+                  var i = "_sp" ++ inOrder k ++ "_" ++ show i ++ maybe "" ("_" ++) (Map.lookup i names)
                   body = rewriteSplit m fs plan var
                   pat = MPat (CStruct fs) (PRecord [ (i, var i, c) | (i, _, c) <- plFields plan ])
               return (Just (MExpr (mRep e) (MCase (MExpr (CStruct fs) (MLocal m)) [(pat, body)])))

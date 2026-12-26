@@ -1,0 +1,51 @@
+module Names exposing (main)
+
+import Platform
+
+
+type Tree
+    = Leaf
+    | Node Tree String Tree
+
+
+join : Tree -> String -> String
+join rc_000 rc_001 =
+    case rc_000 of
+        Leaf ->
+            rc_001
+
+        Node rc_002 rc_003 rc_004 ->
+            let
+                rc_005 =
+                    join rc_002 (rc_003 ++ rc_001)
+
+                rc_006 =
+                    join rc_004 rc_005
+            in
+            String.append (rc_006 ++ rc_003) (String.append rc_001 (join rc_002 rc_006))
+
+
+insert : String -> Tree -> Tree
+insert rc_001 rc_000 =
+    case rc_000 of
+        Leaf ->
+            Node Leaf rc_001 Leaf
+
+        Node rc_002 rc_003 rc_004 ->
+            if rc_001 < rc_003 then
+                Node (insert rc_001 rc_002) rc_003 rc_004
+
+            else
+                Node rc_002 rc_003 (insert (String.reverse rc_001) rc_004)
+
+
+main : Program () () ()
+main =
+    let
+        rc_000 =
+            List.foldl insert Leaf [ "ab", "cd", "aa", "zz", "bc" ]
+
+        _ =
+            Debug.log (join rc_000 "x") rc_000
+    in
+    Platform.worker { init = \_ -> ( (), Cmd.none ), update = \_ m -> ( m, Cmd.none ), subscriptions = \_ -> Sub.none }

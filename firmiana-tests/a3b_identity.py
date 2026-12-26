@@ -13,6 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import identity_expect
 import runtime_cut
+import cnames        # CS-7: a reference whose names count through the program
 import oldnames      # INTEG-37: a reference from before the rename
 
 
@@ -65,6 +66,7 @@ def main():
             x, ex = compile_c(elm, src, mode, a.elm_home)
             y, ey = compile_c(ref, src, mode, a.elm_home)
             x = oldnames.against(ref, x)
+            if cnames.same(x, y): x = y
             n += 1
             if x is None or y is None:
                 print("ERROR     %-28s %s  %s" % (name, mode, ex or ey)); bad += 1

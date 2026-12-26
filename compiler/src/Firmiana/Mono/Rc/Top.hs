@@ -83,7 +83,7 @@ evaluated (Counts ds) =
   Timings.clones [ d | (d, _, _) <- ds ] `seq` Timings.texts (concat [ es ++ map snd ss | (_, es, ss) <- ds ])
 
 
--- | one clone with counts, the errors and the splits, both in order. The names `rc_N` and `_spN` count from 0 in each clone (CS-7), so
+-- | one clone with counts, the errors and the splits, both in order. The names `rc^N` and `_spN` count from 0 in each clone (CS-7), so
 -- a clone does not depend on those before it
 rcDef :: Ctx -> Maybe CloneId -> MDef -> (MDef, [String], [(CloneId, String)])
 rcDef ctx root d =

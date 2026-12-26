@@ -177,6 +177,7 @@ def main():
         sys.path.insert(0, TESTS_DIR)
         import identity_expect      # T1c-3: the intended differences of the branch (firmiana-tests/identity-expect.txt)
         import runtime_cut          # RT-inline: `* * RUNTIME` in identity-expect.txt
+        import cnames               # CS-7: a reference whose names count through the program
         import oldnames             # INTEG-37: a reference from before the rename
         old_dirs = {}
         def as_ref(b, cwd, src, env):
@@ -193,7 +194,7 @@ def main():
                 t_new = runtime_cut.cut(compile_c(n, flag, "ST", os.path.join(tmp, "idn.c"), None, False)[0], runtime_cut.label(a.elm))
                 t_ref = runtime_cut.cut(compile_c(n, flag, "ST", os.path.join(tmp, "idr.c"), os.path.abspath(a.ref), False)[0], runtime_cut.label(a.ref))
                 t_new = oldnames.against(a.ref, t_new)
-                if t_new is not None and t_new == t_ref: same += 1
+                if t_new is not None and cnames.same(t_new, t_ref): same += 1
                 elif t_new is not None and t_ref is not None and identity_expect.listed(n, flag, expect):
                     nlisted += 1; print("listed %s %s (ST text) (%s)" % (n, flag, identity_expect.listed(n, flag, expect)))
                 else: diff += 1; print("DIFF %s %s (ST text)" % (n, flag))
@@ -211,7 +212,7 @@ def main():
                         p = run([os.path.abspath(b), "make", src, "--output=" + o, flag], cwd=cwd, env=env)
                         texts.append(runtime_cut.cut(open(o).read(), runtime_cut.label(b)) if p.returncode == 0 and os.path.exists(o) else "COMPILE FAILED " + (p.stdout + p.stderr).decode()[-200:])
                     texts[1] = oldnames.against(a.ref, texts[1])
-                    if texts[0] == texts[1]: same += 1
+                    if cnames.same(*texts): same += 1
                     elif not texts[0].startswith("COMPILE FAILED") and identity_expect.listed("%s/%s" % (d, m), flag, expect):
                         nlisted += 1; print("listed %s/%s %s (%s)" % (d, m, flag, identity_expect.listed("%s/%s" % (d, m), flag, expect)))
                     else: diff += 1; print("DIFF %s/%s %s" % (d, m, flag))

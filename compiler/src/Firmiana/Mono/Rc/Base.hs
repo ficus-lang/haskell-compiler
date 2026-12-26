@@ -42,6 +42,7 @@ import Firmiana.Mono.Ir
 import Firmiana.Mono.Layout (nptrOf)
 import Firmiana.Mono.LeafSplit (SplitFacts(..))
 import Firmiana.Mono.Reuse
+import Firmiana.Mono.ReuseTree (tempName)
 import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
@@ -88,7 +89,7 @@ fresh :: RM String
 fresh =
   do  n <- gets rsN
       modify' (\s -> s { rsN = n + 1 })
-      return ("rc_" ++ show n)
+      return (tempName n)
 
 
 fvOf :: Ctx -> MExpr -> Map.Map String Class
