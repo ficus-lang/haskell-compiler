@@ -148,8 +148,21 @@ def rewrite(path, text, stats):
     return "\n".join(new)
 
 
-# Fixed places where a length of the old name is written as a number: (old path, old text, new text)
-FIXUPS = [("ficus-tests/bigint/bench/bench.py", "impl[6:]", "impl[9:]")]
+# Fixed places that the word rules cannot see, applied to the old text before them: (old path, old text, new text).
+# A length of the old name written as a number, and the short prefix spelled one character at a time.
+GUARD = "compiler/src/Ficus/Mono/CGen/LiteralGuard.hs"
+FIXUPS = [
+    ("ficus-tests/bigint/bench/bench.py", "impl[6:]", "impl[9:]"),
+    (GUARD, r'"f" : "i" : "c" : "_" : rest -> go ("_" : "c" : "i\" \"" : "f" : acc) rest',
+            r'"f" : "m" : "n" : "_" : rest -> go ("_" : "n" : "m\" \"" : "f" : acc) rest'),
+    (GUARD, r'"F" : "I" : "C" : "_" : rest -> go ("_" : "C" : "I\" \"" : "F" : acc) rest',
+            r'"F" : "M" : "N" : "_" : rest -> go ("_" : "N" : "M\" \"" : "F" : acc) rest'),
+    (GUARD, '("fi" "c_..."), which C joins', '("fm" "n_..."), which C joins'),
+    (GUARD, "split comes after `i` or `I`", "split comes after `m` or `M`"),
+    ("ficus-tools/t5/src/T5/Embedded.hs", """'f' : 'i' : 'c' : '_' : cs -> "fic" ++""", """'f' : 'm' : 'n' : '_' : cs -> "fmn" ++"""),
+]
+# a letter-by-letter spelling of the prefix that is left after the rules: a new one, to be added to FIXUPS
+SPELLED = re.compile(r"""(["'])f\\1\\s*(?:::?|,)\\s*(["'])i\\2\\s*(?:::?|,)\\s*(["'])c\\3""", re.I)
 
 # Read by scripts of this repository, but outside it: (path under the workspace, what has to change)
 OUTSIDE = [
@@ -225,6 +238,7 @@ def main():
     changed = []                                   # (path, lines changed)
     links = []
     writes = {}
+    missed, spelled = [], []
     for mode, p in todo:
         full = os.path.join(root, p)
         if mode == "120000":
@@ -247,12 +261,19 @@ def main():
             if o in text:
                 text = text.replace(o, n)
             else:
-                print("== WARNING: fixup not applied, %r is not in %s" % (o, p))
-        out = rewrite(p, text, stats).encode("latin-1")
+                missed.append("%s: %s" % (p, o))
+        done = rewrite(p, text, stats)
+        spelled += ["%s:%d" % (p, i + 1) for i, l in enumerate(done.split("\n")) if SPELLED.search(l)]
+        out = done.encode("latin-1")
         if out != raw:
             a, b = raw.split(b"\n"), out.split(b"\n")
             changed.append((p, sum(x != y for x, y in zip(a, b))))
             writes[p] = out
+
+    for m in missed:
+        print("== WARNING: fixup did not apply (the code changed: edit FIXUPS): " + m)
+    for m in spelled:
+        print("== WARNING: the old prefix spelled letter by letter (add to FIXUPS): " + m)
 
     expected = [p for p, _ in changed
                 if re.search(r"(^|/)(expected|results)/|expect\.|\.(err|stderr|report|log|sha256|script|out)$", p)]
@@ -292,6 +313,12 @@ def main():
 
     # ---- apply ----
     if apply:
+        if missed or spelled:
+            sys.exit("not applied: see the WARNING lines")
+        # a left over under a new name (an earlier build's elm-stuff) would stop `git mv` half way
+        there = [new_path(m) for m in moves if os.path.lexists(os.path.join(root, new_path(m)))]
+        if there:
+            sys.exit("not applied: these exist already (untracked or left over), remove them: " + " ".join(sorted(there)[:10]))
         for p, out in writes.items():
             with open(os.path.join(root, p), "wb") as f:     # keeps the mode
                 f.write(out)

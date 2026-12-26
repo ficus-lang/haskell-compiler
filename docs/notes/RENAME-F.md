@@ -17,7 +17,8 @@ throw-away; the script and this note are the result.
 5. Build (`cabal -j1 build exe:firmiana`), then a full job. A post job's name must now start with `firmiana-post`
    (`nq/jobcheck.py` checks the step list only for that prefix).
 
-A second run on the result changes nothing.
+A second run on the result changes nothing. `--apply` changes nothing when something already exists under a new name
+(left over `elm-stuff` of an earlier renamed build, say): remove it and run again.
 
 ## Convert an open branch
 
@@ -52,7 +53,9 @@ A worktree that has not been converted cannot be queued with the renamed `nq/` (
   `origin/ficus`, `feat/repl-fic`) and commit ids after them, `ficus-lang/linear-algebra@ebb2410`, the GitHub test
   repository `ficus-git-install-test`, the `.gui` trailer magic `FICUSGUI`.
 - Report header lines (`-- TITLE ---- file`) lose a dash per added letter.
-- `impl[6:]` in `bigint/bench/bench.py` becomes `impl[9:]` (the one length of the name written as a number).
+- Fixed places (`FIXUPS`): `impl[6:]` in `bigint/bench/bench.py` becomes `impl[9:]`, a length of the name written as a
+  number; `CGen/LiteralGuard.hs` and `t5/src/T5/Embedded.hs` spell `fic_` one character at a time (`"f" : "i" : "c" : "_"`).
+  `--apply` stops if one no longer applies, or if a new letter-by-letter spelling is left.
 - Haskell and `.fic` layout blocks that a longer name would misalign are re-aligned (none at perf/cs3).
 
 `fmn_` and `FMN_` have the length of `fic_` and `FIC_`, and `.fmn` of `.fic`; only `Ficus` grows (by 3).
