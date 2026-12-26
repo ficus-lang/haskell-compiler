@@ -4,9 +4,10 @@
 Every program of the test directories below is built with `make --debug --output=EXE` (--optimize refuses Debug.log; the C compiler
 gets -O1), once as one file and once divided (FICUS_SPLIT_LIMIT=0), and run: exit status, stdout and stderr must be equal. It defines FIC_STATS and FIC_DROP_ALL, so
 stderr holds the counts of allocations, dups and drops: they differ when a file has its own copy of a counter or of the pool.
+Where they differ from run to run (processes), the exit status, the lines of stdout and the last number of live objects are compared.
 Then the symbols of the divided program are read: no variable that can be written may exist twice.
 
-  python3 ficus-tests/csplit/run.py --elm bin/elmficCS2 --elm-home H [--cc clang] [--san] [--only DIR,..] [--part 0/4] [-j 2]
+  python3 ficus-tests/csplit/run.py --elm bin/elmficCS2 --elm-home H [--cc clang] [--san] [--plain] [--only DIR,..] [--part 0/4] [-j 2]
 """
 import argparse, collections, glob, json, os, re, shutil, subprocess, sys, tempfile
 import concurrent.futures as cf
@@ -15,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); TESTS = os.path.dirname(HERE)
 # programs that run for long, or print times or addresses, or only refuse; their directory, or DIR/Name.fic
 SKIP = {"csplit", "t5", "eco", "bench", "timing1", "elmmode", "site", "guide", "playground", "lsp", "dist", "jsondeep1m", "p1", "bigmod"}
 MT = "FIC_WORKERS"
-WRITABLE = re.compile(r"^[0-9a-f]+ ([bBdDsS]) (\w+)$")
+WRITABLE = re.compile(r"^(\w+) *\|.*\|(\.data|\.bss|\.tdata|\.tbss)\S* *$")      # but not .data.rel.ro: constants that hold an address
 
 
 def sh(cmd, cwd, env, timeout, stdin=""):
@@ -80,7 +81,7 @@ def one(job):
         for kind, limit in (("one", "1000000000000"), ("many", "0")):
             built[kind] = sh([a.elm, "make", f, "--debug", "--output=prog-" + kind], w, dict(env, FICUS_SPLIT_LIMIT=limit), 600)
         if built["one"][0] or built["many"][0]:
-            if built["one"][0] and built["many"][0]: return "refused", name, ""
+            if built["one"][0] and built["many"][0]: return "refused", name, " ".join(re.findall(r"^-- ([A-Z][^-]*?) -", built["one"][1] + built["one"][2], re.M)[:2])
             k = "one" if built["one"][0] else "many"
             return "FAIL", name, "only the build of %s fails: %s" % (k, (built[k][1] + built[k][2])[-1500:])
         parts = glob.glob(w + "/elm-stuff/ficus-native/prog-many.parts/part*.c")
@@ -88,9 +89,9 @@ def one(job):
         if left: return "FAIL", name, "left behind: %s" % left
         if not parts: return "whole", name, ""
         count = collections.Counter()
-        for l in subprocess.run(["nm", w + "/prog-many"], capture_output=True, text=True).stdout.split("\n"):
+        for l in subprocess.run(["nm", "-f", "sysv", w + "/prog-many"], capture_output=True, text=True).stdout.split("\n"):
             m = WRITABLE.match(l)
-            if m and not m.group(2).startswith(("fic_slit", "__", "completed", "asan", "ubsan")): count[m.group(2)] += 1
+            if m and ".rel.ro" not in l and not m.group(1).startswith("fic_slit"): count[m.group(1)] += 1
         twice = sorted(n for n, k in count.items() if k > 1 and re.match(r"fic_|cte|clo|g\d", n))
         if twice: return "FAIL", name, "in more than one file: " + ", ".join(twice[:8])
         run = lambda kind: sh(["timeout", "30", "./prog-" + kind], w, dict(env, ASAN_OPTIONS="detect_leaks=1"), 40, "")
@@ -98,7 +99,11 @@ def one(job):
         same = lambda x, y: x[0] == y[0] and said(x[1], w) == said(y[1], w) and said(x[2], w).replace("prog-one", "P") == said(y[2], w).replace("prog-many", "P")
         if same(r1, rn): return "same", name, len(parts)
         if not any(same(r1, run("many")) for _ in range(3)):
-            if any(not same(r1, run("one")) for _ in range(4)): return "varies", name, ""     # the program differs from itself: times, scheduling
+            if any(not same(r1, run("one")) for _ in range(4)):     # the program differs from itself: times, or processes, whose counts depend on their order
+                part = lambda x: (x[0], sorted(said(x[1], w).split("\n")), re.findall(r"\blive\S* *[=:]? *\d+", x[2]))
+                ones = [part(run("one")) for _ in range(6)] + [part(r1)]
+                if any(part(run("many")) in ones for _ in range(4)): return "output", name, ""
+                return "varies", name, ""
             return "FAIL", name, "one file: exit %d %r %r\n  N files:  exit %d %r %r" % (r1[0], r1[1][-300:], r1[2][-300:], rn[0], rn[1][-300:], rn[2][-300:])
         return "same", name, len(parts)
     finally:
@@ -119,19 +124,19 @@ def refusal(a, home, root):
 
 def main():
     p = argparse.ArgumentParser(); p.add_argument("--elm", required=True); p.add_argument("--elm-home", required=True); p.add_argument("--cc", default="gcc")
-    p.add_argument("--san", action="store_true"); p.add_argument("--only", default=""); p.add_argument("--part", default="0/1", help="K/N: every Nth program"); p.add_argument("-j", type=int, default=2); a = p.parse_args()
+    p.add_argument("--san", action="store_true"); p.add_argument("--plain", action="store_true", help="without the counters, which turn the page pool off"); p.add_argument("--refused", action="store_true", help="show them"); p.add_argument("--only", default=""); p.add_argument("--part", default="0/1", help="K/N: every Nth program"); p.add_argument("-j", type=int, default=2); a = p.parse_args()
     a.elm = os.path.abspath(a.elm); home = os.path.abspath(a.elm_home)
     with tempfile.TemporaryDirectory(prefix="csplit") as root:
-        flags = "-O1 -g0 -DFIC_STATS -DFIC_DROP_ALL" + (" -g1 -fsanitize=address,undefined -fno-sanitize-recover=undefined" if a.san else "")
+        flags = ("-O2 -g0" if a.plain else "-O1 -g0 -DFIC_STATS -DFIC_DROP_ALL") + (" -g1 -fsanitize=address,undefined -fno-sanitize-recover=undefined" if a.san else "")
         open(root + "/cc.sh", "w").write('#!/bin/sh\nexec %s "$@" %s\n' % (a.cc, flags)); os.chmod(root + "/cc.sh", 0o755)
         only = [x for x in a.only.split(",") if x]; k, n = map(int, a.part.split("/"))
         jobs = [(a, home, root, i, *x) for i, x in enumerate([(d, f, None) for d, f in programs(only)] + list(cases(only))) if i % n == k]
         with cf.ThreadPoolExecutor(a.j) as ex: results = list(ex.map(one, jobs))
         results.append(refusal(a, home, root))
     for kind, name, more in results:
-        if kind in ("FAIL", "whole", "varies"): print("%s %s %s" % (kind, name, more))
+        if kind in ("FAIL", "whole", "varies") or a.refused and kind == "refused": print("%s %s %s" % (kind, name, more))
     c = collections.Counter(r[0] for r in results)
-    print("csplit: %d same, %d not divided, %d vary by themselves, %d refused, %d failed" % (c["same"], c["whole"], c["varies"], c["refused"], c["FAIL"]))
+    print("csplit: %d same, %d the same but for counts that vary, %d not divided, %d vary by themselves, %d refused, %d failed" % (c["same"], c["output"], c["whole"], c["varies"], c["refused"], c["FAIL"]))
     sys.exit(1 if c["FAIL"] or c["same"] < 2 else 0)
 
 
