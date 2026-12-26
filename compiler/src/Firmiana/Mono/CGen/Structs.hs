@@ -14,12 +14,12 @@ module Firmiana.Mono.CGen.Structs
 -- Firmiana.Mono.CGen: types and struct layout: which structs and objects a program needs, and their definitions.
 
 
-import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import Firmiana.Mono.Overlay (vectorMarker, vectorTypeName)
 import Firmiana.Mono.Concurrent (concOn, concTypeNames)
 import Firmiana.Mono.Lazy (lazyOn, lazyTypeName)
 import Firmiana.Mono.Class
+import Firmiana.Mono.Distinct (distinctOn)
 import Firmiana.Mono.Ir
 import Firmiana.Mono.Layout
 
@@ -31,7 +31,7 @@ import Firmiana.Mono.CGen.CText (boxedClass)
 -- struct types used by the program, inner ones first
 structsOf :: [MDef] -> [[Class]]
 structsOf clones =
-  List.nub (concatMap fromClass (concatMap classesOfDef clones))
+  distinctOn id (concatMap fromClass (concatMap classesOfDef clones))
   where
     fromClass c =
       case c of
@@ -64,16 +64,16 @@ classesOfPat (MPat c n) =
 
 
 -- the object layouts of the program: those of constructors and list cells, and one box per struct class (a struct held
--- where a single word is needed: a closure word, an array element, a variable of unconstrained type)
-allObjects :: [MDef] -> [[Class]]
-allObjects clones = List.nub (objectsOf clones ++ [ [CStruct fs] | fs <- structsOf clones ])
+-- where a single word is needed: a closure word, an array element, a variable of unconstrained type); `structs`: structsOf the clones
+allObjects :: [[Class]] -> [MDef] -> [[Class]]
+allObjects structs clones = distinctOn id (objectsOf clones ++ [ [CStruct fs] | fs <- structs ])
 
 
 -- the layouts of the heap objects of constructors and list cells: a header and the fields (STAGE3-PLAN: a
 -- struct field of a constructor is boxed, so a field class is never a struct)
 objectsOf :: [MDef] -> [[Class]]
 objectsOf clones =
-  List.nub (concatMap (\d -> maybe [] objectsOfExpr (mdBody d)) clones)
+  distinctOn id (concatMap (\d -> maybe [] objectsOfExpr (mdBody d)) clones)
 
 
 objectsOfExpr :: MExpr -> [[Class]]
