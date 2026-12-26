@@ -10,13 +10,14 @@ import subprocess
 import sys
 
 # not rewritten: the rename scripts and the note about this rename
-SKIP = ("rename/", "docs/notes/RENAME-F.md")
+# firmiana-tests/oldnames.py holds the old names on purpose (the identity steps build and read a compiler from before the rename)
+SKIP = ("rename/", "docs/notes/RENAME-F.md", "firmiana-tests/oldnames.py")
 
 # ---- protected text (kept as it is, printed at the end) -------------------------------------------------------------------
 # Old `ficcus` names (branch, directories, gate lock, --ficcus-cmd) need no entry: "ficc" is never rewritten (see keep()).
 PROTECT = [
     # directories and repositories outside this repository
-    r"ficus-planning", r"(?<![\w-])vscode-ficus[\w-]*", r"(?<![\w-])tools/fic-exe\.sh",
+    r"ficus-planning", r"(?<![\w-])vscode-ficus[\w-]*",
     # things that exist on GitHub under the old name, and commits of the past
     r"ficus-lang/linear-algebra@[0-9a-f]+", r"ficus-git-install-test",
     # git branch names
@@ -29,8 +30,8 @@ PROTECT = [
     r'\("ficus", "origin/ficus"\)', r'ancestor\(wt, c, "ficus"\)',
     # history: what R1 did
     r"Ficcus (?:to|->|→) Ficus",
-    # a binary format shared with gui-host (8 bytes at a fixed offset of a .gui file)
-    r"FICUSGUI",
+    # a regular expression that reads both names (FIXUPS writes it)
+    r"Fic\(\?:c\)\?us",
 ]
 PROTECT_RE = [re.compile(p) for p in PROTECT]
 
@@ -41,6 +42,8 @@ ENGLISH = [
     ("indemni", ""), ("veri", "a"), ("quali", "a"), ("simpli", "[ae]"), ("magni", ""), ("terri", ""), ("horri", ""),
     ("proli", ""), ("arti", "i"), ("bene", "i"), ("super", "i"), ("sacri", ""), ("paci", ""),
 ]
+# whole words with their own new name, before the rules: the magic of a .gui file's trailer is 8 bytes at a fixed offset
+WHOLE = [("FICUSGUI", "FIRMIGUI")]
 FIC = re.compile(r"fic|Fic|FIC")
 NEW = {"fic": "fmn", "Fic": "Fmn", "FIC": "FMN"}
 WORD = re.compile(r"[A-Za-z0-9_]+")
@@ -81,6 +84,8 @@ def sub(text, stats=None):
     """one line or one path component"""
     if not re.search("fic", text, re.I):
         return text
+    for o, n in WHOLE:
+        text = text.replace(o, n)
     kept = []
 
     def mask(m):
@@ -152,6 +157,8 @@ def rewrite(path, text, stats):
 # A length of the old name written as a number, and the short prefix spelled one character at a time.
 GUARD = "compiler/src/Ficus/Mono/CGen/LiteralGuard.hs"
 FIXUPS = [
+    # the comment that starts a program's C text: the identity steps cut the runtime there, in the C of either compiler
+    ("ficus-tests/runtime_cut.py", "the Fic(?:c)?us compiler", "the (?:Firmiana|Fic(?:c)?us) compiler"),
     ("ficus-tests/bigint/bench/bench.py", "impl[6:]", "impl[9:]"),
     (GUARD, r'"f" : "i" : "c" : "_" : rest -> go ("_" : "c" : "i\" \"" : "f" : acc) rest',
             r'"f" : "m" : "n" : "_" : rest -> go ("_" : "n" : "m\" \"" : "f" : acc) rest'),
@@ -163,28 +170,6 @@ FIXUPS = [
 ]
 # a letter-by-letter spelling of the prefix that is left after the rules: a new one, to be added to FIXUPS
 SPELLED = re.compile(r"""(["'])f\\1\\s*(?:::?|,)\\s*(["'])i\\2\\s*(?:::?|,)\\s*(["'])c\\3""", re.I)
-
-# Read by scripts of this repository, but outside it: (path under the workspace, what has to change)
-OUTSIDE = [
-    ("targets", "run_all.py, c/, elm/, golden/: nothing to do (their fic_ names belong to the hand-written C)"),
-    ("tools/fic-exe.sh", "reads FICUS_ELM/FICUS_CC/FICUS_FLAGS and writes src/Main.fic: FIRMIANA_* and Main.fmn (libsuite.sh)"),
-    ("tests/lib", "libtests.py writes Main.fic and the cases may name Ficus: Main.fmn (lib-rcsan and library gates)"),
-    ("tests/types", ".fic cases and expected reports: convert (types gate)"),
-    ("packages", ".fic sources that gates build (corepkg-la and others): convert"),
-    ("corpus", ".fic files: convert if a gate reads them"),
-    ("compat-eco", ".fic files (compat gates): convert"),
-    ("elm-home-difftest", "nothing with the name"),
-    ("bin", "binary names elmfic* stay; new builds keep the scheme or become elmfmn* by hand"),
-    ("bench", "bench/ref and bench/results use the language key `ficus`: earlier results are not matched by name"),
-    ("results/wasm-bench", "baseline.json: check its keys"),
-    ("gui-host", "external project: fic_/FIC_ names, __ficus* messages, ficus.json, share/ficus, the FICUSGUI trailer magic"),
-    ("vscode-ficus", "the VS Code extension (id ficus-lang.ficus, .fic, the ficus command, FICUS_*)"),
-    ("tooling", "syntax highlighters: .fic, names"),
-    ("website", "pages, samples, highlighter mode (SITE-rename)"),
-    ("ficus-planning", "planning files: the planners"),
-    ("docs", "workspace documents and CLAUDE.md"),
-]
-
 
 def git(root, *args):
     return subprocess.run(["git", "-C", root] + list(args), check=True, capture_output=True).stdout.decode("utf-8", "surrogateescape")
@@ -198,7 +183,8 @@ def main():
     root = sys.argv[1]
     apply = "--apply" in sys.argv[2:]
     verbose = "-v" in sys.argv[2:]
-    bad = [a for a in sys.argv[2:] if a not in ("--apply", "-v")]
+    quiet = "--other-repo" in sys.argv[2:]         # rename/outside.sh: another repository, not the compiler's
+    bad = [a for a in sys.argv[2:] if a not in ("--apply", "-v", "--other-repo")]
     if bad:
         sys.exit("usage: firmiana.sh [--apply] [-v]")
     if apply and git(root, "status", "--porcelain", "--untracked-files=no"):
@@ -335,16 +321,8 @@ def main():
             git(root, "mv", src, dst)
         git(root, "add", "-u")
 
-    # ---- last: outside the repository ----
-    ws = os.path.dirname(os.path.abspath(root))
-    print("== outside the repository, read by its scripts: by hand (the script does not touch them)")
-    for d, what in OUTSIDE:
-        full = os.path.join(ws, d)
-        note = ""
-        if os.path.isdir(full) and d not in ("results/wasm-bench", "bin"):
-            n = sum(f.endswith(".fic") for _, ds, fs in os.walk(full) for f in fs)
-            note = " [%d .fic]" % n if n else ""
-        print("  %-20s%s %s%s" % (d, "" if os.path.exists(full) else " (absent)", what, note))
+    if not quiet:
+        print("== outside the repository: rename/outside.sh (dry run by default) converts what the gates and the compiler share")
 
     if apply:
         print("== applied and staged (%d entries). Commit with:\n   git commit -m 'Rename Ficus to Firmiana (rename/firmiana.sh --apply)'"
@@ -353,4 +331,5 @@ def main():
         print("== dry run (--apply to act)")
 
 
-main()
+if __name__ == "__main__":
+    main()
