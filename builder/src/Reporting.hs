@@ -371,7 +371,7 @@ note style line =
   case style of
     Silent -> return ()
     Json -> return ()
-    Terminal mvar -> Cell.read mvar >> hPutStrLn stderr line
+    Terminal mvar -> Cell.read mvar >> hFlush stdout >> hPutStrLn stderr line     -- a pipe: "Success!" stays before the note
 
 
 reportGenerate :: Style -> NE.List Module.Name -> FilePath -> IO ()
