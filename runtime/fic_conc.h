@@ -494,7 +494,7 @@ static void fic_conc_stop(fic_cproc *c) {
 }
 
 #ifndef FIC_MT
-/* kill pid (R6): a self kill stops the process after this operation (its stack is being popped by the step: the result is a block
+/* kill pid (R6): a self kill stops the process after this operation (the step popped its frame already: the result is a block
    that nothing wakes, and the process is released when the step ends) */
 static fic_word fic_conc_kill_entry(fic_ref self, fic_word u) {
   fic_cproc *c = (fic_cproc *)FIC_CONC_OP(self)->a;

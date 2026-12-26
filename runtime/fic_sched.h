@@ -200,6 +200,18 @@ static void fic_proc_pop(fic_proc *p) {
   FIC_RC_DROP(&f->h);
 }
 
+/* VEC-TASK: the frame popped, its callback owned by the caller. A frame that only the process holds gives its two counts on, so a callback
+   that nobody else holds (its Task was run and dropped) has the count 1 and hands its captured values over (fic_ap1_own). The callback of
+   a Task that somebody still holds, to run it again, has a higher count: it is called as before and keeps what it captured. */
+static fic_ref fic_proc_take(fic_proc *p) {
+  fic_frame *f = (fic_frame *)p->stack;
+  fic_ref cb = f->cb, rest = f->rest;
+  if (fic_is_unique(&f->h)) f->h.nptr = 0; else { FIC_RC_DUP(cb); FIC_RC_DUP(rest); }
+  p->stack = rest;
+  FIC_RC_DROP(&f->h);
+  return cb;
+}
+
 /* the runtime's own hooks, set by the generated program and by the later parts of this file */
 static void (*fic_app_send_fn)(fic_word msg);                      /* sendToApp: update, stepper, enqueueEffects (generated) */
 static void fic_sched_bind_async(fic_proc *p, fic_task_bind *b);   /* the bindings that wait: Process.sleep, Time.every (step 5) */
@@ -269,8 +281,7 @@ static void fic_sched_step(fic_proc *p) {
       if (p->stack == FIC_NONE) return;                            /* done: a failure of a spawned task is silent */
       v = ((fic_task_val *)r)->v;
       if (isref) { if (fic_is_unique(r)) r->nptr = 0; else FIC_RC_DUP(v.p); }   /* T1c-3: a task with one holder gives its value up (no second count) */
-      nr = fic_ap1(((fic_frame *)p->stack)->cb, isref ? 1u : 0u, v);
-      fic_proc_pop(p);
+      nr = fic_ap1_own(fic_proc_take(p), isref ? 1u : 0u, v);      /* VEC-TASK: the frame goes first, so it holds nothing during the callback */
       p->root = nr.p;
       FIC_RC_DROP(r);
     } else if (tag == FIC_TAG_TASK_BIND) {
@@ -288,9 +299,10 @@ static void fic_sched_step(fic_proc *p) {
       FIC_RC_DROP(r);
     } else {                                                        /* AND_THEN, ON_ERROR: push a frame, run the inner task */
       fic_task_chain *c = (fic_task_chain *)r;
-      FIC_RC_DUP(c->cb); FIC_RC_DUP(c->task);
+      fic_ref task = c->task;
       p->stack = fic_frame_new(c->cb, p->stack, tag == FIC_TAG_TASK_ANDTHEN ? 0u : 1u);
-      p->root = c->task;
+      p->root = task;
+      if (fic_is_unique(r)) r->nptr = 0; else { FIC_RC_DUP(c->cb); FIC_RC_DUP(task); }   /* VEC-TASK: a chain with one holder gives both up */
       FIC_RC_DROP(r);
     }
   }
