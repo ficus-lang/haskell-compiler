@@ -17,6 +17,7 @@ import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
+import qualified Ficus.DevBuild as DevBuild
 import qualified Ficus.Mono.LeafInline as LeafInline
 import qualified Ficus.Mono.Erase as Erase
 import qualified Ficus.Mono.Extern as MonoExtern
@@ -187,7 +188,7 @@ generateFor native order rcMode program =
               builderCheck = FfiBuilderCheck.patchBuilders (ExternAsync.usesAsync body)     -- R2 #4: the builders' thread check
               top =
                    ((if usesSched then "#define _POSIX_C_SOURCE 200809L      /* E2: the clock and the timers of runtime/fic_sched.h */\n" else "")
-                    ++ (if rcMode then "#define FIC_RC 1\n" else "") ++ MtMode.mtDefine mt ++ MtExit.exitRuntime mtConc ++ MtMode.pick mt prelude preludeMt ++ "\n"     -- T1c-1, T1c-2: MT by the reachability of spawn
+                    ++ (if rcMode then "#define FIC_RC 1\n" else "") ++ (if DevBuild.production () then "" else "#define FIC_DEV 1\n") ++ MtMode.mtDefine mt ++ MtExit.exitRuntime mtConc ++ MtMode.pick mt prelude preludeMt ++ "\n"     -- T1c-1, T1c-2: MT by the reachability of spawn
                     ++ (if MonoExtern.protoMarker `List.isInfixOf` body || usesIoRt then builderCheck (MtMode.pick mtConc ffiRuntime ffiRuntimeMt) ++ "\n" else "")     -- FFI-a1; IO-b: fic_io.h's strings
                     ++ (if MonoExtern.userExterns body then builderCheck (MtMode.pick mtConc ffiVecRuntime ffiVecRuntimeMt) ++ "\n" else "")     -- FFI-b
                     ++ (if MonoExtern.userExterns body || FileSystem.bodyUsesFs body || Stdin.bodyUsesStdin body then builderCheck FileSystem.ffiBytesRuntime ++ "\n" else "")     -- IO-d: FFI-D2's Bytes row
