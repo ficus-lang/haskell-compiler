@@ -11,10 +11,11 @@ Exit status 1 on any difference.
 import argparse, os, random, struct, subprocess, sys, tempfile
 
 HARNESS = r'''
-#include <stdio.h>
+/* the program first: fmn_stack.h (STACK-MSG) asks for POSIX, which works only before the first system header */
 #define main fmn_program_main
 #include "%s"
 #undef main
+#include <stdio.h>
 int main(void) {
   unsigned long long bits; char buf[64];
   while (scanf("%%llx", &bits) == 1) {
