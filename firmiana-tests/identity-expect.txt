@@ -3,3 +3,7 @@
 #
 # INTEG-37 (the rename to Firmiana): the reference is P, the last commit before the rename (idref.py), which holds every
 # change of the integration but the names. No difference is intended, and the runtime text is compared too (no RUNTIME line).
+#
+# AL-3 changes the memory pool (runtime/fmn_pool.h, fmn_rt.h, fmn_mt_drop.h, fmn_mt_hist.h, fmn_mt_look.h) and nothing in the
+# compiler: the program text is compared in full, the embedded runtime text is cut out.
+* * RUNTIME AL-3: scattered class lists go into the page bitmaps

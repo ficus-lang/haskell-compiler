@@ -263,6 +263,7 @@ firmiana-tests/mtf2/** : mtf2     # MT-F2
 firmiana-tests/al2/** : -     # AL-2: the benchmark programs of docs/notes/AL-2.md
 firmiana-tests/al1b/** : -    # AL-1b: benchmark scripts of docs/notes/AL-1b.md
 firmiana-tests/al1c/** : -    # AL-1c: the stress loop of its job
+firmiana-tests/al3/** : fbip  # AL-3: nql, on counters
 firmiana-tests/t1c4/shim.c : t1c4 t1c4r
 firmiana-tests/t1c4/** : t1c4
 firmiana-tests/t1c4r/** : t1c4r     # T1c-4 review

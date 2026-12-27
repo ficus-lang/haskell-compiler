@@ -733,7 +733,8 @@ static FMN_NOINLINE void fmn_free_large(fmn_ref o, size_t base);
   }
 #ifdef FMN_BITMAP_POOL
 static int fmn_walk_hist;                         /* AL-1b: the history of the large walks, see fmn_pool.h */
-static inline int fmn_walk_turn(void);
+static int32_t fmn_walk_left = 1;                 /* AL-3: the walks up to the next turn of the history (then it is 1) or the next look at the class lists, see fmn_pool.h */
+static FMN_NOINLINE void fmn_free_turn(fmn_ref o);
 static FMN_NOINLINE void fmn_free_plain(fmn_ref o, size_t base) { FMN_FREE_WALK((void)0) }
 static FMN_NOINLINE void fmn_free_counted(fmn_ref o) {
   size_t base = fmn_dtop, left = FMN_BULK_N;
@@ -741,8 +742,7 @@ static FMN_NOINLINE void fmn_free_counted(fmn_ref o) {
 }
 static void fmn_free_slow(fmn_ref o) {            /* o->rc has just reached 0 */
   FMN_STAT(fmn_n_free_slow++);
-  if (fmn_walk_hist != 0 && fmn_walk_turn()) fmn_free_plain(o, fmn_dtop);
-  else fmn_free_counted(o);
+  if (--fmn_walk_left != 0) fmn_free_counted(o); else fmn_free_turn(o);
 }
 #else
 static void fmn_free_slow(fmn_ref o) {            /* o->rc has just reached 0 */
@@ -755,6 +755,7 @@ static void fmn_free_slow(fmn_ref o) {            /* o->rc has just reached 0 */
 #include "fmn_mt_drop.h"
 #include "fmn_mt_bulk.h"
 #include "fmn_mt_hist.h"
+#include "fmn_mt_look.h"
 #endif
 
 /* ---- the end of a program: FMN_DROP_ALL check, FMN_STATS report ---- */

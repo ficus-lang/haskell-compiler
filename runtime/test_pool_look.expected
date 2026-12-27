@@ -1,0 +1,9 @@
+ok   small walks out of order: the list goes into the bitmaps
+ok   and comes back in address order
+ok   a list in address order stays
+ok   a list shorter than FMN_LOOK_CELLS stays
+ok   a pool of fewer than FMN_LOOK_SLABS slabs: no look
+ok   the walks are plain and small: a look too, and it ends them
+ok   plain and in order: they stay plain
+ok   40 rounds: contents hold, no growth, the order holds
+ok   nothing live
