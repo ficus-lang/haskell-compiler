@@ -29,7 +29,7 @@ def project(cs, out, name):
     return proj
 
 
-def rows(cs, out, compiler, name, case):
+def rows(cs, out, compiler, name, case, fails):
     folder, entry, touched = APPS[name]
     proj = project(cs, out, name)
     home = cs.package_home(os.path.join(out, name + "-home"), cs.HOME_APPS)
@@ -43,15 +43,25 @@ def rows(cs, out, compiler, name, case):
             make = [exe, "make", entry, "--output=out.js"]
             extra = {"build": make, "env": env, "touch": touched} if kind == "touch" else {}
             run, prepare = cs.spec(out, row, proj, home, extra)
-            cs.sh(prepare, limit=case["timeout"])
-            said = cs.sh(make, os.path.join(run, "project"), cs.clean_env(env), case["timeout"])
-            built = BUILT.search(said)
-            if not built:
-                raise cs.Failed("%s: no count of compiled modules in: %s" % (row, said[-300:]))
             product = os.path.join(out, row + ".js")
-            shutil.copy(os.path.join(run, "project", "out.js"), product)
-            if first is None:
-                first, same = product, "the reference"
+            built = []
+            def build():
+                cs.sh(prepare, limit=case["timeout"])
+                said = cs.sh(make, os.path.join(run, "project"), cs.clean_env(env), case["timeout"])
+                m = BUILT.search(said)
+                if not m:
+                    raise cs.Failed("no count of compiled modules in: %s" % said[-300:])
+                built.append(m[1])
+                shutil.copy(os.path.join(run, "project", "out.js"), product)
+            ok = fails.check(row, build)
+            if who == "elm" and kind == "clean":
+                first = product if ok else None
+            if not ok:
+                continue
+            if who == "elm" and kind == "clean":
+                same = "the reference"
+            elif first is None:
+                same = "not compared (elm0193's clean build failed)"
             else:
                 same = "%s elm0193's clean build" % ("the same bytes as" if cs.filecmp.cmp(first, product, shallow=False)
                                                      else "OTHER bytes than")
@@ -59,7 +69,7 @@ def rows(cs, out, compiler, name, case):
             res.append({"name": row, "runs": case["runs"], "timeout": case["timeout"], "expect": "ok\n",
                         "prepare": prepare, "env": env,
                         "label": "to JavaScript, no --optimize; %s; modules compiled: %s; %s, sha8 %s; %s, entry %s, elm-version set to "
-                                 "0.19.3 in the copy; JS %s" % (what, built[1], os.path.basename(exe),
+                                 "0.19.3 in the copy; JS %s" % (what, built[0], os.path.basename(exe),
                                                               cs.sha8(os.path.realpath(exe)), folder, entry, same),
                         "cmd": ["sh", "-c", cs.SCRIPT, os.path.join(run, "project"), "out.js"] + make})
     return res

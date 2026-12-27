@@ -22,6 +22,7 @@ WORK = os.path.dirname(REPO)
 sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
 import layouts
+import rowfail
 
 # rows that a script of their own builds: name prefix -> (script, seconds)
 MADE = {"ann-": ("jsset.py", 3600), "compile-": ("compileset.py", 7200)}
@@ -106,8 +107,9 @@ def build(suite, prog, elm, out):
         capped([elm, "make", "src/Main.fmn", "--optimize", "--output=" + exe], 900, os.path.join(BENCH, suite, name))
 
 
-def made_cases(names, elm, out):
-    """{row name of benchtime.txt: [cases]} of the rows that jsset.py and compileset.py build"""
+def made_cases(names, elm, out, failed):
+    """{row name of benchtime.txt: [cases]} of the rows that jsset.py and compileset.py build; the rows that a script
+    left out are added to `failed` (rowfail.py)"""
     res = {}
     for prefix, (script, limit) in MADE.items():
         wanted = [n for n in names if n.startswith(prefix)]
@@ -118,6 +120,7 @@ def made_cases(names, elm, out):
                 ",".join(wanted)], limit)
         with open(os.path.join(work, "cases.json")) as f:
             res.update(json.load(f))
+        failed += rowfail.read(work)
     return res
 
 
@@ -269,7 +272,10 @@ def benchtime(a, out):
     wanted = a.set or (job[len("benchtime-"):] if job.startswith("benchtime-") else "")
     cases, morphic = [], []
     rows = selection(wanted)
-    made = made_cases([name for name, _, _ in rows], a.elm, out)
+    unbuilt = []
+    made = made_cases([name for name, _, _ in rows], a.elm, out, unbuilt)
+    for row, what in unbuilt:
+        print("FAIL %s: %s" % (row, what))
     for name, n, opts in rows:
         if name in made:     # the file's runs and timeout hold, else the generator's
             cases += [dict(c, **opts) for c in made[name]]
@@ -315,8 +321,8 @@ def benchtime(a, out):
     with open(os.path.join(dest, "benchtime.json")) as f:
         noisy = sum(r["status"] == "noisy" for r in json.load(f)["programs"])
     print("benchtime: %d ok, %d failed, %d noisy%s, results in %s" %
-          (ran - failed - noisy, failed, noisy, " (dry)" if a.dry else "", dest))
-    return 1 if failed else 0
+          (ran - failed - noisy, failed + len(unbuilt), noisy, " (dry)" if a.dry else "", dest))
+    return 1 if failed or unbuilt else 0
 
 
 def main():
