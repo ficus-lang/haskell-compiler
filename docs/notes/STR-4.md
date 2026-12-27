@@ -72,19 +72,31 @@ Invariant 3 stays: a view's count on its parent blocks growth.
 
 ## Slices
 
-1. **Runtime (built, 27 Dec).** `fmn_strgrow.h`, emitted only by programs that call it; `fmn_strgrow_us.h` waits for slice 3. Threads: a
+1. **Runtime (built, 27 Dec).** `fmn_strgrow.h`, emitted only by programs that call it; `fmn_strgrow_us.h` (`String.cons`) is tested and not emitted. Threads: a
    shared string never has one owner, so it is copied; a cell that crossed to another thread does not use its slack; `realloc` tells the
    owner count.
 2. **Rc pass (built, 27 Dec).** `Rc/StrGrow.hs` chooses `append_l`, `_r` or `_lr`; `StrAppend.hs` has the names and the switch
    `FIRMIANA_NO_STRGROW=1`. New against the design: `LeafSplit` counts a field in `++` as consumed. Without that,
    `{ r | a = r.a ++ x, b = r.b ++ y }` copied `a` at each step, because `r` was still alive.
-3. **Ownership (not built).** A parameter that `++` consumes in the result is owned (fold lambdas, `String.concat`); `join` consumes its
-   list; NEST-1's read order knows `++`. Callers may pay more counts.
+3. **Ownership (built in a narrow form, 27 Dec, branch perf/str4c).** `BorrowGrow.hs`: a String parameter that the result appends to or
+   prepends to, or a list that the result joins, is a candidate for ownership; `Borrow.hs` owns it when some call passes a value that dies
+   there (the caller rule of REUSE-2 2c), so a function whose callers all keep the string stays as it was. `String.join` consumes a list that
+   dies in it (`fmn_strgrow_join.h`; `String.concat` is a join): a string that is at least half of the result takes the others in, at any place among
+   the first eight cells of the list. Switch `FIRMIANA_NO_STRGROW_PARAMS=1`: the C of the self-hosted compiler is then that of slice 2.
 
 Linear after slice 2 (200,000 steps cost at most 2.0 times the instructions of 100,000): append, prepend, both ends, a record with one or
 two String fields, `s ++ s`, an operand that is a view of the other (both sides), a second owner now and then, `endsWith` or `right 1` then append.
-Still quadratic: `List.foldl (\x acc -> acc ++ ..)`, `concat` and `join` in a fold, `String.cons`, Dict.update (all slice 3), and an old
-string kept at *every* step (by design).
+Linear after slice 3 as well: `acc ++ x`, `x ++ acc` and both in a fold, also with an arm without `++` or in a named function; `String.concat`
+and `String.join` with the accumulator first, last or in the middle. Still quadratic: an accumulator inside a tuple
+(`\x ( s, n ) -> ( s ++ x, n + 1 )`: `s` is a pattern variable, not a parameter), `String.cons`, Dict.update, an accumulator behind the
+eighth element of a list, and an old string kept at *every* step (by design).
+
+| 40,000 steps, ms, whole process, beside another job | slice 2 | slice 3 |
+|---|---|---|
+| `acc ++ x` in a fold | 289 | 5 |
+| `String.concat` | 1,122 | 5 |
+| `String.join` | 1,059 | 7 |
+| `( s ++ x, n + 1 )` | 523 | 560 |
 
 | cost of slice 2 | instructions |
 |---|---|
@@ -95,16 +107,22 @@ string kept at *every* step (by design).
 
 The compiler's cycles: `bench/strgrow/time.sh` (6 layouts, through nq). A first look with 2 layouts: -5.7%, spread 2.5%.
 
-What slice 3 would touch: in the compiler's C 103 functions of 67,000 return an append with a borrowed parameter in it. Without it 40,000 steps
-of `acc ++ x` in a fold take 195 ms (100,000: 1.4 s), of `concat` or `join` 710 ms.
+| cost of slice 3 against slice 2 | instructions |
+|---|---|
+| self-hosted compiler on its own source, same C | +0.02% (370.73 to 370.80 G) |
+| wordfreq | 0.00% |
+| lisp, calc, unify, parse_json, n-body | 0.00% |
+
+The first `join` walked its whole list to find a long string: +1.03% on wordfreq (`concat` of 400,000 short strings). Hence the eight cells.
 
 ## Tests
 
 - `runtime/test_strgrow.c`, `test_strgrow_mt.c`: random operations against copies, work per byte, `right 300`, strings that cross threads: gcc,
-  ASan/UBSan, FMN_DROP_ALL, ThreadSanitizer, wasm32, Windows (llvm-mingw, wine). `firmiana-tests/strgrow/faults.sh`: seven planted faults, all
+  ASan/UBSan, FMN_DROP_ALL, ThreadSanitizer, wasm32, Windows (llvm-mingw, wine). `firmiana-tests/strgrow/faults.sh`: ten planted faults, all
   found.
-- Gate step `strgrow`: 17 loops and 25 single calls equal to Elm's in ten builds, the growth limit for eleven loops, quadratic with the switch.
-- `FIRMIANA_RC_MUTATE=bK` (`Rc/MutateGrow.hs`): 139 faults in `strgrow`, all rejected by RcCheck.
+- Gate step `strgrow`: 24 loops and 36 single calls equal to Elm's in eleven builds, the growth limit for twenty loops, quadratic with the switches.
+- `FIRMIANA_RC_MUTATE=bK` (`Rc/MutateGrow.hs`) and `eK` (`Rc/MutateGrowOwn.hs`, the ownership of slice 3: signature, function, caller, join): 179 `e` faults in
+  `strgrow`, all rejected by RcCheck.
 
 ## What a soundness review must attack
 
