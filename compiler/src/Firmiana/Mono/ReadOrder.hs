@@ -48,7 +48,7 @@ import Firmiana.Mono.Borrow (OwnCtx, viewRoot)
 import Firmiana.Mono.Class
 import Firmiana.Mono.Free (patBinders)
 import Firmiana.Mono.Ir
-import Firmiana.Mono.NestRead (letReadOn, letReads, nestReadOn, nested, operandReads, plainRead, withoutAliases)
+import Firmiana.Mono.NestRead (letReadOn, letReads, nestReadOn, nested, operandReads, plainRead, withoutAliases, worth)
 import Firmiana.Mono.ReadOrderBase
 
 
@@ -73,7 +73,7 @@ readOrder :: Maybe CloneId -> Map.Map CloneId [(String, Class)] -> OwnCtx -> [MD
 readOrder root caps own clones =
   Map.fromList
     [ (mdClone d, d { mdBody = Just b' })
-    | d <- clones, Just (mdClone d) /= root, Just b <- [mdBody d], reads_ fx b || nested fx b
+    | d <- clones, Just (mdClone d) /= root, Just b <- [mdBody d], worth fx b
     , let (b', n) = runState (order fx (ownedAtEntry d) [] (if nested fx b then withoutAliases fx b else b)) 0, n > 0 || (fxLets fx && drops b) ]
   where
     values = Set.fromList [ mdClone d | d <- clones, mdKind d == Value ]
@@ -94,14 +94,17 @@ readOrder root caps own clones =
 -- THE WALK
 
 -- | `later`: what is evaluated after the expression, or uses its variables then
+-- What is not `worth` it stays as it is. A `let` is not asked: its parts are, and a chain of them would be walked once for each
 order :: Fx -> Env -> [MExpr] -> MExpr -> State Int MExpr
 order fx env later e
-  | not (reads_ fx e || nested fx e) = return e
+  | not (isLet || worth fx e) = return e
   | otherwise =
       do  n <- get
           case letReads fx env later n e of
             (_, [], _) -> parts fx env later e
             (n', binds, e') -> do { put n'; e'' <- parts fx (foldr (\(x, _) m -> Map.insert x Nothing m) env binds) later e'; return (around binds e'') }
+  where
+    isLet = case mNode e of { MLetVal _ _ _ -> True; _ -> False }
 
 
 -- | the expression inside the `let`s of the moved reads

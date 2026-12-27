@@ -7,6 +7,7 @@ module Firmiana.Mono.ReadOrderBase
   , readName
   , isReadName
   , reads_
+  , readsHere
   , overlap
   , placeOf
   , rootOf
@@ -34,7 +35,7 @@ import qualified Data.Set as Set
 
 import Firmiana.Mono.Borrow (OwnCtx, ownedVars, viewRoot)
 import Firmiana.Mono.Class
-import Firmiana.Mono.Free (freeVars, patBinders, refClass)
+import Firmiana.Mono.Free (patBinders, refClass)
 import Firmiana.Mono.Ir
 import Firmiana.Mono.IterState (mapNode)
 import Firmiana.Mono.Kernel (vectorKernelId)
@@ -64,12 +65,16 @@ data Fx =
 
 -- | does the expression contain a read that is worth moving: a length, or a `case` on a variable (`Array.length` is one)?
 reads_ :: Fx -> MExpr -> Bool
-reads_ fx e =
+reads_ fx e = readsHere fx e || any (reads_ fx) (children e)
+
+
+readsHere :: Fx -> MExpr -> Bool
+readsHere fx e =
   case mNode e of
     MKernel k _ -> isLength k
     MGlobal c -> Set.member c (fxReaders fx)
-    MCase s _ | heldBy s -> True
-    _ -> any (reads_ fx) (children e)
+    MCase s _ -> heldBy s
+    _ -> False
 
 
 isLength :: String -> Bool
@@ -108,8 +113,27 @@ placed e =
 
 
 -- | does the expression use the place, a part of it, or what it is a part of?
+-- (`any (overlap p) (Map.keys (freeVars caps (placed e)))`, without the map, and only as far as the first use). Places that overlap have the
+-- same variable; `hidden`: a variable of this name is bound around, which hides the name but, as in `freeVars`, not a field of it
 uses :: Fx -> Place -> MExpr -> Bool
-uses fx p e = any (overlap p) (Map.keys (freeVars (fxCaps fx) (placed e)))
+uses fx p = go False
+  where
+    root = rootOf p
+    go :: Bool -> MExpr -> Bool
+    go hidden e =
+      case mNode e of
+        MLocal n -> not hidden && n == root
+        MGlobal c -> not hidden && any ((== root) . fst) (Map.findWithDefault [] c (fxCaps fx))
+        MAccess r _ _ ->
+          case viewRoot r of
+            Just n | n /= root -> False
+            _ -> case placeOf e of
+                   Just q -> overlap p q
+                   Nothing -> go hidden r
+        MLetVal n v b -> go hidden v || go (hidden || n == root) b
+        MCase s bs -> go hidden s || any (\(q, b) -> go (hidden || any ((== root) . fst) (patBinders q)) b) bs
+        MLam ps b -> go (hidden || any ((== root) . fst) ps) b
+        _ -> any (go hidden) (children e)
 
 
 -- | the places that the expression consumes

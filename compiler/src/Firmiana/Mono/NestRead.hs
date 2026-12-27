@@ -4,6 +4,7 @@ module Firmiana.Mono.NestRead
   ( nestReadOn
   , letReadOn
   , nested
+  , worth
   , plainRead
   , withoutAliases
   , operandReads
@@ -69,6 +70,14 @@ nested fx e = (fxNest fx || fxLets fx) && go e
     go x = opensBox x || (fxLets fx && plainRead x) || any go (children x)
 
 
+-- | is there something for ReadOrder or for these rules in the expression (`reads_` or `nested`, in one walk)?
+worth :: Fx -> MExpr -> Bool
+worth fx = go
+  where
+    boxed = fxNest fx || fxLets fx
+    go x = readsHere fx x || (boxed && opensBox x) || (fxLets fx && plainRead x) || any go (children x)
+
+
 -- | the evaluation of a variable or a path for nothing, then an expression
 plainRead :: MExpr -> Bool
 plainRead e =
@@ -120,7 +129,7 @@ type Goal = (Place, Place)
 
 throughBox :: MExpr -> [Place] -> [Goal]
 throughBox x ps =
-  let bs = boxes x in [ (rootOf p, p) | p <- ps, any (\b -> b == p || inside b p) bs ]
+  let bs = boxes x in if null bs then [] else [ (rootOf p, p) | p <- ps, any (\b -> b == p || inside b p) bs ]
 
 
 -- | is the second place a part of the first?
@@ -134,7 +143,7 @@ inside a b = List.isPrefixOf (a ++ " ") b
 -- | as ReadOrder.moveReads: the reads to move in front of the operands, and the operands without them
 operandReads :: Fx -> Env -> ([MExpr] -> MExpr) -> [MExpr] -> Int -> [MExpr] -> (Int, [(String, MExpr)], [MExpr])
 operandReads fx env whole after n xs
-  | not (fxNest fx) || null (drop 1 xs) || not (any (nested fx) xs) = (n, [], xs)
+  | not (fxNest fx) || null (drop 1 xs) = (n, [], xs)
   | otherwise =
       case attempts [] xs of
         Just (Moved n1 binds _, xs1) ->
@@ -143,9 +152,10 @@ operandReads fx env whole after n xs
         Nothing -> (n, [], xs)
   where
     attempts _ [] = Nothing
+    attempts _ [_] = Nothing
     attempts before (x : rest) =
       let taken = consumedAt fx whole (reverse before) x rest
-      in case firstJust [ attempt before rest g | nested fx x, g <- throughBox x taken, any (uses fx (fst g)) rest ] of
+      in case firstJust [ attempt before rest g | g <- throughBox x taken, Map.member (rootOf (fst g)) env, any (uses fx (fst g)) rest ] of
            Just (m, rest') -> Just (m, reverse before ++ x : rest')
            Nothing -> attempts (x : before) rest
     attempt before rest goal@(t, p)
@@ -176,14 +186,15 @@ letReads fx env later n e
   where
     isLocal s = case mNode s of { MLocal _ -> True; _ -> False }
     consumes names b = any ((`elem` names) . rootOf) (consumed fx b)
-    -- `v` alone (`let b = o.bag`) is a reason only when the value is consumed later
-    across v bodies later'
-      | not (nested fx v || any (\(_, _, b) -> reads_ fx b) bodies) = (n, [], e)
-      | otherwise =
+    -- `v` alone (`let b = o.bag`) is a reason only when the value is consumed later. This runs at every `let`: what looks only at `v` comes
+    -- first, then a use in the bodies (it ends at the first), and what walks through the bodies last
+    across v bodies later' =
           let taken = consumed fx v
-              goals = throughBox v taken ++ (if viewRoot v == Nothing then [ (p, p) | p <- taken ] else [])
               rest = [ b | (_, _, b) <- bodies ]
-          in case firstJust [ attempt g bodies rest | viewRoot v == Nothing || later', g <- goals, any (uses fx (fst g)) rest ] of
+              goals = [ g | g <- throughBox v taken ++ (if viewRoot v == Nothing then [ (p, p) | p <- taken ] else [])
+                          , Map.member (rootOf (fst g)) env, any (uses fx (fst g)) rest ]
+              reason = not (null goals) && (viewRoot v == Nothing || later') && (nested fx v || any (reads_ fx) rest)
+          in case (if reason then firstJust [ attempt g bodies rest | g <- goals ] else Nothing) of
                Just (Moved n1 binds _, rest') ->
                  let (n2, more, e') = letReads fx env later n1 e { mNode = rebuildFrom (mNode e) (v : rest') }
                  in (n2, reverse binds ++ more, e')
