@@ -42,7 +42,7 @@ Repetitions 2 to 5 cost 1.09 times the first (aim: at most 1.3). Memory is equal
 5 repetitions. That is the work of moving the cells.
 
 - nqueens_functional: cycles -20.5%, instructions +0.4%. Other programs: instructions -2.2 to +0.24%. Cycles with 24 layouts: -3.4 to +1.1%, lisp +1.3 to +1.9%.
-- **parse_json: +2.9 to +4.4% cycles** in four runs (spread 7 to 11%), with 0.7% fewer instructions. Without looks it is +2.2%, so a part is
+- **parse_json: +2.9 to +4.4% cycles** in four runs (spread 7 to 15%), with 0.7% fewer instructions. Without looks it is +2.2%, so a part is
   the changed code in `fmn_free_slow` and a part the looks. Not repaired.
 - Own source (self-hosted compiler): cycles -3.2%, instructions +0.84%, 61.7 to 59.8 s, peak 873 and 870 MB, the C written is identical.
 
