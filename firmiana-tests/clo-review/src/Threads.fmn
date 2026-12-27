@@ -1,0 +1,133 @@
+module Threads exposing (main)
+
+-- REV-1, attack 1 and 4 with threads: closures with typed entries (a Maybe, a tuple, a type of 24 bytes) that hold a list, a Vector and
+-- another closure are called by many processes at once, as they are and handed over in messages; each process consumes what it can.
+
+import Concurrent exposing (Exit(..), Mailbox, Pid)
+import Task exposing (Task)
+import Vector exposing (Vector)
+
+
+type Step a
+    = Done Int a String
+    | Loop Int a
+    | Stop
+
+
+type alias Fs =
+    { m : Int -> Maybe (Vector Int), t : Int -> ( Int, List Int ), s : Int -> Step (List Int) }
+
+
+each : (a -> Task Never b) -> List a -> List b -> Task Never (List b)
+each f xs acc =
+    case xs of
+        [] ->
+            Task.succeed (List.reverse acc)
+
+        x :: rest ->
+            f x |> Task.andThen (\y -> each f rest (y :: acc))
+
+
+make : Int -> Vector Int -> List Int -> Fs
+make k v xs =
+    let
+        g = \n -> if modBy 3 n == 0 then Nothing else Just (Vector.set (modBy 8 n) (n + k) v)
+    in
+    { m = g
+    , t = \n -> ( n + k, case g n of
+                            Just w -> Vector.get 1 w |> Maybe.map (\x -> x :: xs) |> Maybe.withDefault []
+                            Nothing -> xs )
+    , s = \n -> if modBy 4 n == 0 then Stop else if modBy 4 n == 1 then Loop n (n :: xs) else Done n xs (String.fromInt k)
+    }
+
+
+useM : (Int -> Maybe (Vector Int)) -> Int -> Int
+useM f n =
+    case f n of
+        Just v -> Vector.foldl (+) 0 (Vector.push n v)
+        Nothing -> -1
+
+
+useT : (Int -> ( Int, List Int )) -> Int -> Int
+useT f n =
+    let
+        ( a, xs ) = f n
+    in
+    a + List.sum xs
+
+
+useS : (Int -> Step (List Int)) -> Int -> Int
+useS f n =
+    case f n of
+        Done a xs s -> a + List.length xs + String.length s
+        Loop a xs -> a - List.sum xs
+        Stop -> 0
+
+
+spin : Fs -> Int -> Int -> Int
+spin fs i acc =
+    if i <= 0 then
+        acc
+
+    else
+        spin fs (i - 1) (modBy 1000003 (acc + useM fs.m i + useT fs.t i * 3 + useS fs.s i))
+
+
+carry : Int -> (Int -> Maybe (Vector Int)) -> Maybe (Vector Int)
+carry i f =
+    if i <= 0 then
+        f 1
+
+    else
+        case f i of
+            Just v ->
+                let
+                    w = Vector.set (modBy 8 i) i v
+                in
+                carry (i - 1) (\_ -> Just w)
+
+            Nothing ->
+                carry (i - 1) (\n -> f (n + 1))
+
+
+server : Mailbox Fs -> Int -> Int -> Task Never Int
+server box n acc =
+    if n == 0 then
+        Task.succeed acc
+
+    else
+        Concurrent.receive box
+            |> Task.andThen (\fs -> server box (n - 1) (modBy 1000003 (acc + spin fs 40 0 + useM (\_ -> carry 12 fs.m) 1)))
+
+
+worker : Fs -> Int -> Task Never Int
+worker fs k =
+    Task.succeed ()
+        |> Task.map (\_ -> spin fs (200 + k) k + useM (\_ -> carry (20 + k) fs.m) k)
+
+
+all : Task Never ( List (Exit Never Int), List (Exit Never Int) )
+all =
+    let
+        fs = make 5 (Vector.initialize 8 identity) [ 1, 2, 3 ]
+    in
+    each (\k -> Concurrent.spawn (worker fs k)) (List.range 1 12) []
+        |> Task.andThen
+            (\ps ->
+                each (\k -> Concurrent.spawnWith (\box -> server box 10 k)) (List.range 1 6) []
+                    |> Task.andThen
+                        (\ss ->
+                            each (\i -> each (\p -> Concurrent.send (Concurrent.address p) (if modBy 2 i == 0 then fs else make i (Vector.repeat 8 i) [ i ])) ss []) (List.range 1 10) []
+                                |> Task.andThen (\_ -> each Concurrent.await ps [])
+                                |> Task.andThen (\a -> each Concurrent.await ss [] |> Task.map (\b -> ( a, b )))
+                        )
+            )
+
+
+main : Program () Int ( List (Exit Never Int), List (Exit Never Int) )
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform identity all )
+        , update = \m n -> let _ = Debug.log "got" m in ( n + 1, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
