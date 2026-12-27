@@ -53,7 +53,8 @@ is at another index, at a variable bound again, of another vector, or of a chang
 range through. `takeset` has them.
 
 STR-4 (FIRMIANA_RC_MUTATE=bK), also always in full: a wrong `++` that consumes an operand (Rc.rcMutateGrow): the count is lost, the other operand or both
-are consumed, the consumed variable is dropped again or is the other operand too. `strgrow` has them.
+are consumed, the consumed variable is dropped again or is the other operand too. eK (slice 3, Rc.rcMutateGrowOwn): the parameter that it takes is borrowed by its signature,
+dropped first or counted once more, in the function or at a call; String.join that takes its list. `strgrow` has them.
 
 E1p (FIRMIANA_RC_MUTATE=pK), also always in full: the faults at a leaf split site (Rc.rcMutateSplit): a field dropped twice, the drop of an
 unused field skipped (a leak), a field moved and also read from the struct after the unpack. The removal kinds above already reach a
@@ -121,7 +122,7 @@ def main():
         for k in range(1, J):
             dsts.append(os.path.join(work, "j%d" % k, d)); shutil.copytree(dst, dsts[-1])
         homes = dict(zip(dsts, homes_list))
-        for prefix in (("p",) if one else ("o", "q") if name in READS else ("", "r", "s", "p", "v", "u", "d", "n", "o", "q", "i", "k", "c", "l", "f", "w", "a", "b")):
+        for prefix in (("p",) if one else ("o", "q") if name in READS else ("", "r", "s", "p", "v", "u", "d", "n", "o", "q", "i", "k", "c", "l", "f", "w", "a", "b", "e")):
             def sites():       # the site numbers to try, in order (the sample draws one random number per site, as before)
                 n = 0
                 while True:
@@ -135,7 +136,7 @@ def main():
                     rc, text = f.result()
                     if done: continue
                     if any(t in text for t in ("there is no dup or drop number", "there is no reset or reuse number", "there is no S6 site number",
-                                               "there is no split fault number", "there is no view root number", "there is no lent view number", "there is no unpack swap number", "there is no tree fault number", "there is no moved read", "there is no field index fault number", "there is no kept field fault number", "there is no late arm fault number", "there is no passed token fault number", "there is no closure slots fault number", "there is no take fault number", "there is no string growth fault number")): done = True; continue
+                                               "there is no split fault number", "there is no view root number", "there is no lent view number", "there is no unpack swap number", "there is no tree fault number", "there is no moved read", "there is no field index fault number", "there is no kept field fault number", "there is no late arm fault number", "there is no passed token fault number", "there is no closure slots fault number", "there is no take fault number", "there is no string growth fault number", "there is no string owner fault number")): done = True; continue
                     if rc != 0 and "rc check:" in text: caught += 1
                     else:
                         missed += 1; print("MISSED %s: removing %ssite %d was accepted (exit %d) %s" % (name, prefix, n, rc, text[-200:]))
@@ -148,7 +149,7 @@ def main():
                     if prefix == "f": pass_n += 1
                     if prefix == "w": slots_n += 1
                     if prefix == "a": take_n += 1
-                    if prefix == "b": grow_n += 1
+                    if prefix in ("b", "e"): grow_n += 1
                     if prefix == "p": split_n += 1
         total += caught + missed; bad += missed
         print("%-8s %d mutations (%d reset/reuse/S6/root/unpack/lent, %d split, %d tree, %d read, %d index, %d keep, %d late, %d passed, %d slots, %d take, %d growth): %d caught, %d missed" % (name, caught + missed, reuse_n, split_n, tree_n, read_n, index_n, keep_n, late_n, pass_n, slots_n, take_n, grow_n, caught, missed), flush=True)

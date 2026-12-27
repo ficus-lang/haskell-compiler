@@ -16,7 +16,10 @@ module Firmiana.Mono.Rc.StrGrow
 --     first, because it counts a field in `++` as consumed; then the field is a variable.)
 --   * it is computed for this call (it is not a variable, a field, a literal or a global).
 -- A borrowed operand (a borrowed parameter, a pattern variable that is a view, a literal, a global) stays borrowed: nothing takes a count for the
--- sake of this rule, so no other function changes. (Slice 3 would make some of these parameters owned.)
+-- sake of this rule, so no other function changes. (Slice 3: Firmiana.Mono.BorrowGrow makes some of these parameters owned.)
+--
+-- Slice 3: `String.join sep list` consumes a list that dies in it, by the same test; the runtime (fmn_strgrow_join.h) then lets the longest
+-- string of the list take the others in, when nothing else holds the list and the string.
 --
 -- A variable in both operands: `s ++ s` stays as it is (the other operand reads `s` during the call). In `s ++ f s` the count of the left
 -- operand is taken before `f s` is evaluated, as every owned argument (Walk.callArgs).
@@ -30,7 +33,7 @@ import Firmiana.Mono.Borrow (viewRoot)
 import Firmiana.Mono.Class
 import Firmiana.Mono.Ir
 import Firmiana.Mono.Rc.Base (Ctx, Env, Live, fvNames, isView, staticValue)
-import Firmiana.Mono.StrAppend (isStrAppend, strGrowKernel, strGrowOn)
+import Firmiana.Mono.StrAppend (isStrAppend, isStrJoin, strGrowKernel, strGrowOn, strGrowParamsOn, strJoinKernel)
 
 
 -- | the kernel that consumes the dying operands of this call of `++`; `Nothing` for another kernel, and when no operand dies
@@ -38,6 +41,7 @@ growCall :: Ctx -> Env -> Live -> String -> Key -> [MExpr] -> Maybe String
 growCall ctx env live name key args =
   case args of
     [a, b] | strGrowOn, isStrAppend name key -> strGrowKernel (dies a b) (dies b a)
+           | strGrowParamsOn, isStrJoin name, dies b a -> Just strJoinKernel
     _ -> Nothing
   where
     gone n = Map.member n env && not (Set.member n live)

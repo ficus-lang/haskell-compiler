@@ -1,7 +1,10 @@
 {-# OPTIONS_GHC -Wall #-}
 module Firmiana.Mono.StrAppend
   ( strGrowOn
+  , strGrowParamsOn
   , isStrAppend
+  , isStrJoin
+  , strJoinKernel
   , strGrowKernel
   , strGrowLetters
   )
@@ -11,7 +14,10 @@ module Firmiana.Mono.StrAppend
 -- STR-4 (docs/notes/STR-4.md): `++` on two Strings, and its three forms that consume operands (runtime/fmn_strgrow.h). The Rc pass makes the
 -- forms (Firmiana.Mono.Rc.StrGrow); the specializer never sees them. Their signatures are in Firmiana.Mono.Kernel.
 --
--- Switch: `FIRMIANA_NO_STRGROW=1` (off).
+-- Slice 3: also `String.join` that consumes its list (`String.concat` is a join), and the parameters that a result appends to are owned
+-- (Firmiana.Mono.BorrowGrow).
+--
+-- Switches: `FIRMIANA_NO_STRGROW=1` (all of it off), `FIRMIANA_NO_STRGROW_PARAMS=1` (slice 3 off).
 
 
 import System.Environment (lookupEnv)
@@ -23,6 +29,21 @@ import Firmiana.Mono.Class
 {-# NOINLINE strGrowOn #-}
 strGrowOn :: Bool
 strGrowOn = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FIRMIANA_NO_STRGROW"))
+
+
+{-# NOINLINE strGrowParamsOn #-}
+strGrowParamsOn :: Bool
+strGrowParamsOn = strGrowOn && unsafePerformIO (fmap (/= Just "1") (lookupEnv "FIRMIANA_NO_STRGROW_PARAMS"))
+
+
+-- | is this kernel `String.join` (borrowing the separator and the list)?
+isStrJoin :: String -> Bool
+isStrJoin = (== "elm/core:String.join")
+
+
+-- | the form of `String.join` that consumes the list
+strJoinKernel :: String
+strJoinKernel = "firmiana:String.joinR"
 
 
 -- | is this kernel `++` on Strings (borrowing both)?

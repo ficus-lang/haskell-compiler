@@ -1,9 +1,9 @@
 /* test_strgrow_mt.c -- STR-4: strings that grow in place (fmn_strgrow.h) in the MT runtime, under ThreadSanitizer and AddressSanitizer (test.sh).
      1. one thread: a string with room crosses: moved with its room, its deep copy has none; marked shared it is copied, not changed; a short
         cell that crossed keeps its text to itself; the position cache of this thread lets go;
-     2. threads: each worker appends and prepends to a string that moved to it (from malloc, and a mapping over 2 MB) and to one that the
-        sender and the other workers hold and read; the position cache of every worker holds the shared text meanwhile. The text of the
-        sender never changes, the strings of the workers are right, and nothing is live at the end. */
+     2. threads: each worker appends, prepends and joins to a string that moved to it (from malloc, and a mapping over 2 MB) and to one that the
+        sender and the other workers hold and read; the position cache of every worker holds the shared text meanwhile. All of
+        them join one shared list. The text of the sender never changes, the strings of the workers are right, and nothing is live at the end. */
 #define _POSIX_C_SOURCE 200809L
 #ifndef FMN_COUNT_OBJECTS
 #define FMN_COUNT_OBJECTS 1
@@ -20,6 +20,7 @@
 #include "fmn_strview.h"
 #include "fmn_ustring.h"
 #include "fmn_strgrow.h"
+#include "fmn_strgrow_join.h"
 #include <pthread.h>
 
 #define THREADS 4
@@ -40,7 +41,15 @@ static int right(fmn_ref s, int64_t n) {                                        
   return 1;
 }
 
-static fmn_ref inbox[THREADS], shared;
+/* concat [ t, s ], or concat [ s, t ]: s consumed */
+static fmn_ref joined(fmn_ref s, fmn_ref t, int last) {
+  fmn_ref none = fmn_str_new("", 0), r;
+  fmn_dup(t);
+  r = fmn_us_join_r(none, fmn_us_cons_cell(last ? t : s, fmn_us_cons_cell(last ? s : t, fmn_nil()))); fmn_drop(none);
+  return r;
+}
+
+static fmn_ref inbox[THREADS], shared, list;
 static pthread_barrier_t bar;
 static void *worker(void *arg) {
   int me = (int)(intptr_t)arg, r, i, h;
@@ -52,10 +61,11 @@ static void *worker(void *arg) {
     n = FMN_STR(s)->len / 5;
     WCHECK(right(s, n) && right(mine, 200));
     fmn_us_at(mine, 401, &h);                                                           /* this thread's cache holds the shared text */
-    for (i = 0; i < 300; i++) { s = i % 3 ? fmn_str_append_l(s, t) : fmn_str_append_r(t, s); }
+    for (i = 0; i < 300; i++) { s = i % 5 == 4 ? joined(s, t, i & 1) : i % 3 ? fmn_str_append_l(s, t) : fmn_str_append_r(t, s); }
     WCHECK(right(s, n + 300));
-    for (i = 0; i < 100; i++) { mine = i % 3 ? fmn_str_append_l(mine, t) : fmn_str_append_r(t, mine); if (i % 10 == 0) fmn_us_at(mine, 401, &h); }
+    for (i = 0; i < 100; i++) { mine = i % 5 == 0 ? joined(mine, t, i & 1) : i % 3 ? fmn_str_append_l(mine, t) : fmn_str_append_r(t, mine); if (i % 10 == 0) fmn_us_at(mine, 401, &h); }
     WCHECK(right(mine, 300));
+    { fmn_ref none = fmn_str_new("", 0), j = fmn_us_join_r(none, list); WCHECK(right(j, 401)); fmn_drop(j); fmn_drop(none); }      /* all the threads join the same list */
     fmn_cross(s); inbox[me] = s;                                                        /* back to the sender */
     fmn_drop(mine); fmn_drop(t);
     pthread_barrier_wait(&bar);
@@ -110,6 +120,9 @@ int main(void) {
       keep = shared = build(200);
       for (i = 0; i < THREADS; i++) { inbox[i] = i % 2 ? build(60 + r) : build(n); fmn_cross(inbox[i]); fmn_dup(keep); }
       fmn_cross(keep);
+      list = fmn_us_cons_cell(build(400), fmn_us_cons_cell(tok(), fmn_nil()));          /* one count for each worker, none for this thread */
+      for (i = 1; i < THREADS; i++) fmn_dup(list);
+      fmn_cross(list);
       pthread_barrier_wait(&bar);
       for (i = 0; i < 50; i++) if (!right(keep, 200)) bad = 1;                          /* the workers append to their counts of it now */
       pthread_barrier_wait(&bar);

@@ -1028,6 +1028,7 @@ kernelCall info cls name key args =
             ("firmiana:String.appendL", [a, b]) -> return ("fmn_str_append_l(" ++ a ++ ", " ++ b ++ ")")
             ("firmiana:String.appendR", [a, b]) -> return ("fmn_str_append_r(" ++ a ++ ", " ++ b ++ ")")
             ("firmiana:String.appendLR", [a, b]) -> return ("fmn_str_append_lr(" ++ a ++ ", " ++ b ++ ")")
+            ("firmiana:String.joinR", [sep, l]) -> return ("fmn_us_join_r(" ++ sep ++ ", " ++ l ++ ")")
             ("elm/core:String.append", [a, b]) -> return ("fmn_str_append(" ++ a ++ ", " ++ b ++ ")")
             ("elm/core:String.contains", [a, b]) -> return ("fmn_us_contains(" ++ a ++ ", " ++ b ++ ")")
             ("elm/core:String.startsWith", [a, b]) -> return ("fmn_us_starts_with(" ++ a ++ ", " ++ b ++ ")")

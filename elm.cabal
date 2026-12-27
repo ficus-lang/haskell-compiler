@@ -416,6 +416,7 @@ executable fmn
         Firmiana.Mono.BorrowUses
         Firmiana.Mono.BorrowFacts
         Firmiana.Mono.BorrowFlow
+        Firmiana.Mono.BorrowGrow
         Firmiana.Mono.BorrowCalls
         Firmiana.Mono.Rc
         Firmiana.Mono.Rc.Base
@@ -423,6 +424,7 @@ executable fmn
         Firmiana.Mono.Rc.Mutate
         Firmiana.Mono.Rc.MutateDrop
         Firmiana.Mono.Rc.MutateGrow
+        Firmiana.Mono.Rc.MutateGrowOwn
         Firmiana.Mono.Rc.StrGrow
         Firmiana.Mono.StrAppend
         Firmiana.Mono.Rc.MutateTree

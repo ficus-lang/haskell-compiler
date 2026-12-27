@@ -475,6 +475,9 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                                -- "bN" (STR-4): a wrong `++` that consumes an operand (Rc.rcMutateGrow)
                                                Just ('b' : digits) | Just k <- readMaybeInt digits ->
                                                  maybe (Left ["FIRMIANA_RC_MUTATE: there is no string growth fault number " ++ show k]) Right (Rc.rcMutateGrow k prog)
+                                               -- "eN" (STR-4 slice 3): the ownership of a parameter that such a `++` takes (Rc.rcMutateGrowOwn)
+                                               Just ('e' : digits) | Just k <- readMaybeInt digits ->
+                                                 maybe (Left ["FIRMIANA_RC_MUTATE: there is no string owner fault number " ++ show k]) Right (Rc.rcMutateGrowOwn k prog)
                                                -- "wN" (CLO-RET 2): the faults in the closures that return slots (Firmiana.Mono.UnboxClosureCheck.slotsMutate)
                                                Just ('w' : digits) | Just k <- readMaybeInt digits ->
                                                  maybe (Left ["FIRMIANA_RC_MUTATE: there is no closure slots fault number " ++ show k]) Right (UnboxClosureCheck.slotsMutate k prog)

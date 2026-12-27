@@ -11,6 +11,7 @@ module Firmiana.Mono.CRuntime
   , stringRuntimeMt
   , strGrowRuntime
   , strGrowRuntimeMt
+  , strGrowJoinRuntime
   , fdlibmRuntime
   , jsonRuntime
   , bytesRuntime
@@ -133,6 +134,12 @@ strGrowRuntime =
 strGrowRuntimeMt :: String
 strGrowRuntimeMt =
   $(embedFilesMt [ "runtime/fmn_strgrow.h" ])
+
+
+-- STR-4 slice 3: `String.join` that consumes its list, after the two above and the String runtime (no FMN_MT text in it)
+strGrowJoinRuntime :: String
+strGrowJoinRuntime =
+  $(embedFiles [ "runtime/fmn_strgrow_join.h" ])
 
 
 -- the Float functions of V8 (fdlibm), decision L18: emitted only by programs that call one of them
