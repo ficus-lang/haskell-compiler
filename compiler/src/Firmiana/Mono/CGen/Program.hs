@@ -74,6 +74,7 @@ import Firmiana.Mono.CGen.Pieces (CText(..), Piece(..))
 import qualified Firmiana.Mono.CGen.ReplayStub as ReplayStub
 import qualified Firmiana.Mono.CGen.ClosureRet as ClosureRet
 import qualified Firmiana.Mono.CGen.ClosureSlots as ClosureSlots
+import qualified Firmiana.Mono.CGen.ClosureTail as ClosureTail
 import Firmiana.Mono.CGen.Entry (workerInit, stepperSection, stepperMain, appStart, hostMain, outPorts, inPorts, hasPorts, workerFlags)
 
 
@@ -118,7 +119,7 @@ generateFor native order rcMode program =
                , gHelpers = Map.empty, gPending = [], gProtos = [], gExtraObjs = Set.empty, gExtraStructs = Set.empty, gNullary = Set.empty
                , gRc = rcMode, gStrings = Map.empty, gVecDescs = Set.empty, gSite = "", gSiteTab = [], gSiteN = 0, gWhat = ""
                , gSwitch = False, gUniq = Set.empty, gDispatch = Nothing, gFast = False, gJumps = Map.empty, gMt = mt
-               , gNames = Map.empty, gLive = Set.empty, gBlock = Set.empty, gRets = Map.empty, gSlots = Map.empty }
+               , gNames = Map.empty, gLive = Set.empty, gBlock = Set.empty, gRets = Map.empty, gSlots = Map.empty, gOuts = Set.empty, gRetOut = False }
         final = execState (program' info root clones) g0
         -- CS-3: the searches below read digests of the C (Firmiana.Mono.CGen.Pieces): `written`, of what the generator wrote, and `body`,
         -- of what is left of it with the lines that are put in here
@@ -254,7 +255,18 @@ program' info root clones =
       -- initialiser, no count to drop at the end
       let statics = StaticData.staticIds info root clones
           values = [ d | d <- allValues, not (Map.member (mdClone d) statics) ]
-      forM_ funs (\d -> emit (signature info d ++ ";"))
+      let closures = StaticData.staticClosureClones info statics clones
+      -- CLO-RET: decided before any closure or call is written
+          rets = ClosureRet.signatures (iClones info) closures clones
+          slotSigs = ClosureSlots.signatures info (Map.size rets) closures
+      modify' (\g -> g { gRets = rets, gSlots = slotSigs })
+      entered <- ClosureSlots.enteredClones info closures
+      let outs = ClosureTail.outClones info entered rets slotSigs
+      modify' (\g -> g { gOuts = outs })
+      forM_ funs $ \d ->
+        if Set.member (mdClone d) outs
+          then mapM_ emit ((ClosureTail.outSignature info d ++ ";") : ClosureTail.outWrapper info d)
+          else emit (signature info d ++ ";")
       forM_ allValues (\d -> emit ("static " ++ classType (mdResult d) ++ " " ++ globalName d ++ ";"))
       forM_ values (\d -> emit ("static " ++ classType (mdResult d) ++ " " ++ valueName d ++ "(void);"))
       emit ""
@@ -262,10 +274,6 @@ program' info root clones =
       emit helperMark
       emit CaseSwitch.pragmaMark
       loosely
-      let closures = StaticData.staticClosureClones info statics clones
-      -- CLO-RET: decided before any closure or call is written
-      let rets = ClosureRet.signatures (iClones info) closures clones
-      modify' (\g -> g { gRets = rets, gSlots = ClosureSlots.signatures info (Map.size rets) closures })
       closureSection info closures
       staticChecks <- StaticData.staticSection info clones statics
       settle

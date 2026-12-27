@@ -4,6 +4,7 @@ module Firmiana.Mono.CGen.ClosureSlots
   ( signatures
   , unflat
   , entered
+  , enteredClones
   , slotsOf
   , returned
   , outOfLine
@@ -18,6 +19,7 @@ module Firmiana.Mono.CGen.ClosureSlots
 -- cell that `fmn_ap<n>` returned. A number per (arguments, type) goes on from those of the tuple and record results.
 
 
+import Control.Monad (forM)
 import Control.Monad.State.Strict (gets)
 import Data.Char (isAlphaNum)
 import qualified Data.List as List
@@ -58,6 +60,17 @@ entered info d =
           case (Map.lookup w (iClones info), sig, Map.lookup ty (scBox (iSlots info)) >>= \b -> Map.lookup b (iClones info)) of
             (Just worker, Just s, Just box) -> return (Just (worker, s, functionName box))
             _ -> failWith "internal: a closure with slots without its worker, its number or its box" >> return Nothing
+
+
+-- | the clones that typed entries call: of each closure with one its worker or itself, and the twin of that
+enteredClones :: Info -> [MDef] -> CG [MDef]
+enteredClones info closures =
+  fmap concat $ forM closures $ \d ->
+    do  slots <- entered info d
+        rets <- gets gRets
+        let target = maybe d (\(w, _, _) -> w) slots
+            typed = maybe (Map.member (length (mdParams d), mdResult d) rets) (const True) slots
+        return (if typed then target : [ t | Just c <- [mdTwin target], Just t <- [Map.lookup c (iClones info)] ] else [])
 
 
 -- | version C (Firmiana.Mono.UnboxVersionC): the returned value `v`; slots of more than 16 bytes in a variable are written field by field. GCC

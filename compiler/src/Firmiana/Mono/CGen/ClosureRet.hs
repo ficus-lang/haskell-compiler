@@ -7,7 +7,6 @@ module Firmiana.Mono.CGen.ClosureRet
   , descriptor
   , boxEntry
   , testedCall
-  , entryCall
   )
   where
 
@@ -18,6 +17,8 @@ module Firmiana.Mono.CGen.ClosureRet
 --   fmn_code { fn, arity, own, rsig, fnr, ownr }       (without counts: { fn, arity, rsig, fnr }; runtime/fmn_rt.h, always)
 --
 --   if (c->rsig == N) s = ((T (*)(fmn_ref, fmn_word, ..))c->fnr)(f, a0, ..);   else   s = the struct out of fmn_ap<n>'s box
+--
+-- (a struct of more than 16 bytes: `((void (*)(.., T *))c->fnr)(f, a0, .., &s)`; calls in tail position: CGen.ClosureTail)
 --
 -- `rsig` numbers the pairs (arity, result class) for which the program has both a closure with such a result and a call of a
 -- function value that expects it; 0 (every other initialiser) means no typed entry. Equal numbers mean one C type. `fn` is
@@ -40,6 +41,7 @@ import Firmiana.Mono.Layout
 import qualified Firmiana.Mono.MtMode as MtMode
 
 import Firmiana.Mono.CGen.Base (G(..), CG, emit, indented, fresh, isFunction)
+import Firmiana.Mono.CGen.ClosureTail (entryInto, viaOut)
 import Firmiana.Mono.CGen.Values (adaptOwn)
 
 
@@ -126,16 +128,12 @@ boxEntry cellBy name typedName n res =
       emit ("static fmn_word " ++ name ++ "(fmn_ref self" ++ concatMap (", fmn_word " ++) as ++ ") {")
       indented $
         do  r <- fresh "rs"
-            emit (classType res ++ " " ++ r ++ " = " ++ typedName ++ "(self" ++ concatMap (", " ++) as ++ ");")
+            if viaOut res
+              then emit (classType res ++ " " ++ r ++ ";") >> emit (typedName ++ "(self" ++ concatMap (", " ++) as ++ ", &" ++ r ++ ");")
+              else emit (classType res ++ " " ++ r ++ " = " ++ typedName ++ "(self" ++ concatMap (", " ++) as ++ ");")
             box <- maybe (adaptOwn res CRef r) (\f -> return (f ++ "(" ++ r ++ ")")) cellBy
             emit ("return fmn_w_p(" ++ box ++ ");")
       emit "}"
-
-
--- | the call of a typed entry (`field`: fnr or ownr) of the code `c`
-entryCall :: Class -> String -> String -> String -> [String] -> String
-entryCall cls c field h ws =
-  "((" ++ classType cls ++ " (*)(fmn_ref" ++ concatMap (const ", fmn_word") ws ++ "))" ++ c ++ "->" ++ field ++ ")(" ++ List.intercalate ", " (h : ws) ++ ")"
 
 
 -- | a call of the function value `h` (a variable) with the argument words `ws`, expecting the struct `cls`: the typed entry if the closure
@@ -145,7 +143,7 @@ testedCall own cls sig h ws fallback =
   do  mt <- gets gMt
       r <- fresh "cr"
       c <- fresh "cc"
-      let call field = entryCall cls c field h ws
+      let call field = entryInto cls c field h ws r
       emit (classType cls ++ " " ++ r ++ ";")
       emit ("const fmn_code *" ++ c ++ " = FMN_CLO(" ++ h ++ ")->code;")
       emit ("if (" ++ c ++ "->rsig == " ++ show sig ++ "u) {")
@@ -153,9 +151,9 @@ testedCall own cls sig h ws fallback =
         if own
           then
             -- as fmn_ap<n>_own: a closure nobody else holds gives its captured values away, else it is dropped after the call
-            do  emit ("if (" ++ h ++ "->tag == FMN_TAG_CLOSURE && " ++ MtMode.rcIsOne mt h ++ " && " ++ c ++ "->ownr != 0) " ++ r ++ " = " ++ call "ownr" ++ ";")
-                emit ("else { " ++ r ++ " = " ++ call "fnr" ++ "; fmn_drop(" ++ h ++ "); }")
-          else emit (r ++ " = " ++ call "fnr" ++ ";")
+            do  emit ("if (" ++ h ++ "->tag == FMN_TAG_CLOSURE && " ++ MtMode.rcIsOne mt h ++ " && " ++ c ++ "->ownr != 0) " ++ call "ownr")
+                emit ("else { " ++ call "fnr" ++ " fmn_drop(" ++ h ++ "); }")
+          else emit (call "fnr")
       emit "} else {"
       indented $
         do  v <- fallback

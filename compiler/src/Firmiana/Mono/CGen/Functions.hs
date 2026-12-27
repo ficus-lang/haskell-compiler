@@ -22,9 +22,10 @@ import Firmiana.Mono.Layout
 import Firmiana.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, openFunction, declare, fresh, failWith)
 import Firmiana.Mono.CGen.CText (functionName, valueName, localName, signature, cloneComment, condText, cString)
 import Firmiana.Mono.CGen.Values (allocSitesOn, adaptOwn, unpackDrops, freeToken, dupVars, dropVars, siteName)
-import Firmiana.Mono.CGen.Expr (genExpr, genTail, genCase)
+import Firmiana.Mono.CGen.Expr (genExpr, genTail, genOut, genCase)
 import Firmiana.Mono.CGen.SpecTree (specChain)
 import qualified Firmiana.Mono.CGen.ClosureSlots as ClosureSlots
+import qualified Firmiana.Mono.CGen.ClosureTail as ClosureTail
 import qualified Firmiana.Mono.CGen.IfChain as IfChain
 import qualified Firmiana.Mono.CGen.RangeGuard as RangeGuard
 import qualified Firmiana.Mono.MtMode as MtMode
@@ -39,8 +40,12 @@ genFunction :: Info -> MDef -> CG ()
 genFunction info d =
   do  modify' (\g -> g { gWhere = functionName d, gSite = siteName d })
       emit (cloneComment d)
+      -- CLO-FIX1: does it write its result to a place of the caller?
+      toOut <- gets (Set.member (mdClone d) . gOuts)
+      let headText = if toOut then ClosureTail.outSignature info d else signature info d
+      modify' (\g -> g { gRetOut = toOut })
       -- GG-1 rule 1 (Firmiana.Mono.LeafInline): a leaf of a hot loop
-      emit ((if Set.member (mdClone d) (iHot info) then hotInline else if ClosureSlots.outOfLine info (mdClone d) then coldOut else id) (signature info d) ++ " {")
+      emit ((if Set.member (mdClone d) (iHot info) then hotInline else if ClosureSlots.outOfLine info (mdClone d) then coldOut else id) headText ++ " {")
       when allocSitesOn (emit "  FMN_ENTER();")
       -- a loop has a range guard, a stride guard (PT-1) or none: the lines of its condition, the comment, and F
       let guard = case (Map.lookup (mdClone d) (iGuards info), Map.lookup (mdClone d) (iStrides info)) of
@@ -65,7 +70,8 @@ genFunction info d =
                        _ -> Nothing
       modify' (\g -> g { gUniq = if rcMode then maybe Set.empty ucNames claim else Set.empty, gDispatch = dispatch })
       case dispatch of
-        Just (t, call) -> emit ("  if (" ++ t ++ ") return " ++ call ++ ";")
+        Just (t, call) | toOut -> emit ("  if (" ++ t ++ ") { *fmn_out = " ++ call ++ "; return; }")
+                       | otherwise -> emit ("  if (" ++ t ++ ") return " ++ call ++ ";")
         Nothing ->
           when rcMode $
             forM_ entryPs $ \p ->
@@ -85,7 +91,7 @@ genFunction info d =
       -- PT-1: a helper without bounds tests is a part of a fast loop: -DFMN_CHECK tests its indices too
       modify' (\g -> g { gFast = isCopy })
       genBodyWith info d Nothing
-      modify' (\g -> g { gSelf = Nothing, gUniq = Set.empty, gDispatch = Nothing, gFast = False })
+      modify' (\g -> g { gSelf = Nothing, gUniq = Set.empty, gDispatch = Nothing, gFast = False, gRetOut = False })
       emit "}"
       emit ""
 
@@ -195,8 +201,10 @@ genRet info e =
     _ -> plain
   where
     plain =
-      do  v <- genTail info e
-          emit ("return " ++ ClosureSlots.returned info (mRep e) v ++ ";")
+      do  toOut <- gets gRetOut
+          if toOut then genOut info e else
+            do  v <- genTail info e
+                emit ("return " ++ ClosureSlots.returned info (mRep e) v ++ ";")
     -- COMPAT-1: one depth for the whole chain (Firmiana.Mono.CGen.IfChain)
     genIfRet branches final =
       IfChain.chain IfChain.Exits [ do { c' <- genExpr info c; return (condText c', genRet info b) } | (c, b) <- branches ] (genRet info final)

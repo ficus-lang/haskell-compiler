@@ -89,6 +89,8 @@ data G =
     , gBlock :: Set.Set String         -- the C names declared so far in the C block being written
     , gRets :: Map.Map (Int, Class) Int     -- CLO-RET: the typed closure entries, (arguments, result) to rsig (CGen.ClosureRet)
     , gSlots :: Map.Map (Int, Int) Int      -- CLO-RET 2: those that return slots, (arguments, number of the type in mpSlots) to rsig
+    , gOuts :: Set.Set CloneId              -- CLO-FIX1: the functions that write their result to a place of the caller (CGen.ClosureTail)
+    , gRetOut :: Bool                       -- the body being generated is that of one
     }
 
 

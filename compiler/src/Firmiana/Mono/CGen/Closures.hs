@@ -30,6 +30,7 @@ import Firmiana.Mono.CGen.ClosureChain (chainLayouts, emitChain)
 import Firmiana.Mono.CGen.KnownFn (closureArgs)
 import qualified Firmiana.Mono.CGen.ClosureRet as ClosureRet
 import qualified Firmiana.Mono.CGen.ClosureSlots as ClosureSlots
+import qualified Firmiana.Mono.CGen.ClosureTail as ClosureTail
 
 
 
@@ -118,9 +119,11 @@ closureSection info ds =
             sigs <- gets gRets
             let sig = maybe (ClosureRet.sigOf (length ps) (mdResult d) sigs) (\(_, s, _) -> Just s) slots
                 typed n = if sig == Nothing then n else n ++ "r"
-                retType = if sig == Nothing then "fmn_word " else classType (mdResult target) ++ " "
+                -- CLO-FIX1: a large struct goes to a place of the caller
+                toOut = sig /= Nothing && ClosureTail.viaOut (mdResult target)
+                (retType, outParam) = if sig == Nothing then ("fmn_word ", "") else ClosureTail.entryReturn (mdResult target)
                 params = concat [ ", fmn_word a" ++ show i | (i, _) <- zip [0 :: Int ..] ps ]
-            emit ("static " ++ retType ++ typed (stubName d) ++ "(fmn_ref self" ++ params ++ ") {")
+            emit ("static " ++ retType ++ typed (stubName d) ++ "(fmn_ref self" ++ params ++ outParam ++ ") {")
             indented $
               do  emit "(void)self;"
                   capVals <-
@@ -138,10 +141,11 @@ closureSection info ds =
                             in if o == Borrowed then adapt (abiClass pc) pc w else adaptOwn (abiClass pc) pc w)
                   let drops = [ "fmn_drop(a" ++ show i ++ ".p);" | (i, (_, pc), o) <- owns, o == Borrowed, abiClass pc == CRef ]
                   let call = functionName target ++ "(" ++ List.intercalate ", " (capVals ++ vals) ++ ")"
-                  res <-
+                  if toOut then ClosureTail.entryBody target (capVals ++ vals) drops else do
+                   res <-
                     if null drops then return call
                     else do { rv <- fresh "rv"; emit (classType (mdResult target) ++ " " ++ rv ++ " = " ++ call ++ ";"); mapM_ emit drops; return rv }
-                  if sig == Nothing
+                   if sig == Nothing
                     then
                       do  r <- adaptOwn (mdResult d) (abiClass (mdResult d)) res
                           emit ("return " ++ wordMk (mdResult d) r ++ ";")
@@ -155,7 +159,7 @@ closureSection info ds =
             ownEntry <-
               case mdTwin target >>= \t -> Map.lookup t (iClones info) of
                 Just twin | rcMode, not (null layout), length ps <= maxArity ->
-                  do  emit ("static " ++ retType ++ typed (stubName d ++ "_own") ++ "(fmn_ref self" ++ params ++ ") {")
+                  do  emit ("static " ++ retType ++ typed (stubName d ++ "_own") ++ "(fmn_ref self" ++ params ++ outParam ++ ") {")
                       indented $
                         do  emit (capType layout ++ " *s = (" ++ capType layout ++ " *)self;")
                             capVals <- forM caps $ \(n, cc) ->
@@ -170,10 +174,11 @@ closureSection info ds =
                                       in if o == Borrowed then adapt (abiClass pc) pc w else adaptOwn (abiClass pc) pc w)
                             let drops = [ "fmn_drop(a" ++ show i ++ ".p);" | (i, (_, pc), o) <- owns, o == Borrowed, abiClass pc == CRef ]
                             let call = functionName twin ++ "(" ++ List.intercalate ", " (capVals ++ vals) ++ ")"
-                            res <-
+                            if toOut then ClosureTail.entryBody twin (capVals ++ vals) drops else do
+                             res <-
                               if null drops then return call
                               else do { rv <- fresh "rv"; emit (classType (mdResult twin) ++ " " ++ rv ++ " = " ++ call ++ ";"); mapM_ emit drops; return rv }
-                            if sig == Nothing
+                             if sig == Nothing
                               then
                                 do  r <- adaptOwn (mdResult twin) (abiClass (mdResult twin)) res
                                     emit ("return " ++ wordMk (mdResult twin) r ++ ";")

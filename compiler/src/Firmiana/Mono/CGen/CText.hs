@@ -10,6 +10,7 @@ module Firmiana.Mono.CGen.CText
   , unusedOkS
   , boxedClass
   , signature
+  , parameters
   , cloneComment
   , abiClass
   , wordSel
@@ -152,9 +153,15 @@ boxedClass c = case c of { CStruct _ -> CRef; _ -> c }
 
 signature :: Info -> MDef -> String
 signature info d =
-  let caps = Map.findWithDefault [] (mdClone d) (iCaptured info)
-      params = [ "fmn_ref " ++ localName t | Just (t, _) <- [mdToken d] ] ++ [ classType c ++ " " ++ localName n | (n, c) <- caps ++ mdParams d ]     -- REUSE-2 2f: the token is the first one
+  let params = [ t ++ " " ++ n | (t, n) <- parameters info d ]
   in "static " ++ classType (mdResult d) ++ " " ++ functionName d ++ "(" ++ (if null params then "void" else List.intercalate ", " params) ++ ")"
+
+
+-- | the C type and name of each parameter, the captured variables first
+parameters :: Info -> MDef -> [(String, String)]
+parameters info d =
+  [ ("fmn_ref", localName t) | Just (t, _) <- [mdToken d] ]     -- REUSE-2 2f: the token is the first one
+  ++ [ (classType c, localName n) | (n, c) <- Map.findWithDefault [] (mdClone d) (iCaptured info) ++ mdParams d ]
 
 
 -- | the comment above each clone: its number, definition and key (STAGE3-PLAN Q1)

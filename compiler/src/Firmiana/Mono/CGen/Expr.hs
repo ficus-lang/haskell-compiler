@@ -3,6 +3,7 @@
 module Firmiana.Mono.CGen.Expr
   ( genExpr
   , genTail
+  , genOut
   , genCase
   )
   where
@@ -15,6 +16,7 @@ import Control.Monad (foldM, forM, forM_, unless, when)
 import Control.Monad.State.Strict (gets, modify')
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
 import qualified AST.Extern as Extern
 import qualified Firmiana.Mono.Extern as MonoExtern
 import qualified Firmiana.Mono.ExternAsync as ExternAsync
@@ -76,9 +78,15 @@ atom e =
 -- a full call of a clone; `first`: the token
 directCall :: Info -> Class -> MDef -> [String] -> [MExpr] -> CG String
 directCall info cls d first args =
+  do  given <- directArgs info d first args
+      adaptOwn (mdResult d) cls (functionName d ++ "(" ++ List.intercalate ", " given ++ ")")
+
+
+directArgs :: Info -> MDef -> [String] -> [MExpr] -> CG [String]
+directArgs info d first args =
   do  vals <- atomsTo info (zip args (map snd (mdParams d)))
       caps <- mapM (local . fst) (Map.findWithDefault [] (mdClone d) (iCaptured info))
-      adaptOwn (mdResult d) cls (functionName d ++ "(" ++ List.intercalate ", " (first ++ caps ++ vals) ++ ")")
+      return (first ++ caps ++ vals)
 
 
 -- a C expression for the value; statements it needs are emitted first
@@ -212,13 +220,13 @@ unknownCall info e h args = closureCall ClosureRet.testedCall False info (mRep e
 genTail :: Info -> MExpr -> CG String
 genTail info e =
   case mNode e of
-    MCall (MExpr _ (MKernel "firmiana:applyOwn" _)) (f : args) -> closureCall ClosureTail.testedReturn True info (mRep e) Nothing f args
+    MCall (MExpr _ (MKernel "firmiana:applyOwn" _)) (f : args) -> closureCall tailTested True info (mRep e) Nothing f args
     MCall (MExpr _ (MKernel _ _)) _ -> genExpr info e
     MCall (MExpr _ (MCtor _ _ _)) _ -> genExpr info e
     MCall (MExpr _ (MGlobal c)) [x] | Just (d, ty) <- ClosureSlots.unflat info c ->
-      ClosureSlots.slotsOf info (genExpr info) (slotsCall info d) (slotsCallWith ClosureTail.testedReturn info d) d ty x
+      ClosureSlots.slotsOf info (genExpr info) (slotsCall info d) (slotsCallWith tailTested info d) d ty x
     MCall (MExpr _ (MGlobal c)) args | Just d <- Map.lookup c (iClones info), isFunction d, length args == length (mdParams d) -> genExpr info e
-    MCall h args -> closureCall ClosureTail.testedReturn False info (mRep e) Nothing h args
+    MCall h args -> closureCall tailTested False info (mRep e) Nothing h args
     _ -> genExpr info e
 
 
@@ -231,7 +239,23 @@ slotsCallWith :: Tested -> Info -> MDef -> Bool -> Int -> MExpr -> [MExpr] -> CG
 slotsCallWith tested info d own sig f = closureCall tested own info (mdResult d) (Just (sig, functionName d)) f
 
 
--- ClosureRet.testedCall or ClosureTail.testedReturn
+-- | the end of a function that writes its result to the caller's place (CGen.ClosureTail)
+genOut :: Info -> MExpr -> CG ()
+genOut info e =
+  do  outs <- gets gOuts
+      case mNode e of
+        MCall (MExpr _ (MGlobal c)) args | Set.member c outs, Just d <- Map.lookup c (iClones info), length args == length (mdParams d), mdToken d == Nothing, mdResult d == mRep e ->
+          do  given <- directArgs info d [] args
+              emit (ClosureTail.outCall d given "fmn_out")
+        _ -> genTail info e >>= ClosureTail.storeOut (mRep e)
+      emit "return;"
+
+
+tailTested :: Tested
+tailTested = ClosureTail.testedReturn ClosureRet.testedCall
+
+
+-- ClosureRet.testedCall or tailTested
 type Tested = Bool -> Class -> Int -> String -> [String] -> CG String -> CG String
 
 
