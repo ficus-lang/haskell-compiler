@@ -13,7 +13,7 @@ Tests: python3 -B bench/harness/test_layouts.py
 import math, os, random, re, shlex, statistics, subprocess
 
 RUNS_MIN = 3
-FIRMIANA_FLAGS = ["-std=c99", "-ffp-contract=off", "-O2", "-mpopcnt", "-w"]     # those of fmn make (terminal/src/Native.hs)
+FIRMIANA_FLAGS = ["-std=c99", "-ffp-contract=off", "-fno-math-errno", "-O2", "-mpopcnt", "-w"]     # those of fmn make (terminal/src/Native.hs)
 FIRMIANA_LIBS = ["-pthread", "-lm"]
 START = re.compile(r"^(\t\.text\n)", re.M)
 END = re.compile(r"^(\t\.size\t[\w.$]+, *\.(?:Lfunc_end\d+)?-[\w.$]+\n)", re.M)     # the end of a function, gcc and clang

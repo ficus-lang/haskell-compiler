@@ -50,16 +50,17 @@ cPathFor exe =
 
 
 -- | the flags of the recipe of targets/run_all.py and the gates, without the warning flags (those are for the tests):
--- C99, no contraction of floating point (output must equal JavaScript's), -O2, or -O0 -g with --debug
+-- C99, no contraction of floating point (output must equal JavaScript's), no errno from the math functions (SMALL-1: the runtime
+-- reads errno after system calls only), -O2, or -O0 -g with --debug
 ccFlags :: Bool -> [String]
 ccFlags debug =
-  ["-std=c99", "-ffp-contract=off"] ++ (if debug then ["-O0", "-g"] else ["-O2"])
+  ["-std=c99", "-ffp-contract=off", "-fno-math-errno"] ++ (if debug then ["-O0", "-g"] else ["-O2"])
 
 
 -- | DEV-1: the flags of a development build
 devCcFlags :: [String]
 devCcFlags =
-  ["-std=c99", "-ffp-contract=off", "-O0"]
+  ["-std=c99", "-ffp-contract=off", "-fno-math-errno", "-O0"]
 
 
 -- | the flags of this build: a development build (Firmiana.DevBuild), else those of `ccFlags`

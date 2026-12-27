@@ -15,7 +15,7 @@ module Make
 
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Builder as B
-import System.IO (hPutStrLn, stderr)
+import System.IO (hFlush, hPutStrLn, stderr, stdout)
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -239,7 +239,7 @@ runFor paths flags1@(Flags debug optimize maybeOutput1 report _ _ _ ccFlag targe
       -- of a JavaScript index.html made for want of a wasi-sdk
       case again of
         Just exe -> run paths flags1 { _output = Just (Exe exe True) }
-        Nothing -> mapM_ (hPutStrLn stderr) notice
+        Nothing -> mapM_ (\line -> hFlush stdout >> hPutStrLn stderr line) notice     -- SMALL-1: a pipe: "Success!" stays first
 
 
 -- | WEB-html: `--output=NAME.html --target=wasm` is a page over the reactor, except with --debug (rev 273: JS with Elm's Debugger,

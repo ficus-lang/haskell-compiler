@@ -3,8 +3,8 @@
  * items below stand for.
  *
  * Threads. The loop thread (number 0) runs main, the app's domain (update, every effect manager, ports, every Elm process of the app)
- * and fmn_loop.h's wait; FMN_WORKERS=n worker threads (1..n; default: cores minus one; 0 runs every domain on the loop thread, as T1c-2)
- * are made at the first spawn. FMN_TIME (the virtual clock) and tcc force 0. A domain (a Concurrent process with the Elm processes it
+ * and fmn_loop.h's wait; FMN_WORKERS=n worker threads (1..n; default: the processors of the
+ * affinity mask minus one, fmn_mt_ncpu.h; 0 runs every domain on the loop thread, as T1c-2) are made at the first spawn. FMN_TIME (the virtual clock) and tcc force 0. A domain (a Concurrent process with the Elm processes it
  * starts) gets its thread at its first step and never moves: until then it waits in the shared queue, from which idle workers take the
  * oldest (MT-F2, fmn_mt_shared.h; FMN_MT_PIN=1: pinned at its spawn, round robin over the workers, fmn_mt_place). The scheduler state (run queue, timer
  * heap, the process being stepped, the drop and walk stacks, the pool) is thread local (Firmiana.Mono.MtSched's TLS patch), so each worker
@@ -366,15 +366,8 @@ static void fmn_mt_workers_start(void) {
   s = getenv("FMN_WORKERS");
   if (s != NULL && *s != 0) n = strtol(s, NULL, 10);
   else {
-#ifdef _WIN32
-    long c = (long)GetActiveProcessorCount(0xFFFFu);               /* of all processor groups */
+    long c = fmn_mt_ncpus();                                       /* fmn_mt_ncpu.h */
     n = c > 1 ? c - 1 : 0;
-#elif defined(_SC_NPROCESSORS_ONLN)
-    long c = sysconf(_SC_NPROCESSORS_ONLN);
-    n = c > 1 ? c - 1 : 0;
-#else
-    n = 0;
-#endif
   }
   if (fmn_clock_virtual) n = 0;                                    /* FMN_TIME: deterministic virtual time on one thread */
 #if defined(__TINYC__) || defined(__wasi__)

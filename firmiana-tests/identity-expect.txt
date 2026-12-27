@@ -6,4 +6,9 @@
 #
 # AL-3 changes the memory pool (runtime/fmn_pool.h, fmn_rt.h, fmn_mt_drop.h, fmn_mt_hist.h, fmn_mt_look.h) and nothing in the
 # compiler: the program text is compared in full, the embedded runtime text is cut out.
-* * RUNTIME AL-3: scattered class lists go into the page bitmaps
+#
+# SMALL-1 (fix/small1). Item 1: the Float <=, >, compare of fmn_num.h, fmn_sized.h and the inline compare of CGen/Expr.hs are written
+# with <= and < (gcc 16.2.1 -O2 compiled == beside < wrongly for a NaN, the only case whose output may differ); C of a
+# program with `compare` on two Floats differs outside the runtime text too. Item 4: fmn_mt_ncpu.h, the default number of
+# workers from the affinity mask (MT runtime text). Item 2 (-fno-math-errno) changes the flags of the C compiler, not the C.
+* * RUNTIME AL-3: scattered class lists go into the page bitmaps; SMALL-1: fmn_f_le, fmn_f_gt, fmn_f_cmp, fmn_sz_f32_cmp and the MT default number of workers

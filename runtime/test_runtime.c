@@ -18,6 +18,22 @@ static int is_str(fmn_ref s, const char *want) {
 }
 static int fmt_is(double x, const char *want) { char b[64]; fmn_fmt_float(x, b); return strcmp(b, want) == 0; }
 
+/* SMALL-1: gcc 16.2.1 -O2 compiled !(a < b || a == b) wrongly for a NaN where `b < a` stood beside it (firmiana-tests/cte/review/
+   gcc16-nan.c of H22-3): every comparison next to its mirrored ones, operands not known to the compiler */
+static double nan_lim;
+__attribute__((noinline)) static void nan_beside(double x, uint8_t *o) {
+  o[0] = fmn_f_gt(x, nan_lim); o[1] = fmn_f_lt(x, nan_lim); o[2] = fmn_f_gt(nan_lim, x); o[3] = fmn_f_lt(nan_lim, x);
+}
+__attribute__((noinline)) static void nan_beside_le(double x, uint8_t *o) {
+  o[0] = fmn_f_le(x, nan_lim); o[1] = fmn_f_lt(nan_lim, x); o[2] = fmn_f_ge(x, nan_lim); o[3] = fmn_f_le(nan_lim, x);
+}
+/* and fmn_f_cmp, which lost the NaN in `fmn_f_cmp(lim, x) > 0` while it was a == b ? 0 : a < b ? -1 : 1 */
+__attribute__((noinline)) static void nan_beside_cmp(double x, int *o) {
+  o[0] = x == nan_lim ? 1 : x < nan_lim ? 0 : 2; o[1] = x < nan_lim; o[2] = nan_lim == x ? 1 : nan_lim < x ? 0 : 2; o[3] = nan_lim < x;
+  o[4] = fmn_f_cmp(x, nan_lim); o[5] = fmn_f_cmp(nan_lim, x); o[6] = fmn_f_cmp(x, nan_lim) > 0; o[7] = fmn_f_cmp(nan_lim, x) > 0;
+  o[8] = fmn_f_cmp(x, nan_lim) <= 0; o[9] = fmn_f_cmp(nan_lim, x) >= 0;
+}
+
 int main(void) {
   /* strings */
   fmn_ref a = fmn_str_new("ab", 2), b = fmn_str_new("cd", 2), e = fmn_str_new("", 0);
@@ -40,6 +56,11 @@ int main(void) {
   { double n = NAN;
     CHECK(!fmn_f_lt(n, 1) && !fmn_f_le(n, 1) && fmn_f_gt(n, 1) && fmn_f_ge(n, 1));
     CHECK(fmn_f_le(1, 1) && !fmn_f_gt(1, 1) && fmn_f_ge(1, 1) && fmn_f_lt(1, 2)); }
+  { volatile double vn = NAN, vl = 1.5; uint8_t o[4]; nan_lim = vl;
+    nan_beside(vn, o); CHECK(o[0] == 1 && o[1] == 0 && o[2] == 1 && o[3] == 0);
+    nan_beside_le(vn, o); CHECK(o[0] == 0 && o[1] == 0 && o[2] == 1 && o[3] == 0); }
+  { volatile double vn = NAN, vl = 1.5; int o[10], i; static const int want[10] = { 2, 0, 2, 0, 1, 1, 1, 1, 0, 1 }; nan_lim = vl;
+    nan_beside_cmp(vn, o); for (i = 0; i < 10; i++) CHECK(o[i] == want[i]); }
   /* Int and Float to String */
   CHECK(is_str(fmn_str_from_int(-42), "-42") && is_str(fmn_str_from_int(INT64_MIN), "-9223372036854775808"));
   CHECK(fmt_is(0.1, "0.1") && fmt_is(1, "1") && fmt_is(-1.5, "-1.5") && fmt_is(100, "100") && fmt_is(0, "0"));

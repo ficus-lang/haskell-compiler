@@ -5,7 +5,7 @@ T5-E1: the whole compiler, translated, as a native executable (make, init, run a
 Steps (--from skips the earlier ones; their files must be in WORK):
   translate  t5 translate --subset all, with lib/ and kernel/ (as pilots.firmiana)
   c          FIRMIANA make src/Terminal/SelfMain.fmn --output=firmiana-e1.c (FIRMIANA_SELFHOST=1, an ELM_HOME with elm/bytes)
-  gcc        gcc LEVEL -ffp-contract=off firmiana-e1.c kernel/*.c WORK/t5_assets.c -lm -lpthread -lz -lcurl -> WORK/project/firmiana-e1
+  gcc        gcc LEVEL -ffp-contract=off -fno-math-errno firmiana-e1.c kernel/*.c WORK/t5_assets.c -lm -lpthread -lz -lcurl -> WORK/project/firmiana-e1
              (WIN-D4b3: t5_assets.c, the files of reactor's pages, by firmiana-tools/t5/assets.py with FIRMIANA in the step c, or here if missing)
 Every step runs under systemd-run (MemoryMax=10G, no swap) and /usr/bin/time: CPU, peak memory and elapsed time are printed
 and written to WORK/e1build.json."""
@@ -100,7 +100,7 @@ def main():
         assets.make(compiler, os.path.join(work, "t5_assets.c"), os.path.join(work, "assets"))
     if "gcc" in run:
         if not os.path.exists(os.path.join(work, "t5_assets.c")): assets.make(compiler, os.path.join(work, "t5_assets.c"), os.path.join(work, "assets"))
-        cmd = (["gcc", a.level, "-w", "-ffp-contract=off"] + a.cc_extra.split() + ["firmiana-e1.c"] + kernels.sources() + [os.path.join(work, "t5_assets.c")]
+        cmd = (["gcc", a.level, "-w", "-ffp-contract=off", "-fno-math-errno"] + a.cc_extra.split() + ["firmiana-e1.c"] + kernels.sources() + [os.path.join(work, "t5_assets.c")]
                + ["-I" + os.path.join(ROOT, "runtime"), "-o", "firmiana-e1", "-lm", "-lpthread", "-lz", "-lcurl"])
         step("gcc", cmd, d, env, 7200)
         print("executable: %s (%d bytes)" % (os.path.join(d, "firmiana-e1"), os.path.getsize(os.path.join(d, "firmiana-e1"))))

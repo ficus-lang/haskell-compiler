@@ -44,7 +44,7 @@ import qualified System.Directory as Dir
 import qualified System.Environment as Env
 import qualified System.Exit as Exit
 import qualified System.FilePath as FP
-import System.IO (hClose, hPutStrLn, openBinaryTempFile, stderr)
+import System.IO (hClose, hFlush, hPutStrLn, openBinaryTempFile, stderr, stdout)
 import qualified System.Process as Proc
 
 import Chmod (chmod)
@@ -231,7 +231,7 @@ pack (Plan out kind name win) pagePath json =
       bytes <- BS.readFile hostPath
       -- WIN-A (PAYLOAD.md, PE files): the payload of a signed host would be after the certificate table: drop the signature
       let (unsigned, wasSigned) = if win then dropSignature bytes else (bytes, False)
-      if wasSigned then hPutStrLn stderr ("Note: the signature of " ++ hostPath ++ " is dropped: sign " ++ out ++ " after this build.") else return ()
+      if wasSigned then hFlush stdout >> hPutStrLn stderr ("Note: the signature of " ++ hostPath ++ " is dropped: sign " ++ out ++ " after this build.") else return ()
       let host = genericPart unsigned
       page <- BS.readFile pagePath
       let ident = BS8.pack name

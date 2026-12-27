@@ -26,7 +26,7 @@ T5 = os.path.join(REPO, "firmiana-tests", "t5")
 
 PINNED = os.path.join(WORK, "bin", "firmianaE1INTEG31")
 HOME_SRC = os.path.join(WORK, "elm-home-difftest", "0.19.3")
-CC_FLAGS = ["-std=c99", "-ffp-contract=off", "-w"]
+CC_FLAGS = ["-std=c99", "-ffp-contract=off", "-fno-math-errno", "-w"]
 MODES = [  # name, arguments and environment of `fmn make`, C compiler, its optimization ({opt}: the case's gcc level)
     {"name": "gcc", "firmiana": [], "env": {}, "cc": "gcc", "flags": ["{opt}", "-mpopcnt"]},
     {"name": "clang", "firmiana": [], "env": {}, "cc": "/usr/bin/clang-23", "flags": ["-O2", "-mpopcnt"]},

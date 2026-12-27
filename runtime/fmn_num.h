@@ -17,8 +17,9 @@ static int64_t fmn_ipow(int64_t b, int64_t e) {         /* Int ^ Int by repeated
 
 /* Float comparison as Elm's kernel does it: cmp(x, y) = x === y ? 0 : x < y ? -1 : 1, so NaN compares as GT */
 static uint8_t fmn_f_lt(double a, double b) { return a < b; }
-static uint8_t fmn_f_le(double a, double b) { return a < b || a == b; }
-static uint8_t fmn_f_gt(double a, double b) { return !(a < b || a == b); }
+/* SMALL-1: written with <= and <, never with == beside <, which gcc 16.2.1 -O2 compiles wrongly for a NaN (also fmn_f_cmp below) */
+static uint8_t fmn_f_le(double a, double b) { return a <= b; }
+static uint8_t fmn_f_gt(double a, double b) { return !(a <= b); }
 static uint8_t fmn_f_ge(double a, double b) { return !(a < b); }
 
 
@@ -48,7 +49,7 @@ static int64_t fmn_bw64_shr(int64_t n, int64_t a) { return a >> (n & 63); }     
 static int64_t fmn_bw64_shrz(int64_t n, int64_t a) { return (int64_t)((uint64_t)a >> (n & 63)); }
 
 /* compare as Elm's kernel: cmp(x, y) = x === y ? 0 : x < y ? -1 : 1 (a NaN gives 1); Int and Char never need the NaN case */
-static int fmn_f_cmp(double a, double b) { return a == b ? 0 : a < b ? -1 : 1; }
+static int fmn_f_cmp(double a, double b) { return !(a <= b) ? 1 : a < b ? -1 : 0; }
 static int fmn_i_cmp(int64_t a, int64_t b) { return a < b ? -1 : a > b ? 1 : 0; }
 
 /* `==` on two different functions: Elm's runtime error (`_Debug_crash(5)`, the text of a development build) */

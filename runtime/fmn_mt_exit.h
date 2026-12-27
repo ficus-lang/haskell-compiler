@@ -28,6 +28,9 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#ifdef __linux__
+#  include <sys/syscall.h>                                          /* fmn_mt_ncpu.h */
+#endif
 #include <string.h>
 #include <sys/stat.h>
 #include <time.h>
