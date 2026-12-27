@@ -58,7 +58,11 @@ lazyName n = if n == 1 then "lazy" else "lazy" ++ show n
 
 
 vdomSig :: String -> Maybe String
-vdomSig cid = lookup cid [ (i, s) | (i, _, s) <- vdomKernels ]
+vdomSig cid = Map.lookup cid vdomSigs
+
+
+vdomSigs :: Map.Map String String
+vdomSigs = Map.fromListWith (\_ first -> first) [ (i, s) | (i, _, s) <- vdomKernels ]
 
 
 -- | the types declared with one constructor without fields that are built-in objects (reference classes, not enumerations)
