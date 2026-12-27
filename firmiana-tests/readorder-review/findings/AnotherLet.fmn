@@ -1,0 +1,45 @@
+module AnotherLet exposing (main)
+
+-- REV-2, finding 1 by the rules of NEST-1 alone: `o.turns` moves in front of `put1`, then the `if`, with it, in front of `more`.
+-- SAYS: has another moved read in it
+
+import Vector exposing (Vector)
+
+
+type alias Bag =
+    { items : Vector Int, n : Int }
+
+
+type alias Obj =
+    { bag : Bag, turns : Int }
+
+
+put : Int -> Bag -> Bag
+put x b =
+    { b | items = Vector.push x b.items, n = b.n + 1 }
+
+
+step : Obj -> Vector Int -> ( Bag, Vector Int, Int )
+step o w =
+    let
+        more =
+            Vector.push 2 w
+
+        put1 =
+            put 1 o.bag
+    in
+    ( put1, more, if o.turns > 3 then Vector.length w else 0 )
+
+
+run : () -> ()
+run _ =
+    let
+        _ = Debug.log "a" (step { bag = { items = Vector.empty, n = 0 }, turns = 5 } (Vector.fromList [ 1 ]))
+    in
+    ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( run (), Cmd.none ), update = \_ m -> ( m, Cmd.none ), subscriptions = \_ -> Sub.none }

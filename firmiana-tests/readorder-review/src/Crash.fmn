@@ -1,0 +1,39 @@
+module Crash exposing (main)
+
+-- REV-2, attack: CRASH. What is printed before the crash must be what Elm prints: the reads next to it do not run into it early.
+
+import Vector exposing (Vector)
+
+
+type alias Obj =
+    { items : Vector Int, inner : { v : Vector Int, k : Int }, turns : Int }
+
+
+die : Int -> Vector Int -> Vector Int
+die k v =
+    if k > 1 then
+        Debug.todo ("die " ++ String.fromInt (Vector.length v))
+
+    else
+        Vector.push (Debug.log "ok" k) v
+
+
+step : Int -> Obj -> ( Obj, Int )
+step k o =
+    ( { o | items = die k o.items, inner = { v = Vector.push k o.inner.v, k = Vector.length o.items } }, Debug.log "after" (modBy (2 - k) (Vector.length o.items)) )
+
+
+run : () -> ()
+run _ =
+    let
+        _ = Debug.log "0" (step 0 { items = Vector.fromList [ 1 ], inner = { v = Vector.empty, k = 0 }, turns = 0 })
+        _ = Debug.log "1" (step 1 { items = Vector.fromList [ 1 ], inner = { v = Vector.empty, k = 0 }, turns = 0 })
+        _ = Debug.log "2" (step 2 { items = Vector.fromList [ 1 ], inner = { v = Vector.empty, k = 0 }, turns = 0 })
+    in
+    ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( run (), Cmd.none ), update = \_ m -> ( m, Cmd.none ), subscriptions = \_ -> Sub.none }

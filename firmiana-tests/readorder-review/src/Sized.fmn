@@ -1,0 +1,75 @@
+module Sized exposing (main)
+
+-- REV-2, attack: narrow and sized fields in records in vectors (padding, 1 to 8 byte stores), and reads of them that move. REFERENCE: OFF
+
+import Float32 exposing (Float32)
+import Int8 exposing (Int8)
+import Int16 exposing (Int16)
+import Vector exposing (Vector)
+import Word8 exposing (Word8)
+import Word32 exposing (Word32)
+import Word64 exposing (Word64)
+
+
+type alias Mix =
+    { a : Int8, b : Float, c : Word8, d : Vector Word8, e : Int16, f : Float32, g : Word64, h : Char, i : Word32, j : Bool }
+
+
+type alias Small =
+    { a : Word8, b : Int8, c : Int16 }
+
+
+type alias Out =
+    { mix : Mix, smalls : Vector Small, k : Word64 }
+
+
+mix : Int -> Mix
+mix k =
+    { a = Int8.fromInt (k * 50), b = toFloat k / 3, c = Word8.fromInt (k * 99), d = Vector.fromList [ Word8.fromInt k ], e = Int16.fromInt (k * 9999), f = Float32.fromFloat (toFloat k / 7), g = Word64.fromInt (negate k), h = 'c', i = Word32.fromInt (negate k), j = k > 1 }
+
+
+grow : Mix -> Mix
+grow m =
+    { m | d = Vector.push m.c m.d, a = m.a + Int8.fromInt (Vector.length m.d), g = m.g * m.g, e = if Vector.length m.d > 1 then m.e + m.e else m.e, h = Char.fromCode (Char.toCode m.h + Vector.length m.d) }
+
+
+at : Int -> Vector Mix -> Vector Mix
+at i v =
+    case Vector.get i v of
+        Just m -> Vector.set i { m | d = Vector.push m.c m.d, c = m.c + m.c, b = m.b * 2 } v
+        Nothing -> v
+
+
+small : Int -> Vector Small -> ( Vector Small, Int )
+small i v =
+    case Vector.get i v of
+        Just s -> ( Vector.set i { s | b = s.b + s.b, c = s.c * s.c } (Vector.push s v), Vector.length v + Word8.toInt s.a )
+        Nothing -> ( Vector.push { a = Word8.fromInt i, b = Int8.fromInt i, c = Int16.fromInt i } v, Vector.length v )
+
+
+out : Out -> Out
+out o =
+    let
+        ( v, n ) = small 1 o.smalls
+    in
+    { o | mix = grow o.mix, k = o.k + Word64.fromInt (Vector.length o.mix.d + n), smalls = v }
+
+
+run : () -> ()
+run _ =
+    let
+        v = Vector.fromList [ mix 1, mix 2, mix 3 ]
+        w = Vector.push (grow (mix 4)) (at 1 (at 1 (at 0 (Vector.fromList [ mix 1, mix 2 ]))))
+        o = { mix = mix 5, smalls = Vector.empty, k = Word64.fromInt 1 }
+        _ = Debug.log "w" ( w, at 2 v, v )
+        _ = Debug.log "eq" ( Vector.map grow v == Vector.map grow v, at 9 w == w, List.map grow [ mix 1 ] == [ grow (mix 1) ] )
+        _ = Debug.log "out" ( out (out (out o)), out o, o )
+        _ = Debug.log "swap" (Vector.swap 0 2 (Vector.update 1 grow v))
+    in
+    ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( run (), Cmd.none ), update = \_ m -> ( m, Cmd.none ), subscriptions = \_ -> Sub.none }

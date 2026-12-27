@@ -1,0 +1,161 @@
+module Alias exposing (main)
+
+-- REV-2, attack: second names, the same local names in inlined helpers (one inside the other), a path out of a branch where the name is
+-- another variable, captures by closures. Every function gets an unshared value and one that is printed again.
+
+import Vector exposing (Vector)
+
+
+type alias Bag =
+    { items : Vector Int, n : Int, name : String }
+
+
+type alias Obj =
+    { bag : Bag, log : List String, next : Maybe Bag, turns : Int }
+
+
+bump : Obj -> Obj
+bump o =
+    { o | bag = put o.turns o.bag, turns = o.turns + 1 }
+
+
+put : Int -> Bag -> Bag
+put x b =
+    let
+        o = b
+    in
+    { o | items = Vector.push x o.items, n = Vector.length b.items }
+
+
+swapped : Obj -> Obj
+swapped o =
+    case o.next of
+        Just b ->
+            let
+                p = { o | bag = put 1 b, next = Just o.bag }
+            in
+            { p | turns = p.bag.n + o.bag.n + p.turns }
+
+        Nothing ->
+            let
+                p = { o | next = Just o.bag, bag = { items = Vector.empty, n = o.turns, name = o.bag.name } }
+            in
+            bump (bump p)
+
+
+names3 : Obj -> ( Obj, Int, Bag )
+names3 o =
+    let
+        a = o
+        b = a
+        c = b
+    in
+    ( { a | bag = put b.turns c.bag, turns = a.turns + b.bag.n }, c.turns + Vector.length a.bag.items, { items = Vector.push 3 b.bag.items, n = c.bag.n, name = a.bag.name } )
+
+
+inBranch : Bool -> Obj -> Obj -> ( Obj, Int )
+inBranch q o z =
+    ( { o | bag = put 9 o.bag }
+    , if q then
+        let
+            y = z
+        in
+        case z.next of
+            Just b -> (bump { y | bag = b }).bag.n + o.turns
+
+            Nothing -> (bump y).turns
+
+      else
+        o.turns * 2 + List.length o.log
+    )
+
+
+captured : Obj -> ( Obj, List Int )
+captured o =
+    let
+        f = \k -> k + o.turns + Vector.length o.bag.items
+
+        o2 = { o | bag = put (f 1) o.bag, log = "c" :: o.log }
+
+        g = \k -> f k + o2.turns + o2.bag.n
+    in
+    ( bump o2, List.map g [ 1, 2 ] )
+
+
+letLater : Obj -> ( Int, Obj )
+letLater o =
+    let
+        w = put 4 o.bag
+
+        q = o
+
+        r = if w.n > 1 then q.turns + o.turns else String.length o.bag.name
+    in
+    ( r + w.n, { bag = w, log = q.log, next = o.next, turns = r } )
+
+
+matchLater : Obj -> ( List String, Vector Int, Int )
+matchLater o =
+    case put 5 o.bag of
+        { items, n } ->
+            case o.next of
+                Just b -> ( b.name :: o.log, Vector.push o.turns items, n + b.n )
+
+                Nothing -> ( o.log, items, n + o.turns )
+
+
+twice : (a -> a) -> a -> a
+twice f x =
+    f (f x)
+
+
+loop : Int -> Obj -> Bag -> Obj
+loop k o b =
+    if k <= 0 then
+        { o | next = Just b }
+
+    else if modBy 3 k == 0 then
+        loop (k - 1) { o | bag = put k b, turns = o.turns + b.n } { b | items = o.bag.items, n = o.bag.n + b.n }
+
+    else
+        loop (k - 1) (bump o) { b | items = Vector.push (Vector.length b.items) b.items, n = Vector.length b.items + o.turns }
+
+
+make : Int -> Obj
+make k =
+    { bag = { items = Vector.fromList [ k, 2 ], n = k, name = "b" ++ String.fromInt k }, log = [ "x" ], next = if modBy 2 k == 0 then Just { items = Vector.fromList [ k ], n = 7, name = "nx" } else Nothing, turns = k }
+
+
+try : String -> (Obj -> a) -> ()
+try s f =
+    let
+        a = make 3
+        b = make 4
+        _ = Debug.log s ( f (make 1), f (make 2) )
+        _ = Debug.log s ( f a, f b )
+        _ = Debug.log "kept" ( a, b )
+    in
+    ()
+
+
+run : () -> ()
+run _ =
+    let
+        _ = try "bump" bump
+        _ = try "twice" (twice bump)
+        _ = try "swapped" (twice swapped)
+        _ = try "names3" names3
+        _ = try "inBranch" (\o -> ( inBranch True o (make 6), inBranch False o o, inBranch True o o ))
+        _ = try "captured" captured
+        _ = try "letLater" letLater
+        _ = try "matchLater" matchLater
+        _ = try "loop" (\o -> loop 9 o o.bag)
+        _ = try "loop2" (\o -> loop 7 (loop 5 o { items = Vector.empty, n = 0, name = "" }) o.bag)
+    in
+    ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( run (), Cmd.none ), update = \_ m -> ( m, Cmd.none ), subscriptions = \_ -> Sub.none }

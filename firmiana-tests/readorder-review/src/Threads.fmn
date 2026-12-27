@@ -1,0 +1,99 @@
+module Threads exposing (main)
+
+-- REV-2, attack: records with vectors that many processes hold at once (as they are and in messages); each takes elements out, pushes in place
+-- where it may and reads next to it. REFERENCE: OFF (Concurrent)
+
+import Concurrent exposing (Exit(..), Mailbox)
+import Task exposing (Task)
+import Vector exposing (Vector)
+
+
+type alias Bag =
+    { items : Vector Int, n : Int, name : String }
+
+
+type alias Obj =
+    { bag : Bag, rows : Vector Bag, turns : Int }
+
+
+each : (a -> Task Never b) -> List a -> List b -> Task Never (List b)
+each f xs acc =
+    case xs of
+        [] ->
+            Task.succeed (List.reverse acc)
+
+        x :: rest ->
+            f x |> Task.andThen (\y -> each f rest (y :: acc))
+
+
+put : Int -> Bag -> Bag
+put x b =
+    if Vector.length b.items > 12 then { b | items = Vector.empty, n = b.n + 1 } else { b | items = Vector.push x b.items, n = Vector.length b.items }
+
+
+step : Int -> Obj -> Obj
+step k o =
+    let
+        r =
+            case Vector.get (modBy 3 k) o.rows of
+                Just b -> Vector.set (modBy 3 k) { b | items = Vector.push k b.items, n = b.n + Vector.length b.items } o.rows
+                Nothing -> Vector.push o.bag o.rows
+    in
+    { o | bag = put k o.bag, rows = if modBy 40 k == 0 then Vector.slice 0 1 r else r, turns = modBy 10007 (o.turns + o.bag.n + Vector.length o.rows) }
+
+
+sum : Obj -> Int
+sum o =
+    Vector.foldl (\b a -> modBy 1000003 (a * 3 + b.n + Vector.foldl (+) 0 b.items + String.length b.name)) (o.turns + o.bag.n) o.rows
+
+
+spin : Int -> Obj -> Int -> Int
+spin k o acc =
+    if k <= 0 then
+        acc
+
+    else
+        spin (k - 1) (if modBy 9 k == 0 then { o | rows = Vector.push o.bag Vector.empty } else step k o) (modBy 1000003 (acc + sum o))
+
+
+server : Mailbox Obj -> Int -> List Obj -> Task Never Int
+server box n got =
+    if n == 0 then
+        Task.succeed (List.sum (List.map (\o -> spin 30 o 0) got))
+
+    else
+        Concurrent.receive box |> Task.andThen (\o -> server box (n - 1) (step n o :: got))
+
+
+worker : Obj -> Int -> Task Never Int
+worker o k =
+    Task.succeed () |> Task.map (\_ -> spin (300 + k) o k + sum (step k o))
+
+
+all : Task Never ( List (Exit Never Int), List (Exit Never Int) )
+all =
+    let
+        b = { items = Vector.fromList [ 1, 2 ], n = 1, name = "b" ++ String.fromInt 1 }
+
+        o = { bag = b, rows = Vector.fromList [ b, put 4 b, b ], turns = 1 }
+    in
+    each (\k -> Concurrent.spawn (worker o k)) (List.range 1 12) []
+        |> Task.andThen
+            (\ps ->
+                each (\_ -> Concurrent.spawnWith (\box -> server box 8 [])) (List.range 1 6) []
+                    |> Task.andThen
+                        (\ss ->
+                            each (\i -> each (\p -> Concurrent.send (Concurrent.address p) (if modBy 2 i == 0 then o else step i o)) ss []) (List.range 1 8) []
+                                |> Task.andThen (\_ -> each Concurrent.await ps [])
+                                |> Task.andThen (\x -> each Concurrent.await ss [] |> Task.map (\y -> ( x, y )))
+                        )
+            )
+
+
+main : Program () Int ( List (Exit Never Int), List (Exit Never Int) )
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform identity all )
+        , update = \m n -> let _ = Debug.log "got" m in ( n + 1, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

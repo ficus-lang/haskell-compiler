@@ -1,0 +1,188 @@
+module Take exposing (main)
+
+-- REV-2, attack: the element that is taken out of a vector between `get` and `set` (VEC-REC slice 3). Can the hole be seen: another index,
+-- a path without the update, the vector kept by somebody, taken twice, two vectors that are one, a closure, a changed index?
+
+import Vector exposing (Vector)
+
+
+type alias Bag =
+    { items : Vector Int, n : Int, name : String }
+
+
+grow : Int -> Bag -> Bag
+grow x b =
+    { b | items = Vector.push x b.items, n = Vector.length b.items }
+
+
+a1 : Int -> Vector Bag -> ( Vector Bag, Int )
+a1 i v =
+    case Vector.get i v of
+        Just b -> ( Vector.set i (grow 1 b) v, b.n )
+        Nothing -> ( v, -1 )
+
+
+a2 : Int -> Vector Bag -> Vector Bag
+a2 i v =
+    case Vector.get i v of
+        Just b -> Vector.set (i + 0) { b | items = Vector.push 2 b.items } v
+        Nothing -> v
+
+
+a3 : Int -> Vector Bag -> Vector Bag
+a3 i v =
+    case Vector.get i v of
+        Just b ->
+            case Vector.get i v of
+                Just c -> Vector.set i { b | items = Vector.push c.n c.items, name = c.name ++ b.name } v
+                Nothing -> v
+        Nothing -> v
+
+
+a4 : Int -> Vector Bag -> Vector Bag -> ( Vector Bag, Vector Bag )
+a4 i v w =
+    case ( Vector.get i v, Vector.get i w ) of
+        ( Just b, Just c ) -> ( Vector.set i (grow 4 c) v, Vector.set i (grow 5 b) w )
+        _ -> ( w, v )
+
+
+a5 : Int -> Vector Bag -> Int
+a5 i v =
+    case Vector.get i v of
+        Just b -> if b.n > 1 then 0 - b.n else Vector.foldl (\c k -> k + c.n + Vector.length c.items) 0 (Vector.set i (grow 1 b) v)
+        Nothing -> 0
+
+
+a6 : Int -> Vector Bag -> ( Vector Bag, () -> Int )
+a6 i v =
+    case Vector.get i v of
+        Just b -> ( Vector.set i (grow 1 b) v, \_ -> Vector.length b.items + b.n )
+        Nothing -> ( v, \_ -> Vector.length v )
+
+
+a7 : Int -> Vector Bag -> Vector Bag
+a7 i v =
+    case Vector.get i v of
+        Just b ->
+            let
+                j = if b.n > 1 then i else i + 1
+            in
+            Vector.set j (grow 7 b) (Vector.set i { b | items = Vector.push 1 b.items } v)
+        Nothing -> v
+
+
+a8 : Int -> Vector (Vector Bag) -> Vector (Vector Bag)
+a8 i vv =
+    case Vector.get 0 vv of
+        Just v ->
+            case Vector.get i v of
+                Just b -> Vector.set 0 (Vector.set i { b | items = Vector.push (Vector.length v) b.items } v) vv
+                Nothing -> Vector.set 0 (Vector.push { items = Vector.empty, n = 0, name = "new" } v) vv
+        Nothing -> vv
+
+
+a9 : Int -> Vector (Vector Bag) -> ( Vector (Vector Bag), Maybe (Vector Bag) )
+a9 i vv =
+    case Vector.get 0 vv of
+        Just v ->
+            case Vector.get i v of
+                Just b -> ( Vector.push (Vector.set i (grow 1 b) v) vv, Vector.get 0 vv )
+                Nothing -> ( vv, Just v )
+        Nothing -> ( vv, Nothing )
+
+
+a10 : Int -> Vector Bag -> Vector Bag
+a10 k v =
+    if k <= 0 then v
+    else
+        case Vector.get (modBy 3 k) v of
+            Just b -> a10 (k - 1) (Vector.set (modBy 3 k) (grow k b) v)
+            Nothing -> a10 (k - 1) (Vector.push (grow k { items = Vector.empty, n = 0, name = "" }) v)
+
+
+a11 : Int -> Vector Bag -> Vector Bag
+a11 k v =
+    let
+        i = modBy 3 k
+    in
+    if k <= 0 then v
+    else if 0 <= i && i < Vector.length v then
+        case Vector.get i v of
+            Just b -> if k == 2 then a11 (k - 1) (Vector.set i b v) else a11 (k - 1) (Vector.set i { b | items = Vector.push k b.items, name = b.name ++ "." } v)
+            Nothing -> v
+    else a11 (k - 1) (Vector.push { items = Vector.fromList [ k ], n = i, name = "p" } v)
+
+
+type alias World =
+    { bags : Vector Bag, sel : Int, hist : List (Vector Bag) }
+
+
+a12 : World -> World
+a12 w =
+    case Vector.get w.sel w.bags of
+        Just b -> { w | bags = Vector.set w.sel (grow w.sel b) w.bags, sel = w.sel + 1, hist = if w.sel == 1 then w.bags :: w.hist else w.hist }
+        Nothing -> { w | sel = 0 }
+
+
+a13 : Int -> Vector ( Vector Int, String ) -> Vector ( Vector Int, String )
+a13 i v =
+    case Vector.get i v of
+        Just ( xs, s ) -> Vector.set i ( Vector.push 1 xs, s ++ String.fromInt (Vector.length xs) ) v
+        Nothing -> v
+
+
+a14 : Int -> Vector (Maybe (Vector Int)) -> Vector (Maybe (Vector Int))
+a14 i v =
+    case Vector.get i v of
+        Just (Just xs) -> Vector.set i (Just (Vector.push i xs)) v
+        Just Nothing -> Vector.set i (Just (Vector.fromList [ i ])) v
+        Nothing -> v
+
+
+bags : Int -> Vector Bag
+bags k =
+    Vector.fromList [ { items = Vector.fromList [ k ], n = 0, name = "a" }, { items = Vector.fromList [ k, k ], n = 2, name = String.fromInt k }, { items = Vector.empty, n = 1, name = "c" } ]
+
+
+try : String -> (Int -> Vector Bag -> a) -> ()
+try s f =
+    let
+        b = bags 5
+        _ = List.map (\i -> Debug.log s (f i (bags i))) [ 0, 1, 2, 3, -1 ]
+        _ = List.map (\i -> Debug.log s (f i b)) [ 0, 1, 2, 3, -1 ]
+        _ = Debug.log "kept" b
+    in
+    ()
+
+
+iter : Int -> (a -> a) -> a -> a
+iter k f x =
+    if k <= 0 then x else iter (k - 1) f (f x)
+
+
+run : () -> ()
+run _ =
+    let
+        _ = try "a1" a1
+        _ = try "a2" a2
+        _ = try "a3" a3
+        _ = try "a4" (\i v -> a4 i v (bags 8))
+        _ = try "a4same" (\i v -> a4 i v v)
+        _ = try "a5" a5
+        _ = try "a6" (\i v -> let ( w, f ) = a6 i v in ( w, f (), f () ))
+        _ = try "a7" a7
+        _ = try "a8" (\i v -> iter 3 (a8 i) (Vector.fromList [ v, bags 1 ]))
+        _ = try "a9" (\i v -> a9 i (Vector.fromList [ v, v ]))
+        _ = try "a10" (\i v -> a10 (i + 7) v)
+        _ = try "a11" (\i v -> a11 (i + 7) v)
+        _ = try "a12" (\i v -> iter 5 a12 { bags = v, sel = i, hist = [] })
+        _ = Debug.log "a13" (iter 3 (a13 1) (Vector.repeat 2 ( Vector.empty, "s" )))
+        _ = Debug.log "a14" (iter 3 (a14 1) (Vector.repeat 2 Nothing))
+    in
+    ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( run (), Cmd.none ), update = \_ m -> ( m, Cmd.none ), subscriptions = \_ -> Sub.none }

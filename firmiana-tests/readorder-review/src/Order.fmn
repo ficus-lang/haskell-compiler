@@ -1,0 +1,99 @@
+module Order exposing (main)
+
+-- REV-2, attack: a read moved in front of something that logs, loops or crashes. The order of the lines is the test.
+
+import Vector exposing (Vector)
+
+
+type alias Bag =
+    { items : Vector Int, n : Int }
+
+
+type alias Obj =
+    { bag : Bag, names : Vector String, turns : Int }
+
+
+say : String -> a -> a
+say =
+    Debug.log
+
+
+top : Int
+top =
+    say "top" 5
+
+
+topV : Vector Int
+topV =
+    say "topV" (Vector.fromList [ top, 1 ])
+
+
+len : Vector a -> Int
+len v =
+    say "len" (Vector.length v)
+
+
+push : Int -> Bag -> Bag
+push x b =
+    { b | items = Vector.push (say "push" x) b.items, n = say "n" (b.n + 1) }
+
+
+spin : Int -> Int
+spin n =
+    if n == 0 then 0 else spin (n - 1)
+
+
+f1 : Obj -> ( Obj, Int, Int )
+f1 o =
+    ( { o | bag = push 1 o.bag }, len o.names, say "two" (Vector.length o.names + o.turns) )
+
+
+f2 : Obj -> Obj
+f2 o =
+    let
+        w = push 2 o.bag
+        _ = say "between" o.turns
+        k = if w.n > 100 then modBy (o.turns - o.turns) 3 else spin 1000 + Vector.length o.bag.items
+    in
+    { bag = w, names = Vector.push (say "s" (String.fromInt k)) o.names, turns = k + topV2 (Vector.length topV) }
+
+
+topV2 : Int -> Int
+topV2 k =
+    say "topV2" (k + top)
+
+
+f3 : Int -> Obj -> ( Obj, Int )
+f3 i o =
+    ( { o | bag = push i o.bag, names = Vector.push "z" o.names }
+    , if i /= 0 && modBy i (Vector.length o.names) == 0 then say "yes" o.turns else if i == 0 then say "zero" -1 else say "no" (modBy i o.turns)
+    )
+
+
+f4 : Int -> Obj -> ( Vector String, String, Maybe Int )
+f4 i o =
+    ( Vector.set i (say "set" "q") o.names
+    , if 0 <= i && i < Vector.length o.names then say "in" (Maybe.withDefault "?" (Vector.get i o.names)) else say "out" "-"
+    , Maybe.map (say "map") (Vector.get i o.bag.items)
+    )
+
+
+run : () -> ()
+run _ =
+    let
+        o = { bag = { items = Vector.fromList [ 1 ], n = 1 }, names = Vector.fromList [ "a", "b" ], turns = 4 }
+        new k = { bag = { items = Vector.fromList [ k ], n = 1 }, names = Vector.fromList [ "a", "b" ], turns = k }
+        _ = say "f1" ( f1 (new 2), f1 o )
+        _ = say "f2" ( f2 (new 2), f2 o )
+        _ = say "f3" ( f3 0 (new 2), f3 0 o )
+        _ = say "f3" ( f3 2 (new 2), f3 3 o )
+        _ = say "f4" ( f4 1 (new 2), f4 5 o, f4 -1 (new 3) )
+        _ = say "kept" o
+    in
+    ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( run (), Cmd.none ), update = \_ m -> ( m, Cmd.none ), subscriptions = \_ -> Sub.none }
