@@ -107,12 +107,20 @@ comparisons =
     [ compared 1 2
     , compared 2 1
     , compared -0.0 0.0
-    , compared (sqrt -1) 1
-    , compared 1 (sqrt -1)
-    , compared (sqrt -1) (sqrt -1)
     , compared infinite infinite
     , compared -infinite infinite
     ]
+
+
+-- `>` and `>=` with a NaN and no literal operand are left to run time (C13Nan)
+lessOnly : Float -> Float -> List Bool
+lessOnly a b =
+    [ a < b, a <= b, a == b, a /= b ]
+
+
+nanComparisons : List (List Bool)
+nanComparisons =
+    [ lessOnly (sqrt -1) 1, lessOnly 1 (sqrt -1), lessOnly (sqrt -1) (sqrt -1) ]
 
 
 orders : List Order

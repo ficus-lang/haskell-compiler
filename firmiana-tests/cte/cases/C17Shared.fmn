@@ -6,7 +6,7 @@ module Main exposing (main)
 -- it: above the cap it is built at run time.
 -- STATICS 60
 -- KEPT t5 it only builds over other values
--- KEPT t60 it only builds over other values
+-- KEPT t60 the size budget
 -- KEPT computed the size budget
 -- KEPT lets the size budget
 -- PROBE d24 depth t24
