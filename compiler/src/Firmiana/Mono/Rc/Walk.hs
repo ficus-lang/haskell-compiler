@@ -141,7 +141,7 @@ rcNode ctx env live e =
     MLam _ _ -> failRc "internal: a lambda reached the Rc pass" >> return e
     MIf bs final -> rcIf ctx env live cls bs final
     MLetVal n v b
-      | Just v' <- takeCall ctx env live v [b] -> rcNode ctx env live (node (MLetVal n v' b))
+      | Just v' <- takeCall ctx env live v [n] [b] -> rcNode ctx env live (node (MLetVal n v' b))
     MLetVal n v b ->
       do  let liveV = Set.union live (Set.delete n (fvNames ctx b))
           v' <- rc ctx env liveV v
@@ -335,7 +335,7 @@ rcIf ctx env0 live cls branches final =
           let liveC = Set.union live afterC
           c' <- rc ctx env liveC c
           let env' = consumedAfter env liveC
-          b' <- rc ctx env' live b
+          b' <- rc ctx { cConds = (c, b) : cConds ctx } env' live b
           if null rest
             then do { f <- rc ctx env' live final; return ([(c', b')], f) }
             else
@@ -365,7 +365,7 @@ rcCase ctx env live cls s bs =
       , Map.member n env, not (Set.member n live), not (Set.member n (fvNames ctx b)) ->
           rcNode ctx env live (MExpr cls (MLetVal a s (MExpr cls (MCase (MExpr (mRep s) (MLocal a)) [(q, b)]))))
     MLocal n -> do { bs' <- branches (rootOf n) (if Map.member n env then Just n else Nothing) env; return (MExpr cls (MCase s bs')) }
-    _ | Just s' <- takeCall ctx env live s (map snd bs) -> rcCase ctx env live cls s' bs
+    _ | Just s' <- takeCall ctx env live s (concat [ map fst (patBinders p) | (p, _) <- bs ]) (map snd bs) -> rcCase ctx env live cls s' bs
     _ ->
       do  t <- fresh
           let liveS = Set.union live (Set.unions [ Set.difference (fvNames ctx b) (Set.fromList (map fst (patBinders p))) | (p, b) <- bs ])

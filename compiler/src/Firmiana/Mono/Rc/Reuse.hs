@@ -16,10 +16,11 @@ import qualified Data.Set as Set
 import Firmiana.Mono.Borrow
 import Firmiana.Mono.Class
 import Firmiana.Mono.Ir
-import Firmiana.Mono.Kernel (unsafeGetKernel, takeFor)
+import Firmiana.Mono.Kernel (unsafeGetKernel, takeFor, vectorKernelId)
 import Firmiana.Mono.Layout (leavesOf)
 
 import Firmiana.Mono.Rc.Base (Env, Live, Ctx(..), fvOf, takeOn)
+import Firmiana.Mono.Rc.TakeSet (inRange, takenIntoChange)
 
 
 
@@ -78,15 +79,17 @@ renameLocal a n = go
 --     value does not use `a`, with at most one such update on a path and at least one in all,
 -- the read becomes `unsafeTake i a`: the element is moved out of a unique array, which then holds a placeholder at `i` that nothing can
 -- see (the update overwrites it, a path without the update only drops the array). `a` is only borrowed by the take.
-takeCall :: Ctx -> Env -> Live -> MExpr -> [MExpr] -> Maybe MExpr
-takeCall ctx env live v rest =
+-- VEC-REC: of a Vector the update may also be `set i _ a`, where the index is known to be in range and the take pays
+-- (Firmiana.Mono.Rc.TakeSet). `taken`: the variables that the read binds
+takeCall :: Ctx -> Env -> Live -> MExpr -> [String] -> [MExpr] -> Maybe MExpr
+takeCall ctx env live v taken rest =
   case mNode v of
     MCall h [i, a]
       | takeOn, MKernel name key <- mNode h, Just (takeName, setName) <- takeFor name, elemOk name key
       -- the array must die at its update: when it is used after the whole expression (an inlined `Vector.update` of a vector that the
       -- caller still holds) the update gets a count first, and the take would empty a vector that is shared afterwards
       , MLocal t <- mNode a, Map.member t env, not (Set.member t live), indexAtom i
-      , Just counts <- mapM (updatesOf setName t i) rest, maximum (0 : counts) == 1 ->
+      , once [setName] t i || (name == vectorKernelId "unsafeGet" && once [setName, vectorKernelId "set"] t i && inRange ctx i t && takenIntoChange ctx t taken rest) ->
           Just v { mNode = MCall h { mNode = MKernel takeName key } [i, a] }
     _ -> Nothing
   where
@@ -98,14 +101,15 @@ takeCall ctx env live v rest =
     indexAtom i = case mNode i of { MLocal _ -> True; MLit _ -> True; _ -> False }
     sameAtom i j = case (mNode i, mNode j) of { (MLocal x, MLocal y) -> x == y; (MLit x, MLit y) -> x == y; _ -> False }
     uses t e = Map.member t (fvOf ctx e)
+    once setNames t i = case mapM (updatesOf setNames t i) rest of { Just counts -> maximum (0 : counts) == 1; Nothing -> False }
     -- the largest number of updates of `t` at `i` on a path through `e`; Nothing when `t` is used in another way
-    updatesOf :: String -> String -> MExpr -> MExpr -> Maybe Int
-    updatesOf setName t i e
+    updatesOf :: [String] -> String -> MExpr -> MExpr -> Maybe Int
+    updatesOf setNames t i e
       | not (uses t e) = Just 0
-      | MCall h [j, x, a] <- mNode e, MKernel name _ <- mNode h, name == setName, MLocal t' <- mNode a, t' == t =
+      | MCall h [j, x, a] <- mNode e, MKernel name _ <- mNode h, name `elem` setNames, MLocal t' <- mNode a, t' == t =
           if sameAtom i j && not (uses t x) then Just 1 else Nothing
       | otherwise =
-          let one = updatesOf setName t i
+          let one = updatesOf setNames t i
               atMostOne r = case r of { Just k | k <= 1 -> r; _ -> Nothing }
           in atMostOne $
              case mNode e of

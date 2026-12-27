@@ -496,6 +496,9 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                                -- "fN" (REUSE-2 2f): a reuse token that goes to a callee (Rc.rcMutateToken)
                                                Just ('f' : digits) | Just k <- readMaybeInt digits ->
                                                  maybe (Left ["FIRMIANA_RC_MUTATE: there is no passed token fault number " ++ show k]) Right (Rc.rcMutateToken k prog)
+                                               -- "aN" (VEC-REC): a wrong take of a vector's or an array's element (Rc.rcMutateTake)
+                                               Just ('a' : digits) | Just k <- readMaybeInt digits ->
+                                                 maybe (Left ["FIRMIANA_RC_MUTATE: there is no take fault number " ++ show k]) Right (Rc.rcMutateTake k prog)
                                                -- "pN" (E1p): the faults at the split sites (Rc.rcMutateSplit)
                                                Just ('p' : digits) | Just k <- readMaybeInt digits ->
                                                  maybe (Left ["FIRMIANA_RC_MUTATE: there is no split fault number " ++ show k]) Right (Rc.rcMutateSplit k prog)

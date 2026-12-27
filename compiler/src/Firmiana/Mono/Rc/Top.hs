@@ -64,7 +64,7 @@ insertCounts program0 caps clones0 moved =
   let clones = if Map.null moved then clones0 else [ Map.findWithDefault d (mdClone d) moved | d <- clones0 ]
       program = program0 { mpClones = clones }
       byId = Map.fromList [ (mdClone d, d) | d <- clones ]
-      ctx = Ctx byId caps (ownCtx (freshClones clones) caps clones) Map.empty Map.empty Set.empty Set.empty (SplitFacts caps byId) leafSplitOn
+      ctx = Ctx byId caps (ownCtx (freshClones clones) caps clones) Map.empty Map.empty Set.empty Set.empty (SplitFacts caps byId) leafSplitOn []
       counts = Counts . map (rcDef ctx (mpMain program))
   in
   do  counted <- fmap (concatMap (\(Counts ds) -> ds)) (Workers.mapParts evaluated counts clones)

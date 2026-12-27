@@ -1,0 +1,473 @@
+module Takeset exposing (main)
+
+-- VEC-REC slice 3 (Firmiana.Mono.Rc.TakeSet, Firmiana.Mono.TakeCheck, docs/notes/VEC-REC.md): `Vector.get i v`, then `Vector.set i x v`.
+-- The functions named `y...` take the element out of the vector (run.py counts the takes), those named `n...` must not. Every function
+-- gets a vector that nothing else holds and one that is printed again afterwards, so a placeholder or an update in place of a value that
+-- is still held shows. Output equal to Elm's (expected/takeset.out: Elm 0.19.3 with firmiana-tests/vecshim for Vector).
+
+import Vector exposing (Vector)
+
+
+type alias Bag =
+    { items : Vector Int, n : Int, name : String }
+
+
+type alias Pos =
+    { path : Vector Int, x : Float }
+
+
+type alias Unit =
+    { hp : Int, name : String, pos : Pos, tags : List String }
+
+
+type Node
+    = Leaf
+    | Node (Vector Int) Int
+
+
+
+-- THE ELEMENT IS TAKEN
+
+
+yField : Int -> Vector Bag -> Vector Bag
+yField i v =
+    case Vector.get i v of
+        Nothing ->
+            v
+
+        Just b ->
+            Vector.set i { b | items = Vector.push i b.items, n = b.n + 1 } v
+
+
+yLet : Int -> Vector Bag -> Vector Bag
+yLet i v =
+    case Vector.get i v of
+        Nothing ->
+            v
+
+        Just b ->
+            let
+                more =
+                    Vector.push (b.n * 10) b.items
+
+                count =
+                    Vector.length more
+            in
+            Vector.set i { b | items = more, n = count } v
+
+
+-- a record in a record
+
+
+yNested : Int -> Vector Unit -> Vector Unit
+yNested i v =
+    case Vector.get i v of
+        Nothing ->
+            v
+
+        Just u ->
+            let
+                p =
+                    u.pos
+            in
+            Vector.set i { u | pos = { p | path = Vector.push u.hp p.path, x = p.x + 0.5 } } v
+
+
+-- the element is a vector
+
+
+yRow : Int -> Int -> Vector (Vector Int) -> Vector (Vector Int)
+yRow i x v =
+    case Vector.get i v of
+        Nothing ->
+            v
+
+        Just row ->
+            Vector.set i (Vector.push x row) v
+
+
+yCell : Int -> Int -> Vector (Vector Int) -> Vector (Vector Int)
+yCell i j v =
+    case Vector.get i v of
+        Nothing ->
+            v
+
+        Just row ->
+            case Vector.get j row of
+                Nothing ->
+                    Vector.set i (Vector.push -1 row) v
+
+                Just x ->
+                    Vector.set i (Vector.set j (x + 100) row) v
+
+
+-- two updates, one on each path
+
+
+yPaths : Int -> Vector Bag -> Vector Bag
+yPaths i v =
+    case Vector.get i v of
+        Nothing ->
+            v
+
+        Just b ->
+            if b.n > 1 then
+                Vector.set i { b | items = Vector.push 7 b.items } v
+
+            else
+                Vector.set i { b | n = b.n + 5 } v
+
+
+-- a path without the update only drops the vector
+
+
+yEmpty : Int -> Vector Bag -> Vector Bag
+yEmpty i v =
+    case Vector.get i v of
+        Nothing ->
+            v
+
+        Just b ->
+            if b.n > 2 then
+                Vector.empty
+
+            else
+                Vector.set i { b | items = Vector.push 8 b.items } v
+
+
+-- the old record is used after the update
+
+
+yAfter : Int -> Vector Bag -> ( Vector Bag, String )
+yAfter i v =
+    case Vector.get i v of
+        Nothing ->
+            ( v, "none" )
+
+        Just b ->
+            let
+                w =
+                    Vector.set i { b | items = Vector.push 9 b.items } v
+            in
+            ( w, b.name ++ String.fromInt (Vector.length b.items) )
+
+
+yNode : Int -> Vector Node -> Vector Node
+yNode i v =
+    case Vector.get i v of
+        Nothing ->
+            v
+
+        Just old ->
+            case old of
+                Node items n ->
+                    Vector.set i (Node (Vector.push n items) (n + 1)) v
+
+                Leaf ->
+                    Vector.set i (Node Vector.empty 0) v
+
+
+yLiteral : Vector Bag -> Vector Bag
+yLiteral v =
+    case Vector.get 1 v of
+        Nothing ->
+            v
+
+        Just b ->
+            Vector.set 1 { b | items = Vector.push 11 b.items } v
+
+
+
+-- THE ELEMENT IS NOT TAKEN
+
+
+-- the references are only put back
+
+
+nBack : Int -> Vector Bag -> Vector Bag
+nBack i v =
+    case Vector.get i v of
+        Nothing ->
+            v
+
+        Just b ->
+            Vector.set i { b | n = b.n + 1 } v
+
+
+-- another index, which can be out of range
+
+
+nOther : Int -> Int -> Vector Bag -> Vector Bag
+nOther i j v =
+    case Vector.get i v of
+        Nothing ->
+            v
+
+        Just b ->
+            Vector.set j { b | items = Vector.push 12 b.items } v
+
+
+nNext : Int -> Vector Bag -> Vector Bag
+nNext i v =
+    case Vector.get i v of
+        Nothing ->
+            v
+
+        Just b ->
+            Vector.set (i + 1) { b | items = Vector.push 13 b.items } v
+
+
+-- another vector
+
+
+nVector : Int -> Vector Bag -> Vector Bag -> ( Vector Bag, Int )
+nVector i v w =
+    case Vector.get i v of
+        Nothing ->
+            ( w, Vector.length v )
+
+        Just b ->
+            ( Vector.set i { b | items = Vector.push 14 b.items } w, Vector.length v )
+
+
+-- the vector changes in between
+
+
+nSwap : Int -> Vector Bag -> Vector Bag
+nSwap i v =
+    case Vector.get i v of
+        Nothing ->
+            v
+
+        Just b ->
+            Vector.set i { b | items = Vector.push 15 b.items } (Vector.swap i 0 v)
+
+
+nTwice : Int -> Vector Bag -> Vector Bag
+nTwice i v =
+    case Vector.get i v of
+        Nothing ->
+            v
+
+        Just b ->
+            Vector.set i { b | items = Vector.push 16 b.items } (Vector.set 0 b v)
+
+
+-- the vector is read again, or kept
+
+
+nRead : Int -> Vector Bag -> Vector Bag
+nRead i v =
+    case Vector.get i v of
+        Nothing ->
+            v
+
+        Just b ->
+            Vector.set i { b | items = Vector.push (size (Vector.get 0 v)) b.items } v
+
+
+nKept : Int -> Vector Bag -> ( Vector Bag, Vector Bag )
+nKept i v =
+    case Vector.get i v of
+        Nothing ->
+            ( v, v )
+
+        Just b ->
+            ( Vector.set i { b | items = Vector.push 17 b.items } v, v )
+
+
+nPath : Int -> Vector Bag -> Vector Bag
+nPath i v =
+    case Vector.get i v of
+        Nothing ->
+            v
+
+        Just b ->
+            if b.n > 1 then
+                Vector.set i { b | items = Vector.push 18 b.items } v
+
+            else
+                v
+
+
+
+nNode : Int -> Vector Node -> Vector Node
+nNode i v =
+    case Vector.get i v of
+        Just (Node items n) ->
+            Vector.set i (Node (Vector.push n items) (n + 1)) v
+
+        _ ->
+            v
+
+
+
+-- THE RUN
+
+
+size : Maybe Bag -> Int
+size m =
+    case m of
+        Nothing ->
+            -1
+
+        Just b ->
+            Vector.length b.items
+
+
+bag : Int -> Bag
+bag i =
+    { items = Vector.fromList (List.range 0 i), n = i, name = "b" ++ String.fromInt i }
+
+
+bags : Int -> Vector Bag
+bags n =
+    Vector.initialize n bag
+
+
+unit : Int -> Unit
+unit i =
+    { hp = 10 * i, name = "u" ++ String.fromInt i, pos = { path = Vector.fromList [ i ], x = toFloat i }, tags = [ "t", String.fromInt i ] }
+
+
+rows : Int -> Vector (Vector Int)
+rows n =
+    Vector.initialize n (\i -> Vector.fromList (List.range 0 i))
+
+
+node : Int -> Node
+node i =
+    if i == 1 then
+        Leaf
+
+    else
+        Node (Vector.fromList [ i ]) i
+
+
+list : Vector Bag -> List ( String, Int, List Int )
+list v =
+    List.map (\b -> ( b.name, b.n, Vector.toList b.items )) (Vector.toList v)
+
+
+units : Vector Unit -> List ( String, ( Float, List Int ), List String )
+units v =
+    List.map (\u -> ( u.name, ( u.pos.x, Vector.toList u.pos.path ), u.tags )) (Vector.toList v)
+
+
+ints : Vector (Vector Int) -> List (List Int)
+ints v =
+    List.map Vector.toList (Vector.toList v)
+
+
+nodes : Vector Node -> List ( Int, List Int )
+nodes v =
+    List.map
+        (\n ->
+            case n of
+                Leaf ->
+                    ( -1, [] )
+
+                Node items k ->
+                    ( k, Vector.toList items )
+        )
+        (Vector.toList v)
+
+
+
+-- every index from -1 to the length, on a vector that nobody else holds, and on one that is still held
+
+
+each : (Int -> Vector a -> Vector a) -> (() -> Vector a) -> (Vector a -> b) -> ( List b, List b, b )
+each f make show =
+    let
+        held =
+            make ()
+
+        indices =
+            List.range -1 (Vector.length held)
+    in
+    ( List.map (\i -> show (f i (f i (make ())))) indices, List.map (\i -> show (f i held)) indices, show held )
+
+
+run : () -> Int
+run () =
+    let
+        make () =
+            bags 3
+
+        _ =
+            Debug.log "field" (each yField make list)
+
+        _ =
+            Debug.log "let" (each yLet make list)
+
+        _ =
+            Debug.log "nested" (each yNested (\_ -> Vector.initialize 3 unit) units)
+
+        _ =
+            Debug.log "row" (each (\i v -> yRow i 5 v) (\_ -> rows 3) ints)
+
+        _ =
+            Debug.log "cell" (each (\i v -> yCell i 1 v) (\_ -> rows 3) ints)
+
+        _ =
+            Debug.log "paths" (each yPaths make list)
+
+        _ =
+            Debug.log "empty" (each yEmpty (\_ -> bags 4) list)
+
+        _ =
+            Debug.log "after" (List.map (\i -> Tuple.mapFirst list (yAfter i (bags 3))) [ -1, 0, 1, 2, 3 ])
+
+        _ =
+            Debug.log "node" (each yNode (\_ -> Vector.initialize 3 node) nodes)
+
+        _ =
+            Debug.log "literal" ( each (\_ v -> yLiteral v) make list, list (yLiteral (bags 1)) )
+
+        _ =
+            Debug.log "back" (each nBack make list)
+
+        _ =
+            Debug.log "other" ( each (nOther 1) make list, each (nOther 5) make list )
+
+        _ =
+            Debug.log "next" (each nNext make list)
+
+        _ =
+            Debug.log "vector" (List.map (\i -> Tuple.mapFirst list (nVector i (bags 3) (bags 2))) [ -1, 0, 1, 2, 3 ])
+
+        _ =
+            Debug.log "swap" (each nSwap make list)
+
+        _ =
+            Debug.log "twice" (each nTwice make list)
+
+        _ =
+            Debug.log "read" (each nRead make list)
+
+        _ =
+            Debug.log "kept" (List.map (\i -> Tuple.mapBoth list list (nKept i (bags 3))) [ -1, 0, 1, 2, 3 ])
+
+        _ =
+            Debug.log "path" (each nPath make list)
+
+        _ =
+            Debug.log "leaf" (each nNode (\_ -> Vector.initialize 3 node) nodes)
+    in
+    0
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                if run () == 0 then
+                    ( (), Cmd.none )
+
+                else
+                    ( (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

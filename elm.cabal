@@ -425,6 +425,9 @@ executable fmn
         Firmiana.Mono.Rc.MutateKeep
         Firmiana.Mono.Rc.MutateLate
         Firmiana.Mono.Rc.MutateToken
+        Firmiana.Mono.Rc.MutateTake
+        Firmiana.Mono.Rc.TakeSet
+        Firmiana.Mono.TakeCheck
         Firmiana.Mono.Rc.TokenCall
         Firmiana.Mono.Rc.LateArms
         Firmiana.Mono.Rc.Tree

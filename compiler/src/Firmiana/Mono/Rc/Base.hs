@@ -77,6 +77,7 @@ data Ctx =
     , cTwinCaps :: Set.Set String            -- E1p: the owned captured variables of a twin (never split, v1)
     , cFacts :: SplitFacts                   -- E1p: what the split analysis (Firmiana.Mono.LeafSplit) needs of the program
     , cSplit :: Bool                         -- E1p: is the leaf split on (`leafSplitOn`)
+    , cConds :: [(MExpr, MExpr)]             -- VEC-REC: the conditions that are true here, each with its whole branch (Firmiana.Mono.Rc.TakeSet)
     }
 
 
