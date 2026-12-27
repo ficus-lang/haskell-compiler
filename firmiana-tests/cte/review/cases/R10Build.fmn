@@ -1,0 +1,20 @@
+module Main exposing (main)
+
+-- EXPECT finding 2 (high): the C does not compile (fmn_ap1 without the closure runtime; Maybe.map and List.indexedMap: before H22-3 too)
+
+import Dict
+import Vector exposing (Vector)
+
+
+value : Vector Int
+value =
+    Vector.initialize 3 (\i -> i * i)
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log "value" value |> (\_ -> ()), Cmd.none )
+        , update = \_ _ -> ( (), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

@@ -1,0 +1,638 @@
+module Main exposing (main)
+
+-- written by gen.py: the String kernels on texts with surrogate pairs, NUL, every white space code point and look-alikes
+
+codes : String -> List Int
+codes s =
+    List.map Char.toCode (String.toList s)
+
+
+allSlices : String -> List ( List Int, Int )
+allSlices s =
+    List.concatMap (\a -> List.map (\b -> ( codes (String.slice a b s), String.length (String.slice a b s) )) (List.range -7 7)) (List.range -7 7)
+
+
+cuts : String -> List (List Int)
+cuts s =
+    List.concatMap (\n -> List.map codes [ String.left n s, String.right n s, String.dropLeft n s, String.dropRight n s ]) (List.range -2 6)
+
+
+parts : String -> List (List (List Int))
+parts s =
+    List.map (List.map codes) [ String.words s, String.lines s, [ String.trim s, String.trimLeft s, String.trimRight s, String.reverse s ], String.split "" s ]
+
+
+search : String -> String -> ( List Int, List (List Int), List Bool )
+search sub s =
+    ( String.indexes sub s ++ String.indices sub s, List.map codes (String.split sub s), [ String.contains sub s, String.startsWith sub s, String.endsWith sub s ] )
+
+
+firsts : String -> List ( Int, List Int, Int )
+firsts s =
+    case String.uncons s of
+        Just ( c, rest ) ->
+            ( Char.toCode c, codes rest, String.length rest ) :: firsts rest
+
+        Nothing ->
+            []
+
+
+slices0 : List ( List Int, Int )
+slices0 =
+    allSlices ""
+
+slices1 : List ( List Int, Int )
+slices1 =
+    allSlices "a"
+
+slices2 : List ( List Int, Int )
+slices2 =
+    allSlices "\u{1F600}"
+
+slices3 : List ( List Int, Int )
+slices3 =
+    allSlices "a\u{1F600}b"
+
+slices4 : List ( List Int, Int )
+slices4 =
+    allSlices "\u{1F600}\u{1F600}"
+
+slices5 : List ( List Int, Int )
+slices5 =
+    allSlices "e\u{0301}\u{1F600}"
+
+slices6 : List ( List Int, Int )
+slices6 =
+    allSlices "\u{10FFFF}\u{FFFD}\u{FFFF}"
+
+cuts0 : List (List Int)
+cuts0 =
+    cuts ""
+
+firsts0 : List ( Int, List Int, Int )
+firsts0 =
+    firsts ""
+
+cuts1 : List (List Int)
+cuts1 =
+    cuts "a"
+
+firsts1 : List ( Int, List Int, Int )
+firsts1 =
+    firsts "a"
+
+cuts2 : List (List Int)
+cuts2 =
+    cuts "\u{1F600}"
+
+firsts2 : List ( Int, List Int, Int )
+firsts2 =
+    firsts "\u{1F600}"
+
+cuts3 : List (List Int)
+cuts3 =
+    cuts "a\u{1F600}b"
+
+firsts3 : List ( Int, List Int, Int )
+firsts3 =
+    firsts "a\u{1F600}b"
+
+cuts4 : List (List Int)
+cuts4 =
+    cuts "\u{1F600}\u{1F600}"
+
+firsts4 : List ( Int, List Int, Int )
+firsts4 =
+    firsts "\u{1F600}\u{1F600}"
+
+cuts5 : List (List Int)
+cuts5 =
+    cuts "e\u{0301}\u{1F600}"
+
+firsts5 : List ( Int, List Int, Int )
+firsts5 =
+    firsts "e\u{0301}\u{1F600}"
+
+cuts6 : List (List Int)
+cuts6 =
+    cuts "\u{10FFFF}\u{FFFD}\u{FFFF}"
+
+firsts6 : List ( Int, List Int, Int )
+firsts6 =
+    firsts "\u{10FFFF}\u{FFFD}\u{FFFF}"
+
+cuts7 : List (List Int)
+cuts7 =
+    cuts "\u{0000}a\u{0000}"
+
+firsts7 : List ( Int, List Int, Int )
+firsts7 =
+    firsts "\u{0000}a\u{0000}"
+
+cuts8 : List (List Int)
+cuts8 =
+    cuts "\u{003F}\u{003F}\u{003D}\u{005C}\u{0022}\u{000A}"
+
+firsts8 : List ( Int, List Int, Int )
+firsts8 =
+    firsts "\u{003F}\u{003F}\u{003D}\u{005C}\u{0022}\u{000A}"
+
+cuts9 : List (List Int)
+cuts9 =
+    cuts "\u{00DF}\u{0130}"
+
+firsts9 : List ( Int, List Int, Int )
+firsts9 =
+    firsts "\u{00DF}\u{0130}"
+
+parts0 : List (List (List Int))
+parts0 =
+    parts "\u{0009}\u{000A}\u{000B}\u{000C}\u{000D} \u{00A0}\u{1680}\u{2000}\u{2005}\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}"
+
+parts1 : List (List (List Int))
+parts1 =
+    parts "\u{0009}\u{000A}\u{000B}\u{000C}\u{000D} \u{00A0}\u{1680}\u{2000}\u{2005}\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}x\u{0009}\u{000A}\u{000B}\u{000C}\u{000D} \u{00A0}\u{1680}\u{2000}\u{2005}\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}"
+
+parts2 : List (List (List Int))
+parts2 =
+    parts "\u{0085}\u{180E}\u{200B}\u{200C}\u{2060}\u{001C}\u{001F}\u{0008}\u{000E}"
+
+parts3 : List (List (List Int))
+parts3 =
+    parts "\u{0085}\u{180E}\u{200B}\u{200C}\u{2060}\u{001C}\u{001F}\u{0008}\u{000E} x \u{0085}\u{180E}\u{200B}\u{200C}\u{2060}\u{001C}\u{001F}\u{0008}\u{000E}"
+
+parts4 : List (List (List Int))
+parts4 =
+    parts "a\u{000D}\u{000A}b\u{000D}c\u{000A}d\u{000A}\u{000D}e\u{000D}\u{000A}"
+
+parts5 : List (List (List Int))
+parts5 =
+    parts "\u{000D}"
+
+parts6 : List (List (List Int))
+parts6 =
+    parts "\u{000A}"
+
+parts7 : List (List (List Int))
+parts7 =
+    parts "\u{000D}\u{000A}\u{000D}\u{000A}"
+
+parts8 : List (List (List Int))
+parts8 =
+    parts " "
+
+parts9 : List (List (List Int))
+parts9 =
+    parts "x\u{0009}\u{000A}\u{000B}\u{000C}\u{000D} \u{00A0}\u{1680}\u{2000}\u{2005}\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}y\u{0085}\u{180E}\u{200B}\u{200C}\u{2060}\u{001C}\u{001F}\u{0008}\u{000E}z"
+
+parts10 : List (List (List Int))
+parts10 =
+    parts "a\u{2028}b\u{2029}c"
+
+parts11 : List (List (List Int))
+parts11 =
+    parts "\u{000D}\u{180E}b\u{000E}\u{0008}\u{000B}\u{2000}\u{000C}\u{3000}\u{0008}\u{205F}\u{3000}\u{200C}\u{2029}"
+
+parts12 : List (List (List Int))
+parts12 =
+    parts "\u{000E}\u{00A0}\u{000C}\u{3000}\u{0009}\u{1F600}a\u{2029}\u{202F}\u{200B}\u{0008}\u{0008}\u{0009}\u{001C}"
+
+parts13 : List (List (List Int))
+parts13 =
+    parts "\u{205F}\u{2000}\u{001F}\u{000E}\u{1680}\u{180E}\u{000C}\u{1F600}\u{200A}\u{0009}\u{0009}\u{0009}\u{200C}\u{0085}"
+
+parts14 : List (List (List Int))
+parts14 =
+    parts "\u{0009}\u{1F600}\u{2029}\u{2060}\u{00A0}\u{202F}\u{001F}\u{0009}\u{FEFF}\u{1680}\u{0008}\u{205F}\u{3000}\u{0085}"
+
+parts15 : List (List (List Int))
+parts15 =
+    parts "\u{1680}\u{2028}\u{1680}\u{2060}\u{1680}\u{0008}\u{205F}\u{2005}\u{0009}\u{202F}a\u{0085}\u{200C}\u{000C}"
+
+parts16 : List (List (List Int))
+parts16 =
+    parts " \u{200C}\u{001F}b\u{2005}\u{000C}\u{001F}\u{200A}\u{1F600}\u{001F}\u{001C}\u{FEFF}\u{202F}\u{FEFF}"
+
+parts17 : List (List (List Int))
+parts17 =
+    parts ""
+
+parts18 : List (List (List Int))
+parts18 =
+    parts "a"
+
+parts19 : List (List (List Int))
+parts19 =
+    parts "\u{1F600}"
+
+parts20 : List (List (List Int))
+parts20 =
+    parts "a\u{1F600}b"
+
+parts21 : List (List (List Int))
+parts21 =
+    parts "\u{1F600}\u{1F600}"
+
+parts22 : List (List (List Int))
+parts22 =
+    parts "e\u{0301}\u{1F600}"
+
+parts23 : List (List (List Int))
+parts23 =
+    parts "\u{10FFFF}\u{FFFD}\u{FFFF}"
+
+parts24 : List (List (List Int))
+parts24 =
+    parts "\u{0000}a\u{0000}"
+
+parts25 : List (List (List Int))
+parts25 =
+    parts "\u{003F}\u{003F}\u{003D}\u{005C}\u{0022}\u{000A}"
+
+parts26 : List (List (List Int))
+parts26 =
+    parts "\u{00DF}\u{0130}"
+
+search0 : ( List Int, List (List Int), List Bool )
+search0 =
+    search "aa" "aaaaa"
+
+search1 : ( List Int, List (List Int), List Bool )
+search1 =
+    search "aba" "ababababa"
+
+search2 : ( List Int, List (List Int), List Bool )
+search2 =
+    search "\u{1F600}" "x\u{1F600}\u{1F600}y\u{1F600}"
+
+search3 : ( List Int, List (List Int), List Bool )
+search3 =
+    search "" "a\u{1F600}"
+
+search4 : ( List Int, List (List Int), List Bool )
+search4 =
+    search "" ""
+
+search5 : ( List Int, List (List Int), List Bool )
+search5 =
+    search "a" ""
+
+search6 : ( List Int, List (List Int), List Bool )
+search6 =
+    search "ab" "a"
+
+search7 : ( List Int, List (List Int), List Bool )
+search7 =
+    search "\u{0000}" "\u{0000}a\u{0000}"
+
+search8 : ( List Int, List (List Int), List Bool )
+search8 =
+    search "\u{1F600}b" "a\u{1F600}b"
+
+search9 : ( List Int, List (List Int), List Bool )
+search9 =
+    search "\u{00E9}" "\u{00C3}\u{00A9}\u{00E9}"
+
+search10 : ( List Int, List (List Int), List Bool )
+search10 =
+    search "b\u{000D}\u{000A}" "ab\u{000D}\u{000A}b\u{000D}\u{000A}"
+
+search11 : ( List Int, List (List Int), List Bool )
+search11 =
+    search "ab" "b\u{1F600}b\u{1F600}b\u{1F600}aba\u{1F600}bb\u{1F600}ab\u{1F600}"
+
+search12 : ( List Int, List (List Int), List Bool )
+search12 =
+    search "\u{1F600}\u{1F600}" "bab\u{1F600}\u{1F600}aa\u{1F600}bbb\u{1F600}abab"
+
+search13 : ( List Int, List (List Int), List Bool )
+search13 =
+    search "\u{1F600}\u{1F600}" "\u{1F600}b\u{1F600}aa\u{1F600}aaa\u{1F600}\u{1F600}ab\u{1F600}b\u{1F600}"
+
+search14 : ( List Int, List (List Int), List Bool )
+search14 =
+    search "bb" "\u{1F600}\u{1F600}\u{1F600}\u{1F600}ab\u{1F600}\u{1F600}a\u{1F600}\u{1F600}ababb"
+
+search15 : ( List Int, List (List Int), List Bool )
+search15 =
+    search "\u{1F600}a" "\u{1F600}bbbbba\u{1F600}\u{1F600}\u{1F600}\u{1F600}bb\u{1F600}aa"
+
+search16 : ( List Int, List (List Int), List Bool )
+search16 =
+    search "a\u{1F600}" "\u{1F600}aa\u{1F600}ba\u{1F600}aaabababa"
+
+search17 : ( List Int, List (List Int), List Bool )
+search17 =
+    search "ab" "baaab\u{1F600}a\u{1F600}b\u{1F600}\u{1F600}bb\u{1F600}bb"
+
+search18 : ( List Int, List (List Int), List Bool )
+search18 =
+    search "aa" "bbbbabab\u{1F600}\u{1F600}a\u{1F600}baaa"
+
+toInts : List (Maybe Int)
+toInts =
+    List.map String.toInt [ "", "+", "-", "+0", "-0", "00012", "+7", "--1", "+-1", "1 ", " 1", "1.0", "0x10", "1e3", "9223372036854775807", "9223372036854775808", "-9223372036854775808", "-9223372036854775809", "+9223372036854775807", "+9223372036854775808", "18446744073709551616", "18446744073709551617", "000000000000000000000000000009223372036854775807", "99999999999999999999999999999", "\u{0661}\u{0662}", "\u{FF11}", "1\u{0000}", "9223372036854775800", "-9223372036854775800" ]
+
+fromInts : List String
+fromInts =
+    List.map String.fromInt [ 0, -0, -1, 9223372036854775807, -9223372036854775807 - 1, 1000000 ]
+
+froms : List (List Int)
+froms =
+    List.map codes [ String.fromList (List.map Char.fromCode [ 0, 55296, 57343, 55295, 57344, 65535, 65536, 1114111, 1114112, -1, 97 ]), String.cons (Char.fromCode 56320) "b", String.fromList [], String.concat [ "a", "", "\u{1F600}" ], String.join "\u{1F600}" [ "", "", "x" ], String.join "q" [], String.repeat 3 "\u{1F600}a", String.padLeft 5 '\u{1F600}' "a", String.padRight 5 'x' "\u{1F600}", String.replace "\u{1F600}" "-" "a\u{1F600}\u{1F600}b" ]
+
+lengths : List Int
+lengths =
+    List.map String.length [ "", "a", "\u{1F600}", "a\u{1F600}b", "\u{1F600}\u{1F600}", "e\u{0301}\u{1F600}", "\u{10FFFF}\u{FFFD}\u{FFFF}", "\u{0000}a\u{0000}", "\u{003F}\u{003F}\u{003D}\u{005C}\u{0022}\u{000A}", "\u{00DF}\u{0130}" ]
+
+cases : List String
+cases =
+    [ String.toUpper "@az[`{\u{0000}\u{007F}", String.toLower "@AZ[`{", String.fromChar (Char.toUpper 'z'), String.fromChar (Char.toLower 'Z') ]
+
+upperSharp : List String
+upperSharp =
+    [ String.toUpper "stra\u{00DF}e", String.toUpper "\u{00FF}\u{0149}" ]
+
+lowerSigma : List String
+lowerSigma =
+    [ String.toLower "\u{039F}\u{03A3}", String.toLower "\u{0130}" ]
+
+chars : List Int
+chars =
+    List.map Char.toCode [ Char.toUpper '\u{00FF}', Char.toLower '\u{0130}', Char.toLocaleUpper '\u{00DF}', Char.toLocaleUpper 'a', Char.toLocaleLower 'A' ]
+
+order : List Order
+order =
+    [ compare "\u{FFFF}" "\u{10000}", compare "a" "a\u{0000}", compare "" "a", compare "Z" "a", compare "\u{00E9}" "z", compare [ "b" ] [ "a", "c" ] ]
+
+folds : ( List Int, List Int, List Int )
+folds =
+    ( String.foldl (\c acc -> Char.toCode c :: acc) [] "a\u{1F600}b", String.foldr (\c acc -> Char.toCode c :: acc) [] "a\u{1F600}b", codes (String.map (\c -> if c == 'a' then '\u{1F600}' else 'z') "ab\u{1F600}a") )
+
+filters : ( List Int, List Bool )
+filters =
+    ( codes (String.filter (\c -> c /= '\u{1F600}') "a\u{1F600}b"), [ String.any Char.isDigit "", String.all Char.isDigit "", String.any ((==) '\u{1F600}') "a\u{1F600}", String.all ((/=) '\u{0000}') "a\u{0000}" ] )
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                let
+                    _ =
+                        Debug.log "slices0" slices0
+
+                    _ =
+                        Debug.log "slices1" slices1
+
+                    _ =
+                        Debug.log "slices2" slices2
+
+                    _ =
+                        Debug.log "slices3" slices3
+
+                    _ =
+                        Debug.log "slices4" slices4
+
+                    _ =
+                        Debug.log "slices5" slices5
+
+                    _ =
+                        Debug.log "slices6" slices6
+
+                    _ =
+                        Debug.log "cuts0" cuts0
+
+                    _ =
+                        Debug.log "firsts0" firsts0
+
+                    _ =
+                        Debug.log "cuts1" cuts1
+
+                    _ =
+                        Debug.log "firsts1" firsts1
+
+                    _ =
+                        Debug.log "cuts2" cuts2
+
+                    _ =
+                        Debug.log "firsts2" firsts2
+
+                    _ =
+                        Debug.log "cuts3" cuts3
+
+                    _ =
+                        Debug.log "firsts3" firsts3
+
+                    _ =
+                        Debug.log "cuts4" cuts4
+
+                    _ =
+                        Debug.log "firsts4" firsts4
+
+                    _ =
+                        Debug.log "cuts5" cuts5
+
+                    _ =
+                        Debug.log "firsts5" firsts5
+
+                    _ =
+                        Debug.log "cuts6" cuts6
+
+                    _ =
+                        Debug.log "firsts6" firsts6
+
+                    _ =
+                        Debug.log "cuts7" cuts7
+
+                    _ =
+                        Debug.log "firsts7" firsts7
+
+                    _ =
+                        Debug.log "cuts8" cuts8
+
+                    _ =
+                        Debug.log "firsts8" firsts8
+
+                    _ =
+                        Debug.log "cuts9" cuts9
+
+                    _ =
+                        Debug.log "firsts9" firsts9
+
+                    _ =
+                        Debug.log "parts0" parts0
+
+                    _ =
+                        Debug.log "parts1" parts1
+
+                    _ =
+                        Debug.log "parts2" parts2
+
+                    _ =
+                        Debug.log "parts3" parts3
+
+                    _ =
+                        Debug.log "parts4" parts4
+
+                    _ =
+                        Debug.log "parts5" parts5
+
+                    _ =
+                        Debug.log "parts6" parts6
+
+                    _ =
+                        Debug.log "parts7" parts7
+
+                    _ =
+                        Debug.log "parts8" parts8
+
+                    _ =
+                        Debug.log "parts9" parts9
+
+                    _ =
+                        Debug.log "parts10" parts10
+
+                    _ =
+                        Debug.log "parts11" parts11
+
+                    _ =
+                        Debug.log "parts12" parts12
+
+                    _ =
+                        Debug.log "parts13" parts13
+
+                    _ =
+                        Debug.log "parts14" parts14
+
+                    _ =
+                        Debug.log "parts15" parts15
+
+                    _ =
+                        Debug.log "parts16" parts16
+
+                    _ =
+                        Debug.log "parts17" parts17
+
+                    _ =
+                        Debug.log "parts18" parts18
+
+                    _ =
+                        Debug.log "parts19" parts19
+
+                    _ =
+                        Debug.log "parts20" parts20
+
+                    _ =
+                        Debug.log "parts21" parts21
+
+                    _ =
+                        Debug.log "parts22" parts22
+
+                    _ =
+                        Debug.log "parts23" parts23
+
+                    _ =
+                        Debug.log "parts24" parts24
+
+                    _ =
+                        Debug.log "parts25" parts25
+
+                    _ =
+                        Debug.log "parts26" parts26
+
+                    _ =
+                        Debug.log "search0" search0
+
+                    _ =
+                        Debug.log "search1" search1
+
+                    _ =
+                        Debug.log "search2" search2
+
+                    _ =
+                        Debug.log "search3" search3
+
+                    _ =
+                        Debug.log "search4" search4
+
+                    _ =
+                        Debug.log "search5" search5
+
+                    _ =
+                        Debug.log "search6" search6
+
+                    _ =
+                        Debug.log "search7" search7
+
+                    _ =
+                        Debug.log "search8" search8
+
+                    _ =
+                        Debug.log "search9" search9
+
+                    _ =
+                        Debug.log "search10" search10
+
+                    _ =
+                        Debug.log "search11" search11
+
+                    _ =
+                        Debug.log "search12" search12
+
+                    _ =
+                        Debug.log "search13" search13
+
+                    _ =
+                        Debug.log "search14" search14
+
+                    _ =
+                        Debug.log "search15" search15
+
+                    _ =
+                        Debug.log "search16" search16
+
+                    _ =
+                        Debug.log "search17" search17
+
+                    _ =
+                        Debug.log "search18" search18
+
+                    _ =
+                        Debug.log "toInts" toInts
+
+                    _ =
+                        Debug.log "fromInts" fromInts
+
+                    _ =
+                        Debug.log "froms" froms
+
+                    _ =
+                        Debug.log "lengths" lengths
+
+                    _ =
+                        Debug.log "cases" cases
+
+                    _ =
+                        Debug.log "upperSharp" upperSharp
+
+                    _ =
+                        Debug.log "lowerSigma" lowerSigma
+
+                    _ =
+                        Debug.log "chars" chars
+
+                    _ =
+                        Debug.log "order" order
+
+                    _ =
+                        Debug.log "folds" folds
+
+                    _ =
+                        Debug.log "filters" filters
+                in
+                ( (), Cmd.none )
+        , update = \_ _ -> ( (), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

@@ -1,0 +1,21 @@
+module Main exposing (main)
+
+-- EXPECT finding 3 (low): a crash is lost
+
+-- A capacity that no computer has: the runtime aborts, the evaluator makes an empty vector (its capacity is not part of the value).
+
+import Vector exposing (Vector)
+
+
+huge : Vector Int
+huge =
+    Vector.withCapacity 4611686018427387904
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log "huge" (Vector.length huge) |> (\_ -> ()), Cmd.none )
+        , update = \_ _ -> ( (), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

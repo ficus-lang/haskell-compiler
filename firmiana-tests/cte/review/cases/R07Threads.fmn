@@ -1,0 +1,101 @@
+module Main exposing (main)
+
+-- Static vectors and strings read, sent and updated by eight processes at once.
+
+import Concurrent exposing (Exit(..), Mailbox)
+import Task exposing (Task)
+import Vector exposing (Vector)
+
+
+numbers : Vector Int
+numbers =
+    Vector.initialize 500 (\i -> modBy 97 (i * 31))
+
+
+names : Vector String
+names =
+    Vector.map (\n -> String.fromInt n ++ "é") (Vector.slice 0 60 numbers)
+
+
+rows : Vector (Vector Int)
+rows =
+    Vector.initialize 12 (\i -> Vector.repeat i i)
+
+
+people : Vector { name : String, tags : Vector String }
+people =
+    Vector.fromList [ { name = "a", tags = names }, { name = "b", tags = Vector.empty } ]
+
+
+type alias Job =
+    { rows : Vector (Vector Int), k : Int }
+
+
+bump : Int -> Vector Int -> Vector Int
+bump i v =
+    if i >= Vector.length v then
+        v
+
+    else
+        bump (i + 1) (Vector.update i (\x -> x + 1) v)
+
+
+rounds : Int -> Int -> Int -> Int
+rounds n k acc =
+    if n <= 0 then
+        acc
+
+    else
+        let
+            a =
+                Vector.foldl (+) 0 (bump 0 numbers)
+
+            b =
+                Vector.foldl (\s t -> String.length s + t) 0 (Vector.push (String.fromInt k) (Vector.sort names))
+
+            c =
+                Vector.foldl (\r t -> Vector.length r + t) 0 (Vector.update (modBy 12 n) (Vector.push k) rows)
+
+            d =
+                Vector.foldl (\p t -> Vector.length p.tags + String.length p.name + t) 0 (Vector.swap 0 1 people)
+
+            e =
+                String.length (String.slice 1 9 (Maybe.withDefault "" (Vector.get (modBy 60 n) names)))
+        in
+        rounds (n - 1) k (modBy 1000003 (acc * 7 + a + b + c + d + e))
+
+
+work : Mailbox Job -> Task Never Int
+work box =
+    Concurrent.receive box
+        |> Task.map (\job -> rounds 300 job.k (Vector.length (Vector.append job.rows rows)))
+
+
+run : List Int -> Task Never (List Int)
+run ks =
+    List.map (\k -> Concurrent.spawnWith work |> Task.andThen (\p -> Concurrent.send (Concurrent.address p) { rows = rows, k = k } |> Task.map (\_ -> p))) ks
+        |> Task.sequence
+        |> Task.andThen (\ps -> Task.sequence (List.map (\p -> Concurrent.await p |> Task.map result) ps))
+
+
+result : Exit x Int -> Int
+result e =
+    case e of
+        Done n ->
+            n
+
+        _ ->
+            -1
+
+
+type Msg
+    = Got (List Int)
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got (run (List.range 1 8)) )
+        , update = \msg n -> ( Debug.log "update" ( msg, Vector.foldl (+) 0 numbers, Vector.length rows ) |> (\_ -> n + 1), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

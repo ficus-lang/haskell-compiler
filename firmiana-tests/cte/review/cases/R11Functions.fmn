@@ -1,0 +1,41 @@
+module Main exposing (main)
+
+-- Vectors of functions (static data with FIRMIANA_CTE_CLOSURES=1: run.py --closures; left alone without it).
+
+import Vector exposing (Vector)
+
+
+adders : Vector (Int -> Int)
+adders =
+    Vector.initialize 4 (\i x -> x + i)
+
+
+named : Vector { name : String, f : String -> Int }
+named =
+    Vector.fromList [ { name = String.toUpper "len", f = String.length }, { name = "n", f = \s -> String.length (s ++ "n") } ]
+
+
+apply : Int -> Vector (Int -> Int) -> List Int
+apply x v =
+    Vector.toList (Vector.map (\f -> f x) v)
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                let
+                    _ =
+                        Debug.log "adders" ( apply 10 adders, apply 10 (Vector.push negate adders), apply 1 (Vector.set 0 abs adders) )
+
+                    _ =
+                        Debug.log "named" (Vector.toList (Vector.map (\r -> ( r.name, r.f "abc" )) (Vector.swap 0 1 named)))
+
+                    _ =
+                        Debug.log "adders again" (apply 5 adders)
+                in
+                ( (), Cmd.none )
+        , update = \_ _ -> ( (), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
