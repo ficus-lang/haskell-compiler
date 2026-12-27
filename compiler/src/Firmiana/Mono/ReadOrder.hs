@@ -34,7 +34,7 @@ module Firmiana.Mono.ReadOrder
 -- was not computed before. Firmiana.Mono.ReadOrderCheck checks both, with its own idea of `total`, by putting every read back and comparing
 -- with the program as it was; Firmiana.Mono.RcCheck then checks the counts of the moved reads like any others.
 -- Runs in Firmiana.Mono.Rc.Top, after the borrow inference (it asks which arguments are consumed) and before the walk.
--- NEST-1 (Firmiana.Mono.NestRead): the fields next to a record in a box with this walk.
+-- NEST-1 (Firmiana.Mono.NestRead): the fields next to a record in a box, and the reads after a `let`, with this walk.
 -- FIRMIANA_NO_READORDER=1 turns all of it off; FIRMIANA_READORDER_STATS=1 prints the clones with moved reads.
 
 
@@ -48,7 +48,7 @@ import Firmiana.Mono.Borrow (OwnCtx, viewRoot)
 import Firmiana.Mono.Class
 import Firmiana.Mono.Free (patBinders)
 import Firmiana.Mono.Ir
-import Firmiana.Mono.NestRead (nestReadOn, nested, operandReads, withoutAliases)
+import Firmiana.Mono.NestRead (letReadOn, letReads, nestReadOn, nested, operandReads, plainRead, withoutAliases)
 import Firmiana.Mono.ReadOrderBase
 
 
@@ -74,14 +74,15 @@ readOrder root caps own clones =
   Map.fromList
     [ (mdClone d, d { mdBody = Just b' })
     | d <- clones, Just (mdClone d) /= root, Just b <- [mdBody d], reads_ fx b || nested fx b
-    , let (b', n) = runState (order fx (ownedAtEntry d) [] (if nested fx b then withoutAliases fx b else b)) 0, n > 0 ]
+    , let (b', n) = runState (order fx (ownedAtEntry d) [] (if nested fx b then withoutAliases fx b else b)) 0, n > 0 || (fxLets fx && drops b) ]
   where
     values = Set.fromList [ mdClone d | d <- clones, mdKind d == Value ]
     functions = [ (mdClone d, b) | d <- clones, mdKind d == Function, null (Map.findWithDefault [] (mdClone d) caps), Just b <- [mdBody d] ]
     -- two rounds: a total function may call total functions that call none
-    fx0 = Fx caps own values Set.empty Set.empty nestReadOn
+    fx0 = Fx caps own values Set.empty Set.empty nestReadOn letReadOn
     fx1 = widen fx0
     fx = widen fx1
+    drops b = plainRead b || any drops (children b)
     widen f =
       let ts = [ (c, b) | (c, b) <- functions, total f [] b ]
       in f { fxTotal = Set.fromList (map fst ts), fxReaders = Set.fromList [ c | (c, b) <- ts, reads_ f b ] }
@@ -96,7 +97,11 @@ readOrder root caps own clones =
 order :: Fx -> Env -> [MExpr] -> MExpr -> State Int MExpr
 order fx env later e
   | not (reads_ fx e || nested fx e) = return e
-  | otherwise = parts fx env later e
+  | otherwise =
+      do  n <- get
+          case letReads fx env later n e of
+            (_, [], _) -> parts fx env later e
+            (n', binds, e') -> do { put n'; e'' <- parts fx (foldr (\(x, _) m -> Map.insert x Nothing m) env binds) later e'; return (around binds e'') }
 
 
 -- | the expression inside the `let`s of the moved reads

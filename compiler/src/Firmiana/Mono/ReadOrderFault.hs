@@ -17,10 +17,11 @@ module Firmiana.Mono.ReadOrderFault
 --   4. the read is evaluated twice: the use has it again, and the `let` is not used;
 --   5. the read is used in only one branch of an `if`.
 --
--- And at another place (NEST-1):
+-- And two at other places (NEST-1):
 --
 --   6. a read that follows the binding of its variable (a `let`, a match with one branch) is moved in front of that too: with the read put
---      back the program is the one before, only the names tell.
+--      back the program is the one before, only the names tell;
+--   7. an evaluation that is not that of a variable or a path is left out (`MSeq a b` becomes `b`).
 --
 -- `FIRMIANA_RC_MUTATE=qK`, the K-th fault in the program with counts, for Firmiana.Mono.RcCheck: a moved read goes back to its place, after the
 -- operand that now takes the last count of the value. The checker must see a read of a value that is not alive. (Were the program accepted,
@@ -78,6 +79,9 @@ readOrderFault n changed =
         MCase s [(p, b)] | MLetVal x r b2 <- mNode b, isReadName x, any (`elem` names r) (map fst (patBinders p)) ->
           do  before <- hit n
               if before then return e { mNode = MLetVal x r e { mNode = MCase s [(p, b2)] } } else deeper e
+        MSeq _ b ->
+          do  left <- hit n
+              if left then return b else deeper e
         _ -> deeper e
     deeper e = do { node <- descendRc mut (mNode e); return e { mNode = node } }
     names r = [ v | MLocal v <- map mNode (locals r) ]

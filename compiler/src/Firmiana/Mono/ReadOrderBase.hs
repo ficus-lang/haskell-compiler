@@ -58,6 +58,7 @@ data Fx =
     , fxTotal :: Set.Set CloneId             -- the functions without captured variables whose body is total
     , fxReaders :: Set.Set CloneId           -- those of them that ask for a length or look into a value
     , fxNest :: Bool                         -- NEST-1 (Firmiana.Mono.NestRead): the fields next to a boxed inner record, within one expression
+    , fxLets :: Bool                         -- NEST-1: the reads after a `let` or a match whose value consumes
     }
 
 

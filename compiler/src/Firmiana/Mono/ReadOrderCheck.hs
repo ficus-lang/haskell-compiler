@@ -16,8 +16,8 @@ module Firmiana.Mono.ReadOrderCheck
 --      A PATH (fields of a variable and nothing else, NEST-1) may be used more than once and in a branch: it is a load that cannot fail,
 --      and it is still computed once;
 --   3. no variable that it reads is bound again between the `let` and that place: it means the same there;
---   4. with every moved read put back at its place, the clone is the one that the pass was given, node by node, but for
---      the second name of a variable (`let x = y in b` is b with y for x, NEST-1).
+--   4. with every moved read put back at its place, the clone is the one that the pass was given, node by node, but for the evaluation of
+--      a variable or a path for nothing (`MSeq r b` is `b`, NEST-1) and the second name of a variable (`let x = y in b` is b with y for x).
 --
 -- From 4 the program is the old one but for the moment at which the reads are evaluated, and from 1 to 3 that moment cannot be seen.
 -- That the value read is still alive at the `let`, and what is consumed after it, is the affair of Firmiana.Mono.RcCheck: it checks the
@@ -165,8 +165,11 @@ pairs es =
 -- THE SAME EXPRESSION
 
 same :: MExpr -> MExpr -> Bool
-same a b =
+same a0 b0 =
   mRep a == mRep b && sameNode (mNode a) (mNode b) && sameAll (children a) (children b)
+  where
+    a = evaluated a0
+    b = evaluated b0
 
 
 -- | the expression without second names: b with y for x in the place of `let x = y in b`, where nothing in b binds x or y again and no
@@ -180,6 +183,16 @@ oneName caps e =
         captures z = case mNode z of { MGlobal c -> x `elem` map fst (Map.findWithDefault [] c caps); _ -> any captures (children z) }
         swap z = case mNode z of { MLocal n | n == x -> z { mNode = MLocal y }; _ -> rebuild z (map swap (children z)) }
     _ -> rebuild e (map (oneName caps) (children e))
+
+
+-- | without the evaluation of a variable or a path for nothing in front
+evaluated :: MExpr -> MExpr
+evaluated e =
+  case mNode e of
+    MSeq r b | mRep b == mRep e, isPath r || nothing r -> evaluated b
+    _ -> e
+  where
+    nothing r = case mNode r of { MLocal _ -> True; _ -> False }
 
 
 sameAll :: [MExpr] -> [MExpr] -> Bool

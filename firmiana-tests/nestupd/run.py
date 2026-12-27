@@ -4,10 +4,10 @@
   python3 firmiana-tests/nestupd/run.py --elm bin/elmficNN --elm-home H [--no-wasm]
 
   output     Nestupd.fmn = expected/nestupd.out (Elm 0.19.3 with vecshim): gcc and clang -O2 (0 live), FMN_DROP_ALL (0 bad, 0 live), ASan and
-             UBSan without the pool, --no-rc, with FIRMIANA_NO_NESTREAD=1, and WASM
+             UBSan without the pool, --no-rc, with both switches (FIRMIANA_NO_NESTREAD=1, FIRMIANA_NO_LETREAD=1), and WASM
   copies     Copies.fmn: for every function of Shapes.fmn the vectors copied by 1,000 and by 2,000 updates (FMN_STATS): the `y...` a few,
              while the vectors grow; the `n...` one for each update. In the builds gcc -O2, ASan+UBSan, FMN_DROP_ALL and WASM
-  off        with the switch the shapes of OFF1 copy at each update again: the rule is what keeps them linear
+  off        with the switches the shapes of OFF1 (rule 1) and OFF2 (rule 2) copy at each update again: the rule is what keeps them linear
 The faults (FIRMIANA_RC_MUTATE=oN, qN) are tested by firmiana-tests/rccheck_faults.py.
 """
 import argparse, os, re, shutil, subprocess, sys, tempfile
@@ -18,7 +18,7 @@ WARN = ["-std=c99", "-pedantic", "-Wall", "-Wextra", "-Wno-unused-function", "-f
 SAN = ["-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-DFMN_NO_POOL", "-Wno-maybe-uninitialized"]
 CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "--"] if shutil.which("systemd-run") and os.environ.get("XDG_RUNTIME_DIR") else []
 OFF1 = ["yOne", "yBoth", "yAll", "yTwo", "yBranch", "yLength", "yCall", "yHof", "yDeep", "yVecOuter"]
-LATER = ["yLet", "yLetTurns", "yPair", "yCase", "yDeepLet", "yOnly", "yLetLength", "yVecOnly", "yVecOuterLet"]      # across a let: not done yet
+OFF2 = ["yLet", "yLetTurns", "yPair", "yCase", "yOnly", "yLetLength", "yVecOnly", "yVecOuterLet"]
 SDK = os.environ.get("WASI_SDK_PATH") or "/opt/wasi-sdk"
 
 
@@ -54,15 +54,15 @@ def main():
         return (r.stdout, r.stderr) if r.returncode == 0 else (None, "exit %d %s" % (r.returncode, r.stderr[-400:]))
 
     try:
-        off = {"FIRMIANA_NO_NESTREAD": "1"}
+        off = {"FIRMIANA_NO_NESTREAD": "1", "FIRMIANA_NO_LETREAD": "1"}
         make("Nestupd", "on.c", "--rc"); make("Nestupd", "norc.c", "--no-rc"); make("Nestupd", "off.c", "--rc", **off)
-        make("Copies", "con.c", "--rc"); make("Copies", "coff1.c", "--rc", FIRMIANA_NO_NESTREAD="1")
+        make("Copies", "con.c", "--rc"); make("Copies", "coff1.c", "--rc", FIRMIANA_NO_NESTREAD="1"); make("Copies", "coff2.c", "--rc", FIRMIANA_NO_LETREAD="1")
         O2, DROP = ["-O2", "-DFMN_STATS"], ["-O1", "-DFMN_DROP_ALL", "-DFMN_STATS"]
         free = r"FMN_DROP_ALL: \d+ objects checked, 0 bad, 0 live after the free"
         outs = [("gcc", O2, "on.c", r" live 0 "), ("clang", O2, "on.c", r" live 0 "), ("gcc", SAN, "on.c", None), ("gcc", DROP, "on.c", free),
                 ("gcc", ["-O1"], "norc.c", None), ("gcc", O2, "off.c", r" live 0 ")] + ([("wasm", O2, "on.c", r" live 0 ")] if wasm else [])
         copies = [("gcc", O2, "con.c"), ("gcc", SAN + ["-DFMN_STATS"], "con.c"), ("gcc", DROP, "con.c")] + ([("wasm", O2, "con.c")] if wasm else [])
-        offs = [("gcc", O2, "coff1.c")]
+        offs = [("gcc", O2, "coff1.c"), ("gcc", O2, "coff2.c")]
         jobs = [(cc, fl, c, "x%d" % k) for k, (cc, fl, c) in enumerate([o[:3] for o in outs] + copies + offs)]
         errs = list(pool.map(build, jobs))
         want = open(os.path.join(HERE, "..", "expected", "nestupd.out"), encoding="utf-8").read()
@@ -89,18 +89,18 @@ def main():
         for job, err in list(zip(jobs, errs))[k0:k0 + len(copies)]:
             if err: say(False, "copies " + name(job), err); continue
             got = counted(job, shapes)
-            wrong = ["%s %s" % (s, v[1:]) for s, v in got.items() if s not in LATER and not ((0 <= v[1] < 40 and 0 <= v[2] < v[1] + 5) if s[0] == "y" else (v[1] >= 990 and v[2] >= 1990))]
+            wrong = ["%s %s" % (s, v[1:]) for s, v in got.items() if not ((0 <= v[1] < 40 and 0 <= v[2] < v[1] + 5) if s[0] == "y" else (v[1] >= 990 and v[2] >= 1990))]
             say(not wrong, "copies " + name(job), "; ".join(wrong))
             if first is None: first = got
             else: say({s: v[0] for s, v in got.items()} == {s: v[0] for s, v in first.items()}, "copies: values " + name(job))
-        for job, err, names, rule in zip(jobs[k0 + len(copies):], errs[k0 + len(copies):], (OFF1,), (1,)):
+        for job, err, names, rule in zip(jobs[k0 + len(copies):], errs[k0 + len(copies):], (OFF1, OFF2), (1, 2)):
             got = counted(job, names) if err is None else {}
             wrong = ["%s %s" % (s, v[1:]) for s, v in got.items() if v[2] < 1990 or first is None or v[0] != first[s][0]]
             say(got and not wrong, "off: rule %d" % rule, err or "; ".join(wrong))
 
-        checks = 21 if wasm else 18
+        checks = 23 if wasm else 20      # 6 compiles, 7 outputs, the shapes, 4 copies, 3 values, 2 off
         if len(ok) + len(bad) < checks: say(False, "checks", "%d run, at least %d expected" % (len(ok) + len(bad), checks))
-        most = max(v[2] for s, v in first.items() if s[0] == "y" and s not in LATER) if first else -1
+        most = max(v[2] for s, v in first.items() if s[0] == "y") if first else -1
         print("nestupd: %d ok, %d failures; %d shapes, at most %d copies in 2,000 updates, %d must copy" % (len(ok), len(bad), len([s for s in shapes if s[0] == "y"]), most, len([s for s in shapes if s[0] == "n"])))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
