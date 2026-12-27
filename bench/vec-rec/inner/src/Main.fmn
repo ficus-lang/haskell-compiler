@@ -1,0 +1,62 @@
+module Main exposing (main)
+
+{-| VEC-REC: a vector inside a record inside a vector (docs/notes/VEC-REC.md). Arguments: "set" or "update", pushes.
+Both do the same; with `set` the inner vector has a second owner at the push and is copied each time.
+-}
+
+import Cli
+import Console
+import Task
+import Vector exposing (Vector)
+
+
+type alias Bag =
+    { items : Vector Int, n : Int }
+
+
+putSet : Int -> Int -> Vector Bag -> Vector Bag
+putSet i x bags =
+    case Vector.get i bags of
+        Nothing ->
+            bags
+
+        Just b ->
+            Vector.set i { b | items = Vector.push x b.items, n = b.n + 1 } bags
+
+
+putUpdate : Int -> Int -> Vector Bag -> Vector Bag
+putUpdate i x bags =
+    Vector.update i (\b -> { b | items = Vector.push x b.items, n = b.n + 1 }) bags
+
+
+fill : Bool -> Int -> Vector Bag -> Vector Bag
+fill viaSet n bags =
+    if n == 0 then
+        bags
+
+    else if viaSet then
+        fill viaSet (n - 1) (putSet (modBy 2 n) n bags)
+
+    else
+        fill viaSet (n - 1) (putUpdate (modBy 2 n) n bags)
+
+
+size : Bag -> Int -> Int
+size b sum =
+    sum + b.n + Vector.length b.items
+
+
+main : Cli.Program
+main =
+    Cli.program identity
+        (Cli.arguments
+            |> Task.andThen
+                (\args ->
+                    let
+                        n =
+                            args |> List.drop 1 |> List.head |> Maybe.andThen String.toInt |> Maybe.withDefault 1000
+                    in
+                    Console.printLine (String.fromInt (Vector.foldl size 0 (fill (List.head args == Just "set") n (Vector.repeat 2 (Bag Vector.empty 0)))))
+                )
+            |> Task.map (\_ -> 0)
+        )

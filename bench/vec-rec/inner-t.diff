@@ -1,0 +1,9 @@
+--- inner-o.c
++++ inner-t.c
+@@ -12756,5 +12756,5 @@
+   if (t113) {
+     fmn_s_ip vg114 = FMN_VECTOR_GET(v_bags, fmn_s_ip, v_i);
+-    fmn_dup(vg114.f1);
++    if (v_bags->rc == 1) { FMN_VECTOR_AT(v_bags, fmn_s_ip, v_i).f1 = fmn_nil(); } else { fmn_dup(vg114.f1); }
+     fmn_s_ip v_b = vg114;
+     fmn_s_ip s115 = v_b;

@@ -1,0 +1,30 @@
+--- units-o.c
++++ units-k.c
+@@ -12381,5 +12381,5 @@
+       fmn_ref upd36 = v_acc_k2;
+       if (FMN_VECTOR_ROOM(FMN_CHECK_UNIQUE(upd36))) { FMN_VECTOR_AT(upd36, fmn_s_ddiddpi, FMN_VECTOR_LEN(upd36)) = vx35; FMN_VECTOR_LEN(upd36)++; FMN_STAT(fmn_n_inplace++); }
+-      else upd36 = fmn_vector_push(&vx35, upd36, "Vector.initializeHelp");
++      else { fmn_s_ddiddpi cold_ = vx35; upd36 = fmn_vector_push(&cold_, upd36, "Vector.initializeHelp"); }
+       fmn_ref tail37 = upd36;
+       v_i_k2 = tail32;
+@@ -12403,5 +12403,5 @@
+       fmn_ref upd42 = v_acc_k2;
+       if (FMN_VECTOR_ROOM(FMN_CHECK_UNIQUE(upd42))) { FMN_VECTOR_AT(upd42, fmn_s_ddiddpi, FMN_VECTOR_LEN(upd42)) = vx41; FMN_VECTOR_LEN(upd42)++; FMN_STAT(fmn_n_inplace++); }
+-      else upd42 = fmn_vector_push(&vx41, upd42, "Vector.initializeHelp");
++      else { fmn_s_ddiddpi cold_ = vx41; upd42 = fmn_vector_push(&cold_, upd42, "Vector.initializeHelp"); }
+       fmn_ref tail43 = upd42;
+       v_i_k2 = tail38;
+@@ -13079,5 +13079,5 @@
+         fmn_ref upd160 = v_units;
+         if (upd160->rc == 1 && FMN_VECTOR_IN_RANGE(upd160, v_i)) { fmn_s_ddiddpi old_upd160 = FMN_VECTOR_AT(upd160, fmn_s_ddiddpi, v_i); FMN_VECTOR_AT(upd160, fmn_s_ddiddpi, v_i) = vx159; fmn_drop(old_upd160.f5); FMN_STAT(fmn_n_inplace++); }
+-        else upd160 = fmn_vector_set(v_i, &vx159, upd160, "Main.drift");
++        else { fmn_s_ddiddpi cold_ = vx159; upd160 = fmn_vector_set(v_i, &cold_, upd160, "Main.drift"); }
+         fmn_ref tail161 = upd160;
+         v_i = tail155;
+@@ -13124,5 +13124,5 @@
+         fmn_ref upd169 = v_units;
+         if (upd169->rc == 1 && FMN_VECTOR_IN_RANGE(upd169, v_i)) { fmn_s_ddiddpi old_upd169 = FMN_VECTOR_AT(upd169, fmn_s_ddiddpi, v_i); FMN_VECTOR_AT(upd169, fmn_s_ddiddpi, v_i) = vx168; fmn_drop(old_upd169.f5); FMN_STAT(fmn_n_inplace++); }
+-        else upd169 = fmn_vector_set(v_i, &vx168, upd169, "Main.tick");
++        else { fmn_s_ddiddpi cold_ = vx168; upd169 = fmn_vector_set(v_i, &cold_, upd169, "Main.tick"); }
+         fmn_ref tail170 = upd169;
+         v_i = tail165;

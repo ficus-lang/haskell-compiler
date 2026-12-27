@@ -1,0 +1,88 @@
+module Main exposing (main)
+
+{-| VEC-REC: a wide record with a reference field in a vector (docs/notes/VEC-REC.md). `tick` reads two fields and changes one,
+`drift` reads four and changes two, `health` reads one. Arguments: rounds, units.
+-}
+
+import Cli
+import Console
+import Task
+import Vector exposing (Vector)
+
+
+type alias Unit =
+    { name : String, hp : Int, x : Float, y : Float, vx : Float, vy : Float, team : Int }
+
+
+unit : Int -> Unit
+unit i =
+    { name = "unit" ++ String.fromInt i, hp = 1000 + i, x = toFloat i, y = 0, vx = 0.5, vy = 0.25, team = modBy 2 i }
+
+
+tick : Int -> Vector Unit -> Vector Unit
+tick i units =
+    case Vector.get i units of
+        Nothing ->
+            units
+
+        Just u ->
+            tick (i + 1) (Vector.set i { u | hp = u.hp - u.team } units)
+
+
+drift : Int -> Vector Unit -> Vector Unit
+drift i units =
+    case Vector.get i units of
+        Nothing ->
+            units
+
+        Just u ->
+            drift (i + 1) (Vector.set i { u | x = u.x + u.vx, y = u.y + u.vy } units)
+
+
+health : Int -> Int -> Vector Unit -> Int
+health i acc units =
+    case Vector.get i units of
+        Nothing ->
+            acc
+
+        Just u ->
+            health (i + 1) (acc + u.hp) units
+
+
+rounds : Int -> Int -> Vector Unit -> ( Int, Vector Unit )
+rounds n acc units =
+    if n == 0 then
+        ( acc, units )
+
+    else
+        let
+            next =
+                drift 0 (tick 0 units)
+        in
+        rounds (n - 1) (acc + health 0 0 next) next
+
+
+run : Int -> Int -> String
+run n count =
+    let
+        ( total, units ) =
+            rounds n 0 (Vector.initialize count unit)
+    in
+    String.fromInt total ++ " " ++ String.join " " (List.map (\u -> u.name ++ "," ++ String.fromFloat u.x ++ "," ++ String.fromFloat u.y) (List.take 3 (Vector.toList units)))
+
+
+main : Cli.Program
+main =
+    Cli.program identity
+        (Cli.arguments
+            |> Task.andThen
+                (\args ->
+                    case List.filterMap String.toInt args of
+                        [ n, count ] ->
+                            Console.printLine (run n count)
+
+                        _ ->
+                            Console.printLine (run 1000 100)
+                )
+            |> Task.map (\_ -> 0)
+        )
