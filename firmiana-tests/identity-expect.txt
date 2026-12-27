@@ -3,8 +3,8 @@
 #
 # INTEG-37 (the rename to Firmiana): the reference is P, the last commit before the rename (idref.py), which holds every
 # change of the integration but the names. No difference is intended, and the runtime text is compared too (no RUNTIME line).
-# SMALL-1 (fix/small1). Item 1: the Float <=, >, compare of fmn_num.h, fmn_sized.h and the inline compare of CGen/Expr.hs are written
-# with <= and < (gcc 16.2.1 -O2 compiled == beside < wrongly for a NaN, the only case whose output may differ); C of a
-# program with `compare` on two Floats differs outside the runtime text too. Item 4: fmn_mt_ncpu.h, the default number of
-# workers from the affinity mask (MT runtime text). Item 2 (-fno-math-errno) changes the flags of the C compiler, not the C.
-* * RUNTIME SMALL-1: fmn_f_le, fmn_f_gt, fmn_f_cmp, fmn_sz_f32_cmp and the MT default number of workers
+# SMALL-1 and SMALL-2 (fix/small2, docs/notes/SMALL-2.md): the comparisons of two Floats hide an operand from gcc (runtime/fmn_num.h,
+# fmn_sized.h, fmn_sort.h, fmn_json.h, fmn_vdom_diff.h; gcc 16.2.1 compiles several comparisons of a NaN wrongly, the only case whose
+# output may differ). C outside the runtime text differs in a program with ==, /= or compare on two Floats: fmn_f_eq, fmn_f_cmp. MT-F4:
+# fmn_mt_ncpu.h, the default number of workers from the affinity mask. -fno-math-errno changes the flags of the C compiler, not the C.
+* * RUNTIME SMALL-1, SMALL-2: the Float comparisons (FMN_F_HIDE, fmn_f_eq) and the MT default number of workers

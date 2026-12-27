@@ -185,6 +185,7 @@ firmiana-tests/fix2207/** : fix2207
 firmiana-tests/pools/** : pools     # POOLS
 firmiana-tests/lettime/** : lettime     # LET-TIME (fuzz.py is run by hand)
 firmiana-tests/borrowpath/** firmiana-tests/rcfuzz.py : borrowpath rcfaults     # PERF-borrow
+firmiana-tests/floatcmp/** : floatcmp     # SMALL-2
 firmiana-tests/strloop/** : strloop     # STR-1, STR-3
 firmiana-tests/corepkg-la/** : corepkg-la
 firmiana-tests/elmmode/** : elmmode
