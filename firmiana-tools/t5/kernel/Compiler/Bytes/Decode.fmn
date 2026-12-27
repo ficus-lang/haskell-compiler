@@ -304,7 +304,15 @@ set n decoder =
 
 string8 : Decoder Compiler.String.String
 string8 =
-    chain u8 (\n -> string (Word8.toInt n))
+    chain u8
+        (\n ->
+            -- LONG-NAMES: Compiler.Bytes.Encode.string8
+            if Word8.toInt n < 255 then
+                string (Word8.toInt n)
+
+            else
+                string32
+        )
 
 
 string16 : Decoder Compiler.String.String

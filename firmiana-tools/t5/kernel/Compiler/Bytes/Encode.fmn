@@ -186,7 +186,16 @@ values encode set =
 
 string8 : Compiler.String.String -> Builder
 string8 string =
-    B.append (u8 (Word8.fromInt (Compiler.String.size string))) (Compiler.String.toBuilder string)
+    let
+        size =
+            Compiler.String.size string
+    in
+    -- LONG-NAMES: a length below 255 is that one byte; 255 says that the length follows in four bytes
+    if size < 255 then
+        B.append (u8 (Word8.fromInt size)) (Compiler.String.toBuilder string)
+
+    else
+        B.append (u8 (Word8.fromInt 255)) (string32 string)
 
 
 string16 : Compiler.String.String -> Builder

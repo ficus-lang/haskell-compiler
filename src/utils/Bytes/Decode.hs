@@ -413,7 +413,11 @@ string8  :: Decoder S.String
 string16 :: Decoder S.String
 string32 :: Decoder S.String
 
-string8  = bytes S.String . fromIntegral =<< u8
+string8  =
+  do  n <- u8
+      if n < 255                                    -- LONG-NAMES: Bytes.Encode.string8
+        then bytes S.String (fromIntegral n)
+        else string32
 string16 = bytes S.String . fromIntegral =<< u16
 string32 = bytes S.String . fromIntegral =<< u32
 

@@ -313,6 +313,7 @@ executable fmn
         Firmiana.Flags
         Firmiana.WideLit
         Firmiana.BackendMark
+        Firmiana.CacheName
         Firmiana.CacheStamp
         Firmiana.RegistryFile
         Firmiana.IfaceMark
