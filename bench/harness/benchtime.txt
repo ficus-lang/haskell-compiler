@@ -498,7 +498,7 @@ ann-nbody runs=10
 ann-fannkuch runs=10
 ann-spectral runs=10
 
-[compile]    # 17 rows, about 35 min timed, and about 25 min untimed before it (HIE files, translation, one check build of each row); compileset.py: the compiler itself, time to C apart from the C compiler, cold builds
+[compile]    # 38 rows, about 45 min timed (estimate), and about 30 min untimed before it (HIE files, translation, one check build of each row); compileset.py: the compiler itself, time to C apart from the C compiler, cold builds; dev rows: --dev C and its C compiler; spa, elmc: two corpus apps to JavaScript by elm0193, BIN and PINNED, clean and after touching one module
 compile-test1 runs=5
 compile-dx0 runs=5
 compile-spa runs=5
