@@ -381,6 +381,7 @@ executable fmn
         Firmiana.Mono.ReadOrder
         Firmiana.Mono.ReadOrderCheck
         Firmiana.Mono.ReadOrderFault
+        Firmiana.Mono.Captured
         Firmiana.Mono.Free
         Firmiana.Mono.Hoist
         Firmiana.Mono.Erase
