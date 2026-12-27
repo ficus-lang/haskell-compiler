@@ -2,7 +2,8 @@ module Main exposing (main)
 
 -- INTEG-14: a constant that reads a value whose body calls a recursive function. The estimate of R2c-small 1 unfolded `grow` 50 deep,
 -- at nine calls in every level (the compiler took all memory); now only builders are unfolded, and what another function returns
--- counts as 1 KB: `twice (twice ..)` of such a string is refused.
+-- counts as 1 KB: `twice (twice ..)` of such a string is refused. (H22-3: `line` must be a value the compile time evaluator leaves
+-- alone, or its exact size is known; hence a case mapping outside ASCII.)
 -- LIFT author/project:Main.pick
 -- REFUSE author/project:Main.long size over
 
@@ -65,7 +66,7 @@ repeat n s =
 
 line : String
 line =
-    repeat 20 "ab"
+    repeat 20 (String.left 2 (String.toLower "AB\u{00C9}"))
 
 
 twice : String -> String
