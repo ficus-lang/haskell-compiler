@@ -95,7 +95,7 @@ static FMN_NOINLINE void fmn_free_counted(fmn_ref o) {
 }
 static void fmn_free_slow(fmn_ref o) {            /* o has just lost its last count */
   FMN_STAT(fmn_n_free_slow++);
-  if (--fmn_walk_left == 0) fmn_free_turn(o); else fmn_free_counted(o);
+  if (--fmn_walk_left != 0) fmn_free_counted(o); else fmn_free_turn(o);
 }
 #else
 static void fmn_free_slow(fmn_ref o) {            /* o has just lost its last count */
