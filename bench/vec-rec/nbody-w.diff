@@ -1,0 +1,72 @@
+--- nbody-o.c
++++ nbody-w.c
+@@ -12402,5 +12402,5 @@
+       int64_t tail35 = FMN_ADD64(v_i_k3, INT64_C(1));
+       int64_t tail36 = v_n_k3;
+-      fmn_s_ddddddd vg37 = FMN_VECTOR_GET(v_v_k3, fmn_s_ddddddd, v_i_k3);
++      fmn_s_ddddddd *q_vg37 = &FMN_VECTOR_GET(v_v_k3, fmn_s_ddddddd, v_i_k3); fmn_s_ddddddd vg37 = { q_vg37->f0, q_vg37->f1, q_vg37->f2, q_vg37->f3, q_vg37->f4, q_vg37->f5, q_vg37->f6 };
+       fmn_s_ddddddd a38 = vg37;
+       double tail39 = f104_lambda(a38, v_acc_k3);
+@@ -12442,5 +12442,5 @@
+       int64_t tail45 = FMN_ADD64(v_i_k6, INT64_C(1));
+       int64_t tail46 = v_n_k6;
+-      fmn_s_ddddddd vg47 = FMN_VECTOR_GET(v_v_k6, fmn_s_ddddddd, v_i_k6);
++      fmn_s_ddddddd *q_vg47 = &FMN_VECTOR_GET(v_v_k6, fmn_s_ddddddd, v_i_k6); fmn_s_ddddddd vg47 = { q_vg47->f0, q_vg47->f1, q_vg47->f2, q_vg47->f3, q_vg47->f4, q_vg47->f5, q_vg47->f6 };
+       fmn_s_ddddddd a48 = vg47;
+       double tail49 = f108_lambda(a48, v_acc_k6);
+@@ -12482,5 +12482,5 @@
+       int64_t tail55 = FMN_ADD64(v_i_k9, INT64_C(1));
+       int64_t tail56 = v_n_k9;
+-      fmn_s_ddddddd vg57 = FMN_VECTOR_GET(v_v_k9, fmn_s_ddddddd, v_i_k9);
++      fmn_s_ddddddd *q_vg57 = &FMN_VECTOR_GET(v_v_k9, fmn_s_ddddddd, v_i_k9); fmn_s_ddddddd vg57 = { q_vg57->f0, q_vg57->f1, q_vg57->f2, q_vg57->f3, q_vg57->f4, q_vg57->f5, q_vg57->f6 };
+       fmn_s_ddddddd a58 = vg57;
+       double tail59 = f112_lambda(a58, v_acc_k9);
+@@ -12736,5 +12736,5 @@
+   uint8_t t110 = ((uint64_t)(v_i) < (uint64_t)(FMN_VECTOR_LEN(v_v)));
+   if (t110) {
+-    fmn_s_ddddddd vg111 = FMN_VECTOR_GET(v_v, fmn_s_ddddddd, v_i);
++    fmn_s_ddddddd *q_vg111 = &FMN_VECTOR_GET(v_v, fmn_s_ddddddd, v_i); fmn_s_ddddddd vg111 = { q_vg111->f0, q_vg111->f1, q_vg111->f2, q_vg111->f3, q_vg111->f4, q_vg111->f5, q_vg111->f6 };
+     fmn_o_SdddddddE *o112 = (fmn_o_SdddddddE *)fmn_alloc(sizeof(fmn_o_SdddddddE), FMN_TAG_BOX, 0);
+     o112->s0 = vg111.f0;
+@@ -12781,5 +12781,5 @@
+   }
+   if (t116) {
+-    fmn_s_ddddddd vg118 = FMN_VECTOR_GET(v_bodies, fmn_s_ddddddd, INT64_C(0));
++    fmn_s_ddddddd *q_vg118 = &FMN_VECTOR_GET(v_bodies, fmn_s_ddddddd, INT64_C(0)); fmn_s_ddddddd vg118 = { q_vg118->f0, q_vg118->f1, q_vg118->f2, q_vg118->f3, q_vg118->f4, q_vg118->f5, q_vg118->f6 };
+     fmn_s_ddddddd v_sun = vg118;
+     fmn_s_ddddddd v__up28 = v_sun;
+@@ -13010,5 +13010,5 @@
+     uint8_t t176 = ((uint64_t)(v_j) < (uint64_t)(FMN_VECTOR_LEN(v_bodies)));
+     if (t176) {
+-      fmn_s_ddddddd vg177 = FMN_VECTOR_GET(v_bodies, fmn_s_ddddddd, v_j);
++      fmn_s_ddddddd *q_vg177 = &FMN_VECTOR_GET(v_bodies, fmn_s_ddddddd, v_j); fmn_s_ddddddd vg177 = { q_vg177->f0, q_vg177->f1, q_vg177->f2, q_vg177->f3, q_vg177->f4, q_vg177->f5, q_vg177->f6 };
+       fmn_s_ddddddd v_b = vg177;
+       double a178 = (v_a).f2;
+@@ -13051,5 +13051,5 @@
+     uint8_t t198 = ((uint64_t)(v_i) < (uint64_t)(FMN_VECTOR_LEN(v_bodies)));
+     if (t198) {
+-      fmn_s_ddddddd vg199 = FMN_VECTOR_GET(v_bodies, fmn_s_ddddddd, v_i);
++      fmn_s_ddddddd *q_vg199 = &FMN_VECTOR_GET(v_bodies, fmn_s_ddddddd, v_i); fmn_s_ddddddd vg199 = { q_vg199->f0, q_vg199->f1, q_vg199->f2, q_vg199->f3, q_vg199->f4, q_vg199->f5, q_vg199->f6 };
+       fmn_s_ddddddd v_b = vg199;
+       int64_t tail200 = FMN_ADD64(v_i, INT64_C(1));
+@@ -13088,5 +13088,5 @@
+     uint8_t t219 = ((uint64_t)(v_i) < (uint64_t)(FMN_VECTOR_LEN(v_bodies)));
+     if (t219) {
+-      fmn_s_ddddddd vg220 = FMN_VECTOR_GET(v_bodies, fmn_s_ddddddd, v_i);
++      fmn_s_ddddddd *q_vg220 = &FMN_VECTOR_GET(v_bodies, fmn_s_ddddddd, v_i); fmn_s_ddddddd vg220 = { q_vg220->f0, q_vg220->f1, q_vg220->f2, q_vg220->f3, q_vg220->f4, q_vg220->f5, q_vg220->f6 };
+       fmn_s_ddddddd v_b = vg220;
+       int64_t tail221 = FMN_ADD64(v_i, INT64_C(1));
+@@ -13129,5 +13129,5 @@
+     uint8_t t242 = ((uint64_t)(v_j) < (uint64_t)(FMN_VECTOR_LEN(v_bodies)));
+     if (t242) {
+-      fmn_s_ddddddd vg243 = FMN_VECTOR_GET(v_bodies, fmn_s_ddddddd, v_j);
++      fmn_s_ddddddd *q_vg243 = &FMN_VECTOR_GET(v_bodies, fmn_s_ddddddd, v_j); fmn_s_ddddddd vg243 = { q_vg243->f0, q_vg243->f1, q_vg243->f2, q_vg243->f3, q_vg243->f4, q_vg243->f5, q_vg243->f6 };
+       fmn_s_ddddddd v_b = vg243;
+       double a244 = (v_a).f2;
+@@ -13209,5 +13209,5 @@
+     uint8_t t293 = ((uint64_t)(v_i) < (uint64_t)(FMN_VECTOR_LEN(v_bodies)));
+     if (t293) {
+-      fmn_s_ddddddd vg294 = FMN_VECTOR_GET(v_bodies, fmn_s_ddddddd, v_i);
++      fmn_s_ddddddd *q_vg294 = &FMN_VECTOR_GET(v_bodies, fmn_s_ddddddd, v_i); fmn_s_ddddddd vg294 = { q_vg294->f0, q_vg294->f1, q_vg294->f2, q_vg294->f3, q_vg294->f4, q_vg294->f5, q_vg294->f6 };
+       fmn_s_ddddddd v_a = vg294;
+       int64_t tail295 = FMN_ADD64(v_i, INT64_C(1));
