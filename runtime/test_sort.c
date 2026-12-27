@@ -10,6 +10,8 @@
 #include "fmn_rt.h"
 #include "fmn_pool.h"
 #include "fmn_base.h"
+#include "fmn_string.h"
+#include "fmn_num.h"
 #include "fmn_vector.h"
 #include "fmn_closure.h"
 #include "fmn_sort.h"
