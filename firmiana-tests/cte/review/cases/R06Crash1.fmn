@@ -1,0 +1,47 @@
+module Main exposing (main)
+
+-- A value that crashes, ends the stack or divides by zero, read only in a branch that is not taken or by a function that no kernel calls:
+-- the program must behave as without the evaluator.
+
+
+loop : Int -> List Int
+loop n =
+    if n > 0 then
+        n :: loop (n + 1)
+
+    else
+        []
+
+
+bad : Int
+bad =
+    Debug.todo "never needed"
+
+
+branch : List Int
+branch =
+    if String.length "abc" == 3 then
+        [ 10 ]
+
+    else
+        [ bad ]
+
+
+emptyText : List Bool
+emptyText =
+    [ String.any (\c -> Char.toCode c == bad) "" ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                let
+                    _ =
+                        Debug.log "values" ( branch, emptyText )
+                in
+                ( (), Cmd.none )
+        , update = \_ _ -> ( (), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

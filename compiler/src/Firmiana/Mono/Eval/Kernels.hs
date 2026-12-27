@@ -5,6 +5,7 @@ module Firmiana.Mono.Eval.Kernels
   , applyKernel
   , kernelTable
   , orderValue
+  , compareValues
   )
   where
 
@@ -25,9 +26,12 @@ module Firmiana.Mono.Eval.Kernels
 --     custom types that have no `eq` of their own (and no Float, function, or elm/core container such as Dict, whose `==`
 --     is not structural); comparison at Int, Char and tuples and lists of them.
 --
--- Not in the table, so stuck (each comes with its slice): `mulRound53` (elm/random's own, which no test can reach), every Float kernel (`toFloat`, `round`, `truncate` and the rest,
--- H22-3: the T5 subset has no conversion from Double to Int yet), Float32, String, List (except `::`), Vector and Debug
--- kernels (H22-3), Debug.todo and Debug.log, externs, effects, Lazy and anything else.
+--   * Float (H22-3): the exact ones only, Firmiana.Mono.Eval.Real; a zero divisor of `/` is stuck too. String and Char:
+--     Firmiana.Mono.Eval.Strings and Higher; Vector: Firmiana.Mono.Eval.Vectors; List: `::`, `List.reverse` and `++`.
+--
+-- Not in the table, so stuck: `mulRound53` (elm/random's own, which no test can reach), the transcendental Float kernels and `^` at
+-- Float (the runtime's fdlibm), String.fromFloat and String.toFloat, Float32, Elm.JsArray and Debug kernels, Debug.todo and
+-- Debug.log, externs, effects, Lazy and anything else.
 
 
 import Data.Bits (complement, popCount, shiftL, shiftR, xor, (.&.), (.|.))
@@ -36,7 +40,12 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 
 import Firmiana.Mono.Class (Key(..), KeyPart(..), MType(..), mtypeText)
+import qualified Firmiana.Mono.Eval.Higher as Higher
+import qualified Firmiana.Mono.Eval.Real as Real
+import qualified Firmiana.Mono.Eval.Strings as Strings
+import qualified Firmiana.Mono.Eval.Text as Text
 import Firmiana.Mono.Eval.Value
+import qualified Firmiana.Mono.Eval.Vectors as Vectors
 import Firmiana.Mono.Ir (CloneId, UnionShape(..))
 import qualified Firmiana.Mono.Sized as Sized
 
@@ -57,6 +66,11 @@ kernelTable =
   ++ [ "elm/core:Bitwise." ++ n | n <- bitwiseNames ]
   ++ [ "elm/core:Bitwise64." ++ n | n <- bitwiseNames ]
   ++ [ "elm/core:List.cons", "elm/core:List.reverse", "elm/core:Char.toCode", "elm/core:Char.fromCode" ]
+  ++ [ "elm/core:Basics." ++ n | n <- floatNames ++ ["append"] ]
+  ++ [ "elm/core:String." ++ n | n <- Strings.stringKernelNames ]
+  ++ Higher.higherKernelNames
+  ++ [ "elm/core:Char." ++ n | n <- Strings.charKernelNames ]
+  ++ [ "elm/core:Vector." ++ n | n <- Vectors.vectorKernelNames ]
   ++ [ Sized.kernelId s op | s <- Sized.allSized, not (Sized.isFloat s), op <- sizedNames ]
 
 
@@ -64,6 +78,11 @@ basicsNames :: [String]
 basicsNames =
   [ "add", "sub", "mul", "idiv", "pow", "negate", "modBy", "remainderBy"
   , "gt", "ge", "lt", "le", "compare", "eq", "neq", "and", "or", "not", "xor" ]
+
+
+-- | the Float kernels that have a name of their own (`add` and the rest are keyed by the type)
+floatNames :: [String]
+floatNames = [ "toFloat", "round", "floor", "ceiling", "truncate", "sqrt", "fdiv", "isNaN", "isInfinite", "pi", "e" ]
 
 
 bitwiseNames :: [String]
@@ -80,6 +99,13 @@ sizedNames =
 -- | a kernel applied to all its arguments: the value, or why it is stuck
 applyKernel :: KCtx -> String -> Key -> [Value] -> Either String Value
 applyKernel ctx name key args =
+  case List.stripPrefix "elm/core:Vector." name of
+    Just op | op `elem` Vectors.vectorKernelNames -> Vectors.vectorKernel compareValues key op args
+    _ -> byModule ctx name key args
+
+
+byModule :: KCtx -> String -> Key -> [Value] -> Either String Value
+byModule ctx name key args =
   case Sized.parseKernelId name of
     Just (s, op)
       | Sized.isFloat s -> Left ("the Float32 kernel " ++ name ++ " (H22-3)")
@@ -93,7 +119,7 @@ applyKernel ctx name key args =
             Nothing ->
               case List.stripPrefix "elm/core:Basics." name of
                 Just op -> basics ctx op key args
-                Nothing -> other name args
+                Nothing -> other ctx name args
 
 
 notInTable :: String -> Either String Value
@@ -104,7 +130,7 @@ notInTable name
   | any (`List.isPrefixOf` name) effectPrefixes = Left ("an effect (" ++ name ++ ")")
   | List.isPrefixOf "elm/core:String." name || List.isPrefixOf "elm/core:List." name || List.isPrefixOf "elm/core:Vector." name
     || List.isPrefixOf "elm/core:Elm.JsArray." name || List.isPrefixOf "elm/core:Debug." name || List.isPrefixOf "elm/core:Char." name =
-      Left ("the kernel " ++ name ++ " (H22-3)")
+      Left ("the kernel " ++ name ++ " is not evaluated")
   | otherwise = Left ("the kernel " ++ name ++ " is not in the table")
 
 
@@ -152,21 +178,58 @@ basics ctx op key args =
     ("or", [VBool a, VBool b]) -> Right (VBool (a || b))
     ("eq", [a, b]) -> equality ctx key False a b
     ("neq", [a, b]) -> equality ctx key True a b
+    ("append", [VStr a, VStr b]) -> Right (VStr (a ++ b))
+    ("append", [VList a, VList b]) -> Right (VList (a ++ b))
+    _ | op `elem` floatNames -> floatNamed op args
     -- Int only: the specializer gives them the empty key
     _ | op `elem` ["idiv", "modBy", "remainderBy"] -> intOp op args
     _ ->
       case numberOfKey key of
-        NumFloat -> Left ("the Float kernel elm/core:Basics." ++ op ++ " (H22-3)")
+        NumFloat -> floatKeyed op args
         NumInt -> intOp op args
         NumChar -> ordering op args
         NumOther t | op `elem` ["lt", "le", "gt", "ge", "compare"], comparable t -> ordering op args
         NumOther t -> Left ("elm/core:Basics." ++ op ++ " at " ++ mtypeText t ++ " is not in the table")
         NumNone
-          | op == "append" -> Left "the String and List kernel elm/core:Basics.append (H22-3)"
-          | op `elem` ["toFloat", "round", "floor", "ceiling", "truncate", "sqrt", "log", "logBase", "sin", "cos", "tan", "asin", "acos"
-                      , "atan", "atan2", "isNaN", "isInfinite", "e", "pi", "fdiv"] ->
-              Left ("the Float kernel elm/core:Basics." ++ op ++ " (H22-3)")
+          | op `elem` ["log", "logBase", "sin", "cos", "tan", "asin", "acos", "atan", "atan2"] ->
+              Left ("the Float kernel elm/core:Basics." ++ op ++ " (the runtime's fdlibm: not exact here)")
           | otherwise -> notInTable ("elm/core:Basics." ++ op)
+
+
+-- | the Float kernels with names of their own
+floatNamed :: String -> [Value] -> Either String Value
+floatNamed op args =
+  case (op, args) of
+    ("toFloat", [VInt n]) -> Right (VFloat (Real.ofInt n))
+    ("round", [VFloat x]) -> Right (VInt (Real.roundI x))
+    ("floor", [VFloat x]) -> Right (VInt (Real.floorI x))
+    ("ceiling", [VFloat x]) -> Right (VInt (Real.ceilingI x))
+    ("truncate", [VFloat x]) -> Right (VInt (Real.truncateI x))
+    ("sqrt", [VFloat x]) -> Right (VFloat (Real.squareRoot x))
+    ("fdiv", [VFloat a, VFloat b])
+      | Real.eqF b (Real.ofInt 0) -> Left "division by zero (/)"
+      | otherwise -> Right (VFloat (Real.divide a b))
+    ("isNaN", [VFloat x]) -> Right (VBool (Real.nanF x))
+    ("isInfinite", [VFloat x]) -> Right (VBool (Real.infiniteF x))
+    ("pi", []) -> Right (VFloat Real.piF)
+    ("e", []) -> Right (VFloat Real.eF)
+    _ -> wrong ("elm/core:Basics." ++ op)
+
+
+-- | the kernels of Basics at the Float key
+floatKeyed :: String -> [Value] -> Either String Value
+floatKeyed op args =
+  case (op, args) of
+    ("add", [VFloat a, VFloat b]) -> Right (VFloat (Real.add a b))
+    ("sub", [VFloat a, VFloat b]) -> Right (VFloat (Real.sub a b))
+    ("mul", [VFloat a, VFloat b]) -> Right (VFloat (Real.mul a b))
+    ("negate", [VFloat a]) -> Right (VFloat (Real.neg a))
+    ("lt", [VFloat a, VFloat b]) -> Right (VBool (Real.ltF a b))
+    ("le", [VFloat a, VFloat b]) -> Right (VBool (Real.leF a b))
+    ("gt", [VFloat a, VFloat b]) -> Right (VBool (Real.gtF a b))
+    ("ge", [VFloat a, VFloat b]) -> Right (VBool (Real.geF a b))
+    ("compare", [VFloat a, VFloat b]) -> Right (orderValue (Real.compareF a b))
+    _ -> Left ("the Float kernel elm/core:Basics." ++ op ++ " is not in the table")
 
 
 intOp :: String -> [Value] -> Either String Value
@@ -229,13 +292,15 @@ ordering op args =
     _ -> wrong ("elm/core:Basics." ++ op)
 
 
--- | the types whose order the table copies: Int, Char, and tuples and lists of them (not Float: NaN; not String: Elm orders
--- UTF-16 units, the runtime bytes, H22-3 decides)
+-- | the types whose order the table copies: Int, Char, Float (fmn_f_cmp: a NaN is GT), String (by code point, as the runtime
+-- orders its bytes), and tuples and lists of them
 comparable :: MType -> Bool
 comparable t =
   case t of
     TyCon "elm/core:Basics.Int" [] -> True
     TyCon "elm/core:Char.Char" [] -> True
+    TyCon "elm/core:Basics.Float" [] -> True
+    TyCon "elm/core:String.String" [] -> True
     TyCon "elm/core:List.List" [a] -> comparable a
     TyTuple ts -> all comparable ts
     _ -> False
@@ -246,6 +311,8 @@ compareValues a b =
   case (a, b) of
     (VInt x, VInt y) -> Just (signum3 x y)
     (VChar x, VChar y) -> Just (signum3 x y)
+    (VFloat x, VFloat y) -> Just (Real.compareF x y)
+    (VStr x, VStr y) -> Just (Text.orderText x y)
     (VTuple xs, VTuple ys) -> lexicographic xs ys
     (VList xs, VList ys) -> lexicographic xs ys
     _ -> Nothing
@@ -276,11 +343,20 @@ equality ctx key negated a b =
   case key of
     Key [ByType t]
       | structuralType ctx Set.empty t ->
+          -- inside another value a NaN may be found equal to itself (the runtime compares identical objects as equal)
+          if (hasNaN a || hasNaN b) && not (isFloatType t) then Left "== on a value that holds a NaN" else
           case equalValues a b of
             Just r -> Right (VBool (if negated then not r else r))
             Nothing -> Left "internal: == on values of different shapes"
-      | otherwise -> Left ("== at " ++ mtypeText t ++ " is not in the table (a Float, a function, a container or an own `eq`)")
+      | otherwise -> Left ("== at " ++ mtypeText t ++ " is not in the table (a function, a container or an own `eq`)")
     _ -> Left "== at a key without a type"
+
+
+isFloatType :: MType -> Bool
+isFloatType t =
+  case t of
+    TyCon "elm/core:Basics.Float" [] -> True
+    _ -> False
 
 
 -- | the types on which the C `==` is the structural equality of the values here (Firmiana.Mono.CGen.Compare.eqExpr)
@@ -293,7 +369,7 @@ structuralType ctx seen t =
     TyRecord fs -> all (structuralType ctx seen . snd) fs
     TyCon tid targs
       | Map.member ("eq", t) (kcMembers ctx) || Set.member ("eq", tid) (kcOwn ctx) -> False
-      | tid `elem` ["elm/core:Basics.Int", "elm/core:Char.Char", "elm/core:Basics.Bool", "elm/core:String.String"] -> True
+      | tid `elem` ["elm/core:Basics.Int", "elm/core:Basics.Float", "elm/core:Char.Char", "elm/core:Basics.Bool", "elm/core:String.String"] -> True
       | tid `elem` ["elm/core:List.List", "elm/core:Maybe.Maybe", "elm/core:Result.Result", "elm/core:Basics.Order"] ->
           all (structuralType ctx seen) targs
       | Just s <- Sized.sizedEnabled (kcUnions ctx) tid -> not (Sized.isFloat s)
@@ -330,6 +406,7 @@ equalValues :: Value -> Value -> Maybe Bool
 equalValues a b =
   case (a, b) of
     (VInt x, VInt y) -> Just (x == y)
+    (VFloat x, VFloat y) -> Just (Real.eqF x y)
     (VChar x, VChar y) -> Just (x == y)
     (VBool x, VBool y) -> Just (x == y)
     (VUnit, VUnit) -> Just True
@@ -525,12 +602,22 @@ sized s op args =
 -- OTHER KERNELS
 
 
-other :: String -> [Value] -> Either String Value
-other name args =
+other :: KCtx -> String -> [Value] -> Either String Value
+other ctx name args =
+  case List.stripPrefix "elm/core:String." name of
+    Just op | op `elem` Strings.stringKernelNames -> Strings.stringKernel (kcUnions ctx) op args
+    _ -> listOrChar name args
+
+
+listOrChar :: String -> [Value] -> Either String Value
+listOrChar name args =
   case (name, args) of
     ("elm/core:List.cons", [x, VList xs]) -> Right (VList (x : xs))
     ("elm/core:List.reverse", [VList xs]) -> Right (VList (reverse xs))
     ("elm/core:Char.toCode", [VChar c]) -> Right (VInt c)
+    ("elm/core:Char.toUpper", [VChar c]) -> Strings.charKernel "toUpper" c
+    ("elm/core:Char.toLower", [VChar c]) -> Strings.charKernel "toLower" c
+    ("elm/core:Char.toLocaleUpper", [VChar c]) -> Strings.charKernel "toLocaleUpper" c
     -- fmn_us_from_code: a surrogate, a negative number or a value above 0x10FFFF gives U+FFFD (decision L9)
     ("elm/core:Char.fromCode", [VInt n]) ->
       Right (VChar (if n < 0 || n > 1114111 || (n >= 55296 && n <= 57343) then 65533 else n))

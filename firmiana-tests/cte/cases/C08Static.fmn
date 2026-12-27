@@ -12,7 +12,7 @@ module Main exposing (main)
 -- STATIC colors
 -- STATIC maybes
 -- STATIC results
--- STATIC twice
+-- KEPT twice it only builds over other values
 -- STATIC shared
 -- STATIC empty
 -- STATIC emptyRecord

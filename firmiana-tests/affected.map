@@ -109,10 +109,9 @@ compiler/src/Generate/JavaScript.hs compiler/src/Generate/JavaScript/** compiler
 # only by a front-end path (the `*` line below). Mono modules and overlay texts that C and JavaScript both read (Io FileSystem
 # Concurrent Sized Overlay, overlay/**) take the C and JavaScript steps but not elmdiff, types, suite (Elm-only programs never read
 # them); Embed Facts Class Ir ManagerOrder (builder, Type.Dump, the IR everything shares) keep `*`.
-# H22-1: the evaluator runs only with FIRMIANA_CTE_STATS=1 (a dry run); t5 because the translated compiler has it
-compiler/src/Firmiana/Mono/Eval.hs compiler/src/Firmiana/Mono/Eval/** : cte t5 fixedpoint
-# H22-2: residuals and static data change the C of every program that has a top level value (the compiler's own sources too)
-compiler/src/Firmiana/Mono/Cte.hs compiler/src/Firmiana/Mono/CGen/StaticData.hs : @c fixedpoint eco-native site
+# H22-2: residuals and static data change the C of every program that has a top level value (the compiler's own sources too);
+# H22-3: what the evaluator evaluates is what becomes static, so it takes the same steps
+compiler/src/Firmiana/Mono/Eval.hs compiler/src/Firmiana/Mono/Eval/** compiler/src/Firmiana/Mono/Cte.hs compiler/src/Firmiana/Mono/CteStrings.hs compiler/src/Firmiana/Mono/CGen/StaticData.hs compiler/src/Firmiana/Mono/CGen/StaticVector.hs : cte liftconst @c fixedpoint eco-native site
 compiler/src/Firmiana/Mono/Spec*.hs compiler/src/Firmiana/Mono/Spec/** compiler/src/Firmiana/Mono/Erase*.hs compiler/src/Firmiana/Mono/Lift*.hs : @c eco-native site
 compiler/src/Firmiana/Mono/CGen/Items.hs compiler/src/Firmiana/Mono/CGen/Split.hs : csplit t5     # CS-2: they read the finished C
 compiler/src/Firmiana/Mono/Known*.hs compiler/src/Firmiana/Mono/CGen*.hs compiler/src/Firmiana/Mono/CGen/** : @c eco-native site

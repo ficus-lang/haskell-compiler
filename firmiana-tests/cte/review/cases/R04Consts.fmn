@@ -1,0 +1,89 @@
+module Main exposing (main)
+
+-- Constants that the evaluator computes, read at run time: negative Floats after a minus, the smallest Int, and a computed Float beside a
+-- NaN in a comparison (a literal operand and a variable compare differently with a NaN: a computed constant is not a literal).
+
+
+limit : Float
+limit =
+    toFloat 3 / 2
+
+
+low : Float
+low =
+    negate (toFloat 5 / 4)
+
+
+minusZero : Float
+minusZero =
+    negate (toFloat 0)
+
+
+smallest : Int
+smallest =
+    Maybe.withDefault 0 (String.toInt "-9223372036854775808")
+
+
+saturated : Int
+saturated =
+    floor (-1.0e300 * 2)
+
+
+type alias Args =
+    { x : Float, n : Int }
+
+
+overLimit : Float -> List Bool
+overLimit x =
+    [ x > limit, x >= limit, limit <= x, x > low, x >= minusZero, limit >= x ]
+
+
+-- apart from `x < limit`: gcc 16.2.1 -O2 gets the pair wrong for a NaN (gcc16-nan.c, not a fault of the evaluator)
+other : Float -> List Bool
+other x =
+    [ limit > x, low >= x ]
+
+
+around : Float -> List Float
+around x =
+    [ x - low, -low, 0 - low, x * low, low - x, negate low, x / low, 1 / minusZero, x - minusZero, 1 / negate minusZero, low * low, abs low, low ^ 2, -limit - low ]
+
+
+ints : Int -> List Int
+ints n =
+    [ n - smallest, negate smallest, smallest // -1, abs smallest, n + smallest, modBy 10 smallest, smallest - 1, saturated ]
+
+
+intTests : Int -> List Bool
+intTests n =
+    [ n < smallest, n > smallest, smallest < n, smallest == saturated, max n smallest == n, smallest <= 0, (n - 1) >= smallest ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                let
+                    args =
+                        List.map (\t -> { x = Maybe.withDefault 0 (String.toFloat t), n = String.length t }) [ "0.25", "1.5", "-3.5", "1e999" ]
+
+                    nan =
+                        List.map (\a -> sqrt (0 - 1 - a.x)) args
+
+                    _ =
+                        Debug.log "over" (List.map overLimit (nan ++ List.map .x args))
+
+                    _ =
+                        Debug.log "other" (List.map other (nan ++ List.map .x args))
+
+                    _ =
+                        Debug.log "around" (List.map (\a -> around a.x) args)
+
+                    _ =
+                        Debug.log "ints" (List.map (\a -> ( ints a.n, intTests a.n )) args)
+                in
+                ( (), Cmd.none )
+        , update = \_ _ -> ( (), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

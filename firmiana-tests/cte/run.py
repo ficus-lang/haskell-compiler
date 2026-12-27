@@ -12,6 +12,7 @@ existing firmiana-tests/consts, firmiana-tests/consts64 and firmiana-tests/liftc
 Comment lines of a case:
   -- STUCK name text     the value is stuck and the reason contains the text (every other value of a case must evaluate)
   -- NORUN               compile and check only (the program crashes at its start on purpose)
+  -- NOLOG name ...      the probe does not log these values (their text is too large)
   -- ENV K=V ...         the environment of the compiles
   -- WORD64 name         the value is a Word64 or holds them: every negative number of its text is compared as the unsigned number
 
@@ -64,6 +65,12 @@ def without_main(src):
         if not skipping:
             out.append(ln)
     return "\n".join(out)
+
+
+def probe_names(src):
+    """the top level values that the probe logs: not `main`, and not one that a `-- NOLOG` line names (too large to print)"""
+    skip = {"main"} | {n for line in re.findall(r"^-- NOLOG (.+)$", src, re.M) for n in line.split()}
+    return [n for n in re.findall(r"^([a-z][A-Za-z0-9_]*)\s*=", src, re.M) if n not in skip]
 
 
 def probe_main(names):
@@ -143,7 +150,7 @@ class Prog:
         if self.args.time:
             self.times = (min(self.make(self.file, "t.c", False)[3] for _ in range(3)), min(self.make(self.file, "t.c", True)[3] for _ in range(3)))
         # the probe: main logs every top level value (a value unreachable from main is never specialized)
-        names = [n for n in re.findall(r"^([a-z][A-Za-z0-9_]*)\s*=", self.src, re.M) if n != "main"]
+        names = probe_names(self.src)
         if not names:
             return
         open(os.path.join(self.d, self.file), "w").write(without_main(self.src) + probe_main(names))

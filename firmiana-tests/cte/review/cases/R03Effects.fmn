@@ -1,0 +1,81 @@
+module Main exposing (main)
+
+-- A value that reads another one only in a branch that is not taken, or only in a function that no kernel calls: the other
+-- value's Debug.log must still be printed once (Elm computes every top level value at the start).
+
+import Vector
+
+
+noisyA : Int
+noisyA =
+    Debug.log "noisyA" 1
+
+
+noisyB : Int
+noisyB =
+    Debug.log "noisyB" 2
+
+
+noisyC : Int
+noisyC =
+    Debug.log "noisyC" 3
+
+
+noisyD : Int
+noisyD =
+    Debug.log "noisyD" 4
+
+
+branch : List Int
+branch =
+    if String.length "abc" == 3 then
+        [ 10 ]
+
+    else
+        [ noisyA ]
+
+
+emptyText : List Bool
+emptyText =
+    [ String.any (\c -> Char.toCode c == noisyB) "" ]
+
+
+emptyVector : List Int
+emptyVector =
+    Vector.toList (Vector.map (\n -> n + noisyC) Vector.empty)
+
+
+shorted : List Bool
+shorted =
+    [ String.isEmpty "" || noisyD == 4 ]
+
+
+partly : List Int
+partly =
+    [ String.length "abcd", Debug.log "partly" 5, List.length (String.words "a b") ]
+
+
+inFold : Int
+inFold =
+    String.foldl (\c n -> Debug.log "fold" (n + Char.toCode c)) 0 "ab"
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                let
+                    _ =
+                        Debug.log "values" ( branch, emptyText, emptyVector )
+
+                    _ =
+                        Debug.log "more" ( shorted, partly, inFold )
+
+                    _ =
+                        Debug.log "partly again" partly
+                in
+                ( (), Cmd.none )
+        , update = \_ _ -> ( (), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

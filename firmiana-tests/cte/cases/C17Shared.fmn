@@ -1,0 +1,467 @@
+module Main exposing (main)
+
+-- H22-3 review: values that share their parts (t2 holds t1 twice, and so on) are exponentially larger written out than held.
+-- A value that only builds over other top values stays as it is, and its static data refers to theirs (t1 to t60). A value that
+-- shares its parts inside itself (computed: by a function; lets: by nested lets) is counted, with a cap, before anything walks
+-- it: above the cap it is built at run time.
+-- STATICS 60
+-- KEPT t5 it only builds over other values
+-- KEPT t60 it only builds over other values
+-- KEPT computed the size budget
+-- KEPT lets the size budget
+-- PROBE d24 depth t24
+-- PROBE d60 depth t60
+-- PROBE dComputed depth computed
+-- PROBE dLets depth lets
+-- NOLOG t9 t10 t11 t12 t13 t14 t15 t16 t17 t18 t19 t20 t21 t22 t23 t24 t25 t26 t27 t28 t29 t30 t31 t32 t33 t34 t35 t36 t37 t38 t39 t40 t41 t42 t43 t44 t45 t46 t47 t48 t49 t50 t51 t52 t53 t54 t55 t56 t57 t58 t59 t60 computed lets
+
+
+type Tree
+    = Leaf
+    | Node Tree Tree
+
+
+depth : Tree -> Int
+depth tree =
+    case tree of
+        Leaf ->
+            0
+
+        Node left _ ->
+            1 + depth left
+
+
+t0 : Tree
+t0 =
+    Leaf
+
+
+t1 : Tree
+t1 =
+    Node t0 t0
+
+
+t2 : Tree
+t2 =
+    Node t1 t1
+
+
+t3 : Tree
+t3 =
+    Node t2 t2
+
+
+t4 : Tree
+t4 =
+    Node t3 t3
+
+
+t5 : Tree
+t5 =
+    Node t4 t4
+
+
+t6 : Tree
+t6 =
+    Node t5 t5
+
+
+t7 : Tree
+t7 =
+    Node t6 t6
+
+
+t8 : Tree
+t8 =
+    Node t7 t7
+
+
+t9 : Tree
+t9 =
+    Node t8 t8
+
+
+t10 : Tree
+t10 =
+    Node t9 t9
+
+
+t11 : Tree
+t11 =
+    Node t10 t10
+
+
+t12 : Tree
+t12 =
+    Node t11 t11
+
+
+t13 : Tree
+t13 =
+    Node t12 t12
+
+
+t14 : Tree
+t14 =
+    Node t13 t13
+
+
+t15 : Tree
+t15 =
+    Node t14 t14
+
+
+t16 : Tree
+t16 =
+    Node t15 t15
+
+
+t17 : Tree
+t17 =
+    Node t16 t16
+
+
+t18 : Tree
+t18 =
+    Node t17 t17
+
+
+t19 : Tree
+t19 =
+    Node t18 t18
+
+
+t20 : Tree
+t20 =
+    Node t19 t19
+
+
+t21 : Tree
+t21 =
+    Node t20 t20
+
+
+t22 : Tree
+t22 =
+    Node t21 t21
+
+
+t23 : Tree
+t23 =
+    Node t22 t22
+
+
+t24 : Tree
+t24 =
+    Node t23 t23
+
+
+t25 : Tree
+t25 =
+    Node t24 t24
+
+
+t26 : Tree
+t26 =
+    Node t25 t25
+
+
+t27 : Tree
+t27 =
+    Node t26 t26
+
+
+t28 : Tree
+t28 =
+    Node t27 t27
+
+
+t29 : Tree
+t29 =
+    Node t28 t28
+
+
+t30 : Tree
+t30 =
+    Node t29 t29
+
+
+t31 : Tree
+t31 =
+    Node t30 t30
+
+
+t32 : Tree
+t32 =
+    Node t31 t31
+
+
+t33 : Tree
+t33 =
+    Node t32 t32
+
+
+t34 : Tree
+t34 =
+    Node t33 t33
+
+
+t35 : Tree
+t35 =
+    Node t34 t34
+
+
+t36 : Tree
+t36 =
+    Node t35 t35
+
+
+t37 : Tree
+t37 =
+    Node t36 t36
+
+
+t38 : Tree
+t38 =
+    Node t37 t37
+
+
+t39 : Tree
+t39 =
+    Node t38 t38
+
+
+t40 : Tree
+t40 =
+    Node t39 t39
+
+
+t41 : Tree
+t41 =
+    Node t40 t40
+
+
+t42 : Tree
+t42 =
+    Node t41 t41
+
+
+t43 : Tree
+t43 =
+    Node t42 t42
+
+
+t44 : Tree
+t44 =
+    Node t43 t43
+
+
+t45 : Tree
+t45 =
+    Node t44 t44
+
+
+t46 : Tree
+t46 =
+    Node t45 t45
+
+
+t47 : Tree
+t47 =
+    Node t46 t46
+
+
+t48 : Tree
+t48 =
+    Node t47 t47
+
+
+t49 : Tree
+t49 =
+    Node t48 t48
+
+
+t50 : Tree
+t50 =
+    Node t49 t49
+
+
+t51 : Tree
+t51 =
+    Node t50 t50
+
+
+t52 : Tree
+t52 =
+    Node t51 t51
+
+
+t53 : Tree
+t53 =
+    Node t52 t52
+
+
+t54 : Tree
+t54 =
+    Node t53 t53
+
+
+t55 : Tree
+t55 =
+    Node t54 t54
+
+
+t56 : Tree
+t56 =
+    Node t55 t55
+
+
+t57 : Tree
+t57 =
+    Node t56 t56
+
+
+t58 : Tree
+t58 =
+    Node t57 t57
+
+
+t59 : Tree
+t59 =
+    Node t58 t58
+
+
+t60 : Tree
+t60 =
+    Node t59 t59
+
+
+mk : Int -> Tree
+mk n =
+    if n == 0 then
+        Leaf
+
+    else
+        let
+            s =
+                mk (n - 1)
+        in
+        Node s s
+
+
+computed : Tree
+computed =
+    mk 40
+
+
+lets : Tree
+lets =
+    let
+        a0 =
+            Leaf
+
+        a1 =
+            Node a0 a0
+
+        a2 =
+            Node a1 a1
+
+        a3 =
+            Node a2 a2
+
+        a4 =
+            Node a3 a3
+
+        a5 =
+            Node a4 a4
+
+        a6 =
+            Node a5 a5
+
+        a7 =
+            Node a6 a6
+
+        a8 =
+            Node a7 a7
+
+        a9 =
+            Node a8 a8
+
+        a10 =
+            Node a9 a9
+
+        a11 =
+            Node a10 a10
+
+        a12 =
+            Node a11 a11
+
+        a13 =
+            Node a12 a12
+
+        a14 =
+            Node a13 a13
+
+        a15 =
+            Node a14 a14
+
+        a16 =
+            Node a15 a15
+
+        a17 =
+            Node a16 a16
+
+        a18 =
+            Node a17 a17
+
+        a19 =
+            Node a18 a18
+
+        a20 =
+            Node a19 a19
+
+        a21 =
+            Node a20 a20
+
+        a22 =
+            Node a21 a21
+
+        a23 =
+            Node a22 a22
+
+        a24 =
+            Node a23 a23
+
+        a25 =
+            Node a24 a24
+
+        a26 =
+            Node a25 a25
+
+        a27 =
+            Node a26 a26
+
+        a28 =
+            Node a27 a27
+
+        a29 =
+            Node a28 a28
+
+        a30 =
+            Node a29 a29
+    in
+    a30
+
+
+deep : Int
+deep =
+    depth t60
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( (), Cmd.none )
+        , update = \_ _ -> ( (), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

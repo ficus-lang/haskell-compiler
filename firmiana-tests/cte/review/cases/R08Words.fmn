@@ -1,0 +1,61 @@
+module Main exposing (main)
+
+-- The word views of Vector.Words on static byte vectors of every length from 0 to 17 (they read whole 8 byte words of the data).
+
+import Vector exposing (Vector)
+import Vector.Words as Words
+import Word64 exposing (Word64)
+import Word8 exposing (Word8)
+
+
+rows : Vector (Vector Word8)
+rows =
+    Vector.initialize 18 (\n -> Vector.initialize n (\i -> Word8.fromInt (255 - i)))
+
+
+wide : Vector Word64
+wide =
+    Vector.fromList [ Word64.fromInt -1, 5 ]
+
+
+view : Vector Word8 -> ( List String, List Int, Int )
+view v =
+    let
+        ws =
+            Words.toWord64s v
+    in
+    ( List.map Word64.toString (Vector.toList ws), List.map Word8.toInt (Vector.toList (Words.fromWord64s (Vector.length v) ws)), Words.countBits v )
+
+
+-- a function value, so that the closure runtime is in the C (R10Build is the program without one)
+type alias Holder =
+    { f : Int -> Int }
+
+
+holders : Int -> List Holder
+holders n =
+    [ { f = \x -> x + n }, { f = negate } ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                let
+                    _ =
+                        Debug.log "views" (List.map view (Vector.toList rows))
+
+                    _ =
+                        Debug.log "held" (List.map (\h -> h.f 3) (holders (Vector.length rows)))
+
+                    _ =
+                        Debug.log "wide" ( List.map Word8.toInt (Vector.toList (Words.fromWord64s 11 wide)), Words.countBits wide, List.map Word64.toString (Vector.toList wide) )
+
+                    _ =
+                        Debug.log "again" (List.map (\v -> List.map Word8.toInt (Vector.toList v)) (Vector.toList rows))
+                in
+                ( (), Cmd.none )
+        , update = \_ _ -> ( (), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

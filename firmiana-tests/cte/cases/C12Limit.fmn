@@ -1,0 +1,97 @@
+module Main exposing (main)
+
+-- H22-3: the string limit of a residual (Firmiana.Mono.CteStrings; FIRMIANA_CTE_STRINGS, default 256 bytes). A value that
+-- would add more string bytes than that to the C stays a start up computation (static.py: KEPT); the evaluator still
+-- computes it (run.py compares every value), and other values may use it.
+-- STATIC atLimit
+-- KEPT overLimit new string bytes
+-- STATIC listUnder
+-- KEPT listOver new string bytes
+-- KEPT recordOver new string bytes
+-- KEPT vectorOver new string bytes
+-- KEPT twoByte new string bytes
+-- STATIC written
+-- STATIC repeated
+-- STATIC lengths
+-- KEPT holdsOver new string bytes
+-- PROBE lengths_again List.map String.length (overLimit :: listOver)
+
+import Vector exposing (Vector)
+
+
+-- exactly the limit
+atLimit : String
+atLimit =
+    String.repeat 256 "x"
+
+
+-- one byte more
+overLimit : String
+overLimit =
+    String.repeat 257 "y"
+
+
+piece : Int -> String
+piece i =
+    String.repeat 25 "p" ++ String.fromInt i
+
+
+-- a list of strings counts them all
+listUnder : List String
+listUnder =
+    List.map piece (List.range 1 8)
+
+
+listOver : List String
+listOver =
+    List.map piece (List.range 1 12)
+
+
+-- the whole value: neither field is over by itself
+recordOver : { first : String, second : String }
+recordOver =
+    { first = String.repeat 129 "r", second = String.repeat 129 "s" }
+
+
+vectorOver : Vector String
+vectorOver =
+    Vector.fromList [ String.repeat 129 "v", String.repeat 129 "w" ]
+
+
+-- UTF-8 bytes, not characters
+twoByte : String
+twoByte =
+    String.repeat 129 "\u{00E9}"
+
+
+-- the program's own literals cost nothing, however long
+written : List ( Int, String )
+written =
+    List.map (\i -> ( i, "litlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlitlit" )) (List.range 1 3)
+
+
+-- one text is one object in the C: counted once
+repeated : List String
+repeated =
+    List.repeat 50 (String.repeat 128 "z")
+
+
+-- only lengths leave the evaluator
+lengths : List Int
+lengths =
+    [ String.length overLimit, String.length (String.repeat 100000 "q"), List.length listOver ]
+
+
+-- reading a value that was left alone does not make its bytes cheaper
+holdsOver : List String
+holdsOver =
+    List.reverse [ "h", overLimit ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( (), Cmd.none )
+        , update = \_ _ -> ( (), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

@@ -9,16 +9,32 @@ module Main exposing (main)
 -- STUCK sizedModZero division by zero
 -- STUCK readsStuck which is stuck
 -- STUCK logged Debug.log
--- STUCK floatAdd Float
--- STUCK floatConv Float
--- STUCK stringKernel H22-3
--- STUCK appended elm/core:Basics.append
+-- STUCK floatSin fdlibm
+-- STUCK floatPow is not in the table
+-- STUCK floatDivZero division by zero
+-- STUCK floatText String.fromFloat
+-- STUCK floatParsed String.toFloat
+-- STUCK upperSharp outside ASCII
+-- STUCK lowerChar outside ASCII
+-- STUCK nanList NaN
+-- STUCK nanSort sorting with a NaN
+-- STUCK customSort Vector.sortWith
+-- STUCK arrayBuilt Elm.JsArray
+-- STUCK hugeRepeat the cell budget
+-- STUCK hugeString the cell budget
+-- STUCK hugeJoin the cell budget
+-- STUCK longScan the step budget of a value
+-- STUCK slowSearch the step budget of a value
+-- STUCK listEquals the step budget of a value
+-- STUCK stringCompares the step budget of a value
+-- STUCK sharedEquals the step budget of a value
 -- STUCK deep the depth budget
 -- STUCK longLoop the step budget of a value
--- STUCK floatEq ==
 -- STUCK task an effect
 
+import Array
 import Task exposing (Task)
+import Vector exposing (Vector)
 import Word8 exposing (Word8)
 
 
@@ -67,24 +83,193 @@ logged =
     Debug.log "logged at start" 5
 
 
-floatAdd : Float
-floatAdd =
-    1.5 + 2.25
+floatSin : Float
+floatSin =
+    sin 1.5
 
 
-floatConv : Int
-floatConv =
-    round 2.5
+floatPow : Float
+floatPow =
+    2.0 ^ 0.5
 
 
-stringKernel : String
-stringKernel =
-    String.fromInt 42
+floatDivZero : Float
+floatDivZero =
+    1.5 / 0
 
 
-appended : String
-appended =
-    "a" ++ "b"
+floatText : String
+floatText =
+    String.fromFloat 2.5
+
+
+floatParsed : Maybe Float
+floatParsed =
+    String.toFloat "2.5"
+
+
+upperSharp : String
+upperSharp =
+    String.toUpper "stra\u{00DF}e"
+
+
+lowerChar : Char
+lowerChar =
+    Char.toLower '\u{00C9}'
+
+
+nan : Float
+nan =
+    sqrt -1
+
+
+nanList : Bool
+nanList =
+    [ nan ] == [ nan ]
+
+
+nanSort : Vector Float
+nanSort =
+    Vector.sort (Vector.fromList [ 1.5, nan, 0.5 ])
+
+
+customSort : Vector Int
+customSort =
+    Vector.sortWith (\a b -> compare b a) (Vector.fromList [ 1, 3, 2 ])
+
+
+arrayBuilt : Int
+arrayBuilt =
+    Array.length (Array.initialize 40 identity)
+
+
+hugeRepeat : Int
+hugeRepeat =
+    Vector.length (Vector.repeat 1100000 0)
+
+
+doubled : Int -> String -> String
+doubled n s =
+    if n == 0 then
+        s
+
+    else
+        doubled (n - 1) (s ++ s)
+
+
+hugeString : Int
+hugeString =
+    String.length (doubled 21 "ab")
+
+
+hugeJoin : Int
+hugeJoin =
+    String.length (String.join (doubled 10 "-") (List.repeat 5000 "x"))
+
+
+long : String
+long =
+    doubled 15 "abcd"
+
+
+scan : Int -> Int -> Int
+scan n acc =
+    if n == 0 then
+        acc
+
+    else
+        scan (n - 1) (acc + String.length long)
+
+
+longScan : Int
+longScan =
+    scan 500 0
+
+
+-- `==` and compare are charged by what they compare
+numbers : List Int
+numbers =
+    List.range 1 2000
+
+
+equalTimes : Int -> Int -> Int
+equalTimes n acc =
+    if n == 0 then
+        acc
+
+    else
+        equalTimes
+            (n - 1)
+            (acc
+                + (if numbers == numbers then
+                    1
+
+                   else
+                    0
+                  )
+            )
+
+
+listEquals : Int
+listEquals =
+    equalTimes 500 0
+
+
+compareTimes : Int -> Int -> Int
+compareTimes n acc =
+    if n == 0 then
+        acc
+
+    else
+        compareTimes
+            (n - 1)
+            (acc
+                + (if compare long long == EQ then
+                    1
+
+                   else
+                    0
+                  )
+            )
+
+
+stringCompares : Int
+stringCompares =
+    compareTimes 500 0
+
+
+-- a value that holds its parts many times over is charged for every visit (and the count stops at the budget)
+type Tree
+    = Leaf
+    | Node Tree Tree
+
+
+share : Int -> Tree
+share n =
+    if n == 0 then
+        Leaf
+
+    else
+        let
+            t =
+                share (n - 1)
+        in
+        Node t t
+
+
+sharedEquals : Bool
+sharedEquals =
+    let
+        t =
+            share 40
+    in
+    t == t
+
+
+-- a search is charged by the product of the two lengths (its worst case)
+slowSearch : Int
+slowSearch =
+    List.length (String.indexes (doubled 12 "abcd") long)
 
 
 depthOf : Int -> Int
@@ -112,11 +297,6 @@ longLoop =
                 go (n - 1) (acc + 1)
     in
     go 5000000 0
-
-
-floatEq : Bool
-floatEq =
-    ( 1, 2.5 ) == ( 1, 2.5 )
 
 
 task : Task Never Int
