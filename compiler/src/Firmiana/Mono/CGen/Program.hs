@@ -104,34 +104,41 @@ generateFor native order rcMode program =
   case mpMain program of
     Nothing -> return (Left [ "internal: no main" ])
     Just root ->
-      let
-        clones = mpClones program
-        caps = captures clones
-        structs = structsOf clones
-        objects = allObjects structs clones
-        byId0 = Map.fromList [ (mdClone d, d) | d <- clones ]
-        mgrs = managerSlots order byId0 root
-        info = Info byId0 caps (mpUnions program)
-                    (Set.fromList objects) (Set.fromList structs) mgrs (mapPairs clones) (mpMembers program)
+      -- CS-9: one after another, each in its row of FIRMIANA_TIMINGS (the self-hosted compiler evaluates a `let` where it stands)
+      do
+        let clones = mpClones program
+        caps <- made "gen: captures" Map.size (\_ -> captures clones)
+        structs <- made "gen: layouts" length (\_ -> structsOf clones)
+        objects <- made "gen: layouts" length (\_ -> allObjects structs clones)
+        byId0 <- made "gen: managers" Map.size (\_ -> Map.fromList [ (mdClone d, d) | d <- clones ])
+        mgrs <- made "gen: managers" length (\_ -> managerSlots order byId0 root)
+        pairs <- made "gen: managers" (\p -> p `seq` 0) (\_ -> mapPairs clones)
+        strided <- made "gen: fast loops" Map.size (\_ -> if rcMode then Map.intersectionWith (,) (mpStrides program) (StrideGuardCheck.strideFastDefs program caps) else Map.empty)
+        -- GG-1 rule 1: the fast loops F of the stride guards (the loop as it is runs when F does not)
+        hot <- made "gen: fast loops" length (\_ -> LeafInline.hotLeaves clones (mpMain program) [ Maybe.maybeToList (mdBody f) | (_, f) <- Map.elems strided ])
+        let
+          info = Info byId0 caps (mpUnions program)
+                    (Set.fromList objects) (Set.fromList structs) mgrs pairs (mpMembers program)
                     (mpDerived program) (mpOwnMembers program) (BrowserProgram.viewOf byId0 root)
                     (BrowserProgram.extraOf BrowserProgram.urlChangeId byId0 root, BrowserProgram.extraOf BrowserProgram.urlRequestId byId0 root) (mpUnique program) (Erase.repsOf (Map.union (Sized.sizedEnums (mpUnions program)) (Map.map usEnum (mpUnions program))) (mpUnions program)) (if rcMode then mpGuards program else Map.empty)
                     strided (StrideGuardCheck.strideCopies program)
                     (mpSlots program)
-                    -- GG-1 rule 1: the fast loops F of the stride guards (the loop as it is runs when F does not)
-                    (LeafInline.hotLeaves clones (mpMain program) [ Maybe.maybeToList (mdBody f) | (_, f) <- Map.elems strided ])
-        strided = if rcMode then Map.intersectionWith (,) (mpStrides program) (StrideGuardCheck.strideFastDefs program caps) else Map.empty
-        -- by name: gFast and gMt are both Bool (RANGE-3 review, N1), and a field left out is an error (see the top)
-        g0 = G { gOut = [], gDone = [], gWords = Pieces.noWords, gIndent = 0, gTmp = 0, gErrors = [], gSelf = Nothing, gSelfParams = [], gLooped = False, gWhere = ""
+                    hot
+          -- by name: gFast and gMt are both Bool (RANGE-3 review, N1), and a field left out is an error (see the top)
+          g0 = G { gOut = [], gDone = [], gWords = Pieces.noWords, gIndent = 0, gTmp = 0, gErrors = [], gSelf = Nothing, gSelfParams = [], gLooped = False, gWhere = ""
                , gHelpers = Map.empty, gPending = [], gProtos = [], gExtraObjs = Set.empty, gExtraStructs = Set.empty, gNullary = Set.empty
                , gRc = rcMode, gStrings = Map.empty, gVecDescs = Set.empty, gSite = "", gSiteTab = [], gSiteN = 0, gWhat = ""
                , gSwitch = False, gUniq = Set.empty, gDispatch = Nothing, gFast = False, gJumps = Map.empty, gMt = mt
                , gNames = Map.empty, gLive = Set.empty, gBlock = Set.empty, gRets = Map.empty, gSlots = Map.empty }
-      in
-      do  _ <- Timings.timedIO "gen: captures" (\_ -> evaluate (Map.size caps))
-          _ <- Timings.timedIO "gen: layouts" (\_ -> evaluate (length structs + length objects))
-          final <- program' info root clones structs objects g0
-          extras <- Timings.timedIO "gen: literals" (\_ -> Workers.mapParts packedWhole (Pieces.pack Pieces.noWords) (if null (gErrors final) then sharedLines final else []))
-          Timings.timedIO "gen: runtime files" (\_ -> let made = assemble mt rcMode info root byId0 final extras in evaluate (either (const ()) (Timings.text . ctDigest) made) >> return made)
+        final <- program' info root clones structs objects g0
+        extras <- Timings.timedIO "gen: literals" (\_ -> Workers.mapParts packedWhole (Pieces.pack Pieces.noWords) (if null (gErrors final) then sharedLines final else []))
+        Timings.timedIO "gen: runtime files" (\_ -> let whole = assemble mt rcMode info root byId0 final extras in evaluate (either (const ()) (Timings.text . ctDigest) whole) >> return whole)
+
+
+-- | a value made and measured in a row of FIRMIANA_TIMINGS; `size` evaluates it
+made :: String -> (a -> Int) -> (() -> a) -> IO a
+made name size make =
+  Timings.timedIO name (\_ -> let x = make () in evaluate (size x) >> return x)
 
 
 -- | what the functions of a program share and asked for: types, tables, prototypes of the helpers, literals (their lines go to `helperMark`)
@@ -273,13 +280,17 @@ assemble mt rcMode info root byId0 final extras =
 -- share them), then the rest, which needs what they asked for: the helpers and, in `generateFor`, the literals
 program' :: Info -> CloneId -> [MDef] -> [[Class]] -> [[Class]] -> G -> IO G
 program' info root clones structs objects g0 =
-  do  types <- step "gen: declarations" g0 opening
+  do  statics <- made "gen: static data" Map.size (\_ -> StaticData.staticIds info root clones)
+      closures <- made "gen: static data" length (\_ -> StaticData.staticClosureClones info statics clones)
+      let values = [ d | d <- allValues, not (Map.member (mdClone d) statics) ]
+      types <- step "gen: declarations" g0 opening
       signs <- apart types "gen: prototypes" (map Sign funs)
-      before <- step "gen: tables" types (joined signs (map Sign funs) >> declaring)
+      before <- step "gen: tables" types (joined signs (map Sign funs) >> declaring values closures)
       parts <- apart before "gen: closures" (map Closure closures)
       bodies <- apart before "gen: functions" (map Fun funs ++ map Val values)
-      let (staticChecks, middle) = runState (closing (joined parts (map Closure closures))) before
-      done <- step "gen: static data" middle (return ())
+      (staticChecks, done) <- Timings.timedIO "gen: static data" (\_ ->
+        let (checks, after) = runState (closing statics closures (joined parts (map Closure closures))) before
+        in evaluate (ready after) >> return (checks, after))
       written <- step "gen: helpers" done (joined bodies (map Fun funs ++ map Val values) >> asking info root >> genHelpers info)
       step "gen: entry" written (ending info root clones values staticChecks)
   where
@@ -290,10 +301,7 @@ program' info root clones structs objects g0 =
     funs = [ d | d <- clones, mdClone d /= root, isFunction d ]
     allValues = [ d | d <- clones, mdClone d /= root, not (isFunction d), Nothing <- [constText info d] ]     -- FIX3: a constant has no global
     -- H22-2: values whose body is a closed residual are static C data (Firmiana.Mono.CGen.StaticData): a global initialised in C, no
-    -- initialiser, no count to drop at the end
-    statics = StaticData.staticIds info root clones
-    values = [ d | d <- allValues, not (Map.member (mdClone d) statics) ]
-    closures = StaticData.staticClosureClones info statics clones
+    -- initialiser, no count to drop at the end: `statics`; `values` are the others
 
     opening =
       do  emit "/* generated by the Firmiana compiler (stage iii, slice 3b): do not edit */"
@@ -305,7 +313,7 @@ program' info root clones structs objects g0 =
           emit ""
           settle
 
-    declaring =
+    declaring values closures =
       do  forM_ allValues (\d -> emit ("static " ++ classType (mdResult d) ++ " " ++ globalName d ++ ";"))
           forM_ values (\d -> emit ("static " ++ classType (mdResult d) ++ " " ++ valueName d ++ "(void);"))
           emit ""
@@ -317,8 +325,8 @@ program' info root clones structs objects g0 =
           let rets = ClosureRet.signatures (iClones info) closures clones
           modify' (\g -> g { gRets = rets, gSlots = ClosureSlots.signatures info (Map.size rets) closures })
 
-    closing :: CG () -> CG (Map.Map CloneId StaticData.Check)
-    closing theClosures =
+    closing :: Map.Map CloneId StaticData.SV -> [MDef] -> CG () -> CG (Map.Map CloneId StaticData.Check)
+    closing statics closures theClosures =
       do  closureTypes info closures
           settle
           theClosures
