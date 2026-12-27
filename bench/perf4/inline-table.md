@@ -37,3 +37,9 @@ k-nucleotide 1.06, fasta 0.99, parse_json 0.99; with these its mean of cycles is
 | reverse-complement | 3.43, 1.08 | = | 0.88, ~0.73, 1.04, 0.99 | = |
 | spectral-norm | 3.31, 0.86 | = | 1.02, ~1.00, 1.04, 0.99 | = |
 | mean | | 0.980, 0.961, 1.022, 1.021 | 0.979, 0.966, 1.072, 1.061 | 0.978, 0.966, 1.013, 1.012 |
+
+The self-hosted compiler's C as one file (94 MB, 94,584 functions; own.py, one run each): text, gcc CPU time, peak memory, functions marked.
+
+| none | a | c |
+|---|---|---|
+| 27.57 MB, 542 s, 8.80 GB | 28.69 MB, 590 s, 8.76 GB, 25,088 | 27.95 MB, 510 s, 8.80 GB, 10,913 |
