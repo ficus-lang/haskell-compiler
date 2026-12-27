@@ -31,7 +31,8 @@ module Firmiana.Mono.Cte
 -- whole residual must be the value's own class (mdResult), and the class of each capture the class the clone reads it at: anything
 -- else is refused, and the value stays as it was.
 --
--- A result is used only when it is within the size budget (FIRMIANA_CTE_BYTES, default 1 MiB: the bytes of the objects it builds, 8 for
+-- A result is used only when the strings it would add to the C are within FIRMIANA_CTE_STRINGS bytes (H22-3:
+-- Firmiana.Mono.CteStrings), it is within the size budget (FIRMIANA_CTE_BYTES, default 1 MiB: the bytes of the objects it builds, 8 for
 -- each header and word, plus the bytes of its strings) and worth it (note 2.3): it holds a reference, or it removes more than a few
 -- (3) nodes. A NaN or an infinite Float is refused (`==` has an identity shortcut; a literal of them has no C text).
 --
@@ -45,11 +46,13 @@ module Firmiana.Mono.Cte
 
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
 import System.Environment (lookupEnv)
 import System.IO (hPutStrLn, stderr)
 
 import qualified Firmiana.DevBuild as DevBuild
 import Firmiana.Mono.Class (Class(..), Key(..), KeyPart(..))
+import Firmiana.Mono.CteStrings (addedBytes, sourceStrings)
 import Firmiana.Mono.Eval (Outcome(..), budgetsFromEnv, evalValues, outcomeLines)
 import Firmiana.Mono.Eval.Value (Value(..))
 import Firmiana.Mono.Free (captures)
@@ -64,6 +67,7 @@ data CteOpts =
   CteOpts
     { coVerify :: Bool
     , coBytes :: Int          -- the size budget of one residual
+    , coStrings :: Int        -- the string bytes one residual may add to the C
     , coStats :: Bool
     , coClosures :: Bool      -- FIRMIANA_CTE_CLOSURES=1: a result that holds a closure is used too (off by default)
     }
@@ -86,10 +90,12 @@ ctePass prog =
       stats <- lookupEnv "FIRMIANA_CTE_STATS"
       verify <- lookupEnv "FIRMIANA_CTE_VERIFY"
       bytes <- lookupEnv "FIRMIANA_CTE_BYTES"
+      strings <- lookupEnv "FIRMIANA_CTE_STRINGS"
       clos <- lookupEnv "FIRMIANA_CTE_CLOSURES"
       budgets <- budgetsFromEnv
       let statsOn = stats == Just "1"
-          opts = CteOpts (verify == Just "1") (maybe 1048576 id (bytes >>= digits)) statsOn (clos == Just "1")
+          opts = CteOpts (verify == Just "1") (maybe 1048576 id (bytes >>= digits)) (maybe defaultStrings id (strings >>= digits)) statsOn
+                   (clos == Just "1")
           (outs, used) = evalValues budgets prog
       if statsOn then mapM_ (hPutStrLn stderr) (outcomeLines budgets outs used) else return ()
       if off == Just "1" || dev
@@ -98,6 +104,11 @@ ctePass prog =
           do  let (prog', lines') = cteProgram opts outs prog
               if statsOn then mapM_ (hPutStrLn stderr . ("FIRMIANA_CTE_STATS: " ++)) lines' else return ()
               return prog'
+
+
+-- | FIRMIANA_CTE_STRINGS
+defaultStrings :: Int
+defaultStrings = 256
 
 
 digits :: String -> Maybe Int
@@ -114,7 +125,7 @@ digits s =
 cteProgram :: CteOpts -> [Outcome] -> MProgram -> (MProgram, [String])
 cteProgram opts outs prog =
   let clones = mpClones prog
-      cx = RCx (enumTable (mpUnions prog)) (captures clones)
+      cx = RCx (enumTable (mpUnions prog)) (captures clones) (sourceStrings clones)
       results = Map.fromList [ (mdClone (oDef o), v) | o <- outs, Right v <- [oResult o] ]
       start = 1 + maximum (0 : [ n | d <- clones, let CloneId n = mdClone d ])
       (revOut, _, _, notes) = List.foldl' (visit cx results) ([], 0, start, []) clones
@@ -143,6 +154,8 @@ cteProgram opts outs prog =
           if mRep r /= mdResult d
             then Left ("the residual's class is not the value's (" ++ show (mRep r) ++ ", " ++ show (mdResult d) ++ ")")
             else Right ()
+          let added = addedBytes (rStrings cx) (rCaps cx) v
+          if added > coStrings opts then Left ("new string bytes (FIRMIANA_CTE_STRINGS): " ++ show added) else Right ()
           let size = sizeOf cx v
           if size > coBytes opts then Left ("the size budget (FIRMIANA_CTE_BYTES): " ++ show size ++ " bytes") else Right ()
           if holdsRef (mRep r) || nodes body > nodes r + 3 then Right () else Left "not worth it (no reference, a few nodes)"
@@ -171,6 +184,7 @@ data RCx =
   RCx
     { rEnums :: Map.Map (String, Int) [Bool]            -- nullary constructors by name and tag: is each type of that name an enum?
     , rCaps :: Map.Map CloneId [(String, Class)]        -- the variables each lifted clone reads from where it was made
+    , rStrings :: Set.Set String                        -- the program's own string literals
     }
 
 

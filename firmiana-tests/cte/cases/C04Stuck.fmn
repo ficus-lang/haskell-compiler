@@ -25,6 +25,9 @@ module Main exposing (main)
 -- STUCK hugeJoin the cell budget
 -- STUCK longScan the step budget of a value
 -- STUCK slowSearch the step budget of a value
+-- STUCK listEquals the step budget of a value
+-- STUCK stringCompares the step budget of a value
+-- STUCK sharedEquals the step budget of a value
 -- STUCK deep the depth budget
 -- STUCK longLoop the step budget of a value
 -- STUCK task an effect
@@ -181,6 +184,86 @@ scan n acc =
 longScan : Int
 longScan =
     scan 500 0
+
+
+-- `==` and compare are charged by what they compare
+numbers : List Int
+numbers =
+    List.range 1 2000
+
+
+equalTimes : Int -> Int -> Int
+equalTimes n acc =
+    if n == 0 then
+        acc
+
+    else
+        equalTimes
+            (n - 1)
+            (acc
+                + (if numbers == numbers then
+                    1
+
+                   else
+                    0
+                  )
+            )
+
+
+listEquals : Int
+listEquals =
+    equalTimes 500 0
+
+
+compareTimes : Int -> Int -> Int
+compareTimes n acc =
+    if n == 0 then
+        acc
+
+    else
+        compareTimes
+            (n - 1)
+            (acc
+                + (if compare long long == EQ then
+                    1
+
+                   else
+                    0
+                  )
+            )
+
+
+stringCompares : Int
+stringCompares =
+    compareTimes 500 0
+
+
+-- a value that holds its parts many times over is charged for every visit (and the count stops at the budget)
+type Tree
+    = Leaf
+    | Node Tree Tree
+
+
+share : Int -> Tree
+share n =
+    if n == 0 then
+        Leaf
+
+    else
+        let
+            t =
+                share (n - 1)
+        in
+        Node t t
+
+
+sharedEquals : Bool
+sharedEquals =
+    let
+        t =
+            share 40
+    in
+    t == t
 
 
 -- a search is charged by the product of the two lengths (its worst case)

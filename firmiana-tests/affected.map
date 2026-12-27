@@ -111,7 +111,7 @@ compiler/src/Generate/JavaScript.hs compiler/src/Generate/JavaScript/** compiler
 # them); Embed Facts Class Ir ManagerOrder (builder, Type.Dump, the IR everything shares) keep `*`.
 # H22-2: residuals and static data change the C of every program that has a top level value (the compiler's own sources too);
 # H22-3: what the evaluator evaluates is what becomes static, so it takes the same steps
-compiler/src/Firmiana/Mono/Eval.hs compiler/src/Firmiana/Mono/Eval/** compiler/src/Firmiana/Mono/Cte.hs compiler/src/Firmiana/Mono/CGen/StaticData.hs compiler/src/Firmiana/Mono/CGen/StaticVector.hs : cte liftconst @c fixedpoint eco-native site
+compiler/src/Firmiana/Mono/Eval.hs compiler/src/Firmiana/Mono/Eval/** compiler/src/Firmiana/Mono/Cte.hs compiler/src/Firmiana/Mono/CteStrings.hs compiler/src/Firmiana/Mono/CGen/StaticData.hs compiler/src/Firmiana/Mono/CGen/StaticVector.hs : cte liftconst @c fixedpoint eco-native site
 compiler/src/Firmiana/Mono/Spec*.hs compiler/src/Firmiana/Mono/Spec/** compiler/src/Firmiana/Mono/Erase*.hs compiler/src/Firmiana/Mono/Lift*.hs : @c eco-native site
 compiler/src/Firmiana/Mono/CGen/Items.hs compiler/src/Firmiana/Mono/CGen/Split.hs : csplit t5     # CS-2: they read the finished C
 compiler/src/Firmiana/Mono/Known*.hs compiler/src/Firmiana/Mono/CGen*.hs compiler/src/Firmiana/Mono/CGen/** : @c eco-native site

@@ -392,6 +392,8 @@ executable fmn
         Firmiana.Mono.Eval.Vectors
         Firmiana.Mono.Eval.Higher
         Firmiana.Mono.Cte
+        Firmiana.Mono.CteStrings
+        Firmiana.Mono.Eval.Charge
         Firmiana.Mono.Eval.Value
         Firmiana.Mono.Eval.Kernels
         Firmiana.Mono.HoistCheck

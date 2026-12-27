@@ -38,6 +38,7 @@ import System.Environment (lookupEnv)
 import System.IO (hPutStrLn, stderr)
 
 import Firmiana.Mono.Class (Class(..), Key)
+import Firmiana.Mono.Eval.Charge (readCost)
 import Firmiana.Mono.Eval.Higher (higherKernel)
 import Firmiana.Mono.Eval.Kernels (KCtx(..), applyKernel, kernelTable)
 import Firmiana.Mono.Eval.State
@@ -237,7 +238,7 @@ valueOf cx c d =
 
 kernel :: Ctx -> String -> Key -> [Value] -> EM Value
 kernel cx name key args =
-  do  work (readCost name args)
+  do  work (readCost (bSteps (cxBudgets cx)) name args)
       -- H22-3: what would build far more than it reads is refused before it is built
       early <- tooLarge cx name args
       v <- case higherKernel (applyValue cx) name args of
@@ -253,24 +254,6 @@ kernel cx name key args =
 
 limit :: Ctx -> Int
 limit cx = bCells (cxBudgets cx)
-
-
--- | the steps of a kernel that reads long strings (the other work of a kernel is bounded by the cells it is given); a search
--- for one string in another is charged by the product of their lengths, its worst case
-readCost :: String -> [Value] -> Int
-readCost name args =
-  sum (map argument args) `quot` 16 + search
-  where
-    search =
-      case args of
-        [VStr sub, VStr s] | name `elem` searches -> (length s * (length sub `quot` 16)) `quot` 16
-        _ -> 0
-    searches = map ("elm/core:String." ++) [ "split", "indexes", "indices", "contains" ]
-    argument a =
-      case a of
-        VStr s -> length s
-        VList xs | name == "elm/core:String.join" || name == "elm/core:String.fromList" -> sum (map (\x -> case x of { VStr s -> 1 + length s; _ -> 1 }) xs)
-        _ -> 0
 
 
 -- | Vector.repeat and String.join: the cells of the result are taken before it is made (True: they are taken)
