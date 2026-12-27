@@ -113,7 +113,7 @@ def known(text):
 
 
 # the names that GHC prints for the programs under test: the real base names of their files (with and without .exe); `fmn` is the name that gui() gives its copies
-PROGRAMS = {"firmiana"}
+PROGRAMS = {"fmn"}
 
 
 def use_programs(*paths):
