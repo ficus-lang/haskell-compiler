@@ -73,4 +73,5 @@ Generator (`fuzz.py`): 243 modules (12 functions each) in 39 minutes gave no wro
 | `TakeSet`, `TakeCheck`, take in `CGen.Expr` | `run.py --only Take,Fields,Owners --wasm`, `threads.sh` |
 | `RecCopy`, `ColdStore` | `run.py --only Fields,Sized --wasm` |
 
-`fuzz.py --refuse` only asks whether programs are compiled: about 35 seeds a minute; both findings are of that kind. FUZZFIG
+`fuzz.py --refuse` only asks whether programs are compiled: about 35 seeds a minute; both findings are of that kind.
+After the repairs: seeds 1 to 410, no program refused (302 and 363 are not Elm: a shadowed name).
