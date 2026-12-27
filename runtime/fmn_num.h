@@ -18,7 +18,8 @@ static int64_t fmn_ipow(int64_t b, int64_t e) {         /* Int ^ Int by repeated
 /* Float comparison as Elm's kernel does it: cmp(x, y) = x === y ? 0 : x < y ? -1 : 1, so NaN compares as GT */
 static uint8_t fmn_f_lt(double a, double b) { return a < b; }
 static uint8_t fmn_f_le(double a, double b) { return a < b || a == b; }
-static uint8_t fmn_f_gt(double a, double b) { return !(a < b || a == b); }
+/* SMALL-1: not !(a < b || a == b), which gcc 16.2.1 -O2 compiles wrongly for a NaN beside `b < a` */
+static uint8_t fmn_f_gt(double a, double b) { return !(a <= b); }
 static uint8_t fmn_f_ge(double a, double b) { return !(a < b); }
 
 
