@@ -1,0 +1,108 @@
+/* test_strgrow.c -- STR-4 (docs/notes/STR-4.md), trial: ++, cons and join that consume an operand (fmn_strgrow.h), against plain copies.
+     1. 300,000 random operations on 12 strings of all kinds (short, long, with room, views, literals, shared, in the position cache), each
+        result compared with the text made by copying; every other holder keeps its text; layout, NUL and units of every string;
+     2. work: appends, prepends, both ends, a queue (dropLeft 1, ++) and a join in a fold move at most 6 bytes for each byte of the result;
+     3. growth over 2 MB (a huge block), and nothing live at the end. */
+#define FMN_COUNT_OBJECTS 1
+#include <stdio.h>
+static size_t moved;                                 /* the bytes of long copies */
+#include "fmn_rt.h"
+#include "fmn_pool.h"
+#include "fmn_base.h"
+static void *count_cpy(void *d, const void *s, size_t n) { if (n > 200) moved += n; return memcpy(d, s, n); }
+static void *count_move(void *d, const void *s, size_t n) { if (n > 200) moved += n; return memmove(d, s, n); }
+#define memcpy count_cpy
+#define memmove count_move
+#include "fmn_string.h"
+#include "fmn_num.h"
+#include "fmn_format.h"
+#include "fmn_closure.h"
+#include "fmn_case.h"
+#include "fmn_strview.h"
+#include "fmn_strgrow.h"
+#include "fmn_ustring.h"
+#include "fmn_strgrow_us.h"
+
+static fmn_ref none;                                 /* the empty separator */
+#define K 12
+static fmn_ref v[K]; static char *m[K]; static int64_t ml[K];
+static int bad;
+static uint64_t seed = 88172645463325252ull;
+static uint32_t rnd(uint32_t n) { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; return (uint32_t)(seed >> 33) % n; }
+
+static int sound(fmn_ref r) {
+  const fmn_string *t = FMN_STR(r), *p = r->nptr ? FMN_STR(FMN_STRVIEW(r)->parent) : t;
+  if (t->data[t->len] != 0 || t->units != fmn_str_units_of(t->data, t->len)) return 0;
+  if (r->nptr && (p->h.nptr != 0 || t->data + t->len != p->data + p->len)) return 0;
+  return p->data == p->bytes || (p->data >= FMN_SG_LO(p) && (size_t)(p->data - FMN_SG_LO(p) + p->len) <= FMN_SG_CAP(p));
+}
+static void put(int i, fmn_ref r, char *t, int64_t n) { v[i] = r; free(m[i]); m[i] = t; ml[i] = n; }      /* v[i]'s old count was given away */
+static char *cat(const char *a, int64_t x, const char *b, int64_t y, const char *c, int64_t z) {
+  char *r = (char *)malloc((size_t)(x + y + z) + 1);
+  memcpy(r, a, (size_t)x); memcpy(r + x, b, (size_t)y); memcpy(r + x + y, c, (size_t)z); return r;
+}
+static fmn_ref piece(void) {
+  static const char *cs[4] = { "a", "\xC3\xA9", "\xE4\xB8\xAD", "\xF0\x9F\x98\x80" };
+  char b[1600]; int64_t o = 0; uint32_t n = rnd(4) ? rnd(12) : rnd(400), only = rnd(2);
+  while (n--) { const char *c = cs[only ? 0 : rnd(4)]; int64_t l = (int64_t)strlen(c); memcpy(b + o, c, (size_t)l); o += l; }
+  return fmn_str_new(b, o);
+}
+static fmn_ref cell(fmn_ref a, fmn_ref b) { return fmn_us_cons_cell(a, b); }
+
+static void random_ops(int rounds) {
+  int r, i, j, k;
+  for (i = 0; i < K; i++) { v[i] = piece(); ml[i] = FMN_STR(v[i])->len; m[i] = cat(FMN_STR(v[i])->data, ml[i], "", 0, "", 0); }
+  for (r = 0; r < rounds && !bad; r++) {
+    fmn_ref x; char *t; int64_t n;
+    i = (int)rnd(K); j = (int)rnd(K); k = (int)rnd(K);
+    switch (rnd(10)) {
+    case 0: case 1:                                  /* v[i] = v[i] ++ v[j]: j == i needs a count of its own */
+      t = cat(m[i], ml[i], m[j], ml[j], "", 0); n = ml[i] + ml[j]; x = fmn_dup(v[j]); put(i, fmn_str_append_l(v[i], x), t, n); fmn_drop(x); break;
+    case 2: case 3:
+      t = cat(m[j], ml[j], m[i], ml[i], "", 0); n = ml[i] + ml[j]; x = fmn_dup(v[j]); put(i, fmn_str_append_r(x, v[i]), t, n); fmn_drop(x); break;
+    case 4: x = piece(); n = FMN_STR(x)->len + ml[i]; 
+      if (rnd(2)) { t = cat(m[i], ml[i], FMN_STR(x)->data, FMN_STR(x)->len, "", 0); put(i, fmn_str_append_lr(v[i], x), t, n); }
+      else { t = cat(FMN_STR(x)->data, FMN_STR(x)->len, m[i], ml[i], "", 0); put(i, fmn_str_append_lr(x, v[i]), t, n); } break;
+    case 5: t = cat("\xF0\x9F\x98\x80", 4, m[i], ml[i], "", 0); n = ml[i] + 4; put(i, fmn_us_cons_r(0x1F600u, v[i]), t, n); break;
+    case 6: t = cat(m[i], ml[i], m[j], ml[j], m[k], ml[k]); n = ml[i] + ml[j] + ml[k];       /* concat [v[i], v[j], v[k]] */
+      x = cell(fmn_dup(v[j]), cell(fmn_dup(v[k]), fmn_nil())); x = cell(v[i], x);
+      if (rnd(4) == 0) { fmn_ref y = fmn_dup(x); x = fmn_us_join_l(none, x); fmn_drop(y); } else x = fmn_us_join_l(none, x);
+      put(i, x, t, n); break;
+    case 7: { int64_t u = FMN_STR(v[j])->units, f = u == 0 ? 0 : (int64_t)rnd((uint32_t)u); int h; f = fmn_us_at(v[j], f, &h);      /* a suffix, often a view; fills the cache */
+      x = fmn_sv_suffix(v[j], f, fmn_str_units_of(m[j] + f, ml[j] - f)); t = cat(m[j] + f, ml[j] - f, "", 0, "", 0); n = ml[j] - f; fmn_drop(v[i]); put(i, x, t, n); break; }
+    case 8: x = fmn_dup(v[j]); t = cat(m[j], ml[j], "", 0, "", 0); n = ml[j]; fmn_drop(v[i]); put(i, x, t, n); break;
+    default: if (ml[i] > 20000 || rnd(8) == 0) { x = piece(); t = cat(FMN_STR(x)->data, FMN_STR(x)->len, "", 0, "", 0); n = FMN_STR(x)->len; fmn_drop(v[i]); put(i, x, t, n); }
+    }
+    for (k = 0; k < K; k++) if (ml[k] > 60000) { x = fmn_str_new("", 0); fmn_drop(v[k]); put(k, x, cat("", 0, "", 0, "", 0), 0); }
+    for (k = 0; k < K; k++) if (FMN_STR(v[k])->len != ml[k] || memcmp(FMN_STR(v[k])->data, m[k], (size_t)ml[k]) != 0 || (k == i && !sound(v[k])))
+      { printf("FAIL round %d string %d after an operation on %d\n", r, k, i); bad = 1; }
+  }
+  for (i = 0; i < K; i++) { if (!sound(v[i])) bad = 1; fmn_drop(v[i]); free(m[i]); }
+}
+
+static void work(const char *name, int kind, int n, int64_t limit) {
+  static const char tok[] = "abcdefgh";
+  fmn_ref t = fmn_str_new(tok, 8), s = fmn_str_new("", 0), x; int i; int64_t total = 0;
+  if (kind == 3) for (i = 0; i < 1000; i++) s = fmn_str_append_l(s, t);
+  moved = 0;
+  for (i = 0; i < n; i++) {
+    if (kind == 0) s = fmn_str_append_l(s, t);
+    if (kind == 1) s = fmn_str_append_r(t, s);
+    if (kind == 2) s = i & 1 ? fmn_str_append_l(s, t) : fmn_str_append_r(t, s);
+    if (kind == 3) { x = fmn_us_slice(8, FMN_STR(s)->units, s); fmn_drop(s); s = fmn_str_append_l(x, t); }
+    if (kind == 4) s = fmn_us_join_l(none, cell(s, cell(fmn_dup(t), fmn_nil())));
+    total += 8;
+  }
+  if (!sound(s) || (int64_t)moved > limit * total) { printf("FAIL %s: %lu bytes moved for %ld\n", name, (unsigned long)moved, (long)total); bad = 1; }
+  else printf("ok   %s\n", name);
+  fmn_drop(s); fmn_drop(t);
+}
+
+int main(void) {
+  none = fmn_str_new("", 0);
+  random_ops(300000); printf("%s random operations\n", bad ? "FAIL" : "ok  ");
+  work("append", 0, 400000, 6); work("prepend", 1, 400000, 6); work("both ends", 2, 400000, 6); work("queue", 3, 400000, 6); work("join", 4, 400000, 6);
+  fmn_us_release(); fmn_drop(none);
+  printf("%s live %lu\n", fmn_live_objects == 0 ? "ok  " : "FAIL", (unsigned long)fmn_live_objects);
+  return bad || fmn_live_objects != 0 || fmn_shutdown();
+}
