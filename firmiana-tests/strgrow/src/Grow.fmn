@@ -18,7 +18,7 @@ main =
 tests : () -> List ( String, Int )
 tests _ =
     List.map (\s -> Debug.log "shape" ( s, List.sum (List.map (\n -> Loops.run { shape = s, n = n }) [ 0, 1, 2, 7, 40, 300, 1001 ]) ))
-        [ "append", "prepend", "both", "foldApp", "concatF", "joinF", "rec", "rec2", "dict", "owners", "keep", "double", "viewR", "viewL", "readEnd", "index", "cons" ]
+        [ "append", "prepend", "both", "foldApp", "concatF", "joinF", "foldPre", "foldR", "foldIf", "foldName", "foldTuple", "concatLast", "joinMid", "rec", "rec2", "dict", "owners", "keep", "double", "viewR", "viewL", "readEnd", "index", "cons" ]
         ++ List.map one [ "", "é", String.repeat 40 "abcdefg", String.repeat 90 "añ中ü€" ]
 
 
@@ -62,6 +62,17 @@ one text =
             , show (lazyUse (fresh 9) 3)
             , show (text ++ "")
             , show ("" ++ text)
+            , show (joins (fresh 60) (fresh 1))
+            , show (joinSelf (fresh 40))
+            , show (listAgain [ fresh 50, "b", fresh 2 ])
+            , show (tailShared (fresh 70) (fresh 3))
+            , show (partial (fresh 30))
+            , show (callers (fresh 30))
+            , show (mutual (n + 5) (fresh 1))
+            , show (String.join "" [])
+            , show (String.join (fresh 40) [ fresh 80 ])
+            , show (String.concat [ String.dropLeft 1 (fresh 200), fresh 1 ])
+            , show (viewAndText (fresh 200))
             ]
     in
     Debug.log "one" ( String.join " " lines, n )
@@ -208,3 +219,90 @@ lazyUse s n =
 
     else
         f n ++ f (n + 1) ++ s
+
+
+joins : String -> String -> String
+joins a b =
+    String.join a [ b, a ] ++ String.join b [ a, b ] ++ String.concat [ b, a, b ] ++ a
+
+
+joinSelf : String -> String
+joinSelf a =
+    String.join "," [ a, a ] ++ String.join a [ a, a ]
+
+
+listAgain : List String -> String
+listAgain xs =
+    let
+        t =
+            String.concat xs
+    in
+    t ++ String.join ";" xs ++ show t
+
+
+tailShared : String -> String -> String
+tailShared a b =
+    let
+        rest =
+            [ a, b ]
+
+        t =
+            String.concat (b :: rest)
+    in
+    t ++ String.join "/" rest
+
+
+add : String -> String -> String
+add x acc =
+    acc ++ x
+
+
+partial : String -> String
+partial s =
+    let
+        f =
+            add s
+    in
+    String.concat (List.map f [ s, "q", f s ]) ++ f "z"
+
+
+callers : String -> String
+callers s =
+    let
+        kept =
+            add "1" s
+
+        t =
+            add "2" (add "3" kept)
+    in
+    kept ++ t ++ add kept kept ++ s
+
+
+mutual : Int -> String -> String
+mutual n s =
+    if n <= 0 then
+        s ++ "."
+
+    else if modBy 2 n == 0 then
+        other (n - 1) (add "e" s)
+
+    else
+        s ++ other (n - 1) s
+
+
+other : Int -> String -> String
+other n s =
+    if n <= 0 then
+        String.concat [ "[", s, "]" ]
+
+    else
+        add "o" (mutual (n - 1) (String.left 300 s))
+
+
+viewAndText : String -> String
+viewAndText s =
+    let
+        v =
+            String.right 250 s
+    in
+    String.concat [ v, "+", s ] ++ String.concat [ String.dropLeft 1 v, v ]

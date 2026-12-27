@@ -52,11 +52,11 @@ growOwned caps d =
         _ -> Set.empty
     grown open name key a b
       | isStrAppend name key = Set.union (operand open b a) (operand open a b)
-      | isStrJoin name, MLocal n <- mNode b, Set.member n open, not (reads n a) = Set.singleton n
+      | isStrJoin name, MLocal n <- mNode b, Set.member n open, not (names n a) = Set.singleton n
       | otherwise = Set.empty
     operand open other x =
       case mNode x of
-        MLocal n | Set.member n open, not (reads n other) -> Set.singleton n
-        MCall h [a, b] | MKernel name key <- mNode h, isStrAppend name key -> Set.filter (not . (`reads` other)) (grown open name key a b)
+        MLocal n | Set.member n open, not (names n other) -> Set.singleton n
+        MCall h [a, b] | MKernel name key <- mNode h, isStrAppend name key -> Set.filter (not . (`names` other)) (grown open name key a b)
         _ -> Set.empty
-    reads n e = Map.member n (freeVars caps e)
+    names n e = Map.member n (freeVars caps e)

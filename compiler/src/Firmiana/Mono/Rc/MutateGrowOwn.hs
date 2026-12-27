@@ -23,7 +23,6 @@ module Firmiana.Mono.Rc.MutateGrowOwn
 import Control.Monad.State.Strict (State, get, put, runState)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
-import Firmiana.Mono.Class
 import Firmiana.Mono.Free (refClass)
 import Firmiana.Mono.Ir
 import Firmiana.Mono.Rc.Mutate (descendRc)

@@ -106,11 +106,29 @@ of `acc ++ x` in a fold take 195 ms (100,000: 1.4 s), of `concat` or `join` 710 
 - Gate step `strgrow`: 17 loops and 25 single calls equal to Elm's in ten builds, the growth limit for eleven loops, quadratic with the switch.
 - `FIRMIANA_RC_MUTATE=bK` (`Rc/MutateGrow.hs`): 139 faults in `strgrow`, all rejected by RcCheck.
 
-## What a review must attack
+## What a soundness review must attack
 
-1. `s ++ s`, or an operand that is a view of the other: does the second use always have its own count?
-2. The cache's release: is a count of 2 always owner plus cache?
-3. A `data` pointer that a kernel keeps across a call of user code.
-4. Threads: `realloc` of a block that crossed, another thread's cache.
-5. C code that keeps the pointer after a sync extern: forbidden already, but now it fails sooner.
-6. The bound on work when slides, views and growth mix.
+The places where a wrong answer frees a string too early, changes a text that someone else sees, or loses a count. Rules that only choose
+(`BorrowGrow.hs`, `LeafSplit.hs`) cannot do that: the counts follow from the signatures and `RcCheck` checks them. The runtime has no such check.
+
+1. **`fmn_sg_unique`: "count 1 or 2 with the cache" means one owner.** Find a holder without a count: a borrowed parameter whose caller passed
+   its only count to a sibling argument (`f s (s ++ x)`), a captured variable of a twin, a C local across `fmn_ap`, a `MOwn` view.
+2. **The order of evaluation.** `s ++ f s` and `String.join s [ s, x ]`: the reader must have its count before the consumer runs, also after
+   `ReadOrder`, `Inline`, `ListFuse` and `NestRead` have moved things. `growCall` asks about the operands as they are in the Rc pass.
+3. **`growCall`'s test itself** (`dies`): a field of a struct variable that dies, with another field of it in the other operand; a pattern
+   variable that is lent, not owned; a value that `staticValue` does not know as static.
+4. **Views.** A view that takes over its parent's block cuts the parent's text. Is the count of the parent really the view's? Attack with two views
+   of one text in one `join`, the separator being a third.
+5. **`fmn_us_join_r` takes a string out of a list and puts Nil there.** Every cell up to it must have one owner: a shared tail behind the
+   string is allowed, one before it is not. Then the list is dropped with a cell that is not a String: does any specialized drop of
+   `List String` read the element?
+6. **RcCheck trusts `kernelSig`.** It sees letters, not that `append_l` changes its operand. Is there a kernel that returns a borrowed String
+   (`kernelResultBorrowed`) or keeps a `data` pointer over a call of user code (`String.foldl`, `any`, `map`, regex, parser)?
+7. **Threads.** A count of 1 read by a thread that is not the owner; `realloc` of a block that crossed; the slack of a cell that crossed;
+   the cache of another thread.
+8. **C functions** (sync and async externs) that keep `data` after the call: forbidden before, but it fails sooner now.
+9. **`appendable` and `Program`-level values**: `++` specialized to List must never reach `isStrAppend`; a top level String is immortal.
+10. **Work, not soundness:** slides, the quarter rule and growth mixed by an adversary; 2 `len` + 2 `need` overflow on wasm32.
+
+Tools: `FIRMIANA_RC_DUMP=Name.` prints the counts of a function; `FIRMIANA_NO_STRGROW=1` and `FIRMIANA_NO_STRGROW_PARAMS=1` give two references for
+differential runs; `FMN_DROP_ALL` and ASan with `FMN_NO_POOL` see an early free, the pool hides it.

@@ -2,7 +2,8 @@ module Loops exposing (Flags, R, run)
 
 -- STR-4: strings built in a loop. Every function takes the number of steps first. growth/Turns.fmn measures them, Grow.fmn compares short runs with
 -- Elm. `rec2` has both orders of the fields, `viewR` and `viewL` an operand that is a view of the other, `owners` keeps the old string at each
--- step (it copies at each step, by design), `keep` only at four of them.
+-- step (it copies at each step, by design), `keep` only at four of them. Slice 3: `fold...`, `concat...` and `join...` have the string in a fold;
+-- `foldName` a named function that other calls give a string they keep, `foldIf` an arm without `++`, `foldTuple` a pattern variable (it copies).
 
 import Dict exposing (Dict)
 
@@ -55,6 +56,67 @@ concatF n s =
 joinF : Int -> String -> String
 joinF n s =
     List.foldl (\i acc -> String.join "," [ acc, String.fromInt i ]) s (List.range 1 n)
+
+
+foldPre : Int -> String -> String
+foldPre n s =
+    List.foldl (\i acc -> String.fromInt i ++ "," ++ acc) s (List.range 1 n)
+
+
+foldR : Int -> String -> String
+foldR n s =
+    List.foldr (\i acc -> "<" ++ acc ++ String.fromInt i ++ ">") s (List.range 1 n)
+
+
+foldIf : Int -> String -> String
+foldIf n s =
+    List.foldl
+        (\i acc ->
+            if String.isEmpty acc then
+                String.fromInt i
+
+            else if modBy 3 i == 0 then
+                acc
+
+            else
+                acc ++ ", " ++ String.fromInt i
+        )
+        s
+        (List.range 1 n)
+
+
+line : Int -> String -> String
+line i text =
+    text ++ String.fromInt i ++ "\n"
+
+
+wrap : String -> String
+wrap s =
+    "(" ++ s ++ ")"
+
+
+foldName : Int -> String -> String
+foldName n s =
+    let
+        head =
+            wrap s
+    in
+    List.foldl line head (List.range 1 n) ++ line 7 head ++ wrap head ++ head
+
+
+foldTuple : Int -> String -> String
+foldTuple n s =
+    Tuple.first (List.foldl (\i ( acc, k ) -> ( acc ++ String.fromInt k, k + i )) ( s, 0 ) (List.range 1 n))
+
+
+concatLast : Int -> String -> String
+concatLast n s =
+    List.foldl (\i acc -> String.concat [ String.fromInt i, ",", acc ]) s (List.range 1 n)
+
+
+joinMid : Int -> String -> String
+joinMid n s =
+    List.foldl (\i acc -> String.join "-" [ "(", acc, String.fromInt i, ")" ]) s (List.range 1 n)
 
 
 rec : Int -> R -> R
@@ -193,6 +255,27 @@ run f =
 
         "joinF" ->
             hash (joinF f.n "")
+
+        "foldPre" ->
+            hash (foldPre f.n "")
+
+        "foldR" ->
+            hash (foldR f.n "")
+
+        "foldIf" ->
+            hash (foldIf f.n "")
+
+        "foldName" ->
+            hash (foldName f.n "")
+
+        "foldTuple" ->
+            hash (foldTuple f.n "")
+
+        "concatLast" ->
+            hash (concatLast f.n "")
+
+        "joinMid" ->
+            hash (joinMid f.n "")
 
         "rec" ->
             hash (rec f.n { n = 0, s = "" }).s

@@ -66,13 +66,19 @@ static void random_ops(int rounds) {
       else { t = cat(FMN_STR(x)->data, FMN_STR(x)->len, m[i], ml[i], "", 0); put(i, fmn_str_append_lr(x, v[i]), t, n); } break;
     case 5: t = cat("\xF0\x9F\x98\x80", 4, m[i], ml[i], "", 0); n = ml[i] + 4; put(i, fmn_us_cons_r(0x1F600u, v[i]), t, n); break;
     case 6: {                                        /* join sep of v[i] and two others, v[i] at any place; the list, a tail of it or v[i] may have a second owner */
-      fmn_ref sep = rnd(2) ? fmn_dup(none) : rnd(3) ? piece() : fmn_dup(v[rnd(3) ? j : i]), l = fmn_nil(), y = NULL; char *t1, *st = cat(FMN_STR(sep)->data, FMN_STR(sep)->len, "", 0, "", 0);
+      fmn_ref sep = rnd(2) ? fmn_dup(none) : rnd(3) ? piece() : fmn_dup(v[rnd(3) ? j : i]), l = fmn_nil(), y = NULL, z = NULL; char *t1, *st = cat(FMN_STR(sep)->data, FMN_STR(sep)->len, "", 0, "", 0);
       int at = (int)rnd(3), q, w[3]; int64_t sl = FMN_STR(sep)->len, n1;
       w[at] = i; w[(at + 1) % 3] = j; w[(at + 2) % 3] = k;
       t = cat(m[w[0]], ml[w[0]], st, sl, m[w[1]], ml[w[1]]); n = ml[w[0]] + sl + ml[w[1]];
       t1 = t; n1 = n; t = cat(t1, n1, st, sl, m[w[2]], ml[w[2]]); n = n1 + sl + ml[w[2]]; free(t1); free(st);
       for (q = 2; q >= 0; q--) { l = cell(q == at ? v[i] : fmn_dup(v[w[q]]), l); if (y == NULL && rnd(9) == 0) y = fmn_dup(l); }
-      x = fmn_us_join_r(sep, l); if (y != NULL) { l = y; y = fmn_us_join(none, l); fmn_drop(l); fmn_drop(y); }
+      if (y != NULL) z = fmn_us_join(none, y);
+      x = fmn_us_join_r(sep, l);
+      if (y != NULL) {                               /* the list of the second owner is what it was */
+        l = fmn_us_join(none, y);
+        if (FMN_STR(l)->len != FMN_STR(z)->len || memcmp(FMN_STR(l)->data, FMN_STR(z)->data, (size_t)FMN_STR(l)->len) != 0) { printf("FAIL round %d: a list with a second owner changed\n", r); bad = 1; }
+        fmn_drop(l); fmn_drop(y); fmn_drop(z);
+      }
       fmn_drop(sep); put(i, x, t, n); break; }
     case 7: { int64_t u = FMN_STR(v[j])->units, f = u == 0 ? 0 : (int64_t)rnd((uint32_t)u); int h; f = fmn_us_at(v[j], f, &h);      /* a suffix, often a view; fills the cache */
       x = fmn_sv_suffix(v[j], f, fmn_str_units_of(m[j] + f, ml[j] - f)); t = cat(m[j] + f, ml[j] - f, "", 0, "", 0); n = ml[j] - f; fmn_drop(v[i]); put(i, x, t, n); break; }
