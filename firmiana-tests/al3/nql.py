@@ -5,7 +5,7 @@
 
 nql frees some four million cells for each repetition, all by walks of at most 13 objects. Without the looks of fmn_pool_look they stay on one
 class list, in an order that gets worse each time, and 5 repetitions take 14 times one. The checks: the output; the list is short at the end:
-no more than what is freed between two looks, 131072 walks of 3.5 cells, a ninth of all cells
+no more than what is freed between two looks, 131072 walks of 2.5 cells, about a tenth of all cells
 (with -DFMN_LOOK_WALKS=0, the same program without the looks, it holds most cells, so the check can fail); most cells handed out again
 came from the bitmaps; the pool is as large as without the looks. Exit status 1 when a check fails."""
 import argparse, os, re, shutil, subprocess, sys, tempfile
