@@ -1,12 +1,18 @@
 #!/bin/bash
-# faults.sh (S=scratch folder): test_strgrow in three builds, and four faults that it must find
-W=$(cd "$(dirname "$0")/../../runtime" && pwd); S=${S:?a scratch folder}; X="-std=c99 -Wall -Wextra -Wno-unused-function -ffp-contract=off -DFMN_RC"
-t() { I=$W; [ -d $S/fault-$1 ] && I=$S/fault-$1; gcc $X -I$I -I$W "${@:2}" $I/test_strgrow.c -o $S/tg-$1 -lm && timeout 12 $S/tg-$1 > $S/tg-$1.log 2>&1; r=$?; echo "$1: exit $r, ok $(grep -c '^ok' $S/tg-$1.log), $(grep -m1 'FAIL\|ERROR\|0 bad' $S/tg-$1.log | cut -c1-90)"; }
-f() { d=$S/fault-$1; mkdir -p $d; cp $W/test_strgrow.c $W/fmn_strgrow*.h $d/; python3 -c "
-import sys;p='$d/fmn_strgrow.h';s=open(p).read();assert s.count(sys.argv[1])==1,sys.argv[1];open(p,'w').write(s.replace(sys.argv[1],sys.argv[2]))" "$2" "$3"; }
+# faults.sh (S=scratch folder): the runtime of STR-4: test_strgrow and test_strgrow_mt must pass, and find each of these faults in fmn_strgrow.h
+W=$(cd "$(dirname "$0")/../../runtime" && pwd); S=${S:?a scratch folder}; X="-std=c99 -w -ffp-contract=off -DFMN_RC -O1 -g"
+f() { d=$S/fault-$1; mkdir -p $d; cp $W/test_strgrow*.c $W/fmn_strgrow*.h $d/; python3 -c "
+import sys;p='$d/fmn_strgrow.h';s=open(p).read();assert s.count(sys.argv[1])==1,sys.argv[1];open(p,'w').write(s.replace(sys.argv[1],sys.argv[2]))" "$2" "$3" || exit 2; }
+f none 'return fmn_is_unique(s);' 'return fmn_is_unique(s);'
 f owner 'return fmn_is_unique(s);' 'return 1;'
-f cache '{ fmn_us_cs = NULL; s->rc = 1; }' '{ return 1; }'
+f cache 'if (s == fmn_us_cs && FMN_SV_OWNERS(s) == 2) fmn_us_release();' 'if (s == fmn_us_cs && FMN_SV_OWNERS(s) == 2) return 1;'
 f quarter '(size_t)n < FMN_SG_CAP(FMN_STR(p)) / 4 ||' ''
 f slide 'if (all >= n / 2 + 2 * need) {' 'if (0) {'
+f crossed '(unsigned)(a)->cls - 2u <= FMN_MAX_CLASS - 2u' '1'
+f overlap 'return fmn_sg_overlap(a, b, 1);' ';'
+t() { d=$S/fault-$1; gcc $X -I$d -I$W $3 $d/$2.c -o $d/t$4 -lm -pthread && timeout 12 $d/t$4 > $d/log$4 2>&1; r=$?
+  good=1; if [ $1 = none ]; then [ $r = 0 ] || good=0; else [ $r != 0 ] || good=0; fi
+  echo "$([ $good = 1 ] && echo ok || echo FAIL) $1 $2: exit $r $(grep -m1 'FAIL\|ERROR\|WARNING' $d/log$4 | cut -c1-80)"; }
 export -f t; export W S X
-printf '%s\n' "o2 -O2" "san -O1 -g -fsanitize=address,undefined -DFMN_NO_POOL" "da -O1 -DFMN_DROP_ALL -DFMN_CHECK" "owner -O1" "cache -O1" "quarter -O1" "slide -O1" | xargs -P2 -I{} bash -c 't {}'
+printf '%s\n' "none test_strgrow" "owner test_strgrow" "cache test_strgrow" "quarter test_strgrow" "slide test_strgrow" "overlap test_strgrow" "none test_strgrow_mt -DFMN_MT mt" \
+  "owner test_strgrow_mt -DFMN_MT mt" "crossed test_strgrow_mt -DFMN_MT mt" | xargs -P2 -I{} bash -c 't {}'

@@ -51,6 +51,7 @@ static int64_t fmn_us_length(fmn_ref s) { return FMN_STR(s)->units; }   /* cache
    step keeps the cache.
    In a counted program the cache holds a count on its string (a string freed and another allocated at the same address must not be
    mistaken for the cached one); fmn_us_release gives it back at the end of the program (test builds). */
+#define FMN_US_CACHE 1                     /* STR-4: fmn_strgrow.h asks whether there is a cache */
 #ifndef FMN_MT
 static fmn_ref fmn_us_cs;                 /* the string of the cache, never a view */
 static int64_t fmn_us_ci, fmn_us_cb;      /* an index in UTF-16 units of it and its byte offset, at a character boundary */

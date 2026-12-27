@@ -1,22 +1,25 @@
-/* fmn_strgrow.h -- STR-4 (docs/notes/STR-4.md), trial: `++` that consumes an operand. A string with one owner whose text does not fit a pooled
-   cell grows in place, at either end, so a string built in a loop is linear. After fmn_strview.h.
+/* fmn_strgrow.h -- STR-4 (docs/notes/STR-4.md): `++` that consumes an operand (Firmiana.Mono.Rc.StrGrow makes the calls, so only a counted
+   program has them). A string with one owner whose text does not fit a pooled cell grows in place, at either end, so a string built in a loop is
+   linear. Emitted after fmn_ustring.h when the program has that too (the position cache).
      A string with room: nptr 0, data != bytes. The first word of `bytes` is `cap`, the bytes between that word and the last byte of the
      object, which is kept for the NUL; the text lies anywhere in them. A string with data == bytes has no room, as before STR-4, and costs
      nothing more. Only these functions make a string with room, and only out of an operand they own.
-     Only a string with count 1 changes: no view, no other owner, no other thread and no C function that was given a count can see it. */
+     Only a string with count 1 changes: no view, no other owner, no other thread and no C function that was given a count can see it.
+     Threads: a shared string (FMN_SHARED) never has count 1 for fmn_is_unique, so it is copied. A block above the pooled classes that moved to
+     this thread is malloc's or a mapping of its own, which any thread may resize; a pooled cell that crossed has another class, and its slack is
+     not used. */
 #define FMN_SG_MIN 216                               /* the length from which a string may get room: just above the pooled cells (256 bytes) */
 #define FMN_SG_LO(s)  ((s)->bytes + sizeof(size_t))
 #define FMN_SG_CAP(s) (*(size_t *)(void *)(s)->bytes)
 
-#ifdef FMN_RC
-static fmn_ref fmn_us_cs;                            /* the position cache of fmn_ustring.h (a tentative definition; trial: ST only) */
-
-static int fmn_sg_unique(fmn_ref s) {                /* the cache's count is not an owner: it lets go before the text changes */
-  if (s->rc == 2 && s == fmn_us_cs) { fmn_us_cs = NULL; s->rc = 1; }
+static int fmn_sg_unique(fmn_ref s) {                /* the count of this thread's position cache is not an owner: it lets go before the text changes */
+#ifdef FMN_US_CACHE
+  if (s == fmn_us_cs && FMN_SV_OWNERS(s) == 2) fmn_us_release();
+#endif
   return fmn_is_unique(s);
 }
 
-/* a new string with the text of s and room at both ends */
+/* a new string with the text of s and room before and after it */
 static fmn_ref fmn_sg_new(fmn_ref s, int64_t front, int64_t back) {
   int64_t n = FMN_STR(s)->len;
   size_t cap = fmn_size(front + n + back, 1, sizeof(fmn_string) + sizeof(size_t) + 1) - sizeof(fmn_string) - sizeof(size_t) - 1;
@@ -42,6 +45,10 @@ static fmn_ref fmn_sg_extend(fmn_ref s, size_t cap) {
   if (r == NULL) abort();
 #ifdef FMN_DROP_ALL
   fmn_reg_add(r);
+#endif
+#ifndef FMN_MT
+#else
+  FMN_MT_OWN_REALLOC(s, &r->h);                      /* T1c-2 (FMN_CHECK): the domain goes with the block (fmn_mt_owner.h) */
 #endif
   FMN_SG_CAP(r) = cap; r->data = FMN_SG_LO(r);
   return &r->h;
@@ -95,17 +102,35 @@ static FMN_NOINLINE fmn_ref fmn_sg_prepend(const char *p, int64_t n, int64_t uni
   memcpy(s->data, p, (size_t)n);
   return &s->h;
 }
-#endif
+/* a text p and a view v of it, both consumed: p ++ v (at_end) or v ++ p. The view ends where p ends; it goes first, so that p can grow */
+static FMN_NOINLINE fmn_ref fmn_sg_overlap(fmn_ref p, fmn_ref v, int at_end) {
+  int64_t k = FMN_STR(v)->len, units = FMN_STR(v)->units + FMN_STR(p)->units, n = FMN_STR(p)->len;
+  fmn_string *s;
+  fmn_drop(v);
+  if (fmn_sg_unique(p)) {
+    s = FMN_STR(fmn_sg_open(p, k, at_end));
+    if (!at_end) s->data -= k;
+    memcpy(at_end ? s->data + n : s->data, s->data + (at_end ? n : n + k) - k, (size_t)k);
+    s->len = n + k;
+  }
+  else {
+    s = fmn_str_alloc_sum(n + k);
+    memcpy(at_end ? s->data : s->data + k, FMN_STR(p)->data, (size_t)n);
+    memcpy(at_end ? s->data + n : s->data, FMN_STR(p)->data + n - k, (size_t)k);
+    fmn_drop(p);
+  }
+  s->units = units; s->data[n + k] = 0;
+  return &s->h;
+}
 
-/* a short text in a pooled cell: the bytes left over in the cell (none in a view, a literal, a block from malloc: class 0 and 1) */
+/* a short text in a pooled cell: the bytes left over in the cell (none in a view, a literal, a cell that crossed, a block from malloc: class 0 and 1) */
 #define FMN_SG_FITS(a, n) (fmn_is_unique(a) && (a)->nptr == 0 && (unsigned)(a)->cls - 2u <= FMN_MAX_CLASS - 2u \
                            && sizeof(fmn_string) + (size_t)(n) + 1 <= (size_t)(a)->cls * 8)
 
-/* a ++ b. _l consumes a, _r consumes b, _lr both; what is not consumed is borrowed, and a consumed operand is never the borrowed one */
+/* a ++ b. _l consumes a, _r consumes b, _lr both; what is not consumed is borrowed, and has a count of its own: it is never the consumed one */
 static fmn_ref fmn_str_append_l(fmn_ref a, fmn_ref b) {
-  fmn_ref r;
-#ifdef FMN_RC
   int64_t la = FMN_STR(a)->len, lb = FMN_STR(b)->len;
+  fmn_ref r;
   if (FMN_SG_FITS(a, la + lb)) {
     char *d = FMN_STR(a)->bytes + la;
     memcpy(d, FMN_STR(b)->data, (size_t)lb); d[lb] = 0;
@@ -113,21 +138,23 @@ static fmn_ref fmn_str_append_l(fmn_ref a, fmn_ref b) {
     return a;
   }
   if (la >= FMN_SG_MIN) return fmn_sg_append(a, b);
-#endif
-  r = fmn_str_append(a, b); FMN_RC_DROP(a);
+  r = fmn_str_append(a, b); fmn_drop(a);
   return r;
 }
 static fmn_ref fmn_str_append_r(fmn_ref a, fmn_ref b) {
   fmn_ref r;
-#ifdef FMN_RC
   if (FMN_STR(b)->len >= FMN_SG_MIN && fmn_sg_unique(b)) return fmn_sg_prepend(FMN_STR(a)->data, FMN_STR(a)->len, FMN_STR(a)->units, b);
-#endif
-  r = fmn_str_append(a, b); FMN_RC_DROP(b);
+  r = fmn_str_append(a, b); fmn_drop(b);
   return r;
 }
 static fmn_ref fmn_str_append_lr(fmn_ref a, fmn_ref b) {
   fmn_ref r;
-  if (FMN_STR(a)->len >= FMN_STR(b)->len) { r = fmn_str_append_l(a, b); FMN_RC_DROP(b); }
-  else { r = fmn_str_append_r(a, b); FMN_RC_DROP(a); }
+  int64_t la = FMN_STR(a)->len, lb = FMN_STR(b)->len;
+  if (la >= FMN_SG_MIN && lb >= FMN_SG_MIN) {
+    if (b->nptr != 0 && FMN_STRVIEW(b)->parent == a) return fmn_sg_overlap(a, b, 1);
+    if (a->nptr != 0 && FMN_STRVIEW(a)->parent == b) return fmn_sg_overlap(b, a, 0);
+  }
+  if (la >= lb) { r = fmn_str_append_l(a, b); fmn_drop(b); }
+  else { r = fmn_str_append_r(a, b); fmn_drop(a); }
   return r;
 }

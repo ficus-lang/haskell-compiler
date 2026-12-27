@@ -1,7 +1,7 @@
-/* test_strgrow.c -- STR-4 (docs/notes/STR-4.md), trial: ++, cons and join that consume an operand (fmn_strgrow.h), against plain copies.
+/* test_strgrow.c -- STR-4 (docs/notes/STR-4.md): ++, cons and join that consume an operand (fmn_strgrow.h), against plain copies.
      1. 20,000 random operations (or argv[1]) on 12 strings of all kinds (short, long, with room, views, literals, shared, in the position cache), each
         result compared with the text made by copying; every other holder keeps its text; layout, NUL and units of every string;
-     2. work: appends, prepends, both ends, a queue (dropLeft 1, ++) and a join in a fold move at most 6 bytes for each byte of the result;
+     2. work: appends, prepends, both ends, a queue (dropLeft 1, ++), a join in a fold and `s ++ right 300 s` move at most 6 bytes for each byte of the result;
      3. `right 300 text ++ ""` lets the text go; growth over 2 MB (a huge block), and nothing live at the end. */
 #define FMN_COUNT_OBJECTS 1
 #include <stdio.h>
@@ -19,8 +19,8 @@ static void *count_move(void *d, const void *s, size_t n) { if (n > 200) moved +
 #include "fmn_closure.h"
 #include "fmn_case.h"
 #include "fmn_strview.h"
-#include "fmn_strgrow.h"
 #include "fmn_ustring.h"
+#include "fmn_strgrow.h"
 #include "fmn_strgrow_us.h"
 
 static fmn_ref none;                                 /* the empty separator */
@@ -55,7 +55,7 @@ static void random_ops(int rounds) {
   for (r = 0; r < rounds && !bad; r++) {
     fmn_ref x; char *t; int64_t n;
     i = (int)rnd(K); j = (int)rnd(K); k = (int)rnd(K);
-    switch (rnd(10)) {
+    switch (rnd(12)) {
     case 0: case 1:                                  /* v[i] = v[i] ++ v[j]: j == i needs a count of its own */
       t = cat(m[i], ml[i], m[j], ml[j], "", 0); n = ml[i] + ml[j]; x = fmn_dup(v[j]); put(i, fmn_str_append_l(v[i], x), t, n); fmn_drop(x); break;
     case 2: case 3:
@@ -70,6 +70,10 @@ static void random_ops(int rounds) {
       put(i, x, t, n); break;
     case 7: { int64_t u = FMN_STR(v[j])->units, f = u == 0 ? 0 : (int64_t)rnd((uint32_t)u); int h; f = fmn_us_at(v[j], f, &h);      /* a suffix, often a view; fills the cache */
       x = fmn_sv_suffix(v[j], f, fmn_str_units_of(m[j] + f, ml[j] - f)); t = cat(m[j] + f, ml[j] - f, "", 0, "", 0); n = ml[j] - f; fmn_drop(v[i]); put(i, x, t, n); break; }
+    case 10: case 11: { int64_t u = FMN_STR(v[i])->units, f = u == 0 ? 0 : (int64_t)rnd((uint32_t)u); int h;      /* v[i] ++ a suffix of it, and the other way round */
+      f = fmn_us_at(v[i], f, &h); x = fmn_sv_suffix(v[i], f, fmn_str_units_of(m[i] + f, ml[i] - f)); n = 2 * ml[i] - f;
+      if (rnd(2)) { t = cat(m[i], ml[i], m[i] + f, ml[i] - f, "", 0); put(i, fmn_str_append_lr(v[i], x), t, n); }
+      else { t = cat(m[i] + f, ml[i] - f, m[i], ml[i], "", 0); put(i, fmn_str_append_lr(x, v[i]), t, n); } break; }
     case 8: x = fmn_dup(v[j]); t = cat(m[j], ml[j], "", 0, "", 0); n = ml[j]; fmn_drop(v[i]); put(i, x, t, n); break;
     default: if (ml[i] > 20000 || rnd(8) == 0) { x = piece(); t = cat(FMN_STR(x)->data, FMN_STR(x)->len, "", 0, "", 0); n = FMN_STR(x)->len; fmn_drop(v[i]); put(i, x, t, n); }
     }
@@ -83,7 +87,7 @@ static void random_ops(int rounds) {
 static void work(const char *name, int kind, int n, int64_t limit) {
   static const char tok[] = "abcdefgh";
   fmn_ref t = fmn_str_new(tok, 8), s = fmn_str_new("", 0), x; int i; int64_t total = 0;
-  if (kind == 3) for (i = 0; i < 1000; i++) s = fmn_str_append_l(s, t);
+  if (kind == 3 || kind >= 5) for (i = 0; i < 1000; i++) s = fmn_str_append_l(s, t);
   moved = 0;
   for (i = 0; i < n; i++) {
     if (kind == 0) s = fmn_str_append_l(s, t);
@@ -91,6 +95,7 @@ static void work(const char *name, int kind, int n, int64_t limit) {
     if (kind == 2) s = i & 1 ? fmn_str_append_l(s, t) : fmn_str_append_r(t, s);
     if (kind == 3) { x = fmn_us_slice(8, FMN_STR(s)->units, s); fmn_drop(s); s = fmn_str_append_l(x, t); }
     if (kind == 4) s = fmn_us_join_l(none, cell(s, cell(fmn_dup(t), fmn_nil())));
+    if (kind >= 5) { x = fmn_us_slice(-300, FMN_STR(s)->units, s); s = kind == 5 ? fmn_str_append_lr(s, x) : fmn_str_append_lr(x, s); total += 292; }
     total += 8;
   }
   if (!sound(s) || (int64_t)moved > limit * total) { printf("FAIL %s: %lu bytes moved for %ld\n", name, (unsigned long)moved, (long)total); bad = 1; }
@@ -113,6 +118,7 @@ int main(int argc, char **argv) {
   none = fmn_str_new("", 0);
   random_ops(argc > 1 ? atoi(argv[1]) : 20000); printf("%s random operations\n", bad ? "FAIL" : "ok  ");
   work("append", 0, 400000, 6); work("prepend", 1, 400000, 6); work("both ends", 2, 400000, 6); work("queue", 3, 400000, 6); work("join", 4, 400000, 6);
+  work("a view of the left operand", 5, 20000, 6); work("a view of the right operand", 6, 20000, 6);
   keepcopy();
   fmn_us_release(); fmn_drop(none);
   printf("%s live %lu\n", fmn_live_objects == 0 ? "ok  " : "FAIL", (unsigned long)fmn_live_objects);
