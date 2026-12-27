@@ -48,6 +48,7 @@ import System.IO.Unsafe (unsafePerformIO)
 
 import Firmiana.Mono.Borrow (ownCtx, ownedVars)
 import Firmiana.Mono.Class
+import Firmiana.Mono.Captured (refsTo)
 import Firmiana.Mono.Free (captures, patVars, refClass, usedAndBound)
 import Firmiana.Mono.Ir
 
@@ -150,10 +151,12 @@ lift inTwins familyOf known clones
     held d = Map.findWithDefault [] (mdClone d) caps
     -- the lifted functions with captured references that are called directly, and which of these each may consume, itself or through
     -- another of them
-    candidates = Map.fromList [ (l, d) | l <- Set.toList (Set.fromList (concat [ directCalls b | d <- clones, Just b <- [mdBody d] ])), known l
-                                       , Just d <- [Map.lookup l byId], mdKind d == Function, mdLifted d /= Nothing, not (mdCapsOwned d)
-                                       , any (refClass . snd) (held d), unbound d ]
-    calls = Map.map (\d -> maybe [] (filter (`Map.member` candidates) . directCalls) (mdBody d)) candidates
+    candidates = Map.fromList [ (l, d) | l <- Set.toList (Set.fromList (concat (Map.elems direct))), Just d <- [Map.lookup l liftable], unbound d ]
+    calls = Map.map (filter (`Map.member` candidates) . directIn) candidates
+    -- CS-9: which of these functions a clone calls directly, found once
+    liftable = Map.fromList [ (mdClone d, d) | d <- clones, mdKind d == Function, mdLifted d /= Nothing, not (mdCapsOwned d), known (mdClone d), any (refClass . snd) (held d) ]
+    direct = Map.fromList [ (mdClone d, ls) | d <- clones, Just b <- [mdBody d], ls@(_ : _) <- [directCalls [] b] ]
+    directIn d = Map.findWithDefault [] (mdClone d) direct
     refsHeld d = Set.fromList [ n | (n, c) <- held d, refClass c ]
     eaten = grow (Map.map (\d -> maybe Set.empty (Set.intersection (refsHeld d) . ownedVars ctx) (mdBody d)) candidates)
     grow m =
@@ -174,20 +177,20 @@ lift inTwins familyOf known clones
           copy x mine = x { mdBody = fmap (remap ids . redirect mine Set.empty) (mdBody x), mdOwn = [], mdTwin = Nothing, mdCapsOwned = False, mdInit = Nothing, mdNeeds = [] }
       in (copy d Set.empty) { mdClone = CloneId k, mdParams = held d ++ mdParams d, mdLifted = Nothing }
          : [ (copy x (lent x)) { mdClone = Map.findWithDefault (mdClone x) (mdClone x) ids, mdLifted = fmap owner (mdLifted x) } | x <- fam ]
-    place d = Map.findWithDefault [] (mdClone d) made ++ [ if hosts d && any (`Map.member` versions) (maybe [] directCalls (mdBody d))
+    place d = Map.findWithDefault [] (mdClone d) made ++ [ if hosts d && any (`Map.member` versions) (directIn d)
                                                             then d { mdBody = fmap (redirect (lent d) Set.empty) (mdBody d) } else d ]
     -- a version that no call uses is removed, and in Known also a closure (or a member of its family) that nothing refers to any more
     spare = Set.fromList ((if inTwins then [] else concat [ mdClone d : map mdClone fam | (d, fam, _) <- numbered ]) ++ map mdClone (concat (Map.elems made)))
     used d = not (Set.member (mdClone d) spare) || Set.member (mdClone d) reached
     usedVersions = Set.filter (`Set.member` reached) (Set.fromList (Map.elems versions))
     placed = concatMap place clones
-    refsIn = Map.fromList [ (mdClone d, maybe [] exprRefs (mdBody d) ++ mdNeeds d) | d <- placed ]
-    reached = walk Set.empty (concat [ Map.findWithDefault [] (mdClone d) refsIn | d <- placed, not (Set.member (mdClone d) spare) ])
+    -- only the references to them matter
+    refsIn = Map.fromList [ (mdClone d, rs) | d <- placed, rs@(_ : _) <- [maybe [] (refsTo (`Set.member` spare)) (mdBody d) ++ filter (`Set.member` spare) (mdNeeds d)] ]
+    reached = walk Set.empty (concat [ rs | (c, rs) <- Map.toList refsIn, not (Set.member c spare) ])
     walk seen [] = seen
     walk seen (c : cs)
       | Set.member c seen = walk seen cs
-      | Set.member c spare = walk (Set.insert c seen) (Map.findWithDefault [] c refsIn ++ cs)
-      | otherwise = walk (Set.insert c seen) cs
+      | otherwise = walk (Set.insert c seen) (Map.findWithDefault [] c refsIn ++ cs)
     remap ids e =
       case mNode e of
         MGlobal c | Just c' <- Map.lookup c ids -> e { mNode = MGlobal c' }
@@ -215,11 +218,11 @@ lift inTwins familyOf known clones
       MGlobal c -> maybe Set.empty (Set.fromList . map fst) (Map.lookup c caps)
       _ -> usesOf (children e)
     full l as = fmap (length . mdParams) (Map.lookup l byId) == Just (length as)
-    directCalls e =
-      (case mNode e of
-         MCall h as | MGlobal l <- mNode h, full l as -> [l]
-         _ -> [])
-      ++ concatMap directCalls (children e)
+    directCalls found e =
+      let here = case mNode e of
+            MCall h as | MGlobal l <- mNode h, Just d <- Map.lookup l liftable, length (mdParams d) == length as -> l : found
+            _ -> found
+      in List.foldl' directCalls here (children e)
 
 
 -- the children of an expression mapped, with their positions (the order of `children`)
