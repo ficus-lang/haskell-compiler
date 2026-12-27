@@ -1,6 +1,10 @@
 module Main exposing (main)
 
-{-| Benchmarks Game spectral-norm: each matrix times vector product is cut into slices of rows. -}
+{-| Benchmarks Game spectral-norm: each matrix times vector product is cut into slices of rows.
+
+A row takes 4 matrix elements at a time, their divisions side by side in a record, and adds the
+products one after the other in the order of a loop over one element: the sums have the same bits.
+-}
 
 import Bench
 import Cli
@@ -24,8 +28,46 @@ a i j =
     1 / toFloat ((i + j) * (i + j + 1) // 2 + i + 1)
 
 
+type alias Q =
+    { p : Float, q : Float, r : Float, s : Float }
+
+
+{-| The elements at `j` to `j + 3`: four divisions side by side. The products are added one after
+the other, in the order of a loop over one element, so the sum has the same bits.
+-}
+quad : Bool -> Int -> Int -> Q
+quad transposed i j =
+    let
+        d =
+            if transposed then
+                { p = below j i, q = below (j + 1) i, r = below (j + 2) i, s = below (j + 3) i }
+
+            else
+                { p = below i j, q = below i (j + 1), r = below i (j + 2), s = below i (j + 3) }
+    in
+    { p = 1 / d.p, q = 1 / d.q, r = 1 / d.r, s = 1 / d.s }
+
+
+below : Int -> Int -> Float
+below i j =
+    toFloat ((i + j) * (i + j + 1) // 2 + i + 1)
+
+
 row : Bool -> Int -> Int -> Float -> Vector Float -> Float
 row transposed i j sum u =
+    if j + 4 > Vector.length u then
+        rest transposed i j sum u
+
+    else
+        let
+            e =
+                quad transposed i j
+        in
+        row transposed i (j + 4) (sum + e.p * at j u + e.q * at (j + 1) u + e.r * at (j + 2) u + e.s * at (j + 3) u) u
+
+
+rest : Bool -> Int -> Int -> Float -> Vector Float -> Float
+rest transposed i j sum u =
     if j >= Vector.length u then
         sum
 
@@ -38,7 +80,7 @@ row transposed i j sum u =
                 else
                     a i j
         in
-        row transposed i (j + 1) (sum + e * at j u) u
+        rest transposed i (j + 1) (sum + e * at j u) u
 
 
 rows : Bool -> Vector Float -> Int -> Int -> Vector Float -> Vector Float

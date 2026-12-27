@@ -1,0 +1,36 @@
+module Main exposing (main)
+
+import Bench
+import Cli
+import Console
+import Task
+
+
+type alias Four =
+    { p : Float, q : Float, r : Float, s : Float }
+
+
+four : Four -> Four
+four d =
+    { p = 0.01 / (d.p * sqrt d.p), q = 0.01 / (d.q * sqrt d.q), r = 0.01 / (d.r * sqrt d.r), s = 0.01 / (d.s * sqrt d.s) }
+
+
+loop : Int -> Float -> Float -> Float
+loop n x y =
+    if n == 0 then
+        x + y
+
+    else
+        let
+            m =
+                four { p = x, q = x + 1, r = x + 2, s = x + 3 }
+
+            k =
+                four { p = y + m.p, q = y + m.q, r = y + m.r, s = y + m.s }
+        in
+        loop (n - 1) (x + k.p + k.q) (y + k.r + k.s)
+
+
+main : Cli.Program
+main =
+    Bench.program (Bench.argument 10 |> Task.andThen (\n -> Console.printLine (Bench.fixed 9 (loop n 1 2))))

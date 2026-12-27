@@ -19,6 +19,7 @@ CASES = {
     "n-body": (("1000", None, "nbody/1000_out"), ("50000000", None)),
     "spectral-norm": (("100", None, "spectralnorm/100_out"), ("5500", None)),
     "mandelbrot": (("200", None, "mandelbrot/200_out"), ("16000", None)),
+    "mandelbrot-1px": (("200", None, "mandelbrot/200_out"), ("16000", None)),
     "fasta": (("1000", None, "fasta/1000_out"), ("25000000", None)),
     "k-nucleotide": ((None, "knucleotide/knucleotide-input1000.txt", "knucleotide/1000_out"), (None, "fasta.txt")),
     "reverse-complement": ((None, "revcomp/revcomp-input1000.txt", "revcomp/1000_out"), (None, "fasta-100000001.txt")),
@@ -55,7 +56,7 @@ def main():
         else:
             arg, stdin = official
             stdin = stdin and os.path.join(a.ref, "out", stdin)
-            want = os.path.join(a.ref, "out", name.replace("-gmp", "") + ".txt")
+            want = os.path.join(a.ref, "out", name.replace("-gmp", "").replace("-1px", "") + ".txt")
         got = exe + ".out"
         with open(got, "wb") as out, open(stdin or os.devnull, "rb") as inp:
             run = subprocess.run(CAP + [a.timeout, exe] + ([arg] if arg else []),

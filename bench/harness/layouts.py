@@ -4,7 +4,7 @@
 Two builds of one program differ by several percent from code placement alone. So the program's C is compiled to assembly
 and linked K times: layout 0 as compiled, layouts 1.. with 0 to 63 random bytes after each function. The gaps depend only
 on the program's name and the layout's number. run.py times the K binaries in turn, at least RUNS_MIN runs each, and reports
-the median over the layouts of each layout's median wall time, and the spread of those medians.
+the median over the layouts of each layout's median time (wall, or kernel where the row's metric is kernel), and the spread of those medians.
 
 Two sources: the Firmiana programs of the benchmark suites (the C of `fmn make`, its flags) and the C reference programs of
 the Benchmarks Game (their line of bench/ref/clbg/build-ref.sh). Everything else has one binary, so one layout.
@@ -105,7 +105,7 @@ def plan(runs, k, dry):
 
 
 def summarize(samples, k):
-    """(median_ms, min_ms, max_ms, spread_pct) over the layouts' medians of the clean runs' wall times, None when a
+    """(median_ms, min_ms, max_ms, spread_pct) over the layouts' medians of the clean runs' times ("ms"), None when a
     layout has no clean run"""
     medians = []
     for i in range(k):
@@ -119,7 +119,7 @@ def summarize(samples, k):
 
 
 NOTE = ("Rows marked (K layouts): the program's C linked K times with different code placement, the runs divided over the "
-        "layouts (at least %d each); median, min, max and spread are of the K layouts' median wall times (not of single runs, "
-        "and wall also where the row without layouts would be timed by its kernel). Every other row is ONE binary, one "
+        "layouts (at least %d each); median, min, max and spread are of the K layouts' median times (not of single runs; "
+        "the kernel time where the row's metric is kernel, as without layouts). Every other row is ONE binary, one "
         "layout: all Rust, Roc and Haskell rows, and the references built elsewhere. A difference against such a row that "
         "is below the spread is not settled." % RUNS_MIN)

@@ -48,4 +48,6 @@ Newer upstream: primecount 9.1, primesieve 13.0.
   `bin/elm0193`, wasi-sdk (`WASI_SDK_PATH`, default /opt/wasi-sdk).
 - `[compile]` (`compileset.py`): `compile-CASE-{haskell,selfhost}` is the time to C by BIN and by the pinned
   `PINNED`; `compile-CASE-{gcc,clang,tcc}` that C to an executable. Peak RSS is the largest process. `MODES` and `CASES`
-  at the top are the data: a new mode is one line.
+  at the top are the data: a new mode is one line. Mode `dev`: `--dev` C, then the C compiler of a development build.
+  `compile-{spa,elmc}-{elm,haskell,selfhost}-{clean,touch}` (`corpusjs.py`): two corpus applications to JavaScript.
+  `PINNED` is set at the merge. `submit-set5.sh COMMIT BIN` queues the sets gate8, clbg, morphic, js, compile.

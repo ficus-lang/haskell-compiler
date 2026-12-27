@@ -8,7 +8,8 @@ sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
 import layouts
 
-C = '#include <stdio.h>\nstatic __attribute__((noinline)) int f(int x) { return x + 1; }\nint main(void) { printf("%d\\n", f(1)); return 0; }\n'
+C = ('#include <stdio.h>\nstatic __attribute__((noinline)) int f(int x) { return x + 1; }\n'
+     'int main(void) { printf("%d\\n", f(1)); fprintf(stderr, "kernel_ms 5\\n"); return 0; }\n')
 
 
 class Layouts(unittest.TestCase):
@@ -49,14 +50,16 @@ class Layouts(unittest.TestCase):
             exes = layouts.firmiana_layouts(src, "p", 3, os.path.join(tmp, "p"), run)
             cases, out, md = (os.path.join(tmp, n) for n in ("c.json", "r.json", "r.md"))
             with open(cases, "w") as f:
-                json.dump([{"name": "p", "cmd": ["p"], "exes": exes, "expect": "2\n", "metric": "kernel", "runs": 4},
-                           {"name": "q", "cmd": [exes[0]], "runs": 2, "prepare": ["true"]}], f)
+                json.dump([{"name": "p", "cmd": ["p"], "exes": exes, "expect": "2\n", "runs": 4},
+                           {"name": "q", "cmd": [exes[0]], "runs": 2, "prepare": ["true"]},
+                           {"name": "k", "cmd": ["k"], "exes": exes, "expect": "2\n", "metric": "kernel", "runs": 3}], f)
             subprocess.run([sys.executable, "-B", os.path.join(HERE, "run.py"), "--cases", cases, "--no-load-check",
                             "--json", out, "--md", md], check=True, capture_output=True)
             with open(out) as f:
-                p, q = json.load(f)["programs"]
+                p, q, k = json.load(f)["programs"]
             self.assertEqual((p["runs"], p["layouts"], q["runs"]), (9, 3, 2))
-            self.assertNotIn("metric", p)
+            self.assertEqual((k["metric"], k["median_ms"], k["spread_pct"]), ("kernel", 5, 0.0))
+            self.assertGreater(k["wall_median_ms"], 0)
             self.assertNotIn("layouts", q)
             self.assertEqual(sorted(s["layout"] for s in p["samples"]), [0, 0, 0, 1, 1, 1, 2, 2, 2])
             with open(md) as f:

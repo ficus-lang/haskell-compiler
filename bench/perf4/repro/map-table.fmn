@@ -1,0 +1,40 @@
+module Main exposing (main)
+
+{-| Request 14: `String.map` of a function that reads a table. The function is called, not inlined, for every letter, and
+counts the table up and down each time.
+-}
+
+import Bench
+import Cli
+import Console
+import Task
+import Vector exposing (Vector)
+
+
+table : Vector Char
+table =
+    Vector.initialize 128 (\code -> Char.toUpper (Char.fromCode code))
+
+
+lookUp : Char -> Char
+lookUp c =
+    case Vector.get (Char.toCode c) table of
+        Just d ->
+            d
+
+        Nothing ->
+            c
+
+
+loop : Int -> String -> String
+loop n text =
+    if n == 0 then
+        text
+
+    else
+        loop (n - 1) (String.map lookUp text)
+
+
+main : Cli.Program
+main =
+    Bench.program (Bench.argument 1000 |> Task.andThen (\n -> Console.printLine (String.right 40 (loop n (String.repeat 10000 "acgtnACGTN")))))

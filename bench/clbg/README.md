@@ -14,7 +14,8 @@ The reference sources, their build script and outputs are in the workspace, `ben
 `pidigits` uses `BigInt`; `pidigits-gmp` calls GMP through the C interface. No timing here.
 
 Parallel (one process per piece, `common/src/Bench.fmn`): binary-trees, fannkuch-redux, spectral-norm,
-mandelbrot, k-nucleotide, regex-redux (the counts). Serial: n-body, fasta, reverse-complement, pidigits.
+mandelbrot, k-nucleotide, regex-redux (the counts).
+`mandelbrot` does 8 pixels at once, as the C does; `mandelbrot-1px` is the same program one pixel at a time. Serial: n-body, fasta, reverse-complement, pidigits.
 
 ## Official sizes and reference programs
 
