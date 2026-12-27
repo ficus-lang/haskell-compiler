@@ -191,7 +191,7 @@ precheck =
 wasmFlags :: FilePath -> Bool -> [String]
 wasmFlags sysroot debug =
   [ "--target=wasm32-wasip1", "--sysroot=" ++ sysroot
-  , "-std=c99", "-ffp-contract=off" ] ++ (if debug then ["-O0", "-g"] else ["-O2", "-fno-jump-tables"]) ++
+  , "-std=c99", "-ffp-contract=off", "-fno-math-errno" ] ++ (if debug then ["-O0", "-g"] else ["-O2", "-fno-jump-tables"]) ++
   [ "-DFMN_NO_BIG_STACK" ]
 
 

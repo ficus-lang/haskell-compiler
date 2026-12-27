@@ -17,7 +17,7 @@ if [ "${SMALL:-1}" != 0 ]; then OPT=${OPT:--Oz -fno-jump-tables -DFMN_PAGE -DFMN
 STACK=${STACK:-8388608}
 CAP="systemd-run --user --scope -q -p MemoryMax=10G -p MemorySwapMax=0 --"
 mkdir -p "$OUT"
-FLAGS="--target=wasm32-wasip1 --sysroot=$SDK/share/wasi-sysroot -std=c99 -ffp-contract=off $OPT -DFMN_NO_BIG_STACK -w -I$ROOT/runtime"
+FLAGS="--target=wasm32-wasip1 --sysroot=$SDK/share/wasi-sysroot -std=c99 -ffp-contract=off -fno-math-errno $OPT -DFMN_NO_BIG_STACK -w -I$ROOT/runtime"
 K=$ROOT/firmiana-tools/t5/kernel
 [ -n "$LINK_ONLY" ] || for f in $K/t5_io.c $K/t5_text.c $K/t5_timings.c $K/t5_repl.c $ROOT/firmiana-tools/pg/wasm/pg_stubs.c; do
   $CAP timeout 600 $SDK/bin/clang $FLAGS -I$ROOT/firmiana-tools/pg/wasm/include -include pg_compat.h -c $f -o "$OUT/$(basename $f .c).o"
