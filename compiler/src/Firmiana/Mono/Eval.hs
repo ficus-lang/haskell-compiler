@@ -255,11 +255,17 @@ limit :: Ctx -> Int
 limit cx = bCells (cxBudgets cx)
 
 
--- | the steps of a kernel that reads long strings (the other work of a kernel is bounded by the cells it is given)
+-- | the steps of a kernel that reads long strings (the other work of a kernel is bounded by the cells it is given); a search
+-- for one string in another is charged by the product of their lengths, its worst case
 readCost :: String -> [Value] -> Int
 readCost name args =
-  sum (map argument args) `quot` 16
+  sum (map argument args) `quot` 16 + search
   where
+    search =
+      case args of
+        [VStr sub, VStr s] | name `elem` searches -> (length s * (length sub `quot` 16)) `quot` 16
+        _ -> 0
+    searches = map ("elm/core:String." ++) [ "split", "indexes", "indices", "contains" ]
     argument a =
       case a of
         VStr s -> length s

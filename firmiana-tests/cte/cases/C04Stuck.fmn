@@ -24,6 +24,7 @@ module Main exposing (main)
 -- STUCK hugeString the cell budget
 -- STUCK hugeJoin the cell budget
 -- STUCK longScan the step budget of a value
+-- STUCK slowSearch the step budget of a value
 -- STUCK deep the depth budget
 -- STUCK longLoop the step budget of a value
 -- STUCK task an effect
@@ -180,6 +181,12 @@ scan n acc =
 longScan : Int
 longScan =
     scan 500 0
+
+
+-- a search is charged by the product of the two lengths (its worst case)
+slowSearch : Int
+slowSearch =
+    List.length (String.indexes (doubled 12 "abcd") long)
 
 
 depthOf : Int -> Int

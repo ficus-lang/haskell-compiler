@@ -346,10 +346,7 @@ object info em (Obj kind tag fs) =
           floaty = any (\(_, _, _, f) -> f) ls
           fcs = map fst fs
           nptr = nptrOf fcs
-          (ty, extra, codeTxt) =
-            case kind of
-              OData cs -> (objType cs, "", [])
-              OClosure c cs -> ("fmn_cs_" ++ concatMap classTag cs, "const fmn_code *code; ", ["&code" ++ cid c])
+          (ty, extra, codeTxt) = shapeOf kind
           inits = codeTxt ++ [ t | (_, t, _, _) <- refs ] ++ [ t | (_, t, _, _) <- scalars ]
           body = "{ { FMN_IMMORTAL, " ++ tag ++ ", " ++ show nptr ++ ", 0 }" ++ concatMap (", " ++) inits ++ " }"
           key = ty ++ " " ++ body
@@ -357,10 +354,7 @@ object info em (Obj kind tag fs) =
       case (floaty, Map.lookup key (emShared em1)) of
         (False, Just name) -> return (em1, "(&" ++ name ++ ".h)", CkObj name, False)
         _ ->
-          do  case kind of
-                OData cs -> needObj cs
-                OClosure _ cs ->
-                  when (not (Set.member ty (emTypes em1))) (emit (objectDefWith extra ty cs))
+          do  declareType (emTypes em1) ty extra kind
               let name = "cte_o" ++ show (emNext em1)
                   tagCheck = case kind of { OClosure c _ -> KClo ("&code" ++ cid c) (sameDef info em1 c); _ -> KData tag }
               emit ("static " ++ ty ++ " " ++ name ++ " = " ++ body ++ ";")
@@ -370,6 +364,24 @@ object info em (Obj kind tag fs) =
                             , emTypes = Set.insert ty (emTypes em1) }
               return (em2, "(&" ++ name ++ ".h)", CkObj name, floaty)
 
+
+-- | an object's C type, the members before its fields, and their initialisers. Total in the kind (the translator takes no case
+-- that relies on what the equations of `object` have matched): a vector does not come here
+shapeOf :: ObjKind -> (String, String, [String])
+shapeOf kind =
+  case kind of
+    OData cs -> (objType cs, "", [])
+    OClosure c cs -> ("fmn_cs_" ++ concatMap classTag cs, "const fmn_code *code; ", ["&code" ++ cid c])
+    OVector _ _ -> ("fmn_vector", "", [])
+
+
+-- | the C type of an object, before its first static object
+declareType :: Set.Set String -> String -> String -> ObjKind -> CG ()
+declareType defined ty extra kind =
+  case kind of
+    OData cs -> needObj cs
+    OClosure _ cs -> when (not (Set.member ty defined)) (emit (objectDefWith extra ty cs))
+    OVector _ _ -> return ()
 
 
 -- | a vector: the elements' initialisers at their stored type, then the definition (or the equal one emitted before)

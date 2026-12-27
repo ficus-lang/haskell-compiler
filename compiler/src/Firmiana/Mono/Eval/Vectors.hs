@@ -42,7 +42,8 @@ vectorKernel order key op args =
     ("slice", [VInt from, VInt to, VVec k n m]) ->
       let a = sliceIndex from n
           b = max a (sliceIndex to n)
-      in Right (fromElems k (take (b - a) (drop a (Map.elems m))))
+      -- element by element: the cost is the result's, which is what a kernel is charged for
+      in Right (fromElems k (concatMap (\j -> maybe [] (\x -> [x]) (Map.lookup j m)) [a .. b - 1]))
     ("append", [VVec k _ m, VVec _ _ m2]) -> Right (fromElems k (Map.elems m ++ Map.elems m2))
     ("repeat", [VInt n, x]) -> Right (fromElems key (replicate (max 0 n) x))
     ("fromList", [VList xs]) -> Right (fromElems key xs)
