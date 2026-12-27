@@ -218,6 +218,7 @@ static fmn_mail *fmn_conc_pop(fmn_cproc *c) {
 #else
 #include "fmn_mt_clock.h"
 #include "fmn_mt_win.h"
+#include "fmn_mt_ncpu.h"
 #include "fmn_mt_work.h"
 #include "fmn_mt_shared.h"
 #include "fmn_mt_call.h"
