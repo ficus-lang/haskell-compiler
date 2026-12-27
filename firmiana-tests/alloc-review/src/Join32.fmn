@@ -1,0 +1,24 @@
+module Join32 exposing (main)
+
+-- REV-3 finding: String.join of 4294967256 bytes on wasm32 (4096 pieces of 1 MB, the first shorter by the argument, 40): 34 to 40 are the wrong ones; must stop with "out of memory".
+
+import Cli
+import Console
+import Io
+import Task
+
+
+main : Cli.Program
+main =
+    let
+        piece =
+            String.repeat 1048576 "a"
+
+        joined less =
+            String.length (String.join "" (String.dropLeft less piece :: List.repeat 4095 piece))
+    in
+    Cli.program Io.errorToString
+        (Cli.arguments
+            |> Task.andThen (\args -> Console.printLine (String.fromInt (joined (Maybe.withDefault 40 (List.head (List.filterMap String.toInt args))))))
+            |> Task.map (\_ -> 0)
+        )

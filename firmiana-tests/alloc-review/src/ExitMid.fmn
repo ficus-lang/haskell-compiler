@@ -1,0 +1,44 @@
+module ExitMid exposing (main)
+
+-- REV-3: the program exits with code 7 while 16 processes build and drop large trees without end.
+
+import Cli
+import Concurrent
+import Dict
+import Io
+import Process
+import Task exposing (Task)
+
+
+big : Int -> Int
+big n =
+    let
+        ds =
+            List.map (\k -> List.foldl (\i d -> Dict.insert (modBy 99991 (i * k)) (String.fromInt i) d) Dict.empty (List.range 1 20000)) (List.range 3 (3 + n))
+    in
+    List.sum (List.map Dict.size ds)
+
+
+endless : Int -> Task Never Int
+endless n =
+    Process.sleep 0 |> Task.andThen (\_ -> endless (modBy 4 (big n)))
+
+
+all : Int -> Task Never ()
+all n =
+    if n <= 0 then
+        Task.succeed ()
+
+    else
+        Concurrent.spawn (endless (modBy 4 n)) |> Task.andThen (\_ -> all (n - 1))
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString
+        (all 16
+            |> Task.mapError never
+            |> Task.andThen (\_ -> Concurrent.spawn (Task.succeed () |> Task.map (\_ -> big 6)))
+            |> Task.andThen (\p -> Concurrent.await p |> Task.mapError never)
+            |> Task.andThen (\_ -> Cli.exit 7)
+        )

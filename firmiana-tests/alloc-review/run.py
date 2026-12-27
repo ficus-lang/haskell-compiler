@@ -27,6 +27,8 @@ F["mt1-small-gcc"] = ("gcc", ["-O2"] + MT + SMALL, ["1500", "1", "2"])
 F["mt16-default-gcc"] = ("gcc", ["-O2"] + MT, ["1500", "16", "2"])
 F["mt4-tsan-gcc"] = ("gcc", TSAN + MT + SMALL, ["100", "4", "3"])
 F["mt16-tsan-gcc"] = ("gcc", TSAN + MT + MID, ["60", "16", "2"])
+WASI = "/opt/wasi-sdk/bin/clang"                                    # wasm32: one thread; the MT runtime too
+for m, x in (("st", []), ("mt1", ["-DFMN_MT"])): F["wasm-%s-small" % m] = (WASI, ["--target=wasm32-wasip1", "-O2", "-Wl,-z,stack-size=1048576"] + x + SMALL, ["500"])
 # file, text, replacement, flavour that must see it
 MUTANTS = {
     "bulk-no-owner-test": ("fmn_mt_bulk.h", " && FMN_SLAB_OF(o)->owner == self) fmn_pool_mark", ") fmn_pool_mark", "mt4-small-gcc"),
@@ -62,6 +64,7 @@ def build(tmp, rt, name):
 def once(exe, name, seed):
     env = dict(os.environ, TSAN_OPTIONS="halt_on_error=1 exitcode=66", ASAN_OPTIONS="detect_leaks=1")
     cmd = [exe, str(seed)] + F[name][2]
+    if name.startswith("wasm"): cmd = ["wasmtime"] + cmd
     if "tsan" in name: cmd = ["setarch", "-R"] + cmd
     try: r = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=120, env=env)
     except subprocess.TimeoutExpired: return False, "timeout"
