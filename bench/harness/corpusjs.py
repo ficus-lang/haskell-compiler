@@ -58,7 +58,7 @@ def rows(cs, out, compiler, name, case):
             what = "clean build, packages too" if kind == "clean" else "after touching %s" % touched
             res.append({"name": row, "runs": case["runs"], "timeout": case["timeout"], "expect": "ok\n",
                         "prepare": prepare, "env": env,
-                        "label": "to JavaScript, no --optimize; %s; %s modules; %s, sha8 %s; %s, entry %s, elm-version set to "
+                        "label": "to JavaScript, no --optimize; %s; modules compiled: %s; %s, sha8 %s; %s, entry %s, elm-version set to "
                                  "0.19.3 in the copy; JS %s" % (what, built[1], os.path.basename(exe),
                                                               cs.sha8(os.path.realpath(exe)), folder, entry, same),
                         "cmd": ["sh", "-c", cs.SCRIPT, os.path.join(run, "project"), "out.js"] + make})
