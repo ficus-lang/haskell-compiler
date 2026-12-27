@@ -1,0 +1,91 @@
+module Names exposing (main)
+
+import Vector exposing (Vector)
+
+
+type alias Ext r =
+    { r | items : Vector Int, n : Int }
+
+
+type alias Two =
+    { items : Vector Int, n : Int }
+
+
+type alias Out a =
+    { a : a, k : Int, q : Two }
+
+
+flat : Two -> Two
+flat { items, n } =
+    { items = Vector.push n items, n = n + Vector.length items }
+
+
+deep : Out Two -> Out Two
+deep o =
+    case flat (flat o.q) of
+        { items, n } ->
+            case flat o.a of
+                q ->
+                    let
+                        { a, k } = o
+                    in
+                    { a = flat a, k = k + n + q.n + o.k, q = { items = items, n = Vector.length o.q.items + a.n } }
+
+
+all : Two -> Two
+all b =
+    let
+        c = b
+        d = { c | items = Vector.push 1 c.items, n = c.n + b.n }
+        e = d
+    in
+    { e | items = Vector.push e.n d.items, n = Vector.length d.items + d.n }
+
+
+gen : (a -> a) -> Out a -> Out a
+gen f o =
+    let
+        p = o
+        r = { p | a = f p.a, k = o.k + 1, q = all p.q }
+    in
+    { r | k = r.k + p.k + Vector.length o.q.items, a = f r.a, q = flat r.q }
+
+
+ext : Int -> Ext r -> Ext r
+ext x b =
+    let
+        c = b
+    in
+    { c | items = Vector.push x c.items, n = Vector.length b.items + c.n }
+
+
+nest : Out (Out Two) -> Out (Out Two)
+nest o =
+    let
+        i = o.a
+        j = { i | a = all i.a, k = i.k + o.k }
+    in
+    { o | a = { j | q = flat j.q, k = j.k + Vector.length i.a.items }, k = i.q.n + o.q.n, q = ext o.k o.q }
+
+
+run : () -> ()
+run _ =
+    let
+        t k = { items = Vector.fromList [ k ], n = k }
+        o k = { a = t k, k = k, q = t (k + 1) }
+        s = o 5
+        z = { a = o 7, k = 3, q = t 1 }
+        _ = Debug.log "deep" ( deep (o 1), deep s, s )
+        _ = Debug.log "all" ( all (t 1), all s.q, s )
+        _ = Debug.log "gen" ( gen flat (o 1), gen all s, s )
+        _ = Debug.log "gen2" ( gen (gen flat) { a = o 1, k = 1, q = t 2 }, gen negate { a = 4, k = 1, q = t 2 }, gen (gen flat) z )
+        _ = Debug.log "ext" ( ext 1 { items = Vector.empty, n = 1, z = 1.5 }, ext 2 (ext 3 s.q), gen (ext 1) s )
+        _ = Debug.log "nest" ( nest z, nest (nest { a = o 1, k = 2, q = t 3 }), z )
+    in
+    ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( run (), Cmd.none ), update = \_ m -> ( m, Cmd.none ), subscriptions = \_ -> Sub.none }

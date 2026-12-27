@@ -1,0 +1,128 @@
+module Owners exposing (main)
+
+-- REV-2, attack: an update in place of something that an older owner still shows: the record, its box, the vector around it or a closure is kept
+-- in a list, a Dict, a Maybe, a tuple, a partial application or a custom type, and printed after the updates.
+
+import Dict exposing (Dict)
+import Vector exposing (Vector)
+
+
+type alias Bag =
+    { items : Vector Int, n : Int }
+
+
+type alias Obj =
+    { bag : Bag, subs : Vector Bag, tag : Maybe Bag, turns : Int }
+
+
+type Kept
+    = One Obj
+    | Both Obj Bag
+    | Fun (Int -> Obj)
+    | No
+
+
+type alias Store =
+    { all : Dict Int Obj, last : Kept, old : List Obj, rows : Vector (Vector Bag) }
+
+
+put : Int -> Bag -> Bag
+put x b =
+    { b | items = Vector.push x b.items, n = Vector.length b.items + b.n }
+
+
+sub : Int -> Obj -> Obj
+sub i o =
+    case Vector.get i o.subs of
+        Just b ->
+            { o | subs = Vector.set i { b | items = Vector.push o.turns b.items } o.subs, tag = Just b, turns = Vector.length o.subs }
+
+        Nothing ->
+            { o | subs = Vector.push o.bag o.subs, bag = put i o.bag, tag = Vector.get 0 o.subs }
+
+
+step : Int -> Store -> Store
+step k s =
+    case Dict.get (modBy 3 k) s.all of
+        Just o ->
+            let
+                p = sub (modBy 4 k) o
+
+                q = { p | bag = put k p.bag }
+            in
+            { s
+                | all = Dict.insert (modBy 3 k) q s.all
+                , last =
+                    if modBy 4 k == 0 then One o
+                    else if modBy 4 k == 1 then Both p o.bag
+                    else if modBy 4 k == 2 then Fun (\j -> { o | bag = put j p.bag, turns = j + q.bag.n })
+                    else No
+                , old = List.take 3 (p :: s.old)
+                , rows = rows k o s.rows
+            }
+
+        Nothing ->
+            { s | all = Dict.insert (modBy 3 k) { bag = { items = Vector.empty, n = k }, subs = Vector.empty, tag = Nothing, turns = k } s.all }
+
+
+rows : Int -> Obj -> Vector (Vector Bag) -> Vector (Vector Bag)
+rows k o v =
+    case Vector.get (modBy 3 k) v of
+        Just row ->
+            case Vector.get 0 row of
+                Just b ->
+                    if modBy 5 k == 0 then Vector.set (modBy 3 k) (Vector.push b row) v
+                    else Vector.set (modBy 3 k) (Vector.set 0 (put k b) row) v
+
+                Nothing ->
+                    Vector.set (modBy 3 k) (Vector.push o.bag row) (Vector.push row v)
+
+        Nothing ->
+            Vector.push o.subs v
+
+
+show : Kept -> ( Maybe Obj, Maybe Bag )
+show kept =
+    case kept of
+        One o -> ( Just o, Nothing )
+        Both o b -> ( Just o, Just b )
+        Fun f -> ( Just (f 1), Just (f 2).bag )
+        No -> ( Nothing, Nothing )
+
+
+go : Int -> Store -> Store
+go k s =
+    if k > 24 then
+        s
+
+    else
+        let
+            t = step k s
+
+            _ = Debug.log "last" ( k, show s.last, show t.last )
+
+            _ = if modBy 6 k == 0 then Debug.log "both" ( s.old, t.rows, Dict.toList s.all ) |> always () else ()
+        in
+        TAIL(go (k + 1) (if modBy 7 k == 0 then { t | rows = s.rows, all = Dict.union s.all t.all } else t))
+
+
+run : () -> ()
+run _ =
+    let
+        s = go 0 { all = Dict.empty, last = No, old = [], rows = Vector.empty }
+
+        _ = Debug.log "end" ( s.old, s.rows, Dict.toList s.all )
+
+        o = { bag = { items = Vector.fromList [ 1 ], n = 1 }, subs = Vector.empty, tag = Nothing, turns = 1 }
+
+        fs = List.map (\k -> sub k) [ 0, 1, 2 ]
+
+        _ = Debug.log "pap" ( List.map (\f -> f (f o)) fs, List.foldl (\f x -> f x) o fs, o )
+    in
+    ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( run (), Cmd.none ), update = \_ m -> ( m, Cmd.none ), subscriptions = \_ -> Sub.none }
