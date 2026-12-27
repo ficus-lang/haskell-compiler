@@ -41,6 +41,7 @@ import Firmiana.Mono.Class (Class(..), Key)
 import Firmiana.Mono.Eval.Charge (readCost)
 import Firmiana.Mono.Eval.Higher (higherKernel)
 import Firmiana.Mono.Eval.Kernels (KCtx(..), applyKernel, kernelTable)
+import qualified Firmiana.Mono.Eval.Real as Real
 import Firmiana.Mono.Eval.State
 import Firmiana.Mono.Eval.Value
 import Firmiana.Mono.Ir
@@ -252,17 +253,33 @@ kernel cx name key args =
       return v
 
 
+-- | `>` and `>=` at Float with a NaN. The C generator (CGen.Expr, `compare'`) takes C's operator when an operand is a number literal (False) and
+-- `_Utils_cmp` otherwise (True), and a later pass may put a literal where this one sees a variable: with no literal in sight the value
+-- is left to run time.
+greaterNaN :: String -> [MExpr] -> [Value] -> Value -> EM Value
+greaterNaN name args vs r
+  | name `elem` ["elm/core:Basics.gt", "elm/core:Basics.ge"], any isNaNValue vs =
+      if any numberLiteral args then return (VBool False) else stuck "a NaN in > or >= with no literal operand"
+  | otherwise = return r
+  where
+    isNaNValue v = case v of { VFloat x -> Real.nanF x; _ -> False }
+    numberLiteral e = case mNode e of { MLit (LInt _) -> True; MLit (LFloat _) -> True; _ -> False }
+
+
 limit :: Ctx -> Int
 limit cx = bCells (cxBudgets cx)
 
 
--- | Vector.repeat and String.join: the cells of the result are taken before it is made (True: they are taken)
+-- | Vector.repeat and String.join: the cells of the result are taken before it is made (True: they are taken). Vector.withCapacity: a
+-- capacity above the cell budget is not evaluated (the value has no capacity, but the run time aborts on one it cannot allocate)
 tooLarge :: Ctx -> String -> [Value] -> EM Bool
 tooLarge cx name args =
   case (name, args) of
     ("elm/core:Vector.repeat", [VInt n, _]) ->
       do  cells (limit cx) (max 0 n)
           return True
+    ("elm/core:Vector.withCapacity", [VInt n])
+      | n > limit cx -> stuck "a capacity above the cell budget"
     ("elm/core:String.join", [VStr sep, VList xs]) ->
       do  let size = sum (map (\x -> case x of { VStr s -> length s; _ -> 0 }) xs) + length sep * length xs
           cells (limit cx) (1 + size `quot` 4)
@@ -311,7 +328,8 @@ call cx env f args =
             _ -> stuck ("internal: " ++ name ++ " on a value that is not a Bool")
     MKernel name key ->
       do  vs <- evalAll cx env args
-          Done <$> kernel cx name key vs
+          r <- kernel cx name key vs
+          Done <$> greaterNaN name args vs r
     MCtor name tag _ ->
       do  vs <- evalAll cx env args
           cells (limit cx) 1
@@ -501,7 +519,7 @@ outcomeLines :: Budgets -> [Outcome] -> Set.Set String -> [String]
 outcomeLines budgets outs used =
   let line o =
         case oResult o of
-          Right v -> "value " ++ mdName (oDef o) ++ " " ++ show (oSteps o) ++ " = " ++ render v
+          Right v -> "value " ++ mdName (oDef o) ++ " " ++ show (oSteps o) ++ " = " ++ (if smallTree 100000 v then render v else "<large>")
           Left why -> "stuck " ++ mdName (oDef o) ++ " " ++ show (oSteps o) ++ ": " ++ why
       okCount = length [ () | o <- outs, either (const False) (const True) (oResult o) ]
       total = sum (map oSteps outs)

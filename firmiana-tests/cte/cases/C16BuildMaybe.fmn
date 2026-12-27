@@ -1,0 +1,17 @@
+module Main exposing (main)
+
+-- H22-3 review, finding 2, the case that failed before H22-3 too (Maybe.map and no other function value).
+
+
+value : Maybe Int
+value =
+    Maybe.map (\i -> i * i) (Just 2)
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( (), Cmd.none )
+        , update = \_ _ -> ( (), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

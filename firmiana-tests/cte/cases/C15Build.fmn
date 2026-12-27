@@ -1,0 +1,21 @@
+module Main exposing (main)
+
+-- H22-3 review, finding 2 (review/cases/R10Build): the folded value no longer calls its helper, which stays in the C and applies a
+-- function value: the C needs the closure runtime, though no other value of the program is a function.
+-- STATIC value
+
+import Vector exposing (Vector)
+
+
+value : Vector Int
+value =
+    Vector.initialize 3 (\i -> i * i)
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( (), Cmd.none )
+        , update = \_ _ -> ( (), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

@@ -46,7 +46,7 @@ class Prog:
         self.d = os.path.join(work, name)
         os.makedirs(os.path.join(self.d, "src"))
         self.file = "src/%s%s" % (self.module.replace(".", "/"), self.ext)
-        names = [n for n in re.findall(r"^([a-z][A-Za-z0-9_]*)\s*=", self.src, re.M) if n != "main"]
+        names = cterun.probe_names(self.src)
         extra = re.findall(r"^-- PROBE (\S+) (.+)$", self.src, re.M)
         probe = cterun.without_main(self.src) + probe_main(names, extra) if names else self.src
         open(os.path.join(self.d, self.file), "w").write(probe)

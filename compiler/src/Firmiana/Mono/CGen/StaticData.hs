@@ -79,6 +79,7 @@ data SV
   | SNul Int                        -- a nullary constructor object
   | SClo CloneId                    -- the static closure of a function clone without captures
   | SObj Obj                        -- an object of this section
+  | SShared CloneId SV              -- the object of an earlier static value, by reference: what it is made of is not walked again
   | SStruct [(Class, SV)]           -- a struct: its fields at their classes
 
 
@@ -100,8 +101,40 @@ staticIds info root clones
     visit acc d
       | mdClone d == root || isFunction d || isVerifyCopy d = acc
       | Just _ <- constText info d = acc
-      | Just b <- mdBody d, Just (k, sv) <- valueOf info acc Map.empty b, Just sv' <- at (mdResult d) k sv = Map.insert (mdClone d) sv' acc
+      | Just b <- mdBody d, Just (k, sv) <- valueOf info acc Map.empty b, Just sv' <- at (mdResult d) k sv, within cellCap sv' =
+          Map.insert (mdClone d) sv' acc
       | otherwise = acc
+
+
+-- | H22-3: the most parts of one static value written out as a tree. A value of nested `let`s that share their parts is exponentially
+-- larger than its code; above the cap it is built at run time. (Above what Firmiana.Mono.Cte writes: FIRMIANA_CTE_BYTES.)
+cellCap :: Int
+cellCap = 200000
+
+
+-- | the value written out has at most n parts (an earlier value's object, taken by reference, is one); the walk stops after n
+within :: Int -> SV -> Bool
+within n top = go n [top]
+  where
+    go left todo =
+      case todo of
+        [] -> True
+        sv : rest
+          | left <= 0 -> False
+          | otherwise -> go (left - 1) (partsOf sv ++ rest)
+    partsOf sv =
+      case sv of
+        SObj (Obj _ _ fs) -> map snd fs
+        SStruct fs -> map snd fs
+        _ -> []
+
+
+-- | another static value as a part of this one: an object by reference, the rest (scalars, structs) as it is
+byReference :: CloneId -> SV -> SV
+byReference c sv =
+  case sv of
+    SObj _ -> SShared c sv
+    _ -> sv
 
 
 -- | the function clones that are used as closures, where a static value counts only the closures that its static data names
@@ -182,7 +215,7 @@ valueOf info statics env e =
                 _ -> Nothing
             else
               case (Map.lookup c statics, constText info d) of
-                (Just sv, _) -> (\sv' -> (cls, sv')) <$> at cls (mdResult d) sv
+                (Just sv, _) -> (\sv' -> (cls, sv')) <$> at cls (mdResult d) (byReference c sv)
                 (Nothing, Just txt) | cls == mdResult d -> Just (cls, SLit cls txt)
                 _ -> Nothing
     _ -> Nothing
@@ -199,6 +232,7 @@ boxed c = case c of { CStruct _ -> CRef; _ -> c }
 listElements :: Class -> SV -> Maybe [SV]
 listElements c sv =
   case sv of
+    SShared _ inner -> listElements c inner
     SNul 0 -> Just []
     SObj (Obj (OData [h, CRef]) "1u" [(_, x), (_, rest)]) | h == boxed c ->
       do  element <- case (c, x) of
@@ -258,6 +292,7 @@ data Em =
     { emShared :: Map.Map String String     -- the objects emitted, by content (objects without a Float)
     , emNext :: Int
     , emObjs :: [Emitted]                   -- reversed
+    , emDone :: Map.Map CloneId (String, Check, Bool)     -- each static value emitted: its initialiser, check, and whether it holds a Float
     , emTypes :: Set.Set String             -- the closure types defined
     , emCodes :: [MDef]                     -- the function clones that are closures (they have a code descriptor)
     }
@@ -269,7 +304,7 @@ staticSection :: Info -> [MDef] -> Map.Map CloneId SV -> CG (Map.Map CloneId Che
 staticSection info clones statics =
   if Map.null statics && not (any isVerifyCopy clones) then return Map.empty else
   do  emit ("/* H22-2: " ++ show (Map.size statics) ++ " static values (Firmiana.Mono.CGen.StaticData) */")
-      (em, checks) <- go (Em Map.empty 0 [] Set.empty (staticClosureClones info statics clones)) [ d | d <- clones, Map.member (mdClone d) statics ] []
+      (em, checks) <- go (Em Map.empty 0 [] Map.empty Set.empty (staticClosureClones info statics clones)) [ d | d <- clones, Map.member (mdClone d) statics ] []
       emit ("/* H22-2: " ++ show (emNext em) ++ " static objects */")
       when (any isVerifyCopy clones) (checkers (reverse (emObjs em)))
       emit ""
@@ -282,9 +317,9 @@ staticSection info clones statics =
           case Map.lookup (mdClone d) statics of
             Nothing -> go em rest acc
             Just sv ->
-              do  (em', txt, ck, _) <- initOf info em (mdResult d) sv
+              do  (em', txt, ck, floaty) <- initOf info em (mdResult d) sv
                   emit ("static FMN_UNUSED " ++ classType (mdResult d) ++ " " ++ globalName d ++ " = " ++ txt ++ ";")
-                  go em' rest ((mdClone d, ck) : acc)
+                  go em' { emDone = Map.insert (mdClone d) (txt, ck, floaty) (emDone em') } rest ((mdClone d, ck) : acc)
 
 
 -- | the C initialiser of a static value at a class, its check, and whether it holds a Float
@@ -300,6 +335,10 @@ initOf info em _ sv =
           let txt = if null parts then "{ 0 }" else "{ " ++ List.intercalate ", " [ t | (t, _, _) <- parts ] ++ " }"
           return (em', txt, CkStruct [ k | (_, k, _) <- parts ], any (\(_, _, f) -> f) parts)
     SObj o -> object info em o
+    SShared c inner ->
+      case Map.lookup c (emDone em) of
+        Just (txt, ck, floaty) -> return (em, txt, ck, floaty)
+        Nothing -> initOf info em CRef inner
   where
     foldFields e fs =
       case fs of

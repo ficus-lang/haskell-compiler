@@ -126,6 +126,7 @@ cteProgram :: CteOpts -> [Outcome] -> MProgram -> (MProgram, [String])
 cteProgram opts outs prog =
   let clones = mpClones prog
       cx = RCx (enumTable (mpUnions prog)) (captures clones) (sourceStrings clones)
+             (Set.fromList [ mdClone d | d <- clones, mdKind d == Value, mdResult d == CRef ])
       results = Map.fromList [ (mdClone (oDef o), v) | o <- outs, Right v <- [oResult o] ]
       start = 1 + maximum (0 : [ n | d <- clones, let CloneId n = mdClone d ])
       (revOut, _, _, notes) = List.foldl' (visit cx results) ([], 0, start, []) clones
@@ -149,6 +150,11 @@ cteProgram opts outs prog =
                    else (d' : acc, tmp', next, note : notes)
     decide cx tmp d v =
       do  body <- maybe (Left "no body") Right (mdBody d)
+          -- `Node t1 t1`: static data takes the body as it is and refers to the objects of t1; a residual would write them out again
+          if constructionOver (rValues cx) body then Left "it only builds over other values (static data takes it as it is)" else Right ()
+          -- then, before anything walks the value: every later walk of the value is over the written out tree, which can be exponentially larger than the value
+          let size = sizeOf cx (coBytes opts) v
+          if size > coBytes opts then Left ("the size budget (FIRMIANA_CTE_BYTES): more than " ++ show (coBytes opts) ++ " bytes") else Right ()
           if coClosures opts || not (holdsClo v) then Right () else Left "it holds a closure (FIRMIANA_CTE_CLOSURES=1 uses it)"
           (r, tmp') <- residual cx tmp v
           if mRep r /= mdResult d
@@ -156,8 +162,6 @@ cteProgram opts outs prog =
             else Right ()
           let added = addedBytes (rStrings cx) (rCaps cx) v
           if added > coStrings opts then Left ("new string bytes (FIRMIANA_CTE_STRINGS): " ++ show added) else Right ()
-          let size = sizeOf cx v
-          if size > coBytes opts then Left ("the size budget (FIRMIANA_CTE_BYTES): " ++ show size ++ " bytes") else Right ()
           if holdsRef (mRep r) || nodes body > nodes r + 3 then Right () else Left "not worth it (no reference, a few nodes)"
           return (r, tmp', size)
 
@@ -185,7 +189,32 @@ data RCx =
     { rEnums :: Map.Map (String, Int) [Bool]            -- nullary constructors by name and tag: is each type of that name an enum?
     , rCaps :: Map.Map CloneId [(String, Class)]        -- the variables each lifted clone reads from where it was made
     , rStrings :: Set.Set String                        -- the program's own string literals
+    , rValues :: Set.Set CloneId                        -- the top values that are references
     }
+
+
+-- | the body only builds (constructors, tuples, records, lists, lets) and reads at least one top value, all of them references: then
+-- Firmiana.Mono.CGen.StaticData can make the value static from the body itself
+constructionOver :: Set.Set CloneId -> MExpr -> Bool
+constructionOver values body = built body && readsTop body
+  where
+    built e =
+      case mNode e of
+        MLit _ -> True
+        MLocal _ -> True
+        MCtor _ _ (Key []) -> True
+        MGlobal c -> Set.member c values
+        MCall (MExpr _ (MCtor _ _ _)) args -> all built args
+        MCall (MExpr _ (MKernel "elm/core:List.cons" _)) args -> all built args
+        MTuple xs -> all built xs
+        MRecord kvs -> all (built . snd) kvs
+        MList xs -> all built xs
+        MLetVal _ v b -> built v && built b
+        _ -> False
+    readsTop e =
+      case mNode e of
+        MGlobal _ -> True
+        _ -> any readsTop (children e)
 
 
 enumTable :: Map.Map String UnionShape -> Map.Map (String, Int) [Bool]
@@ -299,23 +328,35 @@ nodes :: MExpr -> Int
 nodes e = 1 + sum (map nodes (children e))
 
 
--- | the bytes of the objects a value builds (8 for a header and for each word) and of its strings
-sizeOf :: RCx -> Value -> Int
-sizeOf cx v =
-  case v of
-    VStr s -> 32 + length s
-    VCtor _ _ [] -> 0
-    VCtor _ _ args -> 8 + sum (map (\a -> 8 + inner a) args)
-    VTuple vs -> sum (map inner vs)
-    VRecord fs -> sum (map (inner . snd) fs)
-    VList vs -> sum (map (\x -> 24 + inner x) vs)
-    VVec _ n m -> 40 + 8 * n + sum (map (sizeOf cx) (Map.elems m))
-    VClo c env _ -> 16 + sum [ 8 + maybe 0 inner (Map.lookup n env) | (n, _) <- Map.findWithDefault [] c (rCaps cx) ]
-    _ -> 0
+-- | the bytes of the objects a value builds (8 for a header and for each word) and of its strings, counted as the tree that the residual
+-- writes out: a part that the value holds twice counts twice. The walk stops once the count is above the cap, so a value of shared
+-- parts costs no more than the cap.
+sizeOf :: RCx -> Int -> Value -> Int
+sizeOf cx cap top = walk 0 [(False, top)]
   where
-    -- a struct inside an object is a box of its own
-    inner x =
-      case x of
-        VTuple vs -> 8 + 8 * length vs + sizeOf cx x
-        VRecord fs -> 8 + 8 * length fs + sizeOf cx x
-        _ -> sizeOf cx x
+    walk acc todo =
+      case todo of
+        -- the flag: a struct inside an object is a box of its own
+        (inObject, v) : rest | acc <= cap ->
+          let (own, parts) = shape v
+          in walk (acc + own + (if inObject then box v else 0)) (parts ++ rest)
+        _ -> acc
+    box v =
+      case v of
+        VTuple vs -> 8 + 8 * length vs
+        VRecord fs -> 8 + 8 * length fs
+        _ -> 0
+    inner x = (True, x)
+    shape v =
+      case v of
+        VStr s -> (32 + length s, [])
+        VCtor _ _ [] -> (0, [])
+        VCtor _ _ args -> (8 + 8 * length args, map inner args)
+        VTuple vs -> (0, map inner vs)
+        VRecord fs -> (0, map (inner . snd) fs)
+        VList vs -> (24 * length vs, map inner vs)
+        VVec _ n m -> (40 + 8 * n, map (\x -> (False, x)) (Map.elems m))
+        VClo c env _ ->
+          let caps = Map.findWithDefault [] c (rCaps cx)
+          in (16 + 8 * length caps, [ inner x | (n, _) <- caps, Just x <- [Map.lookup n env] ])
+        _ -> (0, [])

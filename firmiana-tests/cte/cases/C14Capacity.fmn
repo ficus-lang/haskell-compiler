@@ -1,0 +1,22 @@
+module Main exposing (main)
+
+-- H22-3 review, finding 3 (review/cases/R09Capacity): no computer has this capacity, so the run time aborts; the evaluator
+-- must not make an empty vector of it.
+-- STUCK huge a capacity above the cell budget
+-- NORUN
+
+import Vector exposing (Vector)
+
+
+huge : Vector Int
+huge =
+    Vector.withCapacity 4611686018427387904
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( (), Cmd.none )
+        , update = \_ _ -> ( (), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

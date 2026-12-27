@@ -7,6 +7,7 @@ module Firmiana.Mono.Eval.Value
   , renderArg
   , isCell
   , hasNaN
+  , smallTree
   )
   where
 
@@ -79,6 +80,27 @@ hasNaN v =
 
 
 -- RENDERING (as Debug.toString: runtime/fmn_debug.h and Elm's _Debug_toString)
+
+-- | whether the value written out as a tree has at most n parts (strings by their length). A shared part counts each time it is met,
+-- and the walk stops after n parts.
+smallTree :: Int -> Value -> Bool
+smallTree n top = go n [top]
+  where
+    go left todo =
+      case todo of
+        [] -> True
+        v : rest
+          | left <= 0 -> False
+          | otherwise -> go (left - weight v) (parts v ++ rest)
+    weight v = case v of { VStr s -> 1 + length s `quot` 8; _ -> 1 }
+    parts v =
+      case v of
+        VCtor _ _ vs -> vs
+        VTuple vs -> vs
+        VRecord fs -> map snd fs
+        VList vs -> vs
+        VVec _ _ m -> Map.elems m
+        _ -> []
 
 
 render :: Value -> String

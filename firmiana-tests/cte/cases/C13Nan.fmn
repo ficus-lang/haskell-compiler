@@ -1,0 +1,133 @@
+module Main exposing (main)
+
+-- H22-3 review, finding 1 (review/cases/R02Nan): `>` and `>=` with a NaN take C's operator when an operand is a literal, so the
+-- evaluator takes it only when it sees the literal, and leaves a NaN without one to run time (helperGreater, maxs).
+-- STATIC tests
+-- STUCK maxs a NaN in > or >=
+-- STUCK listMax a NaN in > or >=
+-- STUCK equalLists == on a value that holds a NaN
+-- STUCK helperGreater a NaN in > or >=
+-- STUCK helperAtLeast a NaN in > or >=
+-- STUCK sorted sorting with a NaN
+-- STUCK sortedPairs sorting with a NaN
+
+
+import Vector exposing (Vector)
+
+
+nan : Float
+nan =
+    sqrt -1
+
+
+inf : Float
+inf =
+    1.0e308 * 10
+
+
+same : List Float
+same =
+    [ nan, 1 ]
+
+
+orders : List Order
+orders =
+    [ compare same same, compare [ nan ] [ nan ], compare [ 1, nan ] [ 1, 2 ], compare ( nan, 1 ) ( nan, 1 ), compare ( 1, nan ) ( 1, 2 ), compare nan nan, compare nan 1, compare 1 nan ]
+
+
+tests : List Bool
+tests =
+    [ same < same, same <= same, same > same, same >= same, ( nan, 1 ) < ( nan, 2 ), ( 1, nan ) >= ( 1, nan ), nan < 1, nan <= 1, nan > 1, nan >= 1, 1 > nan, 1 <= nan ]
+
+
+greater : Float -> Float -> Bool
+greater a b =
+    a > b
+
+
+atLeast : Float -> Float -> Bool
+atLeast a b =
+    a >= b
+
+
+helperGreater : Bool
+helperGreater =
+    greater nan 1
+
+
+helperAtLeast : Bool
+helperAtLeast =
+    atLeast 1 nan
+
+
+helperLess : List Bool
+helperLess =
+    [ greater 2 1, atLeast 1 2 ]
+
+
+equals : List Bool
+equals =
+    [ nan == nan, nan /= nan, -0.0 == 0.0, inf == inf, inf == -inf, inf - inf == 0 ]
+
+
+equalLists : Bool
+equalLists =
+    same == same
+
+
+maxs : List Bool
+maxs =
+    [ isNaN (max nan 1), isNaN (max 1 nan), isNaN (min nan 1), isNaN (min 1 nan), isNaN (clamp 0 1 nan), isNaN (abs nan) ]
+
+
+listMax : ( Maybe Bool, Maybe Bool )
+listMax =
+    ( Maybe.map isNaN (List.maximum [ 1, nan, 2 ]), Maybe.map isNaN (List.minimum [ 1, nan, 2 ]) )
+
+
+ints : List Int
+ints =
+    [ round nan, floor nan, ceiling nan, truncate nan, round inf, floor -inf, ceiling inf, truncate -inf ]
+
+
+sorted : List Bool
+sorted =
+    List.map isNaN (Vector.toList (Vector.sort (Vector.fromList [ 2, nan, 1, nan, 0 ])))
+
+
+sortedPairs : List Int
+sortedPairs =
+    List.map Tuple.second (Vector.toList (Vector.sort (Vector.fromList [ ( 2.0, 0 ), ( nan, 1 ), ( 1, 2 ), ( nan, 3 ) ])))
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                let
+                    _ =
+                        Debug.log "orders" orders
+
+                    _ =
+                        Debug.log "tests" tests
+
+                    _ =
+                        Debug.log "equals" ( equals, equalLists )
+
+                    _ =
+                        Debug.log "maxs" ( maxs, listMax )
+
+                    _ =
+                        Debug.log "ints" ints
+
+                    _ =
+                        Debug.log "sorted" ( sorted, sortedPairs )
+
+                    _ =
+                        Debug.log "nan" ( nan, inf, -inf )
+                in
+                ( (), Cmd.none )
+        , update = \_ _ -> ( (), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

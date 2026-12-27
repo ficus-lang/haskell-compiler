@@ -197,7 +197,7 @@ generateFor native order rcMode program =
                     ++ (if any (`List.isInfixOf` body) ["fmn_vector_", "FMN_VECTOR_"] then MtMode.pick mt vectorRuntime vectorRuntimeMt ++ "\n" else "")
                     ++ (if "fmn_list_reverse" `List.isInfixOf` body then listRuntime ++ "\n" else "")     -- RT-PERF2 4
                     ++ (if VecView.viewRuntimeUsed body then vectorViewRuntime ++ "\n" else "")     -- H22-8, after the Vector runtime
-                    ++ (if any (`List.isInfixOf` body) ["fmn_word", "fmn_task_", "fmn_bag_leaf", "fmn_bag_batch", "fmn_bag_map", "fmn_mgr_def", "fmn_port_", "fmn_ja_", "fmn_us_", "fmn_pk_", "fmn_json_", "fmn_jd_", "fmn_bytes_", "fmn_re_", "fmn_vsort", "fmn_vdom_", "fmn_file_", "fmn_lazy_"] then MtMode.pick mt closureRuntime closureRuntimeMt ++ "\n" else "")
+                    ++ (if any (`List.isInfixOf` body) ["fmn_word", "fmn_ap0", "fmn_apN", "fmn_task_", "fmn_bag_leaf", "fmn_bag_batch", "fmn_bag_map", "fmn_mgr_def", "fmn_port_", "fmn_ja_", "fmn_us_", "fmn_pk_", "fmn_json_", "fmn_jd_", "fmn_bytes_", "fmn_re_", "fmn_vsort", "fmn_vdom_", "fmn_file_", "fmn_lazy_"] then MtMode.pick mt closureRuntime closureRuntimeMt ++ "\n" else "")
                     ++ (if lazyUsed body then MtMode.pick mt lazyRuntime lazyRuntimeMt ++ "\n" else "")     -- LAZY-1a: the cells of Lazy, after the closure runtime
                     ++ (if cellUsed body then cellRuntime ++ "\n" else "")     -- T5-rules4: the write of Kernel.IORef
                     ++ (if "fmn_vsort" `List.isInfixOf` body then MtMode.pick mt sortRuntime sortRuntimeMt ++ "\n" else "")
