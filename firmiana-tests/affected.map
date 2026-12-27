@@ -201,6 +201,7 @@ firmiana-tests/eco/** : eco-js eco-native
 firmiana-tests/fbip_check.py firmiana-tests/fbip/** : fbip examples ex-dropall ex-rcsan rcfaults rcfaults-big
 firmiana-tests/casesw/** : casesw
 firmiana-tests/closuren/** : closure-n
+firmiana-tests/clo-review/** : clorev     # CLO-FIX1
 firmiana-tests/dbg1/** : dbg1
 firmiana-tests/test1/** : test1
 firmiana-tests/lazy1/** : lazy1 t1c2

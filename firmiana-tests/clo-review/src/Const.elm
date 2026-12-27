@@ -1,7 +1,7 @@
 module Const exposing (main)
 
 
--- REV-1, finding 1: a constant of the type, given back by a function that returns slots, is not compiled ("it returns slots of another type")
+-- REV-1, finding 1 (repaired in CLO-FIX1): a constant of the type, given back by a function that returns slots, was not compiled
 
 
 type Step

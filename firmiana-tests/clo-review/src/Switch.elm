@@ -1,6 +1,6 @@
 module Switch exposing (main)
 
--- REV-1, finding 3: with FIRMIANA_NO_INLINEMATCH=1 this is not compiled ("reference pattern variable of a struct field"): the switch also turns
+-- REV-1, finding 3 (repaired in CLO-FIX1): with FIRMIANA_NO_INLINEMATCH=1 this was not compiled ("reference pattern variable of a struct field"): the switch also turned
 -- off a repair in UnboxCapture that the slots of CR-3 need
 
 

@@ -1,8 +1,8 @@
 module Deep exposing (main)
 
 
--- REV-1, finding 2: continuation passing with a result of 24 bytes: constant stack with FIRMIANA_NO_CLOSLOTS=1, with the pass 64 bytes a step and
--- more, so the 1 GB stack is full before 16 M steps
+-- REV-1, finding 2 (repaired in CLO-FIX1): continuation passing with a result of 24 bytes needed 64 bytes of C stack a step and
+-- more, so the 1 GB stack was full before 16 M steps. run.py changes the number of steps for WebAssembly
 
 
 type Step

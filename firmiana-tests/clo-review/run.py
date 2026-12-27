@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """REV-1 (docs/notes/CLO-REVIEW.md): the programs of the review of CLO-RET (CR-1 to CR-4) and KNOWN-CLO.
 
-  python3 firmiana-tests/clo-review/run.py --elm B --elm-ref bin/elm0193 --elm-home H [--only Typed,..] [--quick] [--src DIR] [--keep DIR]
+  python3 firmiana-tests/clo-review/run.py --elm B --elm-ref bin/elm0193 --elm-home H [--only Typed,..] [--quick] [--no-wasm] [--src DIR] [--keep DIR]
 
 Each .elm program: the output of Elm 0.19.3 under node is the reference (with `REFERENCE: NO_KNOWN` in it: the C of --no-rc without Known). The C of `make --rc` with the passes and with each off switch, and of
---no-rc, must print the same, with 0 objects live at the end; the C with the passes also with clang, ASan + UBSan, FMN_DROP_ALL and FMN_CHECK.
+--no-rc, must print the same, with 0 objects live at the end; the C with the passes also with clang, ASan + UBSan, FMN_DROP_ALL and FMN_CHECK, and as WebAssembly under
+wasmtime (WASI_SDK_PATH; not the program with ports). Const, Consts and Switch are findings 1 and 3, repaired in CLO-FIX1; Tails and deep/Deep.elm finding 2. Gate step clorev.
 Run it inside one systemd-run scope with a memory limit. Last line: `clo-review: N ok, M failures`."""
 import argparse, concurrent.futures as cf, glob, os, re, shutil, subprocess, sys, tempfile
 
@@ -24,34 +25,39 @@ def sh(cmd, limit=600, **kw):
         return 999, "", "timeout"
 
 
-def findings(a, env, proj, build):
-    """the open findings of the note (findings/*.elm): `open` as long as they show, else `gone`; they are no failures"""
-    for f in glob.glob(HERE + "/findings/*.elm"): shutil.copy(f, proj + "/src")
+def deep(a, env, proj, tmp, report):
+    """finding 2 (deep/Deep.elm): 16 M tail calls through function values with a result of 24 bytes use no C stack: 24 bytes a step are the
+    closures on the heap. WebAssembly has no tail calls: there 5,000 steps, which neither elmficINTEG37e nor FIRMIANA_NO_CLOSLOTS=1 reached"""
+    text = open(os.path.join(HERE, "deep", "Deep.elm")).read()
+    for name, n in (("Deep", 16000000), ("Deep5000", 5000)):
+        with open(os.path.join(proj, "src", name + ".elm"), "w") as f: f.write(text.replace("module Deep ", "module %s " % name).replace("16000000", str(n)))
+    rc, so, se = sh([os.path.abspath(a.elm), "make", "src/Deep.elm", "--output=Deep.c", "--rc"], cwd=proj, env=env)
+    if rc: return report(False, "Deep compiles", so + se)
 
-    def make(name, tag, **more):
-        out = "%s-%s.c" % (name, tag)
-        return sh([os.path.abspath(a.elm), "make", "src/%s.elm" % name, "--output=" + out, "--rc"], cwd=proj, env=dict(env, **more)), out
+    def native(cc):
+        exe = os.path.join(tmp, "deep." + cc)
+        rc, so, se = sh([cc, "-std=gnu99", "-w", "-ffp-contract=off", "-O2", "Deep.c", "-o", exe, "-lm", "-lpthread"], cwd=proj)
+        return (rc, so, se) if rc else sh(["/usr/bin/time", "-f", "%M KB", exe], 120)
+    with cf.ThreadPoolExecutor(2) as ex: rs = list(ex.map(native, ("gcc", "clang")))
+    for cc, (rc, so, se) in zip(("gcc", "clang"), rs):
+        kb = re.findall(r"^(\d+) KB$", se, re.M)
+        size = int(kb[-1]) * 1024 / 16e6 if kb else 0
+        report(rc == 0 and so == "r: [24000002,-24000000]\n" and 0 < size < 32, "Deep %s: 16 M steps, %.0f bytes a step" % (cc, size), "exit %d %s %s" % (rc, so[:200], se[-300:]))
+    if a.wasm: report(*wasm(a, env, proj, "Deep5000", "r: [7502,-7500]\n"))
 
-    def tell(is_open, what): print(("open " if is_open else "gone ") + what, flush=True)
 
-    (rc, so, se), _ = make("Const", "on")
-    tell("returns slots of another type" in so + se, "1: a constant given back by a function that returns slots is not compiled")
-    for cc in ("gcc", "clang"):
-        ends = []
-        for tag, more in (("on", {}), ("off", {"FIRMIANA_NO_CLOSLOTS": "1"})):
-            (rc, so, se), c = make("Deep", tag, **more)
-            r, err = build("Deep", tag + cc, cc, ["-O2"], c)
-            ends.append(r[0] if r else err[:200])
-        tell(ends[0] != 0 and ends[1] == 0, "2: 16 M tail calls through function values, a result of 24 bytes, %s: exit %s, with FIRMIANA_NO_CLOSLOTS=1 exit %s" % (cc, ends[0], ends[1]))
-    (rc, so, se), _ = make("Switch", "off", FIRMIANA_NO_INLINEMATCH="1")
-    tell("reference pattern variable of a struct field" in so + se, "3: FIRMIANA_NO_INLINEMATCH=1 does not compile a program")
+def wasm(a, env, proj, name, want):
+    rc, so, se = sh([os.path.abspath(a.elm), "make", "src/%s.elm" % name, "--rc", "--target=wasm", "--output=%s.wasm" % name], cwd=proj, env=env)
+    if rc: return False, name + " wasm compiles", so + se
+    rc, so, se = sh([os.environ.get("WASMTIME", "wasmtime"), "run", name + ".wasm"], 120, cwd=proj)
+    return rc == 0 and so == want, name + " wasm", "exit %d %s %s" % (rc, so[:300], se[-300:])
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--elm", required=True); ap.add_argument("--elm-ref", required=True); ap.add_argument("--elm-home", required=True)
-    ap.add_argument("--only"); ap.add_argument("--quick", action="store_true"); ap.add_argument("--src", default=os.path.join(HERE, "src")); ap.add_argument("--keep")
-    a = ap.parse_args()
+    ap.add_argument("--only"); ap.add_argument("--quick", action="store_true"); ap.add_argument("--src", default=os.path.join(HERE, "src")); ap.add_argument("--keep"); ap.add_argument("--no-wasm", action="store_true")
+    a = ap.parse_args(); a.wasm = not a.no_wasm and bool(os.environ.get("WASI_SDK_PATH"))
     js = os.path.join(HERE, "..", "effects2", "ref", "run.js")
     env = {k: v for k, v in os.environ.items() if not k.startswith("FIRMIANA_")}; env["ELM_HOME"] = os.path.abspath(a.elm_home)
     if a.keep: os.makedirs(a.keep, exist_ok=True)
@@ -83,7 +89,7 @@ def main():
         diff = "" if so == want else "%d lines, want %d" % (so.count("\n"), want.count("\n")) if d is None else "line %d: %s WANT %s" % (d, so.splitlines()[d][:200], want.splitlines()[d][:200])
         report(ok, name + " " + tag, "exit %d %s %s" % (rc, diff, se[-300:]))
 
-    names = [n for n in a.only.split(",") if n != "findings"] if a.only else sorted(os.path.basename(p)[:-4] for p in glob.glob(a.src + "/*.elm") if "\nmain" in open(p).read())
+    names = [n for n in a.only.split(",") if n != "Deep"] if a.only else sorted(os.path.basename(p)[:-4] for p in glob.glob(a.src + "/*.elm") if "\nmain" in open(p).read())
     for name in names:
         src = "src/%s.elm" % name
         own = "REFERENCE: NO_KNOWN" in open(os.path.join(proj, src)).read()
@@ -114,7 +120,8 @@ def main():
         with cf.ThreadPoolExecutor(2) as ex:
             rs = list(ex.map(lambda j: (j, build(name, j[1] + j[0], j[2], j[3], j[4])), jobs))
         for (tag, what, cc, flags, c), (r, err) in rs: judge(name, what + " " + tag, want, r, err, tag != "no-rc")
-    if not a.only or "findings" in a.only.split(","): findings(a, env, proj, build)
+        if a.wasm and not ports(name): report(*wasm(a, env, proj, name, want))
+    if (not a.only and a.src == os.path.join(HERE, "src")) or "Deep" in (a.only or "").split(","): deep(a, env, proj, tmp, report)
     if not a.keep: shutil.rmtree(tmp, ignore_errors=True)
     print("clo-review: %d ok, %d failures" % (count["ok"], count["bad"]))
     return 1 if count["bad"] else 0

@@ -6,7 +6,8 @@
 Each seed is one module of CASES cases. The reference is Elm 0.19.3 under node (there Vector is Array, and the loops call themselves through
 `identity`, because Elm's own tail loops share the variables of closures between the steps). The C with the passes must print the same: gcc
 ASan + UBSan and clang -O2, 0 objects live; so must the C with one off switch (by the seed) and that with all. The vector copies of
-the C with the passes are compared with those of each switch (printed when there are more). Run it inside one memory-limited scope.
+the C with the passes are compared with those of each switch (printed when there are more). Run it inside one memory-limited scope. (Findings 1 and 3 of the note, which it found, are
+failures since CLO-FIX1.)
 Last line: `clo-fuzz: N ok, M failures, K skipped`."""
 import argparse, concurrent.futures as cf, os, random, re, shutil, subprocess, sys, tempfile
 
@@ -346,10 +347,6 @@ def one(a, env, tmp, seed):
     for tag in ["on", SW[seed % 5], "ALL"]:
         more = {"FIRMIANA_" + s: "1" for s in ([tag] if tag in SW else SW if tag == "ALL" else [])}
         rc, so, se = sh([a.elm, "make", "src/Main.fmn", "--output=%s.c" % tag, "--rc"], cwd=proj, env=dict(env, **more))
-        if rc and "returns slots of another type" in so + se:          # finding 1 of the note: go on without LiftConst
-            out.append(("known", "seed %d %s: finding 1 (a lifted slots call)" % (seed, tag)))
-            rc, so, se = sh([a.elm, "make", "src/Main.fmn", "--output=%s.c" % tag, "--rc"], cwd=proj, env=dict(env, FIRMIANA_NO_LIFT="1", **more))
-        if rc and tag in ("NO_INLINEMATCH", "ALL") and "reference pattern variable of a struct field" in so + se: out.append(("known", "seed %d %s: finding 3 (the switch)" % (seed, tag))); continue
         if rc: out.append(("bad", "seed %d %s does not compile: %s" % (seed, tag, (so + se)[-900:]))); continue
         for what, cc, fl in ([("asan", "gcc", SAN), ("clang", "clang", ["-O2"])] if tag == "on" else [("gcc", "gcc", ["-O1"])]):
             rc, so, se = sh([cc] + CC + fl + [tag + ".c", "-o", tag + what, "-lm", "-lpthread"], cwd=proj)
@@ -382,7 +379,7 @@ def main():
                 n[k] += 1
                 if k != "ok": print(k.upper() + " " + m.replace("\n", " | "), flush=True)
     if not a.keep: shutil.rmtree(tmp, ignore_errors=True)
-    print("clo-fuzz: %(ok)d ok, %(bad)d failures, %(skip)d skipped, %(note)d with more copies, %(known)d known findings" % n)
+    print("clo-fuzz: %(ok)d ok, %(bad)d failures, %(skip)d skipped, %(note)d with more copies" % n)
     return 1 if n["bad"] else 0
 
 

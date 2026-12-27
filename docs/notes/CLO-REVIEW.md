@@ -74,3 +74,28 @@ compiler's own source.
 - `CGen/Closure*`, Twin or the MT runtime: `threads.sh`.
 - KnownCaps, Unbox*: `copies.sh`.
 - LiftConst, UnboxClosureCheck, `returned`: `run.py --only findings`.
+
+## Repairs (CLO-FIX1, 27 December 2026, branch fix/clo1)
+
+**Finding 1.** LiftConst does not lift an expression that ends in a call of `unflat` (`givesSlots`); the cell that is its argument may still be
+lifted. The same refusal cannot come back elsewhere: only LiftConst makes values after Unbox, which makes the `unflat` calls. The compile
+time evaluator runs before Unbox, on top level values. A constant in a record or a tuple is a cell or a field; slots are never stored there, and
+the check refuses it if they were (`src/Consts.elm`).
+
+**Finding 2.** `return fnr(..)` alone was not enough: neither gcc nor clang makes a jump of a call whose struct comes back in memory (more than
+16 bytes); Deep stayed at 104 bytes a step with gcc. Such results are now written to a place that the caller gives (`CGen/ClosureTail.hs`): the
+typed entries, and the functions that they call or that end in such calls, have a last parameter `T *fmn_out`. Results up to 16 bytes are returned
+as before, inside the test. Bytes a step, heap included (the closures are 24):
+
+| result | gcc, before / now | clang, before / now |
+|---|--:|--:|
+| 24 bytes | 104 / 24 | 120 / 24 |
+| 16 bytes | 24 / 24 | 40 / 40 |
+
+The closure is still dropped after the call, which then is no jump, when something else holds it too, when it has no `ownr` (it captures
+nothing, or has no twin), and when the call only borrows it from a variable that is dropped afterwards. An entry whose function borrows an argument
+drops that after its call. WebAssembly has no tail calls: Deep reaches 5,000 steps there, before not.
+
+**Finding 3.** The repair in UnboxCapture is also on when results are slots, so the switch compiles. **Finding 4** waits until after the beta.
+
+`firmiana-tests/clo-review/run.py` is the gate step `clorev`.
