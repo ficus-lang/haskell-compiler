@@ -20,5 +20,5 @@ for i in $(seq 50); do [ -S "$XDG_RUNTIME_DIR/$socket" ] && break; sleep 0.1; do
 
 systemd-run --user --scope -q -p MemoryMax=10G -p MemorySwapMax=0 -- timeout 300 env -u DISPLAY -u ELECTRON_RUN_AS_NODE \
   WAYLAND_DISPLAY="$socket" VSCODE="${VSCODE:-/usr/share/code/code}" CODE_ARGS="--ozone-platform=wayland --disable-gpu" \
-  FIRMIANA_HOME="$scratch/home" TMPDIR="$scratch/tmp" EXTENSION="$EXTENSION" PROJECTS="$W/tooling/elmext" FIRMIANA="$FIRMIANA" \
+  FIRMIANA_HOME="$scratch/home" TMPDIR="$scratch/tmp" EXTENSION="$EXTENSION" PROJECTS="${PROJECTS:-$here/../projects}" FIRMIANA="$FIRMIANA" \
   node "$here/runTest.js"

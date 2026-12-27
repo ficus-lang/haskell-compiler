@@ -1,4 +1,4 @@
-// L5: starts VS Code with the extension (EXTENSION) and runs suite.js on a copy of tooling/elmext/B. See run.sh.
+// L5: starts VS Code with the extension (EXTENSION) and runs suite.js on a copy of PROJECTS/B (firmiana-tests/lsp/projects). See run.sh.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
