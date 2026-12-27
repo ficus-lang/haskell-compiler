@@ -49,33 +49,33 @@ static fmn_ref fmn_sg_extend(fmn_ref s, size_t cap) {
 
 /* s is consumed: a string with the same text that has count 1 and room for `need` more bytes at its start or its end */
 static fmn_ref fmn_sg_open(fmn_ref s, int64_t need, int at_end) {
-  int64_t n = FMN_STR(s)->len, want = n + need, front = 0, back = 0, all;
+  int64_t n = FMN_STR(s)->len, want = n + need, front, back, all;
   fmn_ref r;
-  if (s->nptr != 0) {                                /* a view and its text with one owner each: the text is cut down to the view */
+  if (s->nptr != 0) {                                /* a view and its text with one owner each: the text is cut down to the view, unless the view
+                                                        is less than a quarter of the block: `right 300 text ++ ""` must let the text go (STR-3, limit 3) */
     fmn_ref p = FMN_STRVIEW(s)->parent;
-    if (FMN_STR(p)->data == FMN_STR(p)->bytes || !fmn_sg_unique(p)) goto fresh;
+    if (FMN_STR(p)->data == FMN_STR(p)->bytes || (size_t)n < FMN_SG_CAP(FMN_STR(p)) / 4 || !fmn_sg_unique(p)) goto fresh;
     FMN_STR(p)->data = FMN_STR(s)->data; FMN_STR(p)->len = n; FMN_STR(p)->units = FMN_STR(s)->units;
     fmn_free_shell(s); s = p;
   }
   if (FMN_STR(s)->data != FMN_STR(s)->bytes) {
     front = FMN_STR(s)->data - FMN_SG_LO(FMN_STR(s)); back = (int64_t)FMN_SG_CAP(FMN_STR(s)) - front - n; all = front + back;
     if ((at_end ? back : front) >= need) return s;
-    if (all >= n + 2 * need) {                       /* enough room, but at the other end: the text goes to the middle; the next move is n/2 bytes away */
+    if (all >= n / 2 + 2 * need) {                   /* enough room, but at the other end: the text goes to the middle; the next move is n/4 bytes away.
+                                                        A new block has more room than this, so a loop at both ends slides once for each block */
       char *d = FMN_SG_LO(FMN_STR(s)) + (at_end ? (all - need) / 2 : (all - need) / 2 + need);
       memmove(d, FMN_STR(s)->data, (size_t)n + 1); FMN_STR(s)->data = d;
       return s;
     }
 #ifdef FMN_HUGE
-    if (at_end && front == 0 && (s->cls == FMN_HUGE_CLS || sizeof(fmn_string) + sizeof(size_t) + (size_t)(n + want) + 1 < FMN_HUGE_MIN))
+    if (at_end && front == 0 && (s->cls == FMN_HUGE_CLS || (s->cls == 0 && sizeof(fmn_string) + sizeof(size_t) + (size_t)(n + want) + 1 < FMN_HUGE_MIN)))
 #else
-    if (at_end && front == 0)
+    if (at_end && front == 0 && s->cls == 0)         /* a block that crossed to another thread has another class: a new block */
 #endif
       return fmn_sg_extend(s, fmn_size(n + want, 1, sizeof(fmn_string) + sizeof(size_t) + 1) - sizeof(fmn_string) - sizeof(size_t) - 1);
-    if (front > n) front = n;                        /* the other end keeps its room: a loop that works at both ends stays linear */
-    if (back > n) back = n;
   }
-fresh:
-  r = fmn_sg_new(s, at_end ? front : want, at_end ? want : back);
+fresh:                                               /* room for the text once more, at the end that asks */
+  r = fmn_sg_new(s, at_end ? 0 : want, at_end ? want : 0);
   fmn_drop(s);
   return r;
 }

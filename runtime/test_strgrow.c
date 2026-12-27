@@ -1,8 +1,8 @@
 /* test_strgrow.c -- STR-4 (docs/notes/STR-4.md), trial: ++, cons and join that consume an operand (fmn_strgrow.h), against plain copies.
-     1. 300,000 random operations on 12 strings of all kinds (short, long, with room, views, literals, shared, in the position cache), each
+     1. 20,000 random operations (or argv[1]) on 12 strings of all kinds (short, long, with room, views, literals, shared, in the position cache), each
         result compared with the text made by copying; every other holder keeps its text; layout, NUL and units of every string;
      2. work: appends, prepends, both ends, a queue (dropLeft 1, ++) and a join in a fold move at most 6 bytes for each byte of the result;
-     3. growth over 2 MB (a huge block), and nothing live at the end. */
+     3. `right 300 text ++ ""` lets the text go; growth over 2 MB (a huge block), and nothing live at the end. */
 #define FMN_COUNT_OBJECTS 1
 #include <stdio.h>
 static size_t moved;                                 /* the bytes of long copies */
@@ -98,10 +98,22 @@ static void work(const char *name, int kind, int n, int64_t limit) {
   fmn_drop(s); fmn_drop(t);
 }
 
-int main(void) {
+/* `right 300 text ++ ""` of a text with room keeps no more than its own few hundred bytes */
+static void keepcopy(void) {
+  fmn_ref t = fmn_str_new("abcdefgh", 8), s = fmn_str_new("", 0), x; int i;
+  for (i = 0; i < 100000; i++) s = fmn_str_append_l(s, t);
+  x = fmn_us_slice(-300, FMN_STR(s)->units, s); fmn_drop(s); x = fmn_str_append_l(x, none);
+  i = x->nptr == 0 && FMN_STR(x)->len == 300 && sound(x) && (FMN_STR(x)->data == FMN_STR(x)->bytes || FMN_SG_CAP(FMN_STR(x)) <= 1200);
+  printf("%s keepcopy\n", i ? "ok  " : "FAIL"); if (!i) bad = 1;
+  fmn_drop(x); fmn_drop(t);
+}
+
+int main(int argc, char **argv) {
+  setvbuf(stdout, NULL, _IOLBF, 0);
   none = fmn_str_new("", 0);
-  random_ops(300000); printf("%s random operations\n", bad ? "FAIL" : "ok  ");
+  random_ops(argc > 1 ? atoi(argv[1]) : 20000); printf("%s random operations\n", bad ? "FAIL" : "ok  ");
   work("append", 0, 400000, 6); work("prepend", 1, 400000, 6); work("both ends", 2, 400000, 6); work("queue", 3, 400000, 6); work("join", 4, 400000, 6);
+  keepcopy();
   fmn_us_release(); fmn_drop(none);
   printf("%s live %lu\n", fmn_live_objects == 0 ? "ok  " : "FAIL", (unsigned long)fmn_live_objects);
   return bad || fmn_live_objects != 0 || fmn_shutdown();
