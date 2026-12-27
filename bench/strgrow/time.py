@@ -8,6 +8,7 @@ function (as bench/layouts/build.py; the gaps depend on the file and the layout 
 order; the C must be the same in all runs. Prints the median over the layouts (the least of the rounds in each), the difference, the
 spread. About 8 minutes for each compiler, then a minute for each run: 2 * K * rounds."""
 import argparse, hashlib, json, os, random, re, shutil, statistics, subprocess, sys, time
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CLANG = os.environ.get("CLANG", "/usr/bin/clang")
@@ -34,17 +35,26 @@ def build(v):
     env.update(SAVE=save, FIRMIANA_CC_JOBS="2", **({"FIRMIANA_NO_STRGROW": "1"} if v == "off" else {}))
     t = time.time(); r = subprocess.run([*CAP, a.bin, "make", MAIN, "--optimize", "--output=fmn", "--cc", os.path.join(HERE, "cc.py"), "+RTS", "-xn", "-A16m", "-M6g", "-RTS"], cwd=p, env=env, capture_output=True, text=True)
     if r.returncode or not os.path.exists(os.path.join(save, "link.json")): sys.exit("FAIL time.py: %s: %s" % (v, (r.stdout + r.stderr)[-800:]))
-    cwd, link = json.load(open(os.path.join(save, "link.json"))); out = link.index("-o") + 1; n = 0
-    files = sorted(f for f in os.listdir(save) if f.endswith(".s"))
+    n = layouts(v, save); shutil.rmtree(os.path.join(W, v))
+    say("built %s: %d functions, %d layouts, %.0f s" % (v, n, a.k, time.time() - t))
+
+
+def layouts(v, save):       # the programs W/v.0 .. W/v.(k-1) from the assembly (the compiler has removed the objects); the number of functions
+    cwd, link = json.load(open(os.path.join(save, "link.json"))); out = link.index("-o") + 1; count = [0]
+    files = {f[:-2].replace("%", "/"): os.path.join(save, f) for f in sorted(os.listdir(save)) if f.endswith(".s")}
+
+    def assemble(o, k):
+        text = open(files[o]).read(); rnd = random.Random("%s %d" % (os.path.basename(o), k)); to = files[o][:-2] + ".o"
+        if k == 0: count[0] += len(END.findall(text))
+        s = END.sub(lambda m: m[1] + "\t.skip %d,0xcc\n" % rnd.randrange(64), text) if k else text
+        subprocess.run([CLANG, "-c", "-x", "assembler", "-", "-o", to], input=s, text=True, check=True)
+        return to
+
     for k in range(a.k):
-        for f in files if k else []:
-            text = open(os.path.join(save, f)).read(); rnd = random.Random("%s %d" % (f.rsplit("%", 1)[1], k))
-            if k == 1: n += len(END.findall(text))
-            s = END.sub(lambda m: m[1] + "\t.skip %d,0xcc\n" % rnd.randrange(64), text)
-            subprocess.run([CLANG, "-c", "-x", "assembler", "-", "-o", f[:-2].replace("%", "/")], input=s, text=True, check=True)
-        link[out] = os.path.join(W, "%s.%d" % (v, k)); subprocess.run([CLANG, *link], cwd=cwd, check=True)
-    shutil.rmtree(os.path.join(W, v))
-    say("built %s: %d files, %d functions, %d layouts, %.0f s" % (v, len(files), n, a.k, time.time() - t))
+        with ThreadPoolExecutor(2) as pool: made = dict(zip(files, pool.map(lambda o: assemble(o, k), files)))
+        args = [made.get(os.path.abspath(os.path.join(cwd, x)), x) for x in link]; args[out] = os.path.join(W, "%s.%d" % (v, k))
+        subprocess.run([CLANG, *args], cwd=cwd, check=True)
+    return count[0]
 
 
 def run(v, k):
