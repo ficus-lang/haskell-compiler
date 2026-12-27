@@ -24,11 +24,35 @@ def sh(cmd, limit=600, **kw):
         return 999, "", "timeout"
 
 
+def findings(a, env, proj, build):
+    """the open findings of the note (findings/*.elm): `open` as long as they show, else `gone`; they are no failures"""
+    for f in glob.glob(HERE + "/findings/*.elm"): shutil.copy(f, proj + "/src")
+
+    def make(name, tag, **more):
+        out = "%s-%s.c" % (name, tag)
+        return sh([os.path.abspath(a.elm), "make", "src/%s.elm" % name, "--output=" + out, "--rc"], cwd=proj, env=dict(env, **more)), out
+
+    def tell(is_open, what): print(("open " if is_open else "gone ") + what, flush=True)
+
+    (rc, so, se), _ = make("Const", "on")
+    tell("returns slots of another type" in so + se, "1: a constant given back by a function that returns slots is not compiled")
+    for cc in ("gcc", "clang"):
+        ends = []
+        for tag, more in (("on", {}), ("off", {"FIRMIANA_NO_CLOSLOTS": "1"})):
+            (rc, so, se), c = make("Deep", tag, **more)
+            r, err = build("Deep", tag + cc, cc, ["-O2"], c)
+            ends.append(r[0] if r else err[:200])
+        tell(ends[0] != 0 and ends[1] == 0, "2: 16 M tail calls through function values, a result of 24 bytes, %s: exit %s, with FIRMIANA_NO_CLOSLOTS=1 exit %s" % (cc, ends[0], ends[1]))
+    (rc, so, se), _ = make("Switch", "off", FIRMIANA_NO_INLINEMATCH="1")
+    tell("reference pattern variable of a struct field" in so + se, "3: FIRMIANA_NO_INLINEMATCH=1 does not compile a program")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--elm", required=True); ap.add_argument("--elm-ref", required=True); ap.add_argument("--elm-home", required=True)
     ap.add_argument("--only"); ap.add_argument("--quick", action="store_true"); ap.add_argument("--src", default=os.path.join(HERE, "src")); ap.add_argument("--keep")
     a = ap.parse_args()
+    js = os.path.join(HERE, "..", "effects2", "ref", "run.js")
     env = {k: v for k, v in os.environ.items() if not k.startswith("FIRMIANA_")}; env["ELM_HOME"] = os.path.abspath(a.elm_home)
     if a.keep: os.makedirs(a.keep, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix="run-", dir=a.keep or os.environ.get("TMPDIR"))
@@ -44,7 +68,11 @@ def main():
         exe = os.path.join(tmp, name + "." + re.sub(r"\W+", "", tag))
         rc, so, se = sh([cc] + CC + flags + [c, "-o", exe, "-lm", "-lpthread"], cwd=proj)
         if rc: return None, se
-        return sh([exe], 120, cwd=proj, env=dict(env, ASAN_OPTIONS="detect_leaks=1")), None
+        return sh([exe], 120, cwd=proj, env=dict(env, ASAN_OPTIONS="detect_leaks=1", **ports(name))), None
+
+    def ports(name):        # the incoming messages of a program with ports
+        f = os.path.join(proj, "src", name + ".in")
+        return {"FMN_PORTS_IN": f} if os.path.exists(f) else {}
 
     def judge(name, tag, want, r, err, live):
         if r is None: return report(False, name + " " + tag + " builds", err)
@@ -55,7 +83,7 @@ def main():
         diff = "" if so == want else "%d lines, want %d" % (so.count("\n"), want.count("\n")) if d is None else "line %d: %s WANT %s" % (d, so.splitlines()[d][:200], want.splitlines()[d][:200])
         report(ok, name + " " + tag, "exit %d %s %s" % (rc, diff, se[-300:]))
 
-    names = a.only.split(",") if a.only else sorted(os.path.basename(p)[:-4] for p in glob.glob(a.src + "/*.elm") if "\nmain" in open(p).read())
+    names = [n for n in a.only.split(",") if n != "findings"] if a.only else sorted(os.path.basename(p)[:-4] for p in glob.glob(a.src + "/*.elm") if "\nmain" in open(p).read())
     for name in names:
         src = "src/%s.elm" % name
         own = "REFERENCE: NO_KNOWN" in open(os.path.join(proj, src)).read()
@@ -64,6 +92,7 @@ def main():
                         env=dict(env, FIRMIANA_NO_KNOWN="1", FIRMIANA_NO_INLINE="1", **{"FIRMIANA_" + s: "1" for s in SW}))
         if rc: report(False, name + " compiles for the reference", se); continue
         if own: (rc, so, se), _ = build(name, "ref", "gcc", ["-O1"], ref)
+        elif ports(name): rc, so, se = sh(["node", js, os.path.join(proj, ref), name], cwd=proj, env=dict(env, **ports(name)))
         else: rc, so, se = sh(["node", "--stack-size=900", "-e", "require('./%s').Elm.%s.init()" % (ref, name)], cwd=proj)
         want = "".join(l for l in so.splitlines(True) if not l.startswith("Compiled in DEV mode"))
         if rc or not want: report(False, name + " runs for the reference", se); continue
@@ -85,6 +114,7 @@ def main():
         with cf.ThreadPoolExecutor(2) as ex:
             rs = list(ex.map(lambda j: (j, build(name, j[1] + j[0], j[2], j[3], j[4])), jobs))
         for (tag, what, cc, flags, c), (r, err) in rs: judge(name, what + " " + tag, want, r, err, tag != "no-rc")
+    if not a.only or "findings" in a.only.split(","): findings(a, env, proj, build)
     if not a.keep: shutil.rmtree(tmp, ignore_errors=True)
     print("clo-review: %d ok, %d failures" % (count["ok"], count["bad"]))
     return 1 if count["bad"] else 0

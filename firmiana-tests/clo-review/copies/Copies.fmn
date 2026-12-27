@@ -1,0 +1,163 @@
+module Copies exposing (main)
+
+-- REV-1: vector copies: each shape sets an element in every step of a loop of 1000. run by copies.sh with one shape at a time
+
+import Vector exposing (Vector)
+
+
+type alias V =
+    Vector Int
+
+
+type Step a
+    = Done a
+    | Loop Int a
+    | Both a Int String
+    | Stop
+
+
+pick : Int -> List a -> a -> a
+pick n xs d =
+    case xs of
+        [] -> d
+        x :: r -> if n <= 0 then x else pick (n - 1) r d
+
+
+up : Int -> V -> V
+up i v =
+    Vector.set (modBy 8 i) i v
+
+
+sh1 : (Int -> V -> Maybe V) -> Int -> V -> V
+sh1 f i v =
+    if i <= 0 then v
+    else
+        case f i v of
+            Just w -> sh1 f (i - 1) (up i w)
+            Nothing -> Vector.empty
+
+
+sh2 : (Int -> V -> ( V, Int )) -> Int -> V -> V
+sh2 f i v =
+    if i <= 0 then v
+    else
+        let
+            ( w, k ) = f i v
+        in
+        sh2 f (i - 1) (up k w)
+
+
+sh3 : { f : Int -> V -> Step V, n : Int } -> Int -> V -> V
+sh3 r i v =
+    if i <= 0 then v
+    else
+        case r.f i v of
+            Done w -> sh3 r (i - 1) (up r.n w)
+            Loop k w -> sh3 r (i - 1) (up k w)
+            Both w k _ -> sh3 r (i - 1) (up k w)
+            Stop -> Vector.empty
+
+
+orElse : (Int -> V -> Step V) -> (Int -> V -> Step V) -> Int -> V -> Step V
+orElse f g i v =
+    case f i v of
+        Loop k w -> if k > 2000 then Stop else g k w
+        found -> found
+
+
+type alias St a =
+    V -> ( a, V )
+
+
+andThen : (a -> St b) -> St a -> St b
+andThen f m =
+    \s ->
+        let
+            ( a, t ) = m s
+        in
+        f a t
+
+
+put : Int -> St Int
+put i =
+    \s -> ( i, up i s )
+
+
+many : Int -> St Int
+many i =
+    if i <= 0 then \s -> ( 0, s )
+    else put i |> andThen (\k -> many (k - 1))
+
+
+thenM : (a -> Maybe b) -> Maybe a -> Maybe b
+thenM f m =
+    case m of
+        Just x -> f x
+        Nothing -> Nothing
+
+
+sh6 : (Int -> V -> Maybe V) -> Int -> V -> V
+sh6 f i v =
+    if i <= 0 then v
+    else
+        case f i v |> thenM (\w -> f (i + 1) w |> thenM (\x -> if i > 5000 then Nothing else Just (up 3 x))) of
+            Just w -> sh6 f (i - 1) w
+            Nothing -> Vector.empty
+
+
+sh7 : Int -> (() -> { v : V, n : Int }) -> V
+sh7 i f =
+    if i <= 0 then (f ()).v
+    else
+        let
+            r = f ()
+        in
+        if r.n > 5000 then r.v
+        else sh7 (i - 1) (let w = up i r.v in \_ -> { v = w, n = r.n + 1 })
+
+
+sh8 : Int -> (Int -> V) -> (Int -> Maybe V) -> V
+sh8 i f g =
+    if i <= 0 then f 0
+    else
+        let
+            w = up i (f i)
+        in
+        if modBy 3 i == 0 then sh8 (i - 1) (\_ -> w) (\_ -> Nothing)
+        else
+            case g i of
+                Just _ -> sh8 (i - 1) (\_ -> w) g
+                Nothing -> sh8 (i - 1) (\k -> if k > 100000 then Vector.empty else w) (\_ -> Nothing)
+
+
+sh9 : Int -> { get : Int -> V, tag : Int } -> V
+sh9 i r =
+    if i <= 0 then r.get 0
+    else
+        let
+            w = up i (r.get i)
+        in
+        sh9 (i - 1) { get = \_ -> w, tag = r.tag + 1 }
+
+
+shape : Int -> Int -> V -> V
+shape k n v =
+    case k of
+        1 -> sh1 (pick (n // 1000) [ \_ w -> Just w, \i w -> if i > 5000 then Nothing else Just (up i w) ] (\_ _ -> Nothing)) n v
+        2 -> sh2 (pick (n // 1000) [ \i w -> ( w, i ), \i w -> ( up i w, i ) ] (\i w -> ( w, i ))) n v
+        3 -> sh3 (pick (n // 1000) [ { f = \_ _ -> Stop, n = 1 }, { f = \i w -> if modBy 3 i == 0 then Done (up i w) else if modBy 3 i == 1 then Loop i w else Both (up 1 w) i "", n = 3 } ] { f = \_ _ -> Stop, n = 1 }) n v
+        4 -> sh3 { f = orElse (\i w -> if modBy 2 i == 0 then Loop i (up i w) else Done w) (pick (n // 1000) [ \_ _ -> Stop, \i w -> Both (up i w) i "z" ] (\_ _ -> Stop)), n = 2 } n v
+        5 -> Tuple.second (many n v)
+        6 -> sh6 (pick (n // 1000) [ \_ _ -> Nothing, \i w -> Just (up i w) ] (\_ _ -> Nothing)) n v
+        7 -> sh7 n (\_ -> { v = v, n = 0 })
+        8 -> sh8 n (\_ -> v) (\_ -> Just Vector.empty)
+        _ -> sh9 n { get = \_ -> v, tag = 0 }
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> let _ = Debug.log "r" (Vector.toList (shape SHAPE 1000 (Vector.initialize 8 identity))) in ( (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

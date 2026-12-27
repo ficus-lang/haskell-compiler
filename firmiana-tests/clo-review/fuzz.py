@@ -349,7 +349,7 @@ def one(a, env, tmp, seed):
         if rc and "returns slots of another type" in so + se:          # finding 1 of the note: go on without LiftConst
             out.append(("known", "seed %d %s: finding 1 (a lifted slots call)" % (seed, tag)))
             rc, so, se = sh([a.elm, "make", "src/Main.fmn", "--output=%s.c" % tag, "--rc"], cwd=proj, env=dict(env, FIRMIANA_NO_LIFT="1", **more))
-        if rc and tag == "NO_INLINEMATCH" and "reference pattern variable of a struct field" in so + se: out.append(("known", "seed %d %s: finding 3 (the switch)" % (seed, tag))); continue
+        if rc and tag in ("NO_INLINEMATCH", "ALL") and "reference pattern variable of a struct field" in so + se: out.append(("known", "seed %d %s: finding 3 (the switch)" % (seed, tag))); continue
         if rc: out.append(("bad", "seed %d %s does not compile: %s" % (seed, tag, (so + se)[-900:]))); continue
         for what, cc, fl in ([("asan", "gcc", SAN), ("clang", "clang", ["-O2"])] if tag == "on" else [("gcc", "gcc", ["-O1"])]):
             rc, so, se = sh([cc] + CC + fl + [tag + ".c", "-o", tag + what, "-lm", "-lpthread"], cwd=proj)
