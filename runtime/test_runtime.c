@@ -27,6 +27,12 @@ __attribute__((noinline)) static void nan_beside(double x, uint8_t *o) {
 __attribute__((noinline)) static void nan_beside_le(double x, uint8_t *o) {
   o[0] = fmn_f_le(x, nan_lim); o[1] = fmn_f_lt(nan_lim, x); o[2] = fmn_f_ge(x, nan_lim); o[3] = fmn_f_le(nan_lim, x);
 }
+/* and fmn_f_cmp, which lost the NaN in `fmn_f_cmp(lim, x) > 0` while it was a == b ? 0 : a < b ? -1 : 1 */
+__attribute__((noinline)) static void nan_beside_cmp(double x, int *o) {
+  o[0] = x == nan_lim ? 1 : x < nan_lim ? 0 : 2; o[1] = x < nan_lim; o[2] = nan_lim == x ? 1 : nan_lim < x ? 0 : 2; o[3] = nan_lim < x;
+  o[4] = fmn_f_cmp(x, nan_lim); o[5] = fmn_f_cmp(nan_lim, x); o[6] = fmn_f_cmp(x, nan_lim) > 0; o[7] = fmn_f_cmp(nan_lim, x) > 0;
+  o[8] = fmn_f_cmp(x, nan_lim) <= 0; o[9] = fmn_f_cmp(nan_lim, x) >= 0;
+}
 
 int main(void) {
   /* strings */
@@ -53,6 +59,8 @@ int main(void) {
   { volatile double vn = NAN, vl = 1.5; uint8_t o[4]; nan_lim = vl;
     nan_beside(vn, o); CHECK(o[0] == 1 && o[1] == 0 && o[2] == 1 && o[3] == 0);
     nan_beside_le(vn, o); CHECK(o[0] == 0 && o[1] == 0 && o[2] == 1 && o[3] == 0); }
+  { volatile double vn = NAN, vl = 1.5; int o[10], i; static const int want[10] = { 2, 0, 2, 0, 1, 1, 1, 1, 0, 1 }; nan_lim = vl;
+    nan_beside_cmp(vn, o); for (i = 0; i < 10; i++) CHECK(o[i] == want[i]); }
   /* Int and Float to String */
   CHECK(is_str(fmn_str_from_int(-42), "-42") && is_str(fmn_str_from_int(INT64_MIN), "-9223372036854775808"));
   CHECK(fmt_is(0.1, "0.1") && fmt_is(1, "1") && fmt_is(-1.5, "-1.5") && fmt_is(100, "100") && fmt_is(0, "0"));

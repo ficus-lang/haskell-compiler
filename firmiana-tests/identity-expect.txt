@@ -3,7 +3,8 @@
 #
 # INTEG-37 (the rename to Firmiana): the reference is P, the last commit before the rename (idref.py), which holds every
 # change of the integration but the names. No difference is intended, and the runtime text is compared too (no RUNTIME line).
-# SMALL-1 (fix/small1). Item 1: fmn_f_gt is !(a <= b) instead of !(a < b || a == b) (runtime/fmn_num.h, in every program; gcc 16.2.1
-# -O2 compiled the old form wrongly for a NaN, the only case whose output may differ). Item 4: fmn_mt_ncpu.h, the default number of
+# SMALL-1 (fix/small1). Item 1: the Float <=, >, compare of fmn_num.h, fmn_sized.h and the inline compare of CGen/Expr.hs are written
+# with <= and < (gcc 16.2.1 -O2 compiled == beside < wrongly for a NaN, the only case whose output may differ); C of a
+# program with `compare` on two Floats differs outside the runtime text too. Item 4: fmn_mt_ncpu.h, the default number of
 # workers from the affinity mask (MT runtime text). Item 2 (-fno-math-errno) changes the flags of the C compiler, not the C.
-* * RUNTIME SMALL-1: fmn_f_gt and the MT default number of workers
+* * RUNTIME SMALL-1: fmn_f_le, fmn_f_gt, fmn_f_cmp, fmn_sz_f32_cmp and the MT default number of workers

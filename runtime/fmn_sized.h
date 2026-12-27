@@ -121,7 +121,7 @@ static double fmn_sz_f32_mul(double a, double b) { return FMN_SZ_F32(a * b); }
 static double fmn_sz_f32_div(double a, double b) { return FMN_SZ_F32(a / b); }
 static double fmn_sz_f32_neg(double a) { return -a; }
 static double fmn_sz_f32_abs(double a) { return a < 0 ? -a : (a == 0 ? 0.0 : a); }
-static int fmn_sz_f32_cmp(double a, double b) { return a == b ? 0 : a < b ? -1 : 1; }      /* as Float: a NaN gives GT */
+static int fmn_sz_f32_cmp(double a, double b) { return !(a <= b) ? 1 : a < b ? -1 : 0; }   /* as Float (fmn_f_cmp): a NaN gives GT */
 
 /* a Float32 as JavaScript prints a Number, with the shortest digits that read back as the same float */
 static int fmn_sz_fmt_f32(double xd, char *out) {

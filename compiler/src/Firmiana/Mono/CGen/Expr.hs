@@ -1111,7 +1111,8 @@ kernelCall info cls name key args =
             ("elm/core:Basics.compare", [a, b]) ->
               case numberOf key of
                 NInt -> return ("(" ++ a ++ " < " ++ b ++ " ? 0 : " ++ a ++ " == " ++ b ++ " ? 1 : 2)")
-                NFloat -> return ("(" ++ a ++ " == " ++ b ++ " ? 1 : " ++ a ++ " < " ++ b ++ " ? 0 : 2)")
+                -- SMALL-1: not with == beside <, which gcc 16.2.1 -O2 compiles wrongly for a NaN (fmn_num.h)
+                NFloat -> return ("(!(" ++ a ++ " <= " ++ b ++ ") ? 2 : " ++ a ++ " < " ++ b ++ " ? 0 : 1)")
                 NOther _ ->
                   do  c <- cmpOfKey a b
                       t <- fresh "c"
