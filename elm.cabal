@@ -378,7 +378,9 @@ executable fmn
         Firmiana.Mono.CapsInc
         Firmiana.Mono.CapsOf
         Firmiana.Mono.Reach
+        Firmiana.Mono.NestRead
         Firmiana.Mono.ReadOrder
+        Firmiana.Mono.ReadOrderBase
         Firmiana.Mono.ReadOrderCheck
         Firmiana.Mono.ReadOrderFault
         Firmiana.Mono.Captured

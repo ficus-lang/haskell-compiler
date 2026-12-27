@@ -17,6 +17,11 @@ module Firmiana.Mono.ReadOrderFault
 --   4. the read is evaluated twice: the use has it again, and the `let` is not used;
 --   5. the read is used in only one branch of an `if`.
 --
+-- And at another place (NEST-1):
+--
+--   6. a read that follows the binding of its variable (a `let`, a match with one branch) is moved in front of that too: with the read put
+--      back the program is the one before, only the names tell.
+--
 -- `FIRMIANA_RC_MUTATE=qK`, the K-th fault in the program with counts, for Firmiana.Mono.RcCheck: a moved read goes back to its place, after the
 -- operand that now takes the last count of the value. The checker must see a read of a value that is not alive. (Were the program accepted,
 -- the value would still have a count there, and moving the read would have gained nothing.) A read of a number that the leaf split took out
@@ -27,12 +32,12 @@ import Control.Monad.State.Strict (State, get, put, runState)
 import qualified Data.Map.Strict as Map
 
 import Firmiana.Mono.Class
-import Firmiana.Mono.Free (refClass)
+import Firmiana.Mono.Free (patBinders, refClass)
 import Firmiana.Mono.Ir
 import Firmiana.Mono.IterState (mapNode)
 import Firmiana.Mono.Kernel (vectorKernelId)
 import Firmiana.Mono.Rc.Mutate (descendRc)
-import Firmiana.Mono.ReadOrder (isReadName)
+import Firmiana.Mono.ReadOrderBase (isReadName)
 
 
 hit :: Int -> State Int Bool
@@ -67,7 +72,15 @@ readOrderFault n changed =
                 else if twice then MLetVal x r (replace x r b')
                 else if branch then MLetVal x r (replace x (MExpr (mRep r) (MIf [(MExpr CEnum (MCtor "True" 1 (Key [])), use)] r)) b')
                 else MLetVal x r b' }
-        _ -> do { node <- descendRc mut (mNode e); return e { mNode = node } }
+        MLetVal y v b | MLetVal x r b2 <- mNode b, isReadName x, y `elem` names r ->
+          do  before <- hit n
+              if before then return e { mNode = MLetVal x r e { mNode = MLetVal y v b2 } } else deeper e
+        MCase s [(p, b)] | MLetVal x r b2 <- mNode b, isReadName x, any (`elem` names r) (map fst (patBinders p)) ->
+          do  before <- hit n
+              if before then return e { mNode = MLetVal x r e { mNode = MCase s [(p, b2)] } } else deeper e
+        _ -> deeper e
+    deeper e = do { node <- descendRc mut (mNode e); return e { mNode = node } }
+    names r = [ v | MLocal v <- map mNode (locals r) ]
 
 
 -- the element 0 of a vector that the read names, without a test

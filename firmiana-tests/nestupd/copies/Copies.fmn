@@ -1,0 +1,146 @@
+module Copies exposing (main)
+
+-- NEST-1: `copies SHAPE N`: N updates by one function of Shapes.fmn. run.py reads the copies from FMN_STATS. Copied into src/ by run.py (the
+-- examples step takes the first program of src/).
+
+import Cli
+import Console
+import Shapes exposing (..)
+import Task
+import Vector exposing (Vector)
+
+
+loop : (Int -> r -> r) -> Int -> r -> r
+loop f k r =
+    if k == 0 then
+        r
+
+    else
+        loop f (k - 1) (f k r)
+
+
+bag : Bag
+bag =
+    { items = Vector.empty, n = 0, name = "bag" }
+
+
+outer : Outer
+outer =
+    { bag = bag, turns = 0, name = "outer", other = bag }
+
+
+sum : Outer -> Int
+sum o =
+    o.turns + Vector.length o.bag.items + Vector.length o.other.items
+
+
+on : (Int -> Outer -> Outer) -> Int -> Int
+on f n =
+    sum (loop f n outer)
+
+
+vec : (a -> Int) -> Vector a -> Int
+vec f v =
+    Vector.foldl (\a s -> s + f a) 0 v
+
+
+run : String -> Int -> Int
+run name n =
+    case name of
+        "yOne" ->
+            on yOne n
+
+        "yBoth" ->
+            on yBoth n
+
+        "yAll" ->
+            on yAll n
+
+        "yTwo" ->
+            on yTwo n
+
+        "yInline" ->
+            on yInline n
+
+        "yBranch" ->
+            on yBranch n
+
+        "yLength" ->
+            on yLength n
+
+        "yCall" ->
+            on yCall n
+
+        "yHof" ->
+            on (yHof add) n
+
+        "yLet" ->
+            on yLet n
+
+        "yLetTurns" ->
+            on yLetTurns n
+
+        "yPair" ->
+            on yPair n
+
+        "yCase" ->
+            on yCase n
+
+        "yDeep" ->
+            sum (loop yDeep n (World outer 0)).outer
+
+        "yDeepLet" ->
+            sum (loop yDeepLet n (World outer 0)).outer
+
+        "yOnly" ->
+            Vector.length (loop yOnly n { items = Vector.empty }).items
+
+        "yLetLength" ->
+            Tuple.second (loop (\x ( v, k ) -> yLetLength (x + k) v) n ( Vector.empty, 0 ))
+
+        "yVecOnly" ->
+            vec (\b -> Vector.length b.items) (loop yVecOnly n (Vector.repeat 2 { items = Vector.empty }))
+
+        "yVecLet" ->
+            vec (\b -> Vector.length b.items) (loop yVecLet n (Vector.repeat 2 bag))
+
+        "yVecOuter" ->
+            vec sum (loop yVecOuter n (Vector.repeat 2 outer))
+
+        "yVecOuterLet" ->
+            vec sum (loop yVecOuterLet n (Vector.repeat 2 outer))
+
+        "nHeld" ->
+            on (\x o -> let ( p, q ) = nHeld x o in { p | turns = q.turns + Vector.length q.bag.items }) n
+
+        "nOld" ->
+            on nOld n
+
+        "nItems" ->
+            on nItems n
+
+        "nBranch" ->
+            on nBranch n
+
+        "nClosure" ->
+            on (\x o -> let ( p, f ) = nClosure x o in { p | turns = f p.turns }) n
+
+        _ ->
+            -1
+
+
+main : Cli.Program
+main =
+    Cli.program identity
+        (Cli.arguments
+            |> Task.andThen
+                (\args ->
+                    case args of
+                        [ name, n ] ->
+                            Console.printLine (String.fromInt (run name (Maybe.withDefault 0 (String.toInt n))))
+
+                        _ ->
+                            Console.printLine "copies SHAPE N"
+                )
+            |> Task.map (\_ -> 0)
+        )

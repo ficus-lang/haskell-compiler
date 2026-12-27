@@ -40,7 +40,8 @@ before the call that reads the view instead of after it (Rc.rcMutateDrop), a use
 
 READ-ORDER (FIRMIANA_RC_MUTATE=oK and qK), also always in full: o makes a fault in a read that was moved before the use that consumes its
 value (it crashes, has an index without a test, reads another variable, is evaluated twice or in one branch only: Firmiana.Mono.ReadOrderCheck),
-q puts a moved read back behind that use (Firmiana.Mono.ReadOrderFault). `readorder` has them.
+q puts a moved read back behind that use (Firmiana.Mono.ReadOrderFault). `readorder` has them. NEST-1: also a read in front of the binding of its
+variable, and an evaluation left out that is not that of a path. `nestupd` has them.
 
 CLO-RET 2 (FIRMIANA_RC_MUTATE=wK), also always in full: the faults in the closures that return slots (Firmiana.Mono.UnboxClosureCheck.slotsMutate):
 a closure with the number of another type or the worker of another closure, a tag or two slots wrong in `unflat` or `box`, slots that are
@@ -66,6 +67,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 SPLIT = ["e1p/H1Helper", "e1p/H2HelperFull", "e1p/H3CallerLive", "e1p/H4TwoLevel", "e1p/H5Nested", "e1p/H6DictUpd", "e1p/H7Closure", "effects/G17b",
          "effects/G17bFields", "effects/R1Partial"]
+READS = ["nestupd"]      # NEST-1: the moved reads only (o, q), as SPLIT; its dup/drop sites are of the kinds in the other programs
 DEFAULT = ["fib", "lists", "acc", "clo", "dict", "letnum", "str2", "inl", "clos", "vecself", "recfn", "known14", "known15", "known16", "rcroots", "rcalias", "lazyrc", "borrowpath", "reusetree", "readorder", "slots", "takeset"]      # rcroots, rcalias: R2b findings 1 to 3; lazyrc: the kernels of Lazy (LAZY-1a); known14..16: worker programs of the unboxed results (W7a); recfn: calls of functions in record fields (issues 01, 02); inl: the output of Firmiana.Mono.Inline (S7); clos: the twins of Firmiana.Mono.Twin (S7 part 3)
 
 
@@ -79,7 +81,7 @@ def compile_mutant(elm, home, work, mod, n, prefix="", homes=None):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--elm", required=True); ap.add_argument("--elm-home", required=True)
-    ap.add_argument("--only", default=",".join(DEFAULT + SPLIT)); ap.add_argument("--sample", type=float, default=1.0, help="fraction of the sites to test (1.0: all)"); ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--only", default=",".join(DEFAULT + READS + SPLIT)); ap.add_argument("--sample", type=float, default=1.0, help="fraction of the sites to test (1.0: all)"); ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("-j", type=int, default=int(os.environ.get("RCFAULTS_JOBS", "4")), help="mutants compiled at once (default $RCFAULTS_JOBS, else 4)")
     a = ap.parse_args()
     J = max(1, a.j)
@@ -115,7 +117,7 @@ def main():
         for k in range(1, J):
             dsts.append(os.path.join(work, "j%d" % k, d)); shutil.copytree(dst, dsts[-1])
         homes = dict(zip(dsts, homes_list))
-        for prefix in (("p",) if one else ("", "r", "s", "p", "v", "u", "d", "n", "o", "q", "i", "k", "c", "l", "f", "w", "a")):
+        for prefix in (("p",) if one else ("o", "q") if name in READS else ("", "r", "s", "p", "v", "u", "d", "n", "o", "q", "i", "k", "c", "l", "f", "w", "a")):
             def sites():       # the site numbers to try, in order (the sample draws one random number per site, as before)
                 n = 0
                 while True:
