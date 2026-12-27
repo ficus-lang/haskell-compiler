@@ -41,6 +41,7 @@ eqExpr info t a b
         CUnit -> return "1"
         CRef -> call
         CStruct _ -> call
+        CF64 -> return ("fmn_f_eq(" ++ a ++ ", " ++ b ++ ")")      -- SMALL-2: Float and Float32 (runtime/fmn_num.h)
         _ -> return ("(" ++ a ++ " == " ++ b ++ ")")
   where
     call = do { h <- helper (HEq t); return (h ++ "(" ++ a ++ ", " ++ b ++ ")") }

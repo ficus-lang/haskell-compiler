@@ -160,7 +160,7 @@ static int fmn_vdb_json_same(fmn_ref a, fmn_ref b) {     /* a property's Json va
   if ((a->tag == FMN_TAG_JINT || a->tag == FMN_TAG_JFLOAT) && (b->tag == FMN_TAG_JINT || b->tag == FMN_TAG_JFLOAT)) {
     double x = a->tag == FMN_TAG_JINT ? (double)((fmn_jint *)a)->i : ((fmn_jfloat *)a)->d;
     double y = b->tag == FMN_TAG_JINT ? (double)((fmn_jint *)b)->i : ((fmn_jfloat *)b)->d;
-    return x == y;
+    return fmn_f_eq(x, y);
   }
   if (a->tag != b->tag) return 0;
   switch (a->tag) {

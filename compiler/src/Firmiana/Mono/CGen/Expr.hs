@@ -1111,8 +1111,7 @@ kernelCall info cls name key args =
             ("elm/core:Basics.compare", [a, b]) ->
               case numberOf key of
                 NInt -> return ("(" ++ a ++ " < " ++ b ++ " ? 0 : " ++ a ++ " == " ++ b ++ " ? 1 : 2)")
-                -- SMALL-1: not with == beside <, which gcc 16.2.1 -O2 compiles wrongly for a NaN (fmn_num.h)
-                NFloat -> return ("(!(" ++ a ++ " <= " ++ b ++ ") ? 2 : " ++ a ++ " < " ++ b ++ " ? 0 : 1)")
+                NFloat -> return ("(fmn_f_cmp(" ++ a ++ ", " ++ b ++ ") + 1)")
                 NOther _ ->
                   do  c <- cmpOfKey a b
                       t <- fresh "c"
@@ -1197,6 +1196,8 @@ kernelCall info cls name key args =
 
     equality neg a b =
       case key of
+        -- SMALL-2: a comparison with a literal may stay plain, any other of two Floats is fmn_f_eq (fmn_num.h)
+        Key [ByType (TyCon "elm/core:Basics.Float" [])] | any isNumLit args -> return ("(" ++ a ++ (if neg then " != " else " == ") ++ b ++ ")")
         Key [ByType t] -> do { e <- eqExpr info t a b; return (if neg then "(!" ++ e ++ ")" else e) }
         _ -> unsupported' "equality at this key"
 

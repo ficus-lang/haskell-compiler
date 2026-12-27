@@ -201,6 +201,8 @@ kernelC cid args =
           fn n = "fmn_sz_" ++ t ++ "_" ++ n
           call n = fn n ++ "(" ++ List.intercalate ", " args ++ ")"
       case (op, args) of
+        ("eq", [a, b]) | isFloat s -> Just ("fmn_f_eq(" ++ a ++ ", " ++ b ++ ")")
+        ("neq", [a, b]) | isFloat s -> Just ("(!fmn_f_eq(" ++ a ++ ", " ++ b ++ "))")
         ("eq", [a, b]) -> Just ("(" ++ a ++ " == " ++ b ++ ")")
         ("neq", [a, b]) -> Just ("(" ++ a ++ " != " ++ b ++ ")")
         ("compare", [a, b]) -> Just ("(" ++ fn "cmp" ++ "(" ++ a ++ ", " ++ b ++ ") + 1)")
