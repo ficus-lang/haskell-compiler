@@ -242,11 +242,15 @@ array32 e a = u32 (fromIntegral (A.size a)) <> A.foldr (\x b -> e x <> b) mempty
 {-# INLINE string16 #-}
 {-# INLINE string32 #-}
 
+-- `string8` is how names are written. LONG-NAMES: a length below 255 is that one byte; the byte 255 says that the length
+-- follows in four bytes. A name may be as long as its writer (or the compiler, for the names it makes) wants.
 string8  :: S.String -> B.Builder
 string16 :: S.String -> B.Builder
 string32 :: S.String -> B.Builder
 
-string8  s = u8  (fromIntegral (S.size s)) <> S.toBuilder s
+string8  s
+  | S.size s < 255 = u8 (fromIntegral (S.size s)) <> S.toBuilder s
+  | otherwise = u8 255 <> u32 (fromIntegral (S.size s)) <> S.toBuilder s      -- LONG-NAMES, see below
 string16 s = u16 (fromIntegral (S.size s)) <> S.toBuilder s
 string32 s = u32 (fromIntegral (S.size s)) <> S.toBuilder s
 

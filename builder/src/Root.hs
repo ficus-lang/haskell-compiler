@@ -64,6 +64,7 @@ import qualified System.FilePath as FP
 import System.FilePath ((</>), (<.>))
 
 import qualified File
+import qualified Firmiana.CacheName as CacheName
 import qualified Firmiana.CacheStamp as CacheStamp
 import qualified Firmiana.Flags as Flags
 
@@ -181,13 +182,13 @@ objects    (Stuff stuff) = stuff </> "o.dat"
 elmi :: Stuff -> Module.Name -> FilePath
 elmo :: Stuff -> Module.Name -> FilePath
 
-elmi (Stuff stuff) name = stuff </> Module.toDashPath name <.> "elmi"
-elmo (Stuff stuff) name = stuff </> Module.toDashPath name <.> "elmo"
+elmi (Stuff stuff) name = stuff </> CacheName.file name "elmi"
+elmo (Stuff stuff) name = stuff </> CacheName.file name "elmo"
 
 
 -- Firmiana: the type dump of one module (`--output=x.types`)
 typesFile :: Stuff -> Module.Name -> FilePath
-typesFile (Stuff stuff) name = stuff </> Module.toDashPath name <.> "types"
+typesFile (Stuff stuff) name = stuff </> CacheName.file name "types"
 
 
 -- Firmiana: the type dumps of package modules (typed mode recompiles packages)
@@ -196,7 +197,7 @@ packageTypesDir (Stuff stuff) = stuff </> "typed"
 
 
 packageTypesFile :: Stuff -> Pkg.Name -> Module.Name -> FilePath
-packageTypesFile stuff pkg name = packageTypesDir stuff </> Pkg.toUrl pkg </> Module.toDashPath name <.> "types"
+packageTypesFile stuff pkg name = packageTypesDir stuff </> Pkg.toUrl pkg </> CacheName.file name "types"
 
 
 
