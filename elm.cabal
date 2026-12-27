@@ -524,6 +524,7 @@ executable fmn
         Firmiana.Mono.CGen.Base
         Firmiana.Mono.CGen.CText
         Firmiana.Mono.CGen.ColdStore
+        Firmiana.Mono.CGen.RecCopy
         Firmiana.Mono.CGen.LiteralGuard
         Firmiana.Mono.CGen.Structs
         Firmiana.Mono.CGen.KnownFn

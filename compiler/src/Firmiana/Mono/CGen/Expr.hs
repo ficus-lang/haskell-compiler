@@ -23,6 +23,7 @@ import qualified Firmiana.Mono.FfiMap as FfiMap
 import qualified Firmiana.Mono.VecStore as VecStore
 import qualified Firmiana.Mono.VecView as VecView
 import qualified Firmiana.Mono.CGen.ColdStore as ColdStore
+import qualified Firmiana.Mono.CGen.RecCopy as RecCopy
 import Firmiana.Mono.Effects (Direction(..), leafHome, portOf)
 import Firmiana.Mono.ManagerTable (pairIndex, mgrIndex)
 import Firmiana.Mono.WasmHost (isHostKernel)
@@ -384,7 +385,11 @@ vectorCall info cls op key args =
           -- the element to store, in a variable of the stored type (the slow path takes its address and copies esize bytes)
           stored x = do { t <- fresh "vx"; emit (ty ++ " " ++ t ++ " = " ++ VecStore.toStore st x ++ ";"); return t }
           -- a read element in a variable of its class (widened when it is stored narrow)
-          readTo g x = emit (classType c ++ " " ++ g ++ unusedOk c ++ " = " ++ VecStore.fromStore st c x ++ ";")
+          -- (VEC-REC: a flat record field by field, Firmiana.Mono.CGen.RecCopy)
+          readTo g x =
+            case RecCopy.fieldwise c g x of
+              Just copy -> emit copy
+              Nothing -> emit (classType c ++ " " ++ g ++ unusedOk c ++ " = " ++ VecStore.fromStore st c x ++ ";")
           -- RANGE-3: in a fast loop -DFMN_CHECK tests the index of a write too (a read's is tested by FMN_VECTOR_GET)
           checkedIndex t i = do { fast <- gets gFast; when fast (emit ("(void)FMN_VECTOR_GET(" ++ t ++ ", " ++ ty ++ ", " ++ i ++ ");")) }
           unique check t = case check of { CheckCount -> MtMode.rcIsOne mtOn t ++ " && "; KnownUnique -> "" }
