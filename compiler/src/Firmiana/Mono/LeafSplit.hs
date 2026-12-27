@@ -37,6 +37,7 @@ import Firmiana.Mono.Class
 import Firmiana.Mono.Free (refClass, patVars)
 import Firmiana.Mono.Ir
 import Firmiana.Mono.Kernel (kernelSig)
+import Firmiana.Mono.StrAppend (isStrAppend, strGrowOn)
 
 
 {-# NOINLINE leafSplitOn #-}
@@ -138,11 +139,15 @@ argOwns :: SplitFacts -> MExpr -> [MExpr] -> [Bool]
 argOwns facts h args =
   case mNode h of
     MKernel name key
+      -- STR-4: a field that dies in `++` is consumed (Firmiana.Mono.Rc.StrGrow), once it is a variable of its own
+      | strGrowOn, isStrAppend name key -> map isField args
       | Just sig <- kernelSig name key, length sig == length args -> map (== 'o') sig
     MGlobal c
       | Just d <- Map.lookup c (sfClones facts), mdKind d == Function, length args == length (mdParams d) ->
           [ not (o == Borrowed && mRep a == pc) | (a, o, (_, pc)) <- zip3 args (paramOwns d) (mdParams d) ]
     _ -> map (const True) args
+  where
+    isField a = case mNode a of { MAccess _ _ _ -> True; _ -> False }
 
 
 -- THE PROFITABILITY (condition 3)

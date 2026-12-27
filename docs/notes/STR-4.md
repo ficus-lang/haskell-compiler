@@ -72,22 +72,42 @@ Invariant 3 stays: a view's count on its parent blocks growth.
 
 ## Slices
 
-1. **Runtime**, 190 lines: the two files, the layout check; for threads the cache's thread local and the owner hook of `realloc`.
-2. **Rc pass**, about 80: kernels, signatures, the choice, C generation, a switch. Most loops become linear. Cycles through nq.
-3. **Ownership**, about 60: a parameter that `++` consumes in the result is owned (fold lambdas, `String.concat`); `join` consumes its
-   list; NEST-1's read order knows `++`. Measure the compiler: callers may pay more counts.
+1. **Runtime (built, 27 Dec).** `fmn_strgrow.h`, emitted only by programs that call it; `fmn_strgrow_us.h` waits for slice 3. Threads: a
+   shared string never has one owner, so it is copied; a cell that crossed to another thread does not use its slack; `realloc` tells the
+   owner count.
+2. **Rc pass (built, 27 Dec).** `Rc/StrGrow.hs` chooses `append_l`, `_r` or `_lr`; `StrAppend.hs` has the names and the switch
+   `FIRMIANA_NO_STRGROW=1`. New against the design: `LeafSplit` counts a field in `++` as consumed. Without that,
+   `{ r | a = r.a ++ x, b = r.b ++ y }` copied `a` at each step, because `r` was still alive.
+3. **Ownership (not built).** A parameter that `++` consumes in the result is owned (fold lambdas, `String.concat`); `join` consumes its
+   list; NEST-1's read order knows `++`. Callers may pay more counts.
+
+Linear after slice 2 (200,000 steps cost at most 2.0 times the instructions of 100,000): append, prepend, both ends, a record with one or
+two String fields, `s ++ s`, an operand that is a view of the other (both sides), a second owner now and then, `endsWith` then append.
+Still quadratic: `List.foldl (\x acc -> acc ++ ..)`, `concat` and `join` in a fold, `String.cons`, Dict.update (all slice 3), and an old
+string kept at *every* step (by design).
+
+| cost of slice 2 | instructions |
+|---|---|
+| wordfreq | +0.14% |
+| short strings only | -1.1% |
+| self-hosted compiler on its own source, same C | +0.16% |
+| lisp, calc, unify, parse_json, n-body | 0.00% |
+
+The compiler's cycles: `bench/strgrow/time.sh` (6 layouts, through nq).
 
 ## Tests
 
-- `test_strgrow.c`: random operations against copies, work per byte, `right 300`. Passes with gcc, ASan/UBSan, FMN_DROP_ALL and wasm32;
-  finds four planted faults.
-- To do: threads, Windows, RcCheck mutations, `firmiana-tests/strgrow` as a gate step (against Elm, with a growth limit).
+- `runtime/test_strgrow.c`, `test_strgrow_mt.c`: random operations against copies, work per byte, `right 300`, strings that cross threads: gcc,
+  ASan/UBSan, FMN_DROP_ALL, ThreadSanitizer, wasm32, Windows (llvm-mingw, wine). `firmiana-tests/strgrow/faults.sh`: seven planted faults, all
+  found.
+- Gate step `strgrow`: 18 loops and 25 single calls equal to Elm's in nine builds, the growth limit for ten loops, quadratic with the switch.
+- `FIRMIANA_RC_MUTATE=bK` (`Rc/MutateGrow.hs`): 139 faults in `strgrow`, all rejected by RcCheck.
 
 ## What a review must attack
 
 1. `s ++ s`, or an operand that is a view of the other: does the second use always have its own count?
 2. The cache's release: is a count of 2 always owner plus cache?
 3. A `data` pointer that a kernel keeps across a call of user code.
-4. Threads (not tried): `realloc` of a block that crossed, another thread's cache.
+4. Threads: `realloc` of a block that crossed, another thread's cache.
 5. C code that keeps the pointer after a sync extern: forbidden already, but now it fails sooner.
 6. The bound on work when slides, views and growth mix.

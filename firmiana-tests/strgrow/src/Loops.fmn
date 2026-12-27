@@ -1,4 +1,8 @@
-module Loops exposing (Flags, run)
+module Loops exposing (Flags, R, run)
+
+-- STR-4: strings built in a loop. Every function takes the number of steps first. growth/Turns.fmn measures them, Grow.fmn compares short runs with
+-- Elm. `rec2` has both orders of the fields, `viewR` and `viewL` an operand that is a view of the other, `owners` keeps the old string at each
+-- step (it copies at each step, by design), `keep` only at four of them.
 
 import Dict exposing (Dict)
 
@@ -60,6 +64,57 @@ rec n r =
 
     else
         rec (n - 1) { r | s = r.s ++ "abcdefgh", n = r.n + 1 }
+
+
+rec2 : Int -> { a : String, b : String } -> { a : String, b : String }
+rec2 n r =
+    if n <= 0 then
+        r
+
+    else if modBy 2 n == 0 then
+        rec2 (n - 1) { r | a = r.a ++ "abcd", b = "xy" ++ r.b }
+
+    else
+        rec2 (n - 1) { b = r.b ++ "xy", a = "abcd" ++ r.a }
+
+
+double : Int -> String -> String
+double n s =
+    if String.length s >= n then
+        s
+
+    else
+        double n (s ++ s)
+
+
+viewR : Int -> String -> String
+viewR n s =
+    if n <= 0 then
+        s
+
+    else
+        viewR (n - 1) (s ++ String.right 300 s)
+
+
+viewL : Int -> String -> String
+viewL n s =
+    if n <= 0 then
+        s
+
+    else
+        viewL (n - 1) (String.left 300 s ++ s)
+
+
+keep : Int -> Int -> String -> List String -> List String
+keep every n s old =
+    if n <= 0 then
+        s :: old
+
+    else if modBy every n == 0 then
+        keep every (n - 1) (s ++ "abcdefgh") (s :: old)
+
+    else
+        keep every (n - 1) (s ++ "abcdefgh") old
 
 
 dict : Int -> Dict Int String -> Dict Int String
@@ -147,6 +202,25 @@ run f =
 
         "owners" ->
             owners f.n "" "" 0
+
+        "rec2" ->
+            let
+                r =
+                    rec2 f.n { a = "", b = "" }
+            in
+            hash r.a + hash r.b
+
+        "double" ->
+            hash (double (8 * f.n) "abcdefg")
+
+        "viewR" ->
+            hash (viewR (f.n // 8) (String.repeat 50 "abcdefgh"))
+
+        "viewL" ->
+            hash (viewL (f.n // 8) (String.repeat 50 "abcdefgh"))
+
+        "keep" ->
+            List.sum (List.map hash (keep (f.n // 4 + 1) f.n "" []))
 
         "readEnd" ->
             hash (readEnd f.n "")

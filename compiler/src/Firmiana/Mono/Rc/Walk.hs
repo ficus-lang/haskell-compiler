@@ -27,6 +27,7 @@ import Firmiana.Mono.Reuse
 import Firmiana.Mono.Rc.Base (Env, Live, RS(..), RM, Ctx(..), failRc, fresh, fvOf, fvNames, consumedAfter, closureValue, Use(..), useOf, staticValue, staticFn, isView, isAtom, aliasLetOn, stealOn, lateOn, specOn, reuseOn, leafRange)
 import Firmiana.Mono.Rc.LateArms (lateArms, settle)
 import Firmiana.Mono.Rc.Reuse (lateOk, renameLocal, takeCall)
+import Firmiana.Mono.Rc.StrGrow (growCall)
 import Firmiana.Mono.Rc.Tree (specTree)
 import Firmiana.Mono.ReuseTree (inOrder, treesOn)
 import Firmiana.Mono.ReuseYield (placeYield)
@@ -304,6 +305,9 @@ rcKernel ctx env live e name key args =
     -- Elm's && and || evaluate the second operand only when the first does not decide: that is an `if`
     ("elm/core:Basics.and", [a, b]) -> rcNode ctx env live (MExpr cls (MIf [(a, b)] (MExpr cls (MCtor "False" 0 (Key [])))))
     ("elm/core:Basics.or", [a, b]) -> rcNode ctx env live (MExpr cls (MIf [(a, MExpr cls (MCtor "True" 1 (Key [])))] b))
+    -- STR-4: `++` consumes the operands that die in it
+    _ | Just grow <- growCall ctx env live name key args ->
+      rcKernel ctx env live (MExpr cls (MCall (MExpr CUnit (MKernel grow (Key []))) args)) grow (Key []) args
     _ ->
       case kernelSig name key of
         Nothing -> failRc ("the kernel function " ++ name ++ " has no ownership signature") >> return e

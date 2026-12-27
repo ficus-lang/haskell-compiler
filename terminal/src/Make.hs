@@ -472,6 +472,9 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                                -- "dN" (PERF-borrow): the owner of a lent view is dropped before the call (Rc.rcMutateDrop)
                                                Just ('d' : digits) | Just k <- readMaybeInt digits ->
                                                  maybe (Left ["FIRMIANA_RC_MUTATE: there is no lent view number " ++ show k]) Right (Rc.rcMutateDrop k prog)
+                                               -- "bN" (STR-4): a wrong `++` that consumes an operand (Rc.rcMutateGrow)
+                                               Just ('b' : digits) | Just k <- readMaybeInt digits ->
+                                                 maybe (Left ["FIRMIANA_RC_MUTATE: there is no string growth fault number " ++ show k]) Right (Rc.rcMutateGrow k prog)
                                                -- "wN" (CLO-RET 2): the faults in the closures that return slots (Firmiana.Mono.UnboxClosureCheck.slotsMutate)
                                                Just ('w' : digits) | Just k <- readMaybeInt digits ->
                                                  maybe (Left ["FIRMIANA_RC_MUTATE: there is no closure slots fault number " ++ show k]) Right (UnboxClosureCheck.slotsMutate k prog)

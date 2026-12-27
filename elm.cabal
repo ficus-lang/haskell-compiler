@@ -422,6 +422,9 @@ executable fmn
         Firmiana.Mono.Rc.Reuse
         Firmiana.Mono.Rc.Mutate
         Firmiana.Mono.Rc.MutateDrop
+        Firmiana.Mono.Rc.MutateGrow
+        Firmiana.Mono.Rc.StrGrow
+        Firmiana.Mono.StrAppend
         Firmiana.Mono.Rc.MutateTree
         Firmiana.Mono.Rc.MutateIndex
         Firmiana.Mono.Rc.MutateKeep

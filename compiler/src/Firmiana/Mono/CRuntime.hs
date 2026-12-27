@@ -9,6 +9,8 @@ module Firmiana.Mono.CRuntime
   , jsArrayRuntimeMt
   , stringRuntime
   , stringRuntimeMt
+  , strGrowRuntime
+  , strGrowRuntimeMt
   , fdlibmRuntime
   , jsonRuntime
   , bytesRuntime
@@ -119,6 +121,18 @@ stringRuntime =
 stringRuntimeMt :: String
 stringRuntimeMt =
   $(embedFilesMt [ "runtime/fmn_case.h", "runtime/fmn_strview.h", "runtime/fmn_ustring.h", "runtime/fmn_parser.h" ])
+
+
+-- STR-4: `++` that consumes an operand (Firmiana.Mono.Rc.StrGrow), after the String runtime when the program has that: emitted only by
+-- programs that call it
+strGrowRuntime :: String
+strGrowRuntime =
+  $(embedFiles [ "runtime/fmn_strgrow.h" ])
+
+
+strGrowRuntimeMt :: String
+strGrowRuntimeMt =
+  $(embedFilesMt [ "runtime/fmn_strgrow.h" ])
 
 
 -- the Float functions of V8 (fdlibm), decision L18: emitted only by programs that call one of them

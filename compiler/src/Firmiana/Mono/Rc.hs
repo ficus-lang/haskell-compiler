@@ -10,6 +10,7 @@ module Firmiana.Mono.Rc
   , rcMutateView
   , rcMutateUnpack
   , rcMutateDrop
+  , rcMutateGrow
   , rcMutateTree
   , rcMutateIndex
   , rcMutateKeep
@@ -50,6 +51,7 @@ module Firmiana.Mono.Rc
 --   * Reuse      late reuse and take calls;
 --   * Mutate     the deliberate faults that test Firmiana.Mono.RcCheck;
 --   * MutateDrop the owner of a lent view dropped before the call (the same purpose);
+--   * StrGrow    STR-4: the operands that `++` consumes; MutateGrow, its faults;
 --   * Walk       the walk that inserts the counts (one mutually recursive group);
 --   * Top        the pass over a program and its definitions;
 --   * TokenCall  REUSE-2 2f, after the pass: a reuse token goes to the callee that builds the node.
@@ -57,6 +59,7 @@ module Firmiana.Mono.Rc
 
 import Firmiana.Mono.Rc.Mutate (rcMutate, rcMutateS6, rcMutateSplit, rcMutateView, rcMutateUnpack)
 import Firmiana.Mono.Rc.MutateDrop (rcMutateDrop)
+import Firmiana.Mono.Rc.MutateGrow (rcMutateGrow)
 import Firmiana.Mono.Rc.MutateIndex (rcMutateIndex)
 import Firmiana.Mono.Rc.MutateKeep (rcMutateKeep)
 import Firmiana.Mono.Rc.MutateLate (rcMutateLate)

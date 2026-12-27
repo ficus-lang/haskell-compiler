@@ -1024,6 +1024,10 @@ kernelCall info cls name key args =
                   emit (classType cls ++ " " ++ t ++ " = {0};")
                   emit ("fmn_todo(" ++ msg ++ ");")
                   return t
+            -- STR-4 (runtime/fmn_strgrow.h): the kernels of the Rc pass that consume an operand
+            ("firmiana:String.appendL", [a, b]) -> return ("fmn_str_append_l(" ++ a ++ ", " ++ b ++ ")")
+            ("firmiana:String.appendR", [a, b]) -> return ("fmn_str_append_r(" ++ a ++ ", " ++ b ++ ")")
+            ("firmiana:String.appendLR", [a, b]) -> return ("fmn_str_append_lr(" ++ a ++ ", " ++ b ++ ")")
             ("elm/core:String.append", [a, b]) -> return ("fmn_str_append(" ++ a ++ ", " ++ b ++ ")")
             ("elm/core:String.contains", [a, b]) -> return ("fmn_us_contains(" ++ a ++ ", " ++ b ++ ")")
             ("elm/core:String.startsWith", [a, b]) -> return ("fmn_us_starts_with(" ++ a ++ ", " ++ b ++ ")")
