@@ -1,0 +1,149 @@
+module Main exposing (main)
+
+-- H22-3: the exact Float kernels (+ - * / sqrt, comparison, conversion). run.py prints a finite Float as <float>, so the values
+-- are also observed as Int and Bool; static.py verify mode compares the bits of every static Float with the run time's.
+-- STATIC arithmetic
+-- STATIC roots
+-- STATIC constants
+-- STATIC converted
+-- KEPT infinite NaN or infinite
+-- KEPT notNumber NaN or infinite
+-- PROBE arithmetic_again List.map (\x -> x * 3) arithmetic
+-- PROBE negZero_inverse List.map (\x -> 1 / x) zeros
+
+
+arithmetic : List Float
+arithmetic =
+    [ 0.1 + 0.2, 1.0e16 + 1 - 1.0e16, 3 * 0.1, -2.5 * 4, 1 / 3, 2 / 3, 1.0e300 * 1.0e-300, 4.9e-324 / 2, -(1.5) ]
+
+
+zeros : List Float
+zeros =
+    [ 0, -0.0, negate 0.0, 0.0 * -1, -0.0 + 0.0, -0.0 - 0.0, 0 / -1, sqrt -0.0 ]
+
+
+zeroSigns : List Bool
+zeroSigns =
+    List.map (\x -> isInfinite (x * 1.0e308 * 10)) zeros
+
+
+roots : List Float
+roots =
+    [ sqrt 2, sqrt 0.5, sqrt 1.0e300, sqrt 5.0e-324, sqrt 144 ]
+
+
+constants : List Float
+constants =
+    [ pi, e, pi * pi, e / pi ]
+
+
+converted : List Float
+converted =
+    [ toFloat 0, toFloat -7, toFloat 9007199254740993, toFloat 9223372036854775807 ]
+
+
+bits : List Int
+bits =
+    List.map (\x -> round (x * 1.0e15)) arithmetic
+
+
+rootBits : List Int
+rootBits =
+    List.map (\x -> round (x * 1.0e15)) (roots ++ constants)
+
+
+halves : List Float
+halves =
+    [ 0, 0.5, -0.5, 1.5, -1.5, 2.5, -2.5, 0.49999999999999994, -0.49999999999999994, 4503599627370495.5, 1.0e19, -1.0e19, 1.0e300, -1.0e300 ]
+
+
+rounded : List Int
+rounded =
+    List.map round halves
+
+
+floors : List Int
+floors =
+    List.map floor halves
+
+
+ceilings : List Int
+ceilings =
+    List.map ceiling halves
+
+
+truncated : List Int
+truncated =
+    List.map truncate halves
+
+
+nanInts : List Int
+nanInts =
+    [ round (sqrt -1), floor (sqrt -1), ceiling (sqrt -1), truncate (sqrt -1) ]
+
+
+infinite : Float
+infinite =
+    1.0e308 * 10
+
+
+notNumber : Float
+notNumber =
+    sqrt -1
+
+
+kinds : List Bool
+kinds =
+    [ isNaN notNumber, isNaN infinite, isNaN 1, isInfinite infinite, isInfinite -infinite, isInfinite notNumber, isInfinite 1 ]
+
+
+compared : Float -> Float -> List Bool
+compared a b =
+    [ a < b, a <= b, a > b, a >= b, a == b, a /= b ]
+
+
+comparisons : List (List Bool)
+comparisons =
+    [ compared 1 2
+    , compared 2 1
+    , compared -0.0 0.0
+    , compared (sqrt -1) 1
+    , compared 1 (sqrt -1)
+    , compared (sqrt -1) (sqrt -1)
+    , compared infinite infinite
+    , compared -infinite infinite
+    ]
+
+
+orders : List Order
+orders =
+    [ compare 1.0 2.0, compare 2.0 1.0, compare -0.0 0.0, compare (sqrt -1) 1, compare 1 (sqrt -1), compare (sqrt -1) (sqrt -1) ]
+
+
+nested : List Bool
+nested =
+    [ ( 1, 2.5 ) == ( 1, 2.5 ), [ -0.0 ] == [ 0.0 ], [ 1.0, 2.0 ] == [ 1.0 ], ( 1.5, "a" ) /= ( 1.5, "b" ) ]
+
+
+nestedOrders : List Order
+nestedOrders =
+    [ compare ( 1.5, 1 ) ( 1.5, 2 ), compare [ 2.0 ] [ 1.0, 3.0 ], compare [ -0.0 ] [ 0.0 ] ]
+
+
+extremes : ( Float, Float, Float )
+extremes =
+    ( max 1.5 2.5, min -0.0 0.0, abs -3.5 )
+
+
+clamped : List Int
+clamped =
+    [ round (clamp 0 1 1.5), round (abs -2.5), round (max -1.5 -2.5) ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( (), Cmd.none )
+        , update = \_ _ -> ( (), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

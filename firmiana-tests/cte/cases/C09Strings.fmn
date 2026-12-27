@@ -1,0 +1,222 @@
+module Main exposing (main)
+
+-- H22-3: the String and Char kernels and `++` (run.py: the evaluator against the program; static.py: the results as static data).
+-- Positions are UTF-16 units, a character is a code point, strings order by code point.
+-- STATIC pieces
+-- STATIC wordList
+-- STATIC lineList
+-- STATIC positions
+-- STATIC numbers
+-- STATIC built
+-- STATIC mapped
+-- PROBE pieces_again String.join "|" pieces
+-- PROBE built_again String.toUpper (String.join "" built)
+
+
+smile : String
+smile =
+    "a\u{1F600}b"
+
+
+lengths : List Int
+lengths =
+    [ String.length "", String.length "abc", String.length smile, String.length "\u{00E9}\u{20AC}\u{FFFF}" ]
+
+
+slices : List String
+slices =
+    [ String.slice 1 3 smile
+    , String.slice 0 2 smile
+    , String.slice 2 4 smile
+    , String.slice -1 99 smile
+    , String.slice -99 -3 smile
+    , String.slice 3 1 smile
+    , String.slice 0 0 ""
+    , String.left 2 "hello"
+    , String.right 2 "hello"
+    , String.dropLeft -1 "hello"
+    , String.dropRight 2 smile
+    ]
+
+
+built : List String
+built =
+    [ String.cons 'x' "yz", String.cons '\u{1F600}' "", String.append "a\u{0000}" "b", "con" ++ "cat" ++ "", String.repeat 3 "ab" ]
+
+
+joined : List String
+joined =
+    [ String.join ", " [ "a", "b", "c" ], String.join "-" [], String.join "-" [ "one" ], String.join "" [ "", "", "" ], String.concat [ "x", "y" ] ]
+
+
+pieces : List String
+pieces =
+    String.split "," "a,b,,c,"
+
+
+splits : List (List String)
+splits =
+    [ String.split "," "", String.split "" "ab\u{1F600}", String.split "" "", String.split "aa" "aaaaa", String.split "x" "abc", String.split "abc" "abc" ]
+
+
+wordList : List String
+wordList =
+    String.words "  one\ttwo\nthree\u{00A0}four\u{3000}five  "
+
+
+blankWords : List (List String)
+blankWords =
+    [ String.words "", String.words "   ", String.words "x" ]
+
+
+lineList : List String
+lineList =
+    String.lines "a\r\nb\rc\n\nd\r\n"
+
+
+emptyLines : List (List String)
+emptyLines =
+    [ String.lines "", String.lines "\n", String.lines "\r\n\r" ]
+
+
+positions : List Int
+positions =
+    String.indexes "aa" "aaaaab\u{1F600}aa"
+
+
+otherPositions : List (List Int)
+otherPositions =
+    [ String.indices "b" smile, String.indexes "" "abc", String.indexes "abc" "ab", String.indexes "\u{1F600}" "\u{1F600}\u{1F600}" ]
+
+
+tests : List Bool
+tests =
+    [ String.contains "" ""
+    , String.contains "bc" "abcd"
+    , String.contains "bd" "abcd"
+    , String.startsWith "" "a"
+    , String.startsWith "ab" "abc"
+    , String.startsWith "abc" "ab"
+    , String.endsWith "" ""
+    , String.endsWith "\u{1F600}b" smile
+    , String.endsWith "a" smile
+    ]
+
+
+reversed : List String
+reversed =
+    [ String.reverse smile, String.reverse "", String.reverse "ab\r\n" ]
+
+
+spaces : String
+spaces =
+    "\u{2003} \t x y \n\u{FEFF}"
+
+
+trimmed : List String
+trimmed =
+    [ String.trim spaces, String.trimLeft spaces, String.trimRight spaces, String.trim "   ", String.trim "\u{200B}a\u{200B}" ]
+
+
+cased : List String
+cased =
+    [ String.toUpper "Hello, World! 09_", String.toLower "Hello, World! 09_", String.toUpper "", String.toLower "ABC\u{007F}" ]
+
+
+numbers : List (Maybe Int)
+numbers =
+    List.map String.toInt
+        [ "0", "12", "+3", "-0", "-45", "00012", "", "+", "-", "1a", "a1", " 1", "1 ", "1.5", "0x1F", "--1", "9223372036854775807", "9223372036854775808", "-9223372036854775808", "-9223372036854775809", "99999999999999999999", "\u{0661}" ]
+
+
+minInt : Int
+minInt =
+    -9223372036854775807 - 1
+
+
+decimals : List String
+decimals =
+    [ String.fromInt 0, String.fromInt -7, String.fromInt 9223372036854775807, String.fromInt minInt ]
+
+
+fromChars : List String
+fromChars =
+    [ String.fromList [ 'a', '\u{1F600}', 'b' ], String.fromList [], String.fromList (String.toList smile), String.fromChar 'z' ]
+
+
+heads : List (Maybe ( Char, String ))
+heads =
+    [ String.uncons "", String.uncons "a", String.uncons smile, String.uncons "\u{1F600}x" ]
+
+
+mapped : String
+mapped =
+    String.map Char.toUpper "ab\u{1F600}c"
+
+
+filtered : List String
+filtered =
+    [ String.filter Char.isDigit "a1b22c", String.filter (\c -> c /= '\u{1F600}') smile, String.filter (\_ -> True) "" ]
+
+
+isSmile : Char -> Bool
+isSmile c =
+    c == '\u{1F600}'
+
+
+quantified : List Bool
+quantified =
+    [ String.any isSmile smile
+    , String.any isSmile "abc"
+    , String.any isSmile ""
+    , String.all isSmile ""
+    , String.all isSmile "\u{1F600}\u{1F600}"
+    , String.all isSmile smile
+    , String.any (\c -> modBy 0 (Char.toCode c) == 0 || c == 'a') ""
+    ]
+
+
+folds : List String
+folds =
+    [ String.foldl String.cons "" smile, String.foldr String.cons "" smile, String.foldl String.cons "z" "" ]
+
+
+codeSum : Int
+codeSum =
+    String.foldl (\c n -> n * 31 + Char.toCode c) 0 smile + String.foldr (\c n -> n * 7 + Char.toCode c) 1 smile
+
+
+charCases : List Char
+charCases =
+    [ Char.toUpper 'a', Char.toUpper 'Z', Char.toUpper '1', Char.toLower 'Q', Char.toLower '_', Char.toLocaleUpper 'z' ]
+
+
+ordered : List Order
+ordered =
+    [ compare "" ""
+    , compare "" "a"
+    , compare "ab" "a"
+    , compare "abc" "abd"
+    , compare "Z" "a"
+    , compare "\u{FFFF}" "\u{1F600}"
+    , compare "\u{00E9}" "z"
+    ]
+
+
+stringTests : List Bool
+stringTests =
+    [ "abc" < "abd", "b" > "abc", "" <= "", "a" >= "b", smile == "a\u{1F600}b", smile /= "ab", ( "a", 1 ) == ( "a", 1 ), [ "x" ] == [ "y" ] ]
+
+
+pairOrder : Order
+pairOrder =
+    compare [ ( "b", 1 ), ( "a", 2 ) ] [ ( "b", 1 ), ( "a", 3 ) ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( (), Cmd.none )
+        , update = \_ _ -> ( (), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

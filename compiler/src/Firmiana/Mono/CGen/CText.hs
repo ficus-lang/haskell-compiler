@@ -200,11 +200,18 @@ wordMk c v =
 literal :: Class -> MLit -> CG String
 literal cls l =
   case l of
-    LInt n -> return (if cls == CF64 then show (fromIntegral n :: Double) else if cls == CEnum then show n else "INT64_C(" ++ show n ++ ")")
-    LFloat x -> return (show x)
+    LInt n -> return (if cls == CF64 then signed (show (fromIntegral n :: Double)) else if cls == CEnum then show n else "INT64_C(" ++ show n ++ ")")
+    LFloat x -> return (signed (show x))
     LChar c -> return ("UINT32_C(" ++ show c ++ ")")
     LUnit -> return "0"
     LString s -> staticLiteral s
+
+
+-- | a negative Float (H22-3: the evaluator makes them; a program's own literals are not negative) in parentheses, so that a `-`
+-- before it is no `--`
+signed :: String -> String
+signed text =
+  if take 1 text == "-" then "(" ++ text ++ ")" else text
 
 
 -- a string literal is a static immortal object (one per text), counted like any other object

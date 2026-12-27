@@ -385,6 +385,12 @@ executable fmn
         Firmiana.Mono.Hoist
         Firmiana.Mono.Erase
         Firmiana.Mono.Eval
+        Firmiana.Mono.Eval.State
+        Firmiana.Mono.Eval.Real
+        Firmiana.Mono.Eval.Text
+        Firmiana.Mono.Eval.Strings
+        Firmiana.Mono.Eval.Vectors
+        Firmiana.Mono.Eval.Higher
         Firmiana.Mono.Cte
         Firmiana.Mono.Eval.Value
         Firmiana.Mono.Eval.Kernels
@@ -529,6 +535,7 @@ executable fmn
         Firmiana.Mono.CGen.Values
         Firmiana.Mono.CGen.VectorHelpers
         Firmiana.Mono.CGen.StaticData
+        Firmiana.Mono.CGen.StaticVector
         Firmiana.Mono.CGen.Compare
         Firmiana.Mono.CGen.JsonEq
         Firmiana.Mono.CGen.Pattern

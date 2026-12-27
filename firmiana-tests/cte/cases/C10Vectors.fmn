@@ -1,0 +1,267 @@
+module Main exposing (main)
+
+-- H22-3: the Vector kernels and static vectors (run.py: the evaluator against the program; static.py: the static data, and the
+-- PROBE lines update the static vectors at run time: a static vector is never unique, so every update is a copy).
+-- STATIC ints
+-- STATIC floats
+-- STATIC chars
+-- STATIC bools
+-- STATIC words
+-- STATIC shorts
+-- STATIC wides
+-- STATIC strings
+-- STATIC pairs
+-- STATIC records
+-- STATIC nested
+-- STATIC shapes
+-- STATIC held
+-- STATIC none
+-- STATIC noStrings
+-- STATIC sorted
+-- STATIC names
+-- WORD64 wides
+-- PROBE set_ints ( Vector.toList (Vector.set 0 99 ints), Vector.toList ints )
+-- PROBE swap_ints ( Vector.toList (Vector.swap 0 1 ints), Vector.toList ints )
+-- PROBE push_ints ( Vector.toList (Vector.push 7 ints), Vector.length ints )
+-- PROBE update_ints ( Vector.toList (Vector.update 1 negate ints), Vector.toList ints )
+-- PROBE append_ints Vector.toList (Vector.append ints ints)
+-- PROBE slice_ints ( Vector.toList (Vector.slice 1 -1 ints), Vector.toList (Vector.slice 0 99 ints) )
+-- PROBE sort_ints ( Vector.toList (Vector.sort ints), Vector.toList ints )
+-- PROBE with_ints ( Vector.toList (Vector.sortWith (\a b -> compare b a) ints), Vector.toList ints )
+-- PROBE filter_ints Vector.toList (Vector.filter (\n -> n > 1) ints)
+-- PROBE floats_again ( Vector.toList floats, Vector.toList (Vector.map (\x -> 1 / x) floats) )
+-- PROBE set_strings ( Vector.toList (Vector.set 0 "z" strings), Vector.toList strings )
+-- PROBE push_strings ( Vector.toList (Vector.push ("q" ++ "r") strings), Vector.toList strings )
+-- PROBE sort_strings ( Vector.toList (Vector.sort strings), Vector.toList strings )
+-- PROBE set_records ( Vector.toList (Vector.set 1 { name = "Zed", age = 1 } records), Vector.toList records )
+-- PROBE set_nested ( Vector.toList (Vector.map Vector.toList (Vector.update 0 (Vector.push 5) nested)), Vector.toList (Vector.map Vector.toList nested) )
+-- PROBE push_none ( Vector.toList (Vector.push 1 none), Vector.toList (Vector.push "a" noStrings), Vector.length none )
+-- PROBE words_sum Vector.foldl (\w n -> Word8.toInt w + n) 0 words
+-- PROBE wides_again Vector.toList (Vector.set 0 1 wides)
+-- PROBE held_again Vector.toList (Vector.push 4 held.items)
+
+import Int16 exposing (Int16)
+import Vector exposing (Vector)
+import Word64 exposing (Word64)
+import Word8 exposing (Word8)
+
+
+type Shape
+    = Dot
+    | Line Int Int
+    | Named String
+
+
+type alias Person =
+    { name : String, age : Int }
+
+
+ints : Vector Int
+ints =
+    Vector.fromList [ 3, 1, 2, -5, 9223372036854775807 ]
+
+
+floats : Vector Float
+floats =
+    Vector.fromList [ 1.5, -0.0, 0.0, 0.1 + 0.2, 1.0e300, 5.0e-324 ]
+
+
+chars : Vector Char
+chars =
+    Vector.fromList [ 'a', '\u{1F600}', 'b' ]
+
+
+bools : Vector Bool
+bools =
+    Vector.fromList [ True, False, True ]
+
+
+words : Vector Word8
+words =
+    Vector.fromList [ 255, 0, 7 ]
+
+
+shorts : Vector Int16
+shorts =
+    Vector.fromList [ -32768, 32767, 5 ]
+
+
+wides : Vector Word64
+wides =
+    Vector.fromList [ -1, 2 ]
+
+
+strings : Vector String
+strings =
+    Vector.fromList [ "b", "", "a\u{1F600}" ]
+
+
+pairs : Vector ( Int, Bool )
+pairs =
+    Vector.fromList [ ( 1, True ), ( 2, False ) ]
+
+
+records : Vector Person
+records =
+    Vector.fromList [ { name = "Ann", age = 40 }, { name = "Bob", age = 30 } ]
+
+
+nested : Vector (Vector Int)
+nested =
+    Vector.fromList [ Vector.fromList [ 1 ], Vector.empty, Vector.repeat 3 8 ]
+
+
+shapes : Vector Shape
+shapes =
+    Vector.fromList [ Dot, Line 1 2, Named "n" ]
+
+
+held : { tag : String, items : Vector Int }
+held =
+    { tag = "held", items = Vector.fromList [ 1, 2, 3 ] }
+
+
+none : Vector Int
+none =
+    Vector.empty
+
+
+noStrings : Vector String
+noStrings =
+    Vector.fromList []
+
+
+reserved : Vector Int
+reserved =
+    Vector.push 1 (Vector.withCapacity 10)
+
+
+noRoom : Vector Int
+noRoom =
+    Vector.withCapacity -3
+
+
+singles : ( Vector Int, Vector String )
+singles =
+    ( Vector.singleton 4, Vector.singleton "s" )
+
+
+lengths : List Int
+lengths =
+    [ Vector.length ints, Vector.length none, Vector.length (Vector.repeat 1000 'x') ]
+
+
+gets : List (Maybe Int)
+gets =
+    [ Vector.get 0 ints, Vector.get 4 ints, Vector.get 5 ints, Vector.get -1 ints, Vector.get 0 none ]
+
+
+sets : List (Vector Int)
+sets =
+    [ Vector.set 0 100 ints, Vector.set 4 100 ints, Vector.set 5 100 ints, Vector.set -1 100 ints, Vector.set 0 1 none ]
+
+
+updates : List (Vector Int)
+updates =
+    [ Vector.update 2 (\n -> n * 10) ints, Vector.update 9 (\n -> modBy n 0) ints ]
+
+
+swaps : List (Vector Int)
+swaps =
+    [ Vector.swap 0 3 ints, Vector.swap 1 1 ints, Vector.swap 0 5 ints, Vector.swap -1 0 ints ]
+
+
+filtered : Vector Int
+filtered =
+    Vector.filter (\n -> n > 0) ints
+
+
+mappedOnes : Vector String
+mappedOnes =
+    Vector.map String.fromInt ints
+
+
+indexed : Vector Int
+indexed =
+    Vector.indexedMap (\i n -> i * 1000 + n) (Vector.fromList [ 5, 6 ])
+
+
+slices : List (Vector Int)
+slices =
+    [ Vector.slice 1 3 ints, Vector.slice -2 99 ints, Vector.slice 0 -4 ints, Vector.slice 3 1 ints, Vector.slice -99 99 ints, Vector.slice 7 9 ints ]
+
+
+appended : List (Vector String)
+appended =
+    [ Vector.append strings strings, Vector.append Vector.empty strings, Vector.append strings Vector.empty ]
+
+
+repeats : List (Vector String)
+repeats =
+    [ Vector.repeat 3 "r", Vector.repeat 0 "r", Vector.repeat -5 "r" ]
+
+
+listed : List Int
+listed =
+    Vector.toList ints ++ Vector.toList none
+
+
+indexedList : List ( Int, String )
+indexedList =
+    Vector.toIndexedList strings
+
+
+sorted : Vector Int
+sorted =
+    Vector.sort ints
+
+
+sortedOthers : ( Vector String, Vector Char, Vector ( Int, Char ) )
+sortedOthers =
+    ( Vector.sort strings, Vector.sort chars, Vector.sort (Vector.fromList [ ( 2, 'a' ), ( 1, 'b' ), ( 2, 'A' ), ( 1, 'b' ) ]) )
+
+
+sortedLists : Vector (List Int)
+sortedLists =
+    Vector.sort (Vector.fromList [ [ 2 ], [ 1, 3 ], [], [ 1 ] ])
+
+
+-- -0.0 and 0.0 are equal in `compare`: the stable sort keeps their order
+sortedZeros : Vector Float
+sortedZeros =
+    Vector.sort (Vector.fromList [ 1.0, 0.0, -0.0, -1.0 ])
+
+
+zeroSigns : List Bool
+zeroSigns =
+    List.map (\x -> sqrt x == 0 && x >= 0) (Vector.toList sortedZeros)
+
+
+-- sortBy goes through sortPerm; equal keys keep their order
+names : Vector String
+names =
+    Vector.map .name (Vector.sortBy .age (Vector.fromList [ { name = "c", age = 2 }, { name = "a", age = 1 }, { name = "b", age = 2 }, { name = "d", age = 1 } ]))
+
+
+sums : ( Int, List Int )
+sums =
+    ( Vector.foldl (\n acc -> acc * 3 + n) 0 ints, Vector.foldr (::) [] ints )
+
+
+built : Vector Int
+built =
+    Vector.initialize 50 (\i -> i * i)
+
+
+empties : List Bool
+empties =
+    [ Vector.isEmpty none, Vector.isEmpty ints ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( (), Cmd.none )
+        , update = \_ _ -> ( (), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

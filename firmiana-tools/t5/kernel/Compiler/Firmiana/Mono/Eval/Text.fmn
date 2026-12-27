@@ -1,0 +1,151 @@
+module Compiler.Firmiana.Mono.Eval.Text exposing
+    ( units, slice, join, split, splitWords, splitLines, indexes, contains, startsWith, endsWith, reverseText
+    , trimBoth, trimStart, trimEnd, toIntText, upperAscii, lowerAscii, upperCode, lowerCode, codes, ofCodes, consCode, orderText
+    )
+
+-- compiler/src/Firmiana/Mono/Eval/Text.hs (kernel, by hand; H22-3): the String kernels themselves, so the self-hosted compiler's
+-- evaluator computes what the compiled program computes. The case mappings answer Nothing outside ASCII, as the Haskell module does.
+
+
+units : String -> Int
+units text =
+    String.length text
+
+
+slice : Int -> Int -> String -> String
+slice from to text =
+    String.slice from to text
+
+
+join : String -> List String -> String
+join sep pieces =
+    String.join sep pieces
+
+
+split : String -> String -> List String
+split sep text =
+    String.split sep text
+
+
+splitWords : String -> List String
+splitWords text =
+    String.words text
+
+
+splitLines : String -> List String
+splitLines text =
+    String.lines text
+
+
+indexes : String -> String -> List Int
+indexes sub text =
+    String.indexes sub text
+
+
+contains : String -> String -> Bool
+contains sub text =
+    String.contains sub text
+
+
+startsWith : String -> String -> Bool
+startsWith sub text =
+    String.startsWith sub text
+
+
+endsWith : String -> String -> Bool
+endsWith sub text =
+    String.endsWith sub text
+
+
+reverseText : String -> String
+reverseText text =
+    String.reverse text
+
+
+trimBoth : String -> String
+trimBoth text =
+    String.trim text
+
+
+trimStart : String -> String
+trimStart text =
+    String.trimLeft text
+
+
+trimEnd : String -> String
+trimEnd text =
+    String.trimRight text
+
+
+toIntText : String -> Maybe Int
+toIntText text =
+    String.toInt text
+
+
+ascii : String -> Bool
+ascii text =
+    String.all (\c -> Char.toCode c < 128) text
+
+
+upperAscii : String -> Maybe String
+upperAscii text =
+    if ascii text then
+        Just (String.toUpper text)
+
+    else
+        Nothing
+
+
+lowerAscii : String -> Maybe String
+lowerAscii text =
+    if ascii text then
+        Just (String.toLower text)
+
+    else
+        Nothing
+
+
+upperCode : Int -> Maybe Int
+upperCode c =
+    if c >= 128 then
+        Nothing
+
+    else
+        Just (Char.toCode (Char.toUpper (Char.fromCode c)))
+
+
+lowerCode : Int -> Maybe Int
+lowerCode c =
+    if c >= 128 then
+        Nothing
+
+    else
+        Just (Char.toCode (Char.toLower (Char.fromCode c)))
+
+
+codes : String -> List Int
+codes text =
+    List.map Char.toCode (String.toList text)
+
+
+ofCodes : List Int -> String
+ofCodes list =
+    String.fromList (List.map Char.fromCode list)
+
+
+consCode : Int -> String -> String
+consCode c text =
+    String.cons (Char.fromCode c) text
+
+
+orderText : String -> String -> Int
+orderText a b =
+    case compare a b of
+        LT ->
+            -1
+
+        EQ ->
+            0
+
+        GT ->
+            1

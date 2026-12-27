@@ -6,6 +6,7 @@ module Firmiana.Mono.Eval.Value
   , render
   , renderArg
   , isCell
+  , hasNaN
   )
   where
 
@@ -22,12 +23,14 @@ module Firmiana.Mono.Eval.Value
 --     layout and Debug.toString); a tuple is its components.
 --   * a closure is the lifted clone with the environment it was made in (the specializer's lifted lambdas and partial
 --     applications read their free variables from the enclosing clone) and the arguments given so far.
--- Strings are held as their characters; H22-3 decides the representation of its String kernels (UTF-16 lengths).
+-- Strings are held as their characters (code points); the String kernels count UTF-16 units (Firmiana.Mono.Eval.Text). A Vector
+-- is its element key, its length and its elements by index (H22-3, Firmiana.Mono.Eval.Vectors).
 
 
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 
+import Firmiana.Mono.Class (Key)
 import Firmiana.Mono.Ir (CloneId(..))
 
 
@@ -45,6 +48,7 @@ data Value
   | VTuple [Value]
   | VRecord [(String, Value)]          -- by field name, shorter names first, then alphabetically (Mono's order)
   | VList [Value]
+  | VVec Key Int (Map.Map Int Value)   -- the element key, the length, the elements by index
   | VClo CloneId Env [Value]           -- the clone, the environment of its creation, the arguments given so far
 
 
@@ -56,6 +60,20 @@ isCell v =
     VTuple _ -> True
     VRecord _ -> True
     VClo _ _ _ -> True
+    VVec _ _ _ -> True
+    _ -> False
+
+
+-- | a NaN somewhere in the value (`==` then has the runtime's identity shortcut, and a sort no order)
+hasNaN :: Value -> Bool
+hasNaN v =
+  case v of
+    VFloat d -> isNaN d
+    VCtor _ _ vs -> any hasNaN vs
+    VTuple vs -> any hasNaN vs
+    VRecord fs -> any (\(_, x) -> hasNaN x) fs
+    VList vs -> any hasNaN vs
+    VVec _ _ m -> any hasNaN (Map.elems m)
     _ -> False
 
 
@@ -78,6 +96,7 @@ render v =
     VRecord fs -> "{ " ++ List.intercalate ", " [ k ++ " = " ++ render x | (k, x) <- fs ] ++ " }"
     VList vs -> "[" ++ List.intercalate "," (map render vs) ++ "]"
     VClo _ _ _ -> "<function>"
+    VVec _ _ m -> "Vector.fromList [" ++ List.intercalate "," (map render (Map.elems m)) ++ "]"
 
 
 -- | the argument of a constructor: in parentheses unless it starts with { ( [ < or " or has no space (fmn_sb_wrap_arg)
@@ -92,8 +111,8 @@ unqualified name =
   reverse (takeWhile (/= '.') (reverse name))
 
 
--- | a Float only where the text is certain without JavaScript's shortest digits: NaN (H22-3 brings the rest, through the
--- runtime's own algorithm; the T5 subset compares no Double, R17)
+-- | a Float only where the text is certain without JavaScript's shortest digits: NaN (verify mode compares the bits of the
+-- static data; the T5 subset compares no Double, R17)
 renderFloat :: Double -> String
 renderFloat d =
   if isNaN d then "NaN" else "<float>"

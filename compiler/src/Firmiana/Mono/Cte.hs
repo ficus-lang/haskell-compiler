@@ -20,7 +20,8 @@ module Firmiana.Mono.Cte
 --     temporary first, so that no let is ever in the scope of another let of the same name.
 -- A result that holds a closure is used only with FIRMIANA_CTE_CLOSURES=1: Known specialises on the closures it then sees, which made
 -- the compiler's own C 20% larger and its build 1.5 GB bigger (docs/notes/H22-2.md); the default leaves such a value as it was.
--- A Vector cannot be a result yet: the evaluator of H22-1 has no Vector value (its kernels are H22-3).
+-- A Vector (H22-3) is the call of `Vector.fromList` with its element key and the list of its elements; CGen.StaticData makes the
+-- static vector of that shape (CGen.StaticVector).
 --
 -- The classes of a residual are not in the evaluator's values; they are derived from the value's shape, the way the specializer
 -- assigns them (Firmiana.Mono.Spec.Types.classOfM): Int and every sized integer i64, Float f64, Char u32, Bool enum, unit; strings,
@@ -158,6 +159,7 @@ holdsClo v =
     VTuple vs -> any holdsClo vs
     VRecord fs -> any (holdsClo . snd) fs
     VList vs -> any holdsClo vs
+    VVec _ _ m -> any holdsClo (Map.elems m)
     _ -> False
 
 
@@ -200,6 +202,7 @@ classOf cx v =
     VUnit -> Right CUnit
     VStr _ -> Right CRef
     VList _ -> Right CRef
+    VVec _ _ _ -> Right CRef
     VClo _ _ _ -> Right CRef
     VCtor _ _ (_ : _) -> Right CRef
     VCtor name tag [] ->
@@ -237,6 +240,9 @@ residual cx tmp v =
         VList vs ->
           do  (rs, tmp') <- residuals tmp vs
               Right (MExpr cls (MList rs), tmp')
+        VVec key _ m ->
+          do  (rs, tmp') <- residuals tmp (Map.elems m)
+              Right (MExpr cls (MCall (MExpr CRef (MKernel "elm/core:Vector.fromList" key)) [MExpr CRef (MList rs)]), tmp')
         VClo c env held
           | not (null held) -> Left "a partial application"
           | otherwise -> closure c env tmp
@@ -286,6 +292,7 @@ sizeOf cx v =
     VTuple vs -> sum (map inner vs)
     VRecord fs -> sum (map (inner . snd) fs)
     VList vs -> sum (map (\x -> 24 + inner x) vs)
+    VVec _ n m -> 40 + 8 * n + sum (map (sizeOf cx) (Map.elems m))
     VClo c env _ -> 16 + sum [ 8 + maybe 0 inner (Map.lookup n env) | (n, _) <- Map.findWithDefault [] c (rCaps cx) ]
     _ -> 0
   where

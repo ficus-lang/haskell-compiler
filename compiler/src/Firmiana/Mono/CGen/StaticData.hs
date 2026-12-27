@@ -23,7 +23,8 @@ module Firmiana.Mono.CGen.StaticData
 -- of Firmiana.Mono.Layout: a constructor and a list cell as the generator lays them out (fmn_o_*), a struct held as a reference in a box
 -- (FMN_TAG_BOX), a closure as { header, code, captured leaves } (the layout of the closure's fmn_k_* type, under a name of its own,
 -- fmn_cs_*). Strings are the static literals (staticLiteral), nullary constructors fmn_nul<tag>, a closure without captures its
--- static cloN. Objects are emitted children first, and objects of equal content are shared (one C object), except an object that
+-- static cloN. A vector (H22-3: `Vector.fromList` of a static list) is a fmn_vector with its elements in place
+-- (Firmiana.Mono.CGen.StaticVector). Objects are emitted children first, and objects of equal content are shared (one C object), except an object that
 -- holds a Float, directly or below it (rev 775). A NaN or an infinite Float is never static. FMN_DROP_ALL's layout check reads only
 -- registered (heap) objects and recognises a static child by its count (FMN_IS_STATIC in MT), so it needs nothing.
 --
@@ -50,7 +51,11 @@ import Firmiana.Mono.Layout (classType, classTag, nptrOf, objType, objectDefWith
 import Firmiana.Mono.CGen.Base (CG, Info(..), emit, isFunction, needObj)
 import Firmiana.Mono.CGen.CText (constText, globalName, staticLiteral)
 import Firmiana.Mono.CGen.Closures (closureClonesOf)
+import Firmiana.Mono.CGen.StaticVector (vectorCheck, vectorDef)
 import Firmiana.Mono.CGen.Values (nullary)
+import Firmiana.Mono.CGen.VectorHelpers (vecDesc, vecElem, vecStore)
+import qualified Firmiana.Mono.VecStore as VecStore
+import Firmiana.Mono.VecStore (Store)
 
 
 staticOn :: () -> Bool
@@ -83,6 +88,7 @@ data Obj = Obj ObjKind String [(Class, SV)]       -- the kind, the tag (C text),
 data ObjKind
   = OData [Class]                   -- a constructor, a list cell or a box: the object type of the field classes
   | OClosure CloneId [Class]        -- a closure of the clone: its captured variables' classes
+  | OVector Class Store             -- a vector: its element's class and storage; the fields are the elements
 
 
 -- | the static values of the program (in the order of the clones): their data, at the value's class
@@ -142,6 +148,11 @@ valueOf info statics env e =
       do  hv <- field c h
           tv <- field CRef t
           Just (cls, SObj (Obj (OData [c, CRef]) "1u" [(c, hv), (CRef, tv)]))
+    MCall (MExpr _ (MKernel "elm/core:Vector.fromList" key)) [xs] | cls == CRef ->
+      do  (k, sv) <- sub xs
+          let c = vecElem info key
+          elements <- if k == CRef then listElements c sv else Nothing
+          Just (cls, SObj (Obj (OVector c (vecStore info key)) "FMN_TAG_VECTOR" [ (c, x) | x <- elements ]))
     MList xs | cls == CRef ->
       do  vs <- mapM (\x -> (\sv -> (boxed (mRep x), sv)) <$> field (boxed (mRep x)) x) xs
           Just (cls, foldr (\(c, sv) acc -> SObj (Obj (OData [c, CRef]) "1u" [(c, sv), (CRef, acc)])) (SNul 0) vs)
@@ -183,6 +194,21 @@ boxed :: Class -> Class
 boxed c = case c of { CStruct _ -> CRef; _ -> c }
 
 
+-- | the elements of a static list, at the element class of a vector (the list holds a struct in a box); only of a value that is a
+-- List, so a data object with the tag 1 is a cons cell
+listElements :: Class -> SV -> Maybe [SV]
+listElements c sv =
+  case sv of
+    SNul 0 -> Just []
+    SObj (Obj (OData [h, CRef]) "1u" [(_, x), (_, rest)]) | h == boxed c ->
+      do  element <- case (c, x) of
+                       (CStruct _, SObj (Obj (OData [_]) "FMN_TAG_BOX" [(_, inner)])) -> Just inner
+                       (CStruct _, _) -> Nothing
+                       _ -> Just x
+          (element :) <$> listElements c rest
+    _ -> Nothing
+
+
 -- | the C text of a scalar literal, or the string; Nothing for a NaN or an infinite Float (no C text) and for other mixes
 literal :: Class -> MLit -> Maybe SV
 literal cls l =
@@ -214,7 +240,7 @@ data Emitted = Emitted String String Kind Int [(String, Check)]
 
 -- | the kind of an object for its checker: the tag of a data object, or the code of a closure and the codes of the other clones of
 -- its definition (a copy that Known made of the clone, which holds the captured values in its code: compared by definition only)
-data Kind = KData String | KClo String [String]
+data Kind = KData String | KClo String [String] | KVec String Int (Maybe [Check])     -- element type, length, element checks
 
 
 -- | how a leaf of the static data is compared with a value computed at run time
@@ -312,6 +338,7 @@ leavesAll info em fs =
 
 -- | an object: its children first, then the definition (or the equal object emitted before)
 object :: Info -> Em -> Obj -> CG (Em, String, Check, Bool)
+object info em (Obj (OVector c st) _ fs) = vector info em c st fs
 object info em (Obj kind tag fs) =
   do  (em1, ls) <- leavesAll info em fs
       let refs = [ l | l@(CRef, _, _, _) <- ls ]
@@ -345,6 +372,40 @@ object info em (Obj kind tag fs) =
 
 
 
+-- | a vector: the elements' initialisers at their stored type, then the definition (or the equal one emitted before)
+vector :: Info -> Em -> Class -> Store -> [(Class, SV)] -> CG (Em, String, Check, Bool)
+vector info em c st fs =
+  do  desc <- vecDesc info c
+      (em1, parts) <- elements em fs
+      let ty = VecStore.storeType st c
+          texts = [ VecStore.toStore st t | (t, _, _) <- parts ]
+          floaty = any (\(_, _, f) -> f) parts
+          key = vectorDef "" ty desc texts
+          checks =
+            case c of
+              CRef -> Just [ k | (_, k, _) <- parts ]
+              CStruct _ -> Just [ k | (_, k, _) <- parts ]
+              _ -> Nothing
+      case (floaty, Map.lookup key (emShared em1)) of
+        (False, Just name) -> return (em1, "(&" ++ name ++ ".h)", CkObj name, False)
+        _ ->
+          do  let name = "cte_o" ++ show (emNext em1)
+              emit (vectorDef name ty desc texts)
+              let em2 = em1 { emNext = emNext em1 + 1
+                            , emShared = if floaty then emShared em1 else Map.insert key name (emShared em1)
+                            , emObjs = Emitted name "fmn_vector" (KVec ty (length fs) checks) 0 [] : emObjs em1 }
+              return (em2, "(&" ++ name ++ ".h)", CkObj name, floaty)
+  where
+    elements e xs =
+      case xs of
+        [] -> return (e, [])
+        (k, x) : rest ->
+          do  (e1, t, ck, f) <- initOf info e k x
+              (e2, more) <- elements e1 rest
+              return (e2, (t, ck, f) : more)
+
+
+
 -- VERIFY MODE
 
 
@@ -360,17 +421,25 @@ checkers objs =
       forM_ objs (\(Emitted name _ _ _ _) -> emit ("static FMN_UNUSED int " ++ checkerName name ++ "(fmn_ref a);"))
       forM_ objs $ \(Emitted name ty tag nptr members) ->
         do  let conds = [ checkText k ("p->" ++ m) ("q->" ++ m) | (m, k) <- members ]
+                start =
+                  do  emit ("  const " ++ ty ++ " *p = (const " ++ ty ++ " *)a, *q = &" ++ name ++ ";")
+                      emit "  if (a == &q->h) return 1;"
+                end =
+                  do  emit ("  if (q->h.nptr != " ++ show nptr ++ ") return 0;")      -- (the count of a static object moves in ST: not compared)
+                      emit ("  return " ++ (if null conds then "1" else List.intercalate "\n    && " conds) ++ ";")
             emit ("static int " ++ checkerName name ++ "(fmn_ref a) {")
-            emit ("  const " ++ ty ++ " *p = (const " ++ ty ++ " *)a, *q = &" ++ name ++ ";")
-            emit "  if (a == &q->h) return 1;"
             case tag of
-              KData _ -> emit "  if (!(a->tag == q->h.tag && a->nptr == q->h.nptr)) return 0;"
+              KVec elemTy n checks -> mapM_ emit (vectorCheck name elemTy n (fmap (map checkText) checks))
+              KData _ ->
+                do  start
+                    emit "  if (!(a->tag == q->h.tag && a->nptr == q->h.nptr)) return 0;"
+                    end
               KClo _ others ->
-                do  emit "  if (a->tag != FMN_TAG_CLOSURE) return 0;"
+                do  start
+                    emit "  if (a->tag != FMN_TAG_CLOSURE) return 0;"
                     emit ("  if (p->code != q->code) return " ++ anyCode "a" others ++ ";      /* a copy of the same definition (Known) */")
                     emit "  if (a->nptr != q->h.nptr) return 0;"
-            emit ("  if (q->h.nptr != " ++ show nptr ++ ") return 0;")      -- (the count of a static object moves in ST: not compared)
-            emit ("  return " ++ (if null conds then "1" else List.intercalate "\n    && " conds) ++ ";")
+                    end
             emit "}"
 
 

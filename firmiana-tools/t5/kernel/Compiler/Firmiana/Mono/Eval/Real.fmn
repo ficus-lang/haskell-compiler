@@ -1,0 +1,120 @@
+module Compiler.Firmiana.Mono.Eval.Real exposing
+    ( add, sub, mul, divide, neg, squareRoot, eqF, compareF, ltF, leF, gtF, geF
+    , roundI, floorI, ceilingI, truncateI, ofInt, nanF, infiniteF, piF, eF
+    )
+
+-- compiler/src/Firmiana/Mono/Eval/Real.hs (kernel, by hand; H22-3): the runtime's own Float operations, so the self-hosted
+-- compiler's evaluator computes what the compiled program computes.
+
+
+add : Float -> Float -> Float
+add a b =
+    a + b
+
+
+sub : Float -> Float -> Float
+sub a b =
+    a - b
+
+
+mul : Float -> Float -> Float
+mul a b =
+    a * b
+
+
+divide : Float -> Float -> Float
+divide a b =
+    a / b
+
+
+neg : Float -> Float
+neg a =
+    Basics.negate a
+
+
+squareRoot : Float -> Float
+squareRoot a =
+    sqrt a
+
+
+eqF : Float -> Float -> Bool
+eqF a b =
+    a == b
+
+
+compareF : Float -> Float -> Int
+compareF a b =
+    case compare a b of
+        LT ->
+            -1
+
+        EQ ->
+            0
+
+        GT ->
+            1
+
+
+ltF : Float -> Float -> Bool
+ltF a b =
+    a < b
+
+
+leF : Float -> Float -> Bool
+leF a b =
+    a <= b
+
+
+gtF : Float -> Float -> Bool
+gtF a b =
+    a > b
+
+
+geF : Float -> Float -> Bool
+geF a b =
+    a >= b
+
+
+roundI : Float -> Int
+roundI x =
+    round x
+
+
+floorI : Float -> Int
+floorI x =
+    floor x
+
+
+ceilingI : Float -> Int
+ceilingI x =
+    ceiling x
+
+
+truncateI : Float -> Int
+truncateI x =
+    truncate x
+
+
+ofInt : Int -> Float
+ofInt n =
+    toFloat n
+
+
+nanF : Float -> Bool
+nanF x =
+    isNaN x
+
+
+infiniteF : Float -> Bool
+infiniteF x =
+    isInfinite x
+
+
+piF : Float
+piF =
+    pi
+
+
+eF : Float
+eF =
+    e

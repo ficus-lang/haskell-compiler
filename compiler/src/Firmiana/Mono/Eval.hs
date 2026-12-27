@@ -1,8 +1,7 @@
 {-# OPTIONS_GHC -Wall #-}
 {-# LANGUAGE PatternGuards #-}
 module Firmiana.Mono.Eval
-  ( Budgets(..)
-  , defaultBudgets
+  ( defaultBudgets
   , budgetsFromEnv
   , Outcome(..)
   , evalValues
@@ -31,7 +30,7 @@ module Firmiana.Mono.Eval
 -- closures: an upper bound of the live cells), and nested calls that are not tail calls.
 
 
-import Control.Monad.State.Strict (StateT(..), get, gets, modify', put)
+import Control.Monad.State.Strict (StateT(..), get, gets, modify')
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
@@ -39,22 +38,15 @@ import System.Environment (lookupEnv)
 import System.IO (hPutStrLn, stderr)
 
 import Firmiana.Mono.Class (Class(..), Key)
+import Firmiana.Mono.Eval.Higher (higherKernel)
 import Firmiana.Mono.Eval.Kernels (KCtx(..), applyKernel, kernelTable)
+import Firmiana.Mono.Eval.State
 import Firmiana.Mono.Eval.Value
 import Firmiana.Mono.Ir
 
 
 
 -- BUDGETS
-
-
-data Budgets =
-  Budgets
-    { bSteps :: Int        -- steps of one value
-    , bTotal :: Int        -- steps of the build
-    , bCells :: Int        -- cells made by one value
-    , bDepth :: Int        -- nested calls (not tail calls)
-    }
 
 
 -- | H22-2, decided (from H22-1's measurements): 10^6 steps a value, 10^7 a build, 10^6 cells, a depth of 2000 (the C stack of the
@@ -84,27 +76,7 @@ digits s =
 
 
 
--- THE MONAD
-
-
-data St =
-  St
-    { stSteps :: Int
-    , stLimit :: Int
-    , stLimitIsBuild :: Bool            -- the limit is what is left of the build's budget
-    , stCells :: Int
-    , stDepth :: Int
-    , stMemo :: Map.Map CloneId (Either String Value)    -- the top level values evaluated so far
-    , stBusy :: Set.Set CloneId                           -- the values being evaluated (a cycle is stuck)
-    , stKernels :: Set.Set String                         -- the kernels this value applied
-    }
-
-
--- | why a value is stuck, and the steps it took until then (the state is lost with the failure)
-data Stuck = Stuck String Int
-
-
-type EM a = StateT St (Either Stuck) a
+-- THE CONTEXT
 
 
 data Ctx =
@@ -123,26 +95,6 @@ data Res
 
 -- | a function: the clone, the environment of its free variables, the arguments it holds
 data Callee = Callee CloneId Env [Value]
-
-
-stuck :: String -> EM a
-stuck why = StateT (\s -> Left (Stuck why (stSteps s)))
-
-
-tick :: EM ()
-tick =
-  do  s <- get
-      if stSteps s >= stLimit s
-        then stuck (if stLimitIsBuild s then "the step budget of the build (FIRMIANA_CTE_TOTAL)" else "the step budget of a value (FIRMIANA_CTE_STEPS)")
-        else put s { stSteps = stSteps s + 1 }
-
-
-cells :: Ctx -> Int -> EM ()
-cells cx n =
-  do  s <- get
-      if stCells s + n > bCells (cxBudgets cx)
-        then stuck "the cell budget of a value (FIRMIANA_CTE_CELLS)"
-        else put s { stCells = stCells s + n }
 
 
 done :: Value -> EM Res
@@ -204,20 +156,20 @@ evalT cx env e =
               vs <- mapM (\(k, fe) -> (\v -> (k, v)) <$> evalE cx env fe) fs
               case x of
                 VRecord old | all (\(k, _) -> any ((== k) . fst) old) vs ->
-                  do  cells cx 1
+                  do  cells (limit cx) 1
                       done (VRecord [ (k, maybe v id (lookup k vs)) | (k, v) <- old ])
                 _ -> stuck "internal: a record update of a value that is not such a record"
         MRecord fs ->
           do  vs <- mapM (\(k, fe) -> (\v -> (k, v)) <$> evalE cx env fe) fs
-              cells cx 1
+              cells (limit cx) 1
               done (VRecord (List.sortOn (\(k, _) -> (length k, k)) vs))
         MTuple xs ->
           do  vs <- evalAll cx env xs
-              cells cx 1
+              cells (limit cx) 1
               done (VTuple vs)
         MList xs ->
           do  vs <- evalAll cx env xs
-              cells cx (length vs)
+              cells (limit cx) (length vs)
               done (VList vs)
         _ -> stuck "a node of the Rc pass"
 
@@ -254,7 +206,7 @@ global cx env c =
     Just d
       | mdKind d == Value -> valueOf cx c d
       | otherwise ->
-          do  cells cx 1
+          do  cells (limit cx) 1
               return (VClo c (capturesOf d env) [])
 
 
@@ -285,14 +237,68 @@ valueOf cx c d =
 
 kernel :: Ctx -> String -> Key -> [Value] -> EM Value
 kernel cx name key args =
-  case applyKernel (cxK cx) name key args of
-    Left why -> stuck why
-    Right v ->
-      do  modify' (\st -> st { stKernels = Set.insert name (stKernels st) })
-          case (name, args) of
-            ("elm/core:List.reverse", [VList xs]) -> cells cx (length xs)     -- RT-PERF2 4: a new list of the same length
-            _ -> if name == "elm/core:List.cons" || isCell v then cells cx 1 else return ()
-          return v
+  do  work (readCost name args)
+      -- H22-3: what would build far more than it reads is refused before it is built
+      early <- tooLarge cx name args
+      v <- case higherKernel (applyValue cx) name args of
+             Just act -> act
+             Nothing ->
+               case applyKernel (cxK cx) name key args of
+                 Left why -> stuck why
+                 Right r -> return r
+      modify' (\st -> st { stKernels = Set.insert name (stKernels st) })
+      cells (limit cx) (if early then 0 else madeCells name v)
+      return v
+
+
+limit :: Ctx -> Int
+limit cx = bCells (cxBudgets cx)
+
+
+-- | the steps of a kernel that reads long strings (the other work of a kernel is bounded by the cells it is given)
+readCost :: String -> [Value] -> Int
+readCost name args =
+  sum (map argument args) `quot` 16
+  where
+    argument a =
+      case a of
+        VStr s -> length s
+        VList xs | name == "elm/core:String.join" || name == "elm/core:String.fromList" -> sum (map (\x -> case x of { VStr s -> 1 + length s; _ -> 1 }) xs)
+        _ -> 0
+
+
+-- | Vector.repeat and String.join: the cells of the result are taken before it is made (True: they are taken)
+tooLarge :: Ctx -> String -> [Value] -> EM Bool
+tooLarge cx name args =
+  case (name, args) of
+    ("elm/core:Vector.repeat", [VInt n, _]) ->
+      do  cells (limit cx) (max 0 n)
+          return True
+    ("elm/core:String.join", [VStr sep, VList xs]) ->
+      do  let size = sum (map (\x -> case x of { VStr s -> length s; _ -> 0 }) xs) + length sep * length xs
+          cells (limit cx) (1 + size `quot` 4)
+          return True
+    _ -> return False
+
+
+-- | the cells that the value of a kernel takes: a string by its length, a new list or vector by its elements
+madeCells :: String -> Value -> Int
+madeCells name v =
+  case v of
+    VStr s -> 1 + length s `quot` 4
+    VList xs -> if name == "elm/core:List.cons" then 1 else 1 + length xs
+    VVec _ n _ -> if name `elem` constantUpdates then 1 else 1 + n
+    _ -> if isCell v then 1 else 0
+  where
+    constantUpdates = map ("elm/core:Vector." ++) [ "set", "unsafeSet", "swap", "unsafeSwap", "push" ]
+
+
+-- | a function value applied by a kernel
+applyValue :: Ctx -> Value -> [Value] -> EM Value
+applyValue cx f args =
+  case f of
+    VClo c env held -> apply cx (Callee c env held) args
+    _ -> stuck "internal: a call of a value that is not a function"
 
 
 
@@ -319,7 +325,7 @@ call cx env f args =
           Done <$> kernel cx name key vs
     MCtor name tag _ ->
       do  vs <- evalAll cx env args
-          cells cx 1
+          cells (limit cx) 1
           done (VCtor name tag vs)
     MGlobal c | Just d <- Map.lookup c (cxDefs cx), mdKind d == Function ->
       do  vs <- evalAll cx env args
@@ -359,7 +365,7 @@ loop cx (Callee c cenv held) args =
           arity = length (mdParams d)
       in if length given < arity
            then
-             do  cells cx 1
+             do  cells (limit cx) 1
                  return (VClo c cenv given)
            else
              case mdBody d of

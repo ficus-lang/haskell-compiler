@@ -152,6 +152,8 @@ isKernel m = m `elem`
   , "Playground.Host", "Playground.Assets"
   -- L5: the framing of `lsp` over t5_lsp.c, and its child checks and clock (t5_playground.c)
   , "Lsp.Transport", "Lsp.Host"
+  -- H22-3: the compile time evaluator's Float and String kernels on the runtime's own operations
+  , "Firmiana.Mono.Eval.Real", "Firmiana.Mono.Eval.Text"
   -- Template Haskell that runs when the Haskell compiler is built: T5.Embedded and Kernel.Keyword are in its place
   , "Firmiana.Mono.Embed", "Firmiana.BuildGit", "Parse.Keyword_TH", "Develop.StaticFiles_TH" ] || "Bytes." `isPrefixOf` m
 
