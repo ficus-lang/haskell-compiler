@@ -6,8 +6,8 @@
 Each seed is one module: random record types (nested, with vectors, closures, strings, lists, Maybe), functions over them and loops. Every
 function gets a value that nothing else holds, and one that is printed again afterwards. The reference is Elm 0.19.3 under node with
 firmiana-tests/vecshim (loops call themselves through `identity`: Elm's own share the variables of closures between the steps). The C with the passes must print the
-same with ASan + UBSan (clang -O0), FMN_DROP_ALL and FMN_CHECK (TinyC), every fourth seed also gcc -O2, clang -O2 or WASM, with 0 objects live; so must the C with one off switch, or all of them (by the seed). A program refused by finding 1 or 2 of the note
-(a moved read in another; not the program that was given) is tried again with the body of the refused function replaced by one of its parameters or a constant: `known`. `note`: more objects are copied than with the switch.
+same with ASan + UBSan (clang -O0), FMN_DROP_ALL and FMN_CHECK (TinyC), every fourth seed also gcc -O2, clang -O2 or WASM, with 0 objects live; so must the C with one off switch, or all of them (by the seed). A program that is not compiled is a failure.
+`note`: more objects are copied than with the switch.
 Run it inside one memory-limited scope. Last line: `readorder-fuzz: N ok, M failures, K skipped ..`."""
 import argparse, concurrent.futures as cf, os, random, re, shutil, subprocess, sys, tempfile, time
 
@@ -369,9 +369,8 @@ class Gen:
         return "\n\n".join(self.out) + run + main
 
 
-def finish(text, g, without=()):
-    """the program; the functions in `without` get a trivial body"""
-    text = re.sub("\x02(\\w+)\x03(.*?)\x04", lambda m: g.bodies[m[1]] if m[1] in without else m[2], text, flags=re.S)
+def finish(text, g):
+    text = re.sub("\x02(\\w+)\x03(.*?)\x04", lambda m: m[2], text, flags=re.S)
     return "module Main exposing (main)\n\nimport Vector exposing (Vector)\n" + PRELUDE + "\n\n" + layout(text)
 
 
@@ -414,7 +413,7 @@ def one(a, env, tmp, seed):
     proj = os.path.join(tmp, "s%d" % seed); os.makedirs(proj + "/src"); os.makedirs(proj + "/ref/src")
     for d in (proj, proj + "/ref"): shutil.copy(HERE + "/elm.json", d)
     shutil.copy(os.path.join(HERE, "..", "vecshim", "Vector.elm"), proj + "/ref/src")
-    g = Gen(seed); raw = g.program(); out = []; without = []; copies = {}
+    g = Gen(seed); raw = g.program(); out = []; copies = {}
     text = finish(raw, g); want, why = reference(a, env, proj, text)
     if want is None: return [("skip", "seed %d: %s" % (seed, why))]
     sw = SW[seed % len(SW)]
@@ -422,16 +421,8 @@ def one(a, env, tmp, seed):
     if seed % 4 == 0: every.append([("clangO2", "clang", ["-O2"]), ("gccO2", "gcc", ["-O2"]), ("dropO1", "gcc", ["-O1", "-DFMN_DROP_ALL"]), ("wasm", "wasm", ["-O2"])][seed // 4 % (4 if a.wasm else 3)])
     for tag in ["on"] if a.refuse else ["on", sw]:
         more = {"FIRMIANA_" + s: "1" for s in (SW[:-1] if tag == "ALL" else [tag] if tag != "on" else [])}
-        for _ in range(8):
-            open(proj + "/src/Main.fmn", "w").write(text.replace("TAIL(", "("))
-            rc, so, se = sh([a.elm, "make", "src/Main.fmn", "--output=%s.c" % tag, "--rc"], cwd=proj, env=dict(env, **more))
-            m = re.search(r"rc check: \S*Main\.(\w+?)(?:[~$.]\S*)?: read order: (\S+ has another moved read in it|with the reads put back)", so + se) if rc else None
-            if not m: break
-            out.append(("known", "seed %d %s: finding %d in %s" % (seed, tag, 1 if "another" in m[2] else 2, m[1])))
-            if m[1] in without or m[1] not in g.bodies: break
-            without.append(m[1]); text = finish(raw, g, without); want, why = reference(a, env, proj, text)
-            if want is None: return out + [("skip", "seed %d: %s" % (seed, why))]
-        if m: continue
+        open(proj + "/src/Main.fmn", "w").write(text.replace("TAIL(", "("))
+        rc, so, se = sh([a.elm, "make", "src/Main.fmn", "--output=%s.c" % tag, "--rc"], cwd=proj, env=dict(env, **more))
         if rc: out.append(("bad", "seed %d %s does not compile: %s" % (seed, tag, re.sub(r"(Verifying|Compiling)[^\n]*", "", so + se)[-900:]))); continue
         if a.refuse: out.append(("ok", "")); continue
         for what, cc, fl in (every if tag == "on" else [drop]):
@@ -446,8 +437,8 @@ def one(a, env, tmp, seed):
                 out.append(("bad", "seed %d %s %s: exit %d, line %d of %d, %s" % (seed, tag, what, rc, d, want.count("\n"), se[-600:])))
             else: out.append(("ok", ""))
             m = re.search(r"copied (\d+) pap", se)
-            if what == "dropall" and m: copies[tag] = (int(m[1]), len(without))
-    if copies.get("on") and copies.get(sw) and copies["on"][1] == copies[sw][1] and copies["on"][0] > copies[sw][0]: out.append(("note", "seed %d: %d objects copied, %d with %s" % (seed, copies["on"][0], copies[sw][0], sw)))
+            if what == "dropall" and m: copies[tag] = int(m[1])
+    if copies.get("on") and copies.get(sw) and copies["on"] > copies[sw]: out.append(("note", "seed %d: %d objects copied, %d with %s" % (seed, copies["on"], copies[sw], sw)))
     if not any(k in ("bad", "note") for k, _ in out): shutil.rmtree(proj)
     return out
 
@@ -462,7 +453,7 @@ def main():
     env = {k: v for k, v in os.environ.items() if not k.startswith("FIRMIANA_")}; env["ELM_HOME"] = os.path.abspath(a.elm_home); env["ASAN_OPTIONS"] = "detect_leaks=1"
     if a.keep: os.makedirs(a.keep, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix="ro-fuzz-", dir=a.keep or os.environ.get("TMPDIR"))
-    n = dict.fromkeys(["ok", "bad", "skip", "known", "late", "note"], 0); ran = 0
+    n = dict.fromkeys(["ok", "bad", "skip", "late", "note"], 0); ran = 0
     with cf.ThreadPoolExecutor(a.j) as ex:
         for rs in ex.map(lambda s: one(a, env, tmp, s), range(lo, hi + 1)):
             ran += all(k != "late" for k, _ in rs)
@@ -470,7 +461,7 @@ def main():
                 n[k] += 1
                 if k not in ("ok", "late"): print(k.upper() + " " + m.replace("\n", " | "), flush=True)
     if not a.keep: shutil.rmtree(tmp, ignore_errors=True)
-    print("readorder-fuzz: %d ok, %d failures, %d skipped, %d known findings, %d with more copies than without a pass; %d seeds in %d s" % (n["ok"], n["bad"], n["skip"], n["known"], n["note"], ran, time.time() - a.t0))
+    print("readorder-fuzz: %d ok, %d failures, %d skipped, %d with more copies than without a pass; %d seeds in %d s" % (n["ok"], n["bad"], n["skip"], n["note"], ran, time.time() - a.t0))
     return 1 if n["bad"] else 0
 
 

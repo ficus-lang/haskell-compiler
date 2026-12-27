@@ -21,8 +21,8 @@ Also `let _up = o` of an update and `MSeq o ..` of an update of every field kept
 If one use cannot move (the whole of `o`, a capture), nothing moves.
 
 New in `ReadOrderCheck` (it shares no code with the rules): a path may be used several times and in branches; a match may not bind a name of the
-read again; both programs are compared without second names and without `MSeq` of a path. New faults `oN`: a read in front of the binding of
-its variable; an evaluation left out that does something.
+read again; a read may name an earlier one (REV-2); both programs are compared without second names and `MSeq` of a path. New faults
+`oN`: a read in front of the binding of its variable; an evaluation left out.
 
 ## Results
 
@@ -61,6 +61,6 @@ With the borrow inference this is over 200 lines. The borrow rule should come fi
 
 ## What to attack first
 
-1. `ReadOrderCheck.oneName` and `evaluated` weaken the comparison: is each an identity of the language?
+1. `ReadOrderCheck.normal` weakens the comparison: is it an identity? (REV-2: yes.)
 2. `NestRead.move`: a path out of a branch where its name is another variable; only `ReadOrderCheck.place` would notice.
 3. References read early get a count that a branch may not need: a cost, never a wrong value.

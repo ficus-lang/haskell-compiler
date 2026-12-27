@@ -1,9 +1,8 @@
 module Unread exposing (main)
 
--- REV-2, finding 2: a function with a match that is known at the call, whose branch does not use the field of the constructor: not compiled.
--- `apply` is inlined, NestRead takes the evaluation of `m.name` for nothing away, `let n = m` is left, and ReadOrderCheck.oneName sees that second
+-- REV-2, finding 2 (repaired): a function with a match that is known at the call, whose branch does not use the field of the constructor.
+-- `apply` is inlined, NestRead takes the evaluation of `m.name` for nothing away, `let n = m` is left, and ReadOrderCheck saw that second
 -- name in the new program only.
--- SAYS: with the reads put back it is not the program that was given
 
 
 type alias Model =

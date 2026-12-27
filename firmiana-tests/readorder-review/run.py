@@ -6,7 +6,7 @@
 The reference is Elm 0.19.3 under node with firmiana-tests/vecshim (loops call themselves through `identity` there: `TAIL(`); for a program with
 `REFERENCE: OFF` in it, the C with every switch off, gcc -O1. The C with the passes: gcc -O2, clang -O2, gcc ASan + UBSan, FMN_DROP_ALL, FMN_CHECK
 (and WASM); the C with each switch off: gcc -O1. The same output, 0 objects live. `CRASH`: the program must end with an error, after the same lines.
-findings/*.fmn: the open findings of the note, `open` or `gone`; no failures. Run it inside one memory-limited scope.
+findings/*.fmn, if any: programs of open findings with a line `-- SAYS: ` and the error, `open` or `gone`; no failures. Run it inside one memory-limited scope.
 Last line: `readorder-review: N ok, M failures`."""
 import argparse, concurrent.futures as cf, glob, os, re, shutil, sys, tempfile
 import fuzz

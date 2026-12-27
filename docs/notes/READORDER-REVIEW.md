@@ -1,13 +1,15 @@
 # Review of READ-ORDER, VEC-REC and NEST-1 (REV-2)
 
-`perf/nest1` 5ba440dda, `bin/elmficNEST1`, 27 December 2026. Nothing is repaired. Programs: `firmiana-tests/readorder-review`.
+`perf/nest1` 5ba440dda, `bin/elmficNEST1`, 27 December 2026. Programs: `firmiana-tests/readorder-review`.
 
 **Verdict: sound, but not ready to merge: two kinds of ordinary programs are not compiled.** No program printed something else, used freed
 memory or leaked. Both findings are `ReadOrderCheck` refusing a right result; no wrong code gets out.
 
+**Both are repaired** on `perf/nest1` (`bin/elmficNEST1b`), in the checker alone. The programs are now cases in `src`, gate step `readorderrev`.
+
 ## Findings
 
-**1. High: a moved read in a moved read** (`findings/Another.fmn`, `AnotherLet.fmn`). Elm programs too (`Array`, `.elm`); `.c`, `.wasm`
+**1. High: a moved read in a moved read** (`src/Another.fmn`, `AnotherLet.fmn`). Elm programs too (`Array`, `.elm`); `.c`, `.wasm`
 and executables, not `.js`:
 
     { done = Vector.push x m.done
@@ -18,12 +20,14 @@ and executables, not `.js`:
     rc check: Another.step: read order: _ro1 has another moved read in it
 
 `length m.log` becomes `_ro0`; then the whole `if`, with `_ro0` in it, is moved for `m.done`. The checker forbids that; neither
-`ReadOrder.move` (`whole`) nor `NestRead.move` (`movable`) asks. **Already in `elmficINTEG37e`**, CS9 and VECREC; not in INTEG36.
+`ReadOrder.move` (`whole`) nor `NestRead.move` (`movable`) asks. **Already in `elmficINTEG36`** (tried again: it
+refuses `Another`), INTEG37e, CS9 and VECREC: INTEG-37 did not introduce it.
 `AnotherLet`: by NEST-1's rule 2 alone. Way round: `FIRMIANA_NO_READORDER=1`.
-Repair: let the checker accept a moved name in a read (each putting back is still an identity), or refuse such a move in both `move`s (then
-these shapes copy).
+Repaired: the checker accepts an earlier moved read in a read, and these shapes stay in place. The reads go back from the last to the first;
+one that names itself or a later read is refused. Each step is the identity of one `let`: total, used once where it is always evaluated, no name
+bound again. Two new faults in rcfaults: a read that reads itself, and a later read in front of the one it reads.
 
-**2. High: a second name in the new program only** (`findings/Unread.fmn`). New in NEST-1, rule 2; no vector is needed:
+**2. High: a second name in the new program only** (`src/Unread.fmn`). New in NEST-1, rule 2; no vector is needed:
 
     apply msg m = case msg of
         Note _ -> m
@@ -35,12 +39,12 @@ these shapes copy).
 
 `apply` is inlined: `let n = MSeq m.name m`. The rule drops the evaluation, `let n = m` is left, and `oneName` removes that name from the new
 program; in the old one it sees no second name, because `same` applies `evaluated` only afterwards. Way round: `FIRMIANA_NO_LETREAD=1`.
-Repair: `evaluated` everywhere in both programs before `oneName`.
+Repaired: `normal` does both in both programs, from the inside out, since either can bring out the other.
 
 ## Is the weaker comparison an identity?
 
 Yes. `evaluated`: a variable or a path is a load that cannot fail, log or loop. `oneName`: its conditions (neither name bound again, no
-capture, the same class) make it a plain substitution. But the two do not commute: finding 2.
+capture, the same class) make it a plain substitution. But the two do not commute: finding 2. `normal` fixes their order.
 
 ## Attacked without a finding
 
@@ -65,8 +69,8 @@ Generator (`fuzz.py`): 243 modules (12 functions each) in 39 minutes gave no wro
 
 | changed | run |
 |---|---|
-| `ReadOrder*`, `NestRead`, an inliner | `fuzz.py`, 200 seeds; `run.py` (says whether the findings are open) |
+| `ReadOrder*`, `NestRead`, an inliner | `fuzz.py`, 200 seeds; `run.py` |
 | `TakeSet`, `TakeCheck`, take in `CGen.Expr` | `run.py --only Take,Fields,Owners --wasm`, `threads.sh` |
 | `RecCopy`, `ColdStore` | `run.py --only Fields,Sized --wasm` |
 
-`fuzz.py --refuse` only asks whether programs are compiled: about 35 seeds a minute; both findings are of that kind.
+`fuzz.py --refuse` only asks whether programs are compiled: about 35 seeds a minute; both findings are of that kind. FUZZFIG

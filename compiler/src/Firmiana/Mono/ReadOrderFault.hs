@@ -9,13 +9,15 @@ module Firmiana.Mono.ReadOrderFault
 
 -- READ-ORDER, fault injection: deliberate faults that the checkers must reject (firmiana-tests/rccheck_faults.py).
 --
--- `FIRMIANA_RC_MUTATE=oK`, the K-th fault in the result of Firmiana.Mono.ReadOrder, for Firmiana.Mono.ReadOrderCheck. Five for each moved read:
+-- `FIRMIANA_RC_MUTATE=oK`, the K-th fault in the result of Firmiana.Mono.ReadOrder, for Firmiana.Mono.ReadOrderCheck. For each moved read:
 --
 --   1. the read crashes (a call of `Debug.todo`);
 --   2. the read calls `unsafeGet` with an index that no test covers, in a `let` of its own whose value is not used;
 --   3. the read is of another variable;
 --   4. the read is evaluated twice: the use has it again, and the `let` is not used;
---   5. the read is used in only one branch of an `if`.
+--   5. the read is used in only one branch of an `if`;
+--   8. (a read that has an earlier one in it) it reads itself in the place of that one;
+--   9. (a read that a later one has in it) that later read is moved in front of it, over the binding of what it reads: the wrong order.
 --
 -- And two at other places (NEST-1):
 --
@@ -26,7 +28,8 @@ module Firmiana.Mono.ReadOrderFault
 -- `FIRMIANA_RC_MUTATE=qK`, the K-th fault in the program with counts, for Firmiana.Mono.RcCheck: a moved read goes back to its place, after the
 -- operand that now takes the last count of the value. The checker must see a read of a value that is not alive. (Were the program accepted,
 -- the value would still have a count there, and moving the read would have gained nothing.) A read of a number that the leaf split took out
--- of its record has no value behind it that could be dead: it is not counted.
+-- of its record has no value behind it that could be dead: it is not counted. Nor is a read whose use is in another moved read: it goes
+-- back in front of the operand all the same.
 
 
 import Control.Monad.State.Strict (State, get, put, runState)
@@ -64,6 +67,9 @@ readOrderFault n changed =
               other <- hit n
               twice <- hit n
               branch <- hit n
+              itself <- if any isReadName (names r) then hit n else return False
+              let later = pulled x b
+              order <- if null later then return False else hit n
               b' <- mut b
               let use = MExpr (mRep r) (MLocal x)
               return e { mNode =
@@ -71,6 +77,8 @@ readOrderFault n changed =
                 else if unguarded then MLetVal x (MExpr (mRep r) (MLetVal "unused" (unguardedGet r) r)) b'
                 else if other then MLetVal x (renamed r) b'
                 else if twice then MLetVal x r (replace x r b')
+                else if itself then MLetVal x (selfRead x r) b'
+                else if order then case later of { (y, ry, b1) : _ -> MLetVal y ry e { mNode = MLetVal x r b1 }; [] -> MLetVal x r b' }
                 else if branch then MLetVal x r (replace x (MExpr (mRep r) (MIf [(MExpr CEnum (MCtor "True" 1 (Key [])), use)] r)) b')
                 else MLetVal x r b' }
         MLetVal y v b | MLetVal x r b2 <- mNode b, isReadName x, y `elem` names r ->
@@ -84,7 +92,28 @@ readOrderFault n changed =
               if left then return b else deeper e
         _ -> deeper e
     deeper e = do { node <- descendRc mut (mNode e); return e { mNode = node } }
-    names r = [ v | MLocal v <- map mNode (locals r) ]
+
+
+names :: MExpr -> [String]
+names r = [ v | MLocal v <- map mNode (locals r) ]
+
+
+-- | the moved reads that have x in them, each with the expression without its `let`
+pulled :: String -> MExpr -> [(String, MExpr, MExpr)]
+pulled x e =
+  case mNode e of
+    MLetVal y r b
+      | isReadName y, x `elem` names r -> [(y, r, b)]
+      | otherwise -> [ (z, rz, e { mNode = MLetVal y r b1 }) | (z, rz, b1) <- pulled x b ]
+    _ -> []
+
+
+-- the read with its own name for the earlier reads in it
+selfRead :: String -> MExpr -> MExpr
+selfRead x e =
+  case mNode e of
+    MLocal n | isReadName n -> e { mNode = MLocal x }
+    _ -> e { mNode = mapNode (selfRead x) (mNode e) }
 
 
 -- the element 0 of a vector that the read names, without a test
@@ -128,8 +157,12 @@ rcMutateRead n program =
     mut :: MExpr -> State Int MExpr
     mut e =
       case mNode e of
-        MLetVal x r b | isReadName x, any (refClass . mRep) (locals r) ->
+        MLetVal x r b | isReadName x, any (refClass . mRep) (locals r), not (inRead x b) ->
           do  back <- hit n
               b' <- mut b
               return (if back then replace x r b' else e { mNode = MLetVal x r b' })
         _ -> do { node <- descendRc mut (mNode e); return e { mNode = node } }
+    inRead x e =
+      case mNode e of
+        MLetVal y r b | isReadName y -> x `elem` names r || inRead x b
+        _ -> any (inRead x) (children e)

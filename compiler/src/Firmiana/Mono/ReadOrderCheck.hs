@@ -16,10 +16,13 @@ module Firmiana.Mono.ReadOrderCheck
 --      A PATH (fields of a variable and nothing else, NEST-1) may be used more than once and in a branch: it is a load that cannot fail,
 --      and it is still computed once;
 --   3. no variable that it reads is bound again between the `let` and that place: it means the same there;
---   4. with every moved read put back at its place, the clone is the one that the pass was given, node by node, but for the evaluation of
---      a variable or a path for nothing (`MSeq r b` is `b`, NEST-1) and the second name of a variable (`let x = y in b` is b with y for x).
+--   4. a moved read may have an earlier one in it (`if _ro0 > 3 then length v else 0`), but only one whose `let` is around it: never itself,
+--      nor a later one. The reads go back from the last to the first, so each step is that of 1 to 3 for one `let`;
+--   5. with every moved read put back at its place, the clone is the one that the pass was given, node by node, but for the evaluation of
+--      a variable or a path for nothing (`MSeq r b` is `b`, NEST-1) and the second name of a variable (`let x = y in b` is b with y for x):
+--      `normal` takes both away in both programs, from the inside out, since one can bring out the other.
 --
--- From 4 the program is the old one but for the moment at which the reads are evaluated, and from 1 to 3 that moment cannot be seen.
+-- From 5 the program is the old one but for the moment at which the reads are evaluated, and from 1 to 4 that moment cannot be seen.
 -- That the value read is still alive at the `let`, and what is consumed after it, is the affair of Firmiana.Mono.RcCheck: it checks the
 -- counts of the result. Runs in every compile with counts, and with the faults of Firmiana.Mono.ReadOrderFault.
 
@@ -48,8 +51,8 @@ readOrderCheck caps before changed =
         (Just (Just b), Just b') ->
           if any isMoved (bound b) then Left "the program already has a variable with the name of a moved read"
           else
-            do  back <- putBack byId caps b'
-                if same (oneName caps b) (oneName caps back) then Right () else Left "with the reads put back it is not the program that was given"
+            do  back <- putBack byId caps [] b'
+                if same (normal caps b) (normal caps back) then Right () else Left "with the reads put back it is not the program that was given"
         _ -> Left "a clone that was not there, or had no body"
 
 
@@ -70,18 +73,21 @@ bound e =
 
 -- PUTTING THE READS BACK
 
-putBack :: Clones -> Captured -> MExpr -> Either String MExpr
-putBack clones caps e =
+-- | `scope`: the moved reads around the expression
+putBack :: Clones -> Captured -> [String] -> MExpr -> Either String MExpr
+putBack clones caps scope e =
   case mNode e of
     MLetVal x r b
       | isMoved x ->
-          if any isMoved (bound r) || any isMoved (Map.keys (freeVars caps r)) then Left (x ++ " has another moved read in it")
+          if x `elem` scope then Left (x ++ " is bound twice")
+          else if any isMoved (bound r) then Left (x ++ " has the binding of a moved read in it")
+          else if any (\n -> isMoved n && n `notElem` scope) (Map.keys (freeVars caps r)) then Left (x ++ " reads itself or a later moved read")
           else if not (isTotal clones [] [] r) then Left (x ++ " is not a read that always gives a value and does nothing else")
           else
-            do  b' <- putBack clones caps b
+            do  b' <- putBack clones caps (x : scope) b
                 (n, b'') <- place caps x r (Map.keys (freeVars caps r)) b'
                 if n == 1 || (n > 1 && isPath r) then Right b'' else Left (x ++ " is used " ++ show n ++ " times")
-    _ -> fmap (rebuild e) (mapM (putBack clones caps) (children e))
+    _ -> fmap (rebuild e) (mapM (putBack clones caps scope) (children e))
 
 
 -- | the expression with the read in the place of its variable, and how many there were. `names`: the variables of the read
@@ -165,25 +171,28 @@ pairs es =
 -- THE SAME EXPRESSION
 
 same :: MExpr -> MExpr -> Bool
-same a0 b0 =
+same a b =
   mRep a == mRep b && sameNode (mNode a) (mNode b) && sameAll (children a) (children b)
-  where
-    a = evaluated a0
-    b = evaluated b0
 
 
--- | the expression without second names: b with y for x in the place of `let x = y in b`, where nothing in b binds x or y again and no
+-- | the expression without evaluations for nothing and without second names. The parts first: `let x = MSeq r y in b` has a second name only
+-- when `r` is away, and an evaluation `MSeq r b` is for nothing only when what is left of `r` is a variable or a path
+normal :: Captured -> MExpr -> MExpr
+normal caps e = oneName caps (evaluated (rebuild e (map (normal caps) (children e))))
+
+
+-- | without a second name at the top: b with y for x in the place of `let x = y in b`, where nothing in b binds x or y again and no
 -- function in it captures x, and every use of x has the class that y is read at. Both programs go through it: a name that stays, stays in both
 oneName :: Captured -> MExpr -> MExpr
 oneName caps e =
   case mNode e of
     MLetVal x (MExpr k (MLocal y)) b
-      | x /= y, not (any (`elem` [x, y]) (bound b)), not (captures b), atClass b -> oneName caps (swap b)
+      | x /= y, not (any (`elem` [x, y]) (bound b)), not (captures b), atClass b -> swap b
       where
         captures z = case mNode z of { MGlobal c -> x `elem` map fst (Map.findWithDefault [] c caps); _ -> any captures (children z) }
         atClass z = case mNode z of { MLocal n | n == x -> mRep z == k; _ -> all atClass (children z) }
         swap z = case mNode z of { MLocal n | n == x -> z { mNode = MLocal y }; _ -> rebuild z (map swap (children z)) }
-    _ -> rebuild e (map (oneName caps) (children e))
+    _ -> e
 
 
 -- | without the evaluation of a variable or a path for nothing in front

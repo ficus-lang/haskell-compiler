@@ -1,8 +1,7 @@
 module Another exposing (main)
 
--- REV-2, finding 1: an ordinary update is not compiled. `Vector.length m.log` moves in front of the first push; then the whole `if`, which has
--- that moved read in it, moves in front of the second. ReadOrderCheck refuses a moved read in a moved read.
--- SAYS: has another moved read in it
+-- REV-2, finding 1 (repaired: ReadOrderCheck refused a moved read in a moved read): an ordinary update. `Vector.length m.log` moves in front of the first push; then the whole `if`, which has
+-- that moved read in it, moves in front of the second.
 
 import Vector exposing (Vector)
 
