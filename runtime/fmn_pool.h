@@ -256,27 +256,25 @@ static FMN_NOINLINE void fmn_free_bulk(fmn_ref o, size_t base) {
 #  define FMN_WALK_LOOK   256u                  /* the cells looked at; more than a refill (FMN_REFILL) leaves on a list in address order */
 #endif
 
-/* the history is not 0: whether this walk is plain, and a step on */
-static inline int fmn_walk_turn(void) {
-  int h = fmn_walk_hist;
-  if (h > 0) { fmn_walk_hist = h > 1 ? h - 1 : -FMN_WALK_SAMPLE; return 1; }
-  fmn_walk_hist = h < -1 ? h + 1 : FMN_WALK_PLAIN;
-  return 0;
-}
-
-/* whether the walk freed its cells in address order, up or down: its last FMN_WALK_LOOK cells of the class of o are the head of the
-   class list, and 15 of 16 must lie next to the one before, or next but one */
-static int fmn_walk_ordered(fmn_ref o) {
-  unsigned c = o->cls, i, far = 0;
+/* the first FMN_WALK_LOOK cells of the list of class c: 1: in address order, up or down (15 of 16 lie next to the one before, or next but
+   one), 2: not, 0: the list is shorter */
+static int fmn_list_order(unsigned c) {
+  unsigned i, far = 0;
   uintptr_t near2 = (uintptr_t)c * 16;
-  void *p, *q;
-  if (c - 2u > FMN_MAX_CLASS - 2u || (p = fmn_free_list[c]) == NULL) return 0;
+  void *p = fmn_free_list[c], *q;
+  if (p == NULL) return 0;
   for (i = 1; i < FMN_WALK_LOOK; i++, p = q) {
     q = *(void **)p;
     if (q == NULL) return 0;
-    if ((uintptr_t)p - (uintptr_t)q + near2 > 2 * near2 && ++far > FMN_WALK_LOOK / 16) return 0;
+    if ((uintptr_t)p - (uintptr_t)q + near2 > 2 * near2) far++;
   }
-  return 1;
+  return far > FMN_WALK_LOOK / 16 ? 2 : 1;
+}
+
+/* whether the walk freed its cells in address order: the last ones of the class of o are the head of the class list */
+static int fmn_walk_ordered(fmn_ref o) {
+  unsigned c = o->cls;
+  return c - 2u <= FMN_MAX_CLASS - 2u && fmn_list_order(c) == 1;
 }
 
 static int fmn_walk_run = FMN_WALK_RUN - 1;   /* large walks judged in order since the last one that was not; up to FMN_WALK_RUN */
@@ -285,8 +283,70 @@ static int fmn_walk_run = FMN_WALK_RUN - 1;   /* large walks judged in order sin
 static FMN_NOINLINE void fmn_free_large(fmn_ref o, size_t base) {
   if (FMN_WALK_PLAIN > 0 && fmn_walk_ordered(o)) {
     if (fmn_walk_run < FMN_WALK_RUN) fmn_walk_run++;
-    if (fmn_walk_run >= FMN_WALK_RUN) { fmn_walk_hist = FMN_WALK_PLAIN; fmn_free_plain(o, base); return; }
+    if (fmn_walk_run >= FMN_WALK_RUN) { fmn_walk_hist = FMN_WALK_PLAIN; fmn_walk_left = 1; fmn_free_plain(o, base); return; }
   } else fmn_walk_run = 0;
   fmn_walk_hist = 0; fmn_free_bulk(o, base);
+}
+
+/* AL-3 (docs/notes/AL-3.md): the cells that SMALL walks and single frees leave on the class lists. No walk of such a program reaches FMN_BULK_N,
+ * so nothing was ever marked, and the lists, handed out and refilled in another order each time, lost all order (nql: 5 repetitions took 15
+ * times one). So every FMN_LOOK_WALKS walks the class lists are looked at, and one that is long and out of order goes into the
+ * bitmaps as a whole: a cell is moved at most once for each time it was freed. fmn_walk_left counts down to the next look; while the
+ * history is not 0 it is 1, so that fmn_free_slow has one test for both, and every walk comes to fmn_free_turn. */
+#ifndef FMN_LOOK_WALKS
+#  define FMN_LOOK_WALKS  16384                 /* counted walks between two looks; 0: no looks (AL-1c) */
+#endif
+#ifndef FMN_LOOK_SLABS
+#  define FMN_LOOK_SLABS  4                     /* a pool of fewer slabs is not looked at: its free cells are in the cache in any order */
+#endif
+#ifndef FMN_LOOK_CELLS
+#  define FMN_LOOK_CELLS  4096                  /* a shorter class list stays as it is */
+#endif
+static int fmn_walk_rounds;                 /* the rounds of plain and counted walks since the last look */
+#ifdef FMN_BULK_STATS
+static size_t fmn_n_look, fmn_n_swept;      /* looks at the class lists; lists that went into the bitmaps */
+#endif
+
+/* whether the list of class c has at least FMN_LOOK_CELLS cells and its head is not in address order */
+static int fmn_list_scattered(unsigned c) {
+  void *p = fmn_free_list[c];
+  int i;
+  if (fmn_list_order(c) != 2) return 0;
+  for (i = 1; i < FMN_LOOK_CELLS; i++) if ((p = *(void **)p) == NULL) return 0;
+  return 1;
+}
+
+/* a look: whether a list was moved */
+static int fmn_pool_look(void) {
+  unsigned c;
+  int found = 0;
+  if (fmn_slab_count < FMN_LOOK_SLABS) return 0;
+  FMN_BULK_STAT(fmn_n_look++);
+  for (c = 2; c <= FMN_MAX_CLASS; c++) if (fmn_list_scattered(c)) {
+    void *p = fmn_free_list[c], *q;
+    FMN_BULK_STAT(fmn_n_swept++);
+    for (; p != NULL; p = q) { q = *(void **)p; fmn_pool_mark(p, (unsigned)c); }
+    fmn_free_list[c] = NULL; found = 1;
+  }
+  return found;
+}
+
+/* a walk for which fmn_walk_left has come to 0: a turn of the history, or a look. A list moved while the history is not 0 ends the plain
+   walks, as a large walk out of order does */
+static FMN_NOINLINE void fmn_free_turn(fmn_ref o) {
+  int h = fmn_walk_hist;
+  if (h == 0) {
+    fmn_walk_left = FMN_LOOK_WALKS > 0 ? FMN_LOOK_WALKS : INT32_MAX;
+    if (FMN_LOOK_WALKS > 0) fmn_pool_look();
+  } else {
+    fmn_walk_left = 1;
+    if (h > 0) { fmn_walk_hist = h > 1 ? h - 1 : -FMN_WALK_SAMPLE; fmn_free_plain(o, fmn_dtop); return; }
+    fmn_walk_hist = h < -1 ? h + 1 : FMN_WALK_PLAIN;
+    if (FMN_LOOK_WALKS > 0 && h == -1 && ++fmn_walk_rounds > FMN_LOOK_WALKS / (FMN_WALK_PLAIN + FMN_WALK_SAMPLE)) {
+      fmn_walk_rounds = 0;
+      if (fmn_pool_look()) fmn_walk_hist = fmn_walk_run = 0;
+    }
+  }
+  fmn_free_counted(o);
 }
 #endif
