@@ -74,7 +74,7 @@ wordsOf known text =
 
 starting :: String -> String -> [String]
 starting start text =
-  map (\rest -> start ++ word rest) (drop 1 (TextScan.splitOn start text))
+  map (\rest -> start ++ word rest) (TextScan.after start text)
 
 
 word :: String -> String
@@ -83,17 +83,24 @@ word s =
     c : rest
       | isDigit c -> '0' : word (dropWhile isDigit rest)
       | c == '_' || (c <= 'z' && isAlphaNum c) -> c : word rest     -- the ASCII ones
-    _ -> takeWhile (`elem` "();") (take 3 s)
+    _ -> closing (3 :: Int) s
+  where
+    -- CS-9: `takeWhile (`elem` "();") (take 3 s)`, which makes a list of the whole text where a String is not a list (t5)
+    closing n t =
+      case t of
+        c : rest | n > 0 && (c == '(' || c == ')' || c == ';') -> c : closing (n - 1) rest
+        _ -> []
 
 
 -- | the lines that the digest has whole
 kept :: String -> [String]
 kept text =
-  if any (`List.isInfixOf` text) whole
-    then let !ls = [ l | l <- lines text, any (`List.isInfixOf` l) whole ] in ls
+  if hasWhole text
+    then let !ls = [ l | l <- lines text, hasWhole l ] in ls
     else []
   where
-    whole = [ "fmn_ffi", "fmn_io_", "fmn_fs_", "fmn_browser_start" ]
+    -- CS-9: `fmn_ffi`, `fmn_io_`, `fmn_fs_` and `fmn_browser_start` in one search
+    hasWhole t = any (\rest -> any (`List.isPrefixOf` rest) [ "ffi", "io_", "fs_", "browser_start" ]) (TextScan.after "fmn_" t)
 
 
 digest :: Words -> [String] -> String

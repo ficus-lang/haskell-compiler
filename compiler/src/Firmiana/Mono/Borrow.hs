@@ -67,8 +67,8 @@ ownCtx fresh caps clones = OwnCtx (Map.fromList [ (mdClone d, d) | d <- clones ]
 
 
 -- | the clones with `mdOwn` inferred; `root` (the `main` value) is left alone
-inferBorrow :: Map.Map String UnionShape -> Maybe CloneId -> [MDef] -> [MDef]
-inferBorrow unions root clones0
+inferBorrow :: Map.Map String UnionShape -> Maybe CloneId -> Map.Map CloneId [(String, Class)] -> [MDef] -> [MDef]
+inferBorrow unions root caps clones0
   | hybridRule && pathRule () =
       -- PERF-borrow: the fixed point with the path rule lies below the one without it, which is therefore found by going on from there
       -- REUSE-2 2c: and it is the one without the two rules of that slice, so that `keepTails` sees what any of the three made borrowed
@@ -90,7 +90,6 @@ inferBorrow unions root clones0
     -- the constructors (name, tag, number of arguments) of these types
     recCtors = Set.fromList [ (n, k, length fs) | (t, u) <- Map.toList unions, Set.member t recTypes, (n, k, fs) <- usCtors u ]
     sccs = sccOf clones0
-    caps = captures clones0
     -- a call that hands a parameter a value of another class (a struct where a box is expected) makes a fresh box that only an owner drops
     byId = Map.fromList [ (mdClone d, d) | d <- clones0 ]
     mismatched = Set.fromList [ (c, i) | d <- clones0, Just body <- [mdBody d], (c, i) <- mismatches body ]

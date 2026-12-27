@@ -1,4 +1,4 @@
-module Compiler.Firmiana.Timings exposing (start, lap, pass, settle, counts, timed, timedIO, report, program, text)
+module Compiler.Firmiana.Timings exposing (start, lap, pass, settle, counts, timed, timedIO, report, program, text, clones, texts)
 
 -- compiler/src/Firmiana/Timings.hs (kernel, by hand; C side: t5_timings.c): FIRMIANA_TIMINGS=1, the wall time of the compiler's passes.
 -- There is no allocation count here. Values are strict, so there is nothing to force: `program` and `text` only take their
@@ -129,4 +129,14 @@ program _ =
 
 text : String -> ()
 text _ =
+    ()
+
+
+clones : a -> ()
+clones _ =
+    ()
+
+
+texts : List String -> ()
+texts _ =
     ()

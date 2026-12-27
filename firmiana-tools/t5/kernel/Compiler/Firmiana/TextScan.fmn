@@ -1,4 +1,4 @@
-module Compiler.Firmiana.TextScan exposing (breakOnce, replaceAll, splitOn)
+module Compiler.Firmiana.TextScan exposing (after, breakOnce, replaceAll, splitOn)
 
 -- compiler/src/Firmiana/TextScan.hs (kernel, by hand; T5-E1): the scans of long texts on the String kernels, linear in the length.
 
@@ -6,6 +6,11 @@ module Compiler.Firmiana.TextScan exposing (breakOnce, replaceAll, splitOn)
 splitOn : String -> String -> List String
 splitOn sep text =
     String.split sep text
+
+
+after : String -> String -> List String
+after sep text =
+    List.drop 1 (String.split sep text)
 
 
 replaceAll : String -> String -> String -> String

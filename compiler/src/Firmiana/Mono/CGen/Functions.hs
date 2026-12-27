@@ -19,7 +19,7 @@ import qualified Data.List as List
 import Firmiana.Mono.Ir
 import Firmiana.Mono.Layout
 
-import Firmiana.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, openFunction, declare, fresh, failWith)
+import Firmiana.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, openFunction, declare, fresh, restart, failWith)
 import Firmiana.Mono.CGen.CText (functionName, valueName, localName, signature, cloneComment, condText, cString)
 import Firmiana.Mono.CGen.Values (allocSitesOn, adaptOwn, unpackDrops, freeToken, dupVars, dropVars, siteName)
 import Firmiana.Mono.CGen.Expr (genExpr, genTail, genOut, genCase)
@@ -39,8 +39,11 @@ import qualified Firmiana.Mono.Unroll as Unroll
 genFunction :: Info -> MDef -> CG ()
 genFunction info d =
   do  modify' (\g -> g { gWhere = functionName d, gSite = siteName d })
+      restart
       emit (cloneComment d)
-      -- CLO-FIX1: does it write its result to a place of the caller?
+      -- CLO-FIX1: does it write its result to a place of the caller? gRetOut belongs to this function. No part can leave it set for the next
+      -- function, value or closure: it is set here, for every function, and cleared below, and nothing leaves in between (failWith only
+      -- notes the message). `absorb` (CGen.Program) does not take it over from a part
       toOut <- gets (Set.member (mdClone d) . gOuts)
       let headText = if toOut then ClosureTail.outSignature info d else signature info d
       modify' (\g -> g { gRetOut = toOut })
@@ -145,6 +148,7 @@ genBodyWith info d plan =
 genValue :: Info -> MDef -> CG ()
 genValue info d =
   do  modify' (\g -> g { gWhere = valueName d, gSite = siteName d })
+      restart
       emit (cloneComment d)
       emit ("static " ++ classType (mdResult d) ++ " " ++ valueName d ++ "(void) {")
       when allocSitesOn (emit "  FMN_ENTER();")

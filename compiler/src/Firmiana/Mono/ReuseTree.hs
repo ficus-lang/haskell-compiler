@@ -3,6 +3,8 @@
 module Firmiana.Mono.ReuseTree
   ( treesOn
   , cellName
+  , tempName
+  , inOrder
   , isCellName
   , Opened(..)
   , TreePlan(..)
@@ -78,7 +80,18 @@ treesOnEnv = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FIRMIANA_NO_REUSE_T
 
 -- | the variable that is the n-th named inner cell. No name of a program starts with an underscore, and no other pass makes this one
 cellName :: Int -> String
-cellName n = "_ct" ++ show n
+cellName n = "_ct" ++ inOrder n
+
+
+-- | CS-7: the variable or token that is the n-th temporary of the counts in a clone. No name of a program has a `^`; the C name has `_`
+-- for it
+tempName :: Int -> String
+tempName n = "rc^" ++ inOrder n
+
+
+-- | a counter in a name: the dead variables are dropped in the order of their names, and so in the order in which they were made
+inOrder :: Int -> String
+inOrder n = let s = show n in replicate (3 - length s) '0' ++ s
 
 
 isCellName :: String -> Bool
@@ -147,7 +160,7 @@ withArgs (MPat c node) qs =
 
 
 -- | the specialization of a case branch whose scrutinee is the owned variable `root`, which dies at the match: `used` are the
--- variables the body uses, `n0` the name counter (tokens are `rc_<n>`, as the pass names its temporaries). `Nothing` when the
+-- variables the body uses, `n0` the name counter (tokens are `tempName`s, as the temporaries of the pass). `Nothing` when the
 -- pattern is not a tree of cells, or binds a used reference variable where no cell gives it a count.
 planTree :: Bool -> Set.Set String -> Int -> String -> MPat -> MExpr -> Maybe TreePlan
 planTree reuse used n0 root p b =
@@ -175,7 +188,7 @@ planCell reuse used name p ps0 =
 
 takeToken :: Bool -> Maybe KeepCell -> [Class] -> PS -> (Maybe String, PS)
 takeToken reuse cell fcs ps =
-  let tok = "rc_" ++ show (psN ps)
+  let tok = tempName (psN ps)
       sizeClass = if reuse then objSizeClass fcs else Nothing
   in
   case sizeClass of

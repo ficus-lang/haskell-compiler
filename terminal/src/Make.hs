@@ -588,7 +588,10 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                           let readFault = case mutation of { Just ('o' : digits) -> readMaybeInt digits; _ -> Nothing }
                           let twinned = fmap (\(lp, _) -> ModelUnpack.unpackModel (Twin.twinProgram lp)) liftedRc
                           Task.io (Timings.pass "twins and model unpacking" (if rcMode then either (const ()) Timings.program twinned else ()))
-                          let rcRun = fmap (Rc.rcProgramStatsWith readFault) twinned
+                          rcRun <- case twinned of
+                                     Right tp | rcMode -> Right <$> Task.io (Rc.rcProgramStatsWith readFault tp)
+                                     Left errs | rcMode -> return (Left errs)
+                                     _ -> return (Left [])
                           Task.io (Timings.pass "RC insertion with reuse" (if rcMode then either (const ()) (either (const ()) Timings.program . fst) rcRun else ()))
                           -- E1p: FIRMIANA_SPLIT_STATS=1 prints the leaf splits per clone (Firmiana.Mono.LeafSplit)
                           case rcRun of
@@ -641,7 +644,10 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                             (Just pat, Right prog) ->
                               Task.io (mapM_ (hPutStrLn stderr) (concat [ Print.renderClone Map.empty d | d <- Mono.mpClones prog, pat `List.isInfixOf` Mono.mdName d ]))
                             _ -> return ()
-                          let counted = if rcMode then rced >>= \counted0 -> (case RcCheck.rcCheck counted0 of { [] -> Right counted0; errs -> Left errs }) else rced
+                          faults <- case rced of
+                                      Right counted0 | rcMode -> Task.io (RcCheck.rcCheck counted0)
+                                      _ -> return []
+                          let counted = if null faults then rced else Left faults
                           Task.io (Timings.pass "checkers (RcCheck)" (either (const ()) (const ()) counted))
                           -- H16 W7a: FIRMIANA_UNBOX_CHECK: every matched worker result is taken apart by an unpack, never by a view branch
                           unboxChecked <- case (rcMode && Unbox.unboxCheckOn, counted) of
@@ -664,7 +670,8 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                     _ -> return ()
                                   -- T1c-2: a program that reaches Concurrent.spawn is an MT program when it is native (tcc builds it on one
                                   -- thread: fmn_mt_base.h), also as a native .gui (T1c-4: runtime/fmn_mt_rx.h); WASM and the pages stay ST
-                                  case CGen.generateFor (not wasm || GuiApp.nativeBuild guiApp) order rcMode program' of
+                                  generated <- Task.io (CGen.generateFor (not wasm || GuiApp.nativeBuild guiApp) order rcMode program')
+                                  case generated of
                                     Left errs -> failWith errs
                                     -- R4b: a native .gui is the reactor too, with the reactor's limits and its own words for them
                                     -- GUI-R4e: asynchronous extern tasks are allowed there (the GUI host polls fmn_post's wake fd); Console reads are not

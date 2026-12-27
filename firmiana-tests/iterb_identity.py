@@ -17,6 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from e1p_identity import compile_c          # noqa: E402  (a fresh copy of the project per compile)
+import cnames                           # noqa: E402  (CS-7: names that count through the program, or do not)
 import oldnames                         # noqa: E402  (INTEG-37: a reference from before the rename)
 import identity_expect                  # noqa: E402
 import runtime_cut                      # noqa: E402
@@ -60,9 +61,9 @@ def main():
         with ThreadPoolExecutor(a.jobs) as ex:
             for (n, src, flags), new, old, err in ex.map(one, jobs):
                 tag = "%s %s" % (n, flags[0] if flags else "--no-rc")
-                if uses_iter(src): it += 1; print("iter %s: %s" % (tag, "same" if new == old else "changed"))
+                if uses_iter(src): it += 1; print("iter %s: %s" % (tag, "same" if cnames.same(new, old) else "changed"))
                 elif new is None and old is None: same += 1; print("same %s (neither compiles)" % tag)
-                elif new == old: same += 1
+                elif cnames.same(new, old): same += 1
                 elif new is not None and identity_expect.listed(n, flags[0] if flags else "--no-rc", expect):
                     nlisted += 1; print("listed %s (%s)" % (tag, identity_expect.listed(n, flags[0] if flags else "--no-rc", expect)))
                 else: bad += 1; print("DIFF %s%s" % (tag, (": " + err[-300:]) if new is None else ""))

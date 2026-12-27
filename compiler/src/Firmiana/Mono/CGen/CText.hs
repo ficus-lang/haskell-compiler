@@ -42,6 +42,7 @@ import Firmiana.Mono.Print (keyTextIx)
 
 import Firmiana.Mono.CGen.Base (G(..), CG, Info(..), isFunction, localName)
 import qualified Firmiana.Mono.CGen.LiteralGuard as LiteralGuard
+import qualified Firmiana.Mono.CGen.StableName as StableName
 
 
 
@@ -218,19 +219,19 @@ literal cls l =
 staticLiteral :: String -> CG String
 staticLiteral str =
   do  known <- gets (Map.lookup str . gStrings)
-      i <- case known of
-             Just k -> return k
-             Nothing ->
-               do  k <- gets (Map.size . gStrings)
-                   modify' (\g -> g { gStrings = Map.insert str k (gStrings g) })
-                   return k
-      return ("((fmn_ref)&fmn_slit" ++ show i ++ ")")
+      name <- case known of
+                Just n -> return n
+                Nothing ->
+                  do  let n = StableName.stringName str
+                      modify' (\g -> g { gStrings = Map.insert str n (gStrings g) })
+                      return n
+      return ("((fmn_ref)&" ++ name ++ ")")
 
 
-staticString :: String -> Int -> String
-staticString str i =
+staticString :: String -> String -> String
+staticString str name =
   let (lit, n) = cStringWith LiteralGuard.guardPieces str     -- T5-E1: no runtime name in a literal's C text
-      name = "fmn_slit" ++ show i                                -- STR-3: the pointer to the text, its own bytes
+  -- STR-3: the pointer to the text, its own bytes
   in "static struct { fmn_hdr h; int64_t len; int64_t units; char *data; char bytes[" ++ show (n + 1) ++ "]; } " ++ name
      ++ " = { { FMN_IMMORTAL, FMN_TAG_STRING, 0, 0 }, " ++ show n ++ ", " ++ show (utf16Length str) ++ ", " ++ name ++ ".bytes, \"" ++ lit ++ "\" };"
 

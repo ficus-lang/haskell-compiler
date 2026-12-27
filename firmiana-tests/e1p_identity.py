@@ -19,6 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import identity_expect
 import runtime_cut
+import cnames        # CS-7: a reference whose names count through the program
 import oldnames      # INTEG-37: a reference from before the rename
 MARK = re.compile(r"^/\* c(\d+) (\S+)", re.M)
 
@@ -107,7 +108,7 @@ def main():
             else: old, err2 = compile_c(elm, a.elm_home, src, flags, OFF, tmp)      # 2: against itself, split off
             if new is None or old is None:
                 print("FAIL %s %s: does not compile  %s" % (name, label, (err + err2)[-300:])); bad += 1; continue
-            same = new == old
+            same = cnames.same(new, old)
             why = None if same or not part1 else identity_expect.listed(name, flags[0], expect)
             line.append("%s %s" % (label, "identical" if same else "listed (%s)" % why if why else "DIFFERS"))
             bad += 0 if same or why else 1

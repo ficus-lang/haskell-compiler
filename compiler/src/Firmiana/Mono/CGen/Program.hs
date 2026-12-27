@@ -11,8 +11,9 @@ module Firmiana.Mono.CGen.Program
 -- Firmiana.Mono.CGen: program assembly: the C file of a Mono program.
 
 
+import Control.Exception (evaluate)
 import Control.Monad (forM_, unless, when)
-import Control.Monad.State.Strict (execState, gets, modify')
+import Control.Monad.State.Strict (execState, gets, modify', runState)
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -52,6 +53,7 @@ import qualified Firmiana.Mono.BrowserProgram as BrowserProgram
 import qualified Firmiana.Mono.StaticPage as StaticPage
 import qualified Firmiana.Mono.BrowserFx as BrowserFx
 import Firmiana.Mono.Free (captures, refClass)
+import Firmiana.Mono.Class (Class)
 import Firmiana.Mono.Ir
 import Firmiana.Mono.Layout
 import Firmiana.Mono.Unbox (workerSuffix)
@@ -60,18 +62,21 @@ import qualified Firmiana.Mono.StrideGuardCheck as StrideGuardCheck
 import qualified Firmiana.Mono.Sized as Sized
 import qualified Firmiana.Mono.CaseSwitch as CaseSwitch
 
-import Firmiana.Mono.CGen.Base (G(..), CG, Info(..), emit, settle, loosely, indented, failWith, isFunction, siteMark, HKey(..), helperMark, helper, isJustV)
+import Firmiana.Mono.CGen.Base (G(..), CG, Info(..), emit, settle, loosely, indented, failWith, restart, isFunction, siteMark, HKey(..), helperMark, helper, isJustV)
 import Firmiana.Mono.CGen.CText (constText, functionName, globalName, valueName, signature, staticString)
 import Firmiana.Mono.CGen.Structs (structsOf, allObjects, structDef)
 import Firmiana.Mono.CGen.Values (allocSitesOn, siteBlock)
 import Firmiana.Mono.CGen.VectorHelpers (vecDescDef)
-import Firmiana.Mono.CGen.Closures (closureSection)
+import Firmiana.Mono.CGen.Closures (closureTypes, genClosure)
 import Firmiana.Mono.CGen.Helpers (genHelpers)
 import Firmiana.Mono.CGen.Functions (genFunction, genValue)
 import qualified Firmiana.Mono.CGen.StaticData as StaticData
 import qualified Firmiana.Mono.CGen.Pieces as Pieces
+import qualified Firmiana.Timings as Timings
+import qualified ThreadSafe.Workers as Workers
 import Firmiana.Mono.CGen.Pieces (CText(..), Piece(..))
 import qualified Firmiana.Mono.CGen.ReplayStub as ReplayStub
+import qualified Firmiana.Mono.CGen.StableName as StableName
 import qualified Firmiana.Mono.CGen.ClosureRet as ClosureRet
 import qualified Firmiana.Mono.CGen.ClosureSlots as ClosureSlots
 import qualified Firmiana.Mono.CGen.ClosureTail as ClosureTail
@@ -83,44 +88,78 @@ import Firmiana.Mono.CGen.Entry (workerInit, stepperSection, stepperMain, appSta
 
 
 -- | the C text of a program, or the messages
-generate :: Bool -> MProgram -> Either [String] CText
+generate :: Bool -> MProgram -> IO (Either [String] CText)
 generate = generateWith []
 
 
 -- | E2: with the order of the effect managers of Elm's JS output (Firmiana.Mono.ManagerOrder; Make computes it when the program has managers)
-generateWith :: [Entry] -> Bool -> MProgram -> Either [String] CText
+generateWith :: [Entry] -> Bool -> MProgram -> IO (Either [String] CText)
 generateWith = generateFor True
 
 
 -- | T1c-2: `native` says the build may run threads (a native executable, C file or .gui; not WASM): such a program is an MT
 -- program when it reaches Concurrent.spawn (Firmiana.Mono.MtSelect)
-generateFor :: Bool -> [Entry] -> Bool -> MProgram -> Either [String] CText
+generateFor :: Bool -> [Entry] -> Bool -> MProgram -> IO (Either [String] CText)
 generateFor native order rcMode program =
   let mt = MtSelect.select native program in
   case mpMain program of
-    Nothing -> Left [ "internal: no main" ]
+    Nothing -> return (Left [ "internal: no main" ])
     Just root ->
-      let
-        clones = mpClones program
-        caps = captures clones
-        byId0 = Map.fromList [ (mdClone d, d) | d <- clones ]
-        mgrs = managerSlots order byId0 root
-        info = Info byId0 caps (mpUnions program)
-                    (Set.fromList (allObjects clones)) (Set.fromList (structsOf clones)) mgrs (mapPairs clones) (mpMembers program)
+      -- CS-9: one after another, each in its row of FIRMIANA_TIMINGS (the self-hosted compiler evaluates a `let` where it stands)
+      do
+        let clones = mpClones program
+        caps <- made "gen: captures" Map.size (\_ -> captures clones)
+        structs <- made "gen: layouts" length (\_ -> structsOf clones)
+        objects <- made "gen: layouts" length (\_ -> allObjects structs clones)
+        byId0 <- made "gen: managers" Map.size (\_ -> Map.fromList [ (mdClone d, d) | d <- clones ])
+        mgrs <- made "gen: managers" length (\_ -> managerSlots order byId0 root)
+        pairs <- made "gen: managers" (\p -> p `seq` 0) (\_ -> mapPairs clones)
+        strided <- made "gen: fast loops" Map.size (\_ -> if rcMode then Map.intersectionWith (,) (mpStrides program) (StrideGuardCheck.strideFastDefs program caps) else Map.empty)
+        -- GG-1 rule 1: the fast loops F of the stride guards (the loop as it is runs when F does not)
+        hot <- made "gen: fast loops" length (\_ -> LeafInline.hotLeaves clones (mpMain program) [ Maybe.maybeToList (mdBody f) | (_, f) <- Map.elems strided ])
+        let
+          info = Info byId0 caps (mpUnions program)
+                    (Set.fromList objects) (Set.fromList structs) mgrs pairs (mpMembers program)
                     (mpDerived program) (mpOwnMembers program) (BrowserProgram.viewOf byId0 root)
                     (BrowserProgram.extraOf BrowserProgram.urlChangeId byId0 root, BrowserProgram.extraOf BrowserProgram.urlRequestId byId0 root) (mpUnique program) (Erase.repsOf (Map.union (Sized.sizedEnums (mpUnions program)) (Map.map usEnum (mpUnions program))) (mpUnions program)) (if rcMode then mpGuards program else Map.empty)
                     strided (StrideGuardCheck.strideCopies program)
                     (mpSlots program)
-                    -- GG-1 rule 1: the fast loops F of the stride guards (the loop as it is runs when F does not)
-                    (LeafInline.hotLeaves clones (mpMain program) [ Maybe.maybeToList (mdBody f) | (_, f) <- Map.elems strided ])
-        strided = if rcMode then Map.intersectionWith (,) (mpStrides program) (StrideGuardCheck.strideFastDefs program caps) else Map.empty
-        -- by name: gFast and gMt are both Bool (RANGE-3 review, N1), and a field left out is an error (see the top)
-        g0 = G { gOut = [], gDone = [], gWords = Pieces.noWords, gIndent = 0, gTmp = 0, gErrors = [], gSelf = Nothing, gSelfParams = [], gLooped = False, gWhere = ""
+                    hot
+          -- by name: gFast and gMt are both Bool (RANGE-3 review, N1), and a field left out is an error (see the top)
+          g0 = G { gOut = [], gDone = [], gWords = Pieces.noWords, gIndent = 0, gTmp = 0, gErrors = [], gSelf = Nothing, gSelfParams = [], gLooped = False, gWhere = ""
                , gHelpers = Map.empty, gPending = [], gProtos = [], gExtraObjs = Set.empty, gExtraStructs = Set.empty, gNullary = Set.empty
                , gRc = rcMode, gStrings = Map.empty, gVecDescs = Set.empty, gSite = "", gSiteTab = [], gSiteN = 0, gWhat = ""
                , gSwitch = False, gUniq = Set.empty, gDispatch = Nothing, gFast = False, gJumps = Map.empty, gMt = mt
                , gNames = Map.empty, gLive = Set.empty, gBlock = Set.empty, gRets = Map.empty, gSlots = Map.empty, gOuts = Set.empty, gRetOut = False }
-        final = execState (program' info root clones) g0
+        final <- program' info root clones structs objects g0
+        extras <- Timings.timedIO "gen: literals" (\_ -> Workers.mapParts packedWhole (Pieces.pack Pieces.noWords) (if null (gErrors final) then sharedLines final else []))
+        Timings.timedIO "gen: runtime files" (\_ -> let whole = assemble mt rcMode info root byId0 final extras in evaluate (either (const ()) (Timings.text . ctDigest) whole) >> return whole)
+
+
+-- | a value made and measured in a row of FIRMIANA_TIMINGS; `size` evaluates it
+made :: String -> (a -> Int) -> (() -> a) -> IO a
+made name size make =
+  Timings.timedIO name (\_ -> let x = make () in evaluate (size x) >> return x)
+
+
+-- | what the functions of a program share and asked for: types, tables, prototypes of the helpers, literals (their lines go to `helperMark`)
+sharedLines :: G -> [String]
+sharedLines final =
+  concatMap structDef (Set.toList (gExtraStructs final))
+  ++ map objectDef (Set.toList (gExtraObjs final)) ++ concatMap vecDescDef (Set.toList (gVecDescs final)) ++ reverse (gProtos final)
+  ++ [ "static fmn_hdr fmn_nul" ++ show t ++ " = { FMN_IMMORTAL, " ++ show t ++ "u, 0, 0 };" | t <- Set.toList (gNullary final), t > 1 ]
+  ++ [ staticString str name | (str, name) <- Map.toList (gStrings final) ]
+
+
+packedWhole :: (Piece, Pieces.Words) -> ()
+packedWhole (piece, ws) =
+  Timings.texts (Set.toList ws ++ (case piece of { Packed _ ls -> ls; Loose l -> [l] }))
+
+
+-- | the C text around what the generator wrote, or the messages; `extras`: `sharedLines`, packed
+assemble :: Bool -> Bool -> Info -> CloneId -> Map.Map CloneId MDef -> G -> [(Piece, Pieces.Words)] -> Either [String] CText
+assemble mt rcMode info root byId0 final extras =
+      let
         -- CS-3: the searches below read digests of the C (Firmiana.Mono.CGen.Pieces): `written`, of what the generator wrote, and `body`,
         -- of what is left of it with the lines that are put in here
         done = reverse (gDone final)
@@ -133,23 +172,21 @@ generateFor native order rcMode program =
         [] | null (BrowserProgram.viewOf byId0 root), "fmn_bx_" `List.isInfixOf` written ->
           Left [ "This program uses Browser.Events or Browser.Navigation, which need a page: main must be Browser.element, "
                  ++ "Browser.document or Browser.application (Browser.sandbox has no subscriptions or commands)." ]
+        [] | names@(_ : _) <- StableName.clashes (Map.elems (gStrings final) ++ Map.elems (gHelpers final)) ->
+          Left [ "internal: two strings or two helper functions of the program have the same C name: " ++ List.intercalate ", " names ]
         [] ->
-          let extra = concatMap structDef (Set.toList (gExtraStructs final))
-                      ++ map objectDef (Set.toList (gExtraObjs final)) ++ concatMap vecDescDef (Set.toList (gVecDescs final)) ++ reverse (gProtos final)
-                      ++ [ "static fmn_hdr fmn_nul" ++ show t ++ " = { FMN_IMMORTAL, " ++ show t ++ "u, 0, 0 };" | t <- Set.toList (gNullary final), t > 1 ]
-                      ++ [ staticString str i | (str, i) <- Map.toList (gStrings final) ]
-              lazyOut = lazyUsed (digestOf (gWords final) [ p | p <- done, not (isLazyPiece p) ])
+          let lazyOut = lazyUsed (digestOf (gWords final) [ p | p <- done, not (isLazyPiece p) ])
               -- COMPAT-FIX1 (1): a browser program without managers that still gets the scheduler (elm/file) keeps fmn_sched.h's loop only
               pieces = if isJustV (iView info) && null (iMgrs info) then ReplayStub.dropStub usesSched pieces0 else pieces0
               body = if isJustV (iView info) && null (iMgrs info) then digestOf bodyWords pieces else body0
-              (extraPiece, bodyWords) = Pieces.pack (gWords final) extra
+              bodyWords = Set.unions (gWords final : map snd extras)
               pieces0 = concatMap finished done
               finished p =
                 case p of
                   Packed _ _ -> [p]
                   Loose l
                     | isLazyLine l -> [ Loose (unLazy l) | lazyOut ]
-                    | l == helperMark -> [extraPiece]
+                    | l == helperMark -> map fst extras
                     | l == siteMark -> map Loose ((if mt then MtSites.siteBlockMt else siteBlock) (reverse (gSiteTab final)))
                     | l == CaseSwitch.pragmaMark -> map Loose (if gSwitch final then CaseSwitch.gccPragma else [])
                     | l == "  /* PK_RELEASE */" -> [ Loose "  fmn_us_release();" | pkUsed ]
@@ -240,51 +277,140 @@ generateFor native order rcMode program =
         errs -> Left errs
 
 
-program' :: Info -> CloneId -> [MDef] -> CG ()
-program' info root clones =
-  do  emit "/* generated by the Firmiana compiler (stage iii, slice 3b): do not edit */"
-      when allocSitesOn (emit siteMark)
-      loosely
-      emit ""
-      mapM_ emit (concatMap structDef (structsOf clones))
-      mapM_ emit (map objectDef (allObjects clones))
-      emit ""
-      let funs = [ d | d <- clones, mdClone d /= root, isFunction d ]
-      let allValues = [ d | d <- clones, mdClone d /= root, not (isFunction d), Nothing <- [constText info d] ]     -- FIX3: a constant has no global
-      -- H22-2: values whose body is a closed residual are static C data (Firmiana.Mono.CGen.StaticData): a global initialised in C, no
-      -- initialiser, no count to drop at the end
-      let statics = StaticData.staticIds info root clones
-          values = [ d | d <- allValues, not (Map.member (mdClone d) statics) ]
-      let closures = StaticData.staticClosureClones info statics clones
-      -- CLO-RET: decided before any closure or call is written
-          rets = ClosureRet.signatures (iClones info) closures clones
-          slotSigs = ClosureSlots.signatures info (Map.size rets) closures
-      modify' (\g -> g { gRets = rets, gSlots = slotSigs })
-      entered <- ClosureSlots.enteredClones info closures
-      let outs = ClosureTail.outClones info entered rets slotSigs
-      modify' (\g -> g { gOuts = outs })
-      forM_ funs $ \d ->
-        if Set.member (mdClone d) outs
-          then mapM_ emit ((ClosureTail.outSignature info d ++ ";") : ClosureTail.outWrapper info d)
-          else emit (signature info d ++ ";")
-      forM_ allValues (\d -> emit ("static " ++ classType (mdResult d) ++ " " ++ globalName d ++ ";"))
-      forM_ values (\d -> emit ("static " ++ classType (mdResult d) ++ " " ++ valueName d ++ "(void);"))
-      emit ""
-      settle
-      emit helperMark
-      emit CaseSwitch.pragmaMark
-      loosely
-      closureSection info closures
-      staticChecks <- StaticData.staticSection info clones statics
-      settle
-      forM_ funs (\d -> genFunction info d >> settle)
-      forM_ values (\d -> genValue info d >> settle)
-      -- E2 step 7: the decoders of the incoming ports, which fmn_main names (helpers are generated here, before it)
+-- | CS-7: the types, then the prototypes, closures, functions and values, each by itself (`part`; the workers of ThreadSafe.Workers
+-- share them), then the rest, which needs what they asked for: the helpers and, in `generateFor`, the literals
+program' :: Info -> CloneId -> [MDef] -> [[Class]] -> [[Class]] -> G -> IO G
+program' info root clones structs objects g0 =
+  do  statics <- made "gen: static data" Map.size (\_ -> StaticData.staticIds info root clones)
+      closures <- made "gen: static data" length (\_ -> StaticData.staticClosureClones info statics clones)
+      let values = [ d | d <- allValues, not (Map.member (mdClone d) statics) ]
+      types <- step "gen: declarations" g0 opening
+      tabled <- step "gen: tables" types (typing closures)
+      signs <- apart tabled "gen: prototypes" (map Sign funs)
+      before <- step "gen: declarations" tabled (joined signs (map Sign funs) >> declaring values)
+      parts <- apart before "gen: closures" (map Closure closures)
+      bodies <- apart before "gen: functions" (map Fun funs ++ map Val values)
+      (staticChecks, done) <- Timings.timedIO "gen: static data" (\_ ->
+        let (checks, after) = runState (closing statics closures (joined parts (map Closure closures))) before
+        in evaluate (ready after) >> return (checks, after))
+      written <- step "gen: helpers" done (joined bodies (map Fun funs ++ map Val values) >> asking info root >> genHelpers info)
+      step "gen: entry" written (ending info root clones values staticChecks)
+  where
+    -- each step is evaluated when it ends (the rows of FIRMIANA_TIMINGS are inside that of the C generation)
+    step name g act = Timings.timedIO name (\_ -> let after = execState act g in evaluate (ready after) >> return after)
+    apart g name us = Timings.timedIO name (\_ -> if allocSitesOn then return [] else Workers.mapParts ready (\part' -> execState (mapM_ (part info) part' >> settle) (empty g)) us)
+    joined outs us = if allocSitesOn then mapM_ (part info) us >> settle else mapM_ absorb outs     -- the allocation sites count through the program
+    funs = [ d | d <- clones, mdClone d /= root, isFunction d ]
+    allValues = [ d | d <- clones, mdClone d /= root, not (isFunction d), Nothing <- [constText info d] ]     -- FIX3: a constant has no global
+    -- H22-2: values whose body is a closed residual are static C data (Firmiana.Mono.CGen.StaticData): a global initialised in C, no
+    -- initialiser, no count to drop at the end: `statics`; `values` are the others
+
+    opening =
+      do  emit "/* generated by the Firmiana compiler (stage iii, slice 3b): do not edit */"
+          when allocSitesOn (emit siteMark)
+          loosely
+          emit ""
+          mapM_ emit (concatMap structDef structs)
+          mapM_ emit (map objectDef objects)
+          emit ""
+          settle
+
+    -- CLO-RET: the typed entries, decided before any closure or call is written; CLO-FIX1: and before the prototypes, for they depend on
+    -- which functions write their result to a place of the caller (gOuts), and that on the typed entries. The parts only read these tables
+    typing closures =
+      do  let rets = ClosureRet.signatures (iClones info) closures clones
+              slots = ClosureSlots.signatures info (Map.size rets) closures
+          modify' (\g -> g { gRets = rets, gSlots = slots })
+          entered <- ClosureSlots.enteredClones info closures
+          let outs = ClosureTail.outClones info entered rets slots
+          Set.size outs `seq` modify' (\g -> g { gOuts = outs })
+
+    declaring values =
+      do  forM_ allValues (\d -> emit ("static " ++ classType (mdResult d) ++ " " ++ globalName d ++ ";"))
+          forM_ values (\d -> emit ("static " ++ classType (mdResult d) ++ " " ++ valueName d ++ "(void);"))
+          emit ""
+          settle
+          emit helperMark
+          emit CaseSwitch.pragmaMark
+          loosely
+
+    closing :: Map.Map CloneId StaticData.SV -> [MDef] -> CG () -> CG (Map.Map CloneId StaticData.Check)
+    closing statics closures theClosures =
+      do  closureTypes info closures
+          settle
+          theClosures
+          checks <- StaticData.staticSection info clones statics
+          settle
+          return checks
+
+
+data Unit
+  = Sign MDef
+  | Closure MDef
+  | Fun MDef
+  | Val MDef
+
+
+part :: Info -> Unit -> CG ()
+part info unit =
+  case unit of
+    Sign d ->
+      do  toOut <- gets (Set.member (mdClone d) . gOuts)
+          if toOut
+            then mapM_ emit ((ClosureTail.outSignature info d ++ ";") : ClosureTail.outWrapper info d)
+            else emit (signature info d ++ ";")
+    Closure d -> genClosure info d >> settle
+    Fun d -> genFunction info d >> settle
+    Val d -> genValue info d >> settle
+
+
+-- | the generator with the tables of the program and nothing written or asked for
+empty :: G -> G
+empty g =
+  g { gOut = [], gDone = [], gWords = Pieces.noWords, gErrors = [], gHelpers = Map.empty, gPending = [], gProtos = [], gExtraObjs = Set.empty
+    , gExtraStructs = Set.empty, gNullary = Set.empty, gStrings = Map.empty, gVecDescs = Set.empty, gSiteTab = [], gSiteN = 0, gSwitch = False }
+
+
+-- | what a part wrote and asked for, after what is there: the result is that of one generator for both, so it does not matter where the
+-- parts were cut. A new field of G that a function fills has to be in `empty` and here
+absorb :: G -> CG ()
+absorb p =
+  modify' $ \g ->
+    g { gDone = gDone p ++ gDone g
+      , gWords = Set.union (gWords g) (gWords p)
+      , gErrors = gErrors p ++ gErrors g
+      , gHelpers = Map.union (gHelpers g) (gHelpers p)
+      , gPending = gPending g ++ [ h | h@(k, _) <- gPending p, not (Map.member k (gHelpers g)) ]
+      , gProtos = [ l | l <- gProtos p, l `notElem` gProtos g ] ++ gProtos g
+      , gExtraObjs = Set.union (gExtraObjs g) (gExtraObjs p)
+      , gExtraStructs = Set.union (gExtraStructs g) (gExtraStructs p)
+      , gNullary = Set.union (gNullary g) (gNullary p)
+      , gStrings = Map.union (gStrings g) (gStrings p)
+      , gVecDescs = Set.union (gVecDescs g) (gVecDescs p)
+      , gSwitch = gSwitch g || gSwitch p
+      }
+
+
+-- | a part evaluated by its worker: the text is, when it is packed
+ready :: G -> ()
+ready p =
+  Timings.texts (gErrors p ++ Set.toList (gWords p) ++ Map.elems (gHelpers p) ++ gProtos p ++ Map.elems (gStrings p) ++ concat [ ls | Packed _ ls <- gDone p ])
+    `seq` Set.size (gExtraObjs p) `seq` Set.size (gExtraStructs p) `seq` Set.size (gNullary p) `seq` Set.size (gVecDescs p) `seq` gSwitch p `seq` ()
+
+
+-- | the helpers that the entry names; they are generated before it
+asking :: Info -> CloneId -> CG ()
+asking info root =
+  do  -- E2 step 7: the decoders of the incoming ports, which fmn_main names
       forM_ [ t | SPort False _ t <- iMgrs info ] (\t -> helper (HPortDecW t))
       -- E3b: and the decoder of the flags, which fmn_app_start names
       forM_ (workerFlags info root) (\t -> helper (HPortDecW t))
-      genHelpers info
-      -- T1c-1 review 1, S1: an MT program records the reference paths of all the globals after the last one is made
+
+
+-- | the entry and the end of the program
+ending :: Info -> CloneId -> [MDef] -> [MDef] -> Map.Map CloneId StaticData.Check -> CG ()
+ending info root clones values staticChecks =
+  do  -- T1c-1 review 1, S1: an MT program records the reference paths of all the globals after the last one is made
       -- (runtime/fmn_mt_cross.h fmn_mt_globals); they are made sticky at the first spawn (fmn_mt_stick_globals, T1c-2), and swept at
       -- the end (fmn_mt_unstick, below)
       rcInit <- gets gRc
@@ -302,8 +428,9 @@ program' info root clones =
       emit ""
       settle
       modify' (\g -> g { gWhere = "" })        -- the program shape is not inside a clone
+      restart
       initFn <- workerInit info root
-      -- E1 step 3: the typed stepper (D-fx-3 amended), after everything else so no temporary of the clones is renumbered
+      -- E1 step 3: the typed stepper (D-fx-3 amended), after everything else
       let step = programShape (Just root) (iClones info) >>= shStep
       forM_ step (stepperSection info)
       -- E3a, E3b: a program with ports or flags gets the host's entry `fmn_app_start` (D11), and its main reads the flags and starts

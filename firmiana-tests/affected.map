@@ -241,6 +241,9 @@ firmiana-tests/tyext/** : tyext     # FIX-tyext
 firmiana-tests/k4/** : k4 goldens     # PERF-K4
 firmiana-tests/w1depth/** : -     # run by hand: no gate step uses it
 firmiana-tests/csplit/** terminal/src/NativeSplit.hs terminal/src/NativeChoice.hs : csplit     # CS-2; the self-hosted compiler: devself, full runs only
+firmiana-tests/workers/** : workers     # CS-7
+src/threaded/ThreadSafe/Workers.hs src/sequential/ThreadSafe/Workers.hs : workers t5 fixedpoint @c     # CS-7: count insertion, the checkers and C generation by threads
+firmiana-tests/cnames.py : a3b-identity iterbid itereid e1p-identity t1a t1c2 dx0     # CS-7: equal C but for its names
 firmiana-tests/devbuild/** : devbuild     # DEV-1; devself needs fixedpoint: full runs only
 firmiana-tests/tcc/** : tcc     # ANN-tcc
 firmiana-tests/jsid-expect.txt firmiana-tests/jsid_diff.py : jsid jsc-identity elmdiff webhttp compat summary

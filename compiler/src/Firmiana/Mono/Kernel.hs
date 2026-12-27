@@ -12,6 +12,8 @@ module Firmiana.Mono.Kernel
   where
 
 
+import qualified Data.Map.Strict as Map
+
 import qualified AST.Extern as Extern
 import qualified Firmiana.Mono.ExternTask as ExternTask
 import Firmiana.Mono.Class (AppClass(..), Key(..), KeyPart(..))
@@ -53,8 +55,13 @@ kernelArity cid =
 
 
 kernelArityTable :: String -> Maybe Int
-kernelArityTable cid =
-  lookup cid $
+kernelArityTable cid = Map.lookup cid arityTable
+
+
+-- CS-9: the tables are values of the module, made once, and maps. Of two rows for one kernel the first counts
+arityTable :: Map.Map String Int
+arityTable =
+  Map.fromListWith (\_ first -> first) $
     [ ("elm/core:Basics.add", 2), ("elm/core:Basics.sub", 2), ("elm/core:Basics.mul", 2), ("elm/core:Basics.mulRound53", 2)
     , ("elm/core:Basics.fdiv", 2), ("elm/core:Basics.idiv", 2), ("elm/core:Basics.pow", 2)
     , ("elm/core:Basics.negate", 1), ("elm/core:Basics.modBy", 2), ("elm/core:Basics.remainderBy", 2)
@@ -212,9 +219,12 @@ kernelSig cid key =
     _ | Just (n, _) <- ExternTask.parseCalleeId cid -> Just (replicate n 'b')     -- FFI-e1: the helper counts the Strings it keeps
     ("elm/core:Basics.append", Key [ByApp AStr]) -> Just "bb"
     ("elm/core:Basics.append", _) -> Just "bo"           -- xs is copied (its elements are dup'd), ys becomes the tail of the result
-    _ -> lookup cid table
-  where
-    table =
+    _ -> Map.lookup cid sigTable
+
+
+sigTable :: Map.Map String String
+sigTable =
+  Map.fromListWith (\_ first -> first) $
       [ ("elm/core:List.cons", "oo")
       , ("elm/core:List.reverse", "o")           -- RT-PERF2 4: the list is consumed (its cells are reused while they have one owner)
       -- Elm.JsArray: the array of unsafeSet and push is consumed (updated in place when unique, S6; copied until then); the

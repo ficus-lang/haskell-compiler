@@ -1,7 +1,9 @@
 {-# OPTIONS_GHC -Wall #-}
 {-# LANGUAGE PatternGuards #-}
 module Firmiana.Mono.CGen.StaticData
-  ( staticOn
+  ( SV
+  , Check
+  , staticOn
   , staticIds
   , staticClosureClones
   , staticSection

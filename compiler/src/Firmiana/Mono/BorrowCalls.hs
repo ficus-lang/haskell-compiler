@@ -39,6 +39,7 @@ module Firmiana.Mono.BorrowCalls
 -- never make them wrong. `FIRMIANA_NO_REUSE_CALLERS=1` turns the rule off.
 
 
+import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import Firmiana.DevBuild (production)
@@ -105,18 +106,33 @@ startPassed facts clones =
 
 
 -- | the levels after the parameters of the clones in `dirty` changed; and the clones with a parameter that is passed (`isPassed`) only now
+--
+-- CS-9: one clone after another, and each sees what those before it raised (before, a round saw only the levels of the round before it
+-- and collected what every call passes). The levels only grow and the fixed point is the least one, so the order does not matter.
+-- A round takes the clones of `dirty` in their order; one that has to be looked at again and has had its turn is left to the next round.
 morePassed :: CallFacts -> Map.Map CloneId MDef -> Set.Set CloneId -> Passed -> (Passed, Set.Set CloneId)
 morePassed facts byId dirty0 passed0 = go dirty0 passed0 Set.empty
   where
     go dirty passed news =
       if Set.null dirty then (passed, news) else
-      let found = [ (c, levelsOf facts passed d) | c <- Set.toList dirty, Just d <- [Map.lookup c byId] ]
-          params = Map.fromListWith max (concatMap (snd . snd) found)
-          upParams = Map.filterWithKey (\k l -> l > Map.findWithDefault 0 k (paParams passed)) params
-          upResults = Map.fromList [ (c, l) | (c, (l, _)) <- found, l > Map.findWithDefault 0 c (paResults passed) ]
-          firstTime = [ c | (c, i) <- Map.keys upParams, not (isPassed passed c i) ]
-          next = Set.fromList (map fst (Map.keys upParams) ++ concat [ Map.findWithDefault [] c (cfUsers facts) | c <- Map.keys upResults ])
-      in go next (Passed (Map.union upParams (paParams passed)) (Map.union upResults (paResults passed))) (Set.union news (Set.fromList firstTime))
+      let (passed', next, news') = List.foldl' (visit dirty) (passed, Set.empty, news) (Set.toList dirty)
+      in go next passed' news'
+    visit dirty (passed, next, news) c =
+      case Map.lookup c byId of
+        Nothing -> (passed, next, news)
+        Just d ->
+          let (level, found) = levelsOf facts passed d
+              up = level > Map.findWithDefault 0 c (paResults passed)
+              results = if up then Map.insert c level (paResults passed) else paResults passed
+              users = if up then Map.findWithDefault [] c (cfUsers facts) else []
+              (params, raised, news') = List.foldl' raise (paParams passed, users, news) found
+              later = List.foldl' (\set u -> if u > c && Set.member u dirty then set else Set.insert u set) next raised
+          in (Passed params results, later, news')
+    raise (params, raised, news) (k@(c, _), l) =
+      case Map.lookup k params of
+        Nothing -> (Map.insert k l params, c : raised, Set.insert c news)
+        Just l0 | l > l0 -> (Map.insert k l params, c : raised, news)
+        _ -> (params, raised, news)
 
 
 -- | the level of the result of a clone, and what the calls in its body pass, by the ownership of its parameters as it is now

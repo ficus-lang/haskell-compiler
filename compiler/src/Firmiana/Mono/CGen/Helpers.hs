@@ -25,7 +25,7 @@ import qualified Firmiana.Mono.Sized as Sized
 import qualified Firmiana.Mono.Derived as Derived
 import qualified Firmiana.Mono.Erase as Erase
 
-import Firmiana.Mono.CGen.Base (G(..), CG, Info(..), emit, settle, indented, HKey(..), failUnit, helper, needObj, needClass, clsOf, ctorsOf)
+import Firmiana.Mono.CGen.Base (G(..), CG, Info(..), emit, settle, indented, restart, HKey(..), failUnit, helper, needObj, needClass, clsOf, ctorsOf)
 import Firmiana.Mono.CGen.CText (unusedOk, boxedClass, abiClass, wordSel, wordMk)
 import Firmiana.Mono.CGen.Structs (isConcType, isLazyType, isVectorType)
 import Firmiana.Mono.CGen.Values (sitePre, sitePost, adapt, adaptOwn, dupVars', allocObj, nullaryOwned, structField, tagOf, fl, readF)
@@ -77,6 +77,7 @@ genHelpers info =
           modify' (\g -> g { gExtraObjs = Set.difference (gExtraObjs g) (iObjs info), gExtraStructs = Set.difference (gExtraStructs g) (iStructs info) })
         (k, n) : rest ->
           do  modify' (\g -> g { gPending = rest, gWhere = n })
+              restart
               genHelper info k n
               settle
               genHelpers info
