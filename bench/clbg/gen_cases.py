@@ -18,8 +18,22 @@ PROGRAMS = {  # name: (argument, stdin, extra Haskell RTS flags)
     "regex-redux": (None, "fasta-5000000.txt", ["-H250M"]),
     "pidigits": ("10000", None, []),
 }
+# What the reference programs use, shown in the result tables (the workspace's bench/notes/UNSAFE.md says why).
+C_VECTORS = {"fannkuch-redux": "C, SIMD intrinsics", "n-body": "C, SIMD intrinsics", "spectral-norm": "C, SIMD intrinsics",
+             "reverse-complement": "C, SIMD intrinsics", "mandelbrot": "C, SIMD vector types"}
+RUST_UNSAFE = {"fannkuch-redux", "n-body", "spectral-norm", "fasta", "reverse-complement", "regex-redux"}
+HASKELL_UNSAFE = {"fannkuch-redux", "n-body", "spectral-norm", "mandelbrot", "fasta", "reverse-complement", "regex-redux"}
+HASKELL_LABEL = {"k-nucleotide": "Haskell, unchecked shifts"}
 BINARY = {"c": "{ref}/clbg/build/%s", "rust": "{ref}/clbg/build/rust-target/release/%s",
           "haskell": "{ref}/clbg/build/haskell-bin/%s"}
+
+
+def label(name, lang):
+    if lang == "c":
+        return C_VECTORS.get(name, "C, no SIMD")
+    if lang == "rust":
+        return "Rust, unsafe" if name in RUST_UNSAFE else "Rust, safe"
+    return HASKELL_LABEL.get(name, "Haskell, unsafe" if name in HASKELL_UNSAFE else "Haskell, safe")
 
 
 def case(name, lang, exe, args, stdin, out):
@@ -40,6 +54,8 @@ def cases():
             if lang == "haskell" and rts:
                 args = args + ["+RTS"] + rts + ["-RTS"]
             c = case(name, lang, exe, args, stdin, name)
+            if lang != "firmiana":
+                c["label"] = label(name, lang)
             if lang == "rust" and name == "regex-redux":
                 c["pool_min"] = 2     # waits on a channel inside rayon::scope: deadlocks in a pool of 1
             yield c
