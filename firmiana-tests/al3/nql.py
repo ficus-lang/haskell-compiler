@@ -4,7 +4,8 @@
   python3 firmiana-tests/al3/nql.py --elm BIN [--elm-home H] [--n 13] [--out DIR]      from any place; a line "... ok" for each check
 
 nql frees some four million cells for each repetition, all by walks of at most 13 objects. Without the looks of fmn_pool_look they stay on one
-class list, in an order that gets worse each time, and 5 repetitions take 15 times one. The checks: the output; the list is short at the end
+class list, in an order that gets worse each time, and 5 repetitions take 14 times one. The checks: the output; the list is short at the end:
+no more than what is freed between two looks, 131072 walks of 3.5 cells, a ninth of all cells
 (with -DFMN_LOOK_WALKS=0, the same program without the looks, it holds most cells, so the check can fail); most cells handed out again
 came from the bitmaps; the pool is as large as without the looks. Exit status 1 when a check fails."""
 import argparse, os, re, shutil, subprocess, sys, tempfile
@@ -45,7 +46,7 @@ try:
     want = open(os.path.join(ROOT, "bench", "morphic", "nql", "expected.txt")).read()
     check("the output", x["out"] == o["out"] and (a.n != 13 or want.strip() in x["out"]), repr(x["out"]))
     check("without looks most free cells are on the class list", o["swept"] == 0 and o["listed"] > 0.5 * o["fresh"], str(o))
-    check("with them few are: at most 1 in 10 of the cells", x["listed"] <= 0.1 * x["fresh"], str(x))
+    check("with them few are: at most 1 in 5 of the cells", x["listed"] <= 0.2 * x["fresh"], str(x))
     check("cells handed out from the bitmaps: at least 3 times each", x["again"] >= 3 * x["fresh"], str(x))
     check("the pool is not larger", x["slabs"] <= o["slabs"], "%s %s" % (x, o))
 finally:

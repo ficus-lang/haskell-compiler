@@ -289,7 +289,7 @@ static FMN_NOINLINE void fmn_free_large(fmn_ref o, size_t base) {
 }
 
 /* AL-3 (docs/notes/AL-3.md): the cells that SMALL walks and single frees leave on the class lists. No walk of such a program reaches FMN_BULK_N,
- * so nothing was ever marked, and the lists, handed out and refilled in another order each time, lost all order (nql: 5 repetitions took 15
+ * so nothing was ever marked, and the lists, handed out and refilled in another order each time, lost all order (nql: 5 repetitions took 14
  * times one). So every FMN_LOOK_WALKS walks the class lists are looked at, and one that is long and out of order goes into the
  * bitmaps as a whole: a cell is moved at most once for each time it was freed. fmn_walk_left counts down to the next look; while the
  * history is not 0 it is 1, so that fmn_free_slow has one test for both, and every walk comes to fmn_free_turn. */
