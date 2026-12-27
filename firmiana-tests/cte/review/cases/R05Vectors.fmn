@@ -1,0 +1,318 @@
+module Main exposing (main)
+
+-- Static vectors read and updated at run time: every element layout, loops that own their vector, long vectors, vectors in vectors.
+
+import Array exposing (Array)
+import Dict exposing (Dict)
+import Float32 exposing (Float32)
+import Int32 exposing (Int32)
+import Int8 exposing (Int8)
+import Vector exposing (Vector)
+import Word16 exposing (Word16)
+import Word32 exposing (Word32)
+import Word64 exposing (Word64)
+import Word8 exposing (Word8)
+
+
+type Colour
+    = Red
+    | Green
+    | Blue
+
+
+type Id
+    = Id Int
+
+
+type Name
+    = Name String
+
+
+type Tree
+    = Leaf
+    | Node Tree Int (Vector Tree)
+
+
+type alias Mixed =
+    { flag : Bool, name : String, size : Float, kind : Colour, letter : Char, more : List Int }
+
+
+bytes : Vector Word8
+bytes =
+    Vector.initialize 13 (\i -> Word8.fromInt (i * 40))
+
+
+signedBytes : Vector Int8
+signedBytes =
+    Vector.initialize 9 (\i -> Int8.fromInt (i * 40))
+
+
+halves : Vector Word16
+halves =
+    Vector.initialize 5 (\i -> Word16.fromInt (i * 30000))
+
+
+words : Vector Word32
+words =
+    Vector.initialize 3 (\i -> Word32.fromInt (0 - i))
+
+
+wordsS : Vector Int32
+wordsS =
+    Vector.initialize 3 (\i -> Int32.fromInt (2147483647 + i))
+
+
+longs : Vector Word64
+longs =
+    Vector.initialize 3 (\i -> Word64.fromInt (0 - i))
+
+
+singles : Vector Float32
+singles =
+    Vector.fromList [ 0.1, 2.5 ]
+
+
+units : Vector ()
+units =
+    Vector.repeat 3 ()
+
+
+emptyRecords : Vector {}
+emptyRecords =
+    Vector.repeat 2 {}
+
+
+colours : Vector Colour
+colours =
+    Vector.fromList [ Blue, Red, Green, Green, Blue ]
+
+
+orders : Vector Order
+orders =
+    Vector.fromList [ GT, LT, EQ ]
+
+
+ids : Vector Id
+ids =
+    Vector.fromList [ Id 5, Id -1 ]
+
+
+namesV : Vector Name
+namesV =
+    Vector.fromList [ Name "x", Name "y" ]
+
+
+maybes : Vector (Maybe (Maybe Int))
+maybes =
+    Vector.fromList [ Nothing, Just Nothing, Just (Just 3) ]
+
+
+mixed : Vector Mixed
+mixed =
+    Vector.fromList
+        [ { flag = True, name = "a", size = -0.0, kind = Blue, letter = 'q', more = [ 1, 2 ] }
+        , { flag = False, name = String.repeat 3 "b", size = 1.5, kind = Red, letter = '\u{1F600}', more = [] }
+        ]
+
+
+scalars : Vector ( Bool, Int, Char )
+scalars =
+    Vector.fromList [ ( True, 1, 'a' ), ( False, -9223372036854775807 - 1, 'b' ) ]
+
+
+nestedPairs : Vector ( ( Int, String ), Maybe ( Float, Bool ) )
+nestedPairs =
+    Vector.fromList [ ( ( 1, "a" ), Nothing ), ( ( 2, "b" ), Just ( 0.5, True ) ) ]
+
+
+deep : Vector (Vector (Vector String))
+deep =
+    Vector.fromList [ Vector.empty, Vector.fromList [ Vector.empty, Vector.fromList [ "k", "l" ] ] ]
+
+
+tree : Tree
+tree =
+    Node Leaf 1 (Vector.fromList [ Leaf, Node Leaf 2 Vector.empty, Node (Node Leaf 3 Vector.empty) 4 (Vector.fromList [ Leaf ]) ])
+
+
+long : Vector Int
+long =
+    Vector.initialize 700 (\i -> modBy 101 (i * 37))
+
+
+longStrings : Vector String
+longStrings =
+    Vector.map String.fromInt (Vector.slice 0 300 long)
+
+
+table : Dict String (Vector Int)
+table =
+    Dict.fromList [ ( "a", Vector.fromList [ 1, 2 ] ), ( "b", Vector.empty ) ]
+
+
+none : Vector String
+none =
+    Vector.empty
+
+
+shared : { one : Vector Int, two : Vector Int }
+shared =
+    let
+        v =
+            Vector.fromList [ 7, 8, 9 ]
+    in
+    { one = v, two = v }
+
+
+sumTree : Tree -> Int
+sumTree t =
+    case t of
+        Leaf ->
+            0
+
+        Node l n v ->
+            sumTree l + n + Vector.foldl (\x acc -> sumTree x + acc) 0 v
+
+
+{-| owns its vector and updates it in a loop -}
+sieveLike : Int -> Vector Int -> Vector Int
+sieveLike i v =
+    if i >= Vector.length v then
+        v
+
+    else
+        case Vector.get i v of
+            Just x ->
+                sieveLike (i + 1) (Vector.set i (x * 2 + i) v)
+
+            Nothing ->
+                v
+
+
+swapAll : Int -> Int -> Vector a -> Vector a
+swapAll i j v =
+    if i >= j then
+        v
+
+    else
+        swapAll (i + 1) (j - 1) (Vector.swap i j v)
+
+
+pushMany : Int -> (Int -> a) -> Vector a -> Vector a
+pushMany n f v =
+    if n <= 0 then
+        v
+
+    else
+        pushMany (n - 1) f (Vector.push (f n) v)
+
+
+popMany : Int -> Vector a -> Vector a
+popMany n v =
+    if n <= 0 then
+        v
+
+    else
+        popMany (n - 1) (Vector.slice 0 -1 v)
+
+
+all : (a -> b) -> a -> Vector a -> List (List b)
+all f x v =
+    List.map (\w -> List.map f (Vector.toList w))
+        [ Vector.set 0 x v
+        , Vector.set 99999 x v
+        , Vector.push x v
+        , pushMany 5 (\_ -> x) v
+        , swapAll 0 (Vector.length v - 1) v
+        , Vector.swap 0 1 v
+        , Vector.append v v
+        , Vector.append Vector.empty v
+        , Vector.append (Vector.push x v) v
+        , Vector.slice 1 99 v
+        , Vector.slice 0 1 v
+        , popMany 2 v
+        , popMany 100 v
+        , Vector.update 1 identity v
+        , Vector.filter (\_ -> False) v
+        , Vector.indexedMap (\_ y -> y) v
+        , v
+        ]
+
+
+sorts : Vector comparable -> List (List comparable)
+sorts v =
+    [ Vector.toList (Vector.sort v), Vector.toList (Vector.sortBy identity v), Vector.toList (Vector.sortWith (\a b -> compare b a) v), Vector.toList v ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                let
+                    _ =
+                        Debug.log "bytes" (all Word8.toInt 7 bytes)
+
+                    _ =
+                        Debug.log "signedBytes" (all Int8.toInt -7 signedBytes)
+
+                    _ =
+                        Debug.log "halves" (all Word16.toInt 7 halves)
+
+                    _ =
+                        Debug.log "words" ( all Word32.toInt 7 words, all Int32.toInt 7 wordsS )
+
+                    _ =
+                        Debug.log "longs" (all Word64.toString 7 longs)
+
+                    _ =
+                        Debug.log "singles" (all identity 7 singles)
+
+                    _ =
+                        Debug.log "units" ( all identity () units, all identity {} emptyRecords )
+
+                    _ =
+                        Debug.log "colours" ( all identity Red colours, all identity EQ orders )
+
+                    _ =
+                        Debug.log "ids" ( all identity (Id 9) ids, all identity (Name "z") namesV )
+
+                    _ =
+                        Debug.log "maybes" (all identity Nothing maybes)
+
+                    _ =
+                        Debug.log "mixed" (all identity { flag = True, name = "n", size = 2, kind = Green, letter = 'n', more = [ 9 ] } mixed)
+
+                    _ =
+                        Debug.log "scalars" ( all identity ( True, 0, 'z' ) scalars, all identity ( ( 0, "z" ), Nothing ) nestedPairs )
+
+                    _ =
+                        Debug.log "deep" (all (\v -> List.map Vector.toList (Vector.toList v)) deep_ deep)
+
+                    _ =
+                        Debug.log "tree" ( sumTree tree, table, shared )
+
+                    _ =
+                        Debug.log "none" (all identity "s" none)
+
+                    _ =
+                        Debug.log "sieveLike" ( Vector.foldl (+) 0 (sieveLike 0 long), Vector.foldl (+) 0 long, Vector.foldl (\s n -> String.length s + n) 0 (pushMany 40 String.fromInt longStrings) )
+
+                    _ =
+                        Debug.log "sharedAgain" ( Vector.push 1 shared.one, Vector.set 0 0 shared.two, shared )
+
+                    _ =
+                        Debug.log "sorts" ( sorts long, sorts (Vector.slice 0 50 longStrings) )
+
+                    _ =
+                        Debug.log "equal" [ shared.one == shared.two, long == Vector.initialize 700 (\i -> modBy 101 (i * 37)), units == Vector.repeat 3 (), mixed == Vector.map identity mixed, none == Vector.slice 0 0 longStrings ]
+                in
+                ( (), Cmd.none )
+        , update = \_ _ -> ( (), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
+
+
+deep_ : Vector (Vector String)
+deep_ =
+    Vector.fromList [ none, Vector.fromList [ "new" ] ]

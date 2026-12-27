@@ -1,0 +1,73 @@
+module Main exposing (main)
+
+-- Vector.sort and sortPerm in the evaluator order elements by `compareValues`, which sees a Word64 as a signed number.
+
+import Vector exposing (Vector)
+import Word64 exposing (Word64)
+import Word8 exposing (Word8)
+import Int16 exposing (Int16)
+
+
+big : Word64
+big =
+    Word64.fromInt -1
+
+
+plain : Vector Word64
+plain =
+    Vector.sort (Vector.fromList [ big, 1, Word64.fromInt (-9223372036854775807 - 1), 0 ])
+
+
+inTuples : Vector ( Word64, Int )
+inTuples =
+    Vector.sort (Vector.fromList [ ( big, 0 ), ( 1, 1 ), ( 0, 2 ) ])
+
+
+inLists : Vector (List Word64)
+inLists =
+    Vector.sort (Vector.fromList [ [ big ], [ 1 ], [ 1, big ], [ 1, 0 ] ])
+
+
+byKey : Vector Int
+byKey =
+    Vector.sortBy (\n -> ( Word64.fromInt n, n )) (Vector.fromList [ 3, -1, 2, -7 ])
+
+
+compared : List Order
+compared =
+    [ compare big 1, compare ( big, 0 ) ( 1, 0 ), compare [ big ] [ 1 ] ]
+
+
+small : ( Vector ( Word8, Int ), Vector ( Int16, Int ) )
+small =
+    ( Vector.sort (Vector.fromList [ ( 255, 0 ), ( 1, 1 ) ]), Vector.sort (Vector.fromList [ ( -1, 0 ), ( 1, 1 ), ( -32768, 2 ) ]) )
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                let
+                    _ =
+                        Debug.log "plain" (Vector.toList plain)
+
+                    _ =
+                        Debug.log "inTuples" (Vector.toList inTuples)
+
+                    _ =
+                        Debug.log "inLists" (Vector.toList inLists)
+
+                    _ =
+                        Debug.log "byKey" (Vector.toList byKey)
+
+                    _ =
+                        Debug.log "compared" compared
+
+                    _ =
+                        Debug.log "small" small
+                in
+                ( (), Cmd.none )
+        , update = \_ _ -> ( (), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
