@@ -81,17 +81,22 @@ outOfLine :: Info -> CloneId -> Bool
 outOfLine info c = not (Set.null (scFlat (iSlots info))) && Map.member c (scUnflat (iSlots info))
 
 
+-- | writes a tested call: own, rsig, the function value, the arguments
+type SlotsCall = Bool -> Int -> MExpr -> [MExpr] -> CG String
+
+
 -- | the slots of `e`, the argument of the clone `d` (`unflat`). The counted program has around the call the drops of what the call only
--- borrows and the values its arguments need: they stay where they are. `callSlots own sig f args` writes the tested call.
-slotsOf :: Info -> (MExpr -> CG String) -> (Bool -> Int -> MExpr -> [MExpr] -> CG String) -> MDef -> Int -> MExpr -> CG String
-slotsOf info gen callSlots d ty = go
+-- borrows and the values its arguments need: they stay where they are. `callSlots own sig f args` writes the tested call; `lastSlots` the
+-- same where nothing comes after it (the same function, or CGen.ClosureTail's in tail position).
+slotsOf :: Info -> (MExpr -> CG String) -> SlotsCall -> SlotsCall -> MDef -> Int -> MExpr -> CG String
+slotsOf info gen callSlots lastSlots d ty = goWith lastSlots
   where
     res = classType (mdResult d)
-    go e =
+    goWith call e =
       case mNode e of
         MLetVal n v b
           | Just vs <- dropsOnly n b ->
-              do  r <- go v
+              do  r <- goWith callSlots v
                   t <- fresh "us"
                   emit (res ++ " " ++ t ++ " = " ++ r ++ ";")
                   counts (MDrop vs)
@@ -101,17 +106,17 @@ slotsOf info gen callSlots d ty = go
                   scoped $
                     do  x <- declare n
                         emit (classType (mRep v) ++ " " ++ x ++ " = " ++ v' ++ ";")
-                        go b
-        MDup vs b -> counts (MDup vs) >> go b
-        MDrop vs b -> counts (MDrop vs) >> go b
-        MCall (MExpr _ (MKernel k _)) (f : args) | k == applyOwnKernel -> slotsCall True e f args
-        MCall h args | isValue h -> slotsCall False e h args
+                        goWith call b
+        MDup vs b -> counts (MDup vs) >> goWith call b
+        MDrop vs b -> counts (MDrop vs) >> goWith call b
+        MCall (MExpr _ (MKernel k _)) (f : args) | k == applyOwnKernel -> slotsCall call True e f args
+        MCall h args | isValue h -> slotsCall call False e h args
         _ -> cellOf e
     counts node = gen (MExpr CUnit (node (MExpr CUnit (MLit LUnit)))) >> return ()
     cellOf e = gen e >>= \v -> return (functionName d ++ "(" ++ v ++ ")")
-    slotsCall own e f args =
+    slotsCall call own e f args =
       do  sig <- gets (Map.lookup (length args, ty) . gSlots)
-          maybe (cellOf e) (\s -> callSlots own s f args) sig
+          maybe (cellOf e) (\s -> call own s f args) sig
     isValue h =
       case mNode h of
         MKernel _ _ -> False

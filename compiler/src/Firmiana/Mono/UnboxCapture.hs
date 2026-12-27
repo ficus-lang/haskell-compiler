@@ -31,6 +31,7 @@ import qualified Data.Set as Set
 import Firmiana.Mono.Class
 import Firmiana.Mono.Ir
 import Firmiana.Mono.UnboxBoxedField (boxedUsesOnly, matchSwitch)
+import Firmiana.Mono.UnboxClosure (closureSlotsOn)
 
 
 -- | the captured variables of each lifted clone (Firmiana.Mono.Free.captures)
@@ -70,7 +71,7 @@ capturedRefFields caps defs
       [ (g, t, i)
       | (MPat _ (PCtor _ t ps), b) <- alts
       , (i, MPat CRef (PVar x)) <- zip [0 ..] ps
-      , any (\y -> capturedBy caps y b) (aliasesOf x b) || matchSwitch && not (boxedUsesOnly x b) ]
+      , any (\y -> capturedBy caps y b) (aliasesOf x b) || (matchSwitch || closureSlotsOn) && not (boxedUsesOnly x b) ]
 
 
 -- | the variable and its aliases (`let y = x`, transitively: a lifted partial application `inside step next` binds its arguments so,

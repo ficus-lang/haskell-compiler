@@ -2,6 +2,7 @@
 {-# LANGUAGE PatternGuards #-}
 module Firmiana.Mono.CGen.Expr
   ( genExpr
+  , genTail
   , genCase
   )
   where
@@ -51,6 +52,7 @@ import Firmiana.Mono.CGen.KnownFn (knownMap)
 import Firmiana.Mono.CGen.ClosureChain (chainedApply)
 import qualified Firmiana.Mono.CGen.ClosureRet as ClosureRet
 import qualified Firmiana.Mono.CGen.ClosureSlots as ClosureSlots
+import qualified Firmiana.Mono.CGen.ClosureTail as ClosureTail
 import Firmiana.Mono.CGen.Ports (portEncode, justOf)
 import qualified Firmiana.Mono.CGen.IfChain as IfChain
 import qualified Firmiana.Mono.CGen.VecOps as VecOps
@@ -129,7 +131,7 @@ genExpr info e =
     MKernel name key -> kernelValue info name key
     MCall (MExpr _ (MKernel name key)) args -> kernelCall info (mRep e) name key args
     -- CLO-RET 2: the slots of what a call of a function value returns (CGen.ClosureSlots)
-    MCall (MExpr _ (MGlobal c)) [x] | Just (d, ty) <- ClosureSlots.unflat info c -> ClosureSlots.slotsOf info (genExpr info) (\own sig f -> closureCall own info (mdResult d) (Just (sig, functionName d)) f) d ty x
+    MCall (MExpr _ (MGlobal c)) [x] | Just (d, ty) <- ClosureSlots.unflat info c -> ClosureSlots.slotsOf info (genExpr info) (slotsCall info d) (slotsCall info d) d ty x
     MCall (MExpr _ (MGlobal c)) args | Just d <- Map.lookup c (iClones info), isFunction d, length args == length (mdParams d) ->
       directCall info (mRep e) d [] args
     MCall (MExpr _ (MCtor nm tag (Key parts))) args ->
@@ -202,13 +204,41 @@ longListCells = 128
 
 -- a call of a value that is not a known clone: the function is evaluated first, then the arguments in order
 unknownCall :: Info -> MExpr -> MExpr -> [MExpr] -> CG String
-unknownCall info e h args = closureCall False info (mRep e) Nothing h args
+unknownCall info e h args = closureCall ClosureRet.testedCall False info (mRep e) Nothing h args
+
+
+-- | an expression whose value the function returns at once: as genExpr, but a call of a function value returns inside its test (CLO-FIX1,
+-- CGen.ClosureTail)
+genTail :: Info -> MExpr -> CG String
+genTail info e =
+  case mNode e of
+    MCall (MExpr _ (MKernel "firmiana:applyOwn" _)) (f : args) -> closureCall ClosureTail.testedReturn True info (mRep e) Nothing f args
+    MCall (MExpr _ (MKernel _ _)) _ -> genExpr info e
+    MCall (MExpr _ (MCtor _ _ _)) _ -> genExpr info e
+    MCall (MExpr _ (MGlobal c)) [x] | Just (d, ty) <- ClosureSlots.unflat info c ->
+      ClosureSlots.slotsOf info (genExpr info) (slotsCall info d) (slotsCallWith ClosureTail.testedReturn info d) d ty x
+    MCall (MExpr _ (MGlobal c)) args | Just d <- Map.lookup c (iClones info), isFunction d, length args == length (mdParams d) -> genExpr info e
+    MCall h args -> closureCall ClosureTail.testedReturn False info (mRep e) Nothing h args
+    _ -> genExpr info e
+
+
+-- the tested call whose result is the slots that `unflat`, the clone `d`, takes out of a cell
+slotsCall :: Info -> MDef -> Bool -> Int -> MExpr -> [MExpr] -> CG String
+slotsCall = slotsCallWith ClosureRet.testedCall
+
+
+slotsCallWith :: Tested -> Info -> MDef -> Bool -> Int -> MExpr -> [MExpr] -> CG String
+slotsCallWith tested info d own sig f = closureCall tested own info (mdResult d) (Just (sig, functionName d)) f
+
+
+-- ClosureRet.testedCall or ClosureTail.testedReturn
+type Tested = Bool -> Class -> Int -> String -> [String] -> CG String -> CG String
 
 
 -- `own`: the call consumes the function value (S6, `fmn_ap<n>_own`: a unique partial application gives up its arguments)
 -- `slots` (CLO-RET 2): the result is wanted as slots: the rsig for them, and `unflat`, for a closure that returns a cell
-closureCall :: Bool -> Info -> Class -> Maybe (Int, String) -> MExpr -> [MExpr] -> CG String
-closureCall own info cls slots h args =
+closureCall :: Tested -> Bool -> Info -> Class -> Maybe (Int, String) -> MExpr -> [MExpr] -> CG String
+closureCall tested own info cls slots h args =
   if null args
     then failWith "a call of a function value with 0 arguments"
     else
@@ -227,7 +257,7 @@ closureCall own info cls slots h args =
                 Just (_, unflat) -> return (unflat ++ "(" ++ call ++ wordSel CRef ++ ")")
                 Nothing -> adaptOwn (abiClass cls) cls (call ++ wordSel cls)
           case sig of
-            Just n -> ClosureRet.testedCall own cls n fn [ wordMk (mRep a) v | (a, v) <- zip args vals ] boxed
+            Just n -> tested own cls n fn [ wordMk (mRep a) v | (a, v) <- zip args vals ] boxed
             Nothing -> boxed
 
 
@@ -923,7 +953,7 @@ kernelCall info cls name key args =
               vals <- atomsTo info [(l, CRef)]
               return ("fmn_list_reverse(" ++ concat vals ++ ", sizeof(" ++ objType [c, CRef] ++ "), " ++ show (nptrOf [c, CRef]) ++ ")")
         _ -> failWith "internal: the key of List.reverse is not a class"
-    ("firmiana:applyOwn", f : rest) -> closureCall True info cls Nothing f rest
+    ("firmiana:applyOwn", f : rest) -> closureCall ClosureRet.testedCall True info cls Nothing f rest
     -- LAZY-1a: the cells of Lazy (runtime/fmn_lazy.h): the value is a closure word, a struct boxed (as a Task's)
     ("elm/core:Lazy.makeLazy", [f]) ->
       do  vs <- atomsTo info [(f, CRef)]

@@ -7,6 +7,7 @@ module Firmiana.Mono.CGen.ClosureRet
   , descriptor
   , boxEntry
   , testedCall
+  , entryCall
   )
   where
 
@@ -131,6 +132,12 @@ boxEntry cellBy name typedName n res =
       emit "}"
 
 
+-- | the call of a typed entry (`field`: fnr or ownr) of the code `c`
+entryCall :: Class -> String -> String -> String -> [String] -> String
+entryCall cls c field h ws =
+  "((" ++ classType cls ++ " (*)(fmn_ref" ++ concatMap (const ", fmn_word") ws ++ "))" ++ c ++ "->" ++ field ++ ")(" ++ List.intercalate ", " (h : ws) ++ ")"
+
+
 -- | a call of the function value `h` (a variable) with the argument words `ws`, expecting the struct `cls`: the typed entry if the closure
 -- has it, else `fallback` (the call of before). `own`: the call consumes the function value (fmn_ap<n>_own).
 testedCall :: Bool -> Class -> Int -> String -> [String] -> CG String -> CG String
@@ -138,8 +145,7 @@ testedCall own cls sig h ws fallback =
   do  mt <- gets gMt
       r <- fresh "cr"
       c <- fresh "cc"
-      let fnType = classType cls ++ " (*)(fmn_ref" ++ concatMap (const ", fmn_word") ws ++ ")"
-          call field = "((" ++ fnType ++ ")" ++ c ++ "->" ++ field ++ ")(" ++ List.intercalate ", " (h : ws) ++ ")"
+      let call field = entryCall cls c field h ws
       emit (classType cls ++ " " ++ r ++ ";")
       emit ("const fmn_code *" ++ c ++ " = FMN_CLO(" ++ h ++ ")->code;")
       emit ("if (" ++ c ++ "->rsig == " ++ show sig ++ "u) {")

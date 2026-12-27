@@ -543,6 +543,7 @@ executable fmn
         Firmiana.Mono.CGen.ClosureChain
         Firmiana.Mono.CGen.ClosureRet
         Firmiana.Mono.CGen.ClosureSlots
+        Firmiana.Mono.CGen.ClosureTail
         Firmiana.Mono.CGen.Ports
         Firmiana.Mono.CGen.Helpers
         Firmiana.Mono.CGen.Expr

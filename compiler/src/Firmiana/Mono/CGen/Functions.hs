@@ -22,7 +22,7 @@ import Firmiana.Mono.Layout
 import Firmiana.Mono.CGen.Base (G(..), CG, Info(..), emit, indented, openFunction, declare, fresh, failWith)
 import Firmiana.Mono.CGen.CText (functionName, valueName, localName, signature, cloneComment, condText, cString)
 import Firmiana.Mono.CGen.Values (allocSitesOn, adaptOwn, unpackDrops, freeToken, dupVars, dropVars, siteName)
-import Firmiana.Mono.CGen.Expr (genExpr, genCase)
+import Firmiana.Mono.CGen.Expr (genExpr, genTail, genCase)
 import Firmiana.Mono.CGen.SpecTree (specChain)
 import qualified Firmiana.Mono.CGen.ClosureSlots as ClosureSlots
 import qualified Firmiana.Mono.CGen.IfChain as IfChain
@@ -195,7 +195,7 @@ genRet info e =
     _ -> plain
   where
     plain =
-      do  v <- genExpr info e
+      do  v <- genTail info e
           emit ("return " ++ ClosureSlots.returned info (mRep e) v ++ ";")
     -- COMPAT-1: one depth for the whole chain (Firmiana.Mono.CGen.IfChain)
     genIfRet branches final =

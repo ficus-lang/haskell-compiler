@@ -21,6 +21,7 @@ module Firmiana.Mono.LiftConst
 --     the cells of lists: Firmiana.Mono.LiftBytes) at most 64 KB, so that a branch never taken cannot make `fmn_init` build a huge value.
 --   * Worth it: the class holds a reference and the expression allocates (a call or a non-empty list).
 --   * Equal expressions (binders renamed) share one value, also with the values of Known's rule F (`known$float`).
+--   * Not the slots that a call of `unflat` gives (CLO-FIX1): only its argument, or a larger expression that takes them apart.
 --   * Not a constant that holds a Float (Firmiana.Mono.LiftFloat, rev 775): neither lifted nor shared, so that `==` on two literals is not the identity shortcut.
 --   * Order of initialisation: a lifted value goes right after the last value its evaluation reads (through builders), else first.
 --     A value whose initialisation may reach the value (any reference, through functions and values; member clones of the `==`,
@@ -89,7 +90,7 @@ liftRun prog
     floatKeys = Map.fromList [ (canon b, mdClone d) | d <- clones0, mdName d == floatName, Just b <- [mdBody d], not (hasFloat fl0 b) ]
     next0 = 1 + maximum (0 : [ n | d <- clones0, let CloneId n = mdClone d ])
     rounds k banned =
-      let fx = Fx byId0 caps builders whyNot banned fl1
+      let fx = Fx byId0 caps builders whyNot banned fl1 (Map.keysSet (scUnflat (mpSlots prog)))
           (rewritten, st) = runState (mapM (rewriteClone fx) clones0) (St next0 floatKeys [] [] [] Map.empty)
           news = reverse (sNew st)
           late = orderCheck prog0 rewritten news builders
@@ -117,6 +118,7 @@ data Fx = Fx
   , fWhy :: CloneId -> String               -- why a function is not a builder
   , fBanned :: Set.Set String               -- expressions (canonical) that cannot be placed in the order
   , fFloat :: Set.Set CloneId               -- clones that mention a Float (LiftFloat)
+  , fUnflat :: Set.Set CloneId              -- the `unflat` clones (Firmiana.Mono.UnboxClosure)
   }
 
 
@@ -260,7 +262,7 @@ annotate caps e =
 -- `env`: the let variables in scope that hold a global value (the value and its class)
 rw :: Fx -> MDef -> Map.Map String (CloneId, Class) -> A -> L MExpr
 rw fx owner env a
-  | closed && worth =
+  | closed && worth && not (givesSlots [] e) =
       let body = substAliases env e
           s = shape (fById fx) body
           key = canon body
@@ -278,6 +280,17 @@ rw fx owner env a
     -- no free local but let variables that hold a global, and no lifted function that captures (it names its owner's variables)
     closed = not (aCapRef a) && all (`Map.member` env) (Set.toList (aFree a))
     worth = refClass (mRep e) && aAlloc a
+    -- CLO-FIX1: the slots of an `unflat` call are matched at once or returned by a worker (UnboxClosureCheck), never a value of their own; its
+    -- argument, the cell, may be lifted. A larger expression that takes the slots apart gives something else, and may be lifted whole.
+    givesSlots held x =      -- held: the let variables of such slots
+      case mNode x of
+        MCall (MExpr _ (MGlobal u)) _ -> Set.member u (fUnflat fx)
+        MLocal n -> n `elem` held
+        MLetVal n v b -> givesSlots (if givesSlots held v then n : held else filter (/= n) held) b
+        MSeq _ b -> givesSlots held b
+        MIf bs f -> any (givesSlots held . snd) bs || givesSlots held f
+        MCase _ alts -> any (givesSlots held . snd) alts
+        _ -> False
     work s = shSize s + sum [ fBuild fx Map.! g | g <- shCalls s ]
     name g = maybe "?" mdName (Map.lookup g (fById fx))
     refuse :: String -> L MExpr
