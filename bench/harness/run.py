@@ -203,8 +203,6 @@ def measure(case, a, meas):
     exes = case.get("exes")
     if exes:
         res.update(layouts=len(exes), label=" ".join(x for x in (case.get("label"), "%d layouts" % len(exes)) if x))
-        res.pop("metric", None)     # the layouts are timed by the wall
-        case = {k: v for k, v in case.items() if k != "metric"}
         plan = layouts.plan(case.get("runs", a.runs), len(exes), a.dry)
     else:
         plan = [None] * (1 if a.dry else case.get("runs", a.runs))
@@ -253,6 +251,8 @@ def measure(case, a, meas):
             res["status"] = "noisy"
         elif res["status"] == "ok" and exes:
             res.update(zip(("median_ms", "min_ms", "max_ms", "spread_pct"), over))
+            if "metric" in case:
+                res["wall_median_ms"] = layouts.summarize([dict(x, ms=x["wall_ms"]) for x in samples], len(exes))[0]
         elif res["status"] == "ok":
             med = statistics.median(clean)
             res.update(median_ms=round(med, 3), min_ms=min(clean), max_ms=max(clean),

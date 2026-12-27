@@ -95,6 +95,7 @@ def build(suite, prog, elm, out):
         return
     if suite == "gourdon":
         where, src = {"countprimes": ("gourdon", "CountPrimes"), "countsplit": ("gourdon", "CountSplit"),
+                      "countplan": ("gourdon", "CountPlan"),
                       "pagesieve": ("pagesieve", "PageSieve")}.get(prog, (None, None))
         if src is None:
             raise Broken("no source for the Gourdon program %s (gate.py)" % prog)

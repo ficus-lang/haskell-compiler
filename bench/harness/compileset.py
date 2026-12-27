@@ -13,7 +13,11 @@ later development mode is one more line here.
 Cases: test1 (the runner `fmn test` writes for firmiana-tests/test1/project, as e1smoke.py), dx0 (firmiana-tests/dx0:
 Hello to C, and the counter to HTML, which has no C step) and self (the compiler's own source, translated from this tree by
 firmiana-tests/t5; --self-project names an existing translation: the `translated`, `lib` and `t5_assets.c` of an e1build.py
-work folder, instead of building the HIE files and the translator, about 15 min untimed).
+work folder, instead of building the HIE files and the translator, about 15 min untimed), and spa and elmc (two
+applications of the corpus to JavaScript, by elm0193, BIN and PINNED; corpusjs.py).
+
+Mode dev: `--dev` C by each compiler (production is --output=x.c), then the C compiler that `fmn make` picks for a
+development build (terminal/src/DevMode.hs), with its flags. It has no row for an HTML product, which has no such build.
 
 Writes DIR/cases.json: {"compile-NAME": [case, ...]}. `compileset.py --fresh SPEC.json` is the untimed step before a run."""
 import argparse, filecmp, glob, json, os, shutil, subprocess, sys
@@ -21,22 +25,30 @@ import argparse, filecmp, glob, json, os, shutil, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 WORK = os.path.dirname(REPO)
+sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
+import corpusjs
 T5 = os.path.join(REPO, "firmiana-tests", "t5")
 
-PINNED = os.path.join(WORK, "bin", "firmianaE1INTEG31")
+# SET AT THE MERGE: the self-hosted twin of the BIN that is timed (bin/BUILDS.txt). The one named here need not exist yet.
+PINNED = os.path.join(WORK, "bin", "firmianaE1INTEG37")
 HOME_SRC = os.path.join(WORK, "elm-home-difftest", "0.19.3")
+HOME_APPS = os.path.join(WORK, "elm-home-difftest-apps", "0.19.3")     # the packages of the corpus applications
 CC_FLAGS = ["-std=c99", "-ffp-contract=off", "-w"]
 MODES = [  # name, arguments and environment of `fmn make`, C compiler, its optimization ({opt}: the case's gcc level)
     {"name": "gcc", "firmiana": [], "env": {}, "cc": "gcc", "flags": ["{opt}", "-mpopcnt"]},
     {"name": "clang", "firmiana": [], "env": {}, "cc": "/usr/bin/clang-23", "flags": ["-O2", "-mpopcnt"]},
     {"name": "tcc", "firmiana": [], "env": {}, "cc": "tcc", "flags": []},
+    # cc None: as DevMode.compiler chooses; flags: devCcFlags of terminal/src/Native.hs (no -mpopcnt)
+    {"name": "dev", "firmiana": ["--dev"], "env": {}, "cc": None, "flags": ["-O0"]},
 ]
 # opt: what `fmn make` uses (-O2); the compiler's own build recipe is -O1 (firmiana-tests/t5/e1build.py)
 CASES = {
     "test1": {"opt": "-O2", "runs": 5, "timeout": 900},
     "dx0": {"opt": "-O2", "runs": 5, "timeout": 900},
     "self": {"opt": "-O1", "runs": 3, "timeout": 1800, "rts": ["+RTS", "-xn", "-A16m", "-M9g", "-RTS"]},
+    "spa": {"corpus": True, "runs": 5, "timeout": 900},
+    "elmc": {"corpus": True, "runs": 5, "timeout": 900},
 }
 HELLO = """port module Hello exposing (main)
 
@@ -61,10 +73,11 @@ class Failed(Exception):
 
 
 def sh(cmd, cwd=None, env=None, limit=3600, ok=(0,)):
+    """stdout and stderr of a command that must succeed"""
     p = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, errors="replace", timeout=limit)
     if p.returncode not in ok:
         raise Failed("%s: exit %d: %s" % (" ".join(cmd[:4]), p.returncode, (p.stdout + p.stderr)[-1500:]))
-    return p.stdout
+    return p.stdout + p.stderr
 
 
 def strip_home(home):
@@ -82,6 +95,10 @@ def fresh(spec_path):
     os.makedirs(run)
     shutil.copytree(spec["project"], os.path.join(run, "project"), ignore=shutil.ignore_patterns("elm-stuff"))
     shutil.copytree(spec["home"], os.path.join(run, "home"))
+    if spec.get("build"):
+        proj = os.path.join(run, "project")
+        sh(spec["build"], proj, clean_env(spec["env"]))
+        os.utime(os.path.join(proj, spec["touch"]))
 
 
 def clean_env(extra):
@@ -90,10 +107,10 @@ def clean_env(extra):
     return dict(env, **extra)
 
 
-def package_home(d):
+def package_home(d, source=HOME_SRC):
     shutil.rmtree(d, ignore_errors=True)
     os.makedirs(d)
-    shutil.copytree(HOME_SRC, os.path.join(d, "0.19.3"))
+    shutil.copytree(source, os.path.join(d, "0.19.3"))
     strip_home(d)
     return d
 
@@ -187,16 +204,33 @@ PROGRAMS = {"test1": prog_test1, "dx0": prog_dx0, "self": prog_self}
 
 # ---- the rows -------------------------------------------------------------------------------
 
-def spec(out, row, project, home):
+def dev_cc(c_file, project, link):
+    """the C compiler of a development build, in the order of DevMode.compiler: TinyC first, but last for a program with
+    threads or with C of its own"""
+    with open(c_file, errors="replace") as f:
+        threads = "#define FMN_MT 1\n" in f.read()
+    with open(os.path.join(project, "elm.json")) as f:
+        shims = "c-ffi" in f.read()
+    names = ["clang", "gcc", "cc", "tcc"] if threads or shims or link["sources"] else ["tcc", "clang", "gcc"]
+    path = clean_env({})["PATH"]
+    for n in names:
+        if shutil.which(n, path=path):
+            return n
+    raise Failed("no C compiler for a development build")
+
+
+def spec(out, row, project, home, extra={}):
     run = os.path.join(out, "runs", row)
     path = os.path.join(out, "spec-%s.json" % row)
     with open(path, "w") as f:
-        json.dump({"run": run, "project": project, "home": home}, f)
+        json.dump(dict(extra, run=run, project=project, home=home), f)
     return run, [sys.executable, "-B", os.path.abspath(__file__), "--fresh", path]
 
 
 def rows(out, compiler, name, a):
     case = CASES[name]
+    if case.get("corpus"):
+        return corpusjs.rows(sys.modules[__name__], out, compiler, name, case)
     res = []
     comps = [("haskell", compiler, case.get("rts", [])), ("selfhost", PINNED, [])]
     common = {"runs": case["runs"], "timeout": case["timeout"], "expect": "ok\n"}
@@ -206,6 +240,8 @@ def rows(out, compiler, name, a):
             if (m["firmiana"], m["env"]) not in fronts:
                 fronts.append((m["firmiana"], m["env"]))
         for n, (fargs, fenv) in enumerate(fronts):
+            if link is None and fargs:
+                continue
             tag = "" if n == 0 else "-" + next(m["name"] for m in MODES if (m["firmiana"], m["env"]) == (fargs, fenv))
             written = {}
             for who, exe, rts in comps:
@@ -219,7 +255,8 @@ def rows(out, compiler, name, a):
                 written[who] = os.path.join(out, row + "." + product.rsplit(".", 1)[1])
                 shutil.copy(os.path.join(run, "project", product), written[who])
                 res.append(dict(common, name=row, prepare=prepare, env=env,
-                                label="to %s; %s, sha8 %s%s" % (product.rsplit(".", 1)[1].upper(), os.path.basename(exe),
+                                label="%sto %s; %s, sha8 %s%s" % ("dev (--dev) " if "--dev" in fargs else "",
+                                                              product.rsplit(".", 1)[1].upper(), os.path.basename(exe),
                                                               sha8(os.path.realpath(exe)), " " + " ".join(rts) if rts else ""),
                                 cmd=["sh", "-c", SCRIPT, os.path.join(run, "project"), product] + make))
             if link is None:
@@ -231,7 +268,8 @@ def rows(out, compiler, name, a):
                 row = "compile-%s-%s" % (part, m["name"])
                 flags = [w.replace("{opt}", case["opt"]) for w in m["flags"]]
                 run = os.path.join(out, "runs", row)
-                cc = [m["cc"]] + CC_FLAGS + flags + [written["haskell"]] + link["sources"] + link["flags"] + ["-o", "exe"] + link["libs"]
+                prog = m["cc"] or dev_cc(written["haskell"], project, link)
+                cc = [prog] + CC_FLAGS + flags + [written["haskell"]] + link["sources"] + link["flags"] + ["-o", "exe"] + link["libs"]
                 prepare = ["sh", "-c", 'rm -rf "$0" && mkdir -p "$0"', run]
                 sh(prepare)
                 sh(cc, run, clean_env({}), case["timeout"])
@@ -239,7 +277,7 @@ def rows(out, compiler, name, a):
                     sh(["./exe"], run, clean_env({}), 600, ok=(link["status"],))
                 res.append(dict(common, name=row, prepare=prepare, env={},
                                 label="C to executable; %s; %s; C of haskell, selfhost wrote %s" %
-                                      (version(m["cc"]), " ".join(flags) or "no flags", same),
+                                      (("dev build: " if m["cc"] is None else "") + version(prog), " ".join(flags) or "no flags", same),
                                 cmd=["sh", "-c", SCRIPT, run, "exe"] + cc))
     return res
 

@@ -14,8 +14,8 @@ morphic-rbtree-perceus runs=10   # 3.67 s
 morphic-rbtree-koka runs=10   # 0.43 s
 gourdon-count-1e9 runs=10   # 0 s
 
-[morphic]    # 47 cases, about 16 min
-morphic-cfold-firmiana runs=10   # 0.06 s
+[morphic]    # 47 cases, about 22 min (rbtree, rbtree_ck, cfold: Firmiana over 24 code layouts, 72 runs each)
+morphic-cfold-firmiana runs=10 layouts=24   # 0.06 s
 morphic-cfold-bi runs=10   # 0.13 s
 morphic-cfold-perceus runs=10   # 0.14 s
 morphic-cfold-koka runs=10   # 0.05 s
@@ -23,11 +23,11 @@ morphic-deriv-firmiana runs=10   # 0.08 s
 morphic-deriv-bi runs=10   # 0.27 s
 morphic-deriv-perceus runs=10   # 0.46 s
 morphic-deriv-koka runs=10   # 0.12 s
-morphic-rbtree-firmiana runs=10   # 1.47 s
+morphic-rbtree-firmiana runs=10 layouts=24   # 1.47 s
 morphic-rbtree-bi runs=10   # 2.31 s
 morphic-rbtree-perceus runs=10   # 3.67 s
 morphic-rbtree-koka runs=10   # 0.43 s
-morphic-rbtree_ck-firmiana runs=10   # 4.19 s
+morphic-rbtree_ck-firmiana runs=10 layouts=24   # 4.19 s
 morphic-rbtree_ck-bi runs=10   # 3.52 s
 morphic-rbtree_ck-perceus runs=10   # 5.47 s
 morphic-rbtree_ck-koka runs=10   # 1.04 s
@@ -64,14 +64,15 @@ morphic-lisp-bi runs=10   # 7.5 s
 morphic-lisp-perceus runs=10   # 7.4 s
 
 [clbg]    # 84 cases, about 43 min
-clbg-binary-trees-firmiana@1 runs=10   # 3.06 s
-clbg-binary-trees-firmiana@8 runs=10   # 1.02 s
-clbg-binary-trees-c@1 runs=10   # 2.42 s
-clbg-binary-trees-c@8 runs=10   # 0.64 s
+clbg-binary-trees-firmiana@1 runs=10 layouts=24   # 3.06 s
+clbg-binary-trees-firmiana@8 runs=10 layouts=24   # 1.02 s
+clbg-binary-trees-c@1 runs=10 layouts=24   # 2.42 s
+clbg-binary-trees-c@8 runs=10 layouts=24   # 0.64 s
 clbg-binary-trees-rust@1 runs=10   # 1.81 s
 clbg-binary-trees-rust@8 runs=10   # 0.53 s
 clbg-binary-trees-haskell@1 runs=10   # 2.45 s
 clbg-binary-trees-haskell@8 runs=10   # 2.4 s
+# BENCH-SET5-PREP: the 24 layouts of the binary-trees rows above add about 7 min to this set
 clbg-fannkuch-redux-firmiana@1 runs=5   # 28.7 s
 clbg-fannkuch-redux-firmiana@8 runs=10   # 5.25 s
 clbg-fannkuch-redux-c@1 runs=10   # 7.31 s
@@ -464,22 +465,22 @@ clbg-binary-trees-c@8 runs=10   # 0.51 s
 clbg-binary-trees-rust@8 runs=10   # 0.33 s
 clbg-binary-trees-haskell@8 runs=10   # 1.24 s
 
-[gate8]    # 16 cases, about 14 min  # the 8 thread comparison (BENCH-FAIR8): the page sieve with the safe Rust port with and without the in-order wait, Gourdon at 8 threads
-pagesieve-1e10-firmianahs@1 runs=10   # 1.4 s
+[gate8]    # 16 cases, about 27 min  # the 8 thread comparison (BENCH-FAIR8): the page sieve with the safe Rust port with and without the in-order wait, Gourdon at 8 threads (countplan); layouts=K: the Firmiana rows over K code layouts, at least 3 runs each
+pagesieve-1e10-firmianahs@1 runs=10 layouts=24   # 1.4 s
 pagesieve-1e10-rust-safe@1 runs=10   # 1.06 s
 pagesieve-1e10-rust-safe-nowait@1 runs=10   # 1.06 s
-pagesieve-1e10-firmianahs@8 runs=10   # 0.3 s
+pagesieve-1e10-firmianahs@8 runs=10 layouts=24   # 0.3 s
 pagesieve-1e10-rust-safe@8 runs=10   # 0.22 s
 pagesieve-1e10-rust-safe-nowait@8 runs=10   # 0.2 s
-pagesieve-1e11-firmianahs@1 runs=10   # 20 s
+pagesieve-1e11-firmianahs@1 runs=10 layouts=6   # 20 s
 pagesieve-1e11-rust-safe@1 runs=10   # 14 s
 pagesieve-1e11-rust-safe-nowait@1 runs=10   # 14 s
-pagesieve-1e11-firmianahs@8 runs=10   # 4 s
+pagesieve-1e11-firmianahs@8 runs=10 layouts=24   # 4 s
 pagesieve-1e11-rust-safe@8 runs=10   # 2.6 s
 pagesieve-1e11-rust-safe-nowait@8 runs=10   # 2.3 s
-count-1e16-firmiana@8 runs=10   # 1.2 s
+count-1e16-plan-firmiana@8 runs=10 layouts=24   # 1.2 s
 count-1e16-rust-safe@8 runs=10   # 0.54 s
-count-1e17-firmiana@8 runs=10   # 3.9 s
+count-1e17-plan-firmiana@8 runs=10 layouts=24   # 3.9 s
 count-1e17-rust-safe@8 runs=10   # 2.3 s
 
 [js]    # 13 lines, 52 rows, about 6 min (the programs of firmiana-tests/bench/ann.py: each line gives elm-js, firmiana-js, firmiana-wasm and firmiana-native; jsset.py; two pinned CPUs)
@@ -500,6 +501,8 @@ ann-spectral runs=10
 [compile]    # 17 rows, about 35 min timed, and about 25 min untimed before it (HIE files, translation, one check build of each row); compileset.py: the compiler itself, time to C apart from the C compiler, cold builds
 compile-test1 runs=5
 compile-dx0 runs=5
+compile-spa runs=5
+compile-elmc runs=5
 compile-self runs=3 timeout=1800   # about 100 s to C each compiler; gcc -O1 160 s, clang 220 s (SELF-PROF)
 
 [layouts]    # 2 rows, about 1 min (the form of a row over 6 code layouts; layouts.py)
