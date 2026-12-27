@@ -11,7 +11,7 @@ f slide 'if (all >= n / 2 + 2 * need) {' 'if (0) {'
 f crossed '(unsigned)(a)->cls - 2u <= FMN_MAX_CLASS - 2u' '1'
 f overlap 'return fmn_sg_overlap(a, b, 1);' ';'
 J=fmn_strgrow_join.h
-f list 'own = own && fmn_is_unique(p);' '' $J
+f list 'p->tag != 0u && fmn_is_unique(p);' 'p->tag != 0u;' $J
 f text ' || !fmn_sg_unique(big->f0)' '' $J
 f taken 'big->f0 = fmn_nil();' '' $J
 f middle 'front = total;' 'front = 0;' $J
