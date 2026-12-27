@@ -294,7 +294,7 @@ static FMN_NOINLINE void fmn_free_large(fmn_ref o, size_t base) {
  * bitmaps as a whole: a cell is moved at most once for each time it was freed. fmn_walk_left counts down to the next look; while the
  * history is not 0 it is 1, so that fmn_free_slow has one test for both, and every walk comes to fmn_free_turn. */
 #ifndef FMN_LOOK_WALKS
-#  define FMN_LOOK_WALKS  16384                 /* counted walks between two looks; 0: no looks (AL-1c) */
+#  define FMN_LOOK_WALKS  131072                /* counted walks between two looks; 0: no looks (AL-1c) */
 #endif
 #ifndef FMN_LOOK_SLABS
 #  define FMN_LOOK_SLABS  4                     /* a pool of fewer slabs is not looked at: its free cells are in the cache in any order */
