@@ -28,6 +28,10 @@ Each program is run --runs times. Recorded per program: median, min and max wall
 ((max - min) / median), peak RSS (/usr/bin/time -v), 1 minute load before and after. Every run must
 exit 0 and print the same output (and the expected one, when given).
 
+A row of a reference program gets "reference": versions, flags and sha8 from references.json; a binary (or the tool of a
+program built in each run) whose sha8 differs gives the row "note": "reference changed". The environment has the version
+text and commit of --firmiana, and the clang of the rows (the one on PATH too, "clang_path", when a row uses it).
+
 The load is checked once, before the first program: above --max-load (0.5) nothing is timed and the
 exit status is 3. Later programs see the load of the earlier ones, so read their "load before" with
 that in mind.
@@ -59,6 +63,7 @@ import argparse, datetime, filecmp, hashlib, json, os, platform, resource, shuti
 import kernel
 import layouts
 import noise
+import references
 import threads
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -66,6 +71,7 @@ WORK_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))   # the work
 GNU_TIME = "/usr/bin/time"
 RSS_KEY = "Maximum resident set size (kbytes):"
 CPU_KEY = "Percent of CPU this job got:"
+CLANG = "/usr/bin/clang-23"     # the clang of the rows (compileset.py)
 TICK = 1.0 / os.sysconf("SC_CLK_TCK")
 NOISE_TICKS = noise.NOISE_TICKS
 
@@ -94,14 +100,17 @@ def sha8(path):
         return hashlib.sha256(f.read()).hexdigest()[:8]
 
 
-def environment(firmiana, node=False):
+def environment(firmiana, node=False, path_clang=False):
+    """path_clang: a row (a development build) uses the clang that is on PATH; it is recorded beside CLANG"""
     return {
         "date": datetime.datetime.now().isoformat(timespec="seconds"),
         "cpu": cpu_model(), "logical_cpus": os.cpu_count(), "kernel": platform.release(),
-        "gcc": version(["gcc", "--version"]), "clang": version(["clang", "--version"]),
+        "gcc": version(["gcc", "--version"]), "clang": version([CLANG, "--version"]),
+        **({"clang_path": version(["clang", "--version"])} if path_clang else {}),
         "tcc": version(["tcc", "-v"]),
         **({"node": version(["node", "--version"])} if node else {}),
-        "firmiana": {"path": os.path.realpath(firmiana), "sha8": sha8(firmiana)},
+        "firmiana": {"path": os.path.realpath(firmiana), "sha8": sha8(firmiana),
+                     **references.compiler(firmiana, WORK_ROOT)},
     }
 
 
@@ -190,11 +199,21 @@ def check_output(case, outpath):
     return file_hash(outpath)
 
 
+def add_reference(res, case, table, ref):
+    """the reference build of a row (references.json) into the row"""
+    entry = references.lookup(table, case["name"], case["cmd"][0], ref, WORK_ROOT)
+    if entry:
+        res["reference"] = entry
+        if entry.get("changed"):
+            res["note"] = references.CHANGED
+
+
 def measure(case, a, meas):
     res = {"name": case["name"], "cmd": case["cmd"], "status": "ok", "runs": 0}
     for key in ("metric", "label"):
         if key in case:
             res[key] = case[key]
+    add_reference(res, case, a.table, a.ref)
     samples, rss, cpu, times, first = [], [], [], [], None
     limit = noise.limit_pct(a.noise, case.get("threads"))
     if "threads" in case:
@@ -363,6 +382,7 @@ def main():
         if not cases:
             ap.error("--only matches no case")
 
+    a.table = references.load()
     load = os.getloadavg()[0]
     if not (a.dry or a.no_load_check) and load > a.max_load:
         print("bench: load %.2f is above %.2f, nothing timed (--dry checks without timing)" % (load, a.max_load),
@@ -371,7 +391,8 @@ def main():
 
     with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR") or os.environ.get("CLAUDE_CODE_TMPDIR")) as tmp:
         meas = os.path.join(tmp, "time.txt")
-        doc = {"dry": a.dry, "environment": environment(a.firmiana, any(os.path.basename(c["cmd"][0]) == "node" for c in cases)),
+        doc = {"dry": a.dry, "environment": environment(a.firmiana, any(os.path.basename(c["cmd"][0]) == "node" for c in cases),
+                                                any("clang" in c["cmd"][1:] for c in cases)),
                "programs": []}
         for c in cases:
             doc["programs"].append(measure(c, a, meas))
