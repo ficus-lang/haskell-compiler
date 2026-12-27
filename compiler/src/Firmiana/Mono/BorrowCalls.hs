@@ -109,24 +109,25 @@ startPassed facts clones =
 --
 -- CS-9: one clone after another, and each sees what those before it raised (before, a round saw only the levels of the round before it
 -- and collected what every call passes). The levels only grow and the fixed point is the least one, so the order does not matter.
--- `now`: the clones still to be looked at in this round, `next`: those of the next one.
+-- A round takes the clones of `dirty` in their order; one that has to be looked at again and has had its turn is left to the next round.
 morePassed :: CallFacts -> Map.Map CloneId MDef -> Set.Set CloneId -> Passed -> (Passed, Set.Set CloneId)
-morePassed facts byId dirty0 passed0 = go dirty0 Set.empty passed0 Set.empty
+morePassed facts byId dirty0 passed0 = go dirty0 passed0 Set.empty
   where
-    go now next passed news =
-      case Set.minView now of
-        Nothing -> if Set.null next then (passed, news) else go next Set.empty passed news
-        Just (c, now') ->
-          case Map.lookup c byId of
-            Nothing -> go now' next passed news
-            Just d ->
-              let (level, found) = levelsOf facts passed d
-                  up = level > Map.findWithDefault 0 c (paResults passed)
-                  results = if up then Map.insert c level (paResults passed) else paResults passed
-                  users = if up then Map.findWithDefault [] c (cfUsers facts) else []
-                  (params, raised, news') = List.foldl' raise (paParams passed, users, news) found
-                  next' = List.foldl' (\set u -> if Set.member u now' then set else Set.insert u set) next raised
-              in go now' next' (Passed params results) news'
+    go dirty passed news =
+      if Set.null dirty then (passed, news) else
+      let (passed', next, news') = List.foldl' (visit dirty) (passed, Set.empty, news) (Set.toList dirty)
+      in go next passed' news'
+    visit dirty (passed, next, news) c =
+      case Map.lookup c byId of
+        Nothing -> (passed, next, news)
+        Just d ->
+          let (level, found) = levelsOf facts passed d
+              up = level > Map.findWithDefault 0 c (paResults passed)
+              results = if up then Map.insert c level (paResults passed) else paResults passed
+              users = if up then Map.findWithDefault [] c (cfUsers facts) else []
+              (params, raised, news') = List.foldl' raise (paParams passed, users, news) found
+              later = List.foldl' (\set u -> if u > c && Set.member u dirty then set else Set.insert u set) next raised
+          in (Passed params results, later, news')
     raise (params, raised, news) (k@(c, _), l) =
       case Map.lookup k params of
         Nothing -> (Map.insert k l params, c : raised, Set.insert c news)

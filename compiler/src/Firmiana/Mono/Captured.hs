@@ -24,13 +24,12 @@ import Firmiana.Mono.Ir
 -- nothing has the empty list
 captures :: [MDef] -> Map.Map CloneId [(String, Class)]
 captures clones =
-  Map.fromDistinctAscList [ (c, maybe [] Map.toList (Map.lookup c found)) | d <- sorted, let c = mdClone d ]
+  Map.mapWithKey (\c _ -> maybe [] Map.toList (Map.lookup c found)) byId
   where
-    sorted = List.sortBy (\a b -> compare (mdClone a) (mdClone b)) clones
-    lifted = Set.fromDistinctAscList [ mdClone d | d <- sorted, mdLifted d /= Nothing ]
-    few = closure [ nodeOf (`Set.member` lifted) d | d <- sorted, mdLifted d /= Nothing ]
-    -- a clone that is not lifted captures nothing when the program is right; if one does, all the references matter
-    found = if any leaks clones then closure (map (nodeOf (const True)) sorted) else few
+    byId = Map.fromList [ (mdClone d, d) | d <- clones ]
+    few = closure [ nodeOf d | d <- Map.elems byId, mdLifted d /= Nothing ]
+    -- a clone that is not lifted captures nothing when the program is right; if one does, it has to be in the search
+    found = if any leaks clones then closure (map nodeOf (Map.elems byId)) else few
     leaks d =
       case mdBody d of
         Just b | mdLifted d == Nothing ->
@@ -43,12 +42,12 @@ captures clones =
 data Node = Node CloneId (Map.Map String Class) (Set.Set String) [CloneId]
 
 
-nodeOf :: (CloneId -> Bool) -> MDef -> Node
-nodeOf wanted d =
+nodeOf :: MDef -> Node
+nodeOf d =
   let c = mdClone d
       Seen used own refs = maybe id look (mdBody d) (Seen Map.empty (Set.fromList (map fst (mdParams d))) [])
       free = if mdLifted d == Nothing then Map.empty else Map.filterWithKey (\k _ -> not (Set.member k own)) used
-  in Node c free own (filter (\r -> r /= c && wanted r) refs)
+  in Node c free own (filter (/= c) refs)
 
 
 data Seen = Seen !(Map.Map String Class) !(Set.Set String) ![CloneId]

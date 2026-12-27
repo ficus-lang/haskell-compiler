@@ -46,8 +46,8 @@ rcProgramStats = rcProgramStatsWith Nothing
 -- | the same, with the n-th fault in the moved reads (`FIRMIANA_RC_MUTATE=oN`, Firmiana.Mono.ReadOrderFault), which the checker must reject
 rcProgramStatsWith :: Maybe Int -> MProgram -> IO (Either [String] MProgram, [(CloneId, String, Int)])
 rcProgramStatsWith fault program0 =
-  let clones0 = Timings.timed "rc: borrow inference" (\_ -> inferBorrow (mpUnions program0) (mpMain program0) (mpClones program0))
-      caps = captures clones0
+  let clones0 = Timings.timed "rc: borrow inference" (\_ -> inferBorrow (mpUnions program0) (mpMain program0) caps (mpClones program0))
+      caps = captures (mpClones program0)     -- the inference changes no body
       -- READ-ORDER: reads before the use that consumes the value, within one expression (Firmiana.Mono.ReadOrder), and their checker
       reordered = if readOrderOn then readOrder (mpMain program0) caps (ownCtx Set.empty caps clones0) clones0 else Map.empty
   in case maybe (Just reordered) (`readOrderFault` reordered) fault of
