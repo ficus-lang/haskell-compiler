@@ -114,7 +114,19 @@ keep i n a acc =
                 Array.set (modBy 20 i) i a
         in
         keep (i + 1) n b (acc + Array.length a)
-''', "keep 0 1000 (Array.repeat 20 0) 0", "20000", "copied == 1000 and inplace == 0"),
+''', "keep 0 1000 (Array.repeat 20 0) 0", "20000", "copied == 0 and inplace == 1000"),       # NEST-1: only the length of the old value is read later, and it is read before the update; the -held case keeps the old value
+    ("set-held", '''keep : Int -> Int -> Array Int -> Array Int -> Int -> Int
+keep i n a old acc =
+    if i >= n then
+        acc
+
+    else
+        let
+            b =
+                Array.set (modBy 20 i) i a
+        in
+        keep (i + 1) n b a (acc + Array.length old)
+''', "keep 0 1000 (Array.repeat 20 0) Array.empty 0", "19980", "copied == 1000 and inplace == 0"),
     ("set-global", FILL + '''
 
 table : Array Int
@@ -276,7 +288,21 @@ keep i n v acc =
                 Vector.set (modBy 20 i) i v
         in
         keep (i + 1) n w (acc + Vector.length v)
-''', "keep 0 1000 (grow 0 20 Vector.empty) 0", "20000", "vec_copy == 1000 and copied >= 1000"),
+''', "keep 0 1000 (grow 0 20 Vector.empty) 0", "20000", "vec_copy == 0 and inplace >= 1000"),
+    ("vec-set-held", VFILL + '''
+
+keep : Int -> Int -> Vector Int -> Vector Int -> Int -> Int
+keep i n v old acc =
+    if i >= n then
+        acc
+
+    else
+        let
+            w =
+                Vector.set (modBy 20 i) i v
+        in
+        keep (i + 1) n w v (acc + Vector.length old)
+''', "keep 0 1000 (grow 0 20 Vector.empty) Vector.empty 0", "19980", "vec_copy == 1000 and copied >= 1000"),
     ("vec-set-global", VFILL + '''
 
 table : Vector Int
@@ -405,7 +431,19 @@ keep i n v acc =
                 Vector.update (modBy 20 i) (\\x -> x + i) v
         in
         keep (i + 1) n w (acc + Vector.length v)
-''', "keep 0 1000 (Vector.repeat 20 0) 0", "20000", "vec_copy == 1000 and copied >= 1000"),       # the old vector is used again: every update copies
+''', "keep 0 1000 (Vector.repeat 20 0) 0", "20000", "vec_copy == 0 and inplace >= 1000"),
+    ("vec-update-held", '''keep : Int -> Int -> Vector Int -> Vector Int -> Int -> Int
+keep i n v old acc =
+    if i >= n then
+        acc
+
+    else
+        let
+            w =
+                Vector.update (modBy 20 i) (\\x -> x + i) v
+        in
+        keep (i + 1) n w v (acc + Vector.length old)
+''', "keep 0 1000 (Vector.repeat 20 0) Vector.empty 0", "19980", "vec_copy == 1000 and copied >= 1000"),       # the old vector is used again: every update copies
     ("vec-update-unique", '''bump : Int -> Int -> Vector Int -> Vector Int
 bump i n v =
     if i >= n then

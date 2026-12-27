@@ -15,6 +15,7 @@ module Firmiana.Mono.Rc
   , rcMutateKeep
   , rcMutateLate
   , rcMutateToken
+  , rcMutateTake
   , tokenCallProgram
   )
   where
@@ -59,6 +60,7 @@ import Firmiana.Mono.Rc.MutateDrop (rcMutateDrop)
 import Firmiana.Mono.Rc.MutateIndex (rcMutateIndex)
 import Firmiana.Mono.Rc.MutateKeep (rcMutateKeep)
 import Firmiana.Mono.Rc.MutateLate (rcMutateLate)
+import Firmiana.Mono.Rc.MutateTake (rcMutateTake)
 import Firmiana.Mono.Rc.MutateToken (rcMutateToken)
 import Firmiana.Mono.Rc.MutateTree (rcMutateTree)
 import Firmiana.Mono.Rc.TokenCall (tokenCallProgram)

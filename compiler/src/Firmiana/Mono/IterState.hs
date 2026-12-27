@@ -5,6 +5,7 @@ module Firmiana.Mono.IterState
   , stateProgramWith
   , reclassLocals
   , mapNode
+  , rebuildFrom
   )
   where
 

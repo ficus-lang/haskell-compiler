@@ -3,8 +3,6 @@
 module Firmiana.Mono.ReadOrder
   ( readOrderOn
   , readOrder
-  , readName
-  , isReadName
   , readOrderStats
   )
   where
@@ -36,38 +34,28 @@ module Firmiana.Mono.ReadOrder
 -- was not computed before. Firmiana.Mono.ReadOrderCheck checks both, with its own idea of `total`, by putting every read back and comparing
 -- with the program as it was; Firmiana.Mono.RcCheck then checks the counts of the moved reads like any others.
 -- Runs in Firmiana.Mono.Rc.Top, after the borrow inference (it asks which arguments are consumed) and before the walk.
--- FIRMIANA_NO_READORDER=1 turns it off; FIRMIANA_READORDER_STATS=1 prints the clones with moved reads.
+-- NEST-1 (Firmiana.Mono.NestRead): the fields next to a record in a box, and the reads after a `let`, with this walk.
+-- FIRMIANA_NO_READORDER=1 turns all of it off; FIRMIANA_READORDER_STATS=1 prints the clones with moved reads.
 
 
 import Control.Monad.State.Strict (State, get, put, runState)
-import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
-import Firmiana.Mono.Borrow (OwnCtx, ownedVars, viewRoot)
+import Firmiana.Mono.Borrow (OwnCtx, viewRoot)
 import Firmiana.Mono.Class
-import Firmiana.Mono.Free (freeVars, patBinders, refClass)
+import Firmiana.Mono.Free (patBinders)
 import Firmiana.Mono.Ir
-import Firmiana.Mono.IterState (mapNode)
-import Firmiana.Mono.Kernel (vectorKernelId)
-import qualified Firmiana.Mono.Sized as Sized
+import Firmiana.Mono.NestRead (letReadOn, letReads, nestReadOn, nested, operandReads, plainRead, withoutAliases, worth)
+import Firmiana.Mono.ReadOrderBase
 
 
 {-# NOINLINE readOrderOn #-}
 -- | on unless `FIRMIANA_NO_READORDER=1` (the C is then that of the compiler before this rule, byte for byte)
 readOrderOn :: Bool
 readOrderOn = unsafePerformIO (fmap (/= Just "1") (lookupEnv "FIRMIANA_NO_READORDER"))
-
-
--- | the variable of the n-th read that is moved in a clone
-readName :: Int -> String
-readName n = "_ro" ++ show n
-
-
-isReadName :: String -> Bool
-isReadName = List.isPrefixOf "_ro"
 
 
 -- | a line for each clone with moved reads (FIRMIANA_READORDER_STATS=1)
@@ -79,33 +67,22 @@ readOrderStats program =
     count e = (case mNode e of { MLetVal x _ _ | isReadName x -> 1; _ -> 0 }) + sum (map count (children e))
 
 
--- WHAT THE RULE ASKS OF THE PROGRAM
-
-data Fx =
-  Fx
-    { fxCaps :: Map.Map CloneId [(String, Class)]
-    , fxOwn :: OwnCtx
-    , fxValues :: Set.Set CloneId            -- the clones that are values
-    , fxTotal :: Set.Set CloneId             -- the functions without captured variables whose body is total
-    , fxReaders :: Set.Set CloneId           -- those of them that ask for a length or look into a value
-    }
-
-
 -- | the clones in which reads were moved, with their new body (the caller keeps every other clone as it is). The clones have their
 -- borrow inference (`mdOwn`); `root` (the `main` value) is left alone, as in the Rc pass
 readOrder :: Maybe CloneId -> Map.Map CloneId [(String, Class)] -> OwnCtx -> [MDef] -> Map.Map CloneId MDef
 readOrder root caps own clones =
   Map.fromList
     [ (mdClone d, d { mdBody = Just b' })
-    | d <- clones, Just (mdClone d) /= root, Just b <- [mdBody d], reads_ fx b
-    , let (b', n) = runState (order fx (ownedAtEntry d) [] b) 0, n > 0 ]
+    | d <- clones, Just (mdClone d) /= root, Just b <- [mdBody d], worth fx b
+    , let (b', n) = runState (order fx (ownedAtEntry d) [] (if nested fx b then withoutAliases fx b else b)) 0, n > 0 || (fxLets fx && drops b) ]
   where
     values = Set.fromList [ mdClone d | d <- clones, mdKind d == Value ]
     functions = [ (mdClone d, b) | d <- clones, mdKind d == Function, null (Map.findWithDefault [] (mdClone d) caps), Just b <- [mdBody d] ]
     -- two rounds: a total function may call total functions that call none
-    fx0 = Fx caps own values Set.empty Set.empty
+    fx0 = Fx caps own values Set.empty Set.empty nestReadOn letReadOn
     fx1 = widen fx0
     fx = widen fx1
+    drops b = plainRead b || any drops (children b)
     widen f =
       let ts = [ (c, b) | (c, b) <- functions, total f [] b ]
       in f { fxTotal = Set.fromList (map fst ts), fxReaders = Set.fromList [ c | (c, b) <- ts, reads_ f b ] }
@@ -114,85 +91,29 @@ readOrder root caps own clones =
                     ++ (if mdCapsOwned d then [ (n, Nothing) | (n, _) <- Map.findWithDefault [] (mdClone d) caps ] else []))
 
 
--- | does the expression contain a read that is worth moving: a length, or a `case` on a variable (`Array.length` is one)?
-reads_ :: Fx -> MExpr -> Bool
-reads_ fx e =
-  case mNode e of
-    MKernel k _ -> isLength k
-    MGlobal c -> Set.member c (fxReaders fx)
-    MCase s _ | heldBy s -> True
-    _ -> any (reads_ fx) (children e)
-
-
-isLength :: String -> Bool
-isLength k = k `elem` [vectorKernelId "length", "elm/core:Elm.JsArray.length", "elm/core:String.length"]
-
-
--- PLACES
-
--- A place is a variable or a field of one, as a string: `m` is "m", its field 2 is "m 2", field 0 of that "m 2 0" (no name of a
--- variable has a space). Two places overlap when one is the other or a part of it.
-type Place = String
-
-
-overlap :: Place -> Place -> Bool
-overlap a b = a == b || List.isPrefixOf (a ++ " ") b || List.isPrefixOf (b ++ " ") a
-
-
-placeOf :: MExpr -> Maybe Place
-placeOf e =
-  case mNode e of
-    MLocal n -> Just n
-    MAccess r _ i -> fmap (\p -> p ++ " " ++ show i) (placeOf r)
-    _ -> Nothing
-
-
-rootOf :: Place -> String
-rootOf = takeWhile (/= ' ')
-
-
--- | the expression with each field of a variable as a variable of its own, named by its place
-placed :: MExpr -> MExpr
-placed e =
-  case placeOf e of
-    Just p -> e { mNode = MLocal p }
-    Nothing -> e { mNode = mapNode placed (mNode e) }
-
-
--- | does the expression use the place, a part of it, or what it is a part of?
-uses :: Fx -> Place -> MExpr -> Bool
-uses fx p e = any (overlap p) (Map.keys (freeVars (fxCaps fx) (placed e)))
-
-
--- | the places that the expression consumes
-consumed :: Fx -> MExpr -> [Place]
-consumed fx e = Set.toList (ownedVars (fxOwn fx) (placed e))
-
-
--- | the places that an operand consumes, where it is: a variable that a function only borrows is not consumed. `whole` makes the
--- expression from its operands
-consumedAt :: Fx -> ([MExpr] -> MExpr) -> [MExpr] -> MExpr -> [MExpr] -> [Place]
-consumedAt fx whole before x rest = filter (\p -> uses fx p x) (consumed fx (whole (map blank before ++ x : map blank rest)))
-  where
-    blank y = y { mNode = MLit LUnit }
-
-
--- | a reference that the node uses as it is: read (or taken) when the call happens, after all operands
-heldBy :: MExpr -> Bool
-heldBy e = refClass (mRep e) && viewRoot e /= Nothing
-
-
 -- THE WALK
 
--- the variables in scope that own a count, each with the variable that it is a part or another name of
-type Env = Map.Map String (Maybe String)
-
-
 -- | `later`: what is evaluated after the expression, or uses its variables then
+-- What is not `worth` it stays as it is. A `let` is not asked: its parts are, and a chain of them would be walked once for each
 order :: Fx -> Env -> [MExpr] -> MExpr -> State Int MExpr
 order fx env later e
-  | not (reads_ fx e) = return e
+  | not (isLet || worth fx e) = return e
   | otherwise =
+      do  n <- get
+          case letReads fx env later n e of
+            (_, [], _) -> parts fx env later e
+            (n', binds, e') -> do { put n'; e'' <- parts fx (foldr (\(x, _) m -> Map.insert x Nothing m) env binds) later e'; return (around binds e'') }
+  where
+    isLet = case mNode e of { MLetVal _ _ _ -> True; _ -> False }
+
+
+-- | the expression inside the `let`s of the moved reads
+around :: [(String, MExpr)] -> MExpr -> MExpr
+around binds e = foldr (\(x, r) b -> MExpr (mRep e) (MLetVal x r b)) e binds
+
+
+parts :: Fx -> Env -> [MExpr] -> MExpr -> State Int MExpr
+parts fx env later e =
       case mNode e of
         MCall h [a, b] | isLazy h ->
           do  a' <- order fx env (b : later) a
@@ -238,23 +159,18 @@ order fx env later e
            Nothing -> add Nothing
     operands after xs build =
       do  n <- get
-          let (n', binds, xs') = moveReads fx env (\ys -> e { mNode = build ys }) after n xs
-          put n'
-          ys <- inOrder after xs' xs'
-          return (foldr (\(x, r) b -> MExpr (mRep e) (MLetVal x r b)) (e { mNode = build ys }) binds)
+          let whole ys = e { mNode = build ys }
+              (n1, binds, xs1) = moveReads fx env whole after n xs
+              (n2, more, xs2) = operandReads fx env whole after n1 xs1
+          put n2
+          ys <- inOrder (foldr (\(x, _) m -> Map.insert x Nothing m) env more) after xs2 xs2
+          return (around (binds ++ more) (whole ys))
     -- each operand: after it come the other operands, and those that are used as they are
-    inOrder _ _ [] = return []
-    inOrder after held (x : rest) =
-      do  x' <- order fx env (rest ++ filter heldBy held ++ after) x
-          rest' <- inOrder after held rest
+    inOrder _ _ _ [] = return []
+    inOrder scope after held (x : rest) =
+      do  x' <- order fx scope (rest ++ filter heldBy held ++ after) x
+          rest' <- inOrder scope after held rest
           return (x' : rest')
-
-
-isLazy :: MExpr -> Bool
-isLazy h =
-  case mNode h of
-    MKernel k _ -> k == "elm/core:Basics.and" || k == "elm/core:Basics.or"
-    _ -> False
 
 
 -- ONE LIST OF OPERANDS
@@ -286,22 +202,7 @@ moveReads fx env whole after n xs
             Just (n1, binds, rest') | any (\(_, r) -> viewRoot r == Nothing) binds -> Just (n1, binds, rest')
             _ -> Nothing
     -- without the reads the operand has the last use of the place
-    dies others rest p =
-      Map.member (rootOf p) env && not (any (uses fx p) after) && not (any (\o -> heldBy o && uses fx p o) others)
-      && parentDies env rest (Map.findWithDefault Nothing (rootOf p) env)
-    parentDies scope rest parent =
-      case parent of
-        Nothing -> True
-        Just q -> Map.member q scope && not (any (uses fx q) (rest ++ after))
-                  && parentDies (Map.delete q scope) rest (Map.findWithDefault Nothing q scope)
-
-
-firstJust :: [Maybe a] -> Maybe a
-firstJust ms =
-  case ms of
-    [] -> Nothing
-    Just x : _ -> Just x
-    Nothing : rest -> firstJust rest
+    dies others rest p = not (any (\o -> heldBy o && uses fx p o) others) && diesAfter fx env after rest p
 
 
 moveAll :: Fx -> Place -> Int -> [MExpr] -> Maybe (Int, [(String, MExpr)], [MExpr])
@@ -346,99 +247,3 @@ move fx p n e
       | otherwise = Just (n + 1, [(readName n, e)], e { mNode = MLocal (readName n) })
 
 
--- TOTAL
-
--- what the tests around an expression say: the index is not negative; the index is below the length of the vector
-data Fact
-  = NotNegative String
-  | Below String Place
-  deriving (Eq)
-
-
--- | does the expression give a value whenever it is evaluated, and do nothing else?
-total :: Fx -> [Fact] -> MExpr -> Bool
-total fx facts e =
-  case mNode e of
-    MLit _ -> True
-    MLocal _ -> True
-    MGlobal c -> Set.member c (fxValues fx)
-    MCtor _ _ _ -> True
-    MCall h args -> callee h args && all (total fx facts) args
-    MIf bs f -> all (\(c, b) -> total fx facts c && total fx (factsOf c ++ facts) b) bs && total fx facts f
-    MLetVal x v b -> total fx facts v && total fx (without [x]) b
-    MCase s bs -> total fx facts s && all (\(p, b) -> total fx (without (map fst (patBinders p))) b) bs
-    MAccess r _ _ -> total fx facts r
-    MRecord fs -> all (total fx facts . snd) fs
-    MTuple xs -> all (total fx facts) xs
-    _ -> False
-  where
-    callee h args =
-      case mNode h of
-        MCtor _ _ _ -> True
-        MGlobal c -> Set.member c (fxTotal fx)
-        MKernel k _
-          | k == vectorKernelId "unsafeGet", [i, v] <- args, Just ix <- indexText i, Just p <- placeOf v ->
-              (NotNegative ix `elem` facts || isNatural i) && Below ix p `elem` facts
-          | otherwise -> totalKernel k args
-        _ -> False
-    -- a name that is bound again is another value
-    without names = [ x | x <- facts, not (any (named x) names) ]
-    named x n =
-      case x of
-        NotNegative i -> i == n
-        Below i p -> i == n || rootOf p == n
-
-
-factsOf :: MExpr -> [Fact]
-factsOf c =
-  case mNode c of
-    MCall h [a, b] | MKernel k _ <- mNode h ->
-      case k of
-        "elm/core:Basics.and" -> factsOf a ++ factsOf b
-        "elm/core:Basics.le" -> atLeast b a
-        "elm/core:Basics.ge" -> atLeast a b
-        "elm/core:Basics.lt" -> below a b
-        "elm/core:Basics.gt" -> below b a
-        _ -> []
-    _ -> []
-  where
-    atLeast i low = [ NotNegative ix | isNatural low, Just ix <- [indexText i] ]
-    below i len =
-      case mNode len of
-        MCall h [v] | MKernel k _ <- mNode h, k == vectorKernelId "length", Just ix <- indexText i, Just p <- placeOf v -> [Below ix p]
-        _ -> []
-
-
--- an index that a test can speak of: a variable or a literal
-indexText :: MExpr -> Maybe String
-indexText i =
-  case mNode i of
-    MLocal n -> Just n
-    MLit (LInt k) -> Just (show k)
-    _ -> Nothing
-
-
-isNatural :: MExpr -> Bool
-isNatural i =
-  case mNode i of
-    MLit (LInt k) -> k >= 0
-    _ -> False
-
-
--- | the kernels that a read may use: total, without effect, and nothing kept
-totalKernel :: String -> [MExpr] -> Bool
-totalKernel k args
-  | isLength k = True
-  | Just op <- List.stripPrefix "elm/core:Basics." k =
-      op `elem` ["add", "sub", "mul", "fdiv", "idiv", "negate", "toFloat", "round", "floor", "ceiling", "truncate", "not", "and", "or", "xor"]
-      || (op `elem` comparisons && scalars)
-      || (op `elem` ["modBy", "remainderBy"] && any (\m -> isNatural m && indexText m /= Just "0") (take 1 args))      -- by a literal
-  | Just op <- List.stripPrefix "elm/core:Bitwise." k = op `elem` bitwise
-  | Just (_, op) <- Sized.parseKernelId k =
-      op `elem` (["add", "sub", "mul", "neg", "fromInt", "toInt", "toFloat"] ++ bitwise) || (op `elem` comparisons && scalars)
-  | otherwise = k `elem` ["elm/core:Char.toCode", "elm/core:Char.fromCode"]
-  where
-    comparisons = ["eq", "neq", "lt", "gt", "le", "ge", "compare"]
-    bitwise = ["and", "or", "xor", "complement", "shiftLeftBy", "shiftRightBy", "shiftRightZfBy"]
-    -- `==` and `compare` crash on functions, and may walk a large value: only at scalars
-    scalars = all (\a -> mRep a `elem` [CI64, CF64, CU32, CEnum, CUnit]) args

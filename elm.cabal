@@ -378,7 +378,9 @@ executable fmn
         Firmiana.Mono.CapsInc
         Firmiana.Mono.CapsOf
         Firmiana.Mono.Reach
+        Firmiana.Mono.NestRead
         Firmiana.Mono.ReadOrder
+        Firmiana.Mono.ReadOrderBase
         Firmiana.Mono.ReadOrderCheck
         Firmiana.Mono.ReadOrderFault
         Firmiana.Mono.Captured
@@ -425,6 +427,9 @@ executable fmn
         Firmiana.Mono.Rc.MutateKeep
         Firmiana.Mono.Rc.MutateLate
         Firmiana.Mono.Rc.MutateToken
+        Firmiana.Mono.Rc.MutateTake
+        Firmiana.Mono.Rc.TakeSet
+        Firmiana.Mono.TakeCheck
         Firmiana.Mono.Rc.TokenCall
         Firmiana.Mono.Rc.LateArms
         Firmiana.Mono.Rc.Tree
@@ -524,6 +529,7 @@ executable fmn
         Firmiana.Mono.CGen.Base
         Firmiana.Mono.CGen.CText
         Firmiana.Mono.CGen.ColdStore
+        Firmiana.Mono.CGen.RecCopy
         Firmiana.Mono.CGen.LiteralGuard
         Firmiana.Mono.CGen.Structs
         Firmiana.Mono.CGen.KnownFn

@@ -1,0 +1,163 @@
+module Copies exposing (main)
+
+-- VEC-REC slice 3: 2,000 pushes to a vector inside an element of a vector, for each of six forms; run.py reads how many of them copied
+-- (FMN_STATS). Copied into src/ by run.py (the examples step takes the first program of src/).
+
+import Vector exposing (Vector)
+
+
+type alias Bag =
+    { items : Vector Int, n : Int }
+
+
+type alias Unit =
+    { hp : Int, name : String, pos : Bag }
+
+
+type Node
+    = Leaf
+    | Node (Vector Int) Int
+
+
+field : Int -> Int -> Vector Bag -> Vector Bag
+field i x v =
+    case Vector.get i v of
+        Nothing ->
+            v
+
+        Just b ->
+            Vector.set i { b | items = Vector.push x b.items, n = b.n + 1 } v
+
+
+both : Int -> Int -> Vector Bag -> Vector Bag
+both i x v =
+    case Vector.get i v of
+        Nothing ->
+            v
+
+        Just b ->
+            let
+                more =
+                    Vector.push x b.items
+            in
+            if x > 1000 then
+                Vector.set i { items = more, n = Vector.length more } v
+
+            else
+                Vector.set i { items = more, n = b.n + 2 } v
+
+
+nested : Int -> Int -> Vector Unit -> Vector Unit
+nested i x v =
+    case Vector.get i v of
+        Nothing ->
+            v
+
+        Just u ->
+            let
+                p =
+                    u.pos
+            in
+            Vector.set i { u | pos = { p | items = Vector.push x p.items } } v
+
+
+row : Int -> Int -> Vector (Vector Int) -> Vector (Vector Int)
+row i x v =
+    case Vector.get i v of
+        Nothing ->
+            v
+
+        Just r ->
+            Vector.set i (Vector.push x r) v
+
+
+cell : Int -> Int -> Vector (Vector Int) -> Vector (Vector Int)
+cell i j v =
+    case Vector.get i v of
+        Nothing ->
+            v
+
+        Just r ->
+            case Vector.get j r of
+                Nothing ->
+                    Vector.set i (Vector.push j r) v
+
+                Just x ->
+                    Vector.set i (Vector.set j (x + 1) r) v
+
+
+node : Int -> Int -> Vector Node -> Vector Node
+node i x v =
+    case Vector.get i v of
+        Nothing ->
+            v
+
+        Just old ->
+            case old of
+                Leaf ->
+                    Vector.set i (Node (Vector.fromList [ x ]) 1) v
+
+                Node items n ->
+                    Vector.set i (Node (Vector.push x items) (n + 1)) v
+
+
+loop : Int -> Vector Bag -> Vector Bag -> Vector Unit -> Vector (Vector Int) -> Vector (Vector Int) -> Vector Node -> Int
+loop n a b c d e f =
+    if n == 0 then
+        Vector.foldl (\x s -> s + x.n + Vector.length x.items) 0 a
+            + Vector.foldl (\x s -> s + x.n + Vector.length x.items) 0 b
+            + Vector.foldl (\x s -> s + x.hp + Vector.length x.pos.items) 0 c
+            + Vector.foldl (\x s -> s + Vector.length x) 0 d
+            + Vector.foldl (\x s -> s + Vector.foldl (+) 0 x) 0 e
+            + Vector.foldl (\x s -> s + count x) 0 f
+
+    else
+        let
+            i =
+                modBy 3 n
+        in
+        loop (n - 1) (field i n a) (both i n b) (nested i n c) (row i n d) (cell i (n // 2) e) (node i n f)
+
+
+count : Node -> Int
+count x =
+    case x of
+        Leaf ->
+            0
+
+        Node items n ->
+            n + Vector.length items
+
+
+run : () -> Int
+run () =
+    let
+        bags =
+            Vector.repeat 3 { items = Vector.empty, n = 0 }
+
+        rows =
+            Vector.repeat 3 (Vector.fromList (List.range 0 1200))
+
+        unit i =
+            { hp = i, name = "u" ++ String.fromInt i, pos = { items = Vector.empty, n = i } }
+
+        total =
+            Debug.log "sum" (loop 2000 bags bags (Vector.initialize 3 unit) (Vector.repeat 3 Vector.empty) rows (Vector.repeat 3 Leaf))
+    in
+    -- `bags` and `rows` are shared by two loops and by this line
+    Debug.log "held" (total + Vector.length bags + Vector.foldl (\x s -> s + Vector.length x) 0 rows)
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                if run () == 0 then
+                    ( (), Cmd.none )
+
+                else
+                    ( (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

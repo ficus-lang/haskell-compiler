@@ -44,9 +44,10 @@ import qualified Firmiana.Mono.StrideGuardCheck as StrideGuardCheck
 import Firmiana.Mono.Ir
 import Firmiana.Mono.UnboxClosureCheck (slotsCheck)
 import Firmiana.Mono.KeepCheck (keepCheck)
-import Firmiana.Mono.Kernel (applyOwnKernel, kernelResultBorrowed, kernelSig, isTakeKernel, setOfTake)
+import Firmiana.Mono.Kernel (applyOwnKernel, kernelResultBorrowed, kernelSig)
 import Firmiana.Mono.Layout (leavesOf, objSizeClass)
 import Firmiana.Mono.Reuse
+import Firmiana.Mono.TakeCheck (takeCheck)
 import qualified ThreadSafe.Workers as Workers
 
 
@@ -583,43 +584,3 @@ tailCheck clones d = go (Map.fromList [ (n, o == Borrowed) | ((n, _), o) <- zip 
         MCtor _ _ _ -> True
         MGlobal c -> viewExpr clones a && maybe False ((== Value) . mdKind) (Map.lookup c clones)
         _ -> False
-
-
--- TAKE (S6, docs/STAGE4-S6.md): `unsafeTake i a` moves the element out of a unique array and leaves a placeholder at `i`. Nothing may
--- see the placeholder: the take must be the value of a `let`, `a` and `i` variables (or `i` a literal), and in the body of the `let`
--- the array `a` may only be dropped, or be the array of `unsafeSet i _ a` with the same index and a stored value that does not use `a`.
--- Any other occurrence (a read, a dup, an argument, a capture by a closure or a lifted function) is an error.
-
-takeCheck :: Map.Map CloneId [(String, Class)] -> MExpr -> [String]
-takeCheck caps = go
-  where
-    go e =
-      case mNode e of
-        MLetVal _ v b
-          | Just (setName, i, a) <- takeOf v ->
-              (case (mNode i, mNode a) of
-                 (_, MLocal t) | atom i -> [ "after the take of an element of " ++ t ++ ": " ++ why | why <- seen setName t i b ]
-                 _ -> ["a take whose array is not a variable, or whose index is not a variable or a literal"])
-              ++ go b
-        MCall h _ | MKernel name _ <- mNode h, isTakeKernel name -> ["a take that is not the value of a let"]
-        MKernel name _ | isTakeKernel name -> ["a take that is not called"]
-        _ -> concatMap go (children e)
-    takeOf v = case mNode v of
-      MCall h [i, a] | MKernel name _ <- mNode h, Just setName <- setOfTake name -> Just (setName, i, a)
-      _ -> Nothing
-    atom i = case mNode i of { MLocal _ -> True; MLit _ -> True; _ -> False }
-    sameAtom i j = case (mNode i, mNode j) of { (MLocal x, MLocal y) -> x == y; (MLit x, MLit y) -> x == y; _ -> False }
-    -- the occurrences of `t` in `e` that could see the placeholder
-    seen :: String -> String -> MExpr -> MExpr -> [String]
-    seen setName t i e =
-      case mNode e of
-        MLocal n -> [ "the array is read" | n == t ]
-        MGlobal c -> [ "the array is captured" | t `elem` map fst (Map.findWithDefault [] c caps) ]
-        MCall h [j, x, a]
-          | MKernel name _ <- mNode h, name == setName, MLocal n <- mNode a, n == t ->
-              [ "the array is updated at another index" | not (sameAtom i j) ] ++ seen setName t i j ++ seen setName t i x
-        MDup vs b -> [ "the array is dup'd" | t `elem` map fst vs ] ++ seen setName t i b
-        MDrop _ b -> seen setName t i b                                         -- a drop does not look at the elements
-        MUnpack s _ bs b -> [ "the array is unpacked" | s == t || t `elem` [ v | (v, _, _) <- bs ] ] ++ seen setName t i b
-        MSpec s _ bs _ b -> [ "the array is specialized" | s == t || t `elem` [ v | (v, _, _) <- bs ] ] ++ seen setName t i b
-        _ -> concatMap (seen setName t i) (children e)

@@ -1,0 +1,42 @@
+module Unread exposing (main)
+
+-- REV-2, finding 2 (repaired): a function with a match that is known at the call, whose branch does not use the field of the constructor.
+-- `apply` is inlined, NestRead takes the evaluation of `m.name` for nothing away, `let n = m` is left, and ReadOrderCheck saw that second
+-- name in the new program only.
+
+
+type alias Model =
+    { count : Int, name : String }
+
+
+type Msg
+    = Note String
+    | Add Int
+
+
+apply : Msg -> Model -> Model
+apply msg m =
+    case msg of
+        Note _ ->
+            m
+
+        Add k ->
+            { m | count = m.count + k }
+
+
+step : Model -> ( Model, Int )
+step m =
+    let
+        n =
+            apply (Note m.name) m
+    in
+    ( n, m.count )
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log "a" (step { count = 1, name = "x" }) |> always (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

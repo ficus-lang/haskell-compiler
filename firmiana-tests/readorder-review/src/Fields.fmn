@@ -1,0 +1,928 @@
+module Fields exposing (main)
+
+-- REV-2, generated: records of 1 to 34 fields in vectors, every class of field: read, changed at one field by get and set, by update, pushed,
+-- compared, swapped; the old vector is printed again.
+
+import Vector exposing (Vector)
+
+
+type Color
+    = Rgb Int Int Int
+    | None
+
+
+type Tiny
+    = One
+    | Two
+
+
+type alias Sub1 =
+    { s : Vector Int, t : Char }
+
+
+mix : Color -> Color
+mix c =
+    case c of
+        Rgb a b d -> Rgb b d (a + 1)
+        None -> None
+
+
+type alias T0 =
+    { fa0 : Int }
+
+
+set0 : Int -> Vector T0 -> Vector T0
+set0 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> x + 1) r.fa0 } v
+        Nothing -> v
+
+
+run0 : () -> ()
+run0 _ =
+    let
+        v = Vector.fromList [ { fa0 = 1 }, { fa0 = 2 } ]
+        w = Vector.push { fa0 = 3 } (set0 1 (set0 0 (Vector.push { fa0 = 4 } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> x + 1) r.fa0 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set0 2 a)) u u
+        _ = Debug.log "0" ( w, u, big )
+        _ = Debug.log "0" ( set0 0 v, set0 2 v, Vector.get 1 (set0 1 v) )
+        _ = Debug.log "kept" ( v, w )
+        _ = Debug.log "eq" ( v == set0 0 v, u == Vector.swap 0 1 (Vector.swap 0 1 u), Vector.map identity w == w )
+    in
+    ()
+
+
+type alias T1 =
+    { fa0 : Float }
+
+
+set1 : Int -> Vector T1 -> Vector T1
+set1 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> x * 2) r.fa0 } v
+        Nothing -> v
+
+
+run1 : () -> ()
+run1 _ =
+    let
+        v = Vector.fromList [ { fa0 = 1.5 }, { fa0 = 2.5 } ]
+        w = Vector.push { fa0 = 3.5 } (set1 1 (set1 0 (Vector.push { fa0 = 4.5 } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> x * 2) r.fa0 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set1 2 a)) u u
+        _ = Debug.log "1" ( w, u, big )
+        _ = Debug.log "1" ( set1 0 v, set1 2 v, Vector.get 1 (set1 1 v) )
+        _ = Debug.log "kept" ( v, w )
+        _ = Debug.log "eq" ( v == set1 0 v, u == Vector.swap 0 1 (Vector.swap 0 1 u), Vector.map identity w == w )
+    in
+    ()
+
+
+type alias T2 =
+    { fa0 : Bool }
+
+
+set2 : Int -> Vector T2 -> Vector T2
+set2 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> not x) r.fa0 } v
+        Nothing -> v
+
+
+run2 : () -> ()
+run2 _ =
+    let
+        v = Vector.fromList [ { fa0 = True }, { fa0 = True } ]
+        w = Vector.push { fa0 = True } (set2 1 (set2 0 (Vector.push { fa0 = True } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> not x) r.fa0 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set2 2 a)) u u
+        _ = Debug.log "2" ( w, u, big )
+        _ = Debug.log "2" ( set2 0 v, set2 2 v, Vector.get 1 (set2 1 v) )
+        _ = Debug.log "kept" ( v, w )
+        _ = Debug.log "eq" ( v == set2 0 v, u == Vector.swap 0 1 (Vector.swap 0 1 u), Vector.map identity w == w )
+    in
+    ()
+
+
+type alias T3 =
+    { fa0 : Char }
+
+
+set3 : Int -> Vector T3 -> Vector T3
+set3 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> (if x == 'c' then 'd' else 'c')) r.fa0 } v
+        Nothing -> v
+
+
+run3 : () -> ()
+run3 _ =
+    let
+        v = Vector.fromList [ { fa0 = 'c' }, { fa0 = 'c' } ]
+        w = Vector.push { fa0 = 'c' } (set3 1 (set3 0 (Vector.push { fa0 = 'c' } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> (if x == 'c' then 'd' else 'c')) r.fa0 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set3 2 a)) u u
+        _ = Debug.log "3" ( w, u, big )
+        _ = Debug.log "3" ( set3 0 v, set3 2 v, Vector.get 1 (set3 1 v) )
+        _ = Debug.log "kept" ( v, w )
+        _ = Debug.log "eq" ( v == set3 0 v, u == Vector.swap 0 1 (Vector.swap 0 1 u), Vector.map identity w == w )
+    in
+    ()
+
+
+type alias T4 =
+    { fa0 : Order }
+
+
+set4 : Int -> Vector T4 -> Vector T4
+set4 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> (if x == GT then LT else EQ)) r.fa0 } v
+        Nothing -> v
+
+
+run4 : () -> ()
+run4 _ =
+    let
+        v = Vector.fromList [ { fa0 = GT }, { fa0 = GT } ]
+        w = Vector.push { fa0 = GT } (set4 1 (set4 0 (Vector.push { fa0 = GT } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> (if x == GT then LT else EQ)) r.fa0 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set4 2 a)) u u
+        _ = Debug.log "4" ( w, u, big )
+        _ = Debug.log "4" ( set4 0 v, set4 2 v, Vector.get 1 (set4 1 v) )
+        _ = Debug.log "kept" ( v, w )
+        _ = Debug.log "eq" ( v == set4 0 v, u == Vector.swap 0 1 (Vector.swap 0 1 u), Vector.map identity w == w )
+    in
+    ()
+
+
+type alias T5 =
+    { fa0 : String }
+
+
+set5 : Int -> Vector T5 -> Vector T5
+set5 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> x ++ "!") r.fa0 } v
+        Nothing -> v
+
+
+run5 : () -> ()
+run5 _ =
+    let
+        v = Vector.fromList [ { fa0 = "s1" }, { fa0 = "s2" } ]
+        w = Vector.push { fa0 = "s3" } (set5 1 (set5 0 (Vector.push { fa0 = "s4" } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> x ++ "!") r.fa0 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set5 2 a)) u u
+        _ = Debug.log "5" ( w, u, big )
+        _ = Debug.log "5" ( set5 0 v, set5 2 v, Vector.get 1 (set5 1 v) )
+        _ = Debug.log "kept" ( v, w )
+        _ = Debug.log "eq" ( v == set5 0 v, u == Vector.swap 0 1 (Vector.swap 0 1 u), Vector.map identity w == w )
+    in
+    ()
+
+
+type alias T6 =
+    { fa0 : List Int }
+
+
+set6 : Int -> Vector T6 -> Vector T6
+set6 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> List.take 4 (7 :: x)) r.fa0 } v
+        Nothing -> v
+
+
+run6 : () -> ()
+run6 _ =
+    let
+        v = Vector.fromList [ { fa0 = [ 1 ] }, { fa0 = [ 2 ] } ]
+        w = Vector.push { fa0 = [ 3 ] } (set6 1 (set6 0 (Vector.push { fa0 = [ 4 ] } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> List.take 4 (7 :: x)) r.fa0 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set6 2 a)) u u
+        _ = Debug.log "6" ( w, u, big )
+        _ = Debug.log "6" ( set6 0 v, set6 2 v, Vector.get 1 (set6 1 v) )
+        _ = Debug.log "kept" ( v, w )
+        _ = Debug.log "eq" ( v == set6 0 v, u == Vector.swap 0 1 (Vector.swap 0 1 u), Vector.map identity w == w )
+    in
+    ()
+
+
+type alias T7 =
+    { fa0 : Vector Int }
+
+
+set7 : Int -> Vector T7 -> Vector T7
+set7 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> Vector.push 3 x) r.fa0 } v
+        Nothing -> v
+
+
+run7 : () -> ()
+run7 _ =
+    let
+        v = Vector.fromList [ { fa0 = Vector.fromList [ 1 ] }, { fa0 = Vector.fromList [ 2 ] } ]
+        w = Vector.push { fa0 = Vector.fromList [ 3 ] } (set7 1 (set7 0 (Vector.push { fa0 = Vector.fromList [ 4 ] } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> Vector.push 3 x) r.fa0 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set7 2 a)) u u
+        _ = Debug.log "7" ( w, u, big )
+        _ = Debug.log "7" ( set7 0 v, set7 2 v, Vector.get 1 (set7 1 v) )
+        _ = Debug.log "kept" ( v, w )
+        _ = Debug.log "eq" ( v == set7 0 v, u == Vector.swap 0 1 (Vector.swap 0 1 u), Vector.map identity w == w )
+    in
+    ()
+
+
+type alias T8 =
+    { fa0 : Maybe Int }
+
+
+set8 : Int -> Vector T8 -> Vector T8
+set8 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> Maybe.map negate x) r.fa0 } v
+        Nothing -> v
+
+
+run8 : () -> ()
+run8 _ =
+    let
+        v = Vector.fromList [ { fa0 = Just 1 }, { fa0 = Just 2 } ]
+        w = Vector.push { fa0 = Just 3 } (set8 1 (set8 0 (Vector.push { fa0 = Just 4 } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> Maybe.map negate x) r.fa0 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set8 2 a)) u u
+        _ = Debug.log "8" ( w, u, big )
+        _ = Debug.log "8" ( set8 0 v, set8 2 v, Vector.get 1 (set8 1 v) )
+        _ = Debug.log "kept" ( v, w )
+        _ = Debug.log "eq" ( v == set8 0 v, u == Vector.swap 0 1 (Vector.swap 0 1 u), Vector.map identity w == w )
+    in
+    ()
+
+
+type alias T9 =
+    { fa0 : () }
+
+
+set9 : Int -> Vector T9 -> Vector T9
+set9 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> x) r.fa0 } v
+        Nothing -> v
+
+
+run9 : () -> ()
+run9 _ =
+    let
+        v = Vector.fromList [ { fa0 = () }, { fa0 = () } ]
+        w = Vector.push { fa0 = () } (set9 1 (set9 0 (Vector.push { fa0 = () } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> x) r.fa0 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set9 2 a)) u u
+        _ = Debug.log "9" ( w, u, big )
+        _ = Debug.log "9" ( set9 0 v, set9 2 v, Vector.get 1 (set9 1 v) )
+        _ = Debug.log "kept" ( v, w )
+        _ = Debug.log "eq" ( v == set9 0 v, u == Vector.swap 0 1 (Vector.swap 0 1 u), Vector.map identity w == w )
+    in
+    ()
+
+
+type alias T10 =
+    { fa0 : Color }
+
+
+set10 : Int -> Vector T10 -> Vector T10
+set10 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> mix x) r.fa0 } v
+        Nothing -> v
+
+
+run10 : () -> ()
+run10 _ =
+    let
+        v = Vector.fromList [ { fa0 = Rgb 1 2 3 }, { fa0 = Rgb 2 2 3 } ]
+        w = Vector.push { fa0 = Rgb 3 2 3 } (set10 1 (set10 0 (Vector.push { fa0 = Rgb 4 2 3 } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> mix x) r.fa0 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set10 2 a)) u u
+        _ = Debug.log "10" ( w, u, big )
+        _ = Debug.log "10" ( set10 0 v, set10 2 v, Vector.get 1 (set10 1 v) )
+        _ = Debug.log "kept" ( v, w )
+        _ = Debug.log "eq" ( v == set10 0 v, u == Vector.swap 0 1 (Vector.swap 0 1 u), Vector.map identity w == w )
+    in
+    ()
+
+
+type alias T11 =
+    { fa0 : Sub1 }
+
+
+set11 : Int -> Vector T11 -> Vector T11
+set11 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> { x | s = Vector.push 1 x.s }) r.fa0 } v
+        Nothing -> v
+
+
+run11 : () -> ()
+run11 _ =
+    let
+        v = Vector.fromList [ { fa0 = { s = Vector.fromList [ 1 ], t = 'x' } }, { fa0 = { s = Vector.fromList [ 2 ], t = 'x' } } ]
+        w = Vector.push { fa0 = { s = Vector.fromList [ 3 ], t = 'x' } } (set11 1 (set11 0 (Vector.push { fa0 = { s = Vector.fromList [ 4 ], t = 'x' } } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> { x | s = Vector.push 1 x.s }) r.fa0 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set11 2 a)) u u
+        _ = Debug.log "11" ( w, u, big )
+        _ = Debug.log "11" ( set11 0 v, set11 2 v, Vector.get 1 (set11 1 v) )
+        _ = Debug.log "kept" ( v, w )
+        _ = Debug.log "eq" ( v == set11 0 v, u == Vector.swap 0 1 (Vector.swap 0 1 u), Vector.map identity w == w )
+    in
+    ()
+
+
+type alias T12 =
+    { fa0 : ( Int, String ) }
+
+
+set12 : Int -> Vector T12 -> Vector T12
+set12 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> ( Tuple.first x + 1, Tuple.second x ++ "q" )) r.fa0 } v
+        Nothing -> v
+
+
+run12 : () -> ()
+run12 _ =
+    let
+        v = Vector.fromList [ { fa0 = ( 1, "p" ) }, { fa0 = ( 2, "p" ) } ]
+        w = Vector.push { fa0 = ( 3, "p" ) } (set12 1 (set12 0 (Vector.push { fa0 = ( 4, "p" ) } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> ( Tuple.first x + 1, Tuple.second x ++ "q" )) r.fa0 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set12 2 a)) u u
+        _ = Debug.log "12" ( w, u, big )
+        _ = Debug.log "12" ( set12 0 v, set12 2 v, Vector.get 1 (set12 1 v) )
+        _ = Debug.log "kept" ( v, w )
+        _ = Debug.log "eq" ( v == set12 0 v, u == Vector.swap 0 1 (Vector.swap 0 1 u), Vector.map identity w == w )
+    in
+    ()
+
+
+type alias T13 =
+    { fa0 : Tiny }
+
+
+set13 : Int -> Vector T13 -> Vector T13
+set13 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> (if x == Two then One else Two)) r.fa0 } v
+        Nothing -> v
+
+
+run13 : () -> ()
+run13 _ =
+    let
+        v = Vector.fromList [ { fa0 = Two }, { fa0 = Two } ]
+        w = Vector.push { fa0 = Two } (set13 1 (set13 0 (Vector.push { fa0 = Two } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> (if x == Two then One else Two)) r.fa0 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set13 2 a)) u u
+        _ = Debug.log "13" ( w, u, big )
+        _ = Debug.log "13" ( set13 0 v, set13 2 v, Vector.get 1 (set13 1 v) )
+        _ = Debug.log "kept" ( v, w )
+        _ = Debug.log "eq" ( v == set13 0 v, u == Vector.swap 0 1 (Vector.swap 0 1 u), Vector.map identity w == w )
+    in
+    ()
+
+
+type alias T14 =
+    { fa0 : Int -> Int }
+
+
+set14 : Int -> Vector T14 -> Vector T14
+set14 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> \z -> x (z * 2)) r.fa0 } v
+        Nothing -> v
+
+
+run14 : () -> ()
+run14 _ =
+    let
+        v = Vector.fromList [ { fa0 = \y -> y + 1 }, { fa0 = \y -> y + 2 } ]
+        w = Vector.push { fa0 = \y -> y + 3 } (set14 1 (set14 0 (Vector.push { fa0 = \y -> y + 4 } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> \z -> x (z * 2)) r.fa0 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set14 2 a)) u u
+        _ = Debug.log "14" ( w, u, big )
+        _ = Debug.log "14" ( set14 0 v, set14 2 v, Vector.get 1 (set14 1 v) )
+        _ = Debug.log "kept" ( v, w )
+    in
+    ()
+
+
+type alias T15 =
+    { fa0 : Float, fb1 : Float, fc2 : Float }
+
+
+set15 : Int -> Vector T15 -> Vector T15
+set15 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> x * 2) r.fa0, fb1 = (\x -> x * 2) r.fb1, fc2 = (\x -> x * 2) r.fc2 } v
+        Nothing -> v
+
+
+run15 : () -> ()
+run15 _ =
+    let
+        v = Vector.fromList [ { fa0 = 1.5, fb1 = 1.5, fc2 = 1.5 }, { fa0 = 2.5, fb1 = 2.5, fc2 = 2.5 } ]
+        w = Vector.push { fa0 = 3.5, fb1 = 3.5, fc2 = 3.5 } (set15 1 (set15 0 (Vector.push { fa0 = 4.5, fb1 = 4.5, fc2 = 4.5 } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> x * 2) r.fa0, fb1 = (\x -> x * 2) r.fb1, fc2 = (\x -> x * 2) r.fc2 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set15 2 a)) u u
+        _ = Debug.log "15" ( w, u, big )
+        _ = Debug.log "15" ( set15 0 v, set15 2 v, Vector.get 1 (set15 1 v) )
+        _ = Debug.log "kept" ( v, w )
+        _ = Debug.log "eq" ( v == set15 0 v, u == Vector.swap 0 1 (Vector.swap 0 1 u), Vector.map identity w == w )
+    in
+    ()
+
+
+type alias T16 =
+    { fa0 : Int, fb1 : Char, fc2 : Float }
+
+
+set16 : Int -> Vector T16 -> Vector T16
+set16 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> x + 1) r.fa0, fb1 = (\x -> (if x == 'c' then 'd' else 'c')) r.fb1, fc2 = (\x -> x * 2) r.fc2 } v
+        Nothing -> v
+
+
+run16 : () -> ()
+run16 _ =
+    let
+        v = Vector.fromList [ { fa0 = 1, fb1 = 'c', fc2 = 1.5 }, { fa0 = 2, fb1 = 'c', fc2 = 2.5 } ]
+        w = Vector.push { fa0 = 3, fb1 = 'c', fc2 = 3.5 } (set16 1 (set16 0 (Vector.push { fa0 = 4, fb1 = 'c', fc2 = 4.5 } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> x + 1) r.fa0, fb1 = (\x -> (if x == 'c' then 'd' else 'c')) r.fb1, fc2 = (\x -> x * 2) r.fc2 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set16 2 a)) u u
+        _ = Debug.log "16" ( w, u, big )
+        _ = Debug.log "16" ( set16 0 v, set16 2 v, Vector.get 1 (set16 1 v) )
+        _ = Debug.log "kept" ( v, w )
+        _ = Debug.log "eq" ( v == set16 0 v, u == Vector.swap 0 1 (Vector.swap 0 1 u), Vector.map identity w == w )
+    in
+    ()
+
+
+type alias T17 =
+    { fa0 : Char, fb1 : Char, fc2 : Char, fd3 : Int }
+
+
+set17 : Int -> Vector T17 -> Vector T17
+set17 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> (if x == 'c' then 'd' else 'c')) r.fa0, fc2 = (\x -> (if x == 'c' then 'd' else 'c')) r.fc2, fd3 = (\x -> x + 1) r.fd3 } v
+        Nothing -> v
+
+
+run17 : () -> ()
+run17 _ =
+    let
+        v = Vector.fromList [ { fa0 = 'c', fb1 = 'c', fc2 = 'c', fd3 = 1 }, { fa0 = 'c', fb1 = 'c', fc2 = 'c', fd3 = 2 } ]
+        w = Vector.push { fa0 = 'c', fb1 = 'c', fc2 = 'c', fd3 = 3 } (set17 1 (set17 0 (Vector.push { fa0 = 'c', fb1 = 'c', fc2 = 'c', fd3 = 4 } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> (if x == 'c' then 'd' else 'c')) r.fa0, fc2 = (\x -> (if x == 'c' then 'd' else 'c')) r.fc2, fd3 = (\x -> x + 1) r.fd3 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set17 2 a)) u u
+        _ = Debug.log "17" ( w, u, big )
+        _ = Debug.log "17" ( set17 0 v, set17 2 v, Vector.get 1 (set17 1 v) )
+        _ = Debug.log "kept" ( v, w )
+        _ = Debug.log "eq" ( v == set17 0 v, u == Vector.swap 0 1 (Vector.swap 0 1 u), Vector.map identity w == w )
+    in
+    ()
+
+
+type alias T18 =
+    { fa0 : Bool, fb1 : Order, fc2 : Tiny, fd3 : Float }
+
+
+set18 : Int -> Vector T18 -> Vector T18
+set18 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> not x) r.fa0, fc2 = (\x -> (if x == Two then One else Two)) r.fc2, fd3 = (\x -> x * 2) r.fd3 } v
+        Nothing -> v
+
+
+run18 : () -> ()
+run18 _ =
+    let
+        v = Vector.fromList [ { fa0 = True, fb1 = GT, fc2 = Two, fd3 = 1.5 }, { fa0 = True, fb1 = GT, fc2 = Two, fd3 = 2.5 } ]
+        w = Vector.push { fa0 = True, fb1 = GT, fc2 = Two, fd3 = 3.5 } (set18 1 (set18 0 (Vector.push { fa0 = True, fb1 = GT, fc2 = Two, fd3 = 4.5 } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> not x) r.fa0, fc2 = (\x -> (if x == Two then One else Two)) r.fc2, fd3 = (\x -> x * 2) r.fd3 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set18 2 a)) u u
+        _ = Debug.log "18" ( w, u, big )
+        _ = Debug.log "18" ( set18 0 v, set18 2 v, Vector.get 1 (set18 1 v) )
+        _ = Debug.log "kept" ( v, w )
+        _ = Debug.log "eq" ( v == set18 0 v, u == Vector.swap 0 1 (Vector.swap 0 1 u), Vector.map identity w == w )
+    in
+    ()
+
+
+type alias T19 =
+    { fa0 : String, fb1 : Int, fc2 : Char, fd3 : Float }
+
+
+set19 : Int -> Vector T19 -> Vector T19
+set19 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> x ++ "!") r.fa0, fc2 = (\x -> (if x == 'c' then 'd' else 'c')) r.fc2, fd3 = (\x -> x * 2) r.fd3 } v
+        Nothing -> v
+
+
+run19 : () -> ()
+run19 _ =
+    let
+        v = Vector.fromList [ { fa0 = "s1", fb1 = 1, fc2 = 'c', fd3 = 1.5 }, { fa0 = "s2", fb1 = 2, fc2 = 'c', fd3 = 2.5 } ]
+        w = Vector.push { fa0 = "s3", fb1 = 3, fc2 = 'c', fd3 = 3.5 } (set19 1 (set19 0 (Vector.push { fa0 = "s4", fb1 = 4, fc2 = 'c', fd3 = 4.5 } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> x ++ "!") r.fa0, fc2 = (\x -> (if x == 'c' then 'd' else 'c')) r.fc2, fd3 = (\x -> x * 2) r.fd3 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set19 2 a)) u u
+        _ = Debug.log "19" ( w, u, big )
+        _ = Debug.log "19" ( set19 0 v, set19 2 v, Vector.get 1 (set19 1 v) )
+        _ = Debug.log "kept" ( v, w )
+        _ = Debug.log "eq" ( v == set19 0 v, u == Vector.swap 0 1 (Vector.swap 0 1 u), Vector.map identity w == w )
+    in
+    ()
+
+
+type alias T20 =
+    { fa0 : Vector Int, fb1 : Char, fc2 : String, fd3 : Bool }
+
+
+set20 : Int -> Vector T20 -> Vector T20
+set20 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> Vector.push 3 x) r.fa0, fc2 = (\x -> x ++ "!") r.fc2, fd3 = (\x -> not x) r.fd3 } v
+        Nothing -> v
+
+
+run20 : () -> ()
+run20 _ =
+    let
+        v = Vector.fromList [ { fa0 = Vector.fromList [ 1 ], fb1 = 'c', fc2 = "s1", fd3 = True }, { fa0 = Vector.fromList [ 2 ], fb1 = 'c', fc2 = "s2", fd3 = True } ]
+        w = Vector.push { fa0 = Vector.fromList [ 3 ], fb1 = 'c', fc2 = "s3", fd3 = True } (set20 1 (set20 0 (Vector.push { fa0 = Vector.fromList [ 4 ], fb1 = 'c', fc2 = "s4", fd3 = True } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> Vector.push 3 x) r.fa0, fc2 = (\x -> x ++ "!") r.fc2, fd3 = (\x -> not x) r.fd3 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set20 2 a)) u u
+        _ = Debug.log "20" ( w, u, big )
+        _ = Debug.log "20" ( set20 0 v, set20 2 v, Vector.get 1 (set20 1 v) )
+        _ = Debug.log "kept" ( v, w )
+        _ = Debug.log "eq" ( v == set20 0 v, u == Vector.swap 0 1 (Vector.swap 0 1 u), Vector.map identity w == w )
+    in
+    ()
+
+
+type alias T21 =
+    { fa0 : Sub1, fb1 : Float, fc2 : Int, fd3 : Char }
+
+
+set21 : Int -> Vector T21 -> Vector T21
+set21 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> { x | s = Vector.push 1 x.s }) r.fa0, fc2 = (\x -> x + 1) r.fc2, fd3 = (\x -> (if x == 'c' then 'd' else 'c')) r.fd3 } v
+        Nothing -> v
+
+
+run21 : () -> ()
+run21 _ =
+    let
+        v = Vector.fromList [ { fa0 = { s = Vector.fromList [ 1 ], t = 'x' }, fb1 = 1.5, fc2 = 1, fd3 = 'c' }, { fa0 = { s = Vector.fromList [ 2 ], t = 'x' }, fb1 = 2.5, fc2 = 2, fd3 = 'c' } ]
+        w = Vector.push { fa0 = { s = Vector.fromList [ 3 ], t = 'x' }, fb1 = 3.5, fc2 = 3, fd3 = 'c' } (set21 1 (set21 0 (Vector.push { fa0 = { s = Vector.fromList [ 4 ], t = 'x' }, fb1 = 4.5, fc2 = 4, fd3 = 'c' } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> { x | s = Vector.push 1 x.s }) r.fa0, fc2 = (\x -> x + 1) r.fc2, fd3 = (\x -> (if x == 'c' then 'd' else 'c')) r.fd3 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set21 2 a)) u u
+        _ = Debug.log "21" ( w, u, big )
+        _ = Debug.log "21" ( set21 0 v, set21 2 v, Vector.get 1 (set21 1 v) )
+        _ = Debug.log "kept" ( v, w )
+        _ = Debug.log "eq" ( v == set21 0 v, u == Vector.swap 0 1 (Vector.swap 0 1 u), Vector.map identity w == w )
+    in
+    ()
+
+
+type alias T22 =
+    { fa0 : ( Int, String ), fb1 : Char, fc2 : Sub1, fd3 : Vector Int, fe4 : Float }
+
+
+set22 : Int -> Vector T22 -> Vector T22
+set22 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> ( Tuple.first x + 1, Tuple.second x ++ "q" )) r.fa0, fc2 = (\x -> { x | s = Vector.push 1 x.s }) r.fc2, fe4 = (\x -> x * 2) r.fe4 } v
+        Nothing -> v
+
+
+run22 : () -> ()
+run22 _ =
+    let
+        v = Vector.fromList [ { fa0 = ( 1, "p" ), fb1 = 'c', fc2 = { s = Vector.fromList [ 1 ], t = 'x' }, fd3 = Vector.fromList [ 1 ], fe4 = 1.5 }, { fa0 = ( 2, "p" ), fb1 = 'c', fc2 = { s = Vector.fromList [ 2 ], t = 'x' }, fd3 = Vector.fromList [ 2 ], fe4 = 2.5 } ]
+        w = Vector.push { fa0 = ( 3, "p" ), fb1 = 'c', fc2 = { s = Vector.fromList [ 3 ], t = 'x' }, fd3 = Vector.fromList [ 3 ], fe4 = 3.5 } (set22 1 (set22 0 (Vector.push { fa0 = ( 4, "p" ), fb1 = 'c', fc2 = { s = Vector.fromList [ 4 ], t = 'x' }, fd3 = Vector.fromList [ 4 ], fe4 = 4.5 } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> ( Tuple.first x + 1, Tuple.second x ++ "q" )) r.fa0, fc2 = (\x -> { x | s = Vector.push 1 x.s }) r.fc2, fe4 = (\x -> x * 2) r.fe4 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set22 2 a)) u u
+        _ = Debug.log "22" ( w, u, big )
+        _ = Debug.log "22" ( set22 0 v, set22 2 v, Vector.get 1 (set22 1 v) )
+        _ = Debug.log "kept" ( v, w )
+        _ = Debug.log "eq" ( v == set22 0 v, u == Vector.swap 0 1 (Vector.swap 0 1 u), Vector.map identity w == w )
+    in
+    ()
+
+
+type alias T23 =
+    { fa0 : Maybe Int, fb1 : Color, fc2 : String, fd3 : List Int }
+
+
+set23 : Int -> Vector T23 -> Vector T23
+set23 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> Maybe.map negate x) r.fa0, fc2 = (\x -> x ++ "!") r.fc2, fd3 = (\x -> List.take 4 (7 :: x)) r.fd3 } v
+        Nothing -> v
+
+
+run23 : () -> ()
+run23 _ =
+    let
+        v = Vector.fromList [ { fa0 = Just 1, fb1 = Rgb 1 2 3, fc2 = "s1", fd3 = [ 1 ] }, { fa0 = Just 2, fb1 = Rgb 2 2 3, fc2 = "s2", fd3 = [ 2 ] } ]
+        w = Vector.push { fa0 = Just 3, fb1 = Rgb 3 2 3, fc2 = "s3", fd3 = [ 3 ] } (set23 1 (set23 0 (Vector.push { fa0 = Just 4, fb1 = Rgb 4 2 3, fc2 = "s4", fd3 = [ 4 ] } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> Maybe.map negate x) r.fa0, fc2 = (\x -> x ++ "!") r.fc2, fd3 = (\x -> List.take 4 (7 :: x)) r.fd3 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set23 2 a)) u u
+        _ = Debug.log "23" ( w, u, big )
+        _ = Debug.log "23" ( set23 0 v, set23 2 v, Vector.get 1 (set23 1 v) )
+        _ = Debug.log "kept" ( v, w )
+        _ = Debug.log "eq" ( v == set23 0 v, u == Vector.swap 0 1 (Vector.swap 0 1 u), Vector.map identity w == w )
+    in
+    ()
+
+
+type alias T24 =
+    { fa0 : Int -> Int, fb1 : Int, fc2 : Vector Int, fd3 : Char, fe4 : Float }
+
+
+set24 : Int -> Vector T24 -> Vector T24
+set24 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> \z -> x (z * 2)) r.fa0, fc2 = (\x -> Vector.push 3 x) r.fc2, fe4 = (\x -> x * 2) r.fe4 } v
+        Nothing -> v
+
+
+run24 : () -> ()
+run24 _ =
+    let
+        v = Vector.fromList [ { fa0 = \y -> y + 1, fb1 = 1, fc2 = Vector.fromList [ 1 ], fd3 = 'c', fe4 = 1.5 }, { fa0 = \y -> y + 2, fb1 = 2, fc2 = Vector.fromList [ 2 ], fd3 = 'c', fe4 = 2.5 } ]
+        w = Vector.push { fa0 = \y -> y + 3, fb1 = 3, fc2 = Vector.fromList [ 3 ], fd3 = 'c', fe4 = 3.5 } (set24 1 (set24 0 (Vector.push { fa0 = \y -> y + 4, fb1 = 4, fc2 = Vector.fromList [ 4 ], fd3 = 'c', fe4 = 4.5 } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> \z -> x (z * 2)) r.fa0, fc2 = (\x -> Vector.push 3 x) r.fc2, fe4 = (\x -> x * 2) r.fe4 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set24 2 a)) u u
+        _ = Debug.log "24" ( w, u, big )
+        _ = Debug.log "24" ( set24 0 v, set24 2 v, Vector.get 1 (set24 1 v) )
+        _ = Debug.log "kept" ( v, w )
+    in
+    ()
+
+
+type alias T25 =
+    { fa0 : Int, fb1 : Int, fc2 : Int, fd3 : Int, fe4 : Int, ff5 : Int, fg6 : Int, fh7 : Vector Int }
+
+
+set25 : Int -> Vector T25 -> Vector T25
+set25 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> x + 1) r.fa0, fe4 = (\x -> x + 1) r.fe4, fh7 = (\x -> Vector.push 3 x) r.fh7 } v
+        Nothing -> v
+
+
+run25 : () -> ()
+run25 _ =
+    let
+        v = Vector.fromList [ { fa0 = 1, fb1 = 1, fc2 = 1, fd3 = 1, fe4 = 1, ff5 = 1, fg6 = 1, fh7 = Vector.fromList [ 1 ] }, { fa0 = 2, fb1 = 2, fc2 = 2, fd3 = 2, fe4 = 2, ff5 = 2, fg6 = 2, fh7 = Vector.fromList [ 2 ] } ]
+        w = Vector.push { fa0 = 3, fb1 = 3, fc2 = 3, fd3 = 3, fe4 = 3, ff5 = 3, fg6 = 3, fh7 = Vector.fromList [ 3 ] } (set25 1 (set25 0 (Vector.push { fa0 = 4, fb1 = 4, fc2 = 4, fd3 = 4, fe4 = 4, ff5 = 4, fg6 = 4, fh7 = Vector.fromList [ 4 ] } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> x + 1) r.fa0, fe4 = (\x -> x + 1) r.fe4, fh7 = (\x -> Vector.push 3 x) r.fh7 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set25 2 a)) u u
+        _ = Debug.log "25" ( w, u, big )
+        _ = Debug.log "25" ( set25 0 v, set25 2 v, Vector.get 1 (set25 1 v) )
+        _ = Debug.log "kept" ( v, w )
+        _ = Debug.log "eq" ( v == set25 0 v, u == Vector.swap 0 1 (Vector.swap 0 1 u), Vector.map identity w == w )
+    in
+    ()
+
+
+type alias T26 =
+    { fa0 : Float, fb1 : Float, fc2 : Float, fd3 : Float, fe4 : Float, ff5 : Float, fg6 : Float, fh7 : Float, fi8 : Float, fj9 : Float, fa10 : Float, fb11 : Float, fc12 : Float, fd13 : Float, fe14 : Float, ff15 : Float, fg16 : Float, fh17 : Float, fi18 : Float, fj19 : Float, fa20 : Float, fb21 : Float, fc22 : Float, fd23 : Float, fe24 : Float, ff25 : Float, fg26 : Float, fh27 : Float, fi28 : Float, fj29 : Float, fa30 : Float, fb31 : Float }
+
+
+set26 : Int -> Vector T26 -> Vector T26
+set26 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> x * 2) r.fa0, fg16 = (\x -> x * 2) r.fg16, fb31 = (\x -> x * 2) r.fb31 } v
+        Nothing -> v
+
+
+run26 : () -> ()
+run26 _ =
+    let
+        v = Vector.fromList [ { fa0 = 1.5, fb1 = 1.5, fc2 = 1.5, fd3 = 1.5, fe4 = 1.5, ff5 = 1.5, fg6 = 1.5, fh7 = 1.5, fi8 = 1.5, fj9 = 1.5, fa10 = 1.5, fb11 = 1.5, fc12 = 1.5, fd13 = 1.5, fe14 = 1.5, ff15 = 1.5, fg16 = 1.5, fh17 = 1.5, fi18 = 1.5, fj19 = 1.5, fa20 = 1.5, fb21 = 1.5, fc22 = 1.5, fd23 = 1.5, fe24 = 1.5, ff25 = 1.5, fg26 = 1.5, fh27 = 1.5, fi28 = 1.5, fj29 = 1.5, fa30 = 1.5, fb31 = 1.5 }, { fa0 = 2.5, fb1 = 2.5, fc2 = 2.5, fd3 = 2.5, fe4 = 2.5, ff5 = 2.5, fg6 = 2.5, fh7 = 2.5, fi8 = 2.5, fj9 = 2.5, fa10 = 2.5, fb11 = 2.5, fc12 = 2.5, fd13 = 2.5, fe14 = 2.5, ff15 = 2.5, fg16 = 2.5, fh17 = 2.5, fi18 = 2.5, fj19 = 2.5, fa20 = 2.5, fb21 = 2.5, fc22 = 2.5, fd23 = 2.5, fe24 = 2.5, ff25 = 2.5, fg26 = 2.5, fh27 = 2.5, fi28 = 2.5, fj29 = 2.5, fa30 = 2.5, fb31 = 2.5 } ]
+        w = Vector.push { fa0 = 3.5, fb1 = 3.5, fc2 = 3.5, fd3 = 3.5, fe4 = 3.5, ff5 = 3.5, fg6 = 3.5, fh7 = 3.5, fi8 = 3.5, fj9 = 3.5, fa10 = 3.5, fb11 = 3.5, fc12 = 3.5, fd13 = 3.5, fe14 = 3.5, ff15 = 3.5, fg16 = 3.5, fh17 = 3.5, fi18 = 3.5, fj19 = 3.5, fa20 = 3.5, fb21 = 3.5, fc22 = 3.5, fd23 = 3.5, fe24 = 3.5, ff25 = 3.5, fg26 = 3.5, fh27 = 3.5, fi28 = 3.5, fj29 = 3.5, fa30 = 3.5, fb31 = 3.5 } (set26 1 (set26 0 (Vector.push { fa0 = 4.5, fb1 = 4.5, fc2 = 4.5, fd3 = 4.5, fe4 = 4.5, ff5 = 4.5, fg6 = 4.5, fh7 = 4.5, fi8 = 4.5, fj9 = 4.5, fa10 = 4.5, fb11 = 4.5, fc12 = 4.5, fd13 = 4.5, fe14 = 4.5, ff15 = 4.5, fg16 = 4.5, fh17 = 4.5, fi18 = 4.5, fj19 = 4.5, fa20 = 4.5, fb21 = 4.5, fc22 = 4.5, fd23 = 4.5, fe24 = 4.5, ff25 = 4.5, fg26 = 4.5, fh27 = 4.5, fi28 = 4.5, fj29 = 4.5, fa30 = 4.5, fb31 = 4.5 } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> x * 2) r.fa0, fg16 = (\x -> x * 2) r.fg16, fb31 = (\x -> x * 2) r.fb31 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set26 2 a)) u u
+        _ = Debug.log "26" ( w, u, big )
+        _ = Debug.log "26" ( set26 0 v, set26 2 v, Vector.get 1 (set26 1 v) )
+        _ = Debug.log "kept" ( v, w )
+        _ = Debug.log "eq" ( v == set26 0 v, u == Vector.swap 0 1 (Vector.swap 0 1 u), Vector.map identity w == w )
+    in
+    ()
+
+
+type alias T27 =
+    { fa0 : Char, fb1 : Float, fc2 : Char, fd3 : Float, fe4 : Char, ff5 : Float, fg6 : Char, fh7 : Float, fi8 : Char, fj9 : Float, fa10 : Char, fb11 : Float, fc12 : Char, fd13 : Float, fe14 : Char, ff15 : Float, fg16 : String }
+
+
+set27 : Int -> Vector T27 -> Vector T27
+set27 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> (if x == 'c' then 'd' else 'c')) r.fa0, fi8 = (\x -> (if x == 'c' then 'd' else 'c')) r.fi8, fg16 = (\x -> x ++ "!") r.fg16 } v
+        Nothing -> v
+
+
+run27 : () -> ()
+run27 _ =
+    let
+        v = Vector.fromList [ { fa0 = 'c', fb1 = 1.5, fc2 = 'c', fd3 = 1.5, fe4 = 'c', ff5 = 1.5, fg6 = 'c', fh7 = 1.5, fi8 = 'c', fj9 = 1.5, fa10 = 'c', fb11 = 1.5, fc12 = 'c', fd13 = 1.5, fe14 = 'c', ff15 = 1.5, fg16 = "s1" }, { fa0 = 'c', fb1 = 2.5, fc2 = 'c', fd3 = 2.5, fe4 = 'c', ff5 = 2.5, fg6 = 'c', fh7 = 2.5, fi8 = 'c', fj9 = 2.5, fa10 = 'c', fb11 = 2.5, fc12 = 'c', fd13 = 2.5, fe14 = 'c', ff15 = 2.5, fg16 = "s2" } ]
+        w = Vector.push { fa0 = 'c', fb1 = 3.5, fc2 = 'c', fd3 = 3.5, fe4 = 'c', ff5 = 3.5, fg6 = 'c', fh7 = 3.5, fi8 = 'c', fj9 = 3.5, fa10 = 'c', fb11 = 3.5, fc12 = 'c', fd13 = 3.5, fe14 = 'c', ff15 = 3.5, fg16 = "s3" } (set27 1 (set27 0 (Vector.push { fa0 = 'c', fb1 = 4.5, fc2 = 'c', fd3 = 4.5, fe4 = 'c', ff5 = 4.5, fg6 = 'c', fh7 = 4.5, fi8 = 'c', fj9 = 4.5, fa10 = 'c', fb11 = 4.5, fc12 = 'c', fd13 = 4.5, fe14 = 'c', ff15 = 4.5, fg16 = "s4" } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> (if x == 'c' then 'd' else 'c')) r.fa0, fi8 = (\x -> (if x == 'c' then 'd' else 'c')) r.fi8, fg16 = (\x -> x ++ "!") r.fg16 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set27 2 a)) u u
+        _ = Debug.log "27" ( w, u, big )
+        _ = Debug.log "27" ( set27 0 v, set27 2 v, Vector.get 1 (set27 1 v) )
+        _ = Debug.log "kept" ( v, w )
+        _ = Debug.log "eq" ( v == set27 0 v, u == Vector.swap 0 1 (Vector.swap 0 1 u), Vector.map identity w == w )
+    in
+    ()
+
+
+type alias T28 =
+    { fa0 : Int, fb1 : Bool, fc2 : Int, fd3 : Bool, fe4 : Int, ff5 : Bool, fg6 : Int, fh7 : Bool, fi8 : Int, fj9 : Bool, fa10 : Int, fb11 : Bool, fc12 : Int, fd13 : Bool, fe14 : Int, ff15 : Bool, fg16 : Int, fh17 : Bool, fi18 : Int, fj19 : Bool, fa20 : Int, fb21 : Bool, fc22 : Int, fd23 : Bool, fe24 : Int, ff25 : Bool, fg26 : Int, fh27 : Bool, fi28 : Int, fj29 : Bool, fa30 : Int, fb31 : Bool, fc32 : Int, fd33 : Bool }
+
+
+set28 : Int -> Vector T28 -> Vector T28
+set28 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> x + 1) r.fa0, fh17 = (\x -> not x) r.fh17, fd33 = (\x -> not x) r.fd33 } v
+        Nothing -> v
+
+
+run28 : () -> ()
+run28 _ =
+    let
+        v = Vector.fromList [ { fa0 = 1, fb1 = True, fc2 = 1, fd3 = True, fe4 = 1, ff5 = True, fg6 = 1, fh7 = True, fi8 = 1, fj9 = True, fa10 = 1, fb11 = True, fc12 = 1, fd13 = True, fe14 = 1, ff15 = True, fg16 = 1, fh17 = True, fi18 = 1, fj19 = True, fa20 = 1, fb21 = True, fc22 = 1, fd23 = True, fe24 = 1, ff25 = True, fg26 = 1, fh27 = True, fi28 = 1, fj29 = True, fa30 = 1, fb31 = True, fc32 = 1, fd33 = True }, { fa0 = 2, fb1 = True, fc2 = 2, fd3 = True, fe4 = 2, ff5 = True, fg6 = 2, fh7 = True, fi8 = 2, fj9 = True, fa10 = 2, fb11 = True, fc12 = 2, fd13 = True, fe14 = 2, ff15 = True, fg16 = 2, fh17 = True, fi18 = 2, fj19 = True, fa20 = 2, fb21 = True, fc22 = 2, fd23 = True, fe24 = 2, ff25 = True, fg26 = 2, fh27 = True, fi28 = 2, fj29 = True, fa30 = 2, fb31 = True, fc32 = 2, fd33 = True } ]
+        w = Vector.push { fa0 = 3, fb1 = True, fc2 = 3, fd3 = True, fe4 = 3, ff5 = True, fg6 = 3, fh7 = True, fi8 = 3, fj9 = True, fa10 = 3, fb11 = True, fc12 = 3, fd13 = True, fe14 = 3, ff15 = True, fg16 = 3, fh17 = True, fi18 = 3, fj19 = True, fa20 = 3, fb21 = True, fc22 = 3, fd23 = True, fe24 = 3, ff25 = True, fg26 = 3, fh27 = True, fi28 = 3, fj29 = True, fa30 = 3, fb31 = True, fc32 = 3, fd33 = True } (set28 1 (set28 0 (Vector.push { fa0 = 4, fb1 = True, fc2 = 4, fd3 = True, fe4 = 4, ff5 = True, fg6 = 4, fh7 = True, fi8 = 4, fj9 = True, fa10 = 4, fb11 = True, fc12 = 4, fd13 = True, fe14 = 4, ff15 = True, fg16 = 4, fh17 = True, fi18 = 4, fj19 = True, fa20 = 4, fb21 = True, fc22 = 4, fd23 = True, fe24 = 4, ff25 = True, fg26 = 4, fh27 = True, fi28 = 4, fj29 = True, fa30 = 4, fb31 = True, fc32 = 4, fd33 = True } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> x + 1) r.fa0, fh17 = (\x -> not x) r.fh17, fd33 = (\x -> not x) r.fd33 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set28 2 a)) u u
+        _ = Debug.log "28" ( w, u, big )
+        _ = Debug.log "28" ( set28 0 v, set28 2 v, Vector.get 1 (set28 1 v) )
+        _ = Debug.log "kept" ( v, w )
+        _ = Debug.log "eq" ( v == set28 0 v, u == Vector.swap 0 1 (Vector.swap 0 1 u), Vector.map identity w == w )
+    in
+    ()
+
+
+type alias T29 =
+    { fa0 : Vector Int, fb1 : Float, fc2 : Vector Int, fd3 : Float, fe4 : Vector Int, ff5 : Float, fg6 : Vector Int, fh7 : Float, fi8 : Vector Int, fj9 : Float, fa10 : Vector Int, fb11 : Float, fc12 : Vector Int, fd13 : Float, fe14 : Vector Int, ff15 : Float, fg16 : Vector Int, fh17 : Float, fi18 : Vector Int, fj19 : Float, fa20 : Vector Int, fb21 : Float, fc22 : Vector Int, fd23 : Float, fe24 : Vector Int, ff25 : Float, fg26 : Vector Int, fh27 : Float, fi28 : Vector Int, fj29 : Float, fa30 : Vector Int, fb31 : Float }
+
+
+set29 : Int -> Vector T29 -> Vector T29
+set29 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> Vector.push 3 x) r.fa0, fg16 = (\x -> Vector.push 3 x) r.fg16, fb31 = (\x -> x * 2) r.fb31 } v
+        Nothing -> v
+
+
+run29 : () -> ()
+run29 _ =
+    let
+        v = Vector.fromList [ { fa0 = Vector.fromList [ 1 ], fb1 = 1.5, fc2 = Vector.fromList [ 1 ], fd3 = 1.5, fe4 = Vector.fromList [ 1 ], ff5 = 1.5, fg6 = Vector.fromList [ 1 ], fh7 = 1.5, fi8 = Vector.fromList [ 1 ], fj9 = 1.5, fa10 = Vector.fromList [ 1 ], fb11 = 1.5, fc12 = Vector.fromList [ 1 ], fd13 = 1.5, fe14 = Vector.fromList [ 1 ], ff15 = 1.5, fg16 = Vector.fromList [ 1 ], fh17 = 1.5, fi18 = Vector.fromList [ 1 ], fj19 = 1.5, fa20 = Vector.fromList [ 1 ], fb21 = 1.5, fc22 = Vector.fromList [ 1 ], fd23 = 1.5, fe24 = Vector.fromList [ 1 ], ff25 = 1.5, fg26 = Vector.fromList [ 1 ], fh27 = 1.5, fi28 = Vector.fromList [ 1 ], fj29 = 1.5, fa30 = Vector.fromList [ 1 ], fb31 = 1.5 }, { fa0 = Vector.fromList [ 2 ], fb1 = 2.5, fc2 = Vector.fromList [ 2 ], fd3 = 2.5, fe4 = Vector.fromList [ 2 ], ff5 = 2.5, fg6 = Vector.fromList [ 2 ], fh7 = 2.5, fi8 = Vector.fromList [ 2 ], fj9 = 2.5, fa10 = Vector.fromList [ 2 ], fb11 = 2.5, fc12 = Vector.fromList [ 2 ], fd13 = 2.5, fe14 = Vector.fromList [ 2 ], ff15 = 2.5, fg16 = Vector.fromList [ 2 ], fh17 = 2.5, fi18 = Vector.fromList [ 2 ], fj19 = 2.5, fa20 = Vector.fromList [ 2 ], fb21 = 2.5, fc22 = Vector.fromList [ 2 ], fd23 = 2.5, fe24 = Vector.fromList [ 2 ], ff25 = 2.5, fg26 = Vector.fromList [ 2 ], fh27 = 2.5, fi28 = Vector.fromList [ 2 ], fj29 = 2.5, fa30 = Vector.fromList [ 2 ], fb31 = 2.5 } ]
+        w = Vector.push { fa0 = Vector.fromList [ 3 ], fb1 = 3.5, fc2 = Vector.fromList [ 3 ], fd3 = 3.5, fe4 = Vector.fromList [ 3 ], ff5 = 3.5, fg6 = Vector.fromList [ 3 ], fh7 = 3.5, fi8 = Vector.fromList [ 3 ], fj9 = 3.5, fa10 = Vector.fromList [ 3 ], fb11 = 3.5, fc12 = Vector.fromList [ 3 ], fd13 = 3.5, fe14 = Vector.fromList [ 3 ], ff15 = 3.5, fg16 = Vector.fromList [ 3 ], fh17 = 3.5, fi18 = Vector.fromList [ 3 ], fj19 = 3.5, fa20 = Vector.fromList [ 3 ], fb21 = 3.5, fc22 = Vector.fromList [ 3 ], fd23 = 3.5, fe24 = Vector.fromList [ 3 ], ff25 = 3.5, fg26 = Vector.fromList [ 3 ], fh27 = 3.5, fi28 = Vector.fromList [ 3 ], fj29 = 3.5, fa30 = Vector.fromList [ 3 ], fb31 = 3.5 } (set29 1 (set29 0 (Vector.push { fa0 = Vector.fromList [ 4 ], fb1 = 4.5, fc2 = Vector.fromList [ 4 ], fd3 = 4.5, fe4 = Vector.fromList [ 4 ], ff5 = 4.5, fg6 = Vector.fromList [ 4 ], fh7 = 4.5, fi8 = Vector.fromList [ 4 ], fj9 = 4.5, fa10 = Vector.fromList [ 4 ], fb11 = 4.5, fc12 = Vector.fromList [ 4 ], fd13 = 4.5, fe14 = Vector.fromList [ 4 ], ff15 = 4.5, fg16 = Vector.fromList [ 4 ], fh17 = 4.5, fi18 = Vector.fromList [ 4 ], fj19 = 4.5, fa20 = Vector.fromList [ 4 ], fb21 = 4.5, fc22 = Vector.fromList [ 4 ], fd23 = 4.5, fe24 = Vector.fromList [ 4 ], ff25 = 4.5, fg26 = Vector.fromList [ 4 ], fh27 = 4.5, fi28 = Vector.fromList [ 4 ], fj29 = 4.5, fa30 = Vector.fromList [ 4 ], fb31 = 4.5 } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> Vector.push 3 x) r.fa0, fg16 = (\x -> Vector.push 3 x) r.fg16, fb31 = (\x -> x * 2) r.fb31 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set29 2 a)) u u
+        _ = Debug.log "29" ( w, u, big )
+        _ = Debug.log "29" ( set29 0 v, set29 2 v, Vector.get 1 (set29 1 v) )
+        _ = Debug.log "kept" ( v, w )
+        _ = Debug.log "eq" ( v == set29 0 v, u == Vector.swap 0 1 (Vector.swap 0 1 u), Vector.map identity w == w )
+    in
+    ()
+
+
+type alias T30 =
+    { fa0 : String, fb1 : String, fc2 : String, fd3 : String, fe4 : String, ff5 : String, fg6 : String, fh7 : String, fi8 : String, fj9 : String, fa10 : String, fb11 : String, fc12 : String, fd13 : String, fe14 : String, ff15 : String, fg16 : String, fh17 : String, fi18 : String, fj19 : String, fa20 : String, fb21 : String, fc22 : String, fd23 : String, fe24 : String, ff25 : String, fg26 : String, fh27 : String, fi28 : String, fj29 : String, fa30 : String, fb31 : String, fc32 : String }
+
+
+set30 : Int -> Vector T30 -> Vector T30
+set30 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> x ++ "!") r.fa0, fg16 = (\x -> x ++ "!") r.fg16, fc32 = (\x -> x ++ "!") r.fc32 } v
+        Nothing -> v
+
+
+run30 : () -> ()
+run30 _ =
+    let
+        v = Vector.fromList [ { fa0 = "s1", fb1 = "s1", fc2 = "s1", fd3 = "s1", fe4 = "s1", ff5 = "s1", fg6 = "s1", fh7 = "s1", fi8 = "s1", fj9 = "s1", fa10 = "s1", fb11 = "s1", fc12 = "s1", fd13 = "s1", fe14 = "s1", ff15 = "s1", fg16 = "s1", fh17 = "s1", fi18 = "s1", fj19 = "s1", fa20 = "s1", fb21 = "s1", fc22 = "s1", fd23 = "s1", fe24 = "s1", ff25 = "s1", fg26 = "s1", fh27 = "s1", fi28 = "s1", fj29 = "s1", fa30 = "s1", fb31 = "s1", fc32 = "s1" }, { fa0 = "s2", fb1 = "s2", fc2 = "s2", fd3 = "s2", fe4 = "s2", ff5 = "s2", fg6 = "s2", fh7 = "s2", fi8 = "s2", fj9 = "s2", fa10 = "s2", fb11 = "s2", fc12 = "s2", fd13 = "s2", fe14 = "s2", ff15 = "s2", fg16 = "s2", fh17 = "s2", fi18 = "s2", fj19 = "s2", fa20 = "s2", fb21 = "s2", fc22 = "s2", fd23 = "s2", fe24 = "s2", ff25 = "s2", fg26 = "s2", fh27 = "s2", fi28 = "s2", fj29 = "s2", fa30 = "s2", fb31 = "s2", fc32 = "s2" } ]
+        w = Vector.push { fa0 = "s3", fb1 = "s3", fc2 = "s3", fd3 = "s3", fe4 = "s3", ff5 = "s3", fg6 = "s3", fh7 = "s3", fi8 = "s3", fj9 = "s3", fa10 = "s3", fb11 = "s3", fc12 = "s3", fd13 = "s3", fe14 = "s3", ff15 = "s3", fg16 = "s3", fh17 = "s3", fi18 = "s3", fj19 = "s3", fa20 = "s3", fb21 = "s3", fc22 = "s3", fd23 = "s3", fe24 = "s3", ff25 = "s3", fg26 = "s3", fh27 = "s3", fi28 = "s3", fj29 = "s3", fa30 = "s3", fb31 = "s3", fc32 = "s3" } (set30 1 (set30 0 (Vector.push { fa0 = "s4", fb1 = "s4", fc2 = "s4", fd3 = "s4", fe4 = "s4", ff5 = "s4", fg6 = "s4", fh7 = "s4", fi8 = "s4", fj9 = "s4", fa10 = "s4", fb11 = "s4", fc12 = "s4", fd13 = "s4", fe14 = "s4", ff15 = "s4", fg16 = "s4", fh17 = "s4", fi18 = "s4", fj19 = "s4", fa20 = "s4", fb21 = "s4", fc22 = "s4", fd23 = "s4", fe24 = "s4", ff25 = "s4", fg26 = "s4", fh27 = "s4", fi28 = "s4", fj29 = "s4", fa30 = "s4", fb31 = "s4", fc32 = "s4" } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> x ++ "!") r.fa0, fg16 = (\x -> x ++ "!") r.fg16, fc32 = (\x -> x ++ "!") r.fc32 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set30 2 a)) u u
+        _ = Debug.log "30" ( w, u, big )
+        _ = Debug.log "30" ( set30 0 v, set30 2 v, Vector.get 1 (set30 1 v) )
+        _ = Debug.log "kept" ( v, w )
+        _ = Debug.log "eq" ( v == set30 0 v, u == Vector.swap 0 1 (Vector.swap 0 1 u), Vector.map identity w == w )
+    in
+    ()
+
+
+type alias T31 =
+    { fa0 : Int, fb1 : Float, fc2 : Bool, fd3 : Char, fe4 : Order, ff5 : String, fg6 : List Int, fh7 : Vector Int, fi8 : Maybe Int, fj9 : (), fa10 : Color, fb11 : Sub1, fc12 : ( Int, String ), fd13 : Tiny, fe14 : Int -> Int }
+
+
+set31 : Int -> Vector T31 -> Vector T31
+set31 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> x + 1) r.fa0, fh7 = (\x -> Vector.push 3 x) r.fh7, fe14 = (\x -> \z -> x (z * 2)) r.fe14 } v
+        Nothing -> v
+
+
+run31 : () -> ()
+run31 _ =
+    let
+        v = Vector.fromList [ { fa0 = 1, fb1 = 1.5, fc2 = True, fd3 = 'c', fe4 = GT, ff5 = "s1", fg6 = [ 1 ], fh7 = Vector.fromList [ 1 ], fi8 = Just 1, fj9 = (), fa10 = Rgb 1 2 3, fb11 = { s = Vector.fromList [ 1 ], t = 'x' }, fc12 = ( 1, "p" ), fd13 = Two, fe14 = \y -> y + 1 }, { fa0 = 2, fb1 = 2.5, fc2 = True, fd3 = 'c', fe4 = GT, ff5 = "s2", fg6 = [ 2 ], fh7 = Vector.fromList [ 2 ], fi8 = Just 2, fj9 = (), fa10 = Rgb 2 2 3, fb11 = { s = Vector.fromList [ 2 ], t = 'x' }, fc12 = ( 2, "p" ), fd13 = Two, fe14 = \y -> y + 2 } ]
+        w = Vector.push { fa0 = 3, fb1 = 3.5, fc2 = True, fd3 = 'c', fe4 = GT, ff5 = "s3", fg6 = [ 3 ], fh7 = Vector.fromList [ 3 ], fi8 = Just 3, fj9 = (), fa10 = Rgb 3 2 3, fb11 = { s = Vector.fromList [ 3 ], t = 'x' }, fc12 = ( 3, "p" ), fd13 = Two, fe14 = \y -> y + 3 } (set31 1 (set31 0 (Vector.push { fa0 = 4, fb1 = 4.5, fc2 = True, fd3 = 'c', fe4 = GT, ff5 = "s4", fg6 = [ 4 ], fh7 = Vector.fromList [ 4 ], fi8 = Just 4, fj9 = (), fa10 = Rgb 4 2 3, fb11 = { s = Vector.fromList [ 4 ], t = 'x' }, fc12 = ( 4, "p" ), fd13 = Two, fe14 = \y -> y + 4 } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> x + 1) r.fa0, fh7 = (\x -> Vector.push 3 x) r.fh7, fe14 = (\x -> \z -> x (z * 2)) r.fe14 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set31 2 a)) u u
+        _ = Debug.log "31" ( w, u, big )
+        _ = Debug.log "31" ( set31 0 v, set31 2 v, Vector.get 1 (set31 1 v) )
+        _ = Debug.log "kept" ( v, w )
+    in
+    ()
+
+
+type alias T32 =
+    { fa0 : (), fb1 : Int, fc2 : () }
+
+
+set32 : Int -> Vector T32 -> Vector T32
+set32 i v =
+    case Vector.get i v of
+        Just r -> Vector.set i { r | fa0 = (\x -> x) r.fa0, fb1 = (\x -> x + 1) r.fb1, fc2 = (\x -> x) r.fc2 } v
+        Nothing -> v
+
+
+run32 : () -> ()
+run32 _ =
+    let
+        v = Vector.fromList [ { fa0 = (), fb1 = 1, fc2 = () }, { fa0 = (), fb1 = 2, fc2 = () } ]
+        w = Vector.push { fa0 = (), fb1 = 3, fc2 = () } (set32 1 (set32 0 (Vector.push { fa0 = (), fb1 = 4, fc2 = () } Vector.empty)))
+        u = Vector.swap 0 1 (Vector.update 1 (\r -> { r | fa0 = (\x -> x) r.fa0, fb1 = (\x -> x + 1) r.fb1, fc2 = (\x -> x) r.fc2 }) w)
+        big = Vector.foldl (\r a -> Vector.push r (set32 2 a)) u u
+        _ = Debug.log "32" ( w, u, big )
+        _ = Debug.log "32" ( set32 0 v, set32 2 v, Vector.get 1 (set32 1 v) )
+        _ = Debug.log "kept" ( v, w )
+        _ = Debug.log "eq" ( v == set32 0 v, u == Vector.swap 0 1 (Vector.swap 0 1 u), Vector.map identity w == w )
+    in
+    ()
+
+
+run : () -> ()
+run _ =
+    let
+        _ = run0 ()
+        _ = run1 ()
+        _ = run2 ()
+        _ = run3 ()
+        _ = run4 ()
+        _ = run5 ()
+        _ = run6 ()
+        _ = run7 ()
+        _ = run8 ()
+        _ = run9 ()
+        _ = run10 ()
+        _ = run11 ()
+        _ = run12 ()
+        _ = run13 ()
+        _ = run14 ()
+        _ = run15 ()
+        _ = run16 ()
+        _ = run17 ()
+        _ = run18 ()
+        _ = run19 ()
+        _ = run20 ()
+        _ = run21 ()
+        _ = run22 ()
+        _ = run23 ()
+        _ = run24 ()
+        _ = run25 ()
+        _ = run26 ()
+        _ = run27 ()
+        _ = run28 ()
+        _ = run29 ()
+        _ = run30 ()
+        _ = run31 ()
+        _ = run32 ()
+    in
+    ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( run (), Cmd.none ), update = \_ m -> ( m, Cmd.none ), subscriptions = \_ -> Sub.none }

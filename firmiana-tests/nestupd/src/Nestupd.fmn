@@ -1,0 +1,140 @@
+module Nestupd exposing (main)
+
+-- NEST-1: every function of Shapes.fmn, twice: on a record that nothing else holds, and on one that is printed again afterwards. Output
+-- equal to Elm's (expected/nestupd.out: Elm 0.19.3 with firmiana-tests/vecshim for Vector).
+
+import Shapes exposing (..)
+import Vector exposing (Vector)
+
+
+bag : Int -> Bag
+bag k =
+    { items = Vector.fromList [ k, k + 1 ], n = k, name = "bag" ++ String.fromInt k }
+
+
+outer : Int -> Outer
+outer k =
+    { bag = bag k, turns = k * 10, name = "outer" ++ String.fromInt k, other = bag (k + 5) }
+
+
+bagText : Bag -> String
+bagText b =
+    Debug.toString (Vector.toList b.items) ++ String.fromInt b.n ++ b.name
+
+
+text : Outer -> String
+text o =
+    String.join " " [ bagText o.bag, String.fromInt o.turns, o.name, bagText o.other ]
+
+
+times : Int -> (Int -> a -> a) -> a -> a
+times k f a =
+    if k == 0 then
+        a
+
+    else
+        times (k - 1) f (f k a)
+
+
+check : String -> (Int -> Outer -> Outer) -> Int -> Int
+check name f k =
+    let
+        own =
+            Debug.log name (text (times 4 f (outer k)))
+
+        o =
+            outer (k + 1)
+
+        new =
+            times 3 f o
+
+        shared =
+            Debug.log "shared" ( text new, text o )
+    in
+    k + String.length own + String.length (Tuple.first shared)
+
+
+checkAny : String -> (Int -> a -> a) -> (a -> String) -> a -> Int -> Int
+checkAny name f toText a k =
+    let
+        new =
+            times 4 f a
+
+        both =
+            Debug.log name ( toText new, toText a )
+    in
+    k + String.length (Tuple.first both)
+
+
+vecText : (a -> String) -> Vector a -> String
+vecText f v =
+    String.join ", " (List.map f (Vector.toList v))
+
+
+oneText : One -> String
+oneText b =
+    Debug.toString (Vector.toList b.items)
+
+
+run : () -> Int
+run () =
+    0
+        |> check "yOne" yOne
+        |> check "yBoth" yBoth
+        |> check "yAll" yAll
+        |> check "yTwo" yTwo
+        |> check "yInline" yInline
+        |> check "yBranch" yBranch
+        |> check "yLength" yLength
+        |> check "yCall" yCall
+        |> check "yHof" (yHof add)
+        |> check "yLog" yLog
+        |> check "yLet" yLet
+        |> check "yLetTurns" yLetTurns
+        |> check "yPair" yPair
+        |> check "yCase" yCase
+        |> check "yCase Nothing" (\_ o -> yCase -6 o)
+        |> check "yLetLog" yLetLog
+        |> check "nHeld"
+            (\x o ->
+                let
+                    ( p, q ) =
+                        nHeld x o
+                in
+                { p | turns = p.turns + Vector.length q.bag.items }
+            )
+        |> check "nOld" nOld
+        |> check "nItems" nItems
+        |> check "nBranch" nBranch
+        |> check "nClosure"
+            (\x o ->
+                let
+                    ( p, f ) =
+                        nClosure x o
+                in
+                { p | turns = f p.turns }
+            )
+        |> check "nRebound" (\x o -> nRebound x o (outer x))
+        |> checkAny "yDeep" yDeep (\w -> text w.outer ++ String.fromInt w.k) (World (outer 1) 0)
+        |> checkAny "yDeepLet" yDeepLet (\w -> text w.outer ++ String.fromInt w.k) (World (outer 2) 5)
+        |> checkAny "yOnly" yOnly oneText { items = Vector.fromList [ 1 ] }
+        |> checkAny "yLetLength" (\x ( v, n ) -> yLetLength (x + n) v) Debug.toString ( Vector.fromList [ 1, 2 ], 0 )
+        |> checkAny "yVecOnly" yVecOnly (vecText oneText) (Vector.repeat 2 { items = Vector.fromList [ 3 ] })
+        |> checkAny "yVecLet" yVecLet (vecText bagText) (Vector.repeat 2 (bag 3))
+        |> checkAny "yVecOuter" yVecOuter (vecText text) (Vector.repeat 2 (outer 4))
+        |> checkAny "yVecOuterLet" yVecOuterLet (vecText text) (Vector.repeat 2 (outer 4))
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                if run () == 0 then
+                    ( (), Cmd.none )
+
+                else
+                    ( (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

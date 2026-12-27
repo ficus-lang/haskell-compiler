@@ -293,6 +293,9 @@ firmiana-tests/rcalias/** firmiana-tests/rcroots/** : @prog
 firmiana-tests/reusetree/** : @prog     # REUSE-2 2a
 firmiana-tests/slots/** : rcfaults     # CLO-RET 2
 firmiana-tests/readorder/** : @prog readorder     # READ-ORDER
+firmiana-tests/takeset/** : @prog takeset     # VEC-REC
+firmiana-tests/nestupd/** : @prog nestupd     # NEST-1
+firmiana-tests/readorder-review/** : rcfaults readorderrev     # REV-2 (rcfaults takes Another and AnotherLet from it)
 firmiana-tests/reuserev/** firmiana-tests/reuserev2/** : @prog     # REUSE2-REV
 firmiana-tests/letnum/** firmiana-tests/numlet/** firmiana-tests/letop/** firmiana-tests/letunused/** firmiana-tests/lists/** firmiana-tests/lit/** firmiana-tests/log/** : @prog
 firmiana-tests/marks/** firmiana-tests/nan/** firmiana-tests/num/** firmiana-tests/order/** firmiana-tests/ovl/** firmiana-tests/parse/** : @prog

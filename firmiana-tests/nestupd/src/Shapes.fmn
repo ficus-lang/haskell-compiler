@@ -1,0 +1,342 @@
+module Shapes exposing (..)
+
+-- NEST-1 (Firmiana.Mono.NestRead; docs/notes/NEST-1.md): updates of a record inside a record. In the functions `y...` the vector inside
+-- must not be copied when nobody else holds the record (copies/Copies.fmn counts), in the functions `n...` the old value is needed after
+-- the update: they copy, and give the values of Elm. Nestupd.fmn prints every function on a record that is used again afterwards.
+
+import Vector exposing (Vector)
+
+
+type alias Bag =
+    { items : Vector Int, n : Int, name : String }
+
+
+type alias One =
+    { items : Vector Int }
+
+
+type alias Outer =
+    { bag : Bag, turns : Int, name : String, other : Bag }
+
+
+type alias World =
+    { outer : Outer, k : Int }
+
+
+
+-- functions that are not inlined
+
+
+add : Int -> Bag -> Bag
+add x b =
+    if x == -5 then
+        add (x + 1) b
+
+    else
+        { b | items = Vector.push x b.items, n = b.n + 1 }
+
+
+pop : Int -> Bag -> ( Int, Bag )
+pop x b =
+    if x == -5 then
+        pop (x + 1) b
+
+    else
+        ( b.n * 2, { b | items = Vector.push x b.items, n = b.n + 1 } )
+
+
+grow : Int -> Bag -> Maybe Bag
+grow x b =
+    if x == -5 then
+        grow (x + 1) b
+
+    else if x == -6 then
+        Nothing
+
+    else
+        Just { b | items = Vector.push x b.items, n = b.n + 1 }
+
+
+pack : Bag -> Int -> String -> Bag -> Outer
+pack b t s c =
+    if t == -5 then
+        pack b (t + 1) s c
+
+    else
+        { bag = b, turns = t, name = s, other = c }
+
+
+
+-- RULE 1: THE OPERANDS OF ONE EXPRESSION
+
+
+yOne : Int -> Outer -> Outer
+yOne x o =
+    { o | bag = add x o.bag }
+
+
+yBoth : Int -> Outer -> Outer
+yBoth x o =
+    { o | bag = add x o.bag, turns = o.turns + 1 }
+
+
+yAll : Int -> Outer -> Outer
+yAll x o =
+    { o | bag = add x o.bag, turns = o.turns + 1, name = o.name, other = o.other }
+
+
+yTwo : Int -> Outer -> Outer
+yTwo x o =
+    { o | bag = add x o.bag, other = add (x + 1) o.other }
+
+
+yDeep : Int -> World -> World
+yDeep x w =
+    { w | outer = yBoth x w.outer, k = w.k + 1 }
+
+
+yDeepLet : Int -> World -> World
+yDeepLet x w =
+    let
+        o =
+            w.outer
+    in
+    { w | outer = { o | bag = add x o.bag, turns = o.turns + w.k }, k = w.k + 1 }
+
+
+yInline : Int -> Outer -> Outer
+yInline x o =
+    let
+        b =
+            o.bag
+    in
+    { o | bag = { b | items = Vector.push x b.items }, turns = o.turns + 1 }
+
+
+yBranch : Int -> Outer -> Outer
+yBranch x o =
+    { o
+        | bag = add x o.bag
+        , turns =
+            if modBy 3 x == 0 then
+                o.turns + 1
+
+            else
+                o.turns
+        , name =
+            if x == 7 then
+                o.name ++ "!"
+
+            else
+                o.name
+    }
+
+
+yLength : Int -> Outer -> Outer
+yLength x o =
+    { o | bag = add x o.bag, turns = o.turns + Vector.length o.other.items + String.length o.name }
+
+
+yCall : Int -> Outer -> Outer
+yCall x o =
+    pack (add x o.bag) (o.turns + 1) o.name o.other
+
+
+yHof : (Int -> Bag -> Bag) -> Int -> Outer -> Outer
+yHof f x o =
+    { o | bag = f x o.bag, turns = o.turns + 1 }
+
+
+
+-- what can crash or print stays behind the call of `noisy`
+
+
+noisy : Int -> Bag -> Bag
+noisy x b =
+    let
+        _ =
+            Debug.log "noisy" x
+    in
+    add x b
+
+
+yLog : Int -> Outer -> Outer
+yLog x o =
+    { o | bag = noisy x o.bag, turns = Debug.log "turns" (o.turns + 1) }
+
+
+
+-- RULE 2: ACROSS A LET OR A MATCH
+
+
+yLet : Int -> Outer -> Outer
+yLet x o =
+    let
+        b =
+            add x o.bag
+    in
+    { o | bag = b }
+
+
+yLetTurns : Int -> Outer -> Outer
+yLetTurns x o =
+    let
+        b =
+            add x o.bag
+
+        t =
+            o.turns + b.n
+    in
+    if t > 1000000 then
+        { o | bag = b, turns = 0 }
+
+    else
+        { o | bag = b, turns = t }
+
+
+yOnly : Int -> One -> One
+yOnly x b =
+    let
+        more =
+            Vector.push x b.items
+    in
+    { b | items = more }
+
+
+yPair : Int -> Outer -> Outer
+yPair x o =
+    let
+        ( k, b ) =
+            pop x o.bag
+    in
+    { o | bag = b, turns = o.turns + k }
+
+
+yCase : Int -> Outer -> Outer
+yCase x o =
+    case grow x o.bag of
+        Just b ->
+            { o | bag = b, turns = o.turns + 1 }
+
+        Nothing ->
+            { o | bag = o.other, turns = 0 }
+
+
+yLetLength : Int -> Vector Int -> ( Vector Int, Int )
+yLetLength x v =
+    let
+        w =
+            Vector.push x v
+    in
+    ( w, Vector.length v )
+
+
+yLetLog : Int -> Outer -> Outer
+yLetLog x o =
+    let
+        b =
+            noisy x o.bag
+
+        _ =
+            Debug.log "then" o.turns
+    in
+    { o | bag = b }
+
+
+yVecOnly : Int -> Vector One -> Vector One
+yVecOnly x v =
+    Vector.update (modBy 2 x)
+        (\b ->
+            let
+                more =
+                    Vector.push x b.items
+            in
+            { b | items = more }
+        )
+        v
+
+
+yVecLet : Int -> Vector Bag -> Vector Bag
+yVecLet x v =
+    Vector.update (modBy 2 x)
+        (\b ->
+            let
+                more =
+                    Vector.push x b.items
+            in
+            { b | items = more, n = b.n + 1 }
+        )
+        v
+
+
+yVecOuter : Int -> Vector Outer -> Vector Outer
+yVecOuter x v =
+    Vector.update (modBy 2 x) (\o -> { o | bag = add x o.bag, turns = o.turns + 1 }) v
+
+
+yVecOuterLet : Int -> Vector Outer -> Vector Outer
+yVecOuterLet x v =
+    Vector.update (modBy 2 x)
+        (\o ->
+            let
+                b =
+                    add x o.bag
+            in
+            { o | bag = b }
+        )
+        v
+
+
+
+-- THE OLD VALUE IS NEEDED: A COPY
+
+
+nHeld : Int -> Outer -> ( Outer, Outer )
+nHeld x o =
+    ( { o | bag = add x o.bag }, o )
+
+
+nOld : Int -> Outer -> Outer
+nOld x o =
+    { o | bag = add x o.bag, other = o.bag }
+
+
+nItems : Int -> Outer -> Outer
+nItems x o =
+    { o | bag = add x o.bag, turns = Vector.foldl (+) 0 o.bag.items }
+
+
+nBranch : Int -> Outer -> Outer
+nBranch x o =
+    let
+        b =
+            add x o.bag
+    in
+    if modBy 2 b.n == 0 then
+        { o | bag = b }
+
+    else
+        { o | turns = o.turns + b.n }
+
+
+nClosure : Int -> Outer -> ( Outer, Int -> Int )
+nClosure x o =
+    let
+        b =
+            add x o.bag
+    in
+    ( { o | bag = b }, \y -> y + o.bag.n + Vector.length o.bag.items )
+
+
+nRebound : Int -> Outer -> Outer -> Outer
+nRebound x o p =
+    { o
+        | bag = add x o.bag
+        , turns =
+            case ( p, x ) of
+                ( q, 3 ) ->
+                    Vector.foldl (+) q.turns o.bag.items
+
+                ( q, _ ) ->
+                    q.turns + o.turns
+    }

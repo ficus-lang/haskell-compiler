@@ -1,0 +1,32 @@
+module Another exposing (main)
+
+-- REV-2, finding 1 (repaired: ReadOrderCheck refused a moved read in a moved read): an ordinary update. `Vector.length m.log` moves in front of the first push; then the whole `if`, which has
+-- that moved read in it, moves in front of the second.
+
+import Vector exposing (Vector)
+
+
+type alias Model =
+    { done : Vector Int, log : Vector String, turns : Int }
+
+
+step : Int -> Model -> Model
+step x m =
+    { done = Vector.push x m.done
+    , log = Vector.push "step" m.log
+    , turns =
+        if Vector.length m.log > 3 then
+            Vector.length m.done
+
+        else
+            m.turns
+    }
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log "a" (step 1 { done = Vector.empty, log = Vector.empty, turns = 0 }) |> always (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

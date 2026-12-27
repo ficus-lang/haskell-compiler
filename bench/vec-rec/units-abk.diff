@@ -1,0 +1,159 @@
+--- units-o.c
++++ units-abk.c
+@@ -12381,5 +12381,5 @@
+       fmn_ref upd36 = v_acc_k2;
+       if (FMN_VECTOR_ROOM(FMN_CHECK_UNIQUE(upd36))) { FMN_VECTOR_AT(upd36, fmn_s_ddiddpi, FMN_VECTOR_LEN(upd36)) = vx35; FMN_VECTOR_LEN(upd36)++; FMN_STAT(fmn_n_inplace++); }
+-      else upd36 = fmn_vector_push(&vx35, upd36, "Vector.initializeHelp");
++      else { fmn_s_ddiddpi cold_ = vx35; upd36 = fmn_vector_push(&cold_, upd36, "Vector.initializeHelp"); }
+       fmn_ref tail37 = upd36;
+       v_i_k2 = tail32;
+@@ -12403,5 +12403,5 @@
+       fmn_ref upd42 = v_acc_k2;
+       if (FMN_VECTOR_ROOM(FMN_CHECK_UNIQUE(upd42))) { FMN_VECTOR_AT(upd42, fmn_s_ddiddpi, FMN_VECTOR_LEN(upd42)) = vx41; FMN_VECTOR_LEN(upd42)++; FMN_STAT(fmn_n_inplace++); }
+-      else upd42 = fmn_vector_push(&vx41, upd42, "Vector.initializeHelp");
++      else { fmn_s_ddiddpi cold_ = vx41; upd42 = fmn_vector_push(&cold_, upd42, "Vector.initializeHelp"); }
+       fmn_ref tail43 = upd42;
+       v_i_k2 = tail38;
+@@ -13026,14 +13026,21 @@
+   uint8_t t146 = ((uint64_t)(v_i) < (uint64_t)(FMN_VECTOR_LEN(v_v)));
+   if (t146) {
+-    fmn_s_ddiddpi vg147 = FMN_VECTOR_GET(v_v, fmn_s_ddiddpi, v_i);
+-    fmn_dup(vg147.f5);
++    fmn_s_ddiddpi *q_vg147 = &FMN_VECTOR_GET(v_v, fmn_s_ddiddpi, v_i);
++    double vg147_f0 = q_vg147->f0;
++    double vg147_f1 = q_vg147->f1;
++    int64_t vg147_f2 = q_vg147->f2;
++    double vg147_f3 = q_vg147->f3;
++    double vg147_f4 = q_vg147->f4;
++    fmn_ref vg147_f5 = q_vg147->f5;
++    int64_t vg147_f6 = q_vg147->f6;
++    fmn_dup(vg147_f5);
+     fmn_o_SddiddpiE *o148 = (fmn_o_SddiddpiE *)fmn_alloc(sizeof(fmn_o_SddiddpiE), FMN_TAG_BOX, 1);
+-    o148->s0 = vg147.f0;
+-    o148->s1 = vg147.f1;
+-    o148->s2 = vg147.f2;
+-    o148->s3 = vg147.f3;
+-    o148->s4 = vg147.f4;
+-    o148->r0 = vg147.f5;
+-    o148->s5 = vg147.f6;
++    o148->s0 = vg147_f0;
++    o148->s1 = vg147_f1;
++    o148->s2 = vg147_f2;
++    o148->s3 = vg147_f3;
++    o148->s4 = vg147_f4;
++    o148->r0 = vg147_f5;
++    o148->s5 = vg147_f6;
+     fmn_ref a149 = (&o148->h);
+     fmn_o_p *o150 = (fmn_o_p *)fmn_alloc(sizeof(fmn_o_p), 0u, 1);
+@@ -13052,23 +13059,26 @@
+     uint8_t t152 = ((uint64_t)(v_i) < (uint64_t)(FMN_VECTOR_LEN(v_units)));
+     if (t152) {
+-      fmn_s_ddiddpi vg153 = FMN_VECTOR_GET(v_units, fmn_s_ddiddpi, v_i);
+-      fmn_dup(vg153.f5);
+-      fmn_s_ddiddpi v_u = vg153;
+-      fmn_s_ddiddpi s154 = v_u;
+-      (void)s154;
++      fmn_s_ddiddpi *q_vg153 = &FMN_VECTOR_GET(v_units, fmn_s_ddiddpi, v_i);
++      double vg153_f0 = q_vg153->f0;
++      double vg153_f1 = q_vg153->f1;
++      int64_t vg153_f2 = q_vg153->f2;
++      double vg153_f3 = q_vg153->f3;
++      double vg153_f4 = q_vg153->f4;
++      fmn_ref vg153_f5 = q_vg153->f5;
++      int64_t vg153_f6 = q_vg153->f6;
+       if (1) {
+-        double v__sp0_0_x = s154.f0;
++        double v__sp0_0_x = vg153_f0;
+         (void)v__sp0_0_x;
+-        double v__sp0_1_y = s154.f1;
++        double v__sp0_1_y = vg153_f1;
+         (void)v__sp0_1_y;
+-        int64_t v__sp0_2_hp = s154.f2;
++        int64_t v__sp0_2_hp = vg153_f2;
+         (void)v__sp0_2_hp;
+-        double v__sp0_3_vx = s154.f3;
++        double v__sp0_3_vx = vg153_f3;
+         (void)v__sp0_3_vx;
+-        double v__sp0_4_vy = s154.f4;
++        double v__sp0_4_vy = vg153_f4;
+         (void)v__sp0_4_vy;
+-        fmn_ref v__sp0_5_name = s154.f5;
++        fmn_ref v__sp0_5_name = vg153_f5;
+         (void)v__sp0_5_name;
+-        int64_t v__sp0_6_team = s154.f6;
++        int64_t v__sp0_6_team = vg153_f6;
+         (void)v__sp0_6_team;
+         int64_t tail155 = FMN_ADD64(v_i, INT64_C(1));
+@@ -13078,6 +13088,6 @@
+         fmn_s_ddiddpi vx159 = a158;
+         fmn_ref upd160 = v_units;
+-        if (upd160->rc == 1 && FMN_VECTOR_IN_RANGE(upd160, v_i)) { fmn_s_ddiddpi old_upd160 = FMN_VECTOR_AT(upd160, fmn_s_ddiddpi, v_i); FMN_VECTOR_AT(upd160, fmn_s_ddiddpi, v_i) = vx159; fmn_drop(old_upd160.f5); FMN_STAT(fmn_n_inplace++); }
+-        else upd160 = fmn_vector_set(v_i, &vx159, upd160, "Main.drift");
++        if (upd160->rc == 1 && FMN_VECTOR_IN_RANGE(upd160, v_i)) { { fmn_s_ddiddpi *p_ = &FMN_VECTOR_AT(upd160, fmn_s_ddiddpi, v_i); p_->f0 = vx159.f0; p_->f1 = vx159.f1; } FMN_STAT(fmn_n_inplace++); }
++        else { fmn_dup(vx159.f5); { fmn_s_ddiddpi cold_ = vx159; upd160 = fmn_vector_set(v_i, &cold_, upd160, "Main.drift"); } }
+         fmn_ref tail161 = upd160;
+         v_i = tail155;
+@@ -13098,23 +13108,26 @@
+     uint8_t t162 = ((uint64_t)(v_i) < (uint64_t)(FMN_VECTOR_LEN(v_units)));
+     if (t162) {
+-      fmn_s_ddiddpi vg163 = FMN_VECTOR_GET(v_units, fmn_s_ddiddpi, v_i);
+-      fmn_dup(vg163.f5);
+-      fmn_s_ddiddpi v_u = vg163;
+-      fmn_s_ddiddpi s164 = v_u;
+-      (void)s164;
++      fmn_s_ddiddpi *q_vg163 = &FMN_VECTOR_GET(v_units, fmn_s_ddiddpi, v_i);
++      double vg163_f0 = q_vg163->f0;
++      double vg163_f1 = q_vg163->f1;
++      int64_t vg163_f2 = q_vg163->f2;
++      double vg163_f3 = q_vg163->f3;
++      double vg163_f4 = q_vg163->f4;
++      fmn_ref vg163_f5 = q_vg163->f5;
++      int64_t vg163_f6 = q_vg163->f6;
+       if (1) {
+-        double v__sp1_0_x = s164.f0;
++        double v__sp1_0_x = vg163_f0;
+         (void)v__sp1_0_x;
+-        double v__sp1_1_y = s164.f1;
++        double v__sp1_1_y = vg163_f1;
+         (void)v__sp1_1_y;
+-        int64_t v__sp1_2_hp = s164.f2;
++        int64_t v__sp1_2_hp = vg163_f2;
+         (void)v__sp1_2_hp;
+-        double v__sp1_3_vx = s164.f3;
++        double v__sp1_3_vx = vg163_f3;
+         (void)v__sp1_3_vx;
+-        double v__sp1_4_vy = s164.f4;
++        double v__sp1_4_vy = vg163_f4;
+         (void)v__sp1_4_vy;
+-        fmn_ref v__sp1_5_name = s164.f5;
++        fmn_ref v__sp1_5_name = vg163_f5;
+         (void)v__sp1_5_name;
+-        int64_t v__sp1_6_team = s164.f6;
++        int64_t v__sp1_6_team = vg163_f6;
+         (void)v__sp1_6_team;
+         int64_t tail165 = FMN_ADD64(v_i, INT64_C(1));
+@@ -13123,6 +13136,6 @@
+         fmn_s_ddiddpi vx168 = a167;
+         fmn_ref upd169 = v_units;
+-        if (upd169->rc == 1 && FMN_VECTOR_IN_RANGE(upd169, v_i)) { fmn_s_ddiddpi old_upd169 = FMN_VECTOR_AT(upd169, fmn_s_ddiddpi, v_i); FMN_VECTOR_AT(upd169, fmn_s_ddiddpi, v_i) = vx168; fmn_drop(old_upd169.f5); FMN_STAT(fmn_n_inplace++); }
+-        else upd169 = fmn_vector_set(v_i, &vx168, upd169, "Main.tick");
++        if (upd169->rc == 1 && FMN_VECTOR_IN_RANGE(upd169, v_i)) { { fmn_s_ddiddpi *p_ = &FMN_VECTOR_AT(upd169, fmn_s_ddiddpi, v_i); p_->f2 = vx168.f2; } FMN_STAT(fmn_n_inplace++); }
++        else { fmn_dup(vx168.f5); { fmn_s_ddiddpi cold_ = vx168; upd169 = fmn_vector_set(v_i, &cold_, upd169, "Main.tick"); } }
+         fmn_ref tail170 = upd169;
+         v_i = tail165;
+@@ -13143,10 +13156,10 @@
+     uint8_t t171 = ((uint64_t)(v_i) < (uint64_t)(FMN_VECTOR_LEN(v_units)));
+     if (t171) {
+-      fmn_s_ddiddpi vg172 = FMN_VECTOR_GET(v_units, fmn_s_ddiddpi, v_i);
+-      fmn_dup(vg172.f5);
+-      fmn_s_ddiddpi v_u = vg172;
++      fmn_s_ddiddpi *q_vg172 = &FMN_VECTOR_GET(v_units, fmn_s_ddiddpi, v_i);
++      int64_t vg172_f2 = q_vg172->f2;
++      
+       int64_t tail173 = FMN_ADD64(v_i, INT64_C(1));
+-      int64_t v_rc_10 = (v_u).f2;
+-      fmn_drop(v_u.f5);
++      int64_t v_rc_10 = vg172_f2;
++      
+       int64_t a174 = v_rc_10;
+       int64_t tail175 = FMN_ADD64(v_acc, a174);
