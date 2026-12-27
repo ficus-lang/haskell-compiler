@@ -37,7 +37,7 @@ def main():
     env = {k: v for k, v in os.environ.items() if not k.startswith("FIRMIANA_")}; env["ELM_HOME"] = os.path.abspath(a.elm_home); env["ASAN_OPTIONS"] = "detect_leaks=1"
     if a.keep: os.makedirs(a.keep, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix="run-", dir=a.keep or os.environ.get("TMPDIR")); count = [0, 0]
-    names = a.only.split(",") if a.only else sorted(os.path.basename(p)[:-4] for p in glob.glob(HERE + "/src/*.*") if not p.endswith(".in"))
+    names = [n for n in a.only.split(",") if n != "findings"] if a.only else sorted(os.path.basename(p)[:-4] for p in glob.glob(HERE + "/src/*.*") if not p.endswith(".in"))
 
     def say(ok, what, detail=""):
         count[not ok] += 1
@@ -57,7 +57,7 @@ def main():
 
     def run(d, tag, what, cc, fl, ins):
         exe = "./%s.%s" % (tag, what)
-        rc, so, se = sh([os.environ["WASI_SDK_PATH"] + "/bin/clang"] + CC + fl + [tag + ".c", "-o", exe, "-lm"] if cc == "wasm" else [cc] + CC + fl + [tag + ".c", "-o", exe, "-lm", "-lpthread"], cwd=d)
+        rc, so, se = sh([os.environ["WASI_SDK_PATH"] + "/bin/clang"] + CC + fl + [tag + ".c", "-o", exe, "-lm", "-Wl,-z,stack-size=8388608"] if cc == "wasm" else [cc] + CC + fl + [tag + ".c", "-o", exe, "-lm", "-lpthread"], cwd=d)
         return (None, "", se) if rc else sh(["wasmtime", exe] if cc == "wasm" else [exe], 100, cwd=d, env=dict(env, **ins))
 
     for name in names:

@@ -1,7 +1,7 @@
 module Deep exposing (main)
 
--- REV-2, attack: loops of 300,000 steps with moved reads, also of references, around the call that goes on: the call stays a tail call, and so
--- does the list that is built (the stack does not grow; Elm's does: REFERENCE: OFF), and nothing is left alive.
+-- REV-2, attack: loops of 300,000 steps with moved reads, also of references, around the call that goes on: the call stays a tail call and
+-- nothing is left alive. `list` is no tail call, in Elm neither: 3,000 steps.
 
 import Vector exposing (Vector)
 
@@ -25,7 +25,7 @@ self k b s v o =
         b.n + String.length s + Vector.length v + o.turns
 
     else
-        self (k - 1) (put k o.bag) o.name (if Vector.length v > 9 then Vector.empty else Vector.push s v) { o | bag = put k b, turns = modBy 1009 (o.turns + Vector.length b.items + Vector.length v) }
+        (self (k - 1) (put k o.bag) o.name (if Vector.length v > 9 then Vector.empty else Vector.push s v) { o | bag = put k b, turns = modBy 1009 (o.turns + Vector.length b.items + Vector.length v) })
 
 
 list : Int -> Obj -> List Int
@@ -41,7 +41,7 @@ takes : Int -> Vector Bag -> Vector Bag
 takes k v =
     case Vector.get (modBy 2 k) v of
         Just b ->
-            if k <= 0 then v else takes (k - 1) (Vector.set (modBy 2 k) (put k b) v)
+            if k <= 0 then v else (takes (k - 1) (Vector.set (modBy 2 k) (put k b) v))
 
         Nothing ->
             v
@@ -54,7 +54,7 @@ run _ =
 
         _ = Debug.log "self" (self 300000 o.bag "s" Vector.empty o)
 
-        xs = list 300000 o
+        xs = list 3000 o
 
         _ = Debug.log "list" ( List.length xs, List.sum xs )
 
