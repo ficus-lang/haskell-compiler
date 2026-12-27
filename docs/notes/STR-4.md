@@ -100,7 +100,7 @@ The compiler's cycles: `bench/strgrow/time.sh` (6 layouts, through nq).
 - `runtime/test_strgrow.c`, `test_strgrow_mt.c`: random operations against copies, work per byte, `right 300`, strings that cross threads: gcc,
   ASan/UBSan, FMN_DROP_ALL, ThreadSanitizer, wasm32, Windows (llvm-mingw, wine). `firmiana-tests/strgrow/faults.sh`: seven planted faults, all
   found.
-- Gate step `strgrow`: 18 loops and 25 single calls equal to Elm's in nine builds, the growth limit for ten loops, quadratic with the switch.
+- Gate step `strgrow`: 17 loops and 25 single calls equal to Elm's in ten builds, the growth limit for ten loops, quadratic with the switch.
 - `FIRMIANA_RC_MUTATE=bK` (`Rc/MutateGrow.hs`): 139 faults in `strgrow`, all rejected by RcCheck.
 
 ## What a review must attack
