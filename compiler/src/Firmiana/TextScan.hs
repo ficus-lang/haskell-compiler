@@ -1,5 +1,7 @@
+{-# LANGUAGE PatternGuards #-}
 module Firmiana.TextScan
   ( splitOn
+  , after
   , replaceAll
   , breakOnce
   )
@@ -21,11 +23,33 @@ splitOn sep text =
   where
     go pieces acc rest =
       case List.stripPrefix sep rest of
-        Just after -> go (reverse acc : pieces) [] after
+        Just found -> go (reverse acc : pieces) [] found
         Nothing ->
           case rest of
             c : more -> go pieces (c : acc) more
             [] -> reverse (reverse acc : pieces)
+
+
+-- | the pieces after the first one: `drop 1 (splitOn sep text)`. CS-9: a piece is only made as far as it is read, and the text in
+-- front of the first occurrence is not copied
+after :: String -> String -> [String]
+after sep text =
+  case sep of
+    [] -> error "Firmiana.TextScan.after: an empty separator"
+    first : _ -> go text
+      where
+        go rest =
+          case rest of
+            [] -> []
+            c : more
+              | c == first, Just found <- List.stripPrefix sep rest -> piece found : go found
+              | otherwise -> go more
+        piece rest =
+          case rest of
+            [] -> []
+            c : more
+              | c == first, sep `List.isPrefixOf` rest -> []
+              | otherwise -> c : piece more
 
 
 -- | every occurrence of `old`, from the left and without overlap, replaced by `new` (Elm's String.replace)
