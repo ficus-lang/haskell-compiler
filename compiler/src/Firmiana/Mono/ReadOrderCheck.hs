@@ -173,14 +173,15 @@ same a0 b0 =
 
 
 -- | the expression without second names: b with y for x in the place of `let x = y in b`, where nothing in b binds x or y again and no
--- function in it captures x. Both programs go through it, so a name that stays, stays in both
+-- function in it captures x, and every use of x has the class that y is read at. Both programs go through it: a name that stays, stays in both
 oneName :: Captured -> MExpr -> MExpr
 oneName caps e =
   case mNode e of
-    MLetVal x (MExpr _ (MLocal y)) b
-      | x /= y, not (any (`elem` [x, y]) (bound b)), not (captures b) -> oneName caps (swap b)
+    MLetVal x (MExpr k (MLocal y)) b
+      | x /= y, not (any (`elem` [x, y]) (bound b)), not (captures b), atClass b -> oneName caps (swap b)
       where
         captures z = case mNode z of { MGlobal c -> x `elem` map fst (Map.findWithDefault [] c caps); _ -> any captures (children z) }
+        atClass z = case mNode z of { MLocal n | n == x -> mRep z == k; _ -> all atClass (children z) }
         swap z = case mNode z of { MLocal n | n == x -> z { mNode = MLocal y }; _ -> rebuild z (map swap (children z)) }
     _ -> rebuild e (map (oneName caps) (children e))
 

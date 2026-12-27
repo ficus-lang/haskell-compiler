@@ -90,23 +90,24 @@ boxes :: MExpr -> [Place]
 boxes e = [ p | opensBox e, Just p <- [placeOf e] ] ++ concatMap boxes (children e)
 
 
--- | `let x = y in b` is `b` with y for x, where b reads only fields of x, binds neither name again and has no function that captures x
+-- | `let x = y in b` is `b` with y for x, where b reads only fields of x, at the class that y is read at, binds neither name again and has
+-- no function that captures x
 withoutAliases :: Fx -> MExpr -> MExpr
 withoutAliases fx e =
   case mNode e of
-    MLetVal x (MExpr _ (MLocal y)) b | x /= y, onlyFields x y b -> withoutAliases fx (renamed x y b)
+    MLetVal x (MExpr c (MLocal y)) b | x /= y, onlyFields c x y b -> withoutAliases fx (renamed x y b)
     MSeq _ b | fxLets fx, plainRead e -> withoutAliases fx b
     _ -> e { mNode = mapNode (withoutAliases fx) (mNode e) }
   where
-    onlyFields x y b =
+    onlyFields k x y b =
       case mNode b of
         MLocal n -> n /= x
-        MAccess (MExpr _ (MLocal _)) _ _ -> True
+        MAccess (MExpr k' (MLocal n)) _ _ -> n /= x || k' == k
         MGlobal c -> x `notElem` map fst (Map.findWithDefault [] c (fxCaps fx))
-        MLetVal n v b' -> n /= x && n /= y && onlyFields x y v && onlyFields x y b'
+        MLetVal n v b' -> n /= x && n /= y && onlyFields k x y v && onlyFields k x y b'
         MLam _ _ -> False
-        MCase s bs -> onlyFields x y s && and [ onlyFields x y b' && all (\(n, _) -> n /= x && n /= y) (patBinders q) | (q, b') <- bs ]
-        _ -> all (onlyFields x y) (children b)
+        MCase s bs -> onlyFields k x y s && and [ onlyFields k x y b' && all (\(n, _) -> n /= x && n /= y) (patBinders q) | (q, b') <- bs ]
+        _ -> all (onlyFields k x y) (children b)
     renamed x y b =
       case mNode b of
         MLocal n | n == x -> b { mNode = MLocal y }
