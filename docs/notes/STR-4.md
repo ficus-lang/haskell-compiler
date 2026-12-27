@@ -82,7 +82,7 @@ Invariant 3 stays: a view's count on its parent blocks growth.
    list; NEST-1's read order knows `++`. Callers may pay more counts.
 
 Linear after slice 2 (200,000 steps cost at most 2.0 times the instructions of 100,000): append, prepend, both ends, a record with one or
-two String fields, `s ++ s`, an operand that is a view of the other (both sides), a second owner now and then, `endsWith` then append.
+two String fields, `s ++ s`, an operand that is a view of the other (both sides), a second owner now and then, `endsWith` or `right 1` then append.
 Still quadratic: `List.foldl (\x acc -> acc ++ ..)`, `concat` and `join` in a fold, `String.cons`, Dict.update (all slice 3), and an old
 string kept at *every* step (by design).
 
@@ -93,14 +93,17 @@ string kept at *every* step (by design).
 | self-hosted compiler on its own source, same C | +0.16% |
 | lisp, calc, unify, parse_json, n-body | 0.00% |
 
-The compiler's cycles: `bench/strgrow/time.sh` (6 layouts, through nq).
+The compiler's cycles: `bench/strgrow/time.sh` (6 layouts, through nq). A first look with 2 layouts: -5.7%, spread 2.5%.
+
+What slice 3 would touch: in the compiler's C 103 functions of 67,000 return an append with a borrowed parameter in it. Without it 40,000 steps
+of `acc ++ x` in a fold take 195 ms (100,000: 1.4 s), of `concat` or `join` 710 ms.
 
 ## Tests
 
 - `runtime/test_strgrow.c`, `test_strgrow_mt.c`: random operations against copies, work per byte, `right 300`, strings that cross threads: gcc,
   ASan/UBSan, FMN_DROP_ALL, ThreadSanitizer, wasm32, Windows (llvm-mingw, wine). `firmiana-tests/strgrow/faults.sh`: seven planted faults, all
   found.
-- Gate step `strgrow`: 17 loops and 25 single calls equal to Elm's in ten builds, the growth limit for ten loops, quadratic with the switch.
+- Gate step `strgrow`: 17 loops and 25 single calls equal to Elm's in ten builds, the growth limit for eleven loops, quadratic with the switch.
 - `FIRMIANA_RC_MUTATE=bK` (`Rc/MutateGrow.hs`): 139 faults in `strgrow`, all rejected by RcCheck.
 
 ## What a review must attack

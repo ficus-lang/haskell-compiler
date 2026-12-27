@@ -21,8 +21,8 @@ SAN = ["-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undef
 CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "--"] if shutil.which("systemd-run") and os.environ.get("XDG_RUNTIME_DIR") else []
 SDK = os.environ.get("WASI_SDK_PATH") or "/opt/wasi-sdk"
 MINGW = os.environ.get("LLVM_MINGW") or next((p for p in [os.path.join(HERE, "..", "..", "..", "tools", "llvm-mingw-20261202")] if os.path.isdir(p)), "")
-LINEAR = ["append", "prepend", "both", "rec", "rec2", "double", "viewR", "viewL", "keep", "readEnd"]
-# not linear before slice 3 (the accumulator of a fold's function is borrowed; concat and join): foldApp, concatF, joinF, dict, index, cons
+LINEAR = ["append", "prepend", "both", "rec", "rec2", "double", "viewR", "viewL", "keep", "readEnd", "index"]
+# not linear before slice 3 (the accumulator of a fold's function is borrowed; concat and join): foldApp, concatF, joinF, dict, cons
 ONWASM = ["append", "prepend", "both", "rec2"]
 N, LIMIT = 100000, 2.3
 
@@ -120,7 +120,7 @@ def main():
         for x in lines: say(x.startswith("ok "), "faults " + x[3:])
         say(len(lines) == 9, "faults.sh", f.stderr[-300:] or "%d lines" % len(lines))
 
-        checks = 38 + (5 if wasm else 0) + (1 if wine else 0)      # 6 compiles, 2 texts, 8 outputs, 10 shapes, 2 off, 10 faults; + WASM: 1 output, 4 shapes; + wine
+        checks = 39 + (5 if wasm else 0) + (1 if wine else 0)      # 6 compiles, 2 texts, 8 outputs, 11 shapes, 2 off, 10 faults; + WASM: 1 output, 4 shapes; + wine
         if len(ok) + len(bad) != checks: say(False, "checks", "%d run, %d expected" % (len(ok) + len(bad), checks))
         print("strgrow: %d ok, %d failures; %d shapes linear, the worst %.2f times for twice the steps (%s); wine %s" % (len(ok), len(bad), len(LINEAR), worst, "instructions" if perf else "ms", "yes" if wine else "no"))
     finally:
