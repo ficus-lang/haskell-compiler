@@ -105,7 +105,8 @@ takeCheck caps = go Set.empty
         MCall h _ | MKernel name _ <- mNode h, isTakeKernel name -> ["a take that is not the value of a let"]
         MKernel name _ | isTakeKernel name -> ["a take that is not called"]
         MIf bs f -> concat [ go facts c ++ go (Set.union (whenTrue c) facts) b | (c, b) <- bs ] ++ go facts f
-        _ -> concat [ go (if null vs then facts else forget vs facts) x | (vs, x) <- scopes e ]
+        _ | Set.null facts -> concatMap (go facts) (children e)          -- nearly every node of a program: nothing to forget
+          | otherwise -> concat [ go (forget vs facts) x | (vs, x) <- scopes e ]
 
     takeOf v = case mNode v of
       MCall h [i, a] | MKernel name _ <- mNode h, Just setName <- setOfTake name -> Just (setName, i, a)
