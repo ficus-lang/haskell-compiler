@@ -1,7 +1,7 @@
 module Main exposing (main)
 
--- H22-3: the Vector kernels and static vectors (run.py: the evaluator against the program; static.py: the static data, and the
--- PROBE lines update the static vectors at run time: a static vector is never unique, so every update is a copy).
+-- H22-3: the Vector kernels and static vectors (run.py: the evaluator against the program; static.py: the static data, and
+-- the expressions below update the static vectors at run time: a static vector is never unique, so every update is a copy).
 -- STATIC ints
 -- STATIC floats
 -- STATIC chars
@@ -88,7 +88,7 @@ shorts =
 
 wides : Vector Word64
 wides =
-    Vector.fromList [ -1, 2 ]
+    Vector.fromList [ Word64.fromInt -1, 2 ]
 
 
 strings : Vector String

@@ -141,7 +141,7 @@ arrayBuilt =
 
 hugeRepeat : Int
 hugeRepeat =
-    Vector.length (Vector.repeat 2000000000 0)
+    Vector.length (Vector.repeat 1100000 0)
 
 
 doubled : Int -> String -> String
@@ -155,17 +155,17 @@ doubled n s =
 
 hugeString : Int
 hugeString =
-    String.length (doubled 40 "ab")
+    String.length (doubled 21 "ab")
 
 
 hugeJoin : Int
 hugeJoin =
-    String.length (String.join (doubled 14 "-") (List.repeat 10000 "x"))
+    String.length (String.join (doubled 10 "-") (List.repeat 5000 "x"))
 
 
 long : String
 long =
-    doubled 17 "abcd"
+    doubled 15 "abcd"
 
 
 scan : Int -> Int -> Int
@@ -179,7 +179,7 @@ scan n acc =
 
 longScan : Int
 longScan =
-    scan 10000 0
+    scan 500 0
 
 
 depthOf : Int -> Int

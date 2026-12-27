@@ -149,9 +149,9 @@ heads =
     [ String.uncons "", String.uncons "a", String.uncons smile, String.uncons "\u{1F600}x" ]
 
 
-mapped : String
+mapped : List String
 mapped =
-    String.map Char.toUpper "ab\u{1F600}c"
+    [ String.map Char.toUpper "abc1", String.map identity "ab\u{1F600}c", String.map (\_ -> '\u{1F600}') "xy" ]
 
 
 filtered : List String

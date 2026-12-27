@@ -242,7 +242,10 @@ residual cx tmp v =
               Right (MExpr cls (MList rs), tmp')
         VVec key _ m ->
           do  (rs, tmp') <- residuals tmp (Map.elems m)
-              Right (MExpr cls (MCall (MExpr CRef (MKernel "elm/core:Vector.fromList" key)) [MExpr CRef (MList rs)]), tmp')
+              -- the list through a temporary: Firmiana.Mono.Inline writes a `fromList` of a list literal out as pushes
+              let name = "_cte" ++ show tmp'
+                  call = MCall (MExpr CRef (MKernel "elm/core:Vector.fromList" key)) [MExpr CRef (MLocal name)]
+              Right (MExpr cls (MLetVal name (MExpr CRef (MList rs)) (MExpr cls call)), tmp' + 1)
         VClo c env held
           | not (null held) -> Left "a partial application"
           | otherwise -> closure c env tmp
