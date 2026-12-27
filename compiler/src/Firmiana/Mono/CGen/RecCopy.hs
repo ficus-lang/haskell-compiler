@@ -23,8 +23,8 @@ import Firmiana.Mono.Class (Class(..))
 import Firmiana.Mono.Layout (classType)
 
 
--- Measured on records of 3 to 48 fields that are read whole and passed on (docs/notes/VEC-REC.md): up to 32 fields the instructions of clang
--- are fewer at every width and those of gcc the same (6 to 16 Floats: 2.7% more in the whole program); at 48 gcc's text grows
+-- Measured on records of 3 to 48 fields that are read whole and passed on (docs/notes/VEC-REC.md): clang never has more instructions, gcc
+-- has the same up to 32 fields (6 to 16 Floats: 2.7% more in the whole program); at 48 gcc's text grows
 most :: Int
 most = 32
 
