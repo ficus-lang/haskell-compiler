@@ -117,7 +117,6 @@ has a switch that gives the old C (`FIRMIANA_NO_RECCOPY`, `FIRMIANA_NO_COLD_STOR
 to show the case, and they touch the kernel table, three checkers and the guards.
 
 Open:
-- Slice 1 on wide records and on the compiler's own source (size, time) is not measured; the limit of 16 fields is a guess.
 - The stall belongs to the processor; only Zen 4 was measured. WASM and the MT runtime (its counts cost more) were not.
 - clang keeps 82 M failed forwards in n-body, at a 16 byte reload of a record from the stack; k does not remove it. Cause not traced.
 - `tick` and `drift` test the count in every turn, while n-body's loops test it once at entry (HOIST-1). Cause not traced.
@@ -129,3 +128,36 @@ Open:
 
 `hand.py` makes every variant from the generated C (names of elmficINTEG37e). The main edits are kept as diffs: `nbody-w`, `nbody-abc`,
 `units-k`, `units-abk`, `inner-t`.
+
+## 8. Slices 1 to 3, built (perf/vec-rec on perf/cs9, `elmficVECREC`)
+
+**1** (`CGen.RecCopy`). Limit: 32 fields. Records of 3 to 48 fields, read whole and passed on: clang never has more instructions
+(up to 41% fewer), gcc has the same up to 32 fields, but 2.7% more at 6 to 16 Floats; at 48 gcc's text grows. 16 was no border.
+**2** (`CGen.ColdStore`): `set`, `unsafeSet` and `push` of records and tuples.
+**3** (`Rc.TakeSet`, checker `TakeCheck`): `Vector.get i v`, then `Vector.set i x v` takes the element out when
+
+- the read stands in a branch where `0 <= i && i < length v` is true for the same names, and neither is bound again;
+- `v` is used only by that update, at most one on a path; a path that returns `v` as it is refuses the take;
+- the value of a changed field consumes a reference of the old element. References that are only put back or moved do not count.
+
+`TakeCheck` proves the first two again from the finished program, with the scopes of the names, and that an update follows. Faults `aN`: a
+wrong index, the index bound again, another vector, the vector changed in between (a swap), a test that lets the length or -1 through.
+
+| instructions | n-body gcc | clang | units gcc | clang | inner gcc | clang | others |
+|---|---|---|---|---|---|---|---|
+| slice 1 | -21.6% | +3.2% | 0 | 0 | 0 | 0 | 0 |
+| slice 2 | -3.0% | 0 | -21.4% | -37.4% | 0 | 0 | -0.2 to +0.1% |
+| slice 3 | 0 | 0 | 0 | 0 | -98.9% | -98.8% | 0 |
+
+Others: lisp, calc, unify, parse_json. Cycles: `bench/vec-rec/time.sh` (job vecrec). The own source: C +0.005% and +0.004% (75 reads, 114
+updates; slice 3: none). The self-hosted compiler on it, G instructions: CS-9 361.544, slices 1 and 2 361.384, with the new passes 361.556.
+
+Slice 3 has no switch of its own (`FIRMIANA_NO_TAKE=1` stops every take). With the switches of 1 and 2 set, the C of all test and bench
+programs is that of `elmficCS9` (994 builds the same, 65 refused by both), except what slice 3 is for: `bench/vec-rec/inner` (native and
+WASM) and the new `firmiana-tests/takeset`.
+
+Not covered, both older than these slices:
+
+- `let more = Vector.push x b.items in { b | items = more }` copies at every push, also in `Vector.update`: the update reads the whole of `b`
+  after the push. `{ items = more, n = .. }` and `{ b | items = Vector.push x b.items }` do not copy.
+- `case Vector.get i v of Just (Node a b) -> ..; _ -> ..`: `get` with a pattern inside the `Just` is not inlined, so nothing is taken.
