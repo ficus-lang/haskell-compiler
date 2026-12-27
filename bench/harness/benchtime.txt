@@ -63,7 +63,7 @@ morphic-lisp-firmiana runs=10   # 4.1 s
 morphic-lisp-bi runs=10   # 7.5 s
 morphic-lisp-perceus runs=10   # 7.4 s
 
-[clbg]    # 84 cases, about 43 min
+[clbg]    # 96 cases, about 55 min
 clbg-binary-trees-firmiana@1 runs=10 layouts=24   # 3.06 s
 clbg-binary-trees-firmiana@8 runs=10 layouts=24   # 1.02 s
 clbg-binary-trees-c@1 runs=10 layouts=24   # 2.42 s
@@ -78,7 +78,9 @@ clbg-fannkuch-redux-firmiana@8 runs=10   # 5.25 s
 clbg-fannkuch-redux-c@1 runs=10   # 7.31 s
 clbg-fannkuch-redux-c@8 runs=10   # 1 s
 clbg-fannkuch-redux-rust@1 runs=5   # 13.5 s
+clbg-fannkuch-redux-rust-safe@1 runs=5   # 24 s (estimate)
 clbg-fannkuch-redux-rust@8 runs=10   # 2.04 s
+clbg-fannkuch-redux-rust-safe@8 runs=10   # 3.7 s (estimate)
 clbg-fannkuch-redux-haskell@1 runs=5   # 23.6 s
 clbg-fannkuch-redux-haskell@8 runs=10   # 6.23 s
 clbg-n-body-firmiana@1 runs=10   # 5.97 s
@@ -86,7 +88,9 @@ clbg-n-body-firmiana@8 runs=10   # 5.99 s
 clbg-n-body-c@1 runs=10   # 1.23 s
 clbg-n-body-c@8 runs=10   # 1.19 s
 clbg-n-body-rust@1 runs=10   # 1.14 s
+clbg-n-body-rust-safe@1 runs=10   # 1.8 s (estimate)
 clbg-n-body-rust@8 runs=10   # 1.14 s
+clbg-n-body-rust-safe@8 runs=10   # 1.8 s (estimate)
 clbg-n-body-haskell@1 runs=10   # 2.74 s
 clbg-n-body-haskell@8 runs=10   # 2.58 s
 clbg-spectral-norm-firmiana@1 runs=10   # 1.37 s
@@ -94,7 +98,9 @@ clbg-spectral-norm-firmiana@8 runs=10   # 0.33 s
 clbg-spectral-norm-c@1 runs=10   # 0.8 s
 clbg-spectral-norm-c@8 runs=10   # 0.16 s
 clbg-spectral-norm-rust@1 runs=10   # 0.78 s
+clbg-spectral-norm-rust-safe@1 runs=10   # 0.8 s (estimate)
 clbg-spectral-norm-rust@8 runs=10   # 0.19 s
+clbg-spectral-norm-rust-safe@8 runs=10   # 0.2 s (estimate)
 clbg-spectral-norm-haskell@1 runs=10   # 1.39 s
 clbg-spectral-norm-haskell@8 runs=10   # 0.28 s
 clbg-mandelbrot-firmiana@1 runs=10   # 8 s (estimate: BENCH-LANES, 8 pixels at once)
@@ -112,7 +118,9 @@ clbg-fasta-firmiana@8 runs=10   # 2.88 s
 clbg-fasta-c@1 runs=10   # 1.15 s
 clbg-fasta-c@8 runs=10   # 1.29 s
 clbg-fasta-rust@1 runs=10   # 1.25 s
+clbg-fasta-rust-safe@1 runs=10   # 1.5 s (estimate)
 clbg-fasta-rust@8 runs=10   # 0.86 s
+clbg-fasta-rust-safe@8 runs=10   # 1 s (estimate)
 clbg-fasta-haskell@1 runs=10   # 2.19 s
 clbg-fasta-haskell@8 runs=10   # 0.84 s
 clbg-k-nucleotide-firmiana@1 runs=10   # 7.4 s
@@ -128,7 +136,9 @@ clbg-reverse-complement-firmiana@8 runs=5   # 21.3 s
 clbg-reverse-complement-c@1 runs=10   # 1.31 s
 clbg-reverse-complement-c@8 runs=10   # 1.33 s
 clbg-reverse-complement-rust@1 runs=10   # 1.1 s
+clbg-reverse-complement-rust-safe@1 runs=10   # 2 s (estimate)
 clbg-reverse-complement-rust@8 runs=10   # 1 s
+clbg-reverse-complement-rust-safe@8 runs=10   # 1.8 s (estimate)
 clbg-reverse-complement-haskell@1 runs=10   # 2.11 s
 clbg-reverse-complement-haskell@8 runs=10   # 2.19 s
 clbg-regex-redux-firmiana@1 runs=5   # 19.4 s
@@ -136,7 +146,9 @@ clbg-regex-redux-firmiana@8 runs=5   # 10.6 s
 clbg-regex-redux-c@1 runs=10   # 1.71 s
 clbg-regex-redux-c@8 runs=10   # 0.54 s
 clbg-regex-redux-rust@1 runs=10   # 1.78 s
+clbg-regex-redux-rust-safe@1 runs=10   # 2.8 s (estimate)
 clbg-regex-redux-rust@8 runs=10   # 0.55 s
+clbg-regex-redux-rust-safe@8 runs=10   # 0.85 s (estimate)
 clbg-regex-redux-haskell@1 runs=10   # 2.04 s
 clbg-regex-redux-haskell@8 runs=10   # 0.75 s
 clbg-pidigits-firmiana@1 runs=10   # 5.46 s
@@ -400,9 +412,10 @@ pagesieve-1e10-haskell-llvm-v2@8 runs=10
 pagesieve-1e11-haskell-llvm-v2@1 runs=5
 pagesieve-1e11-haskell-llvm-v2@8 runs=10
 
-[retime]    # 18 cases, about 21 min (the rows marked noisy in the results of 22 December: clbg, primes-hs, primes-hs-v2, primes-rs; times from their noisy samples)
+[retime]    # 19 cases, about 21 min (the rows marked noisy in the results of 22 December: clbg, primes-hs, primes-hs-v2, primes-rs; times from their noisy samples)
 clbg-k-nucleotide-haskell@1 runs=5   # 34.8 s
 clbg-reverse-complement-rust@1 runs=10   # 0.5 s
+clbg-reverse-complement-rust-safe@1 runs=10   # 1 s (estimate)
 count-4e18-firmiana@8 runs=3   # 37 s
 count-4e18-primecount-v9.1@8 runs=5   # 7.5 s
 count-4e18-haskell-ncg@8 runs=5   # 26 s

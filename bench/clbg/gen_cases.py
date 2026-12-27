@@ -24,6 +24,9 @@ C_VECTORS = {"fannkuch-redux": "C, SIMD intrinsics", "n-body": "C, SIMD intrinsi
 RUST_UNSAFE = {"fannkuch-redux", "n-body", "spectral-norm", "fasta", "reverse-complement", "regex-redux"}
 HASKELL_UNSAFE = {"fannkuch-redux", "n-body", "spectral-norm", "mandelbrot", "fasta", "reverse-complement", "regex-redux"}
 HASKELL_LABEL = {"k-nucleotide": "Haskell, unchecked shifts"}
+# The safe Rust references (workspace bench/ref/clbg/rust-safe): the number of the game's program in each.
+RUST_SAFE = {"fannkuch-redux": 4, "fasta": 9, "n-body": 3, "regex-redux": 6, "reverse-complement": 2,
+             "spectral-norm": 5}
 BINARY = {"c": "{ref}/clbg/build/%s", "rust": "{ref}/clbg/build/rust-target/release/%s",
           "haskell": "{ref}/clbg/build/haskell-bin/%s"}
 
@@ -59,6 +62,11 @@ def cases():
             if lang == "rust" and name == "regex-redux":
                 c["pool_min"] = 2     # waits on a channel inside rayon::scope: deadlocks in a pool of 1
             yield c
+            if lang == "rust" and name in RUST_SAFE:
+                safe = "{ref}/clbg/build/rust-safe-target/release/%s-safe" % name
+                c = case(name, "rust", safe, args, stdin, name)
+                c.update(name=c["name"] + "-safe", label="Rust, safe (#%d)" % RUST_SAFE[name])
+                yield c
     yield case("mandelbrot-1px", "firmiana", "{dir}/mandelbrot-1px", ["16000"], None, "mandelbrot")
     yield case("pidigits-gmp", "firmiana", "{dir}/pidigits-gmp", ["10000"], None, "pidigits")
 
