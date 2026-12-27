@@ -1,0 +1,35 @@
+module Main exposing (main)
+
+{-| Request 16: a text as a `Vector Word8` and back. There is no conversion in one step, so each way goes letter by letter.
+-}
+
+import Bench
+import Cli
+import Console
+import Task
+import Vector exposing (Vector)
+import Word8 exposing (Word8)
+
+
+toBytes : String -> Vector Word8
+toBytes text =
+    String.foldl (\c bytes -> Vector.push (Word8.fromInt (Char.toCode c)) bytes) (Vector.withCapacity (String.length text)) text
+
+
+fromBytes : Vector Word8 -> String
+fromBytes bytes =
+    String.fromList (List.map (\b -> Char.fromCode (Word8.toInt b)) (Vector.toList bytes))
+
+
+loop : Int -> String -> String
+loop n text =
+    if n == 0 then
+        text
+
+    else
+        loop (n - 1) (fromBytes (Vector.swap n (2 * n) (toBytes text)))
+
+
+main : Cli.Program
+main =
+    Bench.program (Bench.argument 100 |> Task.andThen (\n -> Console.printLine (String.right 40 (loop n (String.repeat 10000 "acgtnACGTN")))))

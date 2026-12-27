@@ -44,7 +44,7 @@ byte n ci x bit acc =
                     0
 
                 else
-                    inside 50 (2 * toFloat (x + bit) / toFloat n - 1.5) ci 0 0
+                    inside 50 (2 / toFloat n * toFloat (x + bit) - 1.5) ci 0 0
         in
         byte n ci x (bit + 1) (acc * 2 + value)
 
@@ -55,7 +55,7 @@ row n y x acc =
         acc
 
     else
-        row n y (x - 8) (Encode.unsignedInt8 (byte n (2 * toFloat y / toFloat n - 1) x 0 0) :: acc)
+        row n y (x - 8) (Encode.unsignedInt8 (byte n (2 / toFloat n * toFloat y - 1) x 0 0) :: acc)
 
 
 band : Int -> Int -> Int -> Bytes

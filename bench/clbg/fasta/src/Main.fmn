@@ -89,40 +89,34 @@ next seed =
 
 
 
-chars : Vector Char -> Int -> Int -> List Char -> ( Int, List Char )
-chars symbols k seed acc =
-    if k == 0 then
-        ( seed, List.reverse acc )
+{-| The character for a value of the generator.
+-}
+symbolAt : Int -> Vector Char -> Char
+symbolAt s symbols =
+    case Vector.get s symbols of
+        Just c ->
+            c
+
+        Nothing ->
+            '?'
+
+
+{-| `n` random characters in lines, put before `acc`, so the last one comes first; `column` is the place in the line.
+-}
+chars : Vector Char -> Int -> Int -> Int -> List Char -> ( Int, List Char )
+chars symbols n column seed acc =
+    if n == 0 then
+        ( seed, '\n' :: acc )
+
+    else if column == width then
+        chars symbols n 0 seed ('\n' :: acc)
 
     else
         let
             s =
                 next seed
-
-            c =
-                case Vector.get s symbols of
-                    Just x ->
-                        x
-
-                    Nothing ->
-                        '?'
         in
-        chars symbols (k - 1) s (c :: acc)
-
-
-{-| Up to `batch` lines of random characters; `n` characters are still to do.
--}
-randomLines : Vector Char -> Int -> Int -> Int -> List String -> ( ( Int, Int ), List String )
-randomLines symbols count n seed acc =
-    if count == 0 || n <= 0 then
-        ( ( n, seed ), List.reverse acc )
-
-    else
-        let
-            ( s, line ) =
-                chars symbols (min width n) seed []
-        in
-        randomLines symbols (count - 1) (n - width) s (String.fromList line :: acc)
+        chars symbols (n - 1) (column + 1) s (symbolAt s symbols :: acc)
 
 
 unlines : List String -> String
@@ -137,10 +131,11 @@ random symbols n seed =
 
     else
         let
-            ( ( n2, seed2 ), lines ) =
-                randomLines symbols batch n seed []
+            ( seed2, letters ) =
+                chars symbols (min n (batch * width)) 0 seed []
         in
-        Console.print (unlines lines) |> Task.andThen (\_ -> random symbols n2 seed2)
+        Console.print (String.reverse (String.fromList letters))
+            |> Task.andThen (\_ -> random symbols (n - batch * width) seed2)
 
 
 repeatLines : String -> Int -> Int -> Int -> Int -> List String -> ( ( Int, Int ), List String )

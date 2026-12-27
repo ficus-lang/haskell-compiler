@@ -100,24 +100,33 @@ reverse i j v =
         reverse (i + 1) (j - 1) (Vector.swap i j v)
 
 
-flips : Int -> Vector Int -> ( Int, Vector Int )
-flips count v =
+{-| `first` is the element at 0; it is kept here and not in the vector.
+-}
+flips : Int -> Int -> Vector Int -> ( Int, Vector Int )
+flips count first v =
     let
-        first =
-            at 0 v
+        next =
+            at first v
     in
-    if first == 0 then
+    if next == 0 then
         ( count, v )
 
     else
-        flips (count + 1) (reverse 0 first v)
+        flips (count + 1) next (reverse 1 (first - 1) (Vector.set first first v))
 
 
 loop : Int -> Int -> Vector Int -> Vector Int -> Vector Int -> Int -> Int -> ( Int, Int )
 loop index end perm count work sum most =
     let
+        first =
+            at 0 perm
+
         ( f, work2 ) =
-            flips 0 (copy 0 perm work)
+            if first == 0 then
+                ( 0, work )
+
+            else
+                flips 1 first (copy 0 perm work)
 
         sum2 =
             if modBy 2 index == 0 then

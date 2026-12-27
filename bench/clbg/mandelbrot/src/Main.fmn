@@ -72,7 +72,7 @@ byte : Int -> Float -> Int -> Int
 byte n ci x =
     let
         at j =
-            2 * toFloat (x + j) / toFloat n - 1.5
+            2 / toFloat n * toFloat (x + j) - 1.5
 
         bits =
             lanes 0 { a = at 0, b = at 1, c = at 2, d = at 3, e = at 4, f = at 5, g = at 6, h = at 7 } ci zero zero zero
@@ -90,7 +90,7 @@ row n y x acc =
         acc
 
     else
-        row n y (x - 8) (Encode.unsignedInt8 (byte n (2 * toFloat y / toFloat n - 1) x) :: acc)
+        row n y (x - 8) (Encode.unsignedInt8 (byte n (2 / toFloat n * toFloat y - 1) x) :: acc)
 
 
 band : Int -> Int -> Int -> Bytes

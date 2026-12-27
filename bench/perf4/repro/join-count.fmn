@@ -1,0 +1,24 @@
+module Main exposing (main)
+
+{-| Request 15: `String.join`, `concat`, `split` and `lines` count the characters of their results again, though the
+strings they are made from know their counts.
+-}
+
+import Bench
+import Cli
+import Console
+import Task
+
+
+loop : Int -> String -> String
+loop n text =
+    if n == 0 then
+        text
+
+    else
+        loop (n - 1) (String.join "\n" (String.lines text))
+
+
+main : Cli.Program
+main =
+    Bench.program (Bench.argument 1000 |> Task.andThen (\n -> Console.printLine (String.right 40 (loop n (String.repeat 2000 "GGCCGGGCGCGGTGGCTCACGCCTGTAATCCCAGCACTTTGGGAGGCCGAGGCGGGCGGA\n")))))
