@@ -400,7 +400,7 @@ isModulePath path =
   all isName (init parts) &&
   (case reverse (last parts) of
      'm' : 'l' : 'e' : '.' : name -> isName (reverse name)
-     'c' : 'i' : 'f' : '.' : name -> isName (reverse name)
+     'n' : 'm' : 'f' : '.' : name -> isName (reverse name)
      _ -> False)
 
 
