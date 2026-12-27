@@ -61,7 +61,7 @@ import qualified System.IO as IO
 import qualified System.IO.Unsafe as Unsafe
 import qualified System.FileLock as Lock
 import qualified System.FilePath as FP
-import System.FilePath ((</>), (<.>))
+import System.FilePath ((</>))
 
 import qualified File
 import qualified Firmiana.CacheName as CacheName

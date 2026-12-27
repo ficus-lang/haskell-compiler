@@ -36,6 +36,8 @@ bench/gourdon/** : -
 bench/** : bench
 # STACK-MSG: the test alone; its runtime file is under runtime/ (every C step)
 firmiana-tests/stackmsg/** : stackmsg
+# LONG-NAMES: the test alone (the codecs under src/utils and builder/ take every step)
+firmiana-tests/longnames/** : longnames
 .gitignore **/.gitignore : -
 # T5-harness: the translator and its differential harness (the compiler's own modules take every step, this one included)
 # WIN-D4b2: the server's own test first; the kernel's other modules are below it too
