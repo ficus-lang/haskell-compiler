@@ -150,14 +150,14 @@ cteProgram opts outs prog =
                    else (d' : acc, tmp', next, note : notes)
     decide cx tmp d v =
       do  body <- maybe (Left "no body") Right (mdBody d)
-          -- first: every later walk is over the written out tree, which can be exponentially larger than the value itself
+          -- `Node t1 t1`: static data takes the body as it is and refers to the objects of t1; a residual would write them out again
+          if constructionOver (rValues cx) body then Left "it only builds over other values (static data takes it as it is)" else Right ()
+          -- then, before anything walks the value: every later walk is over the written out tree, which can be exponentially larger than the value itself
           let size = sizeOf cx (coBytes opts) v
           if size > coBytes opts then Left ("the size budget (FIRMIANA_CTE_BYTES): more than " ++ show (coBytes opts) ++ " bytes") else Right ()
           if coClosures opts || not (holdsClo v) then Right () else Left "it holds a closure (FIRMIANA_CTE_CLOSURES=1 uses it)"
           let added = addedBytes (rStrings cx) (rCaps cx) v
           if added > coStrings opts then Left ("new string bytes (FIRMIANA_CTE_STRINGS): " ++ show added) else Right ()
-          -- `Node t1 t1`: static data takes the body as it is and refers to the objects of t1; a residual would write them out again
-          if constructionOver (rValues cx) body then Left "it only builds over other values (static data takes it as it is)" else Right ()
           (r, tmp') <- residual cx tmp v
           if mRep r /= mdResult d
             then Left ("the residual's class is not the value's (" ++ show (mRep r) ++ ", " ++ show (mdResult d) ++ ")")

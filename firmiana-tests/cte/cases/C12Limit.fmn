@@ -85,7 +85,7 @@ lengths =
 -- reading a value that was left alone does not make its bytes cheaper
 holdsOver : List String
 holdsOver =
-    [ overLimit, "h" ]
+    List.reverse [ "h", overLimit ]
 
 
 main : Program () () ()
