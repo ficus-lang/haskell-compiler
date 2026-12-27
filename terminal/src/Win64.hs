@@ -413,7 +413,7 @@ compileTo flag debug parts cFile exe objects linkFlags =
           do  h <- harden cc (FP.takeDirectory cFile)
               case NativeHarden._skipped h of
                 [] -> return ()
-                skipped -> IO.hPutStrLn IO.stderr ("Note: the C compiler does not take " ++ unwords skipped ++ ", so the program is built without it.")
+                skipped -> IO.hFlush IO.stdout >> IO.hPutStrLn IO.stderr ("Note: the C compiler does not take " ++ unwords skipped ++ ", so the program is built without it.")
               made <- manifestObject cc False (FP.dropExtension cFile)
               case made of
                 Left problem -> return (Left problem)

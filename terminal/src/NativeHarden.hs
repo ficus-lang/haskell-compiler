@@ -67,7 +67,7 @@ note :: Harden -> IO ()
 note h =
   case _skipped h of
     [] -> return ()
-    skipped -> IO.hPutStrLn IO.stderr ("Note: the C compiler does not take " ++ unwords skipped ++ ", so the app is built without them.")
+    skipped -> IO.hFlush IO.stdout >> IO.hPutStrLn IO.stderr ("Note: the C compiler does not take " ++ unwords skipped ++ ", so the app is built without them.")
 
 
 -- | each group alone (with `with`, the accepted compile flags, for the link groups): the accepted ones and the refused ones
