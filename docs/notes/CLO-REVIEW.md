@@ -96,6 +96,16 @@ The closure is still dropped after the call, which then is no jump, when somethi
 nothing, or has no twin), and when the call only borrows it from a variable that is dropped afterwards. An entry whose function borrows an argument
 drops that after its call. WebAssembly has no tail calls: Deep reaches 5,000 steps there, before not.
 
+Cycles (instructions), elmficCLOFIX1 against elmficINTEG37e, user mode, median of 3 on a busy machine, one code layout; outputs equal:
+
+| program | gcc | clang |
+|---|--:|--:|
+| calc | -33% (-14%) | -26% (-17%) |
+| unify | -22% (-10%) | -16% (-9%) |
+| parse_json | -30% (-10%) | -26% (-13%) |
+
+The cause was not measured. The C of calc is 2.5% larger. With `FIRMIANA_NO_CLORET=1` the C is that of before (21 compiles).
+
 **Finding 3.** The repair in UnboxCapture is also on when results are slots, so the switch compiles. **Finding 4** waits until after the beta.
 
 `firmiana-tests/clo-review/run.py` is the gate step `clorev`.
