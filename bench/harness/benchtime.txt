@@ -63,7 +63,7 @@ morphic-lisp-firmiana runs=10   # 4.1 s
 morphic-lisp-bi runs=10   # 7.5 s
 morphic-lisp-perceus runs=10   # 7.4 s
 
-[clbg]    # 82 cases, about 42 min
+[clbg]    # 84 cases, about 43 min
 clbg-binary-trees-firmiana@1 runs=10   # 3.06 s
 clbg-binary-trees-firmiana@8 runs=10   # 1.02 s
 clbg-binary-trees-c@1 runs=10   # 2.42 s
@@ -96,8 +96,10 @@ clbg-spectral-norm-rust@1 runs=10   # 0.78 s
 clbg-spectral-norm-rust@8 runs=10   # 0.19 s
 clbg-spectral-norm-haskell@1 runs=10   # 1.39 s
 clbg-spectral-norm-haskell@8 runs=10   # 0.28 s
-clbg-mandelbrot-firmiana@1 runs=5   # 16 s
-clbg-mandelbrot-firmiana@8 runs=10   # 2.02 s
+clbg-mandelbrot-firmiana@1 runs=10   # 8 s (estimate: BENCH-LANES, 8 pixels at once)
+clbg-mandelbrot-firmiana@8 runs=10   # 1.0 s (estimate)
+clbg-mandelbrot-1px-firmiana@1 runs=5   # 16 s (estimate: the time of the program before BENCH-LANES)
+clbg-mandelbrot-1px-firmiana@8 runs=10   # 2.02 s (estimate, the same)
 clbg-mandelbrot-c@1 runs=10   # 2.45 s
 clbg-mandelbrot-c@8 runs=10   # 0.39 s
 clbg-mandelbrot-rust@1 runs=10   # 1.84 s

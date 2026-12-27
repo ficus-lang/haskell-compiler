@@ -2,9 +2,13 @@ module Main exposing (main)
 
 {-| Benchmarks Game mandelbrot: a PBM (P4) bitmap. The output is binary, so it goes to
 `/dev/stdout` through `FileSystem.appendBytes` (`Console` writes text only).
+
+Eight pixels at once, one byte, in records of 8 Floats, as the reference C does with SSE2.
+`bench/clbg/mandelbrot-1px` is the same program one pixel at a time, with the same output.
 -}
 
 import Bench
+import Bitwise
 import Bytes exposing (Bytes)
 import Bytes.Encode as Encode
 import Cli
@@ -13,40 +17,71 @@ import Io
 import Task exposing (Task)
 
 
-inside : Int -> Float -> Float -> Float -> Float -> Int
-inside k cr ci zr zi =
-    let
-        zr2 =
-            zr * zr
+type alias V8 =
+    { a : Float, b : Float, c : Float, d : Float, e : Float, f : Float, g : Float, h : Float }
 
-        zi2 =
-            zi * zi
-    in
-    if zr2 + zi2 > 4 then
+
+{-| `m` holds the squared magnitudes of the step before; after 50 steps a lane that is still
+at most 4 is inside. Every 8 steps the loop stops if all lanes have escaped. An escaped lane
+overflows to NaN later, so the tests are `<= 4` and its negation, never `> 4`.
+-}
+lanes : Int -> V8 -> Float -> V8 -> V8 -> V8 -> Int
+lanes k cr ci zr zi m =
+    if k == 51 then
+        bit m.a 128 + bit m.b 64 + bit m.c 32 + bit m.d 16 + bit m.e 8 + bit m.f 4 + bit m.g 2 + bit m.h 1
+
+    else if
+        modBy 8 k == 1
+            && not (m.a <= 4)
+            && not (m.b <= 4)
+            && not (m.c <= 4)
+            && not (m.d <= 4)
+            && not (m.e <= 4)
+            && not (m.f <= 4)
+            && not (m.g <= 4)
+            && not (m.h <= 4)
+    then
         0
 
-    else if k == 0 then
-        1
+    else
+        lanes (k + 1)
+            cr
+            ci
+            { a = zr.a * zr.a - zi.a * zi.a + cr.a, b = zr.b * zr.b - zi.b * zi.b + cr.b, c = zr.c * zr.c - zi.c * zi.c + cr.c, d = zr.d * zr.d - zi.d * zi.d + cr.d, e = zr.e * zr.e - zi.e * zi.e + cr.e, f = zr.f * zr.f - zi.f * zi.f + cr.f, g = zr.g * zr.g - zi.g * zi.g + cr.g, h = zr.h * zr.h - zi.h * zi.h + cr.h }
+            { a = 2 * zr.a * zi.a + ci, b = 2 * zr.b * zi.b + ci, c = 2 * zr.c * zi.c + ci, d = 2 * zr.d * zi.d + ci, e = 2 * zr.e * zi.e + ci, f = 2 * zr.f * zi.f + ci, g = 2 * zr.g * zi.g + ci, h = 2 * zr.h * zi.h + ci }
+            { a = zr.a * zr.a + zi.a * zi.a, b = zr.b * zr.b + zi.b * zi.b, c = zr.c * zr.c + zi.c * zi.c, d = zr.d * zr.d + zi.d * zi.d, e = zr.e * zr.e + zi.e * zi.e, f = zr.f * zr.f + zi.f * zi.f, g = zr.g * zr.g + zi.g * zi.g, h = zr.h * zr.h + zi.h * zi.h }
+
+
+bit : Float -> Int -> Int
+bit magnitude value =
+    if magnitude <= 4 then
+        value
 
     else
-        inside (k - 1) cr ci (zr2 - zi2 + cr) (2 * zr * zi + ci)
+        0
 
 
-byte : Int -> Float -> Int -> Int -> Int -> Int
-byte n ci x bit acc =
-    if bit == 8 then
-        acc
+zero : V8
+zero =
+    { a = 0, b = 0, c = 0, d = 0, e = 0, f = 0, g = 0, h = 0 }
+
+
+{-| The byte of the pixels `x` to `x + 7`; bits past the width `n` are 0.
+-}
+byte : Int -> Float -> Int -> Int
+byte n ci x =
+    let
+        at j =
+            2 * toFloat (x + j) / toFloat n - 1.5
+
+        bits =
+            lanes 0 { a = at 0, b = at 1, c = at 2, d = at 3, e = at 4, f = at 5, g = at 6, h = at 7 } ci zero zero zero
+    in
+    if x + 8 <= n then
+        bits
 
     else
-        let
-            value =
-                if x + bit >= n then
-                    0
-
-                else
-                    inside 50 (2 * toFloat (x + bit) / toFloat n - 1.5) ci 0 0
-        in
-        byte n ci x (bit + 1) (acc * 2 + value)
+        Bitwise.and bits (Bitwise.shiftLeftBy (x + 8 - n) 255)
 
 
 row : Int -> Int -> Int -> List Encode.Encoder -> List Encode.Encoder
@@ -55,7 +90,7 @@ row n y x acc =
         acc
 
     else
-        row n y (x - 8) (Encode.unsignedInt8 (byte n (2 * toFloat y / toFloat n - 1) x 0 0) :: acc)
+        row n y (x - 8) (Encode.unsignedInt8 (byte n (2 * toFloat y / toFloat n - 1) x) :: acc)
 
 
 band : Int -> Int -> Int -> Bytes

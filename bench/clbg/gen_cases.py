@@ -43,6 +43,7 @@ def cases():
             if lang == "rust" and name == "regex-redux":
                 c["pool_min"] = 2     # waits on a channel inside rayon::scope: deadlocks in a pool of 1
             yield c
+    yield case("mandelbrot-1px", "firmiana", "{dir}/mandelbrot-1px", ["16000"], None, "mandelbrot")
     yield case("pidigits-gmp", "firmiana", "{dir}/pidigits-gmp", ["10000"], None, "pidigits")
 
 

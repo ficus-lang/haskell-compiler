@@ -1,0 +1,100 @@
+module Main exposing (main)
+
+{-| Benchmarks Game mandelbrot: a PBM (P4) bitmap. The output is binary, so it goes to
+`/dev/stdout` through `FileSystem.appendBytes` (`Console` writes text only).
+-}
+
+import Bench
+import Bytes exposing (Bytes)
+import Bytes.Encode as Encode
+import Cli
+import FileSystem
+import Io
+import Task exposing (Task)
+
+
+inside : Int -> Float -> Float -> Float -> Float -> Int
+inside k cr ci zr zi =
+    let
+        zr2 =
+            zr * zr
+
+        zi2 =
+            zi * zi
+    in
+    if zr2 + zi2 > 4 then
+        0
+
+    else if k == 0 then
+        1
+
+    else
+        inside (k - 1) cr ci (zr2 - zi2 + cr) (2 * zr * zi + ci)
+
+
+byte : Int -> Float -> Int -> Int -> Int -> Int
+byte n ci x bit acc =
+    if bit == 8 then
+        acc
+
+    else
+        let
+            value =
+                if x + bit >= n then
+                    0
+
+                else
+                    inside 50 (2 * toFloat (x + bit) / toFloat n - 1.5) ci 0 0
+        in
+        byte n ci x (bit + 1) (acc * 2 + value)
+
+
+row : Int -> Int -> Int -> List Encode.Encoder -> List Encode.Encoder
+row n y x acc =
+    if x < 0 then
+        acc
+
+    else
+        row n y (x - 8) (Encode.unsignedInt8 (byte n (2 * toFloat y / toFloat n - 1) x 0 0) :: acc)
+
+
+band : Int -> Int -> Int -> Bytes
+band n height number =
+    List.range (number * height) (min n ((number + 1) * height) - 1)
+        |> List.map (\y -> Encode.sequence (row n y (((n + 7) // 8 - 1) * 8) []))
+        |> Encode.sequence
+        |> Encode.encode
+
+
+write : Bytes -> Task String ()
+write bytes =
+    FileSystem.appendBytes "/dev/stdout" bytes |> Task.mapError Io.errorToString
+
+
+run : Int -> Task String ()
+run n =
+    let
+        height =
+            16
+
+        bands =
+            (n + height - 1) // height
+    in
+    write (Encode.encode (Encode.string ("P4\n" ++ String.fromInt n ++ " " ++ String.fromInt n ++ "\n")))
+        |> Task.andThen (\_ -> Bench.parMap bands (band n height))
+        |> Task.andThen writeAll
+
+
+writeAll : List Bytes -> Task String ()
+writeAll list =
+    case list of
+        [] ->
+            Task.succeed ()
+
+        b :: rest ->
+            write b |> Task.andThen (\_ -> writeAll rest)
+
+
+main : Cli.Program
+main =
+    Bench.program (Bench.argument 200 |> Task.andThen run)

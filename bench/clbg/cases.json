@@ -39,5 +39,6 @@
  {"name": "clbg-pidigits-c", "lang": "c", "threads": [1, 8], "cmd": ["{ref}/clbg/build/pidigits", "10000"], "expect_file": "{ref}/clbg/out/pidigits.txt"},
  {"name": "clbg-pidigits-rust", "lang": "rust", "threads": [1, 8], "cmd": ["{ref}/clbg/build/rust-target/release/pidigits", "10000"], "expect_file": "{ref}/clbg/out/pidigits.txt"},
  {"name": "clbg-pidigits-haskell", "lang": "haskell", "threads": [1, 8], "cmd": ["{ref}/clbg/build/haskell-bin/pidigits", "10000"], "expect_file": "{ref}/clbg/out/pidigits.txt"},
+ {"name": "clbg-mandelbrot-1px-firmiana", "lang": "firmiana", "threads": [1, 8], "cmd": ["{dir}/mandelbrot-1px", "16000"], "expect_file": "{ref}/clbg/out/mandelbrot.txt"},
  {"name": "clbg-pidigits-gmp-firmiana", "lang": "firmiana", "threads": [1, 8], "cmd": ["{dir}/pidigits-gmp", "10000"], "expect_file": "{ref}/clbg/out/pidigits.txt"}
 ]
