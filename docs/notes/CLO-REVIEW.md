@@ -30,7 +30,7 @@ elmficINTEG36, elmficHead, elmficCS9, elmficVECREC, elmficNEST1. Way round: `FIR
 | 16 bytes (`Maybe Int`) | 24 / 56 | 40 / 25 |
 
 The tested call puts the slots in a variable (`CGen/ClosureRet.hs:152`) and `returned` copies them (`CGen/ClosureSlots.hs:70`), so the C
-compiler cannot make a jump of the call. Elm itself overflows much earlier. Repair: in tail position,
+compiler cannot make a jump of the call. Repair: in tail position,
 `return fnr(..)` inside the test.
 
 **3. Low: `FIRMIANA_NO_INLINEMATCH=1` does not compile some programs** (`findings/Switch.elm`: "reference pattern variable of a struct
@@ -54,7 +54,7 @@ The reference is Elm 0.19.3, except for loops that carry closures, which Elm its
   change places.
 - **Threads** (`threads.sh`): 18 processes, closures shared and sent, 0 to 16 workers, ThreadSanitizer.
 - **Copies** (`copies.sh`): nine loops over a Vector, and the last 60 random modules.
-- **Random programs** (`fuzz.py`): about 110 modules of 14 functions each; they found 1 and 3, nothing else.
+- **Random programs** (`fuzz.py`): about 110 modules of 14 functions each: only 1 and 3.
 
 Builds: gcc and clang, ASan + UBSan, FMN_DROP_ALL, FMN_CHECK; each switch alone and all together. Not run: TinyC, WASM, the
 compiler's own source.
