@@ -19,6 +19,7 @@ import argparse, concurrent.futures as cf, json, os, re, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__)); TESTS = os.path.dirname(HERE); ROOT = os.path.dirname(TESTS)
 CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "--", "timeout", "-k", "5"]
+CC = "tcc" if shutil.which("tcc") else "gcc"      # the quick one: outputs are compared, not times
 LINE = "Firmiana: an internal check refused an optimisation: "
 KINDS = ["", "r", "s", "p", "v", "u", "d", "n", "o", "q", "i", "k", "c", "l", "f", "w", "a", "h", "g", "t"]
 SAYS = {"h": "hoist check:", "g": "range guard check:", "t": "stride guard check:"}      # every other kind: "rc check:"
@@ -102,7 +103,7 @@ class Program:
             if text is None: self.out[key] = "no C"; return self.out[key]
             if key and text == self.without("")[3]: self.out[key] = self.runs(""); return self.out[key]
             open(os.path.join(self.dir, "p.c"), "w").write(text)
-            p = subprocess.run(["gcc", "-std=c99", "-O1", "-w", "-ffp-contract=off", "p.c", "-o", "p", "-lm", "-lpthread"], cwd=self.dir, capture_output=True, text=True)
+            p = subprocess.run([CC, "-std=c99", "-O1", "-w", *([] if CC == "tcc" else ["-ffp-contract=off"]), "p.c", "-o", "p", "-lm", "-lpthread"], cwd=self.dir, capture_output=True, text=True)
             self.out[key] = p.stderr[-800:] if p.returncode else self.t.sh(["./p"], self.dir, self.home, 120)
         return self.out[key]
 

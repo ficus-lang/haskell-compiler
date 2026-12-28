@@ -245,7 +245,14 @@ def native(say, captured, dos, wenv, exe, ref, mingw, home_src, work, short=Fals
             root = os.path.join(top, "root"); root = os.path.join(root, "z" * 100, "z" * (236 - len(dos(root)) - 102)); write_project(root, files)
             g = win(["run", "src/Echo.fmn", "--"] + words, root, {}, lines)
             say(g[:2] == w[:2], "native: fmn run in a folder of 236 characters: the C file has more than 260", show(g))
-        elif not short:
+        else:
+            # CHECK-FALLBACK: fmn.exe starts itself again without the pass that a planted fault is in: the arguments, stdin and the exit code go through two programs
+            line = "Firmiana: an internal check refused an optimisation: "
+            f = {"FIRMIANA_RC_MUTATE": "0", "FMN_STRICT_CHECKS": ""}
+            g = win(args, d, f, lines); say(g[:2] == w[:2] and g[2].count(line) == 1 and g[2].endswith("the end\n"), "native: fmn run after a refusal of an internal checker: as on Linux, and the line", show(g, w))
+            g = win(["make", main, "--output=x.c"], d, dict(f, FMN_STRICT_CHECKS="1")); say(g[0] == 1 and "rc check:" in g[2] and line not in g[2], "native: the same with FMN_STRICT_CHECKS=1: refused", show(g))
+            say(not left(), "native: a refusal leaves no file behind", repr(left()))
+            if short: continue
             g = win(["run", "src/Broken.fmn"], d); say(g[0] == 1 and g[1] == "" and "TYPE MISMATCH" in g[2], "native: fmn run of a program that does not compile", show(g))
 
     if "test" in parts:
