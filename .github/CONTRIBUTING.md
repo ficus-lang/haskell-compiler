@@ -13,30 +13,17 @@ FMN=$(cabal list-bin exe:fmn)
 
 ## Tests
 
-These run on Linux from a plain clone. You need gcc, clang, Python 3, GNU time and `systemd-run --user`. `w64lit` also needs node; `casesw` needs node, wasmtime and wasi-sdk.
-
-First make a package home for the tests (`init` asks a question, answer `y`; it downloads packages):
+From a plain clone, in about an hour on 16 threads, with 8 GB of memory:
 
 ```sh
-export FIRMIANA_HOME="$HOME/fmn-test-home"
-mkdir -p "$HOME/fmn-first" && (cd "$HOME/fmn-first" && "$FMN" init)
+bash firmiana-tests/gates.sh --level1
 ```
 
-Then, from the repository's folder:
+This needs Linux on x86-64, gcc, clang 22 or older with its sanitizer runtime (compiler-rt), Python 3, node and npm. Some steps also need tcc, GMP's development files, or wasi-sdk with wasmtime; without them they are reported as skipped. `STEPS="examples known" bash firmiana-tests/gates.sh --level1` runs only those steps. The names are in `firmiana-tests/level1/steps.txt`.
 
-```sh
-sh runtime/test.sh
-H=$FIRMIANA_HOME S=$PWD/firmiana-tools/safe T=firmiana-tests
-python3 $T/playground/help_check.py --firmiana "$FMN"
-for t in lettime g30 bigmod err7 compat1; do python3 $T/$t/run.py --elm "$FMN" --elm-home "$H"; done
-python3 $T/w64lit/run.py --elm "$FMN" --safe $S --elm-home "$H"
-python3 $T/effects_e1.py --elm "$FMN" --elm-home "$H"
-python3 $T/e1_review.py --elm "$FMN" --elm-home "$H" --targets
-python3 $T/fbip_check.py --elm "$FMN" --elm-home "$H" --safe $S
-WASI_SDK_PATH=/opt/wasi-sdk python3 $T/casesw/run.py --elm "$FMN" --safe $S --elm-home "$H" --wasm
-```
+The first run downloads Elm 0.19.3 and the packages the tests use into `~/.cache/firmiana/level1`, and npm packages for the browser tests. Where there is a systemd user manager, test programs run under a memory limit; elsewhere they run without one.
 
-Other tests under `firmiana-tests/` still need files that are not in this repository.
+The maintainers run the full set of tests before a merge; much of it needs files that are not in this repository.
 
 ## The rule for output
 

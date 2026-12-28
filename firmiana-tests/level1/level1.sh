@@ -2,8 +2,8 @@
 # level1.sh -- the Level 1 gate steps from a plain clone: those that need nothing beside this repository, the compiler and
 # the usual tools, on a machine with 8 GB, in about an hour.
 #   bash firmiana-tests/gates.sh --level1 [COMPILER]       (default: BIN, else the one of `cabal list-bin exe:fmn`)
-# Needs gcc, clang (22 or older, with its sanitizer runtime), python3, node and npm; tcc and wasi-sdk with wasmtime for
-# some steps, which are reported as skipped without them.
+# Needs gcc, clang (22 or older, with its sanitizer runtime), python3, node and npm; tcc, GMP, and wasi-sdk with wasmtime
+# for some steps, which are reported as skipped without them.
 # The steps and their expected counts are in steps.txt beside this script; the step commands themselves are those of
 # gates.sh.  home.py fetches the package home and Elm 0.19.3 once (LEVEL1_HOME, default ~/.cache/firmiana/level1).
 # Env: STEPS="a b" (some of the steps of steps.txt), GATES_MINFREE_GB (default 3), LEVEL1_LOG (default level1.log under TMPDIR).
@@ -42,17 +42,23 @@ STEPS= ; NOTES= ; SKIPPED=0
 for s in ${WANT:-$ALL}; do
   case " $ALL " in *" $s "*) ;; *) echo "level1: $s is not a step of $L/steps.txt"; exit 2 ;; esac
   need=$(sed -n "s/^step $s;.*  needs: //p" "$L/steps.txt")
-  if { [ "$need" = wasm ] && [ $WASM = 0 ]; }; then SKIPPED=$((SKIPPED+1)); NOTES="$NOTES
-level1: skipped $s: needs wasi-sdk and wasmtime"
-  elif { [ "$need" = tcc ] && ! command -v tcc > /dev/null; }; then SKIPPED=$((SKIPPED+1)); NOTES="$NOTES
-level1: skipped $s: needs tcc"
+  lack=
+  for n in $need; do
+    case $n in
+      wasm) [ $WASM = 1 ] || lack="wasi-sdk and wasmtime" ;;
+      tcc)  command -v tcc > /dev/null || lack=tcc ;;
+      gmp)  pkg-config --exists gmp 2> /dev/null || lack="GMP's development files and pkg-config" ;;
+    esac
+  done
+  if [ -n "$lack" ]; then SKIPPED=$((SKIPPED+1)); NOTES="$NOTES
+level1: skipped $s: needs $lack"
   else STEPS="$STEPS $s"; fi
 done
 STEPS=${STEPS# }
 [ -n "$STEPS" ] || { echo "level1: nothing to run$NOTES"; exit 2; }
 # the counts for this machine
 if [ $WASM = 1 ]; then cp "$L/steps.txt" "$T/counts.txt"
-else sed 's/(expected: .*)  without wasi-sdk: \(.*\)$/(expected: \1)/' "$L/steps.txt" > "$T/counts.txt"; fi
+else sed 's/(expected: .*  without wasi-sdk: \(.*\)$/(expected: \1)/' "$L/steps.txt" > "$T/counts.txt"; fi
 # the name gates-subset.sh is the one gates.sh lets run more than five steps (as nq and this list do)
 python3 "$R/firmiana-tests/affected.py" script --gates "$R/firmiana-tests/gates.sh" --steps "$STEPS" --w "$T/ws" --r "$T/ws/repo" > "$T/gates-subset.sh" || exit 2
 export GATES_MINFREE_GB=${GATES_MINFREE_GB:-3}
