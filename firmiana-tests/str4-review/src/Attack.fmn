@@ -259,6 +259,95 @@ walk t acc =
 
 
 
+again : Tree -> String -> String
+again t x =
+    case t of
+        Node l s _ ->
+            case t of
+                Node _ w r ->
+                    (s ++ x) ++ w ++ walk l "" ++ walk r s
+
+                Leaf w ->
+                    w
+
+        Leaf s ->
+            s ++ x
+
+
+maybe2 : Maybe String -> String -> String
+maybe2 m x =
+    case m of
+        Just v ->
+            (case m of
+                Just w ->
+                    w ++ x
+
+                Nothing ->
+                    x
+            )
+                ++ v
+
+        Nothing ->
+            x
+
+
+heads : List String -> String
+heads l =
+    case l of
+        a :: more ->
+            case more of
+                b :: _ ->
+                    (a ++ b) ++ String.concat l ++ String.join a more
+
+                [] ->
+                    a ++ String.join a l
+
+        [] ->
+            ""
+
+
+swap : Tree -> Tree
+swap t =
+    case t of
+        Node l s r ->
+            Node (swap r) (s ++ "/") (swap l)
+
+        Leaf s ->
+            Leaf ("<" ++ s)
+
+
+cells : Int -> String
+cells k =
+    let
+        tree =
+            Node (Leaf (mk k)) (mk (k + 1)) (Node (Leaf (mk (k + 2))) (mk (k + 3)) (Leaf "end"))
+
+        m =
+            Just (mk (k + 4))
+
+        l =
+            [ mk (k + 5), mk (k + 6), "c" ]
+    in
+    shows
+        [ again tree "x"
+        , again (Node (Leaf (mk (k + 7))) (mk (k + 8)) (Leaf (mk (k + 9)))) "y"
+        , again (swap (swap tree)) "z"
+        , walk (swap tree) ""
+        , walk (swap (swap (swap (Node (Leaf (mk (k + 10))) (mk (k + 11)) (Leaf (mk (k + 12))))))) (mk (k + 13))
+        , maybe2 m "a"
+        , maybe2 (Just (mk (k + 14))) "b"
+        , maybe2 (Maybe.map (\v -> v ++ "c") m) "d"
+        , heads l
+        , heads [ mk (k + 15), mk (k + 16) ]
+        , heads [ mk (k + 17) ]
+        , heads (List.map (\x -> x ++ "!") l)
+        , walk tree ""
+        , Maybe.withDefault "" m
+        , shows l
+        ]
+
+
+
 -- 4. views
 
 
@@ -827,6 +916,8 @@ tests =
     , ( "order", \_ -> order 30 )
     , ( "fields", \_ -> fields 7 )
     , ( "fields", \_ -> fields 38 )
+    , ( "cells", \_ -> cells 9 )
+    , ( "cells", \_ -> cells 28 )
     , ( "views", \_ -> views 11 )
     , ( "views", \_ -> views 32 )
     , ( "joins", \_ -> joins 13 )
