@@ -2,7 +2,9 @@
 -- EXPECT-1 (docs/notes/EXPECT-1.md): the pragmas `{-# EXPECT expression #-}`, also in the spelling `{- # EXPECT expression # -}`
 -- that elm-format writes.
 --
--- A pragma is a block comment that is not inside another comment or a literal. `fmn make` does not read them: only the builds of
+-- A pragma is a block comment that is not inside another comment or a literal. A comment on the left margin that begins like one
+-- (`{-#` or `{- #`, a word starting with EXPECT in any case) and is not well formed is an error of `fmn test` (`issues`); the
+-- builds of `fmn test` read it as white space where its end can be told (`repair`). `fmn make` does not read them: only the builds of
 -- `fmn test` (Build.parseFor, told by the environment variable `variable`) add to each module, after parsing, one function per
 -- EXPECT pragma. It returns [] when the expression holds, else the values to print:
 --
@@ -20,6 +22,9 @@ module Parse.Expect
   ( Kind(..)
   , Pragma(..)
   , find
+  , issues
+  , mentions
+  , repair
   , variable
   , valueName
   , hasExpectations
@@ -32,6 +37,7 @@ module Parse.Expect
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Char8 as BS8
 import qualified Data.ByteString.UTF8 as BU
+import qualified Data.Char as Char
 import qualified Data.List as List
 import Data.Word (Word8)
 
@@ -77,10 +83,60 @@ data Pragma =
 -- | the pragmas of a source file, in their order
 find :: BS.ByteString -> [Pragma]
 find source =
+  [ p | Good p <- scan source ]
+
+
+-- | the comments that begin like a pragma on the left margin and are none: line, what is wrong
+issues :: BS.ByteString -> [(Int, String)]
+issues source =
+  [ (line, why) | Bad line why _ <- scan source ]
+
+
+-- | the source with white space for each comment of `issues` that does not end where its writer ends it (it ends early, or
+-- runs on) and would take the module with it. Lines stay where they are
+repair :: BS.ByteString -> BS.ByteString
+repair source =
+  List.foldl' blank source [ range | Bad _ _ (Just range) <- scan source ]
+  where
+    blank text (from, to) =
+      let
+        (before, rest) = BS.splitAt from text
+        (inside, after) = BS.splitAt (to - from) rest
+      in
+      BS.concat [ before, BS.map (\c -> if c == 0x0A then c else 0x20) inside, after ]
+
+
+-- | the line of the first text that begins like a pragma, wherever it is: also in a comment or a string
+mentions :: BS.ByteString -> Maybe Int
+mentions source =
+  go 0 1
+  where
+    go i line
+      | i >= BS.length source = Nothing
+      | BS.index source i == 0x0A = go (i + 1) (line + 1)
+      | beginsPragma i = Just line
+      | otherwise = go (i + 1) line
+
+    beginsPragma i =
+      let
+        hash = skipWhile source (== 0x20) (i + 2)
+        wordStart = skipWhile source isSpaceByte (hash + 1)
+      in
+      byte source i == 0x7B && byte source (i + 1) == 0x2D && byte source hash == 0x23
+      && map Char.toUpper (BS8.unpack (BS.take 6 (BS.drop wordStart source))) == "EXPECT"
+
+
+data Found
+  = Good Pragma
+  | Bad Int String (Maybe (Int, Int))     -- line, what is wrong, what `repair` blanks
+
+
+scan :: BS.ByteString -> [Found]
+scan source =
   walk source 0 1 1 []
 
 
-walk :: BS.ByteString -> Int -> Int -> Int -> [Pragma] -> [Pragma]
+walk :: BS.ByteString -> Int -> Int -> Int -> [Found] -> [Found]
 walk source i row col found
   | i >= BS.length source = reverse found
   | otherwise =
@@ -92,19 +148,12 @@ walk source i row col found
         next (lineEnd source i)
       else if c == 0x7B && byte source (i + 1) == 0x2D then        -- {-
         let
-          j = commentEnd source (i + 2) 1
+          (j, this) = comment source i row col
           (row', col') = advance source i j row col
-          more = case pragma source i j row col of
-                   Just p -> p : found
-                   Nothing -> found
         in
-        walk source j row' col' more
-      else if c == 0x22 then                                       -- "
-        if byte source (i + 1) == 0x22 && byte source (i + 2) == 0x22
-          then next (tripleEnd source (i + 3))
-          else next (quoteEnd source 0x22 (i + 1))
-      else if c == 0x27 then                                       -- '
-        next (quoteEnd source 0x27 (i + 1))
+        walk source j row' col' (maybe found (: found) this)
+      else if c == 0x22 || c == 0x27 then                          -- " '
+        next (literalEnd source i)
       else if c == 0x5B && BS.isPrefixOf glsl (BS.drop i source) then
         next (shaderEnd source (i + 6))
       else
@@ -138,14 +187,24 @@ lineEnd source i =
   if i >= BS.length source || BS.index source i == 0x0A then i else lineEnd source (i + 1)
 
 
--- | after the `-}` that closes a comment; block comments nest
-commentEnd :: BS.ByteString -> Int -> Int -> Int
+-- | after the `-}` that closes a comment; block comments nest. Nothing: it is not closed
+commentEnd :: BS.ByteString -> Int -> Int -> Maybe Int
 commentEnd source i depth
-  | i >= BS.length source = i
+  | i >= BS.length source = Nothing
   | byte source i == 0x2D && byte source (i + 1) == 0x7D =
-      if depth == 1 then i + 2 else commentEnd source (i + 2) (depth - 1)
+      if depth == 1 then Just (i + 2) else commentEnd source (i + 2) (depth - 1)
   | byte source i == 0x7B && byte source (i + 1) == 0x2D = commentEnd source (i + 2) (depth + 1)
   | otherwise = commentEnd source (i + 1) depth
+
+
+-- | after the literal that begins with the quote at `i`
+literalEnd :: BS.ByteString -> Int -> Int
+literalEnd source i =
+  let quote = byte source i
+  in
+  if quote == 0x22 && byte source (i + 1) == 0x22 && byte source (i + 2) == 0x22
+    then tripleEnd source (i + 3)
+    else quoteEnd source quote (i + 1)
 
 
 -- | after the closing quote of a string or character literal (or at the end of its line, when it has none)
@@ -173,27 +232,108 @@ shaderEnd source i
   | otherwise = shaderEnd source (i + 1)
 
 
--- | is the comment from `open` to `end` (after its `-}`) a pragma? `{-#` or `{- #`, a word, the expression, `#` before the `-}`
-pragma :: BS.ByteString -> Int -> Int -> Int -> Int -> Maybe Pragma
-pragma source open end row col =
+-- | the comment whose `{-` is at `open`: where to read on, and what it is when it is, or begins like, a pragma. A pragma is
+-- `{-#` or `{- #`, a word, the expression, `#` before the `-}`
+comment :: BS.ByteString -> Int -> Int -> Int -> (Int, Maybe Found)
+comment source open row col =
   let
+    closed = commentEnd source (open + 2) 1
+    end = maybe (BS.length source) id closed
     hash = skipWhile source (== 0x20) (open + 2)
-    close = backWhile source isSpaceByte (end - 3)
     wordStart = skipWhile source isSpaceByte (hash + 1)
-    wordEnd = skipWhile source isWordByte wordStart
-    word = BS.take (wordEnd - wordStart) (BS.drop wordStart source)
-    textStart = min close (skipWhile source isSpaceByte wordEnd)
-    textStop = backWhile source isSpaceByte (close - 1) + 1
-    (textRow, textCol) = advance source open textStart row col
-    make kind = Just (Pragma kind row col textRow textCol (BS.take (textStop - textStart) (BS.drop textStart source)))
+    wordEnd = skipWhile source isNameByte wordStart
+    word = BS8.unpack (BS.take (wordEnd - wordStart) (BS.drop wordStart source))
+    kind = lookup word [ ("EXPECT", Expect), ("EXPECT_CRASH", ExpectCrash), ("EXPECT_OUTPUT", ExpectOutput) ]
+
+    hashEnd e =           -- a `#` before the `-}` that ends at `e`
+      let close = backWhile source isSpaceByte (e - 3)
+      in
+      byte source (e - 2) == 0x2D && byte source (e - 1) == 0x7D && byte source close == 0x23 && close > hash
+
+    separated =
+      isSpaceByte (byte source wordEnd)
+      || maybe False (\c -> hashEnd c && wordEnd == backWhile source isSpaceByte (c - 3)) closed
+
+    pragma k c =
+      let
+        close = backWhile source isSpaceByte (c - 3)
+        textStart = min close (skipWhile source isSpaceByte wordEnd)
+        textStop = backWhile source isSpaceByte (close - 1) + 1
+        (textRow, textCol) = advance source open textStart row col
+      in
+      Good (Pragma k row col textRow textCol (BS.take (textStop - textStart) (BS.drop textStart source)))
+
+    bad why =
+      (end, Just (Bad row why Nothing))
   in
-  if byte source (end - 2) /= 0x2D || byte source (end - 1) /= 0x7D then Nothing
-  else if byte source hash /= 0x23 || byte source close /= 0x23 || close <= hash then Nothing
-  else if not (isSpaceByte (byte source wordEnd) || wordEnd == close) then Nothing
-  else if word == ascii "EXPECT" then make Expect
-  else if word == ascii "EXPECT_CRASH" then make ExpectCrash
-  else if word == ascii "EXPECT_OUTPUT" then make ExpectOutput
-  else Nothing
+  if byte source hash /= 0x23 then
+    (end, Nothing)
+  else if col /= 1 then                   -- not on the left margin: a pragma, else a plain comment
+    ( end
+    , case (kind, closed) of
+        (Just k, Just c) | hashEnd c && separated -> Just (pragma k c)
+        _ -> Nothing
+    )
+  else if not ("EXPECT" `List.isPrefixOf` map Char.toUpper word) then
+    (end, Nothing)
+  else
+    case kind of
+      Nothing ->
+        bad ("`" ++ word ++ "` is not a pragma: write EXPECT, EXPECT_CRASH or EXPECT_OUTPUT")
+
+      Just _ | not separated && wordEnd < BS.length source && maybe True (\c -> wordEnd < c - 2) closed ->
+        bad ("a space is needed after " ++ word)
+
+      Just k ->
+        let
+          AsCode codeEnd inLiteral token = asCode source wordEnd False False
+          apart e why = (e, Just (Bad row why (Just (open, e))))        -- the writer's end is not the comment's
+          cause literal = if inLiteral then literal else "a `{-` or `-}` in this pragma has no partner"
+        in
+        case (codeEnd, closed) of
+          (Just e, Just c) | c < e ->
+            apart e (cause "a `-}` in a string ends the comment early: write the text in two parts, \"-\" ++ \"}\"")
+
+          (Just e, _) | closed /= Just e ->
+            apart e (cause "a `{-` in a string opens a second comment: write the text in two parts, \"{\" ++ \"-\"")
+
+          (_, Nothing) ->
+            bad "this pragma is not finished: it needs `#-}` at its end"
+
+          (_, Just c)
+            | not (hashEnd c) -> bad "this comment ends at a `-}` with no `#` before it: a pragma ends with `#-}`"
+            | not token -> bad "this pragma has no expression"
+            | otherwise -> (end, Just (pragma k c))
+
+
+data AsCode =
+  AsCode
+    (Maybe Int)     -- after the first `#-}` that no literal or comment holds
+    Bool            -- a literal before it holds `{-` or `-}`
+    Bool            -- something besides comments and white space is before it
+
+
+-- | from `i`, read as code and not as a comment, to where the writer of a pragma ends it
+asCode :: BS.ByteString -> Int -> Bool -> Bool -> AsCode
+asCode source i inLiteral token
+  | i >= BS.length source = stop
+  | c == 0x23 && byte source close == 0x2D && byte source (close + 1) == 0x7D = AsCode (Just (close + 2)) inLiteral token
+  | c == 0x2D && d == 0x7D = stop                                   -- `-}` without `#`
+  | c == 0x7B && d == 0x2D = maybe stop (\j -> asCode source j inLiteral token) (commentEnd source (i + 2) 1)
+  | c == 0x2D && d == 0x2D = asCode source (lineEnd source i) inLiteral token
+  | c == 0x22 || c == 0x27 =
+      let
+        j = literalEnd source i
+        text = BS.take (j - i) (BS.drop i source)
+        holds = BS.isInfixOf (ascii "{-") text || BS.isInfixOf (ascii "-}") text
+      in
+      asCode source j (inLiteral || holds) True
+  | otherwise = asCode source (i + 1) inLiteral (token || not (isSpaceByte c || c == 0x09))
+  where
+    c = byte source i
+    d = byte source (i + 1)
+    close = skipWhile source isSpaceByte (i + 1)
+    stop = AsCode Nothing inLiteral token
 
 
 ascii :: String -> BS.ByteString
@@ -206,9 +346,9 @@ isSpaceByte c =
   c == 0x20 || c == 0x0A || c == 0x0D
 
 
-isWordByte :: Word8 -> Bool
-isWordByte c =
-  (c >= 0x41 && c <= 0x5A) || c == 0x5F
+isNameByte :: Word8 -> Bool
+isNameByte c =
+  (c >= 0x41 && c <= 0x5A) || (c >= 0x61 && c <= 0x7A) || (c >= 0x30 && c <= 0x39) || c == 0x5F
 
 
 skipWhile :: BS.ByteString -> (Word8 -> Bool) -> Int -> Int

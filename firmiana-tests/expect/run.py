@@ -55,7 +55,36 @@ BAD = [
     ("unknown name", "nope 1 == 2", "NAMING ERROR"),
     ("syntax", "value ==", "-- "),
     ("trailing text", "value == 1 )", "-- "),
-    ("empty", "", "-- "),
+]
+
+# EXPECT-FIX: comments on the left margin that begin like a pragma and are none. Module: (file, source after the header).
+# Every module but Unfinished and Hidden still parses for `fmn test`, so its other pragmas run
+HEAD = "module %s exposing (value)\n\n\nvalue =\n    \"v\"\n\n\n"
+GOOD = "{-# EXPECT value == \"v\" #-}\n"
+WRONG = [
+    ("Open.elm", '{-# EXPECT value == "{-" #-}\n{-# EXPECT value /= "{" ++ "-" #-}\n' + GOOD),
+    ("Early.fmn", '{-# EXPECT value == "-}" #-}\n{-# EXPECT value /= "-" ++ "}" #-}\n' + GOOD),
+    ("Words.elm", '{-# EXPECTS value == "v" #-}\n{- # Expect value == "v" # -}\n{-# EXPECT(value == "v") #-}\n'
+                  '{-# EXPECT #-}\n{-# EXPECT value == "v" -}\n{-# EXPECT -- nothing #-}\n'
+                  + '  {-# EXPECTS indented #-}\n{- {-# EXPECTS in a comment #-} -}\n'
+                  + 'other =\n    "{-# EXPECTS in a string #-}"\n' + GOOD),
+    ("Unfinished.elm", GOOD + '{-# EXPECT value == "v"\n'),
+    ("Hidden.elm", "{- to do\n\n" + GOOD),
+]
+OPEN = 'a `{-` in a string opens a second comment: write the text in two parts, "{" ++ "-"'
+EARLY = 'a `-}` in a string ends the comment early: write the text in two parts, "-" ++ "}"'
+NOPARSE = "this module does not parse, so its expectations are not run; `fmn make src/%s` shows why"
+UNFINISHED = "this pragma is not finished: it needs `#-}` at its end"
+WORD = "`%s` is not a pragma: write EXPECT, EXPECT_CRASH or EXPECT_OUTPUT"
+# kind: (module, [(line, message)])
+KINDS = [
+    ("{- in a string", "Open.elm", [(8, OPEN)]),
+    ("-} in a string", "Early.fmn", [(8, EARLY)]),
+    ("misspelt, no space, empty, no #", "Words.elm",
+     [(8, WORD % "EXPECTS"), (9, WORD % "Expect"), (10, "a space is needed after EXPECT"), (11, "this pragma has no expression"),
+      (12, "this comment ends at a `-}` with no `#` before it: a pragma ends with `#-}`"), (13, "this pragma has no expression")]),
+    ("unfinished", "Unfinished.elm", [(9, UNFINISHED), (9, NOPARSE % "Unfinished.elm")]),
+    ("does not parse", "Hidden.elm", [(10, NOPARSE % "Hidden.elm")]),
 ]
 
 
@@ -208,6 +237,29 @@ def main():
     check("compile errors as JSON", r.returncode == 1 and '"compile-errors"' in r.stderr and r.stdout == "", (r.returncode, r.stdout, r.stderr))
     r = fmn(ill, "make", "src/Bad.elm", "--output=/dev/null")
     check("make ignores an ill-typed pragma", r.returncode == 0, (r.returncode, r.stderr))
+
+    wrong = os.path.join(tmp, "wrong")
+    write(os.path.join(wrong, "elm.json"), open(os.path.join(HERE, "project", "elm.json")).read())
+    for name, body in WRONG:
+        write(os.path.join(wrong, "src", name), HEAD % name.split(".")[0] + body)
+    r = fmn(wrong, "test", "--report=json")
+    rep = report(r)
+    got = rep.get("results", [])
+    for kind, name, expected in KINDS:
+        have = sorted((e["line"], e["message"]) for e in got if e["status"] == "error" and e["path"] == "src/" + name)
+        check("error: " + kind, have == sorted(expected), rep.get("bad") or (have, r.stderr))
+    passed = sorted(e["path"] for e in got if e["status"] == "pass")
+    check("errors: the other expectations run", passed == sorted(["src/Early.fmn"] * 2 + ["src/Open.elm"] * 2 + ["src/Words.elm"])
+          and [rep.get(k) for k in ("passed", "failed", "crashed", "errors")] == [5, 0, 0, 11], (passed, rep))
+    r = fmn(wrong, "test")
+    check("errors: exit code and text", r.returncode == 2 and "ERROR src/Open.elm:8: " + OPEN in r.stdout
+          and "expect: 5 passed, 0 failed, 0 crashed, 11 errors" in r.stdout, (r.returncode, r.stdout, r.stderr))
+    for name, _ in WRONG:
+        if name != "Hidden.elm":
+            os.remove(os.path.join(wrong, "src", name))
+    r = fmn(wrong, "test")
+    check("errors: nothing but one that does not parse", r.returncode == 2 and "ERROR src/Hidden.elm:10: " in r.stdout
+          and "expect: 0 passed, 0 failed, 0 crashed, 1 error" in r.stdout, (r.returncode, r.stdout, r.stderr))
 
     shutil.rmtree(tmp, ignore_errors=True)
     print("expect: %d ok, %d failures" % (ok, bad))

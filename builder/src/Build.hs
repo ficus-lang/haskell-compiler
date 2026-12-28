@@ -856,12 +856,14 @@ isFmnCode path =
 parseFor :: FilePath -> Parse.ProjectType -> B.ByteString -> IO (Either Syntax.Error Src.Module)
 parseFor path projectType source =
   do  fmn <- isFmnCode path
-      result <- ElmStrict.parse (isFmnPath path) (ElmStrict.isElmModule fmn) projectType source
+      -- EXPECT-1: a build of `fmn test` reads some pragmas that are not well formed as white space (Parse.Expect.repair)
+      testing <- Environment.lookupEnv Expect.variable
+      let written = if maybe False (not . null) testing then Expect.repair source else source
+      result <- ElmStrict.parse (isFmnPath path) (ElmStrict.isElmModule fmn) projectType written
       -- Ficcus (PRELUDE-1): the soft prelude import of the built-in `Vector` in a `.fmn` module (Canonicalize.Environment.PreludeVector)
       -- (BITOPS) and the one of the bitwise operators (Canonicalize.Environment.PreludeBits)
       let parsed = if isFmnPath path then fmap (PreludeBits.addSoftImport source . PreludeVector.addSoftImport source) result else result
       -- EXPECT-1: in a build of `fmn test`, the functions of the module's EXPECT pragmas (Parse.Expect)
-      testing <- Environment.lookupEnv Expect.variable
       case (testing, parsed) of
         (Just (_ : _), Right modul) -> Expect.inject (isFmnPath path) (ElmStrict.isElmModule fmn) source modul
         _ -> return parsed
