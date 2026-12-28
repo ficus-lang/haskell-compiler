@@ -101,6 +101,8 @@ step t1c4r;  # (expected: t1c4r: >=144 runs, t1c4r gui: >=78 runs, 0 failed x2)
 step mtf1;
 step mtf2;
 step effects-e1;  # (expected: effects_e1: all ok)
+step e1review;  # (expected: e1_review: all ok)
+step e1p;  # (expected: e1p_measure: all ok)
 step e1pr;  # (expected: e1p_review: all ok, >=2 target rows)
 step e2review;  # (expected: all ok (the three example modes must agree)
 step rcfaults;  # (expected: total >=2000 mutations, 0 missed
