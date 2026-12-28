@@ -576,7 +576,7 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                           -- CHECK-FALLBACK: Known went on without its result (its own closed check): said, or an error with FMN_STRICT_CHECKS=1
                           let knownFell = rcMode && lookup "closed-check-fallback" knownCounters == Just 1
                           Task.io (Timings.settle knownFell)
-                          unclosed <- if knownFell then Task.io (CheckFallback.knownFell style) else return []
+                          unclosed <- if knownFell then Task.io CheckFallback.knownFell else return []
                           if null unclosed then return () else failWith unclosed
                           knownCounted <- Task.io (Timings.counts countersOn knownCounters)
                           -- FIRMIANA_KNOWN_DUMP=text (debugging): print the clones of Known's output whose definition name contains the text

@@ -34,6 +34,7 @@ import qualified System.Environment as Env
 import qualified System.Exit as Exit
 import qualified System.IO as IO
 import System.IO.Unsafe (unsafePerformIO)
+import qualified System.Mem as Mem
 import qualified System.Process as Proc
 
 import qualified CommandIO
@@ -220,10 +221,19 @@ restart msgs =
           do  IO.hFlush IO.stdout
               keep <- Env.lookupEnv "FMN_KEEP_FAULTS"
               if keep == Just "1" then return () else mapM_ unset faults
+              shrink
               dev <- DevBuild.get
               let first = suspects msgs
               let rest = filter (\group -> _key group `notElem` map _key first) passes
               attempts (filter (\group -> not (dev && _inDev group)) (first ++ rest) ++ [ everything ])
+
+
+-- | this process waits beside a child that needs as much memory as it had itself: what the refused build left is given back to the system.
+-- GHC keeps a share of its heap that shrinks with each collection
+shrink :: IO ()
+shrink =
+  do  writeIORef knownRef False
+      mapM_ (\() -> Mem.performMajorGC) (replicate 12 ())
 
 
 attempts :: [Group] -> IO ()
@@ -279,10 +289,12 @@ unset name =
 -- THE LINE
 
 
--- | the C of the program is accepted: in a child, the line that names the pass
+-- | the C of the program is accepted: the line for each pass that it was made without
 report :: Reporting.Style -> IO ()
 report style =
-  do  retry <- marker
+  do  fell <- readIORef knownRef
+      if fell then writeIORef knownRef False >> Reporting.note style (line knownName) else return ()
+      retry <- marker
       case retry of
         Just (Marker key _ _) -> mapM_ (Reporting.note style . line . _name) (filter ((== key) . _key) (everything : generator : passes))
         Nothing -> return ()
@@ -294,13 +306,20 @@ line name =
   ++ ". Your program was compiled without it. Please report this, with the output of the same command under FMN_STRICT_CHECKS=1."
 
 
--- | the pass Known checks its own result and goes on without it: the same line, or with FMN_STRICT_CHECKS=1 the errors to stop with
-knownFell :: Reporting.Style -> IO [String]
-knownFell style =
+-- | the pass Known checked its own result and goes on without it: `report` says so when the program is accepted (a refused run says nothing).
+-- With FMN_STRICT_CHECKS=1 the result: the errors to stop with
+knownFell :: IO [String]
+knownFell =
   do  strict <- isStrict
       if strict
         then return [ "closed check: the result of the pass " ++ knownName ++ " has free variables (FIRMIANA_KNOWN_CHECK=1 lists them)" ]
-        else Reporting.note style (line knownName) >> return []
+        else writeIORef knownRef True >> return []
+
+
+{-# NOINLINE knownRef #-}
+knownRef :: IORef Bool
+knownRef =
+  unsafePerformIO (newIORef False)
 
 
 -- | `fmn run`, before the program starts: its environment is the one that the user gave
