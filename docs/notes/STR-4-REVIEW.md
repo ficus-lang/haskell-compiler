@@ -50,7 +50,7 @@ The numbers are those of the review list in STR-4.md.
 | 4. views: a text and its view in one `++` (either side, with and without a second owner), two views of one text in a `join` with a third as the separator, a queue, a stack, `uncons` and append | `Attack.views` | right; the parent is cut only when the view is its one holder |
 | 5. `join` takes a string out of the list: a shared tail behind it and before it, the string twice, as the separator, behind the eighth cell, a list used again | `Attack.joins` | right; a cell with two owners stops the search |
 | 6. strings in a Dict, Array, Set, Maybe; a model that grows over 3,000 updates and keeps old texts | `Attack.boxes`, `App` | right |
-| 7. threads: a text that 18 processes hold, texts moved in messages with their room, as views, in lists, over 2 MB, out of the sender's cache | `Threads`, `threads.sh` | 84 runs, 0 to 16 workers, 6 builds: the output of one thread without STR-4; no report from ThreadSanitizer, ASan or FMN_CHECK |
+| 7. threads: a text that 18 processes hold, texts moved in messages with their room, as views, in lists, over 2 MB, out of the sender's cache; a short text the receiver owns; a list that dies in `join` | `Threads`, `threads.sh` | 84 runs, 0 to 16 workers, 6 builds: the output of one thread without STR-4; no report from ThreadSanitizer, ASan or FMN_CHECK |
 | 9. top level strings and lists, lifted constants, `++` on lists | `Attack.tops` | a global is never consumed: 0 calls in the C give a literal or a global to a consuming operand |
 | 10. structs taken apart: an arm that returns the tuple whole, one that uses no part, `as p`, one text in both parts, two parts in one `++`, a struct in a struct, a tuple in a tuple | `Attack.parts` | right, no part dropped twice or lost |
 | 11. a step function that is passed, partly applied, composed, kept in a list and called directly | `Attack.values` | right |
@@ -74,13 +74,14 @@ and right; a consumed one borrowed; a `join` that consumes a list it was lent; a
 |---|---|
 | `run.py --fault all` (the two programs by hand) | 24 of 24 |
 | `faults.sh` (random programs, seeds 1 to 16; the six it missed again on seeds 17 to 64) | 18 of 24, then 3 more: **21 of 24** |
-| `threads.sh … FAULT` (owner, crossed cell, cache, parent of a view, two of `join`, left over bytes) | FOUND_THR of 7 |
+| `threads.sh … FAULT` (owner, a short text in a cell that crossed, cache, parent of a view, two of `join`, left over bytes), 20 runs each | 7 of 7, each by 20 of 20 runs |
 
 **The random programs do not reach three paths**: no seed of 64 found the cache that keeps its count, the parent of a view taken with a second
 owner, or the copy of an overlap in the wrong direction. Three more were found by 1 to 3 seeds of 48 only (the room test, a list cell with two
 owners in `join`, a count not taken). For those six the 392 random programs prove little; the programs by hand find each of them.
 
-The first version of `Attack.fmn` missed three: the cell's bytes used without the owner test (it had no short text with two owners), overlap
+The first version of `Threads.fmn` found two of its seven (owner, parent of a view): it lent the texts of a message where it meant to own them,
+and its stale cache was right by luck. It now walks those paths. The first version of `Attack.fmn` missed three: the cell's bytes used without the owner test (it had no short text with two owners), overlap
 with a second owner (no text with room for its view), and a slide that leaves the NUL behind. I added programs for the first two. The third
 is no fault my programs can see (below).
 
