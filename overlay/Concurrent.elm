@@ -4,9 +4,10 @@ effect module Concurrent where { command = MyCmd, subscription = MySub } exposin
     , channel, toAddress, listen, sendCmd
     )
 
-{-| Firmiana T1a (docs/T1-THREADING-DESIGN.md T1-D2 to T1-D6; docs/attach/T1A-NOTES.md): green processes with typed mailboxes on the
-scheduler of the run time, one thread. Every operation is a `Task`; run them with `Task.perform` / `Task.attempt` from `init` or
-`update`, or inside a process. Importable from `.fmn` modules only.
+{-| Firmiana T1a (docs/T1-THREADING-DESIGN.md T1-D2 to T1-D6; docs/attach/T1A-NOTES.md): green processes with typed mailboxes on
+the scheduler of the run time: worker threads in native programs, one thread in JavaScript, WebAssembly and with tcc. Every
+operation is a `Task`; run them with `Task.perform` / `Task.attempt` from `init` or `update`, or inside a process. Importable from
+`.fmn` modules only.
 
     spawn         : run a task as a process; its result is `Done a`, its failure `Failed err`, a kill `Killed`
     spawnWith     : the same, the body gets its own `Mailbox` (only the body may receive from it)
@@ -19,10 +20,10 @@ scheduler of the run time, one thread. Every operation is a `Task`; run them wit
     listen        : a subscription to a channel (a message nobody listens to is dropped)
     sendCmd       : `send` as a command of `update`
 
-Order: messages from one sender to one address arrive in the order they were sent. `spawn`, `send` and `kill` never yield: a spawned
-process starts when the current one waits or ends. A process runs until it waits (receive, await, a `Process.sleep` or another task of
-the run time) or ends. A process that waits forever does not keep the program alive. Messages of channels reach `update` only through
-this module's effect manager, so the model keeps one writer.
+Order: messages from one sender to one address arrive in the order they were sent. `spawn`, `send` and `kill` never yield. With
+several threads a new process can start at once; with one, it starts when the current one waits or ends. A process runs until it
+waits (receive, await, a `Process.sleep` or another task of the run time) or ends. A process that waits forever does not keep the
+program alive. Messages of channels reach `update` only through this module's effect manager, so the model keeps one writer.
 
 The module is added to the source directories of every build (Firmiana.Mono.Concurrent); a module `Concurrent` of the project wins. The
 types are run time objects (the constructors below are never built: they mark the types as built-ins). The functions of the section
