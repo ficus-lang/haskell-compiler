@@ -65,7 +65,11 @@ export GATES_MINFREE_GB=${GATES_MINFREE_GB:-3}
 LOG=${LEVEL1_LOG:-${TMPDIR:-/tmp}/level1.log}
 t0=$(date +%s)
 BIN="$T/ws/bin/fmn" bash "$T/gates-subset.sh" 2>&1 | tee "$LOG"
-V=$(python3 "$R/firmiana-tests/gateverdict.py" --log "$LOG" --steps "$STEPS" --gates "$T/counts.txt" --expected "$L/exempt.txt" \
+# one leg of a step left out because a tool or folder is missing: named in the summary, the rest of the step is judged
+PART='^(SKIP .*\(WASI_SDK_PATH is not set\)|SKIP comparison with gui-host pack: |stackmsg: SKIP Windows )'
+PARTS=$(PART="$PART" awk '/^=== /{ s = $2 } $0 ~ ENVIRON["PART"] { sub(/^[a-z0-9-]+: /, ""); print "level1: partly skipped " s ": " $0 }' "$LOG")
+sed -E "s/$PART/(left out) &/" "$LOG" > "$T/judged.log"
+V=$(python3 "$R/firmiana-tests/gateverdict.py" --log "$T/judged.log" --steps "$STEPS" --gates "$T/counts.txt" --expected "$L/exempt.txt" \
     --failre "$(sed -n "s/^FAILRE='\(.*\)'\$/\1/p" "$R/nq/run.sh")" --end "$(date +%T)")
 rc=$?
 echo "$V" | sed 's/^/--- verdict: /'
@@ -73,5 +77,6 @@ bad=$(echo "$V" | grep -Ec '^[a-z0-9-]+ (fail|missing) ')
 [ "$bad" -eq 0 ] || rc=1
 echo "$V" | awk '$2 != "pass" && NF { print "level1: FAILED " $0 }'
 [ -z "$NOTES" ] || echo "${NOTES:1}"      # without the leading newline
+[ -z "$PARTS" ] || echo "$PARTS"
 echo "level1: $(echo "$STEPS" | wc -w) steps run, $bad failed, $SKIPPED skipped, $((($(date +%s) - t0) / 60)) minutes; log $LOG"
 exit $rc

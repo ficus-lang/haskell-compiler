@@ -23,7 +23,7 @@ step longnames;  # (expected: longnames: >=43 checks, 0 failed; 37 without WASI_
 step attach-wasm;  needs: wasm
 step webhtml;  # (expected: webhtml: >=38 cases, 0 failed)  needs: wasm
 step wasmsize;  needs: wasm
-step guiapp;  # (expected: guiapp: >=80 checks (GUI-R3c: "allow" and the wrappers' elm/json rule), 0 failed; 48 with SKIP without that host; run.py --run adds 2: the app under headless weston)  needs: wasm
+step guiapp;  # (expected: guiapp: >=78 checks (GUI-R3c: "allow" and the wrappers' elm/json rule), 0 failed; 48 with SKIP without that host; run.py --run adds 2: the app under headless weston)  needs: wasm
 step webhttp;  # (expected: webhttp: >=19 cases, 0 failed; FIX-dist: HCmd, a WASM command with Http exits 1 with "Http needs the browser host; run the generated index.html" under wasmtime and node:wasi)  needs: wasm
 step webfile;  # (expected: webfile: >=16 cases, 0 failed)  needs: wasm
 step gui-cmd;  # (expected: gui-cmd: >=32 checks, 0 failed)
@@ -69,6 +69,6 @@ step t1c4;  # (expected: t1c4: >=209 runs, 0 failed)
 step effects-e1;  # (expected: effects_e1: all ok)
 step err7;  # (expected: >=7 cases, 0 differ)
 step bigmod;  # (expected: bigmod: >=5 checks, 0 failed)
-step stackmsg;  # (expected: stackmsg: >=95 checks, 0 failed)
+step stackmsg;  # (expected: stackmsg: >=94 checks, 0 failed)
 step playground;  # (expected: playground: >=136 checks, 0 failed, playground-packages: >=53 checks, 0 failed, picker: >=70 checks, 0 failed)
 step help;  # (expected: help: 0 failed)
