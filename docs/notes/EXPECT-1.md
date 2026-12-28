@@ -12,18 +12,21 @@ hold `{-` or `-}` even in a string, as in any block comment.
 
 ## How the expression gets into the module (choice: declarations added after parsing)
 In the builds of `fmn test` only (environment variable `FIRMIANA_EXPECT_BUILD`), `Build.parseFor` calls `Parse.Expect.inject`
-for the modules of the project. It adds, per pragma, an exported function:
+for the modules of the project. It adds, per pragma, an exported function that returns `[]` when the expression holds:
 
-    fmnExpect1 () = if <expression> then [] else [ Debug.toString <left>, Debug.toString <right> ]   -- a comparison
-    fmnExpect1 () = if <expression> then [] else [ Debug.toString () ]                              -- anything else
+    fmnExpect1 () = (\a b -> if a == b then [] else [ Debug.toString a, Debug.toString b ]) <left> <right>   -- a comparison
+    fmnExpect1 () = (\a -> if a then [] else [ Debug.toString () ]) <expression>                             -- anything else
 
 - The expression is parsed from a copy of its text placed at its own line and column, so every report points at the pragma.
-- A comparison: exactly one of `== /= < > <= >=` and no `&& || <| |>` outside parentheses. A failure evaluates the sides again.
-- When a module fails to compile, it is compiled once more with the `else` branches emptied, and those errors are shown, so each
-  error appears once and reads as the user wrote it.
-- Names: `fmnExpect` and the `Debug` alias get an `X` appended while the source holds that text.
+- A comparison: exactly one of `== /= < > <= >=` and no `&& || <| |>` outside parentheses. Each side is evaluated once.
+- The C back end tells the nodes of a module apart by their regions (`Type.Recorder`), so no expression is used twice, and the
+  added lambda is parsed from text placed after the last line of the file.
+- When such a module fails to compile, it is compiled once more as `if <expression> then [] else []`, and those errors are
+  shown: each appears once and reads as the user wrote it.
+- Names: `fmnExpect…` and the `Debug` alias get an `X` appended while the source holds that text.
 
-`fmn make` and `fmn run` never set the variable: same C and JavaScript as without the pragmas (gate step `expect`).
+`fmn make` and `fmn run` never set the variable: same C and JavaScript as without the pragmas (gate step `expect`), and as the base compiler gives. The only new work in `make`
+is one look at the environment per module (instructions of a small `make` within 0.02% of elmficINTEG38).
 
 ## Choices
 - **Files searched:** the source directories and `tests/`; with file or folder arguments, those only.
