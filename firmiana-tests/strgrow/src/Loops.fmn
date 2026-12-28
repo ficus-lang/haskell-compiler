@@ -1,0 +1,320 @@
+module Loops exposing (Flags, R, run)
+
+-- STR-4: strings built in a loop. Every function takes the number of steps first. growth/Turns.fmn measures them, Grow.fmn compares short runs with
+-- Elm. `rec2` has both orders of the fields, `viewR` and `viewL` an operand that is a view of the other, `owners` keeps the old string at each
+-- step (it copies at each step, by design), `keep` only at four of them. Slice 3: `fold...`, `concat...` and `join...` have the string in a fold;
+-- `foldName` a named function that other calls give a string they keep, `foldIf` an arm without `++`. Slice 4: `foldTuple` a pattern variable;
+-- Pairs.fmn has the other tuples, triples and records.
+
+import Dict exposing (Dict)
+import Pairs
+
+
+type alias R =
+    { n : Int, s : String }
+
+
+type alias Flags =
+    { shape : String, n : Int }
+
+
+append : Int -> String -> String
+append n s =
+    if n <= 0 then
+        s
+
+    else
+        append (n - 1) (s ++ "abcdefgh")
+
+
+prepend : Int -> String -> String
+prepend n s =
+    if n <= 0 then
+        s
+
+    else
+        prepend (n - 1) ("abcdefgh" ++ s)
+
+
+both : Int -> String -> String
+both n s =
+    if n <= 0 then
+        s
+
+    else
+        both (n - 1) ("(abc" ++ s ++ "def)")
+
+
+foldApp : Int -> String -> String
+foldApp n s =
+    List.foldl (\i acc -> acc ++ String.fromInt i ++ ",") s (List.range 1 n)
+
+
+concatF : Int -> String -> String
+concatF n s =
+    List.foldl (\i acc -> String.concat [ acc, String.fromInt i, "," ]) s (List.range 1 n)
+
+
+joinF : Int -> String -> String
+joinF n s =
+    List.foldl (\i acc -> String.join "," [ acc, String.fromInt i ]) s (List.range 1 n)
+
+
+foldPre : Int -> String -> String
+foldPre n s =
+    List.foldl (\i acc -> String.fromInt i ++ "," ++ acc) s (List.range 1 n)
+
+
+foldR : Int -> String -> String
+foldR n s =
+    List.foldr (\i acc -> "<" ++ acc ++ String.fromInt i ++ ">") s (List.range 1 n)
+
+
+foldIf : Int -> String -> String
+foldIf n s =
+    List.foldl
+        (\i acc ->
+            if String.isEmpty acc then
+                String.fromInt i
+
+            else if modBy 3 i == 0 then
+                acc
+
+            else
+                acc ++ ", " ++ String.fromInt i
+        )
+        s
+        (List.range 1 n)
+
+
+line : Int -> String -> String
+line i text =
+    text ++ String.fromInt i ++ "\n"
+
+
+wrap : String -> String
+wrap s =
+    "(" ++ s ++ ")"
+
+
+foldName : Int -> String -> String
+foldName n s =
+    let
+        head =
+            wrap s
+    in
+    List.foldl line head (List.range 1 n) ++ line 7 head ++ wrap head ++ head
+
+
+foldTuple : Int -> String -> String
+foldTuple n s =
+    Tuple.first (List.foldl (\i ( acc, k ) -> ( acc ++ String.fromInt k, k + i )) ( s, 0 ) (List.range 1 n))
+
+
+concatLast : Int -> String -> String
+concatLast n s =
+    List.foldl (\i acc -> String.concat [ String.fromInt i, ",", acc ]) s (List.range 1 n)
+
+
+joinMid : Int -> String -> String
+joinMid n s =
+    List.foldl (\i acc -> String.join "-" [ "(", acc, String.fromInt i, ")" ]) s (List.range 1 n)
+
+
+rec : Int -> R -> R
+rec n r =
+    if n <= 0 then
+        r
+
+    else
+        rec (n - 1) { r | s = r.s ++ "abcdefgh", n = r.n + 1 }
+
+
+rec2 : Int -> { a : String, b : String } -> { a : String, b : String }
+rec2 n r =
+    if n <= 0 then
+        r
+
+    else if modBy 2 n == 0 then
+        rec2 (n - 1) { r | a = r.a ++ "abcd", b = "xy" ++ r.b }
+
+    else
+        rec2 (n - 1) { b = r.b ++ "xy", a = "abcd" ++ r.a }
+
+
+double : Int -> String -> String
+double n s =
+    if String.length s >= n then
+        s
+
+    else
+        double n (s ++ s)
+
+
+viewR : Int -> String -> String
+viewR n s =
+    if n <= 0 then
+        s
+
+    else
+        viewR (n - 1) (s ++ String.right 300 s)
+
+
+viewL : Int -> String -> String
+viewL n s =
+    if n <= 0 then
+        s
+
+    else
+        viewL (n - 1) (String.left 300 s ++ s)
+
+
+keep : Int -> Int -> String -> List String -> List String
+keep every n s old =
+    if n <= 0 then
+        s :: old
+
+    else if modBy every n == 0 then
+        keep every (n - 1) (s ++ "abcdefgh") (s :: old)
+
+    else
+        keep every (n - 1) (s ++ "abcdefgh") old
+
+
+dict : Int -> Dict Int String -> Dict Int String
+dict n d =
+    if n <= 0 then
+        d
+
+    else
+        dict (n - 1) (Dict.update (modBy 2 n) (Maybe.map (\s -> s ++ "abcdefgh")) d)
+
+
+owners : Int -> String -> String -> Int -> Int
+owners n old s acc =
+    if n <= 0 then
+        acc + String.length old + String.length s
+
+    else
+        owners (n - 1) s (s ++ "abcdefgh") (acc + String.length old)
+
+
+readEnd : Int -> String -> String
+readEnd n s =
+    if n <= 0 then
+        s
+
+    else if String.endsWith "h" s then
+        readEnd (n - 1) (s ++ "abcdefgh")
+
+    else
+        readEnd (n - 1) (s ++ "h")
+
+
+index : Int -> String -> String
+index n s =
+    if n <= 0 then
+        s
+
+    else if String.right 1 s == "é" then
+        index (n - 1) (s ++ "abcdefé")
+
+    else
+        index (n - 1) (s ++ "é")
+
+
+cons : Int -> String -> String
+cons n s =
+    if n <= 0 then
+        s
+
+    else
+        cons (n - 1) (String.cons 'a' s)
+
+
+hash : String -> Int
+hash s =
+    String.foldl (\c h -> modBy 1000003 (h * 31 + Char.toCode c)) 7 s + String.length s
+
+
+run : Flags -> Int
+run f =
+    case f.shape of
+        "append" ->
+            hash (append f.n "")
+
+        "prepend" ->
+            hash (prepend f.n "")
+
+        "both" ->
+            hash (both f.n "")
+
+        "foldApp" ->
+            hash (foldApp f.n "")
+
+        "concatF" ->
+            hash (concatF f.n "")
+
+        "joinF" ->
+            hash (joinF f.n "")
+
+        "foldPre" ->
+            hash (foldPre f.n "")
+
+        "foldR" ->
+            hash (foldR f.n "")
+
+        "foldIf" ->
+            hash (foldIf f.n "")
+
+        "foldName" ->
+            hash (foldName f.n "")
+
+        "foldTuple" ->
+            hash (foldTuple f.n "")
+
+        "concatLast" ->
+            hash (concatLast f.n "")
+
+        "joinMid" ->
+            hash (joinMid f.n "")
+
+        "rec" ->
+            hash (rec f.n { n = 0, s = "" }).s
+
+        "dict" ->
+            Dict.foldl (\_ s h -> h + hash s) 0 (dict f.n (Dict.fromList [ ( 0, "" ), ( 1, "" ) ]))
+
+        "owners" ->
+            owners f.n "" "" 0
+
+        "rec2" ->
+            let
+                r =
+                    rec2 f.n { a = "", b = "" }
+            in
+            hash r.a + hash r.b
+
+        "double" ->
+            hash (double (8 * f.n) "abcdefg")
+
+        "viewR" ->
+            hash (viewR (f.n // 8) (String.repeat 50 "abcdefgh"))
+
+        "viewL" ->
+            hash (viewL (f.n // 8) (String.repeat 50 "abcdefgh"))
+
+        "keep" ->
+            List.sum (List.map hash (keep (f.n // 4 + 1) f.n "" []))
+
+        "readEnd" ->
+            hash (readEnd f.n "")
+
+        "index" ->
+            hash (index f.n "")
+
+        "cons" ->
+            hash (cons f.n "")
+
+        _ ->
+            hash (Pairs.run f.shape f.n)

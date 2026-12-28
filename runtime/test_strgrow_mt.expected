@@ -1,0 +1,13 @@
+ok   a long string has room
+ok   it moves with its room
+ok   its deep copy has none
+ok   and it grows after the move
+ok   held by the sender: marked shared
+ok   a shared text is copied
+ok   also with one count left
+ok   the position cache lets go
+ok   a short cell that crossed
+ok   is copied, not filled past its end
+ok   nothing live
+ok   threads: the sender's text never changes, the workers' strings are right
+ok   nothing live at the end

@@ -37,7 +37,7 @@ import qualified Firmiana.Mono.VecView as VecView
 import qualified Firmiana.Mono.MtSelect as MtSelect
 import qualified Firmiana.Mono.MtSched as MtSched
 import qualified Firmiana.Mono.MtSites as MtSites
-import Firmiana.Mono.CRuntime (bytesRuntime, closureRuntime, closureRuntimeMt, fdlibmRuntime, ffiRuntime, ffiRuntimeMt, ffiVecRuntime, ffiVecRuntimeMt, jsArrayRuntime, jsArrayRuntimeMt, jsonRuntime, listRuntime, platformRuntime, portsRuntime, prelude, preludeMt, schedRuntime, regexRuntime, vdomRuntime, vdomDiffRuntime, vdomDiffRuntimeMt, sizedRuntime, sortRuntime, sortRuntimeMt, stringRuntime, stringRuntimeMt, vectorRuntime, vectorRuntimeMt, vectorViewRuntime)
+import Firmiana.Mono.CRuntime (bytesRuntime, closureRuntime, closureRuntimeMt, fdlibmRuntime, ffiRuntime, ffiRuntimeMt, ffiVecRuntime, ffiVecRuntimeMt, jsArrayRuntime, jsArrayRuntimeMt, jsonRuntime, listRuntime, platformRuntime, portsRuntime, prelude, preludeMt, schedRuntime, regexRuntime, vdomRuntime, vdomDiffRuntime, vdomDiffRuntimeMt, sizedRuntime, sortRuntime, sortRuntimeMt, stringRuntime, stringRuntimeMt, strGrowRuntime, strGrowRuntimeMt, strGrowJoinRuntime, vectorRuntime, vectorRuntimeMt, vectorViewRuntime)
 import Firmiana.Mono.Program (Shape(..), programShape)
 import Firmiana.Mono.ManagerOrder (Entry)
 import Firmiana.Mono.ManagerTable (Slot(..), managerSlots, mapPairs)
@@ -243,6 +243,8 @@ assemble mt rcMode info root byId0 final extras =
                     ++ (if any (`List.isInfixOf` body) ["fmn_sz_", "FMN_SZ_"] then sizedRuntime ++ "\n" else "")
                     ++ (if any (`List.isInfixOf` body) ["fmn_ja_", "fmn_json_", "fmn_jd_", "fmn_port_", "fmn_vdom_", "fmn_file_"] then MtMode.pick mt jsArrayRuntime jsArrayRuntimeMt ++ "\n" else "")
                     ++ (if any (`List.isInfixOf` body) ["fmn_us_", "fmn_pk_", "fmn_json_", "fmn_jd_", "fmn_port_", "fmn_bytes_", "fmn_re_", "fmn_vdom_", "fmn_file_"] then MtMode.pick mt stringRuntime stringRuntimeMt ++ "\n" else "")
+                    ++ (if any (`List.isInfixOf` body) ["fmn_str_append_", "fmn_us_join_r("] then MtMode.pick mt strGrowRuntime strGrowRuntimeMt ++ "\n" else "")     -- STR-4
+                    ++ (if "fmn_us_join_r(" `List.isInfixOf` body then strGrowJoinRuntime ++ "\n" else "")
                     -- the kernels of elm/json and elm/bytes, after the runtimes they are written with
                     ++ (if any (`List.isInfixOf` body) ["fmn_json_", "fmn_jd_", "fmn_port_", "fmn_vdom_", "fmn_file_"] then jsonRuntime ++ "\n" else "")     -- WEB-file: descriptions are JSON
                     ++ (if "fmn_bytes_" `List.isInfixOf` body then bytesRuntime ++ "\n" else "")

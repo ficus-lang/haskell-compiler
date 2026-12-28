@@ -240,6 +240,7 @@ sigTable =
       , ("elm/core:String.length", "b"), ("elm/core:String.slice", "ssb"), ("elm/core:String.cons", "sb"), ("elm/core:String.join", "bb")
       , ("elm/core:String.words", "b"), ("elm/core:String.toUpper", "b"), ("elm/core:String.toLower", "b"), ("elm/core:String.map", "bb")
       , ("elm/core:String.foldl", "bob"), ("elm/core:String.foldr", "bob"), ("elm/core:String.fromList", "b")
+      , ("firmiana:String.appendL", "ob"), ("firmiana:String.appendR", "bo"), ("firmiana:String.appendLR", "oo"), ("firmiana:String.joinR", "bo")     -- STR-4 (Firmiana.Mono.StrAppend)
       , ("elm/core:String.append", "bb"), ("elm/core:String.contains", "bb"), ("elm/core:String.startsWith", "bb")
       , ("elm/core:String.endsWith", "bb"), ("elm/core:String.indexes", "bb"), ("elm/core:String.indices", "bb")
       , ("elm/core:String.split", "bb"), ("elm/core:String.lines", "b"), ("elm/core:String.reverse", "b"), ("elm/core:String.trim", "b")

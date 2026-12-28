@@ -1,0 +1,11 @@
+ok   random operations
+ok   append
+ok   prepend
+ok   both ends
+ok   queue
+ok   join
+ok   a view of the left operand
+ok   a view of the right operand
+ok   keepcopy
+ok   live 0
+FMN_DROP_ALL: 0 objects checked, 0 bad, 0 live after the free

@@ -1,0 +1,182 @@
+module App exposing (main)
+
+-- REV-4: a model with strings that grow over many updates (the runtime holds the model between the steps), messages that carry texts and
+-- views of the model's texts, and the passes before the Rc pass: lists that are fused, nested records, reads next to the append.
+
+import Array exposing (Array)
+import Dict exposing (Dict)
+import Task
+
+
+type alias Inner =
+    { s : String, name : String }
+
+
+type alias Model =
+    { log : String, pair : ( String, Int ), inner : Inner, queue : String, old : List String, arr : Array String, steps : Int }
+
+
+type Msg
+    = Add String
+    | Pre String
+    | Echo
+    | Cut
+    | Keep
+    | Both String String
+    | Done
+
+
+sum : String -> Int
+sum s =
+    String.foldl (\c h -> modBy 1000003 (h * 31 + Char.toCode c)) 7 s
+
+
+show : String -> String
+show s =
+    String.fromInt (String.length s) ++ ":" ++ String.left 5 s ++ "~" ++ String.right 5 s ++ "#" ++ String.fromInt (sum s)
+
+
+mk : Int -> String
+mk k =
+    String.fromInt k ++ String.repeat (20 + modBy 40 k) (if modBy 2 k == 0 then "abcdefghij" else "ab€déf中hi") ++ "."
+
+
+send : Msg -> Cmd Msg
+send m =
+    Task.perform identity (Task.succeed m)
+
+
+next : Model -> Msg
+next m =
+    if m.steps > 3000 then
+        Done
+
+    else
+        case modBy 13 m.steps of
+            0 ->
+                Pre (String.fromInt m.steps)
+
+            3 ->
+                Echo
+
+            5 ->
+                Cut
+
+            7 ->
+                Keep
+
+            9 ->
+                Both (String.right 4 m.log) (String.dropLeft (String.length m.queue - 300) m.queue)
+
+            11 ->
+                Add (String.dropLeft 1 m.log |> String.left 7)
+
+            _ ->
+                Add (String.fromInt m.steps ++ "é")
+
+
+update : Msg -> Model -> ( Model, Cmd Msg )
+update msg m0 =
+    let
+        m =
+            { m0 | steps = m0.steps + 1 }
+
+        go model =
+            ( model, send (next model) )
+    in
+    case msg of
+        Add x ->
+            go { m | log = m.log ++ x, pair = step x m.pair, inner = { s = m.inner.s ++ x ++ m.inner.name, name = m.inner.name }, queue = String.dropLeft 1 m.queue ++ x }
+
+        Pre x ->
+            go { m | log = x ++ m.log, pair = ( x ++ Tuple.first m.pair, String.length (Tuple.first m.pair) ), arr = Array.set 0 (Maybe.withDefault "" (Array.get 0 m.arr) ++ x) m.arr }
+
+        Echo ->
+            go { m | log = m.log ++ String.right 300 m.log, inner = nest m.inner, queue = String.concat [ String.right 250 m.queue, "|", String.left 3 m.log ] }
+
+        Cut ->
+            go { m | log = String.dropLeft (String.length m.log // 2) m.log ++ "c", old = List.take 3 m.old }
+
+        Keep ->
+            go { m | old = m.log :: Tuple.first m.pair :: List.take 4 m.old, log = m.log ++ "k" }
+
+        Both x y ->
+            go { m | log = String.join x [ m.log, y, m.queue ], queue = y ++ x, pair = ( String.concat [ "<", Tuple.first m.pair, ">" ], Tuple.second m.pair + String.length y ) }
+
+        Done ->
+            let
+                _ =
+                    Debug.log "model" (String.join " " (List.map show ([ m.log, Tuple.first m.pair, m.inner.s, m.inner.name, m.queue ] ++ m.old ++ Array.toList m.arr)))
+
+                _ =
+                    Debug.log "passes" (passes 9)
+            in
+            ( m, Cmd.none )
+
+
+step : String -> ( String, Int ) -> ( String, Int )
+step x ( s, n ) =
+    ( s ++ x, n + 1 )
+
+
+nest : Inner -> Inner
+nest i =
+    { i | s = String.right 280 i.s ++ i.name ++ String.fromInt (String.length i.s) }
+
+
+type alias Outer =
+    { inner : Inner, tag : String, count : Int }
+
+
+{-| what the passes before the Rc pass move: fused lists, nested updates, reads beside the append -}
+passes : Int -> String
+passes k =
+    let
+        s =
+            mk k
+
+        t =
+            mk (k + 1)
+
+        o =
+            { inner = { s = mk (k + 2), name = mk (k + 3) }, tag = mk (k + 4), count = 0 }
+
+        o2 =
+            List.foldl (\x acc -> { acc | inner = { s = acc.inner.s ++ x ++ acc.tag, name = acc.inner.name }, count = acc.count + String.length acc.inner.s }) o [ "a", s, "b" ]
+
+        o3 =
+            List.foldl (\x acc -> let i = acc.inner in { acc | inner = { i | s = i.s ++ x }, tag = x ++ acc.tag, count = String.length i.s + String.length acc.tag }) o2 [ "c", t, "d" ]
+
+        d =
+            List.foldl (\i acc -> Dict.insert i (Maybe.withDefault s (Dict.get (i - 1) acc) ++ String.fromInt i) acc) Dict.empty (List.range 1 20)
+    in
+    String.join " "
+        [ show (String.concat (List.map (\x -> x ++ s) [ s, t, "x" ]))
+        , show (String.join s (List.map (\x -> s ++ x) (List.filter (\x -> String.length x > 0) [ t, "", s ])))
+        , show (List.foldl (++) s (List.map (\i -> String.fromInt i ++ t) (List.range 1 9)))
+        , show (List.foldr (++) t (List.indexedMap (\i x -> String.fromInt i ++ x) [ s, t, s ]))
+        , show (String.concat (List.concatMap (\x -> [ x, s ]) [ t, "y", t ]))
+        , show (List.range 1 40 |> List.map String.fromInt |> List.foldl (\x acc -> acc ++ x ++ String.right 1 acc) (mk (k + 5)))
+        , show (List.range 1 40 |> List.foldl (\i ( acc, n ) -> ( acc ++ String.fromInt (n + i), n + String.length acc )) ( mk (k + 6), 0 ) |> Tuple.first)
+        , show (String.fromList (String.toList (s ++ "!")) ++ String.pad 300 '*' (String.left 9 t) ++ String.padLeft 250 ' ' "r" ++ "z")
+        , show (String.words (String.join " " [ s, t, s ]) |> List.map (\w -> w ++ ".") |> String.concat)
+        , show (String.lines (String.join "\n" [ s, t ]) |> List.foldl (\l acc -> acc ++ l ++ "/") "")
+        , show o2.inner.s
+        , show o3.inner.s
+        , show o3.tag
+        , String.fromInt o3.count
+        , show o.inner.s
+        , show (String.concat (Dict.values d))
+        , show (Debug.toString ( s ++ "q", [ t ++ "r" ] ))
+        , show s
+        , show t
+        ]
+
+
+main : Program () Model Msg
+main =
+    Platform.worker
+        { init = \_ -> ( { log = mk 1, pair = ( mk 2, 0 ), inner = { s = mk 3, name = "n" }, queue = mk 4, old = [], arr = Array.fromList [ mk 5, mk 6 ], steps = 0 }, send (Add "start") )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

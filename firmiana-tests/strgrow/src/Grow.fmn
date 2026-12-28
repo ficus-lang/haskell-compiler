@@ -1,0 +1,312 @@
+module Grow exposing (main)
+
+-- STR-4 (Firmiana.Mono.Rc.StrGrow): `++` that consumes its operands. Every shape of Loops.fmn with a few sizes, then single calls (also of Pairs.fmn): which operand
+-- dies, which is used again. No cut goes through a character above U+FFFF. Output equal to Elm's (expected/strgrow.out).
+
+import Loops
+import Pairs
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( (), always Cmd.none (tests ()) )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
+
+
+tests : () -> List ( String, Int )
+tests _ =
+    List.map (\s -> Debug.log "shape" ( s, List.sum (List.map (\n -> Loops.run { shape = s, n = n }) [ 0, 1, 2, 7, 40, 300, 1001 ]) ))
+        [ "append", "prepend", "both", "foldApp", "concatF", "joinF", "foldPre", "foldR", "foldIf", "foldName", "foldTuple", "concatLast", "joinMid", "rec", "rec2", "dict", "owners", "keep", "double", "viewR", "viewL", "readEnd", "index", "cons" ]
+        ++ List.map (\s -> Debug.log "pairs" ( s, List.sum (List.map (\n -> Loops.run { shape = s, n = n }) [ 0, 1, 2, 7, 40, 300, 1001 ]) ))
+            [ "tupCase", "tupLet", "tupIf", "tupName", "tupEta", "tupParts", "tupMap", "tupMix", "tupConcat", "tupJoin", "tupTwo", "triple", "tripleName", "recLit", "recPat", "recName", "loopStep", "loopParts", "loopCase", "kept", "lenAfter", "first", "inner" ]
+        ++ List.map one [ "", "é", String.repeat 40 "abcdefg", String.repeat 90 "añ中ü€" ]
+
+
+show : String -> String
+show s =
+    String.fromInt (String.length s) ++ ":" ++ String.left 4 s ++ "~" ++ String.right 6 s
+
+
+one : String -> ( String, Int )
+one text =
+    let
+        n =
+            String.length text
+
+        fresh k =
+            String.repeat k "xy" ++ text
+
+        lines =
+            [ show (twice (fresh 1))
+            , show (usedAfter (fresh 2))
+            , show (branch (n > 3) (fresh 3))
+            , show (branch (n <= 3) (fresh 3))
+            , show (pair ( fresh 1, fresh 2 ))
+            , show (field { a = fresh 1, b = fresh 2 })
+            , show (fieldBoth { a = fresh 1, b = fresh 2 })
+            , show (fieldTwice { a = fresh 1, b = fresh 2 })
+            , show (fieldAndRecord { a = fresh 1, b = fresh 2 })
+            , show (nested { r = { a = fresh 1, b = fresh 2 }, n = n })
+            , show (generic (fresh 1) (fresh 2))
+            , show (List.foldr (++) "" [ fresh 1, "", fresh 2, text ])
+            , show (List.foldl (++) "" [ fresh 1, "", fresh 2, text ])
+            , show (String.join "" (List.map ((++) (fresh 1)) [ "p", text ]))
+            , show (String.join "" (List.map (\x -> x ++ fresh 1) [ "p", text ]))
+            , show (cut (fresh 30))
+            , show (cutBoth (fresh 30))
+            , show (maybe (Just (fresh 5)))
+            , show (maybe Nothing)
+            , show (literal (fresh 1))
+            , show (constant ++ constant)
+            , show (position (fresh 150))
+            , show (lazyUse (fresh 9) 3)
+            , show (text ++ "")
+            , show ("" ++ text)
+            , show (joins (fresh 60) (fresh 1))
+            , show (joinSelf (fresh 40))
+            , show (listAgain [ fresh 50, "b", fresh 2 ])
+            , show (tailShared (fresh 70) (fresh 3))
+            , show (partial (fresh 30))
+            , show (callers (fresh 30))
+            , show (mutual (n + 5) (fresh 1))
+            , show (String.join "" [])
+            , show (String.join (fresh 40) [ fresh 80 ])
+            , show (String.concat [ String.dropLeft 1 (fresh 200), fresh 1 ])
+            , show (viewAndText (fresh 200))
+            ]
+                ++ List.map show (Pairs.lines text)
+    in
+    Debug.log "one" ( String.join " " lines, n )
+
+
+constant : String
+constant =
+    String.repeat 50 "const"
+
+
+twice : String -> String
+twice s =
+    let
+        t =
+            s ++ s
+    in
+    t ++ t
+
+
+usedAfter : String -> String
+usedAfter s =
+    let
+        t =
+            s ++ "1"
+
+        u =
+            "2" ++ s
+    in
+    t ++ s ++ u ++ show t
+
+
+branch : Bool -> String -> String
+branch yes s =
+    let
+        t =
+            s ++ "end"
+    in
+    if yes then
+        t ++ s
+
+    else
+        "no" ++ t
+
+
+pair : ( String, String ) -> String
+pair ( a, b ) =
+    (a ++ "|") ++ (b ++ "|") ++ a
+
+
+type alias Two =
+    { a : String, b : String }
+
+
+field : Two -> String
+field r =
+    r.a ++ "tail"
+
+
+fieldBoth : Two -> String
+fieldBoth r =
+    r.a ++ r.b
+
+
+fieldTwice : Two -> String
+fieldTwice r =
+    r.a ++ r.a
+
+
+fieldAndRecord : Two -> String
+fieldAndRecord r =
+    let
+        new =
+            { r | a = r.a ++ r.b, b = r.b ++ r.a }
+    in
+    new.a ++ new.b ++ show new.a
+
+
+nested : { r : Two, n : Int } -> String
+nested o =
+    let
+        r =
+            o.r
+
+        p =
+            { o | r = { r | b = r.b ++ String.fromInt o.n } }
+    in
+    p.r.a ++ p.r.b
+
+
+generic : appendable -> appendable -> appendable
+generic a b =
+    a ++ b ++ a
+
+
+cut : String -> String
+cut s =
+    String.dropLeft 1 s ++ String.dropRight 1 s
+
+
+cutBoth : String -> String
+cutBoth s =
+    let
+        rest =
+            String.dropLeft 2 s
+    in
+    s ++ rest ++ String.dropLeft 3 rest
+
+
+maybe : Maybe String -> String
+maybe m =
+    case m of
+        Just s ->
+            (s ++ "!") ++ s
+
+        Nothing ->
+            "none" ++ "!"
+
+
+literal : String -> String
+literal s =
+    ("lit" ++ s) ++ ("eral" ++ "x")
+
+
+position : String -> String
+position s =
+    let
+        a =
+            String.slice 100 110 s
+
+        t =
+            s ++ "é😀z"
+    in
+    a ++ String.slice 100 110 t ++ String.right 3 t
+
+
+lazyUse : String -> Int -> String
+lazyUse s n =
+    let
+        f k =
+            s ++ String.fromInt k
+    in
+    if n == 0 then
+        f 1
+
+    else
+        f n ++ f (n + 1) ++ s
+
+
+joins : String -> String -> String
+joins a b =
+    String.join a [ b, a ] ++ String.join b [ a, b ] ++ String.concat [ b, a, b ] ++ a
+
+
+joinSelf : String -> String
+joinSelf a =
+    String.join "," [ a, a ] ++ String.join a [ a, a ]
+
+
+listAgain : List String -> String
+listAgain xs =
+    let
+        t =
+            String.concat xs
+    in
+    t ++ String.join ";" xs ++ show t
+
+
+tailShared : String -> String -> String
+tailShared a b =
+    let
+        rest =
+            [ a, b ]
+
+        t =
+            String.concat (b :: rest)
+    in
+    t ++ String.join "/" rest
+
+
+add : String -> String -> String
+add x acc =
+    acc ++ x
+
+
+partial : String -> String
+partial s =
+    let
+        f =
+            add s
+    in
+    String.concat (List.map f [ s, "q", f s ]) ++ f "z"
+
+
+callers : String -> String
+callers s =
+    let
+        kept =
+            add "1" s
+
+        t =
+            add "2" (add "3" kept)
+    in
+    kept ++ t ++ add kept kept ++ s
+
+
+mutual : Int -> String -> String
+mutual n s =
+    if n <= 0 then
+        s ++ "."
+
+    else if modBy 2 n == 0 then
+        other (n - 1) (add "e" s)
+
+    else
+        s ++ other (n - 1) s
+
+
+other : Int -> String -> String
+other n s =
+    if n <= 0 then
+        String.concat [ "[", s, "]" ]
+
+    else
+        add "o" (mutual (n - 1) (String.left 300 s))
+
+
+viewAndText : String -> String
+viewAndText s =
+    let
+        v =
+            String.right 250 s
+    in
+    String.concat [ v, "+", s ] ++ String.concat [ String.dropLeft 1 v, v ]

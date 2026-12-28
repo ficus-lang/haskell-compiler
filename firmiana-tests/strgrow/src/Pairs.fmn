@@ -1,0 +1,337 @@
+module Pairs exposing (lines, run)
+
+-- STR-4 slice 4: strings built inside a tuple, a triple or a record that a function takes apart (Loops.fmn has the strings by themselves).
+-- `run` : a shape with a number of steps, for the growth limit and for Elm's output; `lines`: single calls, where the old tuple or its text is used again.
+-- Not linear, by design or left open (docs/notes/STR-4.md): `lenAfter` reads the text after the append, `first` takes the tuple apart with
+-- Tuple.first, `inner` has a tuple in a tuple (a heap cell); `kept` stores the old tuple at every 64th step.
+
+
+type alias R =
+    { s : String, n : Int }
+
+
+count : Int -> List Int
+count n =
+    List.range 1 n
+
+
+text2 : ( String, Int ) -> String
+text2 ( s, k ) =
+    s ++ String.fromInt k
+
+
+step : Int -> ( String, Int ) -> ( String, Int )
+step i ( s, k ) =
+    ( s ++ String.fromInt i, k + 1 )
+
+
+stepParts : Int -> String -> Int -> ( String, Int )
+stepParts i s k =
+    ( String.fromInt i ++ s, k + 1 )
+
+
+step3 : Int -> ( String, Int, String ) -> ( String, Int, String )
+step3 i ( s, k, t ) =
+    ( s ++ ",", k + i, "<" ++ t ++ ">" )
+
+
+stepRec : Int -> R -> R
+stepRec i r =
+    { s = r.s ++ String.fromInt i, n = r.n + 1 }
+
+
+add : Int -> String -> String
+add i s =
+    s ++ String.fromInt i
+
+
+loopStep : Int -> ( String, Int ) -> ( String, Int )
+loopStep n acc =
+    if n <= 0 then
+        acc
+
+    else
+        loopStep (n - 1) (step n acc)
+
+
+loopParts : Int -> String -> Int -> String
+loopParts n s k =
+    if n <= 0 then
+        text2 ( s, k )
+
+    else
+        let
+            ( s1, k1 ) =
+                stepParts n s k
+        in
+        loopParts (n - 1) s1 k1
+
+
+loopCase : Int -> ( String, Int, String ) -> ( String, Int, String )
+loopCase n acc =
+    if n <= 0 then
+        acc
+
+    else
+        case step3 n acc of
+            ( s, k, t ) ->
+                loopCase (n - 1) ( s ++ "a", k + 1, "b" ++ t )
+
+
+run : String -> Int -> String
+run shape n =
+    case shape of
+        "tupCase" ->
+            text2 (List.foldl (\i acc -> case acc of ( s, k ) -> ( s ++ String.fromInt i, k + 1 )) ( "", 0 ) (count n))
+
+        "tupLet" ->
+            let
+                f i acc =
+                    let
+                        ( s, k ) =
+                            acc
+
+                        t =
+                            s ++ String.fromInt k
+                    in
+                    ( t, k + i )
+            in
+            text2 (List.foldl f ( "", 0 ) (count n))
+
+        "tupIf" ->
+            text2
+                (List.foldl
+                    (\i ( s, k ) ->
+                        if String.isEmpty s then
+                            ( String.fromInt i, k )
+
+                        else if modBy 3 i == 0 then
+                            ( s, k + 1 )
+
+                        else
+                            ( s ++ ", " ++ String.fromInt i, k )
+                    )
+                    ( "", 0 )
+                    (count n)
+                )
+
+        "tupName" ->
+            let
+                head =
+                    step 5 ( "head", 1 )
+            in
+            text2 (List.foldl step head (count n)) ++ text2 (step 7 head) ++ text2 head
+
+        "tupEta" ->
+            text2 (List.foldl (\i acc -> step (i + 1) acc) ( "", 0 ) (count n))
+
+        "tupParts" ->
+            text2 (List.foldl (\i ( s, k ) -> stepParts i s k) ( "", 0 ) (count n))
+
+        "tupMap" ->
+            text2 (List.foldl (\i acc -> Tuple.mapFirst (\s -> s ++ String.fromInt i) acc) ( "", 0 ) (count n))
+
+        "tupMix" ->
+            text2 (List.foldl (\i ( s, k ) -> ( add k s ++ ",", k + i )) ( "", 0 ) (count n))
+
+        "tupConcat" ->
+            text2 (List.foldl (\i ( s, k ) -> ( String.concat [ "(", s, String.fromInt i, ")" ], k + 1 )) ( "", 0 ) (count n))
+
+        "tupJoin" ->
+            text2 (List.foldl (\i ( s, k ) -> ( String.join "," [ s, String.fromInt i ], k + 1 )) ( "", 0 ) (count n))
+
+        "tupTwo" ->
+            (\( a, b ) -> a ++ b) (List.foldl (\i ( a, b ) -> ( b ++ String.fromInt i, "." ++ a )) ( "", "" ) (count n))
+
+        "triple" ->
+            (\( s, k, xs ) -> s ++ String.fromInt (k + List.length xs)) (List.foldl (\i ( s, k, xs ) -> ( s ++ String.fromInt i, k + 1, i :: xs )) ( "", 0, [] ) (count n))
+
+        "tripleName" ->
+            (\( s, k, t ) -> s ++ String.fromInt k ++ t) (List.foldl step3 ( "", 0, "" ) (count n))
+
+        "recLit" ->
+            (List.foldl (\i r -> { s = r.s ++ String.fromInt i, n = r.n + 1 }) { s = "", n = 0 } (count n)).s
+
+        "recPat" ->
+            (\r -> r.s ++ String.fromInt r.k) (List.foldl (\i { s, k } -> { s = String.fromInt i ++ s, k = k + 1 }) { s = "", k = 0 } (count n))
+
+        "recName" ->
+            (List.foldl stepRec { s = "", n = 0 } (count n)).s
+
+        "loopStep" ->
+            text2 (loopStep n ( "", 0 ))
+
+        "loopParts" ->
+            loopParts n "" 0
+
+        "loopCase" ->
+            (\( s, k, t ) -> s ++ String.fromInt k ++ t) (loopCase n ( "", 0, "" ))
+
+        "kept" ->
+            let
+                ( last, olds ) =
+                    List.foldl
+                        (\i ( acc, old ) ->
+                            if modBy 64 i == 0 then
+                                ( step i acc, text2 acc :: List.take 2 old )
+
+                            else
+                                ( step i acc, old )
+                        )
+                        ( ( "", 0 ), [] )
+                        (count n)
+            in
+            String.concat (text2 last :: olds)
+
+        "lenAfter" ->
+            text2 (List.foldl (\i ( s, k ) -> ( s ++ String.fromInt i, k + String.length s )) ( "", 0 ) (count n))
+
+        "first" ->
+            text2 (List.foldl (\i acc -> ( Tuple.first acc ++ String.fromInt i, Tuple.second acc + 1 )) ( "", 0 ) (count n))
+
+        "inner" ->
+            (\( p, m ) -> text2 p ++ String.fromInt m) (List.foldl (\i ( ( s, k ), m ) -> ( ( s ++ String.fromInt i, k + 1 ), m + 1 )) ( ( "", 0 ), 0 ) (count n))
+
+        _ ->
+            "?"
+
+
+
+-- SINGLE CALLS
+
+
+lines : String -> List String
+lines text =
+    let
+        fresh k =
+            String.repeat k "xy" ++ text
+
+        p =
+            step 1 ( fresh 120, 3 )
+
+        ( ps, _ ) =
+            p
+    in
+    [ text2 (step 2 p) ++ text2 p
+    , text2 (stepParts 3 ps 4) ++ ps
+    , both ( fresh 110, fresh 3 )
+    , both p2
+    , both p2 ++ both ( ps, ps )
+    , alias_ ( fresh 130, 6 )
+    , twice ( fresh 125, 7 )
+    , crossed ( fresh 111, fresh 112 )
+    , sameRec { s = fresh 113, n = 1 }
+    , List.map (step 9) [ p, p, ( fresh 114, 0 ) ] |> List.map text2 |> String.concat
+    , partial ( fresh 115, 8 )
+    , maybePair (Just ( fresh 116, 9 ))
+    , maybePair Nothing
+    , unused ( fresh 117, fresh 118 )
+    , view ( fresh 119, 2 )
+    , static 3
+    ]
+
+
+p2 : ( String, String )
+p2 =
+    ( String.repeat 60 "const", "k" )
+
+
+static : Int -> String
+static i =
+    both p2 ++ text2 (step i ( String.repeat 50 "const", i )) ++ both p2
+
+
+both : ( String, String ) -> String
+both t =
+    let
+        ( a, b ) =
+            swap t
+
+        ( c, d ) =
+            t
+    in
+    a ++ b ++ c ++ d
+
+
+swap : ( String, String ) -> ( String, String )
+swap ( a, b ) =
+    ( b ++ "|", "|" ++ a )
+
+
+alias_ : ( String, Int ) -> String
+alias_ ((( s, k ) as whole) as again) =
+    let
+        ( t, _ ) =
+            ( s ++ "!", k )
+    in
+    t ++ text2 whole ++ text2 again
+
+
+twice : ( String, Int ) -> String
+twice ( s, k ) =
+    let
+        ( a, b, c ) =
+            ( s ++ s, s ++ String.fromInt k, "0" ++ s )
+    in
+    a ++ b ++ c ++ s
+
+
+crossed : ( String, String ) -> String
+crossed t =
+    let
+        f ( a, b ) =
+            ( a ++ b, b ++ a )
+
+        ( c, d ) =
+            f (f t)
+    in
+    c ++ d ++ Tuple.first t
+
+
+sameRec : R -> String
+sameRec r =
+    let
+        q =
+            stepRec 4 r
+    in
+    q.s ++ r.s ++ (stepRec 5 { r | n = 9 }).s ++ (stepRec q.n q).s
+
+
+partial : ( String, Int ) -> String
+partial t =
+    let
+        f i =
+            step i t
+    in
+    text2 (f 1) ++ text2 (f 2) ++ text2 t
+
+
+maybePair : Maybe ( String, Int ) -> String
+maybePair m =
+    case m of
+        Just ( s, k ) ->
+            text2 ( s ++ "just", k ) ++ s
+
+        Nothing ->
+            "nothing"
+
+
+unused : ( String, String ) -> String
+unused t =
+    let
+        f ( a, _ ) =
+            ( a ++ "u", 1 )
+    in
+    text2 (f t) ++ text2 (f ( "v" ++ Tuple.second t, "w" ))
+
+
+view : ( String, Int ) -> String
+view ( s, k ) =
+    let
+        f ( v, w ) =
+            ( v ++ String.right 250 v, String.left 220 w ++ w )
+
+        ( a, b ) =
+            f ( String.dropLeft k s, s )
+    in
+    a ++ b ++ s

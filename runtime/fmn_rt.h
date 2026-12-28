@@ -781,6 +781,12 @@ static size_t fmn_check_child(const fmn_hdr *o, const void *k, size_t idx) {
   fprintf(stderr, "FMN_DROP_ALL: object %p tag %u: reference word %zu is %p, not an object\n", (const void *)o, (unsigned)o->tag, idx, k);
   return 1;
 }
+/* STR-4: a string with room (runtime/fmn_strgrow.h): the text and its NUL lie between the word `cap` and the end of the object */
+static int fmn_check_room(const fmn_string *s) {
+  const char *lo = s->bytes + sizeof(size_t);
+  size_t cap = *(const size_t *)(const void *)s->bytes;
+  return s->data >= lo && s->len >= 0 && (size_t)(s->data - lo) + (size_t)s->len <= cap;
+}
 static size_t fmn_check_object(const fmn_hdr *o) {
   size_t bad = 0, i;
   switch (o->tag) {
@@ -804,7 +810,7 @@ static size_t fmn_check_object(const fmn_hdr *o) {
     const fmn_string *s = (const fmn_string *)o;
     const char *d = s->data;
     int64_t units = 0, j;
-    if (o->nptr == 0) { if (d != s->bytes) { fprintf(stderr, "FMN_DROP_ALL: string %p does not point to its own text\n", (const void *)o); bad++; break; } }
+    if (o->nptr == 0) { if (d != s->bytes && !fmn_check_room(s)) { fprintf(stderr, "FMN_DROP_ALL: string %p does not point to its own text\n", (const void *)o); bad++; break; } }
     else {                                          /* STR-3: a view ends where the text of its parent ends; the parent is no view */
       const fmn_string *p = (const fmn_string *)((const fmn_strview *)o)->parent;
       if (o->nptr != 1) { fprintf(stderr, "FMN_DROP_ALL: string %p: nptr %u\n", (const void *)o, (unsigned)o->nptr); bad++; break; }

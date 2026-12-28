@@ -1,0 +1,25 @@
+module Turns exposing (main)
+
+-- STR-4: `turns SHAPE N`: one shape of Loops.fmn with N steps, for the growth limit of run.py.
+
+import Cli
+import Console
+import Loops
+import Task
+
+
+main : Cli.Program
+main =
+    Cli.program identity
+        (Cli.arguments
+            |> Task.andThen
+                (\args ->
+                    case args of
+                        [ shape, n ] ->
+                            Console.printLine (String.fromInt (Loops.run { shape = shape, n = Maybe.withDefault 0 (String.toInt n) }))
+
+                        _ ->
+                            Console.printLine "turns SHAPE N"
+                )
+            |> Task.map (\_ -> 0)
+        )
