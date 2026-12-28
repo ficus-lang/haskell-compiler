@@ -39,3 +39,12 @@ A refusal is an error at once. `gates.sh`, `gatelock.sh` and `nq/run.sh` set it,
 Step `checkfallback` (`firmiana-tests/checkfallback/run.py`). A planted fault is in the first run only; `FMN_KEEP_FAULTS=1` keeps it in the
 children, where there still is such a site, so that the search for the pass is tested too. The self-hosted compiler: step `devself`; Windows: `winself`.
 By hand: `--only faults --each 0 --programs all`, `--only groups --programs all`.
+
+## Found by the strict switch: Known drops its result on the compiler's own source
+
+With FMN_STRICT_CHECKS=1 the C step of the self-hosted compiler stops: `closed check: the result of the pass known functions (Known) has free variables`.
+It is not new: elmficINTEG38 falls back in silence too (FIRMIANA_KNOWN_STATS=1: `closed-check-fallback` 1), so the self-hosted compiler is built
+without the result of Known (ListFuse, InlineMatch and KnownAlt stay on). FIRMIANA_KNOWN_CHECK=1 lists 149 errors with three causes: `decoders_1` free in the copies of
+`Builder.Reporting.Task.chain` and in all that calls them, `args` in a lambda of `Firmiana.Mono.ContainerMembers`, `chunk` in the lambda of
+`Firmiana.JsOverlay.console` (its owner's `let` is gone, the lambda in the list still captures it). Until Known is repaired, the steps that build
+the self-hosted compiler (fixedpoint, devself, winself, pgwasm, pgpkgs) fail, as the switch means them to.
