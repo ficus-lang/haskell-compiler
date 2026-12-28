@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""e1build.py --compiler FIRMIANA [--t5 EXE] [--hie DIR] [--work DIR] [--level -O1] [--from STEP] [--to STEP] [--cc-extra ARGS]
+"""e1build.py --compiler FIRMIANA [--t5 EXE] [--hie DIR] [--work DIR] [--level -O1] [--from STEP] [--to STEP] [--cc-extra ARGS] [--one-file]
 T5-E1: the whole compiler, translated, as a native executable (make, init, run and test: terminal/src/SelfMain.hs).
 
 Steps (--from skips the earlier ones; their files must be in WORK):
   translate  t5 translate --subset all, with lib/ and kernel/ (as pilots.firmiana)
   c          FIRMIANA make src/Terminal/SelfMain.fmn --output=firmiana-e1.c (FIRMIANA_SELFHOST=1, an ELM_HOME with elm/bytes)
   gcc        gcc LEVEL -ffp-contract=off -fno-math-errno firmiana-e1.c kernel/*.c WORK/t5_assets.c -lm -lpthread -lz -lcurl -> WORK/project/firmiana-e1
+             KNOWN-OWN: the C in several files (the step c writes them beside firmiana-e1.c: FIRMIANA_SPLIT_C=1), at most 4 compilers at a
+             time (FIRMIANA_CC_JOBS; ccparts.py); the peak is that of all of them together. --one-file or E1_ONE_FILE=1: as one file
              (WIN-D4b3: t5_assets.c, the files of reactor's pages, by firmiana-tools/t5/assets.py with FIRMIANA in the step c, or here if missing)
 Every step runs under systemd-run (MemoryMax=10G, no swap) and /usr/bin/time: CPU, peak memory and elapsed time are printed
 and written to WORK/e1build.json."""
-import argparse, glob, json, os, shutil, subprocess, sys, time
+import argparse, glob, json, os, shlex, shutil, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -25,14 +27,34 @@ STEPS = ["translate", "c", "gcc"]
 
 
 def timed(cmd, cwd, env, log, limit):
-    """(exit code, CPU s, peak MB, elapsed s), the output in `log`"""
+    """(exit code, CPU s, peak MB, elapsed s), the output in `log`. The peak is that of the largest process, or what the command wrote to
+    $CC_PEAK_FILE (ccparts.py: its processes together)"""
+    peak = log + ".peak"
+    if os.path.exists(peak): os.remove(peak)
+    env = dict(env, CC_PEAK_FILE=peak)
     with open(log, "w") as f:
         p = subprocess.run(["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--",
                             "/usr/bin/time", "-f", "%U %S %M %e", "-o", log + ".time", "timeout", str(limit)] + cmd,
                            cwd=cwd, env=env, stdout=f, stderr=subprocess.STDOUT)
     t = open(log + ".time").read().strip().split("\n")[-1].split()
     if len(t) < 4: return p.returncode, 0.0, 0, 0.0
-    return p.returncode, round(float(t[0]) + float(t[1]), 1), int(t[2]) // 1024, float(t[3])
+    mb = int(open(peak).read()) if os.path.exists(peak) else int(t[2]) // 1024
+    return p.returncode, round(float(t[0]) + float(t[1]), 1), mb, float(t[3])
+
+
+ONE_FILE = os.environ.get("E1_ONE_FILE") == "1"
+
+
+def compile_command(project, level, extra, assets_c, one_file=ONE_FILE):
+    """the command that makes firmiana-e1 in `project`, of the parts of firmiana-e1.c (or that file), the kernels and the pages' files.
+    No parts is an error, not one file without a word"""
+    cc = ["gcc", level, "-w", "-ffp-contract=off", "-fno-math-errno"] + extra + ["-I" + os.path.join(ROOT, "runtime")]
+    own, libs = kernels.sources() + [assets_c], ["-lm", "-lpthread", "-lz", "-lcurl"]
+    if one_file: return cc + ["firmiana-e1.c"] + own + ["-o", "firmiana-e1"] + libs
+    parts = sorted(glob.glob(os.path.join(project, "firmiana-e1.parts", "*.c")))
+    if not parts: sys.exit("e1build: no firmiana-e1.parts in %s (a compiler without FIRMIANA_SPLIT_C?): --one-file compiles firmiana-e1.c" % project)
+    return ([sys.executable, os.path.join(HERE, "ccparts.py"), "--cc=" + shlex.join(cc), "--link=" + " ".join(libs), "--out=firmiana-e1", "--"]
+            + [os.path.relpath(p, project) for p in parts] + own)
 
 
 def merge(src, dst):
@@ -49,6 +71,7 @@ def main():
     ap.add_argument("--cc-extra", default="")
     ap.add_argument("--from", dest="start", default="translate", choices=STEPS)
     ap.add_argument("--to", dest="end", default="gcc", choices=STEPS)
+    ap.add_argument("--one-file", action="store_true", default=ONE_FILE)
     a = ap.parse_args()
     compiler = os.path.abspath(a.compiler)
     t5 = a.t5 or subprocess.run(["cabal", "list-bin", "-v0", "exe:t5"], cwd=TOOL, capture_output=True, text=True).stdout.strip()
@@ -68,6 +91,7 @@ def main():
 
     env = dict(os.environ, FIRMIANA_SELFHOST="1")
     env.pop("FIRMIANA_HOME", None)
+    env["FIRMIANA_SPLIT_C"] = "0" if a.one_file else "1"
     # T5-E2: the C step runs with +RTS -xn -A16m -M8g (non-moving old generation, no copy of the live heap: 7.6 GB; -M6g is a heap overflow)
     # REUSE-2 2a: -M9g (the step peaked at 7,871 MB with PT-1, of 8 GB)
     # T5-E2: t5 embeds the values of the build (Firmiana.BuildInfo) from these two variables, as TH reads them; unset they were "unknown"
@@ -100,8 +124,7 @@ def main():
         assets.make(compiler, os.path.join(work, "t5_assets.c"), os.path.join(work, "assets"))
     if "gcc" in run:
         if not os.path.exists(os.path.join(work, "t5_assets.c")): assets.make(compiler, os.path.join(work, "t5_assets.c"), os.path.join(work, "assets"))
-        cmd = (["gcc", a.level, "-w", "-ffp-contract=off", "-fno-math-errno"] + a.cc_extra.split() + ["firmiana-e1.c"] + kernels.sources() + [os.path.join(work, "t5_assets.c")]
-               + ["-I" + os.path.join(ROOT, "runtime"), "-o", "firmiana-e1", "-lm", "-lpthread", "-lz", "-lcurl"])
+        cmd = compile_command(d, a.level, a.cc_extra.split(), os.path.join(work, "t5_assets.c"), a.one_file)
         step("gcc", cmd, d, env, 7200)
         print("executable: %s (%d bytes)" % (os.path.join(d, "firmiana-e1"), os.path.getsize(os.path.join(d, "firmiana-e1"))))
 

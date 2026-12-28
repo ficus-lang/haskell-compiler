@@ -2,6 +2,7 @@
 module NativeSplit
   ( Failure(..)
   , write
+  , writeBeside
   , headerName
   , partsDir
   , compileParts
@@ -17,6 +18,7 @@ module NativeSplit
 --
 --   FIRMIANA_SPLIT_LIMIT=N   the bytes of the program's own C from which it is divided (0: every program), instead of `sizeLimit`
 --   FIRMIANA_CC_JOBS=N       the number of C compilers at a time, instead of `jobs`
+--   FIRMIANA_SPLIT_C=1       `--output=x.c` writes x.parts/ beside x.c (writeBeside)
 
 import qualified Control.Exception as E
 import qualified Data.ByteString as BS
@@ -93,6 +95,16 @@ write writer cc cFile ctext =
       do  let file = dir FP.</> partName i
           File.writeBuilder writer file text
           return file
+
+
+-- | KNOWN-OWN: for `--output=x.c`, which stays one file: with FIRMIANA_SPLIT_C=1 the same C also as x.parts/, for a build that links C of
+-- its own to it (firmiana-tests/t5/e1build.py). Before x.c is written: `write` removes a stale one
+writeBeside :: File.Writer t -> FilePath -> CText -> IO ()
+writeBeside writer cFile ctext =
+  do  wanted <- Env.lookupEnv "FIRMIANA_SPLIT_C"
+      case wanted of
+        Just "1" -> write writer "cc" cFile ctext >> return ()
+        _ -> return ()
 
 
 partName :: Int -> String

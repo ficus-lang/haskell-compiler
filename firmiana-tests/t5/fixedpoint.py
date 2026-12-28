@@ -6,6 +6,7 @@ T5-FP: the fixed point of the self-hosted compiler.
   stage 2  C2 made by N1 from the same translated sources, N2 = gcc C2
   stage 3  C3 made by N2 from the same translated sources
   smoke    N2 against N1 on the programs of runall/suite.json and on the runner of test1; `run`, `test`, manifests, `install`, `diff`, `bump`, `gui`, git packages, `repl` and `reactor` against FIRMIANA (e1smoke.py)
+gcc compiles C1 and C2 in several files, which the stage's compiler writes beside the one file (e1build.py; E1_ONE_FILE=1: one file).
 The fixed point holds when C1 = C2 = C3, byte for byte (nothing is cut or ignored). Each make starts from a fresh project and a
 fresh package home, so no stage reads what another wrote. Every step runs as e1build.py's (systemd-run, MemoryMax=10G, no swap,
 timeout, /usr/bin/time); hashes, CPU time, peak memory and elapsed time are printed and written to WORK/fixedpoint.json.
@@ -83,14 +84,14 @@ def main():
         d = os.path.join(work, "stage%d" % n)
         shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
         project = kernels.project(os.path.join(d, "project"), [os.path.join(s1, "translated"), os.path.join(s1, "lib")])
-        env = dict(os.environ, FIRMIANA_SELFHOST="1", ELM_HOME=kernels.home(d))
+        env = dict(os.environ, FIRMIANA_SELFHOST="1", ELM_HOME=kernels.home(d), FIRMIANA_SPLIT_C="0" if e1build.ONE_FILE else "1")
         env.pop("FIRMIANA_HOME", None)
         step("stage%d_make" % n, [by, "make", "src/Terminal/SelfMain.fmn", "--output=firmiana-e1.c"], project, env, 7200)
 
     def gcc(n):
-        cmd = (["gcc", a.level, "-w", "-ffp-contract=off", "-fno-math-errno", "firmiana-e1.c"] + kernels.sources() + [os.path.join(s1, "t5_assets.c")]     # WIN-D4b3: stage 1's (e1build.py)
-               + ["-I" + os.path.join(ROOT, "runtime"), "-o", "firmiana-e1", "-lm", "-lpthread", "-lz", "-lcurl"])
-        step("stage%d_gcc" % n, cmd, os.path.join(work, "stage%d" % n, "project"), dict(os.environ), 7200)
+        d = os.path.join(work, "stage%d" % n, "project")
+        cmd = e1build.compile_command(d, a.level, [], os.path.join(s1, "t5_assets.c"))     # WIN-D4b3: stage 1's (e1build.py)
+        step("stage%d_gcc" % n, cmd, d, dict(os.environ), 7200)
 
     if a.start <= 1:
         cmd = [sys.executable, os.path.join(HERE, "e1build.py"), "--compiler", a.compiler, "--hie", a.hie, "--work", s1,

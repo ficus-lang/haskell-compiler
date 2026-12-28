@@ -742,7 +742,7 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                           Task.io (if null ccShown then return () else Reporting.note style (NativeChoice.note (length parts) ccShown))
                                           case maybeExe of
                                             _ | not (null parts) -> return ()
-                                            Nothing -> generate writer style target (Pieces.builder cText) rootNames
+                                            Nothing -> Task.io (NativeSplit.writeBeside writer target cText) >> generate writer style target (Pieces.builder cText) rootNames
                                             Just _ -> Task.io (Dir.createDirectoryIfMissing True (FP.takeDirectory target) >> File.writeBuilder writer target (Pieces.builder cText))
                                           Task.io (Timings.lap "C writing" ())
                                           -- E3a (D2): the host's header `<Module>_ports.h` beside the C, for a program with ports or flags
