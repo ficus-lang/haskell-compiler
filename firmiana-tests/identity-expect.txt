@@ -47,3 +47,8 @@ e2review/R9Slow.fmn --no-rc SMALL-1: the inline Float compare in Dict.get and Di
 # ALLOC-FIX changes sizes and messages in the runtime (fmn_rt.h, fmn_pool.h, fmn_mt_*.h, fmn_vector.h, fmn_ustring.h, fmn_url.h, fmn_regex.h, fmn_fs.h,
 # fmn_stdin.h, fmn_ports.h, fmn_runner_input.h) and nothing in the compiler.
 * * RUNTIME ALLOC-FIX: fmn_oom, and sizes that wrapped on wasm32
+# SMALL-1 and SMALL-2 (fix/small2, docs/notes/SMALL-2.md): the comparisons of two Floats hide an operand from gcc (runtime/fmn_num.h,
+# fmn_sized.h, fmn_sort.h, fmn_json.h, fmn_vdom_diff.h; gcc 16.2.1 compiles several comparisons of a NaN wrongly, the only case whose
+# output may differ). C outside the runtime text differs in a program with ==, /= or compare on two Floats: fmn_f_eq, fmn_f_cmp. MT-F4:
+# fmn_mt_ncpu.h, the default number of workers from the affinity mask. -fno-math-errno changes the flags of the C compiler, not the C.
+* * RUNTIME SMALL-1, SMALL-2: the Float comparisons (FMN_F_HIDE, fmn_f_eq) and the MT default number of workers

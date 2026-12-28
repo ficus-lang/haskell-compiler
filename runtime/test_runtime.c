@@ -33,6 +33,14 @@ __attribute__((noinline)) static void nan_beside_cmp(double x, int *o) {
   o[4] = fmn_f_cmp(x, nan_lim); o[5] = fmn_f_cmp(nan_lim, x); o[6] = fmn_f_cmp(x, nan_lim) > 0; o[7] = fmn_f_cmp(nan_lim, x) > 0;
   o[8] = fmn_f_cmp(x, nan_lim) <= 0; o[9] = fmn_f_cmp(nan_lim, x) >= 0;
 }
+/* SMALL-2: the same fault with ==, without it, and through a third value that is the NaN (docs/notes/SMALL-2.md) */
+__attribute__((noinline)) static void nan_order(double a, double b, int *o) {
+  o[0] = fmn_f_ge(a, b) || fmn_f_le(a, b); if (!fmn_f_eq(a, b)) o[1] = 1;
+}
+__attribute__((noinline)) static void nan_third(double a, double b, double c, int *o) {
+  o[0] = fmn_f_lt(a, c) ? 7 : fmn_f_lt(b, a) ? 3 : 1; o[1] = fmn_f_lt(b, c) && fmn_f_ge(b, a);
+  o[2] = fmn_f_ge(a, b) && fmn_f_lt(b, a); o[3] = fmn_f_lt(b, c) ? 0 : fmn_f_ge(a, c) ? 3 : 7;
+}
 
 int main(void) {
   /* strings */
@@ -61,6 +69,10 @@ int main(void) {
     nan_beside_le(vn, o); CHECK(o[0] == 0 && o[1] == 0 && o[2] == 1 && o[3] == 0); }
   { volatile double vn = NAN, vl = 1.5; int o[10], i; static const int want[10] = { 2, 0, 2, 0, 1, 1, 1, 1, 0, 1 }; nan_lim = vl;
     nan_beside_cmp(vn, o); for (i = 0; i < 10; i++) CHECK(o[i] == want[i]); }
+  { volatile double vn = NAN, v1 = 1, v2 = 2; int o[4] = { 0, 0, 0, 0 };
+    nan_order(vn, v1, o); CHECK(o[0] == 1 && o[1] == 1);
+    nan_third(vn, v1, v2, o); CHECK(o[0] == 1 && o[1] == 1 && o[2] == 0 && o[3] == 0);
+    nan_third(v2, v1, vn, o); CHECK(o[0] == 3 && o[1] == 0 && o[2] == 1 && o[3] == 3); }
   /* Int and Float to String */
   CHECK(is_str(fmn_str_from_int(-42), "-42") && is_str(fmn_str_from_int(INT64_MIN), "-9223372036854775808"));
   CHECK(fmt_is(0.1, "0.1") && fmt_is(1, "1") && fmt_is(-1.5, "-1.5") && fmt_is(100, "100") && fmt_is(0, "0"));

@@ -1,0 +1,63 @@
+Component: tree-optimization    Keywords: wrong-code    Version: 16.2.1
+
+Summary: [wrong-code] Value relations from the false edge of a floating-point comparison ignore NaN
+
+The attached file nan-relation.c has two functions that give a wrong result when an argument is a NaN, without -ffast-math or
+-ffinite-math-only.
+
+  int g(double a, double b, double c)
+  {
+    if (a < c) return 0;
+    if (c < b) return 1;
+    return a < b ? 2 : 3;
+  }
+
+g(1.0, 2.0, NaN) must return 2: both comparisons with the NaN are false, and 1.0 < 2.0 is true. From -O1 on it returns 3.
+
+  void f(double a, double b, int *o)
+  {
+    o[0] = a >= b || a <= b;
+    if (a != b) o[1] = 1;
+  }
+
+f(NaN, 1.0, o) must store 0 in o[0] and 1 in o[1]. With -O2 and -O3 the store to o[1] is not done.
+
+Compiler: gcc version 16.2.1 20261029 (Red Hat 16.2.1-3) (GCC), target x86_64-redhat-linux. I have not tried other versions.
+
+Command: gcc -O2 nan-relation.c && ./a.out     (no warnings with -Wall -Wextra)
+
+Expected output (gcc -O0, and clang 17 -O2):
+  f: 0 1 (expected 0 1)
+  g: 2 (expected 2)
+
+Actual output with -O2 and with -O3:
+  f: 0 0 (expected 0 1)
+  g: 3 (expected 2)
+With -O1, f is right and g is wrong.
+
+Where it seems to happen: on the false edge of a comparison the ordered inverse is registered as a value relation, although both
+operands may be NaN. For g, -fdump-tree-evrp-details shows
+
+  Registering value_relation (a_2(D) < c_3(D)) on (2->3)
+  Registering value_relation (a_2(D) >= c_3(D)) on (2->4)
+  ...
+     Registering transitive relation (b_4(D) <= a_2(D))
+  ...
+  Folding statement: if (a_2(D) < b_4(D))
+   folding with relation a_2(D) >= b_4(D)
+  Folding predicate a_2(D) < b_4(D) to 0
+
+The false edges give a >= c and c >= b, from which a >= b follows by transitivity; with c a NaN neither holds. a and b themselves
+need not be NaN, so a check whether the operands of the folded comparison may be NaN does not help.
+
+For f, -fdump-tree-threadfull1-details shows that the false edges of a >= b and a <= b are registered as a < b and a > b, whose
+intersection is "undefined"; a != b is then folded with that relation and its path is threaded to the false side:
+
+  Registering value_relation (path_oracle) (a_3(D) undefined b_4(D)) (root: bb2)
+  folding with relation a_3(D) undefined b_4(D)
+
+Effect of options:
+  -O2 -fno-thread-jumps                                            f right, g wrong
+  -O1 -fno-tree-dominator-opts                                     both right
+  -O2 -fno-tree-vrp -fno-tree-dominator-opts                       f wrong, g right
+  -O2 -fno-tree-vrp -fno-tree-dominator-opts -fno-thread-jumps     both right

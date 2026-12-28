@@ -265,8 +265,8 @@ static uint8_t fmn_json_eq_d(fmn_ref a, fmn_ref b, int64_t depth) {
   if (depth > FMN_JSON_MAX_DEPTH) fmn_json_too_deep("Json equality");
   if ((a->tag == FMN_TAG_JINT || a->tag == FMN_TAG_JFLOAT) && (b->tag == FMN_TAG_JINT || b->tag == FMN_TAG_JFLOAT)) {
     if (a->tag == FMN_TAG_JINT && b->tag == FMN_TAG_JINT) return ((fmn_jint *)a)->i == ((fmn_jint *)b)->i;
-    return (a->tag == FMN_TAG_JINT ? (double)((fmn_jint *)a)->i : ((fmn_jfloat *)a)->d)
-        == (b->tag == FMN_TAG_JINT ? (double)((fmn_jint *)b)->i : ((fmn_jfloat *)b)->d);
+    return fmn_f_eq(a->tag == FMN_TAG_JINT ? (double)((fmn_jint *)a)->i : ((fmn_jfloat *)a)->d,
+                    b->tag == FMN_TAG_JINT ? (double)((fmn_jint *)b)->i : ((fmn_jfloat *)b)->d);
   }
   if (a->tag != b->tag) return 0;
   switch (a->tag) {

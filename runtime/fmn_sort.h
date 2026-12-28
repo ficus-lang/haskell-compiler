@@ -157,12 +157,12 @@ FMN_PS_INLINE void fmn_ps_sort_inl(void *basev, int64_t n, size_t es, fmn_ps_gt_
 
 /* the specialisations */
 static int fmn_psg_i64(void *c, const void *a, const void *b) { (void)c; return *(const int64_t *)a > *(const int64_t *)b; }
-static int fmn_psg_f64(void *c, const void *a, const void *b) { (void)c; return !(*(const double *)a <= *(const double *)b); }
+static int fmn_psg_f64(void *c, const void *a, const void *b) { (void)c; return fmn_f_gt(*(const double *)a, *(const double *)b); }
 static int fmn_psg_u32(void *c, const void *a, const void *b) { (void)c; return *(const uint32_t *)a > *(const uint32_t *)b; }
 typedef struct { int64_t k; int64_t i; } fmn_ps_pi;
 typedef struct { double k; int64_t i; } fmn_ps_pd;
 static int fmn_psg_pi(void *c, const void *a, const void *b) { (void)c; return ((const fmn_ps_pi *)a)->k > ((const fmn_ps_pi *)b)->k; }
-static int fmn_psg_pd(void *c, const void *a, const void *b) { (void)c; return !(((const fmn_ps_pd *)a)->k <= ((const fmn_ps_pd *)b)->k); }
+static int fmn_psg_pd(void *c, const void *a, const void *b) { (void)c; return fmn_f_gt(((const fmn_ps_pd *)a)->k, ((const fmn_ps_pd *)b)->k); }
 static void fmn_ps_sort_i64(int64_t *p, int64_t n) { fmn_ps_sort_inl(p, n, sizeof(int64_t), fmn_psg_i64, NULL); }
 static void fmn_ps_sort_f64(double *p, int64_t n) { fmn_ps_sort_inl(p, n, sizeof(double), fmn_psg_f64, NULL); }
 static void fmn_ps_sort_u32(uint32_t *p, int64_t n) { fmn_ps_sort_inl(p, n, sizeof(uint32_t), fmn_psg_u32, NULL); }

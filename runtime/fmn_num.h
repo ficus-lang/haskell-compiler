@@ -16,11 +16,24 @@ static int64_t fmn_ipow(int64_t b, int64_t e) {         /* Int ^ Int by repeated
 }
 
 /* Float comparison as Elm's kernel does it: cmp(x, y) = x === y ? 0 : x < y ? -1 : 1, so NaN compares as GT */
-static uint8_t fmn_f_lt(double a, double b) { return a < b; }
-/* SMALL-1: written with <= and <, never with == beside <, which gcc 16.2.1 -O2 compiles wrongly for a NaN (also fmn_f_cmp below) */
-static uint8_t fmn_f_le(double a, double b) { return a <= b; }
-static uint8_t fmn_f_gt(double a, double b) { return !(a <= b); }
-static uint8_t fmn_f_ge(double a, double b) { return !(a < b); }
+/* SMALL-2 (docs/notes/SMALL-2.md): gcc 16.2.1 (-O1 and up) takes a false `a < b` for `a >= b`, also when one is a NaN, and folds later
+   comparisons of the same values with that, also through a third one (!(a < c), !(c < b)). No way to write the comparisons avoids it,
+   so gcc gets a copy of one operand whose origin it cannot see: no two comparisons have a pair in common. No instruction but at most a
+   register move. A comparison with a literal needs none (the ranges of gcc know the NaN). */
+#if !defined(__GNUC__) || defined(__clang__) || defined(__TINYC__)
+#  define FMN_F_HIDE(x) ((void)0)
+#elif defined(__x86_64__)
+#  define FMN_F_HIDE(x) __asm__("" : "+x"(x))
+#elif defined(__aarch64__)
+#  define FMN_F_HIDE(x) __asm__("" : "+w"(x))
+#else
+#  define FMN_F_HIDE(x) __asm__("" : "+g"(x))
+#endif
+static uint8_t fmn_f_lt(double a, double b) { FMN_F_HIDE(a); return a < b; }
+static uint8_t fmn_f_le(double a, double b) { FMN_F_HIDE(a); return a <= b; }
+static uint8_t fmn_f_gt(double a, double b) { FMN_F_HIDE(a); return !(a <= b); }
+static uint8_t fmn_f_ge(double a, double b) { FMN_F_HIDE(a); return !(a < b); }
+static uint8_t fmn_f_eq(double a, double b) { FMN_F_HIDE(a); return a == b; }
 
 
 /* Bitwise exactly as Elm (JavaScript): operands truncated to signed 32 bit, result signed 32 bit, shift count & 31;
@@ -49,7 +62,7 @@ static int64_t fmn_bw64_shr(int64_t n, int64_t a) { return a >> (n & 63); }     
 static int64_t fmn_bw64_shrz(int64_t n, int64_t a) { return (int64_t)((uint64_t)a >> (n & 63)); }
 
 /* compare as Elm's kernel: cmp(x, y) = x === y ? 0 : x < y ? -1 : 1 (a NaN gives 1); Int and Char never need the NaN case */
-static int fmn_f_cmp(double a, double b) { return !(a <= b) ? 1 : a < b ? -1 : 0; }
+static int fmn_f_cmp(double a, double b) { FMN_F_HIDE(a); return !(a <= b) ? 1 : a < b ? -1 : 0; }
 static int fmn_i_cmp(int64_t a, int64_t b) { return a < b ? -1 : a > b ? 1 : 0; }
 
 /* `==` on two different functions: Elm's runtime error (`_Debug_crash(5)`, the text of a development build) */
