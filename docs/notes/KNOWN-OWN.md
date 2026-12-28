@@ -41,6 +41,9 @@ The growth is what Known always did on this source (170,606 nodes added before t
 (NativeSplit.writeBeside), and `firmiana-tests/t5/ccparts.py` compiles the 32 parts, the kernels and the pages' files (46 files), at most 4 at a time
 (FIRMIANA_CC_JOBS), and measures all compilers together. `x.c` is as before, and the fixed point compares it. `--one-file` or `E1_ONE_FILE=1`: one file.
 
+Decided (28 Dec): the parts are compiled at -O2, one file at -O1; e1build prints which. **Speed figures of self-hosted compilers before this commit are of
+one file, -O1**, and are not to be compared with those of a build in parts.
+
 | the same 118 MB of C, gcc | one file, -O1 | 46 files, -O1 | 46 files, -O2 |
 |---|---|---|---|
 | peak memory, together | 9,963 MB | 1,859 MB | 1,814 MB |
