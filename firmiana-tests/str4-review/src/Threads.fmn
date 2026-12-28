@@ -10,7 +10,7 @@ import Task exposing (Task)
 
 
 type alias Pack =
-    { s : String, v : String, l : List String, k : Int }
+    { s : String, v : String, l : List String, k : Int, t : String }
 
 
 each : (a -> Task Never b) -> List a -> List b -> Task Never (List b)
@@ -54,12 +54,22 @@ huge k =
     grown 20 (String.repeat 230000 (String.fromInt k ++ "abcdefgh"))
 
 
+{-| the position cache holds the text while a view of it takes its block over -}
+index : Int -> String -> String -> String
+index n s acc =
+    if n <= 0 then
+        acc ++ s
+
+    else
+        index (n - 1) (String.dropLeft 1 s ++ "é") (acc ++ String.slice (n + 50) (n + 52) s)
+
+
 {-| what a receiver does with a message: every text is changed, and read again afterwards -}
-use : String -> Pack -> Int
-use shared p =
+use : String -> String -> Pack -> Int
+use shared tiny p =
     let
         a =
-            grown (20 + modBy 30 p.k) p.s
+            index 12 (grown (20 + modBy 30 p.k) p.s) ""
 
         b =
             String.fromInt p.k ++ p.v ++ String.slice 2 4 p.v
@@ -75,8 +85,35 @@ use shared p =
 
         f =
             String.dropLeft 5 shared ++ p.s ++ shared
+
+        -- texts and cells that nothing else holds; `rest` is a second owner of the cells behind the first
+        fresh =
+            List.map (grown 3) p.l
+
+        rest =
+            List.drop 1 fresh
+
+        g =
+            String.join tiny fresh
+
+        -- cells of its own, but the texts are those of p.l: none may be taken
+        g2 =
+            String.join tiny (List.reverse p.l)
+
+        -- short texts: one that every process holds, one with two owners here, one that came alone in the message
+        mine =
+            String.left (3 + modBy 9 p.k) shared
+
+        h =
+            List.foldl (\x acc -> acc ++ String.left 1 x) tiny p.l ++ List.foldl (\x acc -> acc ++ String.left 1 x) mine (p.v :: p.l)
+
+        i =
+            p.t ++ String.left 40 shared
     in
-    modBy 1000003 (sum a + sum b + sum c + sum d + sum (Tuple.first e) + Tuple.second e + sum f + sum p.s + sum p.v + sum shared)
+    modBy 1000003
+        (sum a + sum b + sum c + sum d + sum (Tuple.first e) + Tuple.second e + sum f + sum g + sum (String.concat rest) + sum g2 + sum h + sum i
+            + sum mine + sum tiny + sum (String.concat p.l) + sum p.s + sum p.v + sum shared
+        )
 
 
 pack : String -> Int -> Pack
@@ -87,38 +124,41 @@ pack shared k =
 
         t =
             mk (k + 1) ++ mk (k + 2)
+
+        u =
+            String.left (5 + modBy 20 k) (mk (k + 3))
     in
     case modBy 6 k of
         0 ->
-            { s = s, v = String.dropLeft 3 t, l = [ mk k, s, shared ], k = k }
+            { s = s, v = String.dropLeft 3 t, l = [ mk k, s, shared ], k = k, t = u }
 
         1 ->
-            { s = shared, v = String.right 260 shared, l = [ shared, String.dropLeft 1 shared ], k = k }
+            { s = shared, v = String.right 260 shared, l = [ shared, String.dropLeft 1 shared ], k = k, t = u }
 
         2 ->
             -- the cache of the sender's thread holds the text and the parent of the view
-            { s = always s (String.slice 3 7 s), v = always (String.dropLeft 4 t) (String.slice 9 12 (String.dropLeft 4 t)), l = [], k = k }
+            { s = always s (String.slice 3 7 s), v = always (String.dropLeft 4 t) (String.slice 9 12 (String.dropLeft 4 t)), l = [], k = k, t = u }
 
         3 ->
-            { s = huge k, v = String.dropLeft 100000 (huge (k + 1)), l = [ "x" ], k = k }
+            { s = huge k, v = String.dropLeft 100000 (huge (k + 1)), l = [ "x" ], k = k, t = u }
 
         4 ->
-            { s = s, v = s, l = [ s, String.dropLeft 2 s, t ], k = k }
+            { s = s, v = s, l = [ s, String.dropLeft 2 s, t ], k = k, t = u }
 
         _ ->
-            { s = String.left 30 s, v = String.left 250 t ++ "v", l = List.map mk (List.range k (k + 9)) ++ [ grown 30 t ], k = k }
+            { s = String.left 30 s, v = String.left 250 t ++ "v", l = mk k :: grown 30 t :: List.map mk (List.range k (k + 5)), k = k, t = u }
 
 
-server : String -> Mailbox Pack -> Int -> Int -> Task Never Int
-server shared box n acc =
+server : String -> String -> Mailbox Pack -> Int -> Int -> Task Never Int
+server shared tiny box n acc =
     if n == 0 then
         Task.succeed acc
 
     else
-        Concurrent.receive box |> Task.andThen (\p -> server shared box (n - 1) (modBy 1000003 (acc + use shared p)))
+        Concurrent.receive box |> Task.andThen (\p -> server shared tiny box (n - 1) (modBy 1000003 (acc + use shared tiny p)))
 
 
-worker shared to k =
+worker shared tiny to k =
     let
         mine =
             grown (200 + k) shared
@@ -127,7 +167,7 @@ worker shared to k =
             String.slice (k + 2) (k + 9) shared
     in
     each (\i -> Concurrent.send to (pack (if modBy 2 i == 0 then shared else mine) (k * 7 + i))) (List.range 1 6) []
-        |> Task.map (\_ -> modBy 1000003 (sum mine + sum seen + sum (grown 50 mine) + use shared (pack mine k)))
+        |> Task.map (\_ -> modBy 1000003 (sum mine + sum seen + sum (grown 50 mine) + use shared tiny (pack mine k)))
 
 
 all : Task Never ( List (Exit Never Int), List (Exit Never Int), Int )
@@ -135,16 +175,19 @@ all =
     let
         shared =
             mk 41 ++ mk 42
+
+        tiny =
+            String.left 6 shared
     in
-    each (\_ -> Concurrent.spawnWith (\box -> server shared box 20 0)) (List.range 1 6) []
+    each (\_ -> Concurrent.spawnWith (\box -> server shared tiny box 20 0)) (List.range 1 6) []
         |> Task.andThen
             (\ss ->
-                each (\k -> Concurrent.spawn (worker shared (Concurrent.address (pick k ss)) k)) (List.range 0 11) []
+                each (\k -> Concurrent.spawn (worker shared tiny (Concurrent.address (pick k ss)) k)) (List.range 0 11) []
                     |> Task.andThen
                         (\ps ->
                             each (\i -> each (\p -> Concurrent.send (Concurrent.address p) (pack shared (i + 100))) ss []) (List.range 1 8) []
                                 |> Task.andThen (\_ -> each Concurrent.await ps [])
-                                |> Task.andThen (\x -> each Concurrent.await ss [] |> Task.map (\y -> ( x, y, sum shared )))
+                                |> Task.andThen (\x -> each Concurrent.await ss [] |> Task.map (\y -> ( x, y, sum shared + sum tiny )))
                         )
             )
 

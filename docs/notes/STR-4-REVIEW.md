@@ -34,8 +34,8 @@ keeps the block while it is a quarter of it or more (`fmn_sg_open`), and nothing
 program. Repair: the sentence.
 
 **4. Low, work, for the list "still quadratic" of STR-4.md: an alias on the tuple.** `step x (( s, k ) as p) = ( s ++ x, k + 1 )` (with `p` used
-in another arm, `stepWhole` in `src/Attack.fmn`) keeps `s` a view of `p`: the C is `fmn_str_append_r(s, x)`, which writes `s` in front of `x`
-at every step. Right, and quadratic in a fold.
+in another arm, `stepWhole` in `src/Attack.fmn`) leaves `s` lent by `p`: the C is `fmn_str_append_r(s, x)` and then a drop of `p`'s text, so `s` is written
+in front of `x` at every step. Right, and quadratic in a fold.
 
 ## Attacked without a finding
 
@@ -54,7 +54,7 @@ The numbers are those of the review list in STR-4.md.
 | 9. top level strings and lists, lifted constants, `++` on lists | `Attack.tops` | a global is never consumed: 0 calls in the C give a literal or a global to a consuming operand |
 | 10. structs taken apart: an arm that returns the tuple whole, one that uses no part, `as p`, one text in both parts, two parts in one `++`, a struct in a struct, a tuple in a tuple | `Attack.parts` | right, no part dropped twice or lost |
 | 11. a step function that is passed, partly applied, composed, kept in a list and called directly | `Attack.values` | right |
-| 12. both ends, slides, the quarter rule, texts from 100 KB to 9 MB (realloc, then a mapping of its own) | `Attack.large` | right |
+| 12. both ends, slides, the quarter rule, texts from 50 KB to 4 MB, by append and by prepend (realloc, then a mapping of its own above 2 MB) | `Attack.large` | right |
 | sizes near 4 GB on wasm32 | `rt/limit32.c` | finding 1; right with ALLOC-FIX |
 | 8. C functions that keep `data` | read only | a sync extern has the pointer for the call, an async one copies; the ports API hands a sealed string over |
 
