@@ -1,0 +1,843 @@
+module Attack exposing (main)
+
+-- REV-4 (docs/notes/STR-4-REVIEW.md): the attacks on STR-4 by hand, by the numbers of the review list in docs/notes/STR-4.md.
+-- Every text that may grow is made at run time (`mk`), so that it has one owner; every old text is printed again after the call.
+
+import Array
+import Dict exposing (Dict)
+import Set
+
+
+type alias R =
+    { s : String, n : Int, t : String }
+
+
+type Tree
+    = Leaf String
+    | Node Tree String Tree
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( (), always Cmd.none (List.foldl (\( name, t ) k -> always (k + 1) (Debug.log name (t ()))) 0 tests) )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
+
+
+sum : String -> Int
+sum s =
+    String.foldl (\c h -> modBy 1000003 (h * 31 + Char.toCode c)) 7 s
+
+
+show : String -> String
+show s =
+    String.fromInt (String.length s) ++ ":" ++ String.left 5 s ++ "~" ++ String.right 5 s ++ "#" ++ String.fromInt (sum s)
+
+
+shows : List String -> String
+shows l =
+    String.join " " (List.map show l)
+
+
+mk : Int -> String
+mk k =
+    String.fromInt k ++ String.repeat (20 + modBy 40 k) (if modBy 2 k == 0 then "abcdefghij" else "ab€déf中hi") ++ "."
+
+
+top : String
+top =
+    String.repeat 40 "top-level " ++ String.fromInt (String.length "abc")
+
+
+topList : List String
+topList =
+    [ top, String.repeat 300 "L", "x" ]
+
+
+
+-- 1. a holder without a count
+
+
+keeps : String -> String -> String
+keeps s t =
+    t ++ String.right 3 s ++ String.fromInt (String.length s)
+
+
+twice : (String -> String) -> String -> String
+twice f s =
+    f (f s)
+
+
+apply2 : (String -> String -> String) -> String -> String -> String
+apply2 f a b =
+    f a b
+
+
+holder : Int -> String
+holder k =
+    let
+        s =
+            mk k
+
+        t =
+            mk (k + 1)
+
+        u =
+            mk (k + 2)
+
+        g =
+            \x -> s ++ x
+
+        h =
+            (++) t
+
+        p =
+            apply2 (\a b -> a ++ b) u
+    in
+    shows
+        [ keeps s (s ++ "x")
+        , keeps (s ++ "y") s
+        , g "1"
+        , g (g "2")
+        , twice g "3"
+        , h "4"
+        , twice h "5"
+        , List.foldl (\x acc -> acc ++ x ++ s) s [ "a", s, "b" ]
+        , List.foldr (\x acc -> s ++ x ++ acc) s [ "a", s, "b" ]
+        , String.foldl (\c acc -> acc ++ String.fromChar c) t (String.left 9 t)
+        , String.foldr (\c acc -> String.cons c acc ++ t) t (String.left 3 t)
+        , String.map (\c -> if String.contains (String.fromChar c) u then 'U' else c) (u ++ "!")
+        , String.filter (\c -> String.length (u ++ String.fromChar c) > 3) (u ++ "?")
+        , p "6"
+        , p (p "7")
+        , s
+        , t
+        , u
+        ]
+
+
+
+-- 2. the order of evaluation
+
+
+cut : String -> String
+cut s =
+    String.dropLeft 7 s
+
+
+same : String -> String
+same s =
+    s
+
+
+order : Int -> String
+order k =
+    let
+        a =
+            mk k
+
+        b =
+            mk (k + 1)
+
+        c =
+            mk (k + 2)
+
+        d =
+            mk (k + 3)
+
+        e =
+            mk (k + 4)
+
+        f =
+            mk (k + 5)
+
+        g =
+            mk (k + 6)
+
+        h =
+            mk (k + 7)
+    in
+    shows
+        [ a ++ cut a
+        , cut b ++ b
+        , c ++ same c
+        , same d ++ d
+        , String.join e [ e, "x", e ]
+        , String.join (cut f) [ f, "x" ]
+        , String.concat [ g, cut g, same g ]
+        , h ++ String.fromInt (String.length h) ++ h
+        , let
+            m =
+                mk (k + 8)
+
+            n =
+                String.length m
+          in
+          m ++ String.fromInt n ++ String.right 2 m
+        , let
+            m =
+                mk (k + 9)
+          in
+          String.right 4 (m ++ "z") ++ m
+        , let
+            m =
+                mk (k + 10)
+
+            v =
+                String.dropLeft 1 m
+          in
+          (m ++ "w") ++ v
+        , let
+            ( m, v ) =
+                ( mk (k + 11), 5 )
+          in
+          String.join m [ String.fromInt v, m ++ "!" ] ++ m
+        ]
+
+
+
+-- 3. the test of `dies`: fields of a struct, patterns that are lent
+
+
+fields : Int -> String
+fields k =
+    let
+        r =
+            { s = mk k, n = k, t = mk (k + 1) }
+
+        q =
+            { s = mk (k + 2), n = k, t = mk (k + 3) }
+
+        w =
+            { s = mk (k + 4), n = k, t = mk (k + 5) }
+
+        z =
+            { s = mk (k + 6), n = k, t = mk (k + 7) }
+
+        tree =
+            Node (Leaf (mk (k + 8))) (mk (k + 9)) (Leaf (mk (k + 10)))
+    in
+    shows
+        [ r.s ++ r.t
+        , q.s ++ q.s
+        , (w.s ++ "x") ++ w.s
+        , z.t ++ (z.s ++ z.t)
+        , case tree of
+            Node (Leaf a) b (Leaf c) ->
+                a ++ b ++ c ++ a
+
+            _ ->
+                ""
+        , case tree of
+            Node l b _ ->
+                (b ++ "x")
+                    ++ (case l of
+                            Leaf a ->
+                                a ++ b
+
+                            _ ->
+                                b
+                       )
+
+            _ ->
+                ""
+        , walk tree ""
+        , walk tree (mk (k + 11))
+        ]
+
+
+walk : Tree -> String -> String
+walk t acc =
+    case t of
+        Leaf s ->
+            acc ++ s
+
+        Node l s r ->
+            walk r (walk l acc ++ s)
+
+
+
+-- 4. views
+
+
+views : Int -> String
+views k =
+    let
+        a =
+            mk k
+
+        b =
+            mk (k + 1)
+
+        c =
+            mk (k + 2)
+
+        d =
+            mk (k + 3)
+
+        e =
+            mk (k + 4) ++ mk (k + 5) ++ mk (k + 6)
+
+        queue n s =
+            if n <= 0 then
+                s
+
+            else
+                queue (n - 1) (String.dropLeft 1 s ++ String.fromInt n)
+
+        stack n s =
+            if n <= 0 then
+                s
+
+            else
+                stack (n - 1) (String.fromInt n ++ String.dropLeft 2 s)
+
+        index n s acc =
+            if n <= 0 then
+                acc ++ s
+
+            else
+                index (n - 1) (String.dropLeft 1 s ++ "é") (acc ++ String.slice n (n + 2) s)
+    in
+    shows
+        [ String.dropLeft 1 a ++ a
+        , b ++ String.right 300 b
+        , String.join (String.right 260 c) [ String.dropLeft 3 c, String.dropLeft 5 c ]
+        , String.join "" [ String.dropLeft 0 d, d ]
+        , String.join "-" [ String.right 290 e, "x", String.right 280 e ]
+        , queue 500 (mk (k + 7))
+        , stack 500 (mk (k + 8))
+        , index 300 (mk (k + 9)) ""
+        , let
+            v =
+                String.dropLeft 3 (mk (k + 10) ++ "long")
+          in
+          v ++ "1" ++ String.right 2 v
+        , let
+            m =
+                mk (k + 11) ++ "long"
+
+            v =
+                String.dropLeft 3 m
+
+            w =
+                String.dropLeft 9 m
+          in
+          String.concat [ v ++ "2", w ++ "3", String.right 1 m ]
+        , let
+            m =
+                mk (k + 12) ++ mk (k + 13) ++ mk (k + 14) ++ mk (k + 15) ++ mk (k + 16)
+
+            v =
+                String.right 300 m
+          in
+          v ++ ""
+        , rest (mk (k + 17)) 40
+        , glue (mk (k + 18)) (mk (k + 19))
+        , glue a (String.right 300 a)
+        , glue (String.dropLeft 2 b) b
+        , glue c c
+        , let
+            -- a text with room for the view at one end (which end: by k)
+            m =
+                mk (k + 20) ++ mk (k + 21)
+          in
+          glue m (String.right 270 m) ++ glue (String.right 280 m) m ++ glue (String.dropLeft 4 m) m ++ m
+        , a
+        , b
+        , c
+        , d
+        , e
+        ]
+
+
+glue : String -> String -> String
+glue a b =
+    a ++ b
+
+
+rest : String -> Int -> String
+rest s n =
+    case String.uncons s of
+        Just ( c, r ) ->
+            if n <= 0 then
+                r ++ String.fromChar c ++ String.slice 2 5 r
+
+            else
+                rest (r ++ String.fromChar c) (n - 1)
+
+        Nothing ->
+            s
+
+
+
+-- 5. String.join takes a string out of its list
+
+
+joins : Int -> String
+joins k =
+    let
+        a =
+            mk k
+
+        tail =
+            [ mk (k + 1), "t", mk (k + 2) ]
+
+        l1 =
+            mk (k + 3) :: tail
+
+        l2 =
+            "short" :: mk (k + 4) :: tail
+
+        l3 =
+            [ "p", mk (k + 5), "q", mk (k + 6) ]
+
+        big =
+            mk (k + 7) ++ mk (k + 8) ++ mk (k + 9)
+
+        many =
+            List.map (\i -> String.fromInt i) (List.range 1 9) ++ [ big ]
+
+        nine =
+            List.map (\i -> if i == 7 then mk (k + 10) ++ mk (k + 11) ++ mk (k + 12) else String.fromInt i) (List.range 1 12)
+    in
+    shows
+        [ String.join "," l1
+        , String.join ";" l2
+        , String.join a l1
+        , String.join "" (a :: l3)
+        , String.join "+" l3
+        , String.join "." (l3 ++ l3)
+        , String.concat (List.reverse l3)
+        , String.join "/" many
+        , String.join "/" nine
+        , String.join "" nine
+        , String.concat [ big ]
+        , String.concat [ "", big, "" ]
+        , String.concat [ big, big ]
+        , String.join big [ "a", "b" ]
+        , String.join "" [ mk (k + 13), mk (k + 14), mk (k + 13) ]
+        , String.join "" (List.repeat 3 (mk (k + 15)))
+        , let
+            l =
+                [ mk (k + 16), mk (k + 17) ]
+          in
+          String.join "<" l ++ String.concat l
+        , String.join "é" (String.split "." (String.join "." [ mk (k + 18), mk (k + 19) ]))
+        , String.concat (List.map (\x -> x ++ "!") [ mk (k + 20), mk (k + 21) ])
+        , shows tail
+        , shows l1
+        , shows l3
+        , big
+        ]
+
+
+
+-- 9. top level values, and `++` on lists
+
+
+tops : Int -> String
+tops k =
+    let
+        local =
+            top
+
+        f () =
+            top
+    in
+    shows
+        [ top ++ "a"
+        , "b" ++ top
+        , top ++ top
+        , local ++ "c"
+        , f () ++ "d"
+        , f () ++ f ()
+        , String.join top [ top, top ]
+        , String.concat topList
+        , String.concat (topList ++ topList)
+        , String.join "," (List.map (\x -> x ++ String.fromInt k) topList)
+        , List.foldl (\x acc -> acc ++ x) top topList
+        , List.foldl (\x acc -> x ++ acc) "" (topList ++ [ mk k ] ++ topList)
+        , String.concat ([ mk (k + 1) ] ++ [ mk (k + 2) ] ++ [])
+        , top
+        , shows topList
+        ]
+
+
+
+-- 10. structs taken apart
+
+
+stepP : String -> ( String, Int ) -> ( String, Int )
+stepP x ( s, k ) =
+    ( s ++ x, k + 1 )
+
+
+stepWhole : String -> ( String, Int ) -> ( String, Int )
+stepWhole x (( s, k ) as p) =
+    if k > 3 then
+        p
+
+    else if k == 2 then
+        ( x, 0 )
+
+    else if k == 1 then
+        ( s ++ x ++ Tuple.first p, k + 1 )
+
+    else
+        ( s ++ x, k + 1 )
+
+
+stepTwo : String -> ( String, String ) -> ( String, String )
+stepTwo x ( s, t ) =
+    if String.length x > 1 then
+        ( s ++ t, t ++ s )
+
+    else
+        ( t ++ x, x ++ s )
+
+
+stepT : String -> ( String, Int, String ) -> ( String, Int, String )
+stepT x ( s, k, t ) =
+    case k of
+        0 ->
+            ( s ++ x, 1, t )
+
+        1 ->
+            ( t, 2, s ++ x )
+
+        2 ->
+            ( s ++ t, 3, s )
+
+        _ ->
+            ( x ++ s, 0, x ++ t )
+
+
+stepR : String -> R -> R
+stepR x r =
+    if r.n > 2 then
+        { s = r.t ++ x, n = 0, t = r.s }
+
+    else
+        { s = r.s ++ x, n = r.n + 1, t = x ++ r.t }
+
+
+stepRP : String -> R -> R
+stepRP x { s, n, t } =
+    { s = s ++ x ++ t, n = n + String.length s, t = t }
+
+
+type alias In =
+    { p : ( String, Int ), r : R, name : String }
+
+
+stepIn : String -> In -> In
+stepIn x i =
+    { p = ( Tuple.first i.p ++ x, Tuple.second i.p + 1 ), r = { s = i.r.s ++ x, n = 1, t = i.name }, name = i.name ++ i.r.t }
+
+
+stepNest : String -> ( ( String, Int ), String ) -> ( ( String, Int ), String )
+stepNest x ( ( s, k ), t ) =
+    ( ( s ++ x, k + 1 ), t ++ s )
+
+
+parts : Int -> String
+parts k =
+    let
+        xs =
+            [ "a", mk k, "b", "c", mk (k + 1), "d", "e" ]
+
+        p =
+            ( mk (k + 2), 0 )
+
+        one =
+            mk (k + 3)
+
+        both =
+            ( one, one )
+
+        tr =
+            ( mk (k + 4), 0, mk (k + 5) )
+
+        r =
+            { s = mk (k + 6), n = 0, t = mk (k + 7) }
+
+        i =
+            { p = p, r = r, name = one }
+
+        sp ( s, n ) =
+            show s ++ String.fromInt n
+
+        sq ( s, t ) =
+            show s ++ show t
+
+        st ( s, n, t ) =
+            show s ++ String.fromInt n ++ show t
+
+        sr x =
+            show x.s ++ String.fromInt x.n ++ show x.t
+    in
+    String.join " "
+        [ sp (List.foldl stepP p xs)
+        , sp (List.foldl stepP ( mk (k + 8), 0 ) xs)
+        , sp (List.foldr stepP ( mk (k + 9), 0 ) xs)
+        , sp (List.foldl stepWhole p xs)
+        , sp (List.foldl stepWhole ( mk (k + 10), 0 ) xs)
+        , sp (stepWhole "x" (stepWhole "y" (stepWhole one p)))
+        , sq (List.foldl stepTwo both xs)
+        , sq (List.foldl stepTwo ( mk (k + 11), mk (k + 12) ) xs)
+        , sq (stepTwo one both)
+        , sq (stepTwo one ( one, mk (k + 13) ))
+        , st (List.foldl stepT tr xs)
+        , st (List.foldl stepT ( mk (k + 14), 0, mk (k + 15) ) (xs ++ xs))
+        , sr (List.foldl stepR r xs)
+        , sr (List.foldl stepR { s = mk (k + 16), n = 0, t = mk (k + 17) } (xs ++ xs))
+        , sr (List.foldl stepRP r xs)
+        , sr (List.foldl stepRP { s = mk (k + 18), n = 0, t = one } xs)
+        , let
+            j =
+                List.foldl stepIn i xs
+          in
+          sp j.p ++ sr j.r ++ show j.name
+        , let
+            ( a, b ) =
+                List.foldl stepNest ( p, one ) xs
+          in
+          sp a ++ show b
+        , sp p
+        , sq both
+        , st tr
+        , sr r
+        , show one
+        ]
+
+
+
+-- 11. step functions that are also values
+
+
+values : Int -> String
+values k =
+    let
+        xs =
+            [ "a", mk k, "b", mk (k + 1) ]
+
+        p =
+            ( mk (k + 2), 0 )
+
+        f =
+            if modBy 2 k == 0 then
+                stepP
+
+            else
+                stepWhole
+
+        g =
+            stepP (mk (k + 3))
+
+        fs =
+            [ stepP "1", stepWhole "2", g, stepP (Tuple.first p) ]
+
+        sp ( s, n ) =
+            show s ++ String.fromInt n
+
+        compose =
+            stepP "c" >> stepWhole "d" >> g
+    in
+    String.join " "
+        [ sp (List.foldl f p xs)
+        , sp (f "x" p)
+        , sp (g p)
+        , sp (g (g p))
+        , sp (g (g ( mk (k + 4), 0 )))
+        , sp (List.foldl (\h acc -> h acc) p fs)
+        , sp (List.foldl (\h acc -> h acc) ( mk (k + 5), 0 ) (fs ++ fs))
+        , sp (List.foldl (\x acc -> stepP x acc) ( mk (k + 6), 0 ) xs)
+        , sp (List.foldl (\x -> stepP x) ( mk (k + 7), 0 ) xs)
+        , sp (List.foldl (\x ( s, n ) -> stepP x ( s, n )) ( mk (k + 8), 0 ) xs)
+        , sp (compose p)
+        , sp (compose (compose ( mk (k + 9), 0 )))
+        , String.join "," (List.map sp (List.map2 stepP xs (List.repeat 4 p)))
+        , String.join "," (List.map (\x -> sp (stepP x p)) xs)
+        , sp (Tuple.mapFirst (\s -> s ++ "m") p)
+        , sp (Tuple.mapBoth (\s -> s ++ Tuple.first p) (\n -> n + 1) p)
+        , sp p
+        ]
+
+
+
+-- 6. containers: the string has another owner inside
+
+
+boxes : Int -> String
+boxes k =
+    let
+        d =
+            Dict.fromList [ ( 1, mk k ), ( 2, mk (k + 1) ) ]
+
+        d2 =
+            Dict.update 1 (Maybe.map (\s -> s ++ "!")) d
+
+        d3 =
+            List.foldl (\i acc -> Dict.update (modBy 3 i) (\old -> Just (Maybe.withDefault "" old ++ String.fromInt i ++ mk i)) acc) Dict.empty (List.range 1 30)
+
+        arr =
+            Array.fromList [ mk (k + 2), mk (k + 3) ]
+
+        arr2 =
+            Array.set 0 (Maybe.withDefault "" (Array.get 0 arr) ++ "+") arr
+
+        set =
+            Set.fromList [ mk (k + 4), mk (k + 5) ]
+
+        set2 =
+            Set.map (\s -> s ++ "s") set
+
+        m =
+            Just (mk (k + 6))
+
+        m2 =
+            Maybe.map (\s -> s ++ "j") m
+
+        m3 =
+            Maybe.map (\s -> s ++ "k") (Just (mk (k + 7)))
+    in
+    shows (Dict.values d ++ Dict.values d2 ++ Dict.values d3 ++ Array.toList arr ++ Array.toList arr2 ++ Set.toList set ++ Set.toList set2 ++ [ Maybe.withDefault "" m, Maybe.withDefault "" m2, Maybe.withDefault "" m3 ])
+
+
+
+-- 12. work: both ends, slides, the quarter rule, texts of 2 MB and more (huge blocks)
+
+
+ends : Int -> String -> String
+ends n s =
+    if n <= 0 then
+        s
+
+    else if modBy 3 n == 0 then
+        ends (n - 1) (String.fromInt n ++ s)
+
+    else if modBy 7 n == 0 then
+        ends (n - 1) (String.dropLeft 3 s ++ "<" ++ String.right 2 s)
+
+    else
+        ends (n - 1) (s ++ String.fromInt n ++ "é")
+
+
+blocks : Int -> String -> String
+blocks n s =
+    if n <= 0 then
+        s
+
+    else
+        blocks (n - 1) (String.concat [ "(", s, String.right 9000 s, ")" ])
+
+
+shrink : Int -> String -> String
+shrink n s =
+    if n <= 0 then
+        s
+
+    else
+        shrink (n - 1) (String.right (String.length s * 2 // 3) s ++ "x")
+
+
+large : Int -> String
+large k =
+    let
+        e =
+            ends 30000 (mk k)
+
+        b =
+            blocks 400 (mk (k + 1))
+    in
+    shows
+        [ e
+        , ends 500 e
+        , b
+        , String.dropLeft 2000000 b ++ "tail"
+        , String.right 300 b ++ ""
+        , String.join "," [ String.dropLeft 1 b, "x" ]
+        , shrink 40 b
+        , shrink 40 (blocks 300 (mk (k + 2)))
+        , ends 2000 (String.right 400000 b)
+        , e
+        ]
+
+
+
+
+-- short texts in pooled cells (the bytes left over in the cell)
+
+
+shorts : Int -> String
+shorts k =
+    let
+        a =
+            "s" ++ String.fromInt k
+
+        b =
+            String.fromInt k ++ "é"
+
+        r =
+            { s = "r" ++ String.fromInt k, n = 0, t = String.fromInt (k + 1) }
+
+        p =
+            ( "p" ++ String.fromInt k, 0 )
+
+        l =
+            [ a, b, "c" ++ String.fromInt k ]
+
+        g =
+            \x -> a ++ x
+    in
+    shows
+        [ a ++ "1"
+        , List.foldl (\x acc -> acc ++ x) a [ "2", "3" ]
+        , List.foldl (\x acc -> x ++ acc) b [ "4", b ]
+        , g "5" ++ g "6"
+        , twice g "7"
+        , String.concat [ a, "8" ]
+        , String.join b [ a, a ]
+        , (stepR "9" r).s
+        , (stepR "10" (stepR "11" r)).t
+        , Tuple.first (stepP "12" p)
+        , Tuple.first (List.foldl stepP p l)
+        , String.concat (List.map (\x -> x ++ "13") l)
+        , keeps a (a ++ "14")
+        , walk (Node (Leaf a) b (Leaf a)) a
+        , List.foldl (\i acc -> acc ++ String.fromInt i) a (List.range 1 80)
+        , List.foldl (\i acc -> String.fromInt i ++ acc) b (List.range 1 80)
+        , a
+        , b
+        , r.s
+        , r.t
+        , Tuple.first p
+        , shows l
+        ]
+
+
+tests : List ( String, () -> String )
+tests =
+    [ ( "holder", \_ -> holder 3 )
+    , ( "holder", \_ -> holder 24 )
+    , ( "order", \_ -> order 5 )
+    , ( "order", \_ -> order 30 )
+    , ( "fields", \_ -> fields 7 )
+    , ( "fields", \_ -> fields 38 )
+    , ( "views", \_ -> views 11 )
+    , ( "views", \_ -> views 32 )
+    , ( "joins", \_ -> joins 13 )
+    , ( "joins", \_ -> joins 36 )
+    , ( "tops", \_ -> tops 15 )
+    , ( "parts", \_ -> parts 17 )
+    , ( "parts", \_ -> parts 40 )
+    , ( "values", \_ -> values 19 )
+    , ( "values", \_ -> values 44 )
+    , ( "boxes", \_ -> boxes 21 )
+    , ( "large", \_ -> large 23 )
+    , ( "shorts", \_ -> shorts 25 )
+    , ( "shorts", \_ -> shorts 1000000 )
+    ]
