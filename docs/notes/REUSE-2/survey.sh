@@ -1,6 +1,6 @@
 #!/bin/bash
 # survey.sh: every bench/morphic program and binary-trees, built by elmficINTEG27b: default (d), FIRMIANA_BORROW_REUSE=1 (r), default C with volatile cell loads (v)
-W=/home/gordon/Documents/HaskellWork/FiccusDevel/ficcus-haskell-compiler-reuse2; B=/home/gordon/Documents/HaskellWork/FiccusDevel/bin/elmficINTEG27b
+W=$(cd "$(dirname "$0")/../../.." && pwd); B=$(dirname "$W")/bin/elmficINTEG27b
 T=$S/sv2; mkdir -p $T/d $T/r; for m in d r; do cp -r $W/bench/morphic $T/$m/morphic; cp -r $W/bench/clbg $T/$m/clbg; done
 declare -A IN=( [cfold]="10\n16\n" [deriv]="10\n8\n" [rbtree]="10\nrbtree\n420000" [rbtree_ck]="10\nrbtree-ck\n420000" [nqueens_functional]="5\nnqueens-functional\n13\n" [nqueens_iterative]="5\nnqueens-iterative\n13\n" [primes_sieve]="100\n10000\n" )
 meas() { perf stat -x, -e cycles:u,instructions:u -o $T/p.txt "$@" 2>/dev/null; C=$(grep cycles $T/p.txt | cut -d, -f1); I=$(grep instructions $T/p.txt | cut -d, -f1); }

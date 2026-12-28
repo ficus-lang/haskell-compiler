@@ -13,7 +13,7 @@ for d in ("firmiana-tests/t5", "firmiana-tools/t5/check", "firmiana-tools/t5"):
 sys.path.insert(0, HERE)
 import e1build, kernels, fixedpoint_gate
 
-WORK = os.environ.get("S") or "/home/gordon/claude-tmp/timing1-work"
+WORK = os.environ.get("S") or os.path.expanduser("~/claude-tmp/timing1-work")
 OUT = os.path.join(W, "results", "timing1")
 RUNTIME = os.path.join(ROOT, "runtime")
 S1 = os.path.join(WORK, "s1")

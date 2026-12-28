@@ -5,8 +5,8 @@
 # About 12 minutes on a quiet machine: three rounds, since one run of a kind has shown up to 20% of spread.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd); R=$(cd "$HERE/../.." && pwd); W=$(dirname "$R"); P=$W/bench/ref/primes/bin
-export CLAUDE_CODE_TMPDIR=/home/gordon/claude-tmp
-S=${S:-$(mktemp -d /home/gordon/claude-tmp/mt-measure.XXXXXX)}; mkdir -p "$S"
+export CLAUDE_CODE_TMPDIR="$HOME/claude-tmp"
+S=${S:-$(mktemp -d "$HOME/claude-tmp/mt-measure.XXXXXX")}; mkdir -p "$S"
 if [ -n "${DRY:-}" ]; then O=$S/results; G=10000000000000; GN=346065536839; C=1000000000; CN=50847534; ROUNDS=1; V=$C; VN=$CN; VG=$G; VGN=$GN
 else O=$W/results/mt-measure; G=100000000000000000; GN=2623557157654233; C=100000000000; CN=4118054813; ROUNDS=3
      V=10000000000; VN=455052511; VG=10000000000000000; VGN=279238341033925; fi

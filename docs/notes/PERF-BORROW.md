@@ -110,7 +110,7 @@ changes, so the identity references need new expectations.
 **Limits.** Executable text at most +0.5 % (the edit gave +0.03 %); compile time at most +1 % instructions on test1 with the
 Haskell compiler; no suite program more than 1 % worse. If one limit fails, do not merge.
 
-Scripts (not in the repository): `/home/gordon/claude-tmp/perfborrow`.
+Scripts (not in the repository): `~/claude-tmp/perfborrow`.
 
 ## 7. Built (slices 1 and 2)
 

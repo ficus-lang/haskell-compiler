@@ -6,7 +6,7 @@ perf stat cycles:u and instructions:u; median and range of cycles, least instruc
 the Haskell LLVM 15 build of bench/hs-sieve (sieve cases, 512 KB pages) or of the user's Gourdon (count cases); EXE is ignored.
 Cases: s10 s11 (countsplit -s), g16 g17 (countsplit). Run it under the exclusive gate lock (firmiana-tests/gatelock.sh run -x)."""
 import time, os, statistics, subprocess, sys
-REF = "/home/gordon/Documents/HaskellWork/FiccusDevel/bench/ref/primes-hs"
+REF = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), "bench", "ref", "primes-hs")
 CASES = {"s9": ("1000000000", "50847534", True), "s10": ("10000000000", "455052511", True), "s11": ("100000000000", "4118054813", True),
          "g15": ("1000000000000000", "29844570422669", False), "g16": ("10000000000000000", "279238341033925", False),
          "g17": ("100000000000000000", "2623557157654233", False)}
