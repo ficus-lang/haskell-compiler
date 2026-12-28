@@ -1,0 +1,1894 @@
+-- mono: stage (iii) slice 3b, modules=22
+-- module author/project:Takeset (project)
+mark author/project:Takeset.each   v0=any+element v1=any
+clone c0   def: author/project:Takeset.yLiteral   key: ()   kind: function   init: 0   needs: 
+clone c1   def: author/project:Takeset.yNested   key: ()   kind: function   init: 1   needs: 
+clone c2   def: author/project:Takeset.nVector   key: ()   kind: function   init: 2   needs: 
+clone c3   def: author/project:Takeset.yPaths   key: ()   kind: function   init: 3   needs: 
+clone c4   def: author/project:Takeset.yField   key: ()   kind: function   init: 4   needs: 
+clone c5   def: author/project:Takeset.yEmpty   key: ()   kind: function   init: 5   needs: 
+clone c6   def: author/project:Takeset.yAfter   key: ()   kind: function   init: 6   needs: 
+clone c7   def: author/project:Takeset.nTwice   key: ()   kind: function   init: 7   needs: 
+clone c8   def: author/project:Takeset.nOther   key: ()   kind: function   init: 8   needs: 
+clone c9   def: author/project:Takeset.yNode   key: ()   kind: function   init: 9   needs: 
+clone c10   def: author/project:Takeset.yCell   key: ()   kind: function   init: 10   needs: 
+clone c11   def: author/project:Takeset.units   key: ()   kind: function   init: 11   needs: 
+clone c12   def: author/project:Takeset.nodes   key: ()   kind: function   init: 12   needs: 
+clone c13   def: author/project:Takeset.nSwap   key: ()   kind: function   init: 13   needs: 
+clone c14   def: author/project:Takeset.nPath   key: ()   kind: function   init: 14   needs: 
+clone c15   def: author/project:Takeset.nNode   key: ()   kind: function   init: 15   needs: 
+clone c16   def: author/project:Takeset.nNext   key: ()   kind: function   init: 16   needs: 
+clone c17   def: author/project:Takeset.nKept   key: ()   kind: function   init: 17   needs: 
+clone c18   def: author/project:Takeset.nBack   key: ()   kind: function   init: 18   needs: 
+clone c19   def: author/project:Takeset.yRow   key: ()   kind: function   init: 19   needs: 
+clone c20   def: author/project:Takeset.yLet   key: ()   kind: function   init: 20   needs: 
+clone c21   def: author/project:Takeset.unit   key: ()   kind: function   init: 21   needs: 
+clone c22   def: author/project:Takeset.size   key: ()   kind: function   init: 22   needs: 
+clone c23   def: author/project:Takeset.nRead   key: ()   kind: function   init: 23   needs: 
+clone c24   def: author/project:Takeset.rows   key: ()   kind: function   init: 24   needs: 
+clone c25   def: author/project:Takeset.node   key: ()   kind: function   init: 25   needs: 
+clone c26   def: author/project:Takeset.list   key: ()   kind: function   init: 26   needs: 
+clone c27   def: author/project:Takeset.ints   key: ()   kind: function   init: 27   needs: 
+clone c28   def: author/project:Takeset.bag   key: ()   kind: function   init: 29   needs: 
+clone c29   def: author/project:Takeset.bags   key: ()   kind: function   init: 30   needs: 
+clone c30   def: author/project:Takeset.run   key: ()   kind: function   init: 31   needs: 
+clone c31   def: author/project:Takeset.main   key: ()   kind: value   init: 32   needs: 
+-- module author/project:Vector (project)
+mark author/project:Vector.withCapacity   v0=any+element
+mark author/project:Vector.unsafeSwap   v0=any+element
+mark author/project:Vector.unsafeSet   v0=any+element
+mark author/project:Vector.unsafeGet   v0=any+element
+mark author/project:Vector.toIndexedHelp   v0=any+element
+mark author/project:Vector.foldrHelp   v0=any+element v1=any
+mark author/project:Vector.foldlHelp   v0=any+element v1=any
+mark author/project:Vector.sortWith   v0=any+element
+mark author/project:Vector.sortMember   v0=comparable+element
+mark author/project:Vector.sortPerm   v0=comparable+element
+mark author/project:Vector.fromList   v0=any+element
+mark author/project:Vector.toList   v0=any+element
+mark author/project:Vector.repeat   v0=any+element
+mark author/project:Vector.length   v0=any+element
+mark author/project:Vector.update   v0=any+element
+mark author/project:Vector.isEmpty   v0=any+element
+mark author/project:Vector.toIndexedList   v0=any+element
+mark author/project:Vector.reverseInPlace   v0=any+element
+mark author/project:Vector.append   v0=any+element
+mark author/project:Vector.slice   v0=any+element
+mark author/project:Vector.foldr   v0=any+element v1=any
+mark author/project:Vector.foldl   v0=any+element v1=any
+mark author/project:Vector.empty   v0=any+element
+mark author/project:Vector.swap   v0=any+element
+mark author/project:Vector.sort   v0=comparable+element
+mark author/project:Vector.push   v0=any+element
+mark author/project:Vector.mapHelp   v0=any+element v1=any+element
+mark author/project:Vector.singleton   v0=any+element
+mark author/project:Vector.filterHelp   v0=any+element
+mark author/project:Vector.filter   v0=any+element
+mark author/project:Vector.permuteHelp   v0=any+element
+mark author/project:Vector.permute   v0=any+element
+mark author/project:Vector.indexedMapHelp   v0=any+element v1=any+element
+mark author/project:Vector.indexedMap   v0=any+element v1=any+element
+mark author/project:Vector.initializeHelp   v0=any+element
+mark author/project:Vector.initialize   v0=any+element
+mark author/project:Vector.sortPermMember   v0=comparable+element
+mark author/project:Vector.set   v0=any+element
+mark author/project:Vector.map   v0=any+element v1=any+element
+mark author/project:Vector.sortBy   v0=any+element v1=comparable+element
+mark author/project:Vector.get   v0=any+element
+clone c32   def: author/project:Vector.fmnVectorOverlay   key: ()   kind: value   init: 0   needs: 
+clone c33   def: author/project:Vector.sortIdx   key: ()   kind: function   init: 12   needs: 
+-- program: 95 clones, reachable from main, dependencies first
+clone c102   def: elm/core:List.rangeHelp   key: ()   kind: function   params: lo:i64 hi:i64 list:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.le (v0=type elm/core:Basics.Int) :: ref
+      Local lo :: i64
+      Local hi :: i64
+    Call :: ref
+      Global c102 :: ref
+      Local lo :: i64
+      Call :: i64
+        Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
+        Local hi :: i64
+        Lit 1 :: i64
+      Call :: ref
+        Kernel elm/core:List.cons (v0=i64) :: ref
+        Local hi :: i64
+        Local list :: ref
+    Local list :: ref
+clone c56   def: elm/core:List.range   key: ()   kind: function   params: lo:i64 hi:i64   result: ref
+  Call :: ref
+    Global c102 :: ref
+    Local lo :: i64
+    Local hi :: i64
+    List :: ref
+clone c109   def: elm/core:List.foldl   key: (v0=i64; v1=ref)   name: foldl__i64__ref   kind: function   params: func:ref acc:ref list:ref   result: ref
+  Case :: ref
+    Local list :: ref
+    branch [] :: ref
+      Local acc :: ref
+    branch x :: i64 :: xs :: ref :: ref
+      Call :: ref
+        Global c109 :: ref
+        Local func :: ref
+        Call :: ref
+          Local func :: ref
+          Local x :: i64
+          Local acc :: ref
+        Local xs :: ref
+clone c107   def: elm/core:List.foldrHelper   key: (v0=i64; v1=ref)   name: foldrHelper__i64__ref   kind: function   params: fn:ref acc:ref ctr:i64 ls:ref   result: ref
+  Case :: ref
+    Local ls :: ref
+    branch [] :: ref
+      Local acc :: ref
+    branch a :: i64 :: r1 :: ref :: ref
+      Case :: ref
+        Local r1 :: ref
+        branch [] :: ref
+          Call :: ref
+            Local fn :: ref
+            Local a :: i64
+            Local acc :: ref
+        branch b :: i64 :: r2 :: ref :: ref
+          Case :: ref
+            Local r2 :: ref
+            branch [] :: ref
+              Call :: ref
+                Local fn :: ref
+                Local a :: i64
+                Call :: ref
+                  Local fn :: ref
+                  Local b :: i64
+                  Local acc :: ref
+            branch c :: i64 :: r3 :: ref :: ref
+              Case :: ref
+                Local r3 :: ref
+                branch [] :: ref
+                  Call :: ref
+                    Local fn :: ref
+                    Local a :: i64
+                    Call :: ref
+                      Local fn :: ref
+                      Local b :: i64
+                      Call :: ref
+                        Local fn :: ref
+                        Local c :: i64
+                        Local acc :: ref
+                branch d :: i64 :: r4 :: ref :: ref
+                  Let res@200:41 :: ref
+                    If :: ref
+                      Call :: enum
+                        Kernel elm/core:Basics.gt (v0=type elm/core:Basics.Int) :: ref
+                        Local ctr :: i64
+                        Lit 500 :: i64
+                      Call :: ref
+                        Global c109 :: ref
+                        Local fn :: ref
+                        Local acc :: ref
+                        Call :: ref
+                          Kernel elm/core:List.reverse (v0=i64) :: ref
+                          Local r4 :: ref
+                      Call :: ref
+                        Global c107 :: ref
+                        Local fn :: ref
+                        Local acc :: ref
+                        Call :: i64
+                          Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+                          Local ctr :: i64
+                          Lit 1 :: i64
+                        Local r4 :: ref
+                    Call :: ref
+                      Local fn :: ref
+                      Local a :: i64
+                      Call :: ref
+                        Local fn :: ref
+                        Local b :: i64
+                        Call :: ref
+                          Local fn :: ref
+                          Local c :: i64
+                          Call :: ref
+                            Local fn :: ref
+                            Local d :: i64
+                            Local res@200:41 :: ref
+clone c83   def: elm/core:List.foldr   key: (v0=i64; v1=ref)   name: foldr__i64__ref   kind: function   params: fn:ref acc:ref ls:ref   result: ref
+  Call :: ref
+    Global c107 :: ref
+    Local fn :: ref
+    Local acc :: ref
+    Lit 0 :: i64
+    Local ls :: ref
+clone c84   def: elm/core:List.lambda@125:10   key: ()   outer: c27 (v0=i64; v1=ref)   kind: function   params: x:i64 acc:ref   result: ref   lifted-from: c27
+  Call :: ref
+    Kernel elm/core:List.cons (v0=ref) :: ref
+    Call :: ref
+      Local f :: ref
+      Local x :: i64
+    Local acc :: ref
+clone c27   def: elm/core:List.map   key: (v0=i64; v1=ref)   name: map__i64__ref   kind: function   params: f:ref xs:ref   result: ref
+  Call :: ref
+    Global c83 :: ref
+    Global c84 :: ref
+    List :: ref
+    Local xs :: ref
+clone c57   def: author/project:Takeset.lambda@389:17   key: ()   outer: c3 (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}; v1=ref)   kind: function   params: i:i64   result: ref   lifted-from: c3
+  Call :: ref
+    Local show :: ref
+    Call :: ref
+      Local f :: ref
+      Local i :: i64
+      Call :: ref
+        Local f :: ref
+        Local i :: i64
+        Call :: ref
+          Local make :: ref
+          Lit () :: unit
+clone c58   def: author/project:Takeset.lambda@389:70   key: ()   outer: c3 (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}; v1=ref)   kind: function   params: i:i64   result: ref   lifted-from: c3
+  Call :: ref
+    Local show :: ref
+    Call :: ref
+      Local f :: ref
+      Local i :: i64
+      Local held@383:9 :: ref
+clone c3   def: author/project:Takeset.each   key: (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}; v1=ref)   name: each__t__ref   kind: function   params: f:ref make:ref show:ref   result: struct(ref,ref,ref)
+  Let held@383:9 :: struct(ref,ref,ref)
+    Call :: ref
+      Local make :: ref
+      Lit () :: unit
+    Let indices@386:9 :: struct(ref,ref,ref)
+      Call :: ref
+        Global c56 :: ref
+        Call :: i64
+          Kernel elm/core:Basics.negate (v0=type elm/core:Basics.Int) :: ref
+          Lit 1 :: i64
+        Call :: i64
+          Kernel elm/core:Vector.length (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+          Local held@383:9 :: ref
+      Tuple :: struct(ref,ref,ref)
+        Call :: ref
+          Global c27 :: ref
+          Global c57 :: ref
+          Local indices@386:9 :: ref
+        Call :: ref
+          Global c27 :: ref
+          Global c58 :: ref
+          Local indices@386:9 :: ref
+        Call :: ref
+          Local show :: ref
+          Local held@383:9 :: ref
+clone c59   def: author/project:Vector.get   key: (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)})   name: get__t   kind: function   params: i:i64 v:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.and () :: ref
+      Call :: enum
+        Kernel elm/core:Basics.le (v0=type elm/core:Basics.Int) :: ref
+        Lit 0 :: i64
+        Local i :: i64
+      Call :: enum
+        Kernel elm/core:Basics.lt (v0=type elm/core:Basics.Int) :: ref
+        Local i :: i64
+        Call :: i64
+          Kernel elm/core:Vector.length (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+          Local v :: ref
+    Call :: ref
+      Ctor Just tag 0 (v0=ref) :: ref
+      Call :: struct(i64,ref,ref)
+        Kernel elm/core:Vector.unsafeGet (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+        Local i :: i64
+        Local v :: ref
+    Ctor Nothing tag 1 () :: ref
+clone c4   def: author/project:Takeset.yField   key: ()   kind: function   params: i:i64 v:ref   result: ref
+  Case :: ref
+    Call :: ref
+      Global c59 :: ref
+      Local i :: i64
+      Local v :: ref
+    branch Nothing #1 :: ref
+      Local v :: ref
+    branch Just #0 b :: struct(i64,ref,ref) :: ref
+      Call :: ref
+        Kernel elm/core:Vector.set (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+        Local i :: i64
+        Let _up60 :: struct(i64,ref,ref)
+          Local b :: struct(i64,ref,ref)
+          Record n name items :: struct(i64,ref,ref)
+            Call :: i64
+              Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+              Access .n #0 :: i64
+                Local b :: struct(i64,ref,ref)
+              Lit 1 :: i64
+            Access .name #1 :: ref
+              Local _up60 :: struct(i64,ref,ref)
+            Call :: ref
+              Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+              Local i :: i64
+              Access .items #2 :: ref
+                Local b :: struct(i64,ref,ref)
+        Local v :: ref
+clone c106   def: author/project:Vector.initializeHelp   key: (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)})   name: initializeHelp__t   kind: function   params: i:i64 n:i64 f:ref acc:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
+      Local i :: i64
+      Local n :: i64
+    Local acc :: ref
+    Call :: ref
+      Global c106 :: ref
+      Call :: i64
+        Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+        Local i :: i64
+        Lit 1 :: i64
+      Local n :: i64
+      Local f :: ref
+      Call :: ref
+        Kernel elm/core:Vector.push (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+        Call :: struct(i64,ref,ref)
+          Local f :: ref
+          Local i :: i64
+        Local acc :: ref
+clone c81   def: author/project:Vector.initialize   key: (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)})   name: initialize__t   kind: function   params: n:i64 f:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.le (v0=type elm/core:Basics.Int) :: ref
+      Local n :: i64
+      Lit 0 :: i64
+    Kernel elm/core:Vector.empty (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+    Call :: ref
+      Global c106 :: ref
+      Lit 0 :: i64
+      Local n :: i64
+      Local f :: ref
+      Call :: ref
+        Kernel elm/core:Vector.withCapacity (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+        Local n :: i64
+clone c82   def: author/project:Takeset.bag   key: ()   kind: function   params: i:i64   result: struct(i64,ref,ref)
+  Record n name items :: struct(i64,ref,ref)
+    Local i :: i64
+    Call :: ref
+      Kernel elm/core:Basics.append (v0=app string) :: ref
+      Lit "b" :: ref
+      Call :: ref
+        Kernel elm/core:String.fromInt () :: ref
+        Local i :: i64
+    Call :: ref
+      Kernel elm/core:Vector.fromList (v0=type elm/core:Basics.Int) :: ref
+      Call :: ref
+        Global c56 :: ref
+        Lit 0 :: i64
+        Local i :: i64
+clone c26   def: author/project:Takeset.bags   key: ()   kind: function   params: n:i64   result: ref
+  Call :: ref
+    Global c81 :: ref
+    Local n :: i64
+    Global c82 :: ref
+clone c5   def: author/project:Takeset.make@395:9   key: ()   kind: function   params: _p0:unit   result: ref   lifted-from: c2
+  Case :: ref
+    Local _p0 :: unit
+    branch _ :: unit
+      Call :: ref
+        Global c26 :: ref
+        Lit 3 :: i64
+clone c110   def: elm/core:List.foldl   key: (v0=ref; v1=ref)   name: foldl__ref__ref   kind: function   params: func:ref acc:ref list:ref   result: ref
+  Case :: ref
+    Local list :: ref
+    branch [] :: ref
+      Local acc :: ref
+    branch x :: ref :: xs :: ref :: ref
+      Call :: ref
+        Global c110 :: ref
+        Local func :: ref
+        Call :: ref
+          Local func :: ref
+          Local x :: ref
+          Local acc :: ref
+        Local xs :: ref
+clone c108   def: elm/core:List.foldrHelper   key: (v0=ref; v1=ref)   name: foldrHelper__ref__ref   kind: function   params: fn:ref acc:ref ctr:i64 ls:ref   result: ref
+  Case :: ref
+    Local ls :: ref
+    branch [] :: ref
+      Local acc :: ref
+    branch a :: ref :: r1 :: ref :: ref
+      Case :: ref
+        Local r1 :: ref
+        branch [] :: ref
+          Call :: ref
+            Local fn :: ref
+            Local a :: ref
+            Local acc :: ref
+        branch b :: ref :: r2 :: ref :: ref
+          Case :: ref
+            Local r2 :: ref
+            branch [] :: ref
+              Call :: ref
+                Local fn :: ref
+                Local a :: ref
+                Call :: ref
+                  Local fn :: ref
+                  Local b :: ref
+                  Local acc :: ref
+            branch c :: ref :: r3 :: ref :: ref
+              Case :: ref
+                Local r3 :: ref
+                branch [] :: ref
+                  Call :: ref
+                    Local fn :: ref
+                    Local a :: ref
+                    Call :: ref
+                      Local fn :: ref
+                      Local b :: ref
+                      Call :: ref
+                        Local fn :: ref
+                        Local c :: ref
+                        Local acc :: ref
+                branch d :: ref :: r4 :: ref :: ref
+                  Let res@200:41 :: ref
+                    If :: ref
+                      Call :: enum
+                        Kernel elm/core:Basics.gt (v0=type elm/core:Basics.Int) :: ref
+                        Local ctr :: i64
+                        Lit 500 :: i64
+                      Call :: ref
+                        Global c110 :: ref
+                        Local fn :: ref
+                        Local acc :: ref
+                        Call :: ref
+                          Kernel elm/core:List.reverse (v0=ref) :: ref
+                          Local r4 :: ref
+                      Call :: ref
+                        Global c108 :: ref
+                        Local fn :: ref
+                        Local acc :: ref
+                        Call :: i64
+                          Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+                          Local ctr :: i64
+                          Lit 1 :: i64
+                        Local r4 :: ref
+                    Call :: ref
+                      Local fn :: ref
+                      Local a :: ref
+                      Call :: ref
+                        Local fn :: ref
+                        Local b :: ref
+                        Call :: ref
+                          Local fn :: ref
+                          Local c :: ref
+                          Call :: ref
+                            Local fn :: ref
+                            Local d :: ref
+                            Local res@200:41 :: ref
+clone c103   def: elm/core:List.foldr   key: (v0=ref; v1=ref)   name: foldr__ref__ref   kind: function   params: fn:ref acc:ref ls:ref   result: ref
+  Call :: ref
+    Global c108 :: ref
+    Local fn :: ref
+    Local acc :: ref
+    Lit 0 :: i64
+    Local ls :: ref
+clone c104   def: elm/core:List.lambda@125:10   key: ()   outer: c61 (v0=ref; v1=ref)   kind: function   params: x:ref acc:ref   result: ref   lifted-from: c61
+  Call :: ref
+    Kernel elm/core:List.cons (v0=ref) :: ref
+    Call :: ref
+      Local f :: ref
+      Local x :: ref
+    Local acc :: ref
+clone c61   def: elm/core:List.map   key: (v0=ref; v1=ref)   name: map__ref__ref   kind: function   params: f:ref xs:ref   result: ref
+  Call :: ref
+    Global c103 :: ref
+    Global c104 :: ref
+    List :: ref
+    Local xs :: ref
+clone c62   def: author/project:Takeset.lambda@349:15   key: ()   kind: function   params: b:struct(i64,ref,ref)   result: struct(ref,i64,ref)   lifted-from: c6
+  Tuple :: struct(ref,i64,ref)
+    Access .name #1 :: ref
+      Local b :: struct(i64,ref,ref)
+    Access .n #0 :: i64
+      Local b :: struct(i64,ref,ref)
+    Call :: ref
+      Kernel elm/core:Vector.toList (v0=type elm/core:Basics.Int) :: ref
+      Access .items #2 :: ref
+        Local b :: struct(i64,ref,ref)
+clone c6   def: author/project:Takeset.list   key: ()   kind: function   params: v:ref   result: ref
+  Call :: ref
+    Global c61 :: ref
+    Global c62 :: ref
+    Call :: ref
+      Kernel elm/core:Vector.toList (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+      Local v :: ref
+clone c7   def: author/project:Takeset.yLet   key: ()   kind: function   params: i:i64 v:ref   result: ref
+  Case :: ref
+    Call :: ref
+      Global c59 :: ref
+      Local i :: i64
+      Local v :: ref
+    branch Nothing #1 :: ref
+      Local v :: ref
+    branch Just #0 b :: struct(i64,ref,ref) :: ref
+      Let more@50:17 :: ref
+        Call :: ref
+          Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+          Call :: i64
+            Kernel elm/core:Basics.mul (v0=type elm/core:Basics.Int) :: ref
+            Access .n #0 :: i64
+              Local b :: struct(i64,ref,ref)
+            Lit 10 :: i64
+          Access .items #2 :: ref
+            Local b :: struct(i64,ref,ref)
+        Let count@53:17 :: ref
+          Call :: i64
+            Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
+            Local more@50:17 :: ref
+          Call :: ref
+            Kernel elm/core:Vector.set (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+            Local i :: i64
+            Let _up63 :: struct(i64,ref,ref)
+              Local b :: struct(i64,ref,ref)
+              Record n name items :: struct(i64,ref,ref)
+                Local count@53:17 :: i64
+                Access .name #1 :: ref
+                  Local _up63 :: struct(i64,ref,ref)
+                Local more@50:17 :: ref
+            Local v :: ref
+clone c64   def: author/project:Takeset.lambda@389:17   key: ()   outer: c8 (v0=type {hp:elm/core:Basics.Int, pos:{x:elm/core:Basics.Float, path:(author/project:Vector.Vector elm/core:Basics.Int)}, name:elm/core:String.String, tags:(elm/core:List.List elm/core:String.String)}; v1=ref)   kind: function   params: i:i64   result: ref   lifted-from: c8
+  Call :: ref
+    Local show :: ref
+    Call :: ref
+      Local f :: ref
+      Local i :: i64
+      Call :: ref
+        Local f :: ref
+        Local i :: i64
+        Call :: ref
+          Local make :: ref
+          Lit () :: unit
+clone c65   def: author/project:Takeset.lambda@389:70   key: ()   outer: c8 (v0=type {hp:elm/core:Basics.Int, pos:{x:elm/core:Basics.Float, path:(author/project:Vector.Vector elm/core:Basics.Int)}, name:elm/core:String.String, tags:(elm/core:List.List elm/core:String.String)}; v1=ref)   kind: function   params: i:i64   result: ref   lifted-from: c8
+  Call :: ref
+    Local show :: ref
+    Call :: ref
+      Local f :: ref
+      Local i :: i64
+      Local held@383:9 :: ref
+clone c8   def: author/project:Takeset.each   key: (v0=type {hp:elm/core:Basics.Int, pos:{x:elm/core:Basics.Float, path:(author/project:Vector.Vector elm/core:Basics.Int)}, name:elm/core:String.String, tags:(elm/core:List.List elm/core:String.String)}; v1=ref)   name: each__t__ref   kind: function   params: f:ref make:ref show:ref   result: struct(ref,ref,ref)
+  Let held@383:9 :: struct(ref,ref,ref)
+    Call :: ref
+      Local make :: ref
+      Lit () :: unit
+    Let indices@386:9 :: struct(ref,ref,ref)
+      Call :: ref
+        Global c56 :: ref
+        Call :: i64
+          Kernel elm/core:Basics.negate (v0=type elm/core:Basics.Int) :: ref
+          Lit 1 :: i64
+        Call :: i64
+          Kernel elm/core:Vector.length (v0=type {hp:elm/core:Basics.Int, pos:{x:elm/core:Basics.Float, path:(author/project:Vector.Vector elm/core:Basics.Int)}, name:elm/core:String.String, tags:(elm/core:List.List elm/core:String.String)}) :: ref
+          Local held@383:9 :: ref
+      Tuple :: struct(ref,ref,ref)
+        Call :: ref
+          Global c27 :: ref
+          Global c64 :: ref
+          Local indices@386:9 :: ref
+        Call :: ref
+          Global c27 :: ref
+          Global c65 :: ref
+          Local indices@386:9 :: ref
+        Call :: ref
+          Local show :: ref
+          Local held@383:9 :: ref
+clone c66   def: author/project:Vector.get   key: (v0=type {hp:elm/core:Basics.Int, pos:{x:elm/core:Basics.Float, path:(author/project:Vector.Vector elm/core:Basics.Int)}, name:elm/core:String.String, tags:(elm/core:List.List elm/core:String.String)})   name: get__t   kind: function   params: i:i64 v:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.and () :: ref
+      Call :: enum
+        Kernel elm/core:Basics.le (v0=type elm/core:Basics.Int) :: ref
+        Lit 0 :: i64
+        Local i :: i64
+      Call :: enum
+        Kernel elm/core:Basics.lt (v0=type elm/core:Basics.Int) :: ref
+        Local i :: i64
+        Call :: i64
+          Kernel elm/core:Vector.length (v0=type {hp:elm/core:Basics.Int, pos:{x:elm/core:Basics.Float, path:(author/project:Vector.Vector elm/core:Basics.Int)}, name:elm/core:String.String, tags:(elm/core:List.List elm/core:String.String)}) :: ref
+          Local v :: ref
+    Call :: ref
+      Ctor Just tag 0 (v0=ref) :: ref
+      Call :: struct(i64,ref,ref,ref)
+        Kernel elm/core:Vector.unsafeGet (v0=type {hp:elm/core:Basics.Int, pos:{x:elm/core:Basics.Float, path:(author/project:Vector.Vector elm/core:Basics.Int)}, name:elm/core:String.String, tags:(elm/core:List.List elm/core:String.String)}) :: ref
+        Local i :: i64
+        Local v :: ref
+    Ctor Nothing tag 1 () :: ref
+clone c9   def: author/project:Takeset.yNested   key: ()   kind: function   params: i:i64 v:ref   result: ref
+  Case :: ref
+    Call :: ref
+      Global c66 :: ref
+      Local i :: i64
+      Local v :: ref
+    branch Nothing #1 :: ref
+      Local v :: ref
+    branch Just #0 u :: struct(i64,ref,ref,ref) :: ref
+      Let p@70:17 :: ref
+        Access .pos #1 :: struct(f64,ref)
+          Local u :: struct(i64,ref,ref,ref)
+        Call :: ref
+          Kernel elm/core:Vector.set (v0=type {hp:elm/core:Basics.Int, pos:{x:elm/core:Basics.Float, path:(author/project:Vector.Vector elm/core:Basics.Int)}, name:elm/core:String.String, tags:(elm/core:List.List elm/core:String.String)}) :: ref
+          Local i :: i64
+          Let _up67 :: struct(i64,ref,ref,ref)
+            Local u :: struct(i64,ref,ref,ref)
+            Record hp pos name tags :: struct(i64,ref,ref,ref)
+              Access .hp #0 :: i64
+                Local _up67 :: struct(i64,ref,ref,ref)
+              Seq :: struct(f64,ref)
+                Local p@70:17 :: struct(f64,ref)
+                Record x path :: struct(f64,ref)
+                  Call :: f64
+                    Kernel elm/core:Basics.add (v0=type elm/core:Basics.Float) :: ref
+                    Access .x #0 :: f64
+                      Local p@70:17 :: struct(f64,ref)
+                    Lit 0.5 :: f64
+                  Call :: ref
+                    Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+                    Access .hp #0 :: i64
+                      Local u :: struct(i64,ref,ref,ref)
+                    Access .path #1 :: ref
+                      Local p@70:17 :: struct(f64,ref)
+              Access .name #2 :: ref
+                Local _up67 :: struct(i64,ref,ref,ref)
+              Access .tags #3 :: ref
+                Local _up67 :: struct(i64,ref,ref,ref)
+          Local v :: ref
+clone c69   def: author/project:Vector.initializeHelp   key: (v0=type {hp:elm/core:Basics.Int, pos:{x:elm/core:Basics.Float, path:(author/project:Vector.Vector elm/core:Basics.Int)}, name:elm/core:String.String, tags:(elm/core:List.List elm/core:String.String)})   name: initializeHelp__t   kind: function   params: i:i64 n:i64 f:ref acc:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
+      Local i :: i64
+      Local n :: i64
+    Local acc :: ref
+    Call :: ref
+      Global c69 :: ref
+      Call :: i64
+        Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+        Local i :: i64
+        Lit 1 :: i64
+      Local n :: i64
+      Local f :: ref
+      Call :: ref
+        Kernel elm/core:Vector.push (v0=type {hp:elm/core:Basics.Int, pos:{x:elm/core:Basics.Float, path:(author/project:Vector.Vector elm/core:Basics.Int)}, name:elm/core:String.String, tags:(elm/core:List.List elm/core:String.String)}) :: ref
+        Call :: struct(i64,ref,ref,ref)
+          Local f :: ref
+          Local i :: i64
+        Local acc :: ref
+clone c11   def: author/project:Vector.initialize   key: (v0=type {hp:elm/core:Basics.Int, pos:{x:elm/core:Basics.Float, path:(author/project:Vector.Vector elm/core:Basics.Int)}, name:elm/core:String.String, tags:(elm/core:List.List elm/core:String.String)})   name: initialize__t   kind: function   params: n:i64 f:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.le (v0=type elm/core:Basics.Int) :: ref
+      Local n :: i64
+      Lit 0 :: i64
+    Kernel elm/core:Vector.empty (v0=type {hp:elm/core:Basics.Int, pos:{x:elm/core:Basics.Float, path:(author/project:Vector.Vector elm/core:Basics.Int)}, name:elm/core:String.String, tags:(elm/core:List.List elm/core:String.String)}) :: ref
+    Call :: ref
+      Global c69 :: ref
+      Lit 0 :: i64
+      Local n :: i64
+      Local f :: ref
+      Call :: ref
+        Kernel elm/core:Vector.withCapacity (v0=type {hp:elm/core:Basics.Int, pos:{x:elm/core:Basics.Float, path:(author/project:Vector.Vector elm/core:Basics.Int)}, name:elm/core:String.String, tags:(elm/core:List.List elm/core:String.String)}) :: ref
+        Local n :: i64
+clone c12   def: author/project:Takeset.unit   key: ()   kind: function   params: i:i64   result: struct(i64,ref,ref,ref)
+  Record hp pos name tags :: struct(i64,ref,ref,ref)
+    Call :: i64
+      Kernel elm/core:Basics.mul (v0=type elm/core:Basics.Int) :: ref
+      Lit 10 :: i64
+      Local i :: i64
+    Record x path :: struct(f64,ref)
+      Call :: f64
+        Kernel elm/core:Basics.toFloat () :: ref
+        Local i :: i64
+      Call :: ref
+        Kernel elm/core:Vector.fromList (v0=type elm/core:Basics.Int) :: ref
+        List :: ref
+          Local i :: i64
+    Call :: ref
+      Kernel elm/core:Basics.append (v0=app string) :: ref
+      Lit "u" :: ref
+      Call :: ref
+        Kernel elm/core:String.fromInt () :: ref
+        Local i :: i64
+    List :: ref
+      Lit "t" :: ref
+      Call :: ref
+        Kernel elm/core:String.fromInt () :: ref
+        Local i :: i64
+clone c10   def: author/project:Takeset.lambda@405:47   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c2
+  Call :: ref
+    Global c11 :: ref
+    Lit 3 :: i64
+    Global c12 :: ref
+clone c70   def: author/project:Takeset.lambda@354:15   key: ()   kind: function   params: u:struct(i64,ref,ref,ref)   result: struct(ref,ref,ref)   lifted-from: c13
+  Tuple :: struct(ref,ref,ref)
+    Access .name #2 :: ref
+      Local u :: struct(i64,ref,ref,ref)
+    Tuple :: struct(f64,ref)
+      Access .x #0 :: f64
+        Access .pos #1 :: struct(f64,ref)
+          Local u :: struct(i64,ref,ref,ref)
+      Call :: ref
+        Kernel elm/core:Vector.toList (v0=type elm/core:Basics.Int) :: ref
+        Access .path #1 :: ref
+          Access .pos #1 :: struct(f64,ref)
+            Local u :: struct(i64,ref,ref,ref)
+    Access .tags #3 :: ref
+      Local u :: struct(i64,ref,ref,ref)
+clone c13   def: author/project:Takeset.units   key: ()   kind: function   params: v:ref   result: ref
+  Call :: ref
+    Global c61 :: ref
+    Global c70 :: ref
+    Call :: ref
+      Kernel elm/core:Vector.toList (v0=type {hp:elm/core:Basics.Int, pos:{x:elm/core:Basics.Float, path:(author/project:Vector.Vector elm/core:Basics.Int)}, name:elm/core:String.String, tags:(elm/core:List.List elm/core:String.String)}) :: ref
+      Local v :: ref
+clone c71   def: author/project:Takeset.lambda@389:17   key: ()   outer: c14 (v0=type (author/project:Vector.Vector elm/core:Basics.Int); v1=ref)   kind: function   params: i:i64   result: ref   lifted-from: c14
+  Call :: ref
+    Local show :: ref
+    Call :: ref
+      Local f :: ref
+      Local i :: i64
+      Call :: ref
+        Local f :: ref
+        Local i :: i64
+        Call :: ref
+          Local make :: ref
+          Lit () :: unit
+clone c72   def: author/project:Takeset.lambda@389:70   key: ()   outer: c14 (v0=type (author/project:Vector.Vector elm/core:Basics.Int); v1=ref)   kind: function   params: i:i64   result: ref   lifted-from: c14
+  Call :: ref
+    Local show :: ref
+    Call :: ref
+      Local f :: ref
+      Local i :: i64
+      Local held@383:9 :: ref
+clone c14   def: author/project:Takeset.each   key: (v0=type (author/project:Vector.Vector elm/core:Basics.Int); v1=ref)   name: each__t__ref   kind: function   params: f:ref make:ref show:ref   result: struct(ref,ref,ref)
+  Let held@383:9 :: struct(ref,ref,ref)
+    Call :: ref
+      Local make :: ref
+      Lit () :: unit
+    Let indices@386:9 :: struct(ref,ref,ref)
+      Call :: ref
+        Global c56 :: ref
+        Call :: i64
+          Kernel elm/core:Basics.negate (v0=type elm/core:Basics.Int) :: ref
+          Lit 1 :: i64
+        Call :: i64
+          Kernel elm/core:Vector.length (v0=type (author/project:Vector.Vector elm/core:Basics.Int)) :: ref
+          Local held@383:9 :: ref
+      Tuple :: struct(ref,ref,ref)
+        Call :: ref
+          Global c27 :: ref
+          Global c71 :: ref
+          Local indices@386:9 :: ref
+        Call :: ref
+          Global c27 :: ref
+          Global c72 :: ref
+          Local indices@386:9 :: ref
+        Call :: ref
+          Local show :: ref
+          Local held@383:9 :: ref
+clone c73   def: author/project:Vector.get   key: (v0=type (author/project:Vector.Vector elm/core:Basics.Int))   name: get__t   kind: function   params: i:i64 v:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.and () :: ref
+      Call :: enum
+        Kernel elm/core:Basics.le (v0=type elm/core:Basics.Int) :: ref
+        Lit 0 :: i64
+        Local i :: i64
+      Call :: enum
+        Kernel elm/core:Basics.lt (v0=type elm/core:Basics.Int) :: ref
+        Local i :: i64
+        Call :: i64
+          Kernel elm/core:Vector.length (v0=type (author/project:Vector.Vector elm/core:Basics.Int)) :: ref
+          Local v :: ref
+    Call :: ref
+      Ctor Just tag 0 (v0=ref) :: ref
+      Call :: ref
+        Kernel elm/core:Vector.unsafeGet (v0=type (author/project:Vector.Vector elm/core:Basics.Int)) :: ref
+        Local i :: i64
+        Local v :: ref
+    Ctor Nothing tag 1 () :: ref
+clone c16   def: author/project:Takeset.yRow   key: ()   kind: function   params: i:i64 x:i64 v:ref   result: ref
+  Case :: ref
+    Call :: ref
+      Global c73 :: ref
+      Local i :: i64
+      Local v :: ref
+    branch Nothing #1 :: ref
+      Local v :: ref
+    branch Just #0 row :: ref :: ref
+      Call :: ref
+        Kernel elm/core:Vector.set (v0=type (author/project:Vector.Vector elm/core:Basics.Int)) :: ref
+        Local i :: i64
+        Call :: ref
+          Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+          Local x :: i64
+          Local row :: ref
+        Local v :: ref
+clone c15   def: author/project:Takeset.lambda@408:36   key: ()   kind: function   params: i:i64 v:ref   result: ref   lifted-from: c2
+  Call :: ref
+    Global c16 :: ref
+    Local i :: i64
+    Lit 5 :: i64
+    Local v :: ref
+clone c105   def: author/project:Vector.initializeHelp   key: (v0=type (author/project:Vector.Vector elm/core:Basics.Int))   name: initializeHelp__t   kind: function   params: i:i64 n:i64 f:ref acc:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
+      Local i :: i64
+      Local n :: i64
+    Local acc :: ref
+    Call :: ref
+      Global c105 :: ref
+      Call :: i64
+        Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+        Local i :: i64
+        Lit 1 :: i64
+      Local n :: i64
+      Local f :: ref
+      Call :: ref
+        Kernel elm/core:Vector.push (v0=type (author/project:Vector.Vector elm/core:Basics.Int)) :: ref
+        Call :: ref
+          Local f :: ref
+          Local i :: i64
+        Local acc :: ref
+clone c74   def: author/project:Vector.initialize   key: (v0=type (author/project:Vector.Vector elm/core:Basics.Int))   name: initialize__t   kind: function   params: n:i64 f:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.le (v0=type elm/core:Basics.Int) :: ref
+      Local n :: i64
+      Lit 0 :: i64
+    Kernel elm/core:Vector.empty (v0=type (author/project:Vector.Vector elm/core:Basics.Int)) :: ref
+    Call :: ref
+      Global c105 :: ref
+      Lit 0 :: i64
+      Local n :: i64
+      Local f :: ref
+      Call :: ref
+        Kernel elm/core:Vector.withCapacity (v0=type (author/project:Vector.Vector elm/core:Basics.Int)) :: ref
+        Local n :: i64
+clone c75   def: author/project:Takeset.lambda@335:26   key: ()   kind: function   params: i:i64   result: ref   lifted-from: c18
+  Call :: ref
+    Kernel elm/core:Vector.fromList (v0=type elm/core:Basics.Int) :: ref
+    Call :: ref
+      Global c56 :: ref
+      Lit 0 :: i64
+      Local i :: i64
+clone c18   def: author/project:Takeset.rows   key: ()   kind: function   params: n:i64   result: ref
+  Call :: ref
+    Global c74 :: ref
+    Local n :: i64
+    Global c75 :: ref
+clone c17   def: author/project:Takeset.lambda@408:57   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c2
+  Call :: ref
+    Global c18 :: ref
+    Lit 3 :: i64
+clone c76   def: elm/core:Vector.toList@value   key: ()   kind: function   params: _kv76_0:ref   result: ref
+  Call :: ref
+    Kernel elm/core:Vector.toList (v0=type elm/core:Basics.Int) :: ref
+    Local _kv76_0 :: ref
+clone c19   def: author/project:Takeset.ints   key: ()   kind: function   params: v:ref   result: ref
+  Call :: ref
+    Global c61 :: ref
+    Global c76 :: ref
+    Call :: ref
+      Kernel elm/core:Vector.toList (v0=type (author/project:Vector.Vector elm/core:Basics.Int)) :: ref
+      Local v :: ref
+clone c77   def: author/project:Vector.get   key: (v0=type elm/core:Basics.Int)   name: get__i64   kind: function   params: i:i64 v:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.and () :: ref
+      Call :: enum
+        Kernel elm/core:Basics.le (v0=type elm/core:Basics.Int) :: ref
+        Lit 0 :: i64
+        Local i :: i64
+      Call :: enum
+        Kernel elm/core:Basics.lt (v0=type elm/core:Basics.Int) :: ref
+        Local i :: i64
+        Call :: i64
+          Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
+          Local v :: ref
+    Call :: ref
+      Ctor Just tag 0 (v0=i64) :: ref
+      Call :: i64
+        Kernel elm/core:Vector.unsafeGet (v0=type elm/core:Basics.Int) :: ref
+        Local i :: i64
+        Local v :: ref
+    Ctor Nothing tag 1 () :: ref
+clone c21   def: author/project:Takeset.yCell   key: ()   kind: function   params: i:i64 j:i64 v:ref   result: ref
+  Case :: ref
+    Call :: ref
+      Global c73 :: ref
+      Local i :: i64
+      Local v :: ref
+    branch Nothing #1 :: ref
+      Local v :: ref
+    branch Just #0 row :: ref :: ref
+      Case :: ref
+        Call :: ref
+          Global c77 :: ref
+          Local j :: i64
+          Local row :: ref
+        branch Nothing #1 :: ref
+          Call :: ref
+            Kernel elm/core:Vector.set (v0=type (author/project:Vector.Vector elm/core:Basics.Int)) :: ref
+            Local i :: i64
+            Call :: ref
+              Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+              Call :: i64
+                Kernel elm/core:Basics.negate (v0=type elm/core:Basics.Int) :: ref
+                Lit 1 :: i64
+              Local row :: ref
+            Local v :: ref
+        branch Just #0 x :: i64 :: ref
+          Call :: ref
+            Kernel elm/core:Vector.set (v0=type (author/project:Vector.Vector elm/core:Basics.Int)) :: ref
+            Local i :: i64
+            Call :: ref
+              Kernel elm/core:Vector.set (v0=type elm/core:Basics.Int) :: ref
+              Local j :: i64
+              Call :: i64
+                Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+                Local x :: i64
+                Lit 100 :: i64
+              Local row :: ref
+            Local v :: ref
+clone c20   def: author/project:Takeset.lambda@411:37   key: ()   kind: function   params: i:i64 v:ref   result: ref   lifted-from: c2
+  Call :: ref
+    Global c21 :: ref
+    Local i :: i64
+    Lit 1 :: i64
+    Local v :: ref
+clone c22   def: author/project:Takeset.lambda@411:59   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c2
+  Call :: ref
+    Global c18 :: ref
+    Lit 3 :: i64
+clone c23   def: author/project:Takeset.yPaths   key: ()   kind: function   params: i:i64 v:ref   result: ref
+  Case :: ref
+    Call :: ref
+      Global c59 :: ref
+      Local i :: i64
+      Local v :: ref
+    branch Nothing #1 :: ref
+      Local v :: ref
+    branch Just #0 b :: struct(i64,ref,ref) :: ref
+      If :: ref
+        Call :: enum
+          Kernel elm/core:Basics.gt (v0=type elm/core:Basics.Int) :: ref
+          Access .n #0 :: i64
+            Local b :: struct(i64,ref,ref)
+          Lit 1 :: i64
+        Call :: ref
+          Kernel elm/core:Vector.set (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+          Local i :: i64
+          Let _up78 :: struct(i64,ref,ref)
+            Local b :: struct(i64,ref,ref)
+            Record n name items :: struct(i64,ref,ref)
+              Access .n #0 :: i64
+                Local _up78 :: struct(i64,ref,ref)
+              Access .name #1 :: ref
+                Local _up78 :: struct(i64,ref,ref)
+              Call :: ref
+                Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+                Lit 7 :: i64
+                Access .items #2 :: ref
+                  Local b :: struct(i64,ref,ref)
+          Local v :: ref
+        Call :: ref
+          Kernel elm/core:Vector.set (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+          Local i :: i64
+          Let _up79 :: struct(i64,ref,ref)
+            Local b :: struct(i64,ref,ref)
+            Record n name items :: struct(i64,ref,ref)
+              Call :: i64
+                Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+                Access .n #0 :: i64
+                  Local b :: struct(i64,ref,ref)
+                Lit 5 :: i64
+              Access .name #1 :: ref
+                Local _up79 :: struct(i64,ref,ref)
+              Access .items #2 :: ref
+                Local _up79 :: struct(i64,ref,ref)
+          Local v :: ref
+clone c24   def: author/project:Takeset.yEmpty   key: ()   kind: function   params: i:i64 v:ref   result: ref
+  Case :: ref
+    Call :: ref
+      Global c59 :: ref
+      Local i :: i64
+      Local v :: ref
+    branch Nothing #1 :: ref
+      Local v :: ref
+    branch Just #0 b :: struct(i64,ref,ref) :: ref
+      If :: ref
+        Call :: enum
+          Kernel elm/core:Basics.gt (v0=type elm/core:Basics.Int) :: ref
+          Access .n #0 :: i64
+            Local b :: struct(i64,ref,ref)
+          Lit 2 :: i64
+        Kernel elm/core:Vector.empty (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+        Call :: ref
+          Kernel elm/core:Vector.set (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+          Local i :: i64
+          Let _up80 :: struct(i64,ref,ref)
+            Local b :: struct(i64,ref,ref)
+            Record n name items :: struct(i64,ref,ref)
+              Access .n #0 :: i64
+                Local _up80 :: struct(i64,ref,ref)
+              Access .name #1 :: ref
+                Local _up80 :: struct(i64,ref,ref)
+              Call :: ref
+                Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+                Lit 8 :: i64
+                Access .items #2 :: ref
+                  Local b :: struct(i64,ref,ref)
+          Local v :: ref
+clone c25   def: author/project:Takeset.lambda@417:45   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c2
+  Call :: ref
+    Global c26 :: ref
+    Lit 4 :: i64
+clone c29   def: elm/core:Tuple.mapFirst   key: (v0=ref; v1=ref; v2=ref)   name: mapFirst__ref__ref__ref   kind: function   params: func:ref _p1:struct(ref,ref)   result: struct(ref,ref)
+  Case :: struct(ref,ref)
+    Local _p1 :: struct(ref,ref)
+    branch (x :: ref, y :: ref) :: struct(ref,ref)
+      Tuple :: struct(ref,ref)
+        Call :: ref
+          Local func :: ref
+          Local x :: ref
+        Local y :: ref
+clone c30   def: author/project:Takeset.yAfter   key: ()   kind: function   params: i:i64 v:ref   result: struct(ref,ref)
+  Case :: struct(ref,ref)
+    Call :: ref
+      Global c59 :: ref
+      Local i :: i64
+      Local v :: ref
+    branch Nothing #1 :: ref
+      Tuple :: struct(ref,ref)
+        Local v :: ref
+        Lit "none" :: ref
+    branch Just #0 b :: struct(i64,ref,ref) :: ref
+      Let w@149:17 :: struct(ref,ref)
+        Call :: ref
+          Kernel elm/core:Vector.set (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+          Local i :: i64
+          Let _up85 :: struct(i64,ref,ref)
+            Local b :: struct(i64,ref,ref)
+            Record n name items :: struct(i64,ref,ref)
+              Access .n #0 :: i64
+                Local _up85 :: struct(i64,ref,ref)
+              Access .name #1 :: ref
+                Local _up85 :: struct(i64,ref,ref)
+              Call :: ref
+                Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+                Lit 9 :: i64
+                Access .items #2 :: ref
+                  Local b :: struct(i64,ref,ref)
+          Local v :: ref
+        Tuple :: struct(ref,ref)
+          Local w@149:17 :: ref
+          Call :: ref
+            Kernel elm/core:Basics.append (v0=app string) :: ref
+            Access .name #1 :: ref
+              Local b :: struct(i64,ref,ref)
+            Call :: ref
+              Kernel elm/core:String.fromInt () :: ref
+              Call :: i64
+                Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
+                Access .items #2 :: ref
+                  Local b :: struct(i64,ref,ref)
+clone c28   def: author/project:Takeset.lambda@420:42   key: ()   kind: function   params: i:i64   result: struct(ref,ref)   lifted-from: c2
+  Call :: struct(ref,ref)
+    Global c29 :: ref
+    Global c6 :: ref
+    Call :: struct(ref,ref)
+      Global c30 :: ref
+      Local i :: i64
+      Call :: ref
+        Global c26 :: ref
+        Lit 3 :: i64
+clone c86   def: author/project:Takeset.lambda@389:17   key: ()   outer: c31 (v0=type author/project:Takeset.Node; v1=ref)   kind: function   params: i:i64   result: ref   lifted-from: c31
+  Call :: ref
+    Local show :: ref
+    Call :: ref
+      Local f :: ref
+      Local i :: i64
+      Call :: ref
+        Local f :: ref
+        Local i :: i64
+        Call :: ref
+          Local make :: ref
+          Lit () :: unit
+clone c87   def: author/project:Takeset.lambda@389:70   key: ()   outer: c31 (v0=type author/project:Takeset.Node; v1=ref)   kind: function   params: i:i64   result: ref   lifted-from: c31
+  Call :: ref
+    Local show :: ref
+    Call :: ref
+      Local f :: ref
+      Local i :: i64
+      Local held@383:9 :: ref
+clone c31   def: author/project:Takeset.each   key: (v0=type author/project:Takeset.Node; v1=ref)   name: each__t__ref   kind: function   params: f:ref make:ref show:ref   result: struct(ref,ref,ref)
+  Let held@383:9 :: struct(ref,ref,ref)
+    Call :: ref
+      Local make :: ref
+      Lit () :: unit
+    Let indices@386:9 :: struct(ref,ref,ref)
+      Call :: ref
+        Global c56 :: ref
+        Call :: i64
+          Kernel elm/core:Basics.negate (v0=type elm/core:Basics.Int) :: ref
+          Lit 1 :: i64
+        Call :: i64
+          Kernel elm/core:Vector.length (v0=type author/project:Takeset.Node) :: ref
+          Local held@383:9 :: ref
+      Tuple :: struct(ref,ref,ref)
+        Call :: ref
+          Global c27 :: ref
+          Global c86 :: ref
+          Local indices@386:9 :: ref
+        Call :: ref
+          Global c27 :: ref
+          Global c87 :: ref
+          Local indices@386:9 :: ref
+        Call :: ref
+          Local show :: ref
+          Local held@383:9 :: ref
+clone c88   def: author/project:Vector.get   key: (v0=type author/project:Takeset.Node)   name: get__t   kind: function   params: i:i64 v:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.and () :: ref
+      Call :: enum
+        Kernel elm/core:Basics.le (v0=type elm/core:Basics.Int) :: ref
+        Lit 0 :: i64
+        Local i :: i64
+      Call :: enum
+        Kernel elm/core:Basics.lt (v0=type elm/core:Basics.Int) :: ref
+        Local i :: i64
+        Call :: i64
+          Kernel elm/core:Vector.length (v0=type author/project:Takeset.Node) :: ref
+          Local v :: ref
+    Call :: ref
+      Ctor Just tag 0 (v0=ref) :: ref
+      Call :: ref
+        Kernel elm/core:Vector.unsafeGet (v0=type author/project:Takeset.Node) :: ref
+        Local i :: i64
+        Local v :: ref
+    Ctor Nothing tag 1 () :: ref
+clone c32   def: author/project:Takeset.yNode   key: ()   kind: function   params: i:i64 v:ref   result: ref
+  Case :: ref
+    Call :: ref
+      Global c88 :: ref
+      Local i :: i64
+      Local v :: ref
+    branch Nothing #1 :: ref
+      Local v :: ref
+    branch Just #0 old :: ref :: ref
+      Case :: ref
+        Local old :: ref
+        branch Node #1 items :: ref n :: i64 :: ref
+          Call :: ref
+            Kernel elm/core:Vector.set (v0=type author/project:Takeset.Node) :: ref
+            Local i :: i64
+            Call :: ref
+              Ctor Node tag 1 (v0=ref; v1=i64) :: ref
+              Call :: ref
+                Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+                Local n :: i64
+                Local items :: ref
+              Call :: i64
+                Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+                Local n :: i64
+                Lit 1 :: i64
+            Local v :: ref
+        branch Leaf #0 :: ref
+          Call :: ref
+            Kernel elm/core:Vector.set (v0=type author/project:Takeset.Node) :: ref
+            Local i :: i64
+            Call :: ref
+              Ctor Node tag 1 (v0=ref; v1=i64) :: ref
+              Kernel elm/core:Vector.empty (v0=type elm/core:Basics.Int) :: ref
+              Lit 0 :: i64
+            Local v :: ref
+clone c89   def: author/project:Vector.initializeHelp   key: (v0=type author/project:Takeset.Node)   name: initializeHelp__t   kind: function   params: i:i64 n:i64 f:ref acc:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
+      Local i :: i64
+      Local n :: i64
+    Local acc :: ref
+    Call :: ref
+      Global c89 :: ref
+      Call :: i64
+        Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+        Local i :: i64
+        Lit 1 :: i64
+      Local n :: i64
+      Local f :: ref
+      Call :: ref
+        Kernel elm/core:Vector.push (v0=type author/project:Takeset.Node) :: ref
+        Call :: ref
+          Local f :: ref
+          Local i :: i64
+        Local acc :: ref
+clone c34   def: author/project:Vector.initialize   key: (v0=type author/project:Takeset.Node)   name: initialize__t   kind: function   params: n:i64 f:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.le (v0=type elm/core:Basics.Int) :: ref
+      Local n :: i64
+      Lit 0 :: i64
+    Kernel elm/core:Vector.empty (v0=type author/project:Takeset.Node) :: ref
+    Call :: ref
+      Global c89 :: ref
+      Lit 0 :: i64
+      Local n :: i64
+      Local f :: ref
+      Call :: ref
+        Kernel elm/core:Vector.withCapacity (v0=type author/project:Takeset.Node) :: ref
+        Local n :: i64
+clone c35   def: author/project:Takeset.node   key: ()   kind: function   params: i:i64   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type elm/core:Basics.Int) :: ref
+      Local i :: i64
+      Lit 1 :: i64
+    Ctor Leaf tag 0 () :: ref
+    Call :: ref
+      Ctor Node tag 1 (v0=ref; v1=i64) :: ref
+      Call :: ref
+        Kernel elm/core:Vector.fromList (v0=type elm/core:Basics.Int) :: ref
+        List :: ref
+          Local i :: i64
+      Local i :: i64
+clone c33   def: author/project:Takeset.lambda@423:43   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c2
+  Call :: ref
+    Global c34 :: ref
+    Lit 3 :: i64
+    Global c35 :: ref
+clone c90   def: author/project:Takeset.lambda@365:10   key: ()   kind: function   params: n:ref   result: struct(i64,ref)   lifted-from: c36
+  Case :: struct(i64,ref)
+    Local n :: ref
+    branch Leaf #0 :: ref
+      Tuple :: struct(i64,ref)
+        Call :: i64
+          Kernel elm/core:Basics.negate (v0=type elm/core:Basics.Int) :: ref
+          Lit 1 :: i64
+        List :: ref
+    branch Node #1 items :: ref k :: i64 :: ref
+      Tuple :: struct(i64,ref)
+        Local k :: i64
+        Call :: ref
+          Kernel elm/core:Vector.toList (v0=type elm/core:Basics.Int) :: ref
+          Local items :: ref
+clone c36   def: author/project:Takeset.nodes   key: ()   kind: function   params: v:ref   result: ref
+  Call :: ref
+    Global c61 :: ref
+    Global c90 :: ref
+    Call :: ref
+      Kernel elm/core:Vector.toList (v0=type author/project:Takeset.Node) :: ref
+      Local v :: ref
+clone c38   def: author/project:Takeset.yLiteral   key: ()   kind: function   params: v:ref   result: ref
+  Case :: ref
+    Call :: ref
+      Global c59 :: ref
+      Lit 1 :: i64
+      Local v :: ref
+    branch Nothing #1 :: ref
+      Local v :: ref
+    branch Just #0 b :: struct(i64,ref,ref) :: ref
+      Call :: ref
+        Kernel elm/core:Vector.set (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+        Lit 1 :: i64
+        Let _up91 :: struct(i64,ref,ref)
+          Local b :: struct(i64,ref,ref)
+          Record n name items :: struct(i64,ref,ref)
+            Access .n #0 :: i64
+              Local _up91 :: struct(i64,ref,ref)
+            Access .name #1 :: ref
+              Local _up91 :: struct(i64,ref,ref)
+            Call :: ref
+              Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+              Lit 11 :: i64
+              Access .items #2 :: ref
+                Local b :: struct(i64,ref,ref)
+        Local v :: ref
+clone c37   def: author/project:Takeset.lambda@426:41   key: ()   kind: function   params: _a0:i64 v:ref   result: ref   lifted-from: c2
+  Call :: ref
+    Global c38 :: ref
+    Local v :: ref
+clone c39   def: author/project:Takeset.nBack   key: ()   kind: function   params: i:i64 v:ref   result: ref
+  Case :: ref
+    Call :: ref
+      Global c59 :: ref
+      Local i :: i64
+      Local v :: ref
+    branch Nothing #1 :: ref
+      Local v :: ref
+    branch Just #0 b :: struct(i64,ref,ref) :: ref
+      Call :: ref
+        Kernel elm/core:Vector.set (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+        Local i :: i64
+        Let _up92 :: struct(i64,ref,ref)
+          Local b :: struct(i64,ref,ref)
+          Record n name items :: struct(i64,ref,ref)
+            Call :: i64
+              Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+              Access .n #0 :: i64
+                Local b :: struct(i64,ref,ref)
+              Lit 1 :: i64
+            Access .name #1 :: ref
+              Local _up92 :: struct(i64,ref,ref)
+            Access .items #2 :: ref
+              Local _up92 :: struct(i64,ref,ref)
+        Local v :: ref
+clone c40   def: author/project:Takeset.nOther   key: ()   kind: function   params: i:i64 j:i64 v:ref   result: ref
+  Case :: ref
+    Call :: ref
+      Global c59 :: ref
+      Local i :: i64
+      Local v :: ref
+    branch Nothing #1 :: ref
+      Local v :: ref
+    branch Just #0 b :: struct(i64,ref,ref) :: ref
+      Call :: ref
+        Kernel elm/core:Vector.set (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+        Local j :: i64
+        Let _up93 :: struct(i64,ref,ref)
+          Local b :: struct(i64,ref,ref)
+          Record n name items :: struct(i64,ref,ref)
+            Access .n #0 :: i64
+              Local _up93 :: struct(i64,ref,ref)
+            Access .name #1 :: ref
+              Local _up93 :: struct(i64,ref,ref)
+            Call :: ref
+              Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+              Lit 12 :: i64
+              Access .items #2 :: ref
+                Local b :: struct(i64,ref,ref)
+        Local v :: ref
+clone c41   def: author/project:Takeset.lambda@432:39   key: ()   kind: function   params: _pb41_0:i64 _pb41_1:ref   result: ref   lifted-from: c2
+  Call :: ref
+    Global c40 :: ref
+    Local _pa41_0 :: i64
+    Local _pb41_0 :: i64
+    Local _pb41_1 :: ref
+clone c42   def: author/project:Takeset.lambda@432:66   key: ()   kind: function   params: _pb42_0:i64 _pb42_1:ref   result: ref   lifted-from: c2
+  Call :: ref
+    Global c40 :: ref
+    Local _pa42_0 :: i64
+    Local _pb42_0 :: i64
+    Local _pb42_1 :: ref
+clone c43   def: author/project:Takeset.nNext   key: ()   kind: function   params: i:i64 v:ref   result: ref
+  Case :: ref
+    Call :: ref
+      Global c59 :: ref
+      Local i :: i64
+      Local v :: ref
+    branch Nothing #1 :: ref
+      Local v :: ref
+    branch Just #0 b :: struct(i64,ref,ref) :: ref
+      Call :: ref
+        Kernel elm/core:Vector.set (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+        Call :: i64
+          Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+          Local i :: i64
+          Lit 1 :: i64
+        Let _up94 :: struct(i64,ref,ref)
+          Local b :: struct(i64,ref,ref)
+          Record n name items :: struct(i64,ref,ref)
+            Access .n #0 :: i64
+              Local _up94 :: struct(i64,ref,ref)
+            Access .name #1 :: ref
+              Local _up94 :: struct(i64,ref,ref)
+            Call :: ref
+              Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+              Lit 13 :: i64
+              Access .items #2 :: ref
+                Local b :: struct(i64,ref,ref)
+        Local v :: ref
+clone c45   def: elm/core:Tuple.mapFirst   key: (v0=ref; v1=ref; v2=i64)   name: mapFirst__ref__ref__i64   kind: function   params: func:ref _p1:struct(ref,i64)   result: struct(ref,i64)
+  Case :: struct(ref,i64)
+    Local _p1 :: struct(ref,i64)
+    branch (x :: ref, y :: i64) :: struct(ref,i64)
+      Tuple :: struct(ref,i64)
+        Call :: ref
+          Local func :: ref
+          Local x :: ref
+        Local y :: i64
+clone c46   def: author/project:Takeset.nVector   key: ()   kind: function   params: i:i64 v:ref w:ref   result: struct(ref,i64)
+  Case :: struct(ref,i64)
+    Call :: ref
+      Global c59 :: ref
+      Local i :: i64
+      Local v :: ref
+    branch Nothing #1 :: ref
+      Tuple :: struct(ref,i64)
+        Local w :: ref
+        Call :: i64
+          Kernel elm/core:Vector.length (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+          Local v :: ref
+    branch Just #0 b :: struct(i64,ref,ref) :: ref
+      Tuple :: struct(ref,i64)
+        Call :: ref
+          Kernel elm/core:Vector.set (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+          Local i :: i64
+          Let _up95 :: struct(i64,ref,ref)
+            Local b :: struct(i64,ref,ref)
+            Record n name items :: struct(i64,ref,ref)
+              Access .n #0 :: i64
+                Local _up95 :: struct(i64,ref,ref)
+              Access .name #1 :: ref
+                Local _up95 :: struct(i64,ref,ref)
+              Call :: ref
+                Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+                Lit 14 :: i64
+                Access .items #2 :: ref
+                  Local b :: struct(i64,ref,ref)
+          Local w :: ref
+        Call :: i64
+          Kernel elm/core:Vector.length (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+          Local v :: ref
+clone c44   def: author/project:Takeset.lambda@438:43   key: ()   kind: function   params: i:i64   result: struct(ref,i64)   lifted-from: c2
+  Call :: struct(ref,i64)
+    Global c45 :: ref
+    Global c6 :: ref
+    Call :: struct(ref,i64)
+      Global c46 :: ref
+      Local i :: i64
+      Call :: ref
+        Global c26 :: ref
+        Lit 3 :: i64
+      Call :: ref
+        Global c26 :: ref
+        Lit 2 :: i64
+clone c47   def: author/project:Takeset.nSwap   key: ()   kind: function   params: i:i64 v:ref   result: ref
+  Case :: ref
+    Call :: ref
+      Global c59 :: ref
+      Local i :: i64
+      Local v :: ref
+    branch Nothing #1 :: ref
+      Local v :: ref
+    branch Just #0 b :: struct(i64,ref,ref) :: ref
+      Call :: ref
+        Kernel elm/core:Vector.set (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+        Local i :: i64
+        Let _up96 :: struct(i64,ref,ref)
+          Local b :: struct(i64,ref,ref)
+          Record n name items :: struct(i64,ref,ref)
+            Access .n #0 :: i64
+              Local _up96 :: struct(i64,ref,ref)
+            Access .name #1 :: ref
+              Local _up96 :: struct(i64,ref,ref)
+            Call :: ref
+              Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+              Lit 15 :: i64
+              Access .items #2 :: ref
+                Local b :: struct(i64,ref,ref)
+        Call :: ref
+          Kernel elm/core:Vector.swap (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+          Local i :: i64
+          Lit 0 :: i64
+          Local v :: ref
+clone c48   def: author/project:Takeset.nTwice   key: ()   kind: function   params: i:i64 v:ref   result: ref
+  Case :: ref
+    Call :: ref
+      Global c59 :: ref
+      Local i :: i64
+      Local v :: ref
+    branch Nothing #1 :: ref
+      Local v :: ref
+    branch Just #0 b :: struct(i64,ref,ref) :: ref
+      Call :: ref
+        Kernel elm/core:Vector.set (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+        Local i :: i64
+        Let _up97 :: struct(i64,ref,ref)
+          Local b :: struct(i64,ref,ref)
+          Record n name items :: struct(i64,ref,ref)
+            Access .n #0 :: i64
+              Local _up97 :: struct(i64,ref,ref)
+            Access .name #1 :: ref
+              Local _up97 :: struct(i64,ref,ref)
+            Call :: ref
+              Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+              Lit 16 :: i64
+              Access .items #2 :: ref
+                Local b :: struct(i64,ref,ref)
+        Call :: ref
+          Kernel elm/core:Vector.set (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+          Lit 0 :: i64
+          Local b :: struct(i64,ref,ref)
+          Local v :: ref
+clone c99   def: author/project:Takeset.size   key: ()   kind: function   params: m:ref   result: i64
+  Case :: i64
+    Local m :: ref
+    branch Nothing #1 :: ref
+      Call :: i64
+        Kernel elm/core:Basics.negate (v0=type elm/core:Basics.Int) :: ref
+        Lit 1 :: i64
+    branch Just #0 b :: struct(i64,ref,ref) :: ref
+      Call :: i64
+        Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
+        Access .items #2 :: ref
+          Local b :: struct(i64,ref,ref)
+clone c49   def: author/project:Takeset.nRead   key: ()   kind: function   params: i:i64 v:ref   result: ref
+  Case :: ref
+    Call :: ref
+      Global c59 :: ref
+      Local i :: i64
+      Local v :: ref
+    branch Nothing #1 :: ref
+      Local v :: ref
+    branch Just #0 b :: struct(i64,ref,ref) :: ref
+      Call :: ref
+        Kernel elm/core:Vector.set (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+        Local i :: i64
+        Let _up98 :: struct(i64,ref,ref)
+          Local b :: struct(i64,ref,ref)
+          Record n name items :: struct(i64,ref,ref)
+            Access .n #0 :: i64
+              Local _up98 :: struct(i64,ref,ref)
+            Access .name #1 :: ref
+              Local _up98 :: struct(i64,ref,ref)
+            Call :: ref
+              Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+              Call :: i64
+                Global c99 :: ref
+                Call :: ref
+                  Global c59 :: ref
+                  Lit 0 :: i64
+                  Local v :: ref
+              Access .items #2 :: ref
+                Local b :: struct(i64,ref,ref)
+        Local v :: ref
+clone c51   def: elm/core:Tuple.mapBoth   key: (v0=ref; v1=ref; v2=ref; v3=ref)   name: mapBoth__ref__ref__ref__ref   kind: function   params: funcA:ref funcB:ref _p2:struct(ref,ref)   result: struct(ref,ref)
+  Case :: struct(ref,ref)
+    Local _p2 :: struct(ref,ref)
+    branch (x :: ref, y :: ref) :: struct(ref,ref)
+      Tuple :: struct(ref,ref)
+        Call :: ref
+          Local funcA :: ref
+          Local x :: ref
+        Call :: ref
+          Local funcB :: ref
+          Local y :: ref
+clone c52   def: author/project:Takeset.nKept   key: ()   kind: function   params: i:i64 v:ref   result: struct(ref,ref)
+  Case :: struct(ref,ref)
+    Call :: ref
+      Global c59 :: ref
+      Local i :: i64
+      Local v :: ref
+    branch Nothing #1 :: ref
+      Tuple :: struct(ref,ref)
+        Local v :: ref
+        Local v :: ref
+    branch Just #0 b :: struct(i64,ref,ref) :: ref
+      Tuple :: struct(ref,ref)
+        Call :: ref
+          Kernel elm/core:Vector.set (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+          Local i :: i64
+          Let _up100 :: struct(i64,ref,ref)
+            Local b :: struct(i64,ref,ref)
+            Record n name items :: struct(i64,ref,ref)
+              Access .n #0 :: i64
+                Local _up100 :: struct(i64,ref,ref)
+              Access .name #1 :: ref
+                Local _up100 :: struct(i64,ref,ref)
+              Call :: ref
+                Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+                Lit 17 :: i64
+                Access .items #2 :: ref
+                  Local b :: struct(i64,ref,ref)
+          Local v :: ref
+        Local v :: ref
+clone c50   def: author/project:Takeset.lambda@450:41   key: ()   kind: function   params: i:i64   result: struct(ref,ref)   lifted-from: c2
+  Call :: struct(ref,ref)
+    Global c51 :: ref
+    Global c6 :: ref
+    Global c6 :: ref
+    Call :: struct(ref,ref)
+      Global c52 :: ref
+      Local i :: i64
+      Call :: ref
+        Global c26 :: ref
+        Lit 3 :: i64
+clone c53   def: author/project:Takeset.nPath   key: ()   kind: function   params: i:i64 v:ref   result: ref
+  Case :: ref
+    Call :: ref
+      Global c59 :: ref
+      Local i :: i64
+      Local v :: ref
+    branch Nothing #1 :: ref
+      Local v :: ref
+    branch Just #0 b :: struct(i64,ref,ref) :: ref
+      If :: ref
+        Call :: enum
+          Kernel elm/core:Basics.gt (v0=type elm/core:Basics.Int) :: ref
+          Access .n #0 :: i64
+            Local b :: struct(i64,ref,ref)
+          Lit 1 :: i64
+        Call :: ref
+          Kernel elm/core:Vector.set (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+          Local i :: i64
+          Let _up101 :: struct(i64,ref,ref)
+            Local b :: struct(i64,ref,ref)
+            Record n name items :: struct(i64,ref,ref)
+              Access .n #0 :: i64
+                Local _up101 :: struct(i64,ref,ref)
+              Access .name #1 :: ref
+                Local _up101 :: struct(i64,ref,ref)
+              Call :: ref
+                Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+                Lit 18 :: i64
+                Access .items #2 :: ref
+                  Local b :: struct(i64,ref,ref)
+          Local v :: ref
+        Local v :: ref
+clone c54   def: author/project:Takeset.nNode   key: ()   kind: function   params: i:i64 v:ref   result: ref
+  Case :: ref
+    Call :: ref
+      Global c88 :: ref
+      Local i :: i64
+      Local v :: ref
+    branch Just #0 Node #1 items :: ref n :: i64 :: ref :: ref
+      Call :: ref
+        Kernel elm/core:Vector.set (v0=type author/project:Takeset.Node) :: ref
+        Local i :: i64
+        Call :: ref
+          Ctor Node tag 1 (v0=ref; v1=i64) :: ref
+          Call :: ref
+            Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+            Local n :: i64
+            Local items :: ref
+          Call :: i64
+            Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+            Local n :: i64
+            Lit 1 :: i64
+        Local v :: ref
+    branch _ :: ref
+      Local v :: ref
+clone c55   def: author/project:Takeset.lambda@456:43   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c2
+  Call :: ref
+    Global c34 :: ref
+    Lit 3 :: i64
+    Global c35 :: ref
+clone c2   def: author/project:Takeset.run   key: ()   kind: function   params: _p0:unit   result: i64
+  Case :: i64
+    Local _p0 :: unit
+    branch _ :: unit
+      Seq :: i64
+        Call :: struct(ref,ref,ref)
+          Kernel elm/core:Debug.log (v0=type ((elm/core:List.List (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))), (elm/core:List.List (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))), (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int))))) :: ref
+          Lit "field" :: ref
+          Call :: struct(ref,ref,ref)
+            Global c3 :: ref
+            Global c4 :: ref
+            Global c5 :: ref
+            Global c6 :: ref
+        Seq :: i64
+          Call :: struct(ref,ref,ref)
+            Kernel elm/core:Debug.log (v0=type ((elm/core:List.List (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))), (elm/core:List.List (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))), (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int))))) :: ref
+            Lit "let" :: ref
+            Call :: struct(ref,ref,ref)
+              Global c3 :: ref
+              Global c7 :: ref
+              Global c5 :: ref
+              Global c6 :: ref
+          Seq :: i64
+            Call :: struct(ref,ref,ref)
+              Kernel elm/core:Debug.log (v0=type ((elm/core:List.List (elm/core:List.List (elm/core:String.String, (elm/core:Basics.Float, (elm/core:List.List elm/core:Basics.Int)), (elm/core:List.List elm/core:String.String)))), (elm/core:List.List (elm/core:List.List (elm/core:String.String, (elm/core:Basics.Float, (elm/core:List.List elm/core:Basics.Int)), (elm/core:List.List elm/core:String.String)))), (elm/core:List.List (elm/core:String.String, (elm/core:Basics.Float, (elm/core:List.List elm/core:Basics.Int)), (elm/core:List.List elm/core:String.String))))) :: ref
+              Lit "nested" :: ref
+              Call :: struct(ref,ref,ref)
+                Global c8 :: ref
+                Global c9 :: ref
+                Global c10 :: ref
+                Global c13 :: ref
+            Seq :: i64
+              Call :: struct(ref,ref,ref)
+                Kernel elm/core:Debug.log (v0=type ((elm/core:List.List (elm/core:List.List (elm/core:List.List elm/core:Basics.Int))), (elm/core:List.List (elm/core:List.List (elm/core:List.List elm/core:Basics.Int))), (elm/core:List.List (elm/core:List.List elm/core:Basics.Int)))) :: ref
+                Lit "row" :: ref
+                Call :: struct(ref,ref,ref)
+                  Global c14 :: ref
+                  Global c15 :: ref
+                  Global c17 :: ref
+                  Global c19 :: ref
+              Seq :: i64
+                Call :: struct(ref,ref,ref)
+                  Kernel elm/core:Debug.log (v0=type ((elm/core:List.List (elm/core:List.List (elm/core:List.List elm/core:Basics.Int))), (elm/core:List.List (elm/core:List.List (elm/core:List.List elm/core:Basics.Int))), (elm/core:List.List (elm/core:List.List elm/core:Basics.Int)))) :: ref
+                  Lit "cell" :: ref
+                  Call :: struct(ref,ref,ref)
+                    Global c14 :: ref
+                    Global c20 :: ref
+                    Global c22 :: ref
+                    Global c19 :: ref
+                Seq :: i64
+                  Call :: struct(ref,ref,ref)
+                    Kernel elm/core:Debug.log (v0=type ((elm/core:List.List (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))), (elm/core:List.List (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))), (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int))))) :: ref
+                    Lit "paths" :: ref
+                    Call :: struct(ref,ref,ref)
+                      Global c3 :: ref
+                      Global c23 :: ref
+                      Global c5 :: ref
+                      Global c6 :: ref
+                  Seq :: i64
+                    Call :: struct(ref,ref,ref)
+                      Kernel elm/core:Debug.log (v0=type ((elm/core:List.List (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))), (elm/core:List.List (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))), (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int))))) :: ref
+                      Lit "empty" :: ref
+                      Call :: struct(ref,ref,ref)
+                        Global c3 :: ref
+                        Global c24 :: ref
+                        Global c25 :: ref
+                        Global c6 :: ref
+                    Seq :: i64
+                      Call :: ref
+                        Kernel elm/core:Debug.log (v0=type (elm/core:List.List ((elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int))), elm/core:String.String))) :: ref
+                        Lit "after" :: ref
+                        Call :: ref
+                          Global c27 :: ref
+                          Global c28 :: ref
+                          List :: ref
+                            Call :: i64
+                              Kernel elm/core:Basics.negate (v0=type elm/core:Basics.Int) :: ref
+                              Lit 1 :: i64
+                            Lit 0 :: i64
+                            Lit 1 :: i64
+                            Lit 2 :: i64
+                            Lit 3 :: i64
+                      Seq :: i64
+                        Call :: struct(ref,ref,ref)
+                          Kernel elm/core:Debug.log (v0=type ((elm/core:List.List (elm/core:List.List (elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))), (elm/core:List.List (elm/core:List.List (elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))), (elm/core:List.List (elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int))))) :: ref
+                          Lit "node" :: ref
+                          Call :: struct(ref,ref,ref)
+                            Global c31 :: ref
+                            Global c32 :: ref
+                            Global c33 :: ref
+                            Global c36 :: ref
+                        Seq :: i64
+                          Call :: struct(ref,ref)
+                            Kernel elm/core:Debug.log (v0=type (((elm/core:List.List (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))), (elm/core:List.List (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))), (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))), (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int))))) :: ref
+                            Lit "literal" :: ref
+                            Tuple :: struct(ref,ref)
+                              Call :: struct(ref,ref,ref)
+                                Global c3 :: ref
+                                Global c37 :: ref
+                                Global c5 :: ref
+                                Global c6 :: ref
+                              Call :: ref
+                                Global c6 :: ref
+                                Call :: ref
+                                  Global c38 :: ref
+                                  Call :: ref
+                                    Global c26 :: ref
+                                    Lit 1 :: i64
+                          Seq :: i64
+                            Call :: struct(ref,ref,ref)
+                              Kernel elm/core:Debug.log (v0=type ((elm/core:List.List (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))), (elm/core:List.List (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))), (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int))))) :: ref
+                              Lit "back" :: ref
+                              Call :: struct(ref,ref,ref)
+                                Global c3 :: ref
+                                Global c39 :: ref
+                                Global c5 :: ref
+                                Global c6 :: ref
+                            Seq :: i64
+                              Call :: struct(ref,ref)
+                                Kernel elm/core:Debug.log (v0=type (((elm/core:List.List (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))), (elm/core:List.List (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))), (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))), ((elm/core:List.List (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))), (elm/core:List.List (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))), (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))))) :: ref
+                                Lit "other" :: ref
+                                Tuple :: struct(ref,ref)
+                                  Call :: struct(ref,ref,ref)
+                                    Global c3 :: ref
+                                    Let _pa41_0 :: ref
+                                      Lit 1 :: i64
+                                      Global c41 :: ref
+                                    Global c5 :: ref
+                                    Global c6 :: ref
+                                  Call :: struct(ref,ref,ref)
+                                    Global c3 :: ref
+                                    Let _pa42_0 :: ref
+                                      Lit 5 :: i64
+                                      Global c42 :: ref
+                                    Global c5 :: ref
+                                    Global c6 :: ref
+                              Seq :: i64
+                                Call :: struct(ref,ref,ref)
+                                  Kernel elm/core:Debug.log (v0=type ((elm/core:List.List (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))), (elm/core:List.List (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))), (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int))))) :: ref
+                                  Lit "next" :: ref
+                                  Call :: struct(ref,ref,ref)
+                                    Global c3 :: ref
+                                    Global c43 :: ref
+                                    Global c5 :: ref
+                                    Global c6 :: ref
+                                Seq :: i64
+                                  Call :: ref
+                                    Kernel elm/core:Debug.log (v0=type (elm/core:List.List ((elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int))), elm/core:Basics.Int))) :: ref
+                                    Lit "vector" :: ref
+                                    Call :: ref
+                                      Global c27 :: ref
+                                      Global c44 :: ref
+                                      List :: ref
+                                        Call :: i64
+                                          Kernel elm/core:Basics.negate (v0=type elm/core:Basics.Int) :: ref
+                                          Lit 1 :: i64
+                                        Lit 0 :: i64
+                                        Lit 1 :: i64
+                                        Lit 2 :: i64
+                                        Lit 3 :: i64
+                                  Seq :: i64
+                                    Call :: struct(ref,ref,ref)
+                                      Kernel elm/core:Debug.log (v0=type ((elm/core:List.List (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))), (elm/core:List.List (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))), (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int))))) :: ref
+                                      Lit "swap" :: ref
+                                      Call :: struct(ref,ref,ref)
+                                        Global c3 :: ref
+                                        Global c47 :: ref
+                                        Global c5 :: ref
+                                        Global c6 :: ref
+                                    Seq :: i64
+                                      Call :: struct(ref,ref,ref)
+                                        Kernel elm/core:Debug.log (v0=type ((elm/core:List.List (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))), (elm/core:List.List (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))), (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int))))) :: ref
+                                        Lit "twice" :: ref
+                                        Call :: struct(ref,ref,ref)
+                                          Global c3 :: ref
+                                          Global c48 :: ref
+                                          Global c5 :: ref
+                                          Global c6 :: ref
+                                      Seq :: i64
+                                        Call :: struct(ref,ref,ref)
+                                          Kernel elm/core:Debug.log (v0=type ((elm/core:List.List (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))), (elm/core:List.List (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))), (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int))))) :: ref
+                                          Lit "read" :: ref
+                                          Call :: struct(ref,ref,ref)
+                                            Global c3 :: ref
+                                            Global c49 :: ref
+                                            Global c5 :: ref
+                                            Global c6 :: ref
+                                        Seq :: i64
+                                          Call :: ref
+                                            Kernel elm/core:Debug.log (v0=type (elm/core:List.List ((elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int))), (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))))) :: ref
+                                            Lit "kept" :: ref
+                                            Call :: ref
+                                              Global c27 :: ref
+                                              Global c50 :: ref
+                                              List :: ref
+                                                Call :: i64
+                                                  Kernel elm/core:Basics.negate (v0=type elm/core:Basics.Int) :: ref
+                                                  Lit 1 :: i64
+                                                Lit 0 :: i64
+                                                Lit 1 :: i64
+                                                Lit 2 :: i64
+                                                Lit 3 :: i64
+                                          Seq :: i64
+                                            Call :: struct(ref,ref,ref)
+                                              Kernel elm/core:Debug.log (v0=type ((elm/core:List.List (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))), (elm/core:List.List (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))), (elm/core:List.List (elm/core:String.String, elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int))))) :: ref
+                                              Lit "path" :: ref
+                                              Call :: struct(ref,ref,ref)
+                                                Global c3 :: ref
+                                                Global c53 :: ref
+                                                Global c5 :: ref
+                                                Global c6 :: ref
+                                            Seq :: i64
+                                              Call :: struct(ref,ref,ref)
+                                                Kernel elm/core:Debug.log (v0=type ((elm/core:List.List (elm/core:List.List (elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))), (elm/core:List.List (elm/core:List.List (elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int)))), (elm/core:List.List (elm/core:Basics.Int, (elm/core:List.List elm/core:Basics.Int))))) :: ref
+                                                Lit "leaf" :: ref
+                                                Call :: struct(ref,ref,ref)
+                                                  Global c31 :: ref
+                                                  Global c54 :: ref
+                                                  Global c55 :: ref
+                                                  Global c36 :: ref
+                                              Lit 0 :: i64
+clone c1   def: init   key: ()   kind: function   params: _a0:unit   result: struct(unit,ref)   lifted-from: c0
+  If :: struct(unit,ref)
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type elm/core:Basics.Int) :: ref
+      Call :: i64
+        Global c2 :: ref
+        Lit () :: unit
+      Lit 0 :: i64
+    Tuple :: struct(unit,ref)
+      Lit () :: unit
+      Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
+    Tuple :: struct(unit,ref)
+      Lit () :: unit
+      Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
+clone c111   def: update   key: ()   kind: function   params: _a0:unit m:unit   result: struct(unit,ref)   lifted-from: c0
+  Tuple :: struct(unit,ref)
+    Local m :: unit
+    Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
+clone c112   def: subscriptions   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c0
+  Kernel elm/core:Platform.Sub.none (v0=unit) :: ref
+clone c0   def: author/project:Takeset.main   key: ()   kind: value   params:    result: ref
+  Call :: ref
+    Kernel elm/core:Platform.worker (v0=unit; v1=unit; v2=unit) :: ref
+    Global c1 :: ref
+    Global c111 :: ref
+    Global c112 :: ref

@@ -1,0 +1,1683 @@
+-- mono: stage (iii) slice 3b, modules=23
+-- module author/project:Nestupd (project)
+mark author/project:Nestupd.vecText   v0=any+element
+clone c0   def: author/project:Nestupd.oneText   key: ()   kind: function   init: 1   needs: 
+clone c1   def: author/project:Nestupd.bagText   key: ()   kind: function   init: 2   needs: 
+clone c2   def: author/project:Nestupd.text   key: ()   kind: function   init: 5   needs: 
+clone c3   def: author/project:Nestupd.bag   key: ()   kind: function   init: 6   needs: 
+clone c4   def: author/project:Nestupd.outer   key: ()   kind: function   init: 7   needs: 
+clone c5   def: author/project:Nestupd.check   key: ()   kind: function   init: 8   needs: 
+clone c6   def: author/project:Nestupd.run   key: ()   kind: function   init: 9   needs: 
+clone c7   def: author/project:Nestupd.main   key: ()   kind: value   init: 10   needs: 
+-- module author/project:Shapes (project)
+clone c8   def: author/project:Shapes.yLetLength   key: ()   kind: function   init: 0   needs: 
+clone c9   def: author/project:Shapes.yVecOnly   key: ()   kind: function   init: 1   needs: 
+clone c10   def: author/project:Shapes.yVecLet   key: ()   kind: function   init: 2   needs: 
+clone c11   def: author/project:Shapes.yInline   key: ()   kind: function   init: 3   needs: 
+clone c12   def: author/project:Shapes.yOnly   key: ()   kind: function   init: 4   needs: 
+clone c13   def: author/project:Shapes.yHof   key: ()   kind: function   init: 5   needs: 
+clone c14   def: author/project:Shapes.pack   key: ()   kind: function   init: 6   needs: 
+clone c15   def: author/project:Shapes.grow   key: ()   kind: function   init: 7   needs: 
+clone c16   def: author/project:Shapes.yCase   key: ()   kind: function   init: 8   needs: 
+clone c17   def: author/project:Shapes.pop   key: ()   kind: function   init: 9   needs: 
+clone c18   def: author/project:Shapes.yPair   key: ()   kind: function   init: 10   needs: 
+clone c19   def: author/project:Shapes.add   key: ()   kind: function   init: 11   needs: 
+clone c20   def: author/project:Shapes.nOld   key: ()   kind: function   init: 12   needs: 
+clone c21   def: author/project:Shapes.yAll   key: ()   kind: function   init: 13   needs: 
+clone c22   def: author/project:Shapes.yLet   key: ()   kind: function   init: 14   needs: 
+clone c23   def: author/project:Shapes.yOne   key: ()   kind: function   init: 15   needs: 
+clone c24   def: author/project:Shapes.yTwo   key: ()   kind: function   init: 16   needs: 
+clone c25   def: author/project:Shapes.nHeld   key: ()   kind: function   init: 17   needs: 
+clone c26   def: author/project:Shapes.noisy   key: ()   kind: function   init: 18   needs: 
+clone c27   def: author/project:Shapes.yLog   key: ()   kind: function   init: 19   needs: 
+clone c28   def: author/project:Shapes.yLetLog   key: ()   kind: function   init: 20   needs: 
+clone c29   def: author/project:Shapes.yBoth   key: ()   kind: function   init: 21   needs: 
+clone c30   def: author/project:Shapes.yDeep   key: ()   kind: function   init: 22   needs: 
+clone c31   def: author/project:Shapes.yCall   key: ()   kind: function   init: 23   needs: 
+clone c32   def: author/project:Shapes.nItems   key: ()   kind: function   init: 24   needs: 
+clone c33   def: author/project:Shapes.nBranch   key: ()   kind: function   init: 25   needs: 
+clone c34   def: author/project:Shapes.yBranch   key: ()   kind: function   init: 26   needs: 
+clone c35   def: author/project:Shapes.yLength   key: ()   kind: function   init: 27   needs: 
+clone c36   def: author/project:Shapes.nClosure   key: ()   kind: function   init: 28   needs: 
+clone c37   def: author/project:Shapes.nRebound   key: ()   kind: function   init: 29   needs: 
+clone c38   def: author/project:Shapes.yDeepLet   key: ()   kind: function   init: 30   needs: 
+clone c39   def: author/project:Shapes.yLetTurns   key: ()   kind: function   init: 31   needs: 
+clone c40   def: author/project:Shapes.yVecOuter   key: ()   kind: function   init: 32   needs: 
+clone c41   def: author/project:Shapes.yVecOuterLet   key: ()   kind: function   init: 33   needs: 
+-- module author/project:Vector (project)
+mark author/project:Vector.withCapacity   v0=any+element
+mark author/project:Vector.unsafeSwap   v0=any+element
+mark author/project:Vector.unsafeSet   v0=any+element
+mark author/project:Vector.unsafeGet   v0=any+element
+mark author/project:Vector.toIndexedHelp   v0=any+element
+mark author/project:Vector.foldrHelp   v0=any+element v1=any
+mark author/project:Vector.foldlHelp   v0=any+element v1=any
+mark author/project:Vector.sortWith   v0=any+element
+mark author/project:Vector.sortMember   v0=comparable+element
+mark author/project:Vector.sortPerm   v0=comparable+element
+mark author/project:Vector.fromList   v0=any+element
+mark author/project:Vector.toList   v0=any+element
+mark author/project:Vector.repeat   v0=any+element
+mark author/project:Vector.length   v0=any+element
+mark author/project:Vector.update   v0=any+element
+mark author/project:Vector.isEmpty   v0=any+element
+mark author/project:Vector.toIndexedList   v0=any+element
+mark author/project:Vector.reverseInPlace   v0=any+element
+mark author/project:Vector.append   v0=any+element
+mark author/project:Vector.slice   v0=any+element
+mark author/project:Vector.foldr   v0=any+element v1=any
+mark author/project:Vector.foldl   v0=any+element v1=any
+mark author/project:Vector.empty   v0=any+element
+mark author/project:Vector.swap   v0=any+element
+mark author/project:Vector.sort   v0=comparable+element
+mark author/project:Vector.push   v0=any+element
+mark author/project:Vector.mapHelp   v0=any+element v1=any+element
+mark author/project:Vector.singleton   v0=any+element
+mark author/project:Vector.filterHelp   v0=any+element
+mark author/project:Vector.filter   v0=any+element
+mark author/project:Vector.permuteHelp   v0=any+element
+mark author/project:Vector.permute   v0=any+element
+mark author/project:Vector.indexedMapHelp   v0=any+element v1=any+element
+mark author/project:Vector.indexedMap   v0=any+element v1=any+element
+mark author/project:Vector.initializeHelp   v0=any+element
+mark author/project:Vector.initialize   v0=any+element
+mark author/project:Vector.sortPermMember   v0=comparable+element
+mark author/project:Vector.set   v0=any+element
+mark author/project:Vector.map   v0=any+element v1=any+element
+mark author/project:Vector.sortBy   v0=any+element v1=comparable+element
+mark author/project:Vector.get   v0=any+element
+clone c42   def: author/project:Vector.fmnVectorOverlay   key: ()   kind: value   init: 0   needs: 
+clone c43   def: author/project:Vector.sortIdx   key: ()   kind: function   init: 12   needs: 
+-- program: 80 clones, reachable from main, dependencies first
+clone c58   def: author/project:Nestupd.times   key: (v0=ref)   name: times__ref   kind: function   params: k:i64 f:ref a:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type elm/core:Basics.Int) :: ref
+      Local k :: i64
+      Lit 0 :: i64
+    Local a :: ref
+    Call :: ref
+      Global c58 :: ref
+      Call :: i64
+        Kernel elm/core:Basics.sub (v0=type elm/core:Basics.Int) :: ref
+        Local k :: i64
+        Lit 1 :: i64
+      Local f :: ref
+      Call :: ref
+        Local f :: ref
+        Local k :: i64
+        Local a :: ref
+clone c59   def: elm/core:Tuple.first   key: (v0=ref; v1=ref)   name: first__ref__ref   kind: function   params: _p0:struct(ref,ref)   result: ref
+  Case :: ref
+    Local _p0 :: struct(ref,ref)
+    branch (x :: ref, _ :: ref) :: struct(ref,ref)
+      Local x :: ref
+clone c3   def: author/project:Nestupd.checkAny   key: (v0=ref)   name: checkAny__ref   kind: function   params: name:ref f:ref toText:ref a:ref k:i64   result: i64
+  Let new@60:9 :: i64
+    Call :: ref
+      Global c58 :: ref
+      Lit 4 :: i64
+      Local f :: ref
+      Local a :: ref
+    Let both@63:9 :: i64
+      Call :: struct(ref,ref)
+        Kernel elm/core:Debug.log (v0=type (elm/core:String.String, elm/core:String.String)) :: ref
+        Local name :: ref
+        Tuple :: struct(ref,ref)
+          Call :: ref
+            Local toText :: ref
+            Local new@60:9 :: ref
+          Call :: ref
+            Local toText :: ref
+            Local a :: ref
+      Call :: i64
+        Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+        Local k :: i64
+        Call :: i64
+          Kernel elm/core:String.length () :: ref
+          Call :: ref
+            Global c59 :: ref
+            Local both@63:9 :: struct(ref,ref)
+clone c60   def: author/project:Vector.update   key: (v0=type {bag:{n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}, name:elm/core:String.String, other:{n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}, turns:elm/core:Basics.Int})   name: update__t   kind: function   params: i:i64 f:ref v:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.and () :: ref
+      Call :: enum
+        Kernel elm/core:Basics.le (v0=type elm/core:Basics.Int) :: ref
+        Lit 0 :: i64
+        Local i :: i64
+      Call :: enum
+        Kernel elm/core:Basics.lt (v0=type elm/core:Basics.Int) :: ref
+        Local i :: i64
+        Call :: i64
+          Kernel elm/core:Vector.length (v0=type {bag:{n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}, name:elm/core:String.String, other:{n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}, turns:elm/core:Basics.Int}) :: ref
+          Local v :: ref
+    Let x@176:13 :: ref
+      Call :: struct(ref,ref,ref,i64)
+        Kernel elm/core:Vector.unsafeGet (v0=type {bag:{n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}, name:elm/core:String.String, other:{n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}, turns:elm/core:Basics.Int}) :: ref
+        Local i :: i64
+        Local v :: ref
+      Call :: ref
+        Kernel elm/core:Vector.unsafeSet (v0=type {bag:{n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}, name:elm/core:String.String, other:{n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}, turns:elm/core:Basics.Int}) :: ref
+        Local i :: i64
+        Call :: struct(ref,ref,ref,i64)
+          Local f :: ref
+          Local x@176:13 :: struct(ref,ref,ref,i64)
+        Local v :: ref
+    Local v :: ref
+clone c48   def: author/project:Shapes.add   key: ()   kind: function   params: x:i64 b:struct(i64,ref,ref)   result: struct(i64,ref,ref)
+  If :: struct(i64,ref,ref)
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type elm/core:Basics.Int) :: ref
+      Local x :: i64
+      Call :: i64
+        Kernel elm/core:Basics.negate (v0=type elm/core:Basics.Int) :: ref
+        Lit 5 :: i64
+    Call :: struct(i64,ref,ref)
+      Global c48 :: ref
+      Call :: i64
+        Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+        Local x :: i64
+        Lit 1 :: i64
+      Local b :: struct(i64,ref,ref)
+    Let _up98 :: struct(i64,ref,ref)
+      Local b :: struct(i64,ref,ref)
+      Record n name items :: struct(i64,ref,ref)
+        Call :: i64
+          Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+          Access .n #0 :: i64
+            Local b :: struct(i64,ref,ref)
+          Lit 1 :: i64
+        Access .name #1 :: ref
+          Local _up98 :: struct(i64,ref,ref)
+        Call :: ref
+          Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+          Local x :: i64
+          Access .items #2 :: ref
+            Local b :: struct(i64,ref,ref)
+clone c61   def: author/project:Shapes.lambda@280:10   key: ()   kind: function   params: o:struct(ref,ref,ref,i64)   result: struct(ref,ref,ref,i64)   lifted-from: c4
+  Let b@282:17 :: struct(ref,ref,ref,i64)
+    Call :: struct(i64,ref,ref)
+      Global c48 :: ref
+      Local x :: i64
+      Access .bag #0 :: struct(i64,ref,ref)
+        Local o :: struct(ref,ref,ref,i64)
+    Let _up62 :: struct(ref,ref,ref,i64)
+      Local o :: struct(ref,ref,ref,i64)
+      Record bag name other turns :: struct(ref,ref,ref,i64)
+        Local b@282:17 :: struct(i64,ref,ref)
+        Access .name #1 :: ref
+          Local _up62 :: struct(ref,ref,ref,i64)
+        Access .other #2 :: ref
+          Local _up62 :: struct(ref,ref,ref,i64)
+        Access .turns #3 :: i64
+          Local _up62 :: struct(ref,ref,ref,i64)
+clone c4   def: author/project:Shapes.yVecOuterLet   key: ()   kind: function   params: x:i64 v:ref   result: ref
+  Call :: ref
+    Global c60 :: ref
+    Call :: i64
+      Kernel elm/core:Basics.modBy () :: ref
+      Lit 2 :: i64
+      Local x :: i64
+    Global c61 :: ref
+    Local v :: ref
+clone c13   def: author/project:Nestupd.bagText   key: ()   kind: function   params: b:struct(i64,ref,ref)   result: ref
+  Call :: ref
+    Kernel elm/core:Basics.append (v0=app string) :: ref
+    Call :: ref
+      Kernel elm/core:Debug.toString (v0=type (elm/core:List.List elm/core:Basics.Int)) :: ref
+      Call :: ref
+        Kernel elm/core:Vector.toList (v0=type elm/core:Basics.Int) :: ref
+        Access .items #2 :: ref
+          Local b :: struct(i64,ref,ref)
+    Call :: ref
+      Kernel elm/core:Basics.append (v0=app string) :: ref
+      Call :: ref
+        Kernel elm/core:String.fromInt () :: ref
+        Access .n #0 :: i64
+          Local b :: struct(i64,ref,ref)
+      Access .name #1 :: ref
+        Local b :: struct(i64,ref,ref)
+clone c6   def: author/project:Nestupd.text   key: ()   kind: function   params: o:struct(ref,ref,ref,i64)   result: ref
+  Call :: ref
+    Kernel elm/core:String.join () :: ref
+    Lit " " :: ref
+    List :: ref
+      Call :: ref
+        Global c13 :: ref
+        Access .bag #0 :: struct(i64,ref,ref)
+          Local o :: struct(ref,ref,ref,i64)
+      Call :: ref
+        Kernel elm/core:String.fromInt () :: ref
+        Access .turns #3 :: i64
+          Local o :: struct(ref,ref,ref,i64)
+      Access .name #1 :: ref
+        Local o :: struct(ref,ref,ref,i64)
+      Call :: ref
+        Global c13 :: ref
+        Access .other #2 :: struct(i64,ref,ref)
+          Local o :: struct(ref,ref,ref,i64)
+clone c114   def: elm/core:List.foldl   key: (v0=ref; v1=ref)   name: foldl__ref__ref   kind: function   params: func:ref acc:ref list:ref   result: ref
+  Case :: ref
+    Local list :: ref
+    branch [] :: ref
+      Local acc :: ref
+    branch x :: ref :: xs :: ref :: ref
+      Call :: ref
+        Global c114 :: ref
+        Local func :: ref
+        Call :: ref
+          Local func :: ref
+          Local x :: ref
+          Local acc :: ref
+        Local xs :: ref
+clone c113   def: elm/core:List.foldrHelper   key: (v0=ref; v1=ref)   name: foldrHelper__ref__ref   kind: function   params: fn:ref acc:ref ctr:i64 ls:ref   result: ref
+  Case :: ref
+    Local ls :: ref
+    branch [] :: ref
+      Local acc :: ref
+    branch a :: ref :: r1 :: ref :: ref
+      Case :: ref
+        Local r1 :: ref
+        branch [] :: ref
+          Call :: ref
+            Local fn :: ref
+            Local a :: ref
+            Local acc :: ref
+        branch b :: ref :: r2 :: ref :: ref
+          Case :: ref
+            Local r2 :: ref
+            branch [] :: ref
+              Call :: ref
+                Local fn :: ref
+                Local a :: ref
+                Call :: ref
+                  Local fn :: ref
+                  Local b :: ref
+                  Local acc :: ref
+            branch c :: ref :: r3 :: ref :: ref
+              Case :: ref
+                Local r3 :: ref
+                branch [] :: ref
+                  Call :: ref
+                    Local fn :: ref
+                    Local a :: ref
+                    Call :: ref
+                      Local fn :: ref
+                      Local b :: ref
+                      Call :: ref
+                        Local fn :: ref
+                        Local c :: ref
+                        Local acc :: ref
+                branch d :: ref :: r4 :: ref :: ref
+                  Let res@200:41 :: ref
+                    If :: ref
+                      Call :: enum
+                        Kernel elm/core:Basics.gt (v0=type elm/core:Basics.Int) :: ref
+                        Local ctr :: i64
+                        Lit 500 :: i64
+                      Call :: ref
+                        Global c114 :: ref
+                        Local fn :: ref
+                        Local acc :: ref
+                        Call :: ref
+                          Kernel elm/core:List.reverse (v0=ref) :: ref
+                          Local r4 :: ref
+                      Call :: ref
+                        Global c113 :: ref
+                        Local fn :: ref
+                        Local acc :: ref
+                        Call :: i64
+                          Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+                          Local ctr :: i64
+                          Lit 1 :: i64
+                        Local r4 :: ref
+                    Call :: ref
+                      Local fn :: ref
+                      Local a :: ref
+                      Call :: ref
+                        Local fn :: ref
+                        Local b :: ref
+                        Call :: ref
+                          Local fn :: ref
+                          Local c :: ref
+                          Call :: ref
+                            Local fn :: ref
+                            Local d :: ref
+                            Local res@200:41 :: ref
+clone c108   def: elm/core:List.foldr   key: (v0=ref; v1=ref)   name: foldr__ref__ref   kind: function   params: fn:ref acc:ref ls:ref   result: ref
+  Call :: ref
+    Global c113 :: ref
+    Local fn :: ref
+    Local acc :: ref
+    Lit 0 :: i64
+    Local ls :: ref
+clone c109   def: elm/core:List.lambda@125:10   key: ()   outer: c63 (v0=ref; v1=ref)   kind: function   params: x:ref acc:ref   result: ref   lifted-from: c63
+  Call :: ref
+    Kernel elm/core:List.cons (v0=ref) :: ref
+    Call :: ref
+      Local f :: ref
+      Local x :: ref
+    Local acc :: ref
+clone c63   def: elm/core:List.map   key: (v0=ref; v1=ref)   name: map__ref__ref   kind: function   params: f:ref xs:ref   result: ref
+  Call :: ref
+    Global c108 :: ref
+    Global c109 :: ref
+    List :: ref
+    Local xs :: ref
+clone c5   def: author/project:Nestupd.vecText   key: (v0=type {bag:{n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}, name:elm/core:String.String, other:{n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}, turns:elm/core:Basics.Int})   name: vecText__t   kind: function   params: f:ref v:ref   result: ref
+  Call :: ref
+    Kernel elm/core:String.join () :: ref
+    Lit ", " :: ref
+    Call :: ref
+      Global c63 :: ref
+      Local f :: ref
+      Call :: ref
+        Kernel elm/core:Vector.toList (v0=type {bag:{n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}, name:elm/core:String.String, other:{n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}, turns:elm/core:Basics.Int}) :: ref
+        Local v :: ref
+clone c7   def: author/project:Nestupd.lambda@125:50   key: ()   kind: function   params: _pb7_0:ref   result: ref   lifted-from: c2
+  Call :: ref
+    Global c5 :: ref
+    Local _pa7_0 :: ref
+    Local _pb7_0 :: ref
+clone c15   def: author/project:Nestupd.bag   key: ()   kind: function   params: k:i64   result: struct(i64,ref,ref)
+  Record n name items :: struct(i64,ref,ref)
+    Local k :: i64
+    Call :: ref
+      Kernel elm/core:Basics.append (v0=app string) :: ref
+      Lit "bag" :: ref
+      Call :: ref
+        Kernel elm/core:String.fromInt () :: ref
+        Local k :: i64
+    Call :: ref
+      Kernel elm/core:Vector.fromList (v0=type elm/core:Basics.Int) :: ref
+      List :: ref
+        Local k :: i64
+        Call :: i64
+          Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+          Local k :: i64
+          Lit 1 :: i64
+clone c8   def: author/project:Nestupd.outer   key: ()   kind: function   params: k:i64   result: struct(ref,ref,ref,i64)
+  Record bag name other turns :: struct(ref,ref,ref,i64)
+    Call :: struct(i64,ref,ref)
+      Global c15 :: ref
+      Local k :: i64
+    Call :: ref
+      Kernel elm/core:Basics.append (v0=app string) :: ref
+      Lit "outer" :: ref
+      Call :: ref
+        Kernel elm/core:String.fromInt () :: ref
+        Local k :: i64
+    Call :: struct(i64,ref,ref)
+      Global c15 :: ref
+      Call :: i64
+        Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+        Local k :: i64
+        Lit 5 :: i64
+    Call :: i64
+      Kernel elm/core:Basics.mul (v0=type elm/core:Basics.Int) :: ref
+      Local k :: i64
+      Lit 10 :: i64
+clone c64   def: author/project:Shapes.lambda@274:32   key: ()   kind: function   params: o:struct(ref,ref,ref,i64)   result: struct(ref,ref,ref,i64)   lifted-from: c9
+  Let _up65 :: struct(ref,ref,ref,i64)
+    Local o :: struct(ref,ref,ref,i64)
+    Record bag name other turns :: struct(ref,ref,ref,i64)
+      Call :: struct(i64,ref,ref)
+        Global c48 :: ref
+        Local x :: i64
+        Access .bag #0 :: struct(i64,ref,ref)
+          Local o :: struct(ref,ref,ref,i64)
+      Access .name #1 :: ref
+        Local _up65 :: struct(ref,ref,ref,i64)
+      Access .other #2 :: ref
+        Local _up65 :: struct(ref,ref,ref,i64)
+      Call :: i64
+        Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+        Access .turns #3 :: i64
+          Local o :: struct(ref,ref,ref,i64)
+        Lit 1 :: i64
+clone c9   def: author/project:Shapes.yVecOuter   key: ()   kind: function   params: x:i64 v:ref   result: ref
+  Call :: ref
+    Global c60 :: ref
+    Call :: i64
+      Kernel elm/core:Basics.modBy () :: ref
+      Lit 2 :: i64
+      Local x :: i64
+    Global c64 :: ref
+    Local v :: ref
+clone c10   def: author/project:Nestupd.lambda@124:44   key: ()   kind: function   params: _pb10_0:ref   result: ref   lifted-from: c2
+  Call :: ref
+    Global c5 :: ref
+    Local _pa10_0 :: ref
+    Local _pb10_0 :: ref
+clone c66   def: author/project:Vector.update   key: (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)})   name: update__t   kind: function   params: i:i64 f:ref v:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.and () :: ref
+      Call :: enum
+        Kernel elm/core:Basics.le (v0=type elm/core:Basics.Int) :: ref
+        Lit 0 :: i64
+        Local i :: i64
+      Call :: enum
+        Kernel elm/core:Basics.lt (v0=type elm/core:Basics.Int) :: ref
+        Local i :: i64
+        Call :: i64
+          Kernel elm/core:Vector.length (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+          Local v :: ref
+    Let x@176:13 :: ref
+      Call :: struct(i64,ref,ref)
+        Kernel elm/core:Vector.unsafeGet (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+        Local i :: i64
+        Local v :: ref
+      Call :: ref
+        Kernel elm/core:Vector.unsafeSet (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+        Local i :: i64
+        Call :: struct(i64,ref,ref)
+          Local f :: ref
+          Local x@176:13 :: struct(i64,ref,ref)
+        Local v :: ref
+    Local v :: ref
+clone c67   def: author/project:Shapes.lambda@262:10   key: ()   kind: function   params: b:struct(i64,ref,ref)   result: struct(i64,ref,ref)   lifted-from: c11
+  Let more@264:17 :: struct(i64,ref,ref)
+    Call :: ref
+      Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+      Local x :: i64
+      Access .items #2 :: ref
+        Local b :: struct(i64,ref,ref)
+    Let _up68 :: struct(i64,ref,ref)
+      Local b :: struct(i64,ref,ref)
+      Record n name items :: struct(i64,ref,ref)
+        Call :: i64
+          Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+          Access .n #0 :: i64
+            Local b :: struct(i64,ref,ref)
+          Lit 1 :: i64
+        Access .name #1 :: ref
+          Local _up68 :: struct(i64,ref,ref)
+        Local more@264:17 :: ref
+clone c11   def: author/project:Shapes.yVecLet   key: ()   kind: function   params: x:i64 v:ref   result: ref
+  Call :: ref
+    Global c66 :: ref
+    Call :: i64
+      Kernel elm/core:Basics.modBy () :: ref
+      Lit 2 :: i64
+      Local x :: i64
+    Global c67 :: ref
+    Local v :: ref
+clone c12   def: author/project:Nestupd.vecText   key: (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)})   name: vecText__t   kind: function   params: f:ref v:ref   result: ref
+  Call :: ref
+    Kernel elm/core:String.join () :: ref
+    Lit ", " :: ref
+    Call :: ref
+      Global c63 :: ref
+      Local f :: ref
+      Call :: ref
+        Kernel elm/core:Vector.toList (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+        Local v :: ref
+clone c14   def: author/project:Nestupd.lambda@123:40   key: ()   kind: function   params: _pb14_0:ref   result: ref   lifted-from: c2
+  Call :: ref
+    Global c12 :: ref
+    Local _pa14_0 :: ref
+    Local _pb14_0 :: ref
+clone c69   def: author/project:Vector.update   key: (v0=type {items:(author/project:Vector.Vector elm/core:Basics.Int)})   name: update__t   kind: function   params: i:i64 f:ref v:ref   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.and () :: ref
+      Call :: enum
+        Kernel elm/core:Basics.le (v0=type elm/core:Basics.Int) :: ref
+        Lit 0 :: i64
+        Local i :: i64
+      Call :: enum
+        Kernel elm/core:Basics.lt (v0=type elm/core:Basics.Int) :: ref
+        Local i :: i64
+        Call :: i64
+          Kernel elm/core:Vector.length (v0=type {items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+          Local v :: ref
+    Let x@176:13 :: ref
+      Call :: struct(ref)
+        Kernel elm/core:Vector.unsafeGet (v0=type {items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+        Local i :: i64
+        Local v :: ref
+      Call :: ref
+        Kernel elm/core:Vector.unsafeSet (v0=type {items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+        Local i :: i64
+        Call :: struct(ref)
+          Local f :: ref
+          Local x@176:13 :: struct(ref)
+        Local v :: ref
+    Local v :: ref
+clone c70   def: author/project:Shapes.lambda@249:10   key: ()   kind: function   params: b:struct(ref)   result: struct(ref)   lifted-from: c16
+  Let more@251:17 :: struct(ref)
+    Call :: ref
+      Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+      Local x :: i64
+      Access .items #0 :: ref
+        Local b :: struct(ref)
+    Seq :: struct(ref)
+      Local b :: struct(ref)
+      Record items :: struct(ref)
+        Local more@251:17 :: ref
+clone c16   def: author/project:Shapes.yVecOnly   key: ()   kind: function   params: x:i64 v:ref   result: ref
+  Call :: ref
+    Global c69 :: ref
+    Call :: i64
+      Kernel elm/core:Basics.modBy () :: ref
+      Lit 2 :: i64
+      Local x :: i64
+    Global c70 :: ref
+    Local v :: ref
+clone c18   def: author/project:Nestupd.oneText   key: ()   kind: function   params: b:struct(ref)   result: ref
+  Call :: ref
+    Kernel elm/core:Debug.toString (v0=type (elm/core:List.List elm/core:Basics.Int)) :: ref
+    Call :: ref
+      Kernel elm/core:Vector.toList (v0=type elm/core:Basics.Int) :: ref
+      Access .items #0 :: ref
+        Local b :: struct(ref)
+clone c17   def: author/project:Nestupd.vecText   key: (v0=type {items:(author/project:Vector.Vector elm/core:Basics.Int)})   name: vecText__t   kind: function   params: f:ref v:ref   result: ref
+  Call :: ref
+    Kernel elm/core:String.join () :: ref
+    Lit ", " :: ref
+    Call :: ref
+      Global c63 :: ref
+      Local f :: ref
+      Call :: ref
+        Kernel elm/core:Vector.toList (v0=type {items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+        Local v :: ref
+clone c19   def: author/project:Nestupd.lambda@122:42   key: ()   kind: function   params: _pb19_0:ref   result: ref   lifted-from: c2
+  Call :: ref
+    Global c17 :: ref
+    Local _pa19_0 :: ref
+    Local _pb19_0 :: ref
+clone c21   def: author/project:Shapes.yLetLength   key: ()   kind: function   params: x:i64 v:ref   result: struct(ref,i64)
+  Let w@228:9 :: struct(ref,i64)
+    Call :: ref
+      Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+      Local x :: i64
+      Local v :: ref
+    Tuple :: struct(ref,i64)
+      Local w@228:9 :: ref
+      Call :: i64
+        Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
+        Local v :: ref
+clone c20   def: author/project:Nestupd.lambda@121:35   key: ()   kind: function   params: x:i64 _p1:struct(ref,i64)   result: struct(ref,i64)   lifted-from: c2
+  Case :: struct(ref,i64)
+    Local _p1 :: struct(ref,i64)
+    branch (v :: ref, n :: i64) :: struct(ref,i64)
+      Call :: struct(ref,i64)
+        Global c21 :: ref
+        Call :: i64
+          Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+          Local x :: i64
+          Local n :: i64
+        Local v :: ref
+clone c22   def: elm/core:Debug.toString@value   key: ()   kind: function   params: _kv22_0:struct(ref,i64)   result: ref
+  Call :: ref
+    Kernel elm/core:Debug.toString (v0=type ((author/project:Vector.Vector elm/core:Basics.Int), elm/core:Basics.Int)) :: ref
+    Local _kv22_0 :: struct(ref,i64)
+clone c23   def: author/project:Shapes.yOnly   key: ()   kind: function   params: x:i64 b:struct(ref)   result: struct(ref)
+  Let more@200:9 :: struct(ref)
+    Call :: ref
+      Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+      Local x :: i64
+      Access .items #0 :: ref
+        Local b :: struct(ref)
+    Seq :: struct(ref)
+      Local b :: struct(ref)
+      Record items :: struct(ref)
+        Local more@200:9 :: ref
+clone c24   def: author/project:Shapes.yDeepLet   key: ()   kind: function   params: x:i64 w:struct(i64,ref)   result: struct(i64,ref)
+  Let o@101:9 :: struct(i64,ref)
+    Access .outer #1 :: struct(ref,ref,ref,i64)
+      Local w :: struct(i64,ref)
+    Seq :: struct(i64,ref)
+      Local w :: struct(i64,ref)
+      Record k outer :: struct(i64,ref)
+        Call :: i64
+          Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+          Access .k #0 :: i64
+            Local w :: struct(i64,ref)
+          Lit 1 :: i64
+        Let _up74 :: struct(ref,ref,ref,i64)
+          Local o@101:9 :: struct(ref,ref,ref,i64)
+          Record bag name other turns :: struct(ref,ref,ref,i64)
+            Call :: struct(i64,ref,ref)
+              Global c48 :: ref
+              Local x :: i64
+              Access .bag #0 :: struct(i64,ref,ref)
+                Local o@101:9 :: struct(ref,ref,ref,i64)
+            Access .name #1 :: ref
+              Local _up74 :: struct(ref,ref,ref,i64)
+            Access .other #2 :: ref
+              Local _up74 :: struct(ref,ref,ref,i64)
+            Call :: i64
+              Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+              Access .turns #3 :: i64
+                Local o@101:9 :: struct(ref,ref,ref,i64)
+              Access .k #0 :: i64
+                Local w :: struct(i64,ref)
+clone c25   def: author/project:Nestupd.lambda@119:42   key: ()   kind: function   params: w:struct(i64,ref)   result: ref   lifted-from: c2
+  Call :: ref
+    Kernel elm/core:Basics.append (v0=app string) :: ref
+    Call :: ref
+      Global c6 :: ref
+      Access .outer #1 :: struct(ref,ref,ref,i64)
+        Local w :: struct(i64,ref)
+    Call :: ref
+      Kernel elm/core:String.fromInt () :: ref
+      Access .k #0 :: i64
+        Local w :: struct(i64,ref)
+clone c56   def: author/project:Shapes.yBoth   key: ()   kind: function   params: x:i64 o:struct(ref,ref,ref,i64)   result: struct(ref,ref,ref,i64)
+  Let _up106 :: struct(ref,ref,ref,i64)
+    Local o :: struct(ref,ref,ref,i64)
+    Record bag name other turns :: struct(ref,ref,ref,i64)
+      Call :: struct(i64,ref,ref)
+        Global c48 :: ref
+        Local x :: i64
+        Access .bag #0 :: struct(i64,ref,ref)
+          Local o :: struct(ref,ref,ref,i64)
+      Access .name #1 :: ref
+        Local _up106 :: struct(ref,ref,ref,i64)
+      Access .other #2 :: ref
+        Local _up106 :: struct(ref,ref,ref,i64)
+      Call :: i64
+        Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+        Access .turns #3 :: i64
+          Local o :: struct(ref,ref,ref,i64)
+        Lit 1 :: i64
+clone c26   def: author/project:Shapes.yDeep   key: ()   kind: function   params: x:i64 w:struct(i64,ref)   result: struct(i64,ref)
+  Seq :: struct(i64,ref)
+    Local w :: struct(i64,ref)
+    Record k outer :: struct(i64,ref)
+      Call :: i64
+        Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+        Access .k #0 :: i64
+          Local w :: struct(i64,ref)
+        Lit 1 :: i64
+      Call :: struct(ref,ref,ref,i64)
+        Global c56 :: ref
+        Local x :: i64
+        Access .outer #1 :: struct(ref,ref,ref,i64)
+          Local w :: struct(i64,ref)
+clone c27   def: author/project:Nestupd.lambda@118:36   key: ()   kind: function   params: w:struct(i64,ref)   result: ref   lifted-from: c2
+  Call :: ref
+    Kernel elm/core:Basics.append (v0=app string) :: ref
+    Call :: ref
+      Global c6 :: ref
+      Access .outer #1 :: struct(ref,ref,ref,i64)
+        Local w :: struct(i64,ref)
+    Call :: ref
+      Kernel elm/core:String.fromInt () :: ref
+      Access .k #0 :: i64
+        Local w :: struct(i64,ref)
+clone c28   def: author/project:Nestupd.check   key: ()   kind: function   params: name:ref f:ref k:i64   result: i64
+  Let own@42:9 :: i64
+    Call :: ref
+      Kernel elm/core:Debug.log (v0=type elm/core:String.String) :: ref
+      Local name :: ref
+      Call :: ref
+        Global c6 :: ref
+        Call :: struct(ref,ref,ref,i64)
+          Global c58 :: ref
+          Lit 4 :: i64
+          Local f :: ref
+          Call :: struct(ref,ref,ref,i64)
+            Global c8 :: ref
+            Local k :: i64
+    Let o@45:9 :: i64
+      Call :: struct(ref,ref,ref,i64)
+        Global c8 :: ref
+        Call :: i64
+          Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+          Local k :: i64
+          Lit 1 :: i64
+      Let new@48:9 :: i64
+        Call :: struct(ref,ref,ref,i64)
+          Global c58 :: ref
+          Lit 3 :: i64
+          Local f :: ref
+          Local o@45:9 :: struct(ref,ref,ref,i64)
+        Let shared@51:9 :: i64
+          Call :: struct(ref,ref)
+            Kernel elm/core:Debug.log (v0=type (elm/core:String.String, elm/core:String.String)) :: ref
+            Lit "shared" :: ref
+            Tuple :: struct(ref,ref)
+              Call :: ref
+                Global c6 :: ref
+                Local new@48:9 :: struct(ref,ref,ref,i64)
+              Call :: ref
+                Global c6 :: ref
+                Local o@45:9 :: struct(ref,ref,ref,i64)
+          Call :: i64
+            Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+            Call :: i64
+              Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+              Local k :: i64
+              Call :: i64
+                Kernel elm/core:String.length () :: ref
+                Local own@42:9 :: ref
+            Call :: i64
+              Kernel elm/core:String.length () :: ref
+              Call :: ref
+                Global c59 :: ref
+                Local shared@51:9 :: struct(ref,ref)
+clone c110   def: author/project:Vector.foldlHelp   key: (v0=type elm/core:Basics.Int; v1=i64)   name: foldlHelp__i64__i64   kind: function   params: i:i64 n:i64 f:ref acc:i64 v:ref   result: i64
+  If :: i64
+    Call :: enum
+      Kernel elm/core:Basics.ge (v0=type elm/core:Basics.Int) :: ref
+      Local i :: i64
+      Local n :: i64
+    Local acc :: i64
+    Call :: i64
+      Global c110 :: ref
+      Call :: i64
+        Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+        Local i :: i64
+        Lit 1 :: i64
+      Local n :: i64
+      Local f :: ref
+      Call :: i64
+        Local f :: ref
+        Call :: i64
+          Kernel elm/core:Vector.unsafeGet (v0=type elm/core:Basics.Int) :: ref
+          Local i :: i64
+          Local v :: ref
+        Local acc :: i64
+      Local v :: ref
+clone c77   def: author/project:Vector.foldl   key: (v0=type elm/core:Basics.Int; v1=i64)   name: foldl__i64__i64   kind: function   params: f:ref acc:i64 v:ref   result: i64
+  Call :: i64
+    Global c110 :: ref
+    Lit 0 :: i64
+    Call :: i64
+      Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
+      Local v :: ref
+    Local f :: ref
+    Local acc :: i64
+    Local v :: ref
+clone c78   def: elm/core:Basics.add@value   key: ()   kind: function   params: _kv78_0:i64 _kv78_1:i64   result: i64
+  Call :: i64
+    Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+    Local _kv78_0 :: i64
+    Local _kv78_1 :: i64
+clone c30   def: author/project:Shapes.nRebound   key: ()   kind: function   params: x:i64 o:struct(ref,ref,ref,i64) p:struct(ref,ref,ref,i64)   result: struct(ref,ref,ref,i64)
+  Let _up76 :: struct(ref,ref,ref,i64)
+    Local o :: struct(ref,ref,ref,i64)
+    Record bag name other turns :: struct(ref,ref,ref,i64)
+      Call :: struct(i64,ref,ref)
+        Global c48 :: ref
+        Local x :: i64
+        Access .bag #0 :: struct(i64,ref,ref)
+          Local o :: struct(ref,ref,ref,i64)
+      Access .name #1 :: ref
+        Local _up76 :: struct(ref,ref,ref,i64)
+      Access .other #2 :: ref
+        Local _up76 :: struct(ref,ref,ref,i64)
+      Case :: i64
+        Tuple :: struct(ref,i64)
+          Local p :: struct(ref,ref,ref,i64)
+          Local x :: i64
+        branch (q :: struct(ref,ref,ref,i64), 3 :: i64) :: struct(ref,i64)
+          Call :: i64
+            Global c77 :: ref
+            Global c78 :: ref
+            Access .turns #3 :: i64
+              Local q :: struct(ref,ref,ref,i64)
+            Access .items #2 :: ref
+              Access .bag #0 :: struct(i64,ref,ref)
+                Local o :: struct(ref,ref,ref,i64)
+        branch (q :: struct(ref,ref,ref,i64), _ :: i64) :: struct(ref,i64)
+          Call :: i64
+            Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+            Access .turns #3 :: i64
+              Local q :: struct(ref,ref,ref,i64)
+            Access .turns #3 :: i64
+              Local o :: struct(ref,ref,ref,i64)
+clone c29   def: author/project:Nestupd.lambda@117:30   key: ()   kind: function   params: x:i64 o:struct(ref,ref,ref,i64)   result: struct(ref,ref,ref,i64)   lifted-from: c2
+  Call :: struct(ref,ref,ref,i64)
+    Global c30 :: ref
+    Local x :: i64
+    Local o :: struct(ref,ref,ref,i64)
+    Call :: struct(ref,ref,ref,i64)
+      Global c8 :: ref
+      Local x :: i64
+clone c80   def: author/project:Shapes.lambda@328:24   key: ()   kind: function   params: y:i64   result: i64   lifted-from: c32
+  Call :: i64
+    Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+    Call :: i64
+      Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+      Local y :: i64
+      Access .n #0 :: i64
+        Access .bag #0 :: struct(i64,ref,ref)
+          Local o :: struct(ref,ref,ref,i64)
+    Call :: i64
+      Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
+      Access .items #2 :: ref
+        Access .bag #0 :: struct(i64,ref,ref)
+          Local o :: struct(ref,ref,ref,i64)
+clone c32   def: author/project:Shapes.nClosure   key: ()   kind: function   params: x:i64 o:struct(ref,ref,ref,i64)   result: struct(ref,ref)
+  Let b@325:9 :: struct(ref,ref)
+    Call :: struct(i64,ref,ref)
+      Global c48 :: ref
+      Local x :: i64
+      Access .bag #0 :: struct(i64,ref,ref)
+        Local o :: struct(ref,ref,ref,i64)
+    Tuple :: struct(ref,ref)
+      Let _up79 :: struct(ref,ref,ref,i64)
+        Local o :: struct(ref,ref,ref,i64)
+        Record bag name other turns :: struct(ref,ref,ref,i64)
+          Local b@325:9 :: struct(i64,ref,ref)
+          Access .name #1 :: ref
+            Local _up79 :: struct(ref,ref,ref,i64)
+          Access .other #2 :: ref
+            Local _up79 :: struct(ref,ref,ref,i64)
+          Access .turns #3 :: i64
+            Local _up79 :: struct(ref,ref,ref,i64)
+      Global c80 :: ref
+clone c31   def: author/project:Nestupd.lambda@110:14   key: ()   kind: function   params: x:i64 o:struct(ref,ref,ref,i64)   result: struct(ref,ref,ref,i64)   lifted-from: c2
+  Case :: struct(ref,ref,ref,i64)
+    Call :: struct(ref,ref)
+      Global c32 :: ref
+      Local x :: i64
+      Local o :: struct(ref,ref,ref,i64)
+    branch (p :: struct(ref,ref,ref,i64), f :: ref) :: struct(ref,ref)
+      Let _up33 :: struct(ref,ref,ref,i64)
+        Local p :: struct(ref,ref,ref,i64)
+        Record bag name other turns :: struct(ref,ref,ref,i64)
+          Access .bag #0 :: ref
+            Local _up33 :: struct(ref,ref,ref,i64)
+          Access .name #1 :: ref
+            Local _up33 :: struct(ref,ref,ref,i64)
+          Access .other #2 :: ref
+            Local _up33 :: struct(ref,ref,ref,i64)
+          Call :: i64
+            Local f :: ref
+            Access .turns #3 :: i64
+              Local p :: struct(ref,ref,ref,i64)
+clone c34   def: author/project:Shapes.nBranch   key: ()   kind: function   params: x:i64 o:struct(ref,ref,ref,i64)   result: struct(ref,ref,ref,i64)
+  Let b@312:9 :: struct(ref,ref,ref,i64)
+    Call :: struct(i64,ref,ref)
+      Global c48 :: ref
+      Local x :: i64
+      Access .bag #0 :: struct(i64,ref,ref)
+        Local o :: struct(ref,ref,ref,i64)
+    If :: struct(ref,ref,ref,i64)
+      Call :: enum
+        Kernel elm/core:Basics.eq (v0=type elm/core:Basics.Int) :: ref
+        Call :: i64
+          Kernel elm/core:Basics.modBy () :: ref
+          Lit 2 :: i64
+          Access .n #0 :: i64
+            Local b@312:9 :: struct(i64,ref,ref)
+        Lit 0 :: i64
+      Let _up81 :: struct(ref,ref,ref,i64)
+        Local o :: struct(ref,ref,ref,i64)
+        Record bag name other turns :: struct(ref,ref,ref,i64)
+          Local b@312:9 :: struct(i64,ref,ref)
+          Access .name #1 :: ref
+            Local _up81 :: struct(ref,ref,ref,i64)
+          Access .other #2 :: ref
+            Local _up81 :: struct(ref,ref,ref,i64)
+          Access .turns #3 :: i64
+            Local _up81 :: struct(ref,ref,ref,i64)
+      Let _up82 :: struct(ref,ref,ref,i64)
+        Local o :: struct(ref,ref,ref,i64)
+        Record bag name other turns :: struct(ref,ref,ref,i64)
+          Access .bag #0 :: ref
+            Local _up82 :: struct(ref,ref,ref,i64)
+          Access .name #1 :: ref
+            Local _up82 :: struct(ref,ref,ref,i64)
+          Access .other #2 :: ref
+            Local _up82 :: struct(ref,ref,ref,i64)
+          Call :: i64
+            Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+            Access .turns #3 :: i64
+              Local o :: struct(ref,ref,ref,i64)
+            Access .n #0 :: i64
+              Local b@312:9 :: struct(i64,ref,ref)
+clone c35   def: author/project:Shapes.nItems   key: ()   kind: function   params: x:i64 o:struct(ref,ref,ref,i64)   result: struct(ref,ref,ref,i64)
+  Let _up83 :: struct(ref,ref,ref,i64)
+    Local o :: struct(ref,ref,ref,i64)
+    Record bag name other turns :: struct(ref,ref,ref,i64)
+      Call :: struct(i64,ref,ref)
+        Global c48 :: ref
+        Local x :: i64
+        Access .bag #0 :: struct(i64,ref,ref)
+          Local o :: struct(ref,ref,ref,i64)
+      Access .name #1 :: ref
+        Local _up83 :: struct(ref,ref,ref,i64)
+      Access .other #2 :: ref
+        Local _up83 :: struct(ref,ref,ref,i64)
+      Call :: i64
+        Global c77 :: ref
+        Global c78 :: ref
+        Lit 0 :: i64
+        Access .items #2 :: ref
+          Access .bag #0 :: struct(i64,ref,ref)
+            Local o :: struct(ref,ref,ref,i64)
+clone c36   def: author/project:Shapes.nOld   key: ()   kind: function   params: x:i64 o:struct(ref,ref,ref,i64)   result: struct(ref,ref,ref,i64)
+  Let _up84 :: struct(ref,ref,ref,i64)
+    Local o :: struct(ref,ref,ref,i64)
+    Record bag name other turns :: struct(ref,ref,ref,i64)
+      Call :: struct(i64,ref,ref)
+        Global c48 :: ref
+        Local x :: i64
+        Access .bag #0 :: struct(i64,ref,ref)
+          Local o :: struct(ref,ref,ref,i64)
+      Access .name #1 :: ref
+        Local _up84 :: struct(ref,ref,ref,i64)
+      Access .bag #0 :: struct(i64,ref,ref)
+        Local o :: struct(ref,ref,ref,i64)
+      Access .turns #3 :: i64
+        Local _up84 :: struct(ref,ref,ref,i64)
+clone c38   def: author/project:Shapes.nHeld   key: ()   kind: function   params: x:i64 o:struct(ref,ref,ref,i64)   result: struct(ref,ref)
+  Tuple :: struct(ref,ref)
+    Let _up85 :: struct(ref,ref,ref,i64)
+      Local o :: struct(ref,ref,ref,i64)
+      Record bag name other turns :: struct(ref,ref,ref,i64)
+        Call :: struct(i64,ref,ref)
+          Global c48 :: ref
+          Local x :: i64
+          Access .bag #0 :: struct(i64,ref,ref)
+            Local o :: struct(ref,ref,ref,i64)
+        Access .name #1 :: ref
+          Local _up85 :: struct(ref,ref,ref,i64)
+        Access .other #2 :: ref
+          Local _up85 :: struct(ref,ref,ref,i64)
+        Access .turns #3 :: i64
+          Local _up85 :: struct(ref,ref,ref,i64)
+    Local o :: struct(ref,ref,ref,i64)
+clone c37   def: author/project:Nestupd.lambda@99:14   key: ()   kind: function   params: x:i64 o:struct(ref,ref,ref,i64)   result: struct(ref,ref,ref,i64)   lifted-from: c2
+  Case :: struct(ref,ref,ref,i64)
+    Call :: struct(ref,ref)
+      Global c38 :: ref
+      Local x :: i64
+      Local o :: struct(ref,ref,ref,i64)
+    branch (p :: struct(ref,ref,ref,i64), q :: struct(ref,ref,ref,i64)) :: struct(ref,ref)
+      Let _up39 :: struct(ref,ref,ref,i64)
+        Local p :: struct(ref,ref,ref,i64)
+        Record bag name other turns :: struct(ref,ref,ref,i64)
+          Access .bag #0 :: ref
+            Local _up39 :: struct(ref,ref,ref,i64)
+          Access .name #1 :: ref
+            Local _up39 :: struct(ref,ref,ref,i64)
+          Access .other #2 :: ref
+            Local _up39 :: struct(ref,ref,ref,i64)
+          Call :: i64
+            Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+            Access .turns #3 :: i64
+              Local p :: struct(ref,ref,ref,i64)
+            Call :: i64
+              Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
+              Access .items #2 :: ref
+                Access .bag #0 :: struct(i64,ref,ref)
+                  Local q :: struct(ref,ref,ref,i64)
+clone c86   def: author/project:Shapes.noisy   key: ()   kind: function   params: x:i64 b:struct(i64,ref,ref)   result: struct(i64,ref,ref)
+  Seq :: struct(i64,ref,ref)
+    Call :: i64
+      Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+      Lit "noisy" :: ref
+      Local x :: i64
+    Call :: struct(i64,ref,ref)
+      Global c48 :: ref
+      Local x :: i64
+      Local b :: struct(i64,ref,ref)
+clone c40   def: author/project:Shapes.yLetLog   key: ()   kind: function   params: x:i64 o:struct(ref,ref,ref,i64)   result: struct(ref,ref,ref,i64)
+  Seq :: struct(ref,ref,ref,i64)
+    Call :: i64
+      Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+      Lit "then" :: ref
+      Access .turns #3 :: i64
+        Local o :: struct(ref,ref,ref,i64)
+    Let b@237:9 :: struct(ref,ref,ref,i64)
+      Call :: struct(i64,ref,ref)
+        Global c86 :: ref
+        Local x :: i64
+        Access .bag #0 :: struct(i64,ref,ref)
+          Local o :: struct(ref,ref,ref,i64)
+      Let _up87 :: struct(ref,ref,ref,i64)
+        Local o :: struct(ref,ref,ref,i64)
+        Record bag name other turns :: struct(ref,ref,ref,i64)
+          Local b@237:9 :: struct(i64,ref,ref)
+          Access .name #1 :: ref
+            Local _up87 :: struct(ref,ref,ref,i64)
+          Access .other #2 :: ref
+            Local _up87 :: struct(ref,ref,ref,i64)
+          Access .turns #3 :: i64
+            Local _up87 :: struct(ref,ref,ref,i64)
+clone c88   def: author/project:Shapes.grow   key: ()   kind: function   params: x:i64 b:struct(i64,ref,ref)   result: ref
+  If :: ref
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type elm/core:Basics.Int) :: ref
+      Local x :: i64
+      Call :: i64
+        Kernel elm/core:Basics.negate (v0=type elm/core:Basics.Int) :: ref
+        Lit 5 :: i64
+    Call :: ref
+      Global c88 :: ref
+      Call :: i64
+        Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+        Local x :: i64
+        Lit 1 :: i64
+      Local b :: struct(i64,ref,ref)
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type elm/core:Basics.Int) :: ref
+      Local x :: i64
+      Call :: i64
+        Kernel elm/core:Basics.negate (v0=type elm/core:Basics.Int) :: ref
+        Lit 6 :: i64
+    Ctor Nothing tag 1 () :: ref
+    Call :: ref
+      Ctor Just tag 0 (v0=ref) :: ref
+      Let _up111 :: struct(i64,ref,ref)
+        Local b :: struct(i64,ref,ref)
+        Record n name items :: struct(i64,ref,ref)
+          Call :: i64
+            Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+            Access .n #0 :: i64
+              Local b :: struct(i64,ref,ref)
+            Lit 1 :: i64
+          Access .name #1 :: ref
+            Local _up111 :: struct(i64,ref,ref)
+          Call :: ref
+            Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+            Local x :: i64
+            Access .items #2 :: ref
+              Local b :: struct(i64,ref,ref)
+clone c42   def: author/project:Shapes.yCase   key: ()   kind: function   params: x:i64 o:struct(ref,ref,ref,i64)   result: struct(ref,ref,ref,i64)
+  Case :: struct(ref,ref,ref,i64)
+    Call :: ref
+      Global c88 :: ref
+      Local x :: i64
+      Access .bag #0 :: struct(i64,ref,ref)
+        Local o :: struct(ref,ref,ref,i64)
+    branch Just #0 b :: struct(i64,ref,ref) :: ref
+      Let _up89 :: struct(ref,ref,ref,i64)
+        Local o :: struct(ref,ref,ref,i64)
+        Record bag name other turns :: struct(ref,ref,ref,i64)
+          Local b :: struct(i64,ref,ref)
+          Access .name #1 :: ref
+            Local _up89 :: struct(ref,ref,ref,i64)
+          Access .other #2 :: ref
+            Local _up89 :: struct(ref,ref,ref,i64)
+          Call :: i64
+            Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+            Access .turns #3 :: i64
+              Local o :: struct(ref,ref,ref,i64)
+            Lit 1 :: i64
+    branch Nothing #1 :: ref
+      Let _up90 :: struct(ref,ref,ref,i64)
+        Local o :: struct(ref,ref,ref,i64)
+        Record bag name other turns :: struct(ref,ref,ref,i64)
+          Access .other #2 :: struct(i64,ref,ref)
+            Local o :: struct(ref,ref,ref,i64)
+          Access .name #1 :: ref
+            Local _up90 :: struct(ref,ref,ref,i64)
+          Access .other #2 :: ref
+            Local _up90 :: struct(ref,ref,ref,i64)
+          Lit 0 :: i64
+clone c41   def: author/project:Nestupd.lambda@96:35   key: ()   kind: function   params: _a0:i64 o:struct(ref,ref,ref,i64)   result: struct(ref,ref,ref,i64)   lifted-from: c2
+  Call :: struct(ref,ref,ref,i64)
+    Global c42 :: ref
+    Call :: i64
+      Kernel elm/core:Basics.negate (v0=type elm/core:Basics.Int) :: ref
+      Lit 6 :: i64
+    Local o :: struct(ref,ref,ref,i64)
+clone c91   def: author/project:Shapes.pop   key: ()   kind: function   params: x:i64 b:struct(i64,ref,ref)   result: struct(i64,ref)
+  If :: struct(i64,ref)
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type elm/core:Basics.Int) :: ref
+      Local x :: i64
+      Call :: i64
+        Kernel elm/core:Basics.negate (v0=type elm/core:Basics.Int) :: ref
+        Lit 5 :: i64
+    Call :: struct(i64,ref)
+      Global c91 :: ref
+      Call :: i64
+        Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+        Local x :: i64
+        Lit 1 :: i64
+      Local b :: struct(i64,ref,ref)
+    Tuple :: struct(i64,ref)
+      Call :: i64
+        Kernel elm/core:Basics.mul (v0=type elm/core:Basics.Int) :: ref
+        Access .n #0 :: i64
+          Local b :: struct(i64,ref,ref)
+        Lit 2 :: i64
+      Let _up112 :: struct(i64,ref,ref)
+        Local b :: struct(i64,ref,ref)
+        Record n name items :: struct(i64,ref,ref)
+          Call :: i64
+            Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+            Access .n #0 :: i64
+              Local b :: struct(i64,ref,ref)
+            Lit 1 :: i64
+          Access .name #1 :: ref
+            Local _up112 :: struct(i64,ref,ref)
+          Call :: ref
+            Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+            Local x :: i64
+            Access .items #2 :: ref
+              Local b :: struct(i64,ref,ref)
+clone c43   def: author/project:Shapes.yPair   key: ()   kind: function   params: x:i64 o:struct(ref,ref,ref,i64)   result: struct(ref,ref,ref,i64)
+  Case :: struct(ref,ref,ref,i64)
+    Call :: struct(i64,ref)
+      Global c91 :: ref
+      Local x :: i64
+      Access .bag #0 :: struct(i64,ref,ref)
+        Local o :: struct(ref,ref,ref,i64)
+    branch (k :: i64, b :: struct(i64,ref,ref)) :: struct(i64,ref)
+      Let _up92 :: struct(ref,ref,ref,i64)
+        Local o :: struct(ref,ref,ref,i64)
+        Record bag name other turns :: struct(ref,ref,ref,i64)
+          Local b :: struct(i64,ref,ref)
+          Access .name #1 :: ref
+            Local _up92 :: struct(ref,ref,ref,i64)
+          Access .other #2 :: ref
+            Local _up92 :: struct(ref,ref,ref,i64)
+          Call :: i64
+            Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+            Access .turns #3 :: i64
+              Local o :: struct(ref,ref,ref,i64)
+            Local k :: i64
+clone c44   def: author/project:Shapes.yLetTurns   key: ()   kind: function   params: x:i64 o:struct(ref,ref,ref,i64)   result: struct(ref,ref,ref,i64)
+  Let b@184:9 :: struct(ref,ref,ref,i64)
+    Call :: struct(i64,ref,ref)
+      Global c48 :: ref
+      Local x :: i64
+      Access .bag #0 :: struct(i64,ref,ref)
+        Local o :: struct(ref,ref,ref,i64)
+    Let t@187:9 :: struct(ref,ref,ref,i64)
+      Call :: i64
+        Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+        Access .turns #3 :: i64
+          Local o :: struct(ref,ref,ref,i64)
+        Access .n #0 :: i64
+          Local b@184:9 :: struct(i64,ref,ref)
+      If :: struct(ref,ref,ref,i64)
+        Call :: enum
+          Kernel elm/core:Basics.gt (v0=type elm/core:Basics.Int) :: ref
+          Local t@187:9 :: i64
+          Lit 1000000 :: i64
+        Let _up93 :: struct(ref,ref,ref,i64)
+          Local o :: struct(ref,ref,ref,i64)
+          Record bag name other turns :: struct(ref,ref,ref,i64)
+            Local b@184:9 :: struct(i64,ref,ref)
+            Access .name #1 :: ref
+              Local _up93 :: struct(ref,ref,ref,i64)
+            Access .other #2 :: ref
+              Local _up93 :: struct(ref,ref,ref,i64)
+            Lit 0 :: i64
+        Let _up94 :: struct(ref,ref,ref,i64)
+          Local o :: struct(ref,ref,ref,i64)
+          Record bag name other turns :: struct(ref,ref,ref,i64)
+            Local b@184:9 :: struct(i64,ref,ref)
+            Access .name #1 :: ref
+              Local _up94 :: struct(ref,ref,ref,i64)
+            Access .other #2 :: ref
+              Local _up94 :: struct(ref,ref,ref,i64)
+            Local t@187:9 :: i64
+clone c45   def: author/project:Shapes.yLet   key: ()   kind: function   params: x:i64 o:struct(ref,ref,ref,i64)   result: struct(ref,ref,ref,i64)
+  Let b@175:9 :: struct(ref,ref,ref,i64)
+    Call :: struct(i64,ref,ref)
+      Global c48 :: ref
+      Local x :: i64
+      Access .bag #0 :: struct(i64,ref,ref)
+        Local o :: struct(ref,ref,ref,i64)
+    Let _up95 :: struct(ref,ref,ref,i64)
+      Local o :: struct(ref,ref,ref,i64)
+      Record bag name other turns :: struct(ref,ref,ref,i64)
+        Local b@175:9 :: struct(i64,ref,ref)
+        Access .name #1 :: ref
+          Local _up95 :: struct(ref,ref,ref,i64)
+        Access .other #2 :: ref
+          Local _up95 :: struct(ref,ref,ref,i64)
+        Access .turns #3 :: i64
+          Local _up95 :: struct(ref,ref,ref,i64)
+clone c46   def: author/project:Shapes.yLog   key: ()   kind: function   params: x:i64 o:struct(ref,ref,ref,i64)   result: struct(ref,ref,ref,i64)
+  Let _up96 :: struct(ref,ref,ref,i64)
+    Local o :: struct(ref,ref,ref,i64)
+    Record bag name other turns :: struct(ref,ref,ref,i64)
+      Call :: struct(i64,ref,ref)
+        Global c86 :: ref
+        Local x :: i64
+        Access .bag #0 :: struct(i64,ref,ref)
+          Local o :: struct(ref,ref,ref,i64)
+      Access .name #1 :: ref
+        Local _up96 :: struct(ref,ref,ref,i64)
+      Access .other #2 :: ref
+        Local _up96 :: struct(ref,ref,ref,i64)
+      Call :: i64
+        Kernel elm/core:Debug.log (v0=type elm/core:Basics.Int) :: ref
+        Lit "turns" :: ref
+        Call :: i64
+          Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+          Access .turns #3 :: i64
+            Local o :: struct(ref,ref,ref,i64)
+          Lit 1 :: i64
+clone c47   def: author/project:Shapes.yHof   key: ()   kind: function   params: f:ref x:i64 o:struct(ref,ref,ref,i64)   result: struct(ref,ref,ref,i64)
+  Let _up97 :: struct(ref,ref,ref,i64)
+    Local o :: struct(ref,ref,ref,i64)
+    Record bag name other turns :: struct(ref,ref,ref,i64)
+      Call :: struct(i64,ref,ref)
+        Local f :: ref
+        Local x :: i64
+        Access .bag #0 :: struct(i64,ref,ref)
+          Local o :: struct(ref,ref,ref,i64)
+      Access .name #1 :: ref
+        Local _up97 :: struct(ref,ref,ref,i64)
+      Access .other #2 :: ref
+        Local _up97 :: struct(ref,ref,ref,i64)
+      Call :: i64
+        Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+        Access .turns #3 :: i64
+          Local o :: struct(ref,ref,ref,i64)
+        Lit 1 :: i64
+clone c49   def: author/project:Nestupd.lambda@90:26   key: ()   kind: function   params: _pb49_0:i64 _pb49_1:struct(ref,ref,ref,i64)   result: struct(ref,ref,ref,i64)   lifted-from: c2
+  Call :: struct(ref,ref,ref,i64)
+    Global c47 :: ref
+    Local _pa49_0 :: ref
+    Local _pb49_0 :: i64
+    Local _pb49_1 :: struct(ref,ref,ref,i64)
+clone c99   def: author/project:Shapes.pack   key: ()   kind: function   params: b:struct(i64,ref,ref) t:i64 s:ref c:struct(i64,ref,ref)   result: struct(ref,ref,ref,i64)
+  If :: struct(ref,ref,ref,i64)
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type elm/core:Basics.Int) :: ref
+      Local t :: i64
+      Call :: i64
+        Kernel elm/core:Basics.negate (v0=type elm/core:Basics.Int) :: ref
+        Lit 5 :: i64
+    Call :: struct(ref,ref,ref,i64)
+      Global c99 :: ref
+      Local b :: struct(i64,ref,ref)
+      Call :: i64
+        Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+        Local t :: i64
+        Lit 1 :: i64
+      Local s :: ref
+      Local c :: struct(i64,ref,ref)
+    Record bag name other turns :: struct(ref,ref,ref,i64)
+      Local b :: struct(i64,ref,ref)
+      Local s :: ref
+      Local c :: struct(i64,ref,ref)
+      Local t :: i64
+clone c50   def: author/project:Shapes.yCall   key: ()   kind: function   params: x:i64 o:struct(ref,ref,ref,i64)   result: struct(ref,ref,ref,i64)
+  Call :: struct(ref,ref,ref,i64)
+    Global c99 :: ref
+    Call :: struct(i64,ref,ref)
+      Global c48 :: ref
+      Local x :: i64
+      Access .bag #0 :: struct(i64,ref,ref)
+        Local o :: struct(ref,ref,ref,i64)
+    Call :: i64
+      Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+      Access .turns #3 :: i64
+        Local o :: struct(ref,ref,ref,i64)
+      Lit 1 :: i64
+    Access .name #1 :: ref
+      Local o :: struct(ref,ref,ref,i64)
+    Access .other #2 :: struct(i64,ref,ref)
+      Local o :: struct(ref,ref,ref,i64)
+clone c51   def: author/project:Shapes.yLength   key: ()   kind: function   params: x:i64 o:struct(ref,ref,ref,i64)   result: struct(ref,ref,ref,i64)
+  Let _up100 :: struct(ref,ref,ref,i64)
+    Local o :: struct(ref,ref,ref,i64)
+    Record bag name other turns :: struct(ref,ref,ref,i64)
+      Call :: struct(i64,ref,ref)
+        Global c48 :: ref
+        Local x :: i64
+        Access .bag #0 :: struct(i64,ref,ref)
+          Local o :: struct(ref,ref,ref,i64)
+      Access .name #1 :: ref
+        Local _up100 :: struct(ref,ref,ref,i64)
+      Access .other #2 :: ref
+        Local _up100 :: struct(ref,ref,ref,i64)
+      Call :: i64
+        Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+        Call :: i64
+          Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+          Access .turns #3 :: i64
+            Local o :: struct(ref,ref,ref,i64)
+          Call :: i64
+            Kernel elm/core:Vector.length (v0=type elm/core:Basics.Int) :: ref
+            Access .items #2 :: ref
+              Access .other #2 :: struct(i64,ref,ref)
+                Local o :: struct(ref,ref,ref,i64)
+        Call :: i64
+          Kernel elm/core:String.length () :: ref
+          Access .name #1 :: ref
+            Local o :: struct(ref,ref,ref,i64)
+clone c52   def: author/project:Shapes.yBranch   key: ()   kind: function   params: x:i64 o:struct(ref,ref,ref,i64)   result: struct(ref,ref,ref,i64)
+  Let _up101 :: struct(ref,ref,ref,i64)
+    Local o :: struct(ref,ref,ref,i64)
+    Record bag name other turns :: struct(ref,ref,ref,i64)
+      Call :: struct(i64,ref,ref)
+        Global c48 :: ref
+        Local x :: i64
+        Access .bag #0 :: struct(i64,ref,ref)
+          Local o :: struct(ref,ref,ref,i64)
+      If :: ref
+        Call :: enum
+          Kernel elm/core:Basics.eq (v0=type elm/core:Basics.Int) :: ref
+          Local x :: i64
+          Lit 7 :: i64
+        Call :: ref
+          Kernel elm/core:Basics.append (v0=app string) :: ref
+          Access .name #1 :: ref
+            Local o :: struct(ref,ref,ref,i64)
+          Lit "!" :: ref
+        Access .name #1 :: ref
+          Local o :: struct(ref,ref,ref,i64)
+      Access .other #2 :: ref
+        Local _up101 :: struct(ref,ref,ref,i64)
+      If :: i64
+        Call :: enum
+          Kernel elm/core:Basics.eq (v0=type elm/core:Basics.Int) :: ref
+          Call :: i64
+            Kernel elm/core:Basics.modBy () :: ref
+            Lit 3 :: i64
+            Local x :: i64
+          Lit 0 :: i64
+        Call :: i64
+          Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+          Access .turns #3 :: i64
+            Local o :: struct(ref,ref,ref,i64)
+          Lit 1 :: i64
+        Access .turns #3 :: i64
+          Local o :: struct(ref,ref,ref,i64)
+clone c53   def: author/project:Shapes.yInline   key: ()   kind: function   params: x:i64 o:struct(ref,ref,ref,i64)   result: struct(ref,ref,ref,i64)
+  Let b@110:9 :: struct(ref,ref,ref,i64)
+    Access .bag #0 :: struct(i64,ref,ref)
+      Local o :: struct(ref,ref,ref,i64)
+    Let _up102 :: struct(ref,ref,ref,i64)
+      Local o :: struct(ref,ref,ref,i64)
+      Record bag name other turns :: struct(ref,ref,ref,i64)
+        Let _up103 :: struct(i64,ref,ref)
+          Local b@110:9 :: struct(i64,ref,ref)
+          Record n name items :: struct(i64,ref,ref)
+            Access .n #0 :: i64
+              Local _up103 :: struct(i64,ref,ref)
+            Access .name #1 :: ref
+              Local _up103 :: struct(i64,ref,ref)
+            Call :: ref
+              Kernel elm/core:Vector.push (v0=type elm/core:Basics.Int) :: ref
+              Local x :: i64
+              Access .items #2 :: ref
+                Local b@110:9 :: struct(i64,ref,ref)
+        Access .name #1 :: ref
+          Local _up102 :: struct(ref,ref,ref,i64)
+        Access .other #2 :: ref
+          Local _up102 :: struct(ref,ref,ref,i64)
+        Call :: i64
+          Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+          Access .turns #3 :: i64
+            Local o :: struct(ref,ref,ref,i64)
+          Lit 1 :: i64
+clone c54   def: author/project:Shapes.yTwo   key: ()   kind: function   params: x:i64 o:struct(ref,ref,ref,i64)   result: struct(ref,ref,ref,i64)
+  Let _up104 :: struct(ref,ref,ref,i64)
+    Local o :: struct(ref,ref,ref,i64)
+    Record bag name other turns :: struct(ref,ref,ref,i64)
+      Call :: struct(i64,ref,ref)
+        Global c48 :: ref
+        Local x :: i64
+        Access .bag #0 :: struct(i64,ref,ref)
+          Local o :: struct(ref,ref,ref,i64)
+      Access .name #1 :: ref
+        Local _up104 :: struct(ref,ref,ref,i64)
+      Call :: struct(i64,ref,ref)
+        Global c48 :: ref
+        Call :: i64
+          Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+          Local x :: i64
+          Lit 1 :: i64
+        Access .other #2 :: struct(i64,ref,ref)
+          Local o :: struct(ref,ref,ref,i64)
+      Access .turns #3 :: i64
+        Local _up104 :: struct(ref,ref,ref,i64)
+clone c55   def: author/project:Shapes.yAll   key: ()   kind: function   params: x:i64 o:struct(ref,ref,ref,i64)   result: struct(ref,ref,ref,i64)
+  Seq :: struct(ref,ref,ref,i64)
+    Local o :: struct(ref,ref,ref,i64)
+    Record bag name other turns :: struct(ref,ref,ref,i64)
+      Call :: struct(i64,ref,ref)
+        Global c48 :: ref
+        Local x :: i64
+        Access .bag #0 :: struct(i64,ref,ref)
+          Local o :: struct(ref,ref,ref,i64)
+      Access .name #1 :: ref
+        Local o :: struct(ref,ref,ref,i64)
+      Access .other #2 :: struct(i64,ref,ref)
+        Local o :: struct(ref,ref,ref,i64)
+      Call :: i64
+        Kernel elm/core:Basics.add (v0=type elm/core:Basics.Int) :: ref
+        Access .turns #3 :: i64
+          Local o :: struct(ref,ref,ref,i64)
+        Lit 1 :: i64
+clone c57   def: author/project:Shapes.yOne   key: ()   kind: function   params: x:i64 o:struct(ref,ref,ref,i64)   result: struct(ref,ref,ref,i64)
+  Let _up107 :: struct(ref,ref,ref,i64)
+    Local o :: struct(ref,ref,ref,i64)
+    Record bag name other turns :: struct(ref,ref,ref,i64)
+      Call :: struct(i64,ref,ref)
+        Global c48 :: ref
+        Local x :: i64
+        Access .bag #0 :: struct(i64,ref,ref)
+          Local o :: struct(ref,ref,ref,i64)
+      Access .name #1 :: ref
+        Local _up107 :: struct(ref,ref,ref,i64)
+      Access .other #2 :: ref
+        Local _up107 :: struct(ref,ref,ref,i64)
+      Access .turns #3 :: i64
+        Local _up107 :: struct(ref,ref,ref,i64)
+clone c2   def: author/project:Nestupd.run   key: ()   kind: function   params: _p0:unit   result: i64
+  Case :: i64
+    Local _p0 :: unit
+    branch _ :: unit
+      Call :: i64
+        Global c3 :: ref
+        Lit "yVecOuterLet" :: ref
+        Global c4 :: ref
+        Let _pa7_0 :: ref
+          Global c6 :: ref
+          Global c7 :: ref
+        Call :: ref
+          Kernel elm/core:Vector.repeat (v0=type {bag:{n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}, name:elm/core:String.String, other:{n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}, turns:elm/core:Basics.Int}) :: ref
+          Lit 2 :: i64
+          Call :: struct(ref,ref,ref,i64)
+            Global c8 :: ref
+            Lit 4 :: i64
+        Call :: i64
+          Global c3 :: ref
+          Lit "yVecOuter" :: ref
+          Global c9 :: ref
+          Let _pa10_0 :: ref
+            Global c6 :: ref
+            Global c10 :: ref
+          Call :: ref
+            Kernel elm/core:Vector.repeat (v0=type {bag:{n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}, name:elm/core:String.String, other:{n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}, turns:elm/core:Basics.Int}) :: ref
+            Lit 2 :: i64
+            Call :: struct(ref,ref,ref,i64)
+              Global c8 :: ref
+              Lit 4 :: i64
+          Call :: i64
+            Global c3 :: ref
+            Lit "yVecLet" :: ref
+            Global c11 :: ref
+            Let _pa14_0 :: ref
+              Global c13 :: ref
+              Global c14 :: ref
+            Call :: ref
+              Kernel elm/core:Vector.repeat (v0=type {n:elm/core:Basics.Int, name:elm/core:String.String, items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+              Lit 2 :: i64
+              Call :: struct(i64,ref,ref)
+                Global c15 :: ref
+                Lit 3 :: i64
+            Call :: i64
+              Global c3 :: ref
+              Lit "yVecOnly" :: ref
+              Global c16 :: ref
+              Let _pa19_0 :: ref
+                Global c18 :: ref
+                Global c19 :: ref
+              Call :: ref
+                Kernel elm/core:Vector.repeat (v0=type {items:(author/project:Vector.Vector elm/core:Basics.Int)}) :: ref
+                Lit 2 :: i64
+                Record items :: struct(ref)
+                  Call :: ref
+                    Kernel elm/core:Vector.fromList (v0=type elm/core:Basics.Int) :: ref
+                    List :: ref
+                      Lit 3 :: i64
+              Call :: i64
+                Global c3 :: ref
+                Lit "yLetLength" :: ref
+                Global c20 :: ref
+                Global c22 :: ref
+                Tuple :: struct(ref,i64)
+                  Call :: ref
+                    Kernel elm/core:Vector.fromList (v0=type elm/core:Basics.Int) :: ref
+                    List :: ref
+                      Lit 1 :: i64
+                      Lit 2 :: i64
+                  Lit 0 :: i64
+                Call :: i64
+                  Global c3 :: ref
+                  Lit "yOnly" :: ref
+                  Global c23 :: ref
+                  Global c18 :: ref
+                  Record items :: struct(ref)
+                    Call :: ref
+                      Kernel elm/core:Vector.fromList (v0=type elm/core:Basics.Int) :: ref
+                      List :: ref
+                        Lit 1 :: i64
+                  Call :: i64
+                    Global c3 :: ref
+                    Lit "yDeepLet" :: ref
+                    Global c24 :: ref
+                    Global c25 :: ref
+                    Record k outer :: struct(i64,ref)
+                      Lit 5 :: i64
+                      Call :: struct(ref,ref,ref,i64)
+                        Global c8 :: ref
+                        Lit 2 :: i64
+                    Call :: i64
+                      Global c3 :: ref
+                      Lit "yDeep" :: ref
+                      Global c26 :: ref
+                      Global c27 :: ref
+                      Record k outer :: struct(i64,ref)
+                        Lit 0 :: i64
+                        Call :: struct(ref,ref,ref,i64)
+                          Global c8 :: ref
+                          Lit 1 :: i64
+                      Call :: i64
+                        Global c28 :: ref
+                        Lit "nRebound" :: ref
+                        Global c29 :: ref
+                        Call :: i64
+                          Global c28 :: ref
+                          Lit "nClosure" :: ref
+                          Global c31 :: ref
+                          Call :: i64
+                            Global c28 :: ref
+                            Lit "nBranch" :: ref
+                            Global c34 :: ref
+                            Call :: i64
+                              Global c28 :: ref
+                              Lit "nItems" :: ref
+                              Global c35 :: ref
+                              Call :: i64
+                                Global c28 :: ref
+                                Lit "nOld" :: ref
+                                Global c36 :: ref
+                                Call :: i64
+                                  Global c28 :: ref
+                                  Lit "nHeld" :: ref
+                                  Global c37 :: ref
+                                  Call :: i64
+                                    Global c28 :: ref
+                                    Lit "yLetLog" :: ref
+                                    Global c40 :: ref
+                                    Call :: i64
+                                      Global c28 :: ref
+                                      Lit "yCase Nothing" :: ref
+                                      Global c41 :: ref
+                                      Call :: i64
+                                        Global c28 :: ref
+                                        Lit "yCase" :: ref
+                                        Global c42 :: ref
+                                        Call :: i64
+                                          Global c28 :: ref
+                                          Lit "yPair" :: ref
+                                          Global c43 :: ref
+                                          Call :: i64
+                                            Global c28 :: ref
+                                            Lit "yLetTurns" :: ref
+                                            Global c44 :: ref
+                                            Call :: i64
+                                              Global c28 :: ref
+                                              Lit "yLet" :: ref
+                                              Global c45 :: ref
+                                              Call :: i64
+                                                Global c28 :: ref
+                                                Lit "yLog" :: ref
+                                                Global c46 :: ref
+                                                Call :: i64
+                                                  Global c28 :: ref
+                                                  Lit "yHof" :: ref
+                                                  Let _pa49_0 :: ref
+                                                    Global c48 :: ref
+                                                    Global c49 :: ref
+                                                  Call :: i64
+                                                    Global c28 :: ref
+                                                    Lit "yCall" :: ref
+                                                    Global c50 :: ref
+                                                    Call :: i64
+                                                      Global c28 :: ref
+                                                      Lit "yLength" :: ref
+                                                      Global c51 :: ref
+                                                      Call :: i64
+                                                        Global c28 :: ref
+                                                        Lit "yBranch" :: ref
+                                                        Global c52 :: ref
+                                                        Call :: i64
+                                                          Global c28 :: ref
+                                                          Lit "yInline" :: ref
+                                                          Global c53 :: ref
+                                                          Call :: i64
+                                                            Global c28 :: ref
+                                                            Lit "yTwo" :: ref
+                                                            Global c54 :: ref
+                                                            Call :: i64
+                                                              Global c28 :: ref
+                                                              Lit "yAll" :: ref
+                                                              Global c55 :: ref
+                                                              Call :: i64
+                                                                Global c28 :: ref
+                                                                Lit "yBoth" :: ref
+                                                                Global c56 :: ref
+                                                                Call :: i64
+                                                                  Global c28 :: ref
+                                                                  Lit "yOne" :: ref
+                                                                  Global c57 :: ref
+                                                                  Lit 0 :: i64
+clone c1   def: init   key: ()   kind: function   params: _a0:unit   result: struct(unit,ref)   lifted-from: c0
+  If :: struct(unit,ref)
+    Call :: enum
+      Kernel elm/core:Basics.eq (v0=type elm/core:Basics.Int) :: ref
+      Call :: i64
+        Global c2 :: ref
+        Lit () :: unit
+      Lit 0 :: i64
+    Tuple :: struct(unit,ref)
+      Lit () :: unit
+      Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
+    Tuple :: struct(unit,ref)
+      Lit () :: unit
+      Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
+clone c115   def: update   key: ()   kind: function   params: _a0:unit m:unit   result: struct(unit,ref)   lifted-from: c0
+  Tuple :: struct(unit,ref)
+    Local m :: unit
+    Kernel elm/core:Platform.Cmd.none (v0=unit) :: ref
+clone c116   def: subscriptions   key: ()   kind: function   params: _a0:unit   result: ref   lifted-from: c0
+  Kernel elm/core:Platform.Sub.none (v0=unit) :: ref
+clone c0   def: author/project:Nestupd.main   key: ()   kind: value   params:    result: ref
+  Call :: ref
+    Kernel elm/core:Platform.worker (v0=unit; v1=unit; v2=unit) :: ref
+    Global c1 :: ref
+    Global c115 :: ref
+    Global c116 :: ref
