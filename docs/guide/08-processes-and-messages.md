@@ -325,8 +325,10 @@ This runs a native program's processes on one thread.
 
 - **Native programs** (C, built with gcc or clang) use several threads: by default one **worker** thread for each processor
   but one. `main` and `update` run on the first thread. `FMN_WORKERS=n` in the environment sets the number of workers.
-- **JavaScript, WebAssembly and programs built with `tcc`** have one thread. The same program gives the same results
-  there, but two computations cannot run at the same time. `fmn` says so in a note when it builds such a program.
+- **JavaScript, WebAssembly and programs built with `tcc`** have one thread. `fmn` says so in a note when it builds
+  such a program. Two computations cannot run at the same time there. A program gives the same results there as with
+  several threads if it awaits the processes whose work it needs (8.7) and does not depend on an order that 8.5 leaves
+  open.
 - A development build of a program that uses `Concurrent.spawn` picks clang or gcc before `tcc`, so it has threads too.
 
 A process is given a thread when it first runs and stays on it. On one thread, processes take turns: one runs until it has
