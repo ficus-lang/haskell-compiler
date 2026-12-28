@@ -2,7 +2,7 @@ module Main exposing (main)
 
 -- DESTRUCT-poly: the literal `3` at Float in a let pattern. gen.py had to leave it out ("a `number` captured from a let pattern"): a
 -- local function that uses the name was an XFAIL before Firmiana.Mono.Spec.DestructPoly, the name was bound as an Int and read as a Float
--- (docs/DESTRUCT-POLY-NOTE.md, reviews/R2c-soundness.md finding 1).
+-- (docs/DESTRUCT-POLY-NOTE.md, a name of a let pattern used in a local function).
 -- ERASED Id Meters
 
 
