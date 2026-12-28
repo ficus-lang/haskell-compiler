@@ -18,7 +18,7 @@ WARN = ["-std=c99", "-pedantic", "-Wall", "-Wextra", "-Wno-unused-function", "-f
 SAN = ["-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-DFMN_NO_POOL", "-Wno-maybe-uninitialized"]
 CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "--"] if shutil.which("systemd-run") and os.environ.get("XDG_RUNTIME_DIR") else []
 SDK = os.environ.get("WASI_SDK_PATH") or "/opt/wasi-sdk"
-QUIET = {"mt.c": ["-w", "-D_POSIX_C_SOURCE=200809L"], "norc.c": ["-Wno-unused-variable"]}       # funlockfile with -std=c99; a `let` whose uses LiftConst took away
+QUIET = {"mt.c": ["-w", "-D_POSIX_C_SOURCE=200809L"]}       # funlockfile with -std=c99
 READ = ["lookUp", "readLoop"]
 INLINE = ["lookUp", "big", "steps", "logged"]
 

@@ -635,7 +635,7 @@ init: 40   id: author/project:Vector.map   kind: function   reads: author/projec
 init: 41   id: author/project:Vector.sortBy   kind: function   reads: author/project:Vector.sortPerm,author/project:Vector.length,author/project:Vector.permute,author/project:Vector.map   needs: 
 init: 42   id: author/project:Vector.get   kind: function   reads: author/project:Vector.unsafeGet,author/project:Vector.length   needs: 
 
--- module Constlet: problems=0 instances=325 instance-failures=0 defaulted=0
+-- module Constlet: problems=0 instances=330 instance-failures=0 defaulted=0
 -- equality-uses: total=7 at-function=0
 module author/project:Constlet
 type Tree   id: author/project:Constlet.Tree   params: 0   ctors: 2   layout: normal
@@ -671,27 +671,27 @@ def numbers :: Vector Int    [27:1-27:8]   id: author/project:Constlet.numbers  
       28:33-28:38 Binop :: Int   callee: elm/core:Basics.mul   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
         28:33-28:34 VarLocal :: Int
         28:37-28:38 VarLocal :: Int
-def captured :: Int -> List Int    [306:1-306:9]   id: author/project:Constlet.captured   sig: Int -> List Int   kinds:    group: author/project:Constlet.captured nonrec ann
-  306:10-306:11 PVar k :: Int
-  def t :: Vector Int    [308:9-308:10]   id: author/project:Constlet.t@308:9   sig: Vector Int   kinds:    group: author/project:Constlet.t@308:9 nonrec inferred
-    309:13-309:20 VarTopLevel :: Vector Int   callee: author/project:Constlet.numbers   use: gen
-  311:5-311:76 Call :: List Int
-    311:5-311:13 VarForeign :: (Int -> Int) -> List Int -> List Int   callee: elm/core:List.map   instance: a := Int, b := Int   sig#: 6a702f63   subst: v0 := Int, v1 := Int
-    311:15-311:63 Lambda :: Int -> Int
-      311:16-311:17 PVar i :: Int
-      311:21-311:62 Call :: Int
-        311:21-311:38 VarForeign :: Int -> Maybe Int -> Int   callee: elm/core:Maybe.withDefault   instance: a := Int   sig#: be843909   subst: v0 := Int
-        311:39-311:40 Int :: Int
-        311:42-311:62 Call :: Maybe Int
-          311:42-311:52 VarForeign :: Int -> Vector Int -> Maybe Int   callee: author/project:Vector.get   instance: a := Int   sig#: 9bcc2c86   subst: v0 := Int
-          311:54-311:59 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
-            311:54-311:55 VarLocal :: Int
-            311:58-311:59 VarLocal :: Int
-          311:61-311:62 VarLocal :: Vector Int   callee: author/project:Constlet.t@308:9   use: gen
-    311:65-311:76 List :: List Int
-      311:67-311:68 Int :: Int
-      311:70-311:71 Int :: Int
-      311:73-311:74 Int :: Int
+def captured :: Int -> List Int    [316:1-316:9]   id: author/project:Constlet.captured   sig: Int -> List Int   kinds:    group: author/project:Constlet.captured nonrec ann
+  316:10-316:11 PVar k :: Int
+  def t :: Vector Int    [318:9-318:10]   id: author/project:Constlet.t@318:9   sig: Vector Int   kinds:    group: author/project:Constlet.t@318:9 nonrec inferred
+    319:13-319:20 VarTopLevel :: Vector Int   callee: author/project:Constlet.numbers   use: gen
+  321:5-321:76 Call :: List Int
+    321:5-321:13 VarForeign :: (Int -> Int) -> List Int -> List Int   callee: elm/core:List.map   instance: a := Int, b := Int   sig#: 6a702f63   subst: v0 := Int, v1 := Int
+    321:15-321:63 Lambda :: Int -> Int
+      321:16-321:17 PVar i :: Int
+      321:21-321:62 Call :: Int
+        321:21-321:38 VarForeign :: Int -> Maybe Int -> Int   callee: elm/core:Maybe.withDefault   instance: a := Int   sig#: be843909   subst: v0 := Int
+        321:39-321:40 Int :: Int
+        321:42-321:62 Call :: Maybe Int
+          321:42-321:52 VarForeign :: Int -> Vector Int -> Maybe Int   callee: author/project:Vector.get   instance: a := Int   sig#: 9bcc2c86   subst: v0 := Int
+          321:54-321:59 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+            321:54-321:55 VarLocal :: Int
+            321:58-321:59 VarLocal :: Int
+          321:61-321:62 VarLocal :: Vector Int   callee: author/project:Constlet.t@318:9   use: gen
+    321:65-321:76 List :: List Int
+      321:67-321:68 Int :: Int
+      321:70-321:71 Int :: Int
+      321:73-321:74 Int :: Int
 def readLoop :: Int -> Int -> Int    [123:1-123:9]   id: author/project:Constlet.readLoop   sig: Int -> Int -> Int   kinds:    group: author/project:Constlet.readLoop rec ann
   123:10-123:11 PVar i :: Int
   123:12-123:15 PVar acc :: Int
@@ -799,17 +799,17 @@ def lookUp :: Char -> Char    [104:1-104:7]   id: author/project:Constlet.lookUp
     107:13-107:14 VarLocal :: Char
     109:9-109:16 PCtor Nothing :: Maybe Char
     110:13-110:14 VarLocal :: Char
-def logged :: Char -> Char    [399:1-399:7]   id: author/project:Constlet.logged   sig: Char -> Char   kinds:    group: author/project:Constlet.logged nonrec ann
-  399:8-399:9 PVar c :: Char
-  400:5-404:10 If :: Char
-    400:8-400:16 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := Char   sig#: 2cdc0786   subst: v0 := Char
-      400:8-400:9 VarLocal :: Char
-      400:13-400:16 Chr :: Char
-    401:9-401:26 Call :: Char
-      401:9-401:18 VarDebug :: String -> Char -> Char   callee: elm/core:Debug.log   instance: a := Char   sig#: 6ecaa5dd   subst: v0 := Char
-      401:19-401:22 Str :: String
-      401:23-401:26 Chr :: Char
-    404:9-404:10 VarLocal :: Char
+def logged :: Char -> Char    [409:1-409:7]   id: author/project:Constlet.logged   sig: Char -> Char   kinds:    group: author/project:Constlet.logged nonrec ann
+  409:8-409:9 PVar c :: Char
+  410:5-414:10 If :: Char
+    410:8-410:16 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := Char   sig#: 2cdc0786   subst: v0 := Char
+      410:8-410:9 VarLocal :: Char
+      410:13-410:16 Chr :: Char
+    411:9-411:26 Call :: Char
+      411:9-411:18 VarDebug :: String -> Char -> Char   callee: elm/core:Debug.log   instance: a := Char   sig#: 6ecaa5dd   subst: v0 := Char
+      411:19-411:22 Str :: String
+      411:23-411:26 Chr :: Char
+    414:9-414:10 VarLocal :: Char
 def insert :: Int -> Tree -> Tree    [76:1-76:7]   id: author/project:Constlet.insert   sig: Int -> Tree -> Tree   kinds:    group: author/project:Constlet.insert rec ann
   76:8-76:9 PVar x :: Int
   76:10-76:11 PVar t :: Tree
@@ -865,19 +865,19 @@ def stored :: Int -> List (List String)    [166:1-166:7]   id: author/project:Co
       171:20-171:21 VarLocal :: Int
       171:22-171:23 VarLocal :: List String   callee: author/project:Constlet.t@168:9   use: gen
     171:25-171:26 VarLocal :: List String   callee: author/project:Constlet.t@168:9   use: gen
-def renamed :: () -> List String    [287:1-287:8]   id: author/project:Constlet.renamed   sig: () -> List String   kinds:    group: author/project:Constlet.renamed nonrec ann
-  287:9-287:11 PUnit :: ()
-  def a :: List String    [289:9-289:10]   id: author/project:Constlet.a@289:9   sig: List String   kinds:    group: author/project:Constlet.a@289:9 nonrec inferred
-    290:13-290:18 VarTopLevel :: List String   callee: author/project:Constlet.words   use: gen
-  def b :: List String    [292:9-292:10]   id: author/project:Constlet.b@292:9   sig: List String   kinds:    group: author/project:Constlet.b@292:9 nonrec inferred
-    293:13-293:14 VarLocal :: List String   callee: author/project:Constlet.a@289:9   use: gen
-  def c :: List String    [295:9-295:10]   id: author/project:Constlet.c@295:9   sig: List String   kinds:    group: author/project:Constlet.c@295:9 nonrec inferred
-    296:13-296:14 VarLocal :: List String   callee: author/project:Constlet.b@292:9   use: gen
-  298:5-298:18 Binop :: List String   callee: elm/core:List.cons   instance: a := String   sig#: ddd4c5f2   subst: v0 := String
-    298:5-298:8 Str :: String
-    298:12-298:18 Binop :: List String   callee: elm/core:Basics.append   instance: appendable := List String   sig#: 08810ccc   subst: v0 := List String
-      298:12-298:13 VarLocal :: List String   callee: author/project:Constlet.c@295:9   use: gen
-      298:17-298:18 VarLocal :: List String   callee: author/project:Constlet.a@289:9   use: gen
+def renamed :: () -> List String    [297:1-297:8]   id: author/project:Constlet.renamed   sig: () -> List String   kinds:    group: author/project:Constlet.renamed nonrec ann
+  297:9-297:11 PUnit :: ()
+  def a :: List String    [299:9-299:10]   id: author/project:Constlet.a@299:9   sig: List String   kinds:    group: author/project:Constlet.a@299:9 nonrec inferred
+    300:13-300:18 VarTopLevel :: List String   callee: author/project:Constlet.words   use: gen
+  def b :: List String    [302:9-302:10]   id: author/project:Constlet.b@302:9   sig: List String   kinds:    group: author/project:Constlet.b@302:9 nonrec inferred
+    303:13-303:14 VarLocal :: List String   callee: author/project:Constlet.a@299:9   use: gen
+  def c :: List String    [305:9-305:10]   id: author/project:Constlet.c@305:9   sig: List String   kinds:    group: author/project:Constlet.c@305:9 nonrec inferred
+    306:13-306:14 VarLocal :: List String   callee: author/project:Constlet.b@302:9   use: gen
+  308:5-308:18 Binop :: List String   callee: elm/core:List.cons   instance: a := String   sig#: ddd4c5f2   subst: v0 := String
+    308:5-308:8 Str :: String
+    308:12-308:18 Binop :: List String   callee: elm/core:Basics.append   instance: appendable := List String   sig#: 08810ccc   subst: v0 := List String
+      308:12-308:13 VarLocal :: List String   callee: author/project:Constlet.c@305:9   use: gen
+      308:17-308:18 VarLocal :: List String   callee: author/project:Constlet.a@299:9   use: gen
 def returned :: Bool -> List String    [153:1-153:9]   id: author/project:Constlet.returned   sig: Bool -> List String   kinds:    group: author/project:Constlet.returned nonrec ann
   153:10-153:11 PVar b :: Bool
   def t :: List String    [155:9-155:10]   id: author/project:Constlet.t@155:9   sig: List String   kinds:    group: author/project:Constlet.t@155:9 nonrec inferred
@@ -931,30 +931,30 @@ def total :: Tree -> Int    [90:1-90:6]   id: author/project:Constlet.total   si
       96:27-96:34 Call :: Int
         96:27-96:32 VarTopLevel :: Tree -> Int   callee: author/project:Constlet.total   use: rec
         96:33-96:34 VarLocal :: Tree
-def steps :: Char -> Char    [390:1-390:6]   id: author/project:Constlet.steps   sig: Char -> Char   kinds:    group: author/project:Constlet.steps rec ann
-  390:7-390:8 PVar c :: Char
-  391:5-395:10 If :: Char
-    391:8-391:51 Binop :: Bool   callee: elm/core:Basics.and
-      391:8-391:27 Binop :: Bool   callee: elm/core:Basics.gt   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
-        391:8-391:21 Call :: Int
-          391:8-391:19 VarForeign :: Char -> Int   callee: elm/core:Char.toCode
-          391:20-391:21 VarLocal :: Char
-        391:24-391:27 Int :: Int
-      391:31-391:51 Binop :: Bool   callee: elm/core:Basics.lt   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
-        391:31-391:44 Call :: Int
-          391:31-391:42 VarForeign :: Char -> Int   callee: elm/core:Char.toCode
-          391:43-391:44 VarLocal :: Char
-        391:47-391:51 Int :: Int
-    392:9-392:48 Call :: Char
-      392:9-392:14 VarTopLevel :: Char -> Char   callee: author/project:Constlet.steps   use: rec
-      392:16-392:48 Call :: Char
-        392:16-392:29 VarForeign :: Int -> Char   callee: elm/core:Char.fromCode
-        392:31-392:48 Binop :: Int   callee: elm/core:Basics.sub   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
-          392:31-392:44 Call :: Int
-            392:31-392:42 VarForeign :: Char -> Int   callee: elm/core:Char.toCode
-            392:43-392:44 VarLocal :: Char
-          392:47-392:48 Int :: Int
-    395:9-395:10 VarLocal :: Char
+def steps :: Char -> Char    [400:1-400:6]   id: author/project:Constlet.steps   sig: Char -> Char   kinds:    group: author/project:Constlet.steps rec ann
+  400:7-400:8 PVar c :: Char
+  401:5-405:10 If :: Char
+    401:8-401:51 Binop :: Bool   callee: elm/core:Basics.and
+      401:8-401:27 Binop :: Bool   callee: elm/core:Basics.gt   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
+        401:8-401:21 Call :: Int
+          401:8-401:19 VarForeign :: Char -> Int   callee: elm/core:Char.toCode
+          401:20-401:21 VarLocal :: Char
+        401:24-401:27 Int :: Int
+      401:31-401:51 Binop :: Bool   callee: elm/core:Basics.lt   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
+        401:31-401:44 Call :: Int
+          401:31-401:42 VarForeign :: Char -> Int   callee: elm/core:Char.toCode
+          401:43-401:44 VarLocal :: Char
+        401:47-401:51 Int :: Int
+    402:9-402:48 Call :: Char
+      402:9-402:14 VarTopLevel :: Char -> Char   callee: author/project:Constlet.steps   use: rec
+      402:16-402:48 Call :: Char
+        402:16-402:29 VarForeign :: Int -> Char   callee: elm/core:Char.fromCode
+        402:31-402:48 Binop :: Int   callee: elm/core:Basics.sub   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+          402:31-402:44 Call :: Int
+            402:31-402:42 VarForeign :: Char -> Int   callee: elm/core:Char.toCode
+            402:43-402:44 VarLocal :: Char
+          402:47-402:48 Int :: Int
+    405:9-405:10 VarLocal :: Char
 def array :: Array Int    [32:1-32:6]   id: author/project:Constlet.array   sig: Array Int   kinds:    group: author/project:Constlet.array nonrec ann
   33:5-33:39 Call :: Array Int
     33:5-33:21 VarForeign :: Int -> (Int -> Int) -> Array Int   callee: elm/core:Array.initialize   instance: a := Int   sig#: 6241b1a2   subst: v0 := Int
@@ -994,17 +994,17 @@ def adder :: Int -> Int -> Int    [67:1-67:6]   id: author/project:Constlet.adde
       72:17-72:22 Binop :: Int   callee: elm/core:Basics.mul   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
         72:17-72:18 VarLocal :: Int
         72:21-72:22 VarLocal :: Int   callee: author/project:Constlet.k@69:9   use: gen
-def called :: Int -> Int    [332:1-332:7]   id: author/project:Constlet.called   sig: Int -> Int   kinds:    group: author/project:Constlet.called nonrec ann
-  332:8-332:9 PVar n :: Int
-  def f :: Int -> Int -> Int    [334:9-334:10]   id: author/project:Constlet.f@334:9   sig: Int -> Int -> Int   kinds:    group: author/project:Constlet.f@334:9 nonrec inferred
-    335:13-335:18 VarTopLevel :: Int -> Int -> Int   callee: author/project:Constlet.adder   use: gen
-  337:5-337:15 Call :: Int
-    337:5-337:6 VarLocal :: Int -> Int -> Int   callee: author/project:Constlet.f@334:9   use: gen
-    337:7-337:8 VarLocal :: Int
-    337:10-337:15 Call :: Int
-      337:10-337:11 VarLocal :: Int -> Int -> Int   callee: author/project:Constlet.f@334:9   use: gen
-      337:12-337:13 Int :: Int
-      337:14-337:15 Int :: Int
+def called :: Int -> Int    [342:1-342:7]   id: author/project:Constlet.called   sig: Int -> Int   kinds:    group: author/project:Constlet.called nonrec ann
+  342:8-342:9 PVar n :: Int
+  def f :: Int -> Int -> Int    [344:9-344:10]   id: author/project:Constlet.f@344:9   sig: Int -> Int -> Int   kinds:    group: author/project:Constlet.f@344:9 nonrec inferred
+    345:13-345:18 VarTopLevel :: Int -> Int -> Int   callee: author/project:Constlet.adder   use: gen
+  347:5-347:15 Call :: Int
+    347:5-347:6 VarLocal :: Int -> Int -> Int   callee: author/project:Constlet.f@344:9   use: gen
+    347:7-347:8 VarLocal :: Int
+    347:10-347:15 Call :: Int
+      347:10-347:11 VarLocal :: Int -> Int -> Int   callee: author/project:Constlet.f@344:9   use: gen
+      347:12-347:13 Int :: Int
+      347:14-347:15 Int :: Int
 def tree :: Tree    [42:1-42:5]   id: author/project:Constlet.tree   sig: Tree   kinds:    group: author/project:Constlet.tree nonrec ann
   43:5-43:48 Call :: Tree
     43:5-43:11 VarTopLevel :: Int -> Tree -> Tree   callee: author/project:Constlet.insert   use: gen
@@ -1047,23 +1047,23 @@ def updated :: String -> Rec    [214:1-214:8]   id: author/project:Constlet.upda
       219:19-219:20 VarLocal :: String
       219:24-219:31 Access :: List String
         219:24-219:25 VarLocal :: { n : Int, tree : Tree, names : List String, table : Vector Int }   callee: author/project:Constlet.r@216:9   use: gen
-def escaping :: Int -> Int -> List String    [315:1-315:9]   id: author/project:Constlet.escaping   sig: Int -> Int -> List String   kinds:    group: author/project:Constlet.escaping nonrec ann
-  315:10-315:11 PVar k :: Int
-  def t :: List String    [317:9-317:10]   id: author/project:Constlet.t@317:9   sig: List String   kinds:    group: author/project:Constlet.t@317:9 nonrec inferred
-    318:13-318:18 VarTopLevel :: List String   callee: author/project:Constlet.words   use: gen
-  def r :: Rec    [320:9-320:10]   id: author/project:Constlet.r@320:9   sig: Rec   kinds:    group: author/project:Constlet.r@320:9 nonrec inferred
-    321:13-321:19 VarTopLevel :: Rec   callee: author/project:Constlet.record   use: gen
-  323:5-328:25 Lambda :: Int -> List String
-    323:6-323:7 PVar n :: Int
-    324:9-328:25 If :: List String
-      324:12-324:17 Binop :: Bool   callee: elm/core:Basics.gt   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
-        324:12-324:13 VarLocal :: Int
-        324:16-324:17 VarLocal :: Int
-      325:13-325:14 VarLocal :: List String   callee: author/project:Constlet.t@317:9   use: gen
-      328:13-328:25 Binop :: List String   callee: elm/core:Basics.append   instance: appendable := List String   sig#: 08810ccc   subst: v0 := List String
-        328:13-328:20 Access :: List String
-          328:13-328:14 VarLocal :: { n : Int, tree : Tree, names : List String, table : Vector Int }   callee: author/project:Constlet.r@320:9   use: gen
-        328:24-328:25 VarLocal :: List String   callee: author/project:Constlet.t@317:9   use: gen
+def escaping :: Int -> Int -> List String    [325:1-325:9]   id: author/project:Constlet.escaping   sig: Int -> Int -> List String   kinds:    group: author/project:Constlet.escaping nonrec ann
+  325:10-325:11 PVar k :: Int
+  def t :: List String    [327:9-327:10]   id: author/project:Constlet.t@327:9   sig: List String   kinds:    group: author/project:Constlet.t@327:9 nonrec inferred
+    328:13-328:18 VarTopLevel :: List String   callee: author/project:Constlet.words   use: gen
+  def r :: Rec    [330:9-330:10]   id: author/project:Constlet.r@330:9   sig: Rec   kinds:    group: author/project:Constlet.r@330:9 nonrec inferred
+    331:13-331:19 VarTopLevel :: Rec   callee: author/project:Constlet.record   use: gen
+  333:5-338:25 Lambda :: Int -> List String
+    333:6-333:7 PVar n :: Int
+    334:9-338:25 If :: List String
+      334:12-334:17 Binop :: Bool   callee: elm/core:Basics.gt   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
+        334:12-334:13 VarLocal :: Int
+        334:16-334:17 VarLocal :: Int
+      335:13-335:14 VarLocal :: List String   callee: author/project:Constlet.t@327:9   use: gen
+      338:13-338:25 Binop :: List String   callee: elm/core:Basics.append   instance: appendable := List String   sig#: 08810ccc   subst: v0 := List String
+        338:13-338:20 Access :: List String
+          338:13-338:14 VarLocal :: { n : Int, tree : Tree, names : List String, table : Vector Int }   callee: author/project:Constlet.r@330:9   use: gen
+        338:24-338:25 VarLocal :: List String   callee: author/project:Constlet.t@327:9   use: gen
 def readRecord :: Int -> String    [136:1-136:11]   id: author/project:Constlet.readRecord   sig: Int -> String   kinds:    group: author/project:Constlet.readRecord nonrec ann
   136:12-136:13 PVar k :: Int
   def r :: Rec    [138:9-138:10]   id: author/project:Constlet.r@138:9   sig: Rec   kinds:    group: author/project:Constlet.r@138:9 nonrec inferred
@@ -1134,6 +1134,43 @@ def pair :: ( List String, Vector Int )    [47:1-47:5]   id: author/project:Cons
       48:7-48:13 Str :: String
       48:17-48:22 VarTopLevel :: List String   callee: author/project:Constlet.words   use: gen
     48:24-48:31 VarTopLevel :: Vector Int   callee: author/project:Constlet.numbers   use: gen
+def keep :: Int -> ( List String, Vector Int ) -> List String -> ( List String, Int )    [287:1-287:5]   id: author/project:Constlet.keep   sig: Int -> ( List String, Vector Int ) -> List String -> ( List String, Int )   kinds:    group: author/project:Constlet.keep nonrec ann
+  287:6-287:7 PVar k :: Int
+  287:8-287:9 PVar p :: ( List String, Vector Int )
+  287:10-287:15 PVar names :: List String
+  288:5-293:39 Case :: ( List String, Int )
+    288:10-288:38 Pair :: ( Bool, ( List String, Vector Int ) )
+      288:12-288:33 Binop :: Bool   callee: elm/core:Basics.gt   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
+        288:12-288:29 Call :: Int
+          288:12-288:23 VarForeign :: List String -> Int   callee: elm/core:List.length   instance: a := String   sig#: 8f686fa0   subst: v0 := String
+          288:24-288:29 VarLocal :: List String
+        288:32-288:33 VarLocal :: Int
+      288:35-288:36 VarLocal :: ( List String, Vector Int )
+    289:9-289:30 PPair :: ( Bool, ( List String, Vector Int ) )
+      289:11-289:15 PBool :: Bool
+      289:17-289:28 PPair :: ( List String, Vector Int )
+        289:19-289:23 PVar more :: List String
+        289:25-289:26 PAnything :: Vector Int
+    290:13-290:51 Pair :: ( List String, Int )
+      290:15-290:46 Binop :: List String   callee: elm/core:Basics.append   instance: appendable := List String   sig#: 08810ccc   subst: v0 := List String
+        290:15-290:37 Call :: List String
+          290:15-290:24 VarForeign :: Int -> List String -> List String   callee: elm/core:List.take   instance: a := String   sig#: 7b4b0ecd   subst: v0 := String
+          290:26-290:31 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+            290:26-290:27 VarLocal :: Int
+            290:30-290:31 Int :: Int
+          290:33-290:37 VarLocal :: List String
+        290:41-290:46 VarLocal :: List String
+      290:48-290:49 VarLocal :: Int
+    292:9-292:28 PPair :: ( Bool, ( List String, Vector Int ) )
+      292:11-292:16 PBool :: Bool
+      292:18-292:26 PPair :: ( List String, Vector Int )
+        292:20-292:21 PAnything :: List String
+        292:23-292:24 PVar v :: Vector Int
+    293:13-293:39 Pair :: ( List String, Int )
+      293:15-293:20 VarLocal :: List String
+      293:22-293:37 Call :: Int
+        293:22-293:35 VarForeign :: Vector Int -> Int   callee: author/project:Vector.length   instance: a := Int   sig#: fa6fb87a   subst: v0 := Int
+        293:36-293:37 VarLocal :: Vector Int
 def taken :: Int -> ( List String, Int )    [271:1-271:6]   id: author/project:Constlet.taken   sig: Int -> ( List String, Int )   kinds:    group: author/project:Constlet.taken nonrec ann
   271:7-271:8 PVar k :: Int
   273:9-273:25 PPair :: ( List String, Vector Int )
@@ -1142,7 +1179,7 @@ def taken :: Int -> ( List String, Int )    [271:1-271:6]   id: author/project:C
   274:13-274:17 VarTopLevel :: ( List String, Vector Int )   callee: author/project:Constlet.pair   use: gen
   def p :: ( List String, Vector Int )    [276:9-276:10]   id: author/project:Constlet.p@276:9   sig: ( List String, Vector Int )   kinds:    group: author/project:Constlet.p@276:9 nonrec inferred
     277:13-277:17 VarTopLevel :: ( List String, Vector Int )   callee: author/project:Constlet.pair   use: gen
-  279:5-283:38 If :: ( List String, Int )
+  279:5-283:23 If :: ( List String, Int )
     279:8-279:14 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := Int   sig#: 2cdc0786   subst: v0 := Int
       279:8-279:9 VarLocal :: Int
       279:13-279:14 Int :: Int
@@ -1151,13 +1188,11 @@ def taken :: Int -> ( List String, Int )    [271:1-271:6]   id: author/project:C
       280:18-280:37 Call :: Int
         280:18-280:31 VarForeign :: Vector Int -> Int   callee: author/project:Vector.length   instance: a := Int   sig#: fa6fb87a   subst: v0 := Int
         280:32-280:37 VarLocal :: Vector Int
-    283:9-283:38 Pair :: ( List String, Int )
-      283:11-283:33 Binop :: List String   callee: elm/core:Basics.append   instance: appendable := List String   sig#: 08810ccc   subst: v0 := List String
-        283:11-283:24 Call :: List String
-          283:11-283:22 VarForeign :: ( List String, Vector Int ) -> List String   callee: elm/core:Tuple.first   instance: a := List String, b := Vector Int   sig#: ee0f5e96   subst: v0 := List String, v1 := Vector Int
-          283:23-283:24 VarLocal :: ( List String, Vector Int )   callee: author/project:Constlet.p@276:9   use: gen
-        283:28-283:33 VarLocal :: List String
-      283:35-283:36 VarLocal :: Int
+    283:9-283:23 Call :: ( List String, Int )
+      283:9-283:13 VarTopLevel :: Int -> ( List String, Vector Int ) -> List String -> ( List String, Int )   callee: author/project:Constlet.keep   use: gen
+      283:14-283:15 VarLocal :: Int
+      283:16-283:17 VarLocal :: ( List String, Vector Int )   callee: author/project:Constlet.p@276:9   use: gen
+      283:18-283:23 VarLocal :: List String
 def dict :: Dict String (List Int)    [62:1-62:5]   id: author/project:Constlet.dict   sig: Dict String (List Int)   kinds:    group: author/project:Constlet.dict nonrec ann
   63:5-63:69 Call :: Dict String (List Int)
     63:5-63:18 VarForeign :: List ( String, List Int ) -> Dict String (List Int)   callee: elm/core:Dict.fromList   instance: comparable := String, v := List Int   sig#: 5fa92c5f   subst: v0 := String, v1 := List Int
@@ -1174,386 +1209,386 @@ def dict :: Dict String (List Int)    [62:1-62:5]   id: author/project:Constlet.
         63:55-63:58 Str :: String
         63:60-63:65 List :: List Int
           63:62-63:63 Int :: Int
-def together :: Int -> String    [341:1-341:9]   id: author/project:Constlet.together   sig: Int -> String   kinds:    group: author/project:Constlet.together nonrec ann
-  341:10-341:11 PVar k :: Int
-  def s :: String    [343:9-343:10]   id: author/project:Constlet.s@343:9   sig: String   kinds:    group: author/project:Constlet.s@343:9 nonrec inferred
-    344:13-344:17 VarTopLevel :: String   callee: author/project:Constlet.text   use: gen
-  def d :: Dict String (List Int)    [346:9-346:10]   id: author/project:Constlet.d@346:9   sig: Dict String (List Int)   kinds:    group: author/project:Constlet.d@346:9 nonrec inferred
-    347:13-347:17 VarTopLevel :: Dict String (List Int)   callee: author/project:Constlet.dict   use: gen
-  349:5-349:116 Binop :: String   callee: elm/core:Basics.append   instance: appendable := String   sig#: 08810ccc   subst: v0 := String
-    349:5-349:6 VarLocal :: String   callee: author/project:Constlet.s@343:9   use: gen
-    349:10-349:115 Binop :: String   callee: elm/core:Basics.append   instance: appendable := String   sig#: 08810ccc   subst: v0 := String
-      349:10-349:26 Call :: String
-        349:10-349:24 VarForeign :: Int -> String   callee: elm/core:String.fromInt
-        349:25-349:26 VarLocal :: Int
-      349:30-349:115 Binop :: String   callee: elm/core:Basics.append   instance: appendable := String   sig#: 08810ccc   subst: v0 := String
-        349:30-349:31 VarLocal :: String   callee: author/project:Constlet.s@343:9   use: gen
-        349:35-349:115 Binop :: String   callee: elm/core:Basics.append   instance: appendable := String   sig#: 08810ccc   subst: v0 := String
-          349:35-349:82 Call :: String
-            349:35-349:48 VarForeign :: List String -> String   callee: elm/core:String.concat
-            349:50-349:82 Call :: List String
-              349:50-349:59 VarForeign :: Dict String (List Int) -> List String   callee: elm/core:Dict.keys   instance: k := String, v := List Int   sig#: 640b334e   subst: v0 := String, v1 := List Int
-              349:61-349:82 Call :: Dict String (List Int)
-                349:61-349:72 VarForeign :: String -> List Int -> Dict String (List Int) -> Dict String (List Int)   callee: elm/core:Dict.insert   instance: comparable := String, v := List Int   sig#: 256ddcb4   subst: v0 := String, v1 := List Int
-                349:73-349:74 VarLocal :: String   callee: author/project:Constlet.s@343:9   use: gen
-                349:75-349:80 List :: List Int
-                  349:77-349:78 VarLocal :: Int
-                349:81-349:82 VarLocal :: Dict String (List Int)   callee: author/project:Constlet.d@346:9   use: gen
-          349:88-349:115 Call :: String
-            349:88-349:102 VarForeign :: Int -> String   callee: elm/core:String.fromInt
-            349:104-349:115 Call :: Int
-              349:104-349:113 VarForeign :: Dict String (List Int) -> Int   callee: elm/core:Dict.size   instance: k := String, v := List Int   sig#: d0910be5   subst: v0 := String, v1 := List Int
-              349:114-349:115 VarLocal :: Dict String (List Int)   callee: author/project:Constlet.d@346:9   use: gen
-def say :: String -> a -> Int -> Int    [413:1-413:4]   id: author/project:Constlet.say   sig: String -> v0 -> Int -> Int   kinds: v0:any   group: author/project:Constlet.say nonrec ann
-  413:5-413:9 PVar name :: String
-  413:10-413:11 PVar x :: a
-  413:12-413:13 PVar n :: Int
-  415:9-415:10 PAnything :: a
-  416:13-416:29 Call :: a
-    416:13-416:22 VarDebug :: String -> a -> a   callee: elm/core:Debug.log   instance: a := a   sig#: 6ecaa5dd   subst: v0 := <<author/project:Constlet.say|v0>>
-    416:23-416:27 VarLocal :: String
-    416:28-416:29 VarLocal :: a
-  418:5-418:10 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
-    418:5-418:6 VarLocal :: Int
-    418:9-418:10 Int :: Int
-def big :: Char -> Char    [357:1-357:4]   id: author/project:Constlet.big   sig: Char -> Char   kinds:    group: author/project:Constlet.big nonrec ann
-  357:5-357:6 PVar c :: Char
-  def n :: Int    [359:9-359:10]   id: author/project:Constlet.n@359:9   sig: Int   kinds:    group: author/project:Constlet.n@359:9 nonrec inferred
-    360:13-360:26 Call :: Int
-      360:13-360:24 VarForeign :: Char -> Int   callee: elm/core:Char.toCode
-      360:25-360:26 VarLocal :: Char
-  362:5-386:40 If :: Char
-    362:8-362:14 Binop :: Bool   callee: elm/core:Basics.lt   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
-      362:8-362:9 VarLocal :: Int   callee: author/project:Constlet.n@359:9   use: gen
-      362:12-362:14 Int :: Int
-    363:9-363:12 Chr :: Char
-    365:13-365:19 Binop :: Bool   callee: elm/core:Basics.lt   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
-      365:13-365:14 VarLocal :: Int   callee: author/project:Constlet.n@359:9   use: gen
-      365:17-365:19 Int :: Int
-    366:9-366:30 Call :: Char
-      366:9-366:22 VarForeign :: Int -> Char   callee: elm/core:Char.fromCode
-      366:24-366:30 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
-        366:24-366:25 VarLocal :: Int   callee: author/project:Constlet.n@359:9   use: gen
-        366:28-366:30 Int :: Int
-    369:9-386:40 Case :: Char
-      369:14-369:15 VarLocal :: Char
-      370:13-370:16 PChr :: Char
-      371:17-371:20 Chr :: Char
-      373:13-373:16 PChr :: Char
-      374:17-374:20 Chr :: Char
-      376:13-376:16 PChr :: Char
-      377:17-377:27 Call :: Char
-        377:17-377:23 VarTopLevel :: Char -> Char   callee: author/project:Constlet.lookUp   use: gen
-        377:24-377:27 Chr :: Char
-      379:13-379:16 PChr :: Char
-      380:17-380:20 Chr :: Char
-      382:13-382:16 PChr :: Char
-      383:17-383:20 Chr :: Char
-      385:13-385:14 PAnything :: Char
-      386:17-386:39 Call :: Char
-        386:17-386:29 VarForeign :: Char -> Char   callee: elm/core:Char.toLower
-        386:31-386:39 Call :: Char
-          386:31-386:37 VarTopLevel :: Char -> Char   callee: author/project:Constlet.lookUp   use: gen
-          386:38-386:39 VarLocal :: Char
-def mapped :: String -> List String    [408:1-408:7]   id: author/project:Constlet.mapped   sig: String -> List String   kinds:    group: author/project:Constlet.mapped nonrec ann
-  408:8-408:9 PVar s :: String
-  409:5-409:137 List :: List String
-    409:7-409:26 Call :: String
-      409:7-409:17 VarForeign :: (Char -> Char) -> String -> String   callee: elm/core:String.map
-      409:18-409:24 VarTopLevel :: Char -> Char   callee: author/project:Constlet.lookUp   use: gen
-      409:25-409:26 VarLocal :: String
-    409:28-409:44 Call :: String
-      409:28-409:38 VarForeign :: (Char -> Char) -> String -> String   callee: elm/core:String.map
-      409:39-409:42 VarTopLevel :: Char -> Char   callee: author/project:Constlet.big   use: gen
-      409:43-409:44 VarLocal :: String
-    409:46-409:64 Call :: String
-      409:46-409:56 VarForeign :: (Char -> Char) -> String -> String   callee: elm/core:String.map
-      409:57-409:62 VarTopLevel :: Char -> Char   callee: author/project:Constlet.steps   use: gen
-      409:63-409:64 VarLocal :: String
-    409:66-409:85 Call :: String
-      409:66-409:76 VarForeign :: (Char -> Char) -> String -> String   callee: elm/core:String.map
-      409:77-409:83 VarTopLevel :: Char -> Char   callee: author/project:Constlet.logged   use: gen
-      409:84-409:85 VarLocal :: String
-    409:87-409:133 Call :: String
-      409:87-409:102 VarForeign :: List Char -> String   callee: elm/core:String.fromList
-      409:104-409:133 Call :: List Char
-        409:104-409:112 VarForeign :: (Char -> Char) -> List Char -> List Char   callee: elm/core:List.map   instance: a := Char, b := Char   sig#: 6a702f63   subst: v0 := Char, v1 := Char
-        409:113-409:116 VarTopLevel :: Char -> Char   callee: author/project:Constlet.big   use: gen
-        409:118-409:133 Call :: List Char
-          409:118-409:131 VarForeign :: String -> List Char   callee: elm/core:String.toList
-          409:132-409:133 VarLocal :: String
-def run :: Int -> Int    [422:1-422:4]   id: author/project:Constlet.run   sig: Int -> Int   kinds:    group: author/project:Constlet.run nonrec ann
-  422:5-422:6 PVar n :: Int
-  423:5-445:87 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
-    423:5-444:100 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
-      423:5-443:64 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
-        423:5-442:86 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
-          423:5-441:38 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
-            423:5-440:34 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
-              423:5-439:58 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
-                423:5-438:57 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
-                  423:5-437:37 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
-                    423:5-436:48 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
-                      423:5-435:60 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
-                        423:5-434:55 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
-                          423:5-433:54 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
-                            423:5-432:70 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
-                              423:5-431:69 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
-                                423:5-430:92 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
-                                  423:5-429:100 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
-                                    423:5-428:34 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
-                                      423:5-427:60 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
-                                        423:5-426:58 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
-                                          423:5-425:40 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
-                                            423:5-424:66 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
-                                              423:5-423:6 VarLocal :: Int
-                                              424:12-424:66 Call :: Int -> Int
-                                                424:12-424:15 VarTopLevel :: String -> List Int -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := List Int   sig#: 8c0c5258   subst: v0 := List Int
-                                                424:16-424:27 Str :: String
-                                                424:29-424:66 Call :: List Int
-                                                  424:29-424:37 VarForeign :: (Int -> Int) -> List Int -> List Int   callee: elm/core:List.map   instance: a := Int, b := Int   sig#: 6a702f63   subst: v0 := Int, v1 := Int
-                                                  424:38-424:47 VarTopLevel :: Int -> Int   callee: author/project:Constlet.readTwice   use: gen
-                                                  424:48-424:66 List :: List Int
-                                                    424:50-424:51 Int :: Int
-                                                    424:53-424:54 Int :: Int
-                                                    424:56-424:57 Int :: Int
-                                                    424:59-424:60 Int :: Int
-                                                    424:62-424:64 Int :: Int
-                                            425:12-425:40 Call :: Int -> Int
-                                              425:12-425:15 VarTopLevel :: String -> Int -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := Int   sig#: 8c0c5258   subst: v0 := Int
-                                              425:16-425:26 Str :: String
-                                              425:28-425:40 Call :: Int
-                                                425:28-425:36 VarTopLevel :: Int -> Int -> Int   callee: author/project:Constlet.readLoop   use: gen
-                                                425:37-425:38 Int :: Int
-                                                425:39-425:40 Int :: Int
-                                          426:12-426:58 Call :: Int -> Int
-                                            426:12-426:15 VarTopLevel :: String -> List String -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := List String   sig#: 8c0c5258   subst: v0 := List String
-                                            426:16-426:28 Str :: String
-                                            426:30-426:58 Call :: List String
-                                              426:30-426:38 VarForeign :: (Int -> String) -> List Int -> List String   callee: elm/core:List.map   instance: a := Int, b := String   sig#: 6a702f63   subst: v0 := Int, v1 := String
-                                              426:39-426:49 VarTopLevel :: Int -> String   callee: author/project:Constlet.readRecord   use: gen
-                                              426:50-426:58 List :: List Int
-                                                426:52-426:53 Int :: Int
-                                                426:55-426:56 Int :: Int
-                                        427:12-427:60 Call :: Int -> Int
-                                          427:12-427:15 VarTopLevel :: String -> ( List String, List String ) -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := ( List String, List String )   sig#: 8c0c5258   subst: v0 := ( List String, List String )
-                                          427:16-427:26 Str :: String
-                                          427:27-427:60 Pair :: ( List String, List String )
-                                            427:29-427:42 Call :: List String
-                                              427:29-427:37 VarTopLevel :: Bool -> List String   callee: author/project:Constlet.returned   use: gen
-                                              427:38-427:42 VarCtor :: Bool   callee: elm/core:Basics.True
-                                            427:44-427:58 Call :: List String
-                                              427:44-427:52 VarTopLevel :: Bool -> List String   callee: author/project:Constlet.returned   use: gen
-                                              427:53-427:58 VarCtor :: Bool   callee: elm/core:Basics.False
-                                      428:12-428:34 Call :: Int -> Int
-                                        428:12-428:15 VarTopLevel :: String -> List (List String) -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := List (List String)   sig#: 8c0c5258   subst: v0 := List (List String)
-                                        428:16-428:24 Str :: String
-                                        428:26-428:34 Call :: List (List String)
-                                          428:26-428:32 VarTopLevel :: Int -> List (List String)   callee: author/project:Constlet.stored   use: gen
-                                          428:33-428:34 Int :: Int
-                                    429:12-429:100 Call :: Int -> Int
-                                      429:12-429:15 VarTopLevel :: String -> ( List Int, List Int ) -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := ( List Int, List Int )   sig#: 8c0c5258   subst: v0 := ( List Int, List Int )
-                                      429:16-429:31 Str :: String
-                                      429:32-429:100 Pair :: ( List Int, List Int )
-                                        429:34-429:64 Call :: List Int
-                                          429:34-429:47 VarForeign :: Vector Int -> List Int   callee: author/project:Vector.toList   instance: a := Int   sig#: 7ff6eeb5   subst: v0 := Int
-                                          429:49-429:64 Call :: Vector Int
-                                            429:49-429:62 VarTopLevel :: Int -> Vector Int   callee: author/project:Constlet.changedVector   use: gen
-                                            429:63-429:64 Int :: Int
-                                        429:67-429:97 Call :: List Int
-                                          429:67-429:80 VarForeign :: Vector Int -> List Int   callee: author/project:Vector.toList   instance: a := Int   sig#: 7ff6eeb5   subst: v0 := Int
-                                          429:82-429:97 Call :: Vector Int
-                                            429:82-429:95 VarTopLevel :: Int -> Vector Int   callee: author/project:Constlet.changedVector   use: gen
-                                            429:96-429:97 Int :: Int
-                                  430:12-430:92 Call :: Int -> Int
-                                    430:12-430:15 VarTopLevel :: String -> ( List Int, Int ) -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := ( List Int, Int )   sig#: 8c0c5258   subst: v0 := ( List Int, Int )
-                                    430:16-430:30 Str :: String
-                                    430:32-430:92 Call :: ( List Int, Int )
-                                      430:32-430:46 VarForeign :: (Array Int -> List Int) -> ( Array Int, Int ) -> ( List Int, Int )   callee: elm/core:Tuple.mapFirst   instance: a := Array Int, b := Int, x := List Int   sig#: d4792ba8   subst: v0 := Array Int, v1 := List Int, v2 := Int
-                                      430:48-430:75 Binop :: Array Int -> List Int   callee: elm/core:Basics.composeR   instance: a := Array Int, b := List Int, c := List Int   sig#: 1a546f22   subst: v0 := Array Int, v1 := List Int, v2 := List Int
-                                        430:48-430:60 VarForeign :: Array Int -> List Int   callee: elm/core:Array.toList   instance: a := Int   sig#: 7d46edeb   subst: v0 := Int
-                                        430:64-430:75 Call :: List Int -> List Int
-                                          430:64-430:73 VarForeign :: Int -> List Int -> List Int   callee: elm/core:List.take   instance: a := Int   sig#: 7b4b0ecd   subst: v0 := Int
-                                          430:74-430:75 Int :: Int
-                                      430:78-430:92 Call :: ( Array Int, Int )
-                                        430:78-430:90 VarTopLevel :: Int -> ( Array Int, Int )   callee: author/project:Constlet.changedArray   use: gen
-                                        430:91-430:92 Int :: Int
-                                431:12-431:69 Call :: Int -> Int
-                                  431:12-431:15 VarTopLevel :: String -> List Int -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := List Int   sig#: 8c0c5258   subst: v0 := List Int
-                                  431:16-431:34 Str :: String
-                                  431:36-431:69 Call :: List Int
-                                    431:36-431:49 VarForeign :: Vector Int -> List Int   callee: author/project:Vector.toList   instance: a := Int   sig#: 7ff6eeb5   subst: v0 := Int
-                                    431:51-431:69 Call :: Vector Int
-                                      431:51-431:67 VarTopLevel :: Int -> Vector Int   callee: author/project:Constlet.startedFromTable   use: gen
-                                      431:68-431:69 Int :: Int
-                              432:12-432:70 Call :: Int -> Int
-                                432:12-432:15 VarTopLevel :: String -> ( List String, Int ) -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := ( List String, Int )   sig#: 8c0c5258   subst: v0 := ( List String, Int )
-                                432:16-432:25 Str :: String
-                                432:26-432:70 Pair :: ( List String, Int )
-                                  432:27-432:49 Access :: List String
-                                    432:28-432:42 Call :: { n : Int, tree : Tree, names : List String, table : Vector Int }
-                                      432:28-432:35 VarTopLevel :: String -> Rec   callee: author/project:Constlet.updated   use: gen
-                                      432:36-432:42 Str :: String
-                                  432:51-432:69 Access :: Int
-                                    432:52-432:66 Call :: { n : Int, tree : Tree, names : List String, table : Vector Int }
-                                      432:52-432:59 VarTopLevel :: String -> Rec   callee: author/project:Constlet.updated   use: gen
-                                      432:60-432:66 Str :: String
-                            433:12-433:54 Call :: Int -> Int
-                              433:12-433:15 VarTopLevel :: String -> ( Tree, Int ) -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := ( Tree, Int )   sig#: 8c0c5258   subst: v0 := ( Tree, Int )
-                              433:16-433:23 Str :: String
-                              433:24-433:54 Pair :: ( Tree, Int )
-                                433:26-433:33 Call :: Tree
-                                  433:26-433:31 VarTopLevel :: Int -> Tree   callee: author/project:Constlet.grown   use: gen
-                                  433:32-433:33 Int :: Int
-                                433:35-433:51 Call :: Int
-                                  433:35-433:40 VarTopLevel :: Tree -> Int   callee: author/project:Constlet.total   use: gen
-                                  433:42-433:51 Call :: Tree
-                                    433:42-433:47 VarTopLevel :: Int -> Tree   callee: author/project:Constlet.grown   use: gen
-                                    433:48-433:51 Int :: Int
-                          434:12-434:55 Call :: Int -> Int
-                            434:12-434:15 VarTopLevel :: String -> List ( Int, Tree ) -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := List ( Int, Tree )   sig#: 8c0c5258   subst: v0 := List ( Int, Tree )
-                            434:16-434:25 Str :: String
-                            434:27-434:55 Call :: List ( Int, Tree )
-                              434:27-434:35 VarForeign :: (Int -> ( Int, Tree )) -> List Int -> List ( Int, Tree )   callee: elm/core:List.map   instance: a := Int, b := ( Int, Tree )   sig#: 6a702f63   subst: v0 := Int, v1 := ( Int, Tree )
-                              434:36-434:43 VarTopLevel :: Int -> ( Int, Tree )   callee: author/project:Constlet.matched   use: gen
-                              434:44-434:55 List :: List Int
-                                434:46-434:47 Int :: Int
-                                434:49-434:50 Int :: Int
-                                434:52-434:53 Int :: Int
-                        435:12-435:60 Call :: Int -> Int
-                          435:12-435:15 VarTopLevel :: String -> List (List String) -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := List (List String)   sig#: 8c0c5258   subst: v0 := List (List String)
-                          435:16-435:29 Str :: String
-                          435:31-435:60 Call :: List (List String)
-                            435:31-435:39 VarForeign :: (Int -> List String) -> List Int -> List (List String)   callee: elm/core:List.map   instance: a := Int, b := List String   sig#: 6a702f63   subst: v0 := Int, v1 := List String
-                            435:40-435:51 VarTopLevel :: Int -> List String   callee: author/project:Constlet.matchedList   use: gen
-                            435:52-435:60 List :: List Int
-                              435:54-435:55 Int :: Int
-                              435:57-435:58 Int :: Int
-                      436:12-436:48 Call :: Int -> Int
-                        436:12-436:15 VarTopLevel :: String -> List ( List String, Int ) -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := List ( List String, Int )   sig#: 8c0c5258   subst: v0 := List ( List String, Int )
-                        436:16-436:23 Str :: String
-                        436:25-436:48 Call :: List ( List String, Int )
-                          436:25-436:33 VarForeign :: (Int -> ( List String, Int )) -> List Int -> List ( List String, Int )   callee: elm/core:List.map   instance: a := Int, b := ( List String, Int )   sig#: 6a702f63   subst: v0 := Int, v1 := ( List String, Int )
-                          436:34-436:39 VarTopLevel :: Int -> ( List String, Int )   callee: author/project:Constlet.taken   use: gen
-                          436:40-436:48 List :: List Int
-                            436:42-436:43 Int :: Int
-                            436:45-436:46 Int :: Int
-                    437:12-437:37 Call :: Int -> Int
-                      437:12-437:15 VarTopLevel :: String -> List String -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := List String   sig#: 8c0c5258   subst: v0 := List String
-                      437:16-437:25 Str :: String
-                      437:27-437:37 Call :: List String
-                        437:27-437:34 VarTopLevel :: () -> List String   callee: author/project:Constlet.renamed   use: gen
-                        437:35-437:37 Unit :: ()
-                  438:12-438:57 Call :: Int -> Int
-                    438:12-438:15 VarTopLevel :: String -> List (List Int) -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := List (List Int)   sig#: 8c0c5258   subst: v0 := List (List Int)
-                    438:16-438:26 Str :: String
-                    438:28-438:57 Call :: List (List Int)
-                      438:28-438:36 VarForeign :: (Int -> List Int) -> List Int -> List (List Int)   callee: elm/core:List.map   instance: a := Int, b := List Int   sig#: 6a702f63   subst: v0 := Int, v1 := List Int
-                      438:37-438:45 VarTopLevel :: Int -> List Int   callee: author/project:Constlet.captured   use: gen
-                      438:46-438:57 List :: List Int
-                        438:48-438:49 Int :: Int
-                        438:51-438:52 Int :: Int
-                        438:54-438:55 Int :: Int
-                439:12-439:58 Call :: Int -> Int
-                  439:12-439:15 VarTopLevel :: String -> List (List String) -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := List (List String)   sig#: 8c0c5258   subst: v0 := List (List String)
-                  439:16-439:26 Str :: String
-                  439:28-439:58 Call :: List (List String)
-                    439:28-439:36 VarForeign :: (Int -> List String) -> List Int -> List (List String)   callee: elm/core:List.map   instance: a := Int, b := List String   sig#: 6a702f63   subst: v0 := Int, v1 := List String
-                    439:38-439:48 Call :: Int -> List String
-                      439:38-439:46 VarTopLevel :: Int -> Int -> List String   callee: author/project:Constlet.escaping   use: gen
-                      439:47-439:48 Int :: Int
-                    439:50-439:58 List :: List Int
-                      439:52-439:53 Int :: Int
-                      439:55-439:56 Int :: Int
-              440:12-440:34 Call :: Int -> Int
-                440:12-440:15 VarTopLevel :: String -> Int -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := Int   sig#: 8c0c5258   subst: v0 := Int
-                440:16-440:24 Str :: String
-                440:26-440:34 Call :: Int
-                  440:26-440:32 VarTopLevel :: Int -> Int   callee: author/project:Constlet.called   use: gen
-                  440:33-440:34 Int :: Int
-            441:12-441:38 Call :: Int -> Int
-              441:12-441:15 VarTopLevel :: String -> String -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := String   sig#: 8c0c5258   subst: v0 := String
-              441:16-441:26 Str :: String
-              441:28-441:38 Call :: String
-                441:28-441:36 VarTopLevel :: Int -> String   callee: author/project:Constlet.together   use: gen
-                441:37-441:38 Int :: Int
-          442:12-442:86 Call :: Int -> Int
-            442:12-442:15 VarTopLevel :: String -> List (List String) -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := List (List String)   sig#: 8c0c5258   subst: v0 := List (List String)
-            442:16-442:24 Str :: String
-            442:26-442:86 Call :: List (List String)
-              442:26-442:34 VarForeign :: (String -> List String) -> List String -> List (List String)   callee: elm/core:List.map   instance: a := String, b := List String   sig#: 6a702f63   subst: v0 := String, v1 := List String
-              442:35-442:41 VarTopLevel :: String -> List String   callee: author/project:Constlet.mapped   use: gen
-              442:42-442:86 List :: List String
-                442:44-442:46 Str :: String
-                442:48-442:64 Str :: String
-                442:66-442:74 Str :: String
-                442:76-442:84 Str :: String
-        443:12-443:64 Call :: Int -> Int
-          443:12-443:15 VarTopLevel :: String -> ( List Int, List String, Tree ) -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := ( List Int, List String, Tree )   sig#: 8c0c5258   subst: v0 := ( List Int, List String, Tree )
-          443:16-443:24 Str :: String
-          443:26-443:64 Triple :: ( List Int, List String, Tree )
-            443:28-443:49 Call :: List Int
-              443:28-443:41 VarForeign :: Vector Int -> List Int   callee: author/project:Vector.toList   instance: a := Int   sig#: 7ff6eeb5   subst: v0 := Int
-              443:42-443:49 VarTopLevel :: Vector Int   callee: author/project:Constlet.numbers   use: gen
-            443:51-443:56 VarTopLevel :: List String   callee: author/project:Constlet.words   use: gen
-            443:58-443:62 VarTopLevel :: Tree   callee: author/project:Constlet.tree   use: gen
-      444:12-444:100 Call :: Int -> Int
-        444:12-444:15 VarTopLevel :: String -> ( Int, Int, List String ) -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := ( Int, Int, List String )   sig#: 8c0c5258   subst: v0 := ( Int, Int, List String )
-        444:16-444:24 Str :: String
-        444:26-444:100 Triple :: ( Int, Int, List String )
-          444:28-444:49 Call :: Int
-            444:28-444:41 VarForeign :: Vector Char -> Int   callee: author/project:Vector.length   instance: a := Char   sig#: fa6fb87a   subst: v0 := Char
-            444:42-444:49 VarTopLevel :: Vector Char   callee: author/project:Constlet.letters   use: gen
-          444:51-444:79 Call :: Int
-            444:51-444:59 VarForeign :: List Int -> Int   callee: elm/core:List.sum   instance: number := Int   sig#: 78b59c50   subst: v0 := Int
-            444:61-444:79 Call :: List Int
-              444:61-444:73 VarForeign :: Array Int -> List Int   callee: elm/core:Array.toList   instance: a := Int   sig#: 7d46edeb   subst: v0 := Int
-              444:74-444:79 VarTopLevel :: Array Int   callee: author/project:Constlet.array   use: gen
-          444:82-444:98 Call :: List String
-            444:82-444:93 VarForeign :: ( List String, Vector Int ) -> List String   callee: elm/core:Tuple.first   instance: a := List String, b := Vector Int   sig#: ee0f5e96   subst: v0 := List String, v1 := Vector Int
-            444:94-444:98 VarTopLevel :: ( List String, Vector Int )   callee: author/project:Constlet.pair   use: gen
-    445:12-445:86 Call :: Int -> Int
-      445:12-445:15 VarTopLevel :: String -> ( List String, List Int, ( String, Dict String (List Int) ) ) -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := ( List String, List Int, ( String, Dict String (List Int) ) )   sig#: 8c0c5258   subst: v0 := ( List String, List Int, ( String, Dict String (List Int) ) )
-      445:16-445:24 Str :: String
-      445:26-445:86 Triple :: ( List String, List Int, ( String, Dict String (List Int) ) )
-        445:28-445:40 Access :: List String
-          445:28-445:34 VarTopLevel :: { n : Int, tree : Tree, names : List String, table : Vector Int }   callee: author/project:Constlet.record   use: gen
-        445:42-445:68 Call :: List Int
-          445:42-445:55 VarForeign :: Vector Int -> List Int   callee: author/project:Vector.toList   instance: a := Int   sig#: 7ff6eeb5   subst: v0 := Int
-          445:56-445:68 Access :: Vector Int
-            445:56-445:62 VarTopLevel :: { n : Int, tree : Tree, names : List String, table : Vector Int }   callee: author/project:Constlet.record   use: gen
-        445:70-445:84 Pair :: ( String, Dict String (List Int) )
-          445:72-445:76 VarTopLevel :: String   callee: author/project:Constlet.text   use: gen
-          445:78-445:82 VarTopLevel :: Dict String (List Int)   callee: author/project:Constlet.dict   use: gen
-def main :: Program () () ()    [449:1-449:5]   id: author/project:Constlet.main   sig: Program () () ()   kinds:    group: author/project:Constlet.main nonrec ann
-  450:5-460:10 Call :: Program () () ()
-    450:5-450:20 VarForeign :: { init : () -> ( (), Cmd () ), update : () -> () -> ( (), Cmd () ), subscriptions : () -> Sub () } -> Program () () ()   callee: elm/core:Platform.worker   instance: flags := (), model := (), msg := ()   sig#: 43ee8ef3   subst: v0 := (), v1 := (), v2 := ()
-    451:9-460:10 Record :: { init : () -> ( (), Cmd () ), update : () -> () -> ( (), Cmd () ), subscriptions : () -> Sub () }
-      452:13-457:37 Lambda :: () -> ( (), Cmd () )
-        452:14-452:15 PAnything :: ()
-        453:17-457:37 If :: ( (), Cmd () )
-          453:20-453:36 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := Int   sig#: 2cdc0786   subst: v0 := Int
-            453:20-453:30 Call :: Int
-              453:20-453:23 VarTopLevel :: Int -> Int   callee: author/project:Constlet.run   use: gen
-              453:25-453:30 Call :: Int
-                453:25-453:28 VarTopLevel :: Int -> Int   callee: author/project:Constlet.run   use: gen
-                453:29-453:30 Int :: Int
-            453:35-453:36 Int :: Int
-          454:21-454:37 Pair :: ( (), Cmd () )
-            454:23-454:25 Unit :: ()
-            454:27-454:35 VarForeign :: Cmd ()   callee: elm/core:Platform.Cmd.none   instance: msg := ()   sig#: ac14a2d9   subst: v0 := ()
-          457:21-457:37 Pair :: ( (), Cmd () )
-            457:23-457:25 Unit :: ()
-            457:27-457:35 VarForeign :: Cmd ()   callee: elm/core:Platform.Cmd.none   instance: msg := ()   sig#: ac14a2d9   subst: v0 := ()
-      458:20-458:43 Lambda :: () -> () -> ( (), Cmd () )
-        458:21-458:22 PAnything :: ()
-        458:23-458:24 PVar m :: ()
-        458:28-458:43 Pair :: ( (), Cmd () )
-          458:30-458:31 VarLocal :: ()
-          458:33-458:41 VarForeign :: Cmd ()   callee: elm/core:Platform.Cmd.none   instance: msg := ()   sig#: ac14a2d9   subst: v0 := ()
-      459:27-459:41 Lambda :: () -> Sub ()
-        459:28-459:29 PAnything :: ()
-        459:33-459:41 VarForeign :: Sub ()   callee: elm/core:Platform.Sub.none   instance: msg := ()   sig#: d1f6d82f   subst: v0 := ()
+def together :: Int -> String    [351:1-351:9]   id: author/project:Constlet.together   sig: Int -> String   kinds:    group: author/project:Constlet.together nonrec ann
+  351:10-351:11 PVar k :: Int
+  def s :: String    [353:9-353:10]   id: author/project:Constlet.s@353:9   sig: String   kinds:    group: author/project:Constlet.s@353:9 nonrec inferred
+    354:13-354:17 VarTopLevel :: String   callee: author/project:Constlet.text   use: gen
+  def d :: Dict String (List Int)    [356:9-356:10]   id: author/project:Constlet.d@356:9   sig: Dict String (List Int)   kinds:    group: author/project:Constlet.d@356:9 nonrec inferred
+    357:13-357:17 VarTopLevel :: Dict String (List Int)   callee: author/project:Constlet.dict   use: gen
+  359:5-359:116 Binop :: String   callee: elm/core:Basics.append   instance: appendable := String   sig#: 08810ccc   subst: v0 := String
+    359:5-359:6 VarLocal :: String   callee: author/project:Constlet.s@353:9   use: gen
+    359:10-359:115 Binop :: String   callee: elm/core:Basics.append   instance: appendable := String   sig#: 08810ccc   subst: v0 := String
+      359:10-359:26 Call :: String
+        359:10-359:24 VarForeign :: Int -> String   callee: elm/core:String.fromInt
+        359:25-359:26 VarLocal :: Int
+      359:30-359:115 Binop :: String   callee: elm/core:Basics.append   instance: appendable := String   sig#: 08810ccc   subst: v0 := String
+        359:30-359:31 VarLocal :: String   callee: author/project:Constlet.s@353:9   use: gen
+        359:35-359:115 Binop :: String   callee: elm/core:Basics.append   instance: appendable := String   sig#: 08810ccc   subst: v0 := String
+          359:35-359:82 Call :: String
+            359:35-359:48 VarForeign :: List String -> String   callee: elm/core:String.concat
+            359:50-359:82 Call :: List String
+              359:50-359:59 VarForeign :: Dict String (List Int) -> List String   callee: elm/core:Dict.keys   instance: k := String, v := List Int   sig#: 640b334e   subst: v0 := String, v1 := List Int
+              359:61-359:82 Call :: Dict String (List Int)
+                359:61-359:72 VarForeign :: String -> List Int -> Dict String (List Int) -> Dict String (List Int)   callee: elm/core:Dict.insert   instance: comparable := String, v := List Int   sig#: 256ddcb4   subst: v0 := String, v1 := List Int
+                359:73-359:74 VarLocal :: String   callee: author/project:Constlet.s@353:9   use: gen
+                359:75-359:80 List :: List Int
+                  359:77-359:78 VarLocal :: Int
+                359:81-359:82 VarLocal :: Dict String (List Int)   callee: author/project:Constlet.d@356:9   use: gen
+          359:88-359:115 Call :: String
+            359:88-359:102 VarForeign :: Int -> String   callee: elm/core:String.fromInt
+            359:104-359:115 Call :: Int
+              359:104-359:113 VarForeign :: Dict String (List Int) -> Int   callee: elm/core:Dict.size   instance: k := String, v := List Int   sig#: d0910be5   subst: v0 := String, v1 := List Int
+              359:114-359:115 VarLocal :: Dict String (List Int)   callee: author/project:Constlet.d@356:9   use: gen
+def say :: String -> a -> Int -> Int    [423:1-423:4]   id: author/project:Constlet.say   sig: String -> v0 -> Int -> Int   kinds: v0:any   group: author/project:Constlet.say nonrec ann
+  423:5-423:9 PVar name :: String
+  423:10-423:11 PVar x :: a
+  423:12-423:13 PVar n :: Int
+  425:9-425:10 PAnything :: a
+  426:13-426:29 Call :: a
+    426:13-426:22 VarDebug :: String -> a -> a   callee: elm/core:Debug.log   instance: a := a   sig#: 6ecaa5dd   subst: v0 := <<author/project:Constlet.say|v0>>
+    426:23-426:27 VarLocal :: String
+    426:28-426:29 VarLocal :: a
+  428:5-428:10 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+    428:5-428:6 VarLocal :: Int
+    428:9-428:10 Int :: Int
+def big :: Char -> Char    [367:1-367:4]   id: author/project:Constlet.big   sig: Char -> Char   kinds:    group: author/project:Constlet.big nonrec ann
+  367:5-367:6 PVar c :: Char
+  def n :: Int    [369:9-369:10]   id: author/project:Constlet.n@369:9   sig: Int   kinds:    group: author/project:Constlet.n@369:9 nonrec inferred
+    370:13-370:26 Call :: Int
+      370:13-370:24 VarForeign :: Char -> Int   callee: elm/core:Char.toCode
+      370:25-370:26 VarLocal :: Char
+  372:5-396:40 If :: Char
+    372:8-372:14 Binop :: Bool   callee: elm/core:Basics.lt   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
+      372:8-372:9 VarLocal :: Int   callee: author/project:Constlet.n@369:9   use: gen
+      372:12-372:14 Int :: Int
+    373:9-373:12 Chr :: Char
+    375:13-375:19 Binop :: Bool   callee: elm/core:Basics.lt   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
+      375:13-375:14 VarLocal :: Int   callee: author/project:Constlet.n@369:9   use: gen
+      375:17-375:19 Int :: Int
+    376:9-376:30 Call :: Char
+      376:9-376:22 VarForeign :: Int -> Char   callee: elm/core:Char.fromCode
+      376:24-376:30 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        376:24-376:25 VarLocal :: Int   callee: author/project:Constlet.n@369:9   use: gen
+        376:28-376:30 Int :: Int
+    379:9-396:40 Case :: Char
+      379:14-379:15 VarLocal :: Char
+      380:13-380:16 PChr :: Char
+      381:17-381:20 Chr :: Char
+      383:13-383:16 PChr :: Char
+      384:17-384:20 Chr :: Char
+      386:13-386:16 PChr :: Char
+      387:17-387:27 Call :: Char
+        387:17-387:23 VarTopLevel :: Char -> Char   callee: author/project:Constlet.lookUp   use: gen
+        387:24-387:27 Chr :: Char
+      389:13-389:16 PChr :: Char
+      390:17-390:20 Chr :: Char
+      392:13-392:16 PChr :: Char
+      393:17-393:20 Chr :: Char
+      395:13-395:14 PAnything :: Char
+      396:17-396:39 Call :: Char
+        396:17-396:29 VarForeign :: Char -> Char   callee: elm/core:Char.toLower
+        396:31-396:39 Call :: Char
+          396:31-396:37 VarTopLevel :: Char -> Char   callee: author/project:Constlet.lookUp   use: gen
+          396:38-396:39 VarLocal :: Char
+def mapped :: String -> List String    [418:1-418:7]   id: author/project:Constlet.mapped   sig: String -> List String   kinds:    group: author/project:Constlet.mapped nonrec ann
+  418:8-418:9 PVar s :: String
+  419:5-419:137 List :: List String
+    419:7-419:26 Call :: String
+      419:7-419:17 VarForeign :: (Char -> Char) -> String -> String   callee: elm/core:String.map
+      419:18-419:24 VarTopLevel :: Char -> Char   callee: author/project:Constlet.lookUp   use: gen
+      419:25-419:26 VarLocal :: String
+    419:28-419:44 Call :: String
+      419:28-419:38 VarForeign :: (Char -> Char) -> String -> String   callee: elm/core:String.map
+      419:39-419:42 VarTopLevel :: Char -> Char   callee: author/project:Constlet.big   use: gen
+      419:43-419:44 VarLocal :: String
+    419:46-419:64 Call :: String
+      419:46-419:56 VarForeign :: (Char -> Char) -> String -> String   callee: elm/core:String.map
+      419:57-419:62 VarTopLevel :: Char -> Char   callee: author/project:Constlet.steps   use: gen
+      419:63-419:64 VarLocal :: String
+    419:66-419:85 Call :: String
+      419:66-419:76 VarForeign :: (Char -> Char) -> String -> String   callee: elm/core:String.map
+      419:77-419:83 VarTopLevel :: Char -> Char   callee: author/project:Constlet.logged   use: gen
+      419:84-419:85 VarLocal :: String
+    419:87-419:133 Call :: String
+      419:87-419:102 VarForeign :: List Char -> String   callee: elm/core:String.fromList
+      419:104-419:133 Call :: List Char
+        419:104-419:112 VarForeign :: (Char -> Char) -> List Char -> List Char   callee: elm/core:List.map   instance: a := Char, b := Char   sig#: 6a702f63   subst: v0 := Char, v1 := Char
+        419:113-419:116 VarTopLevel :: Char -> Char   callee: author/project:Constlet.big   use: gen
+        419:118-419:133 Call :: List Char
+          419:118-419:131 VarForeign :: String -> List Char   callee: elm/core:String.toList
+          419:132-419:133 VarLocal :: String
+def run :: Int -> Int    [432:1-432:4]   id: author/project:Constlet.run   sig: Int -> Int   kinds:    group: author/project:Constlet.run nonrec ann
+  432:5-432:6 PVar n :: Int
+  433:5-455:87 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+    433:5-454:100 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+      433:5-453:64 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+        433:5-452:86 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+          433:5-451:38 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+            433:5-450:34 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+              433:5-449:58 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                433:5-448:57 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                  433:5-447:37 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                    433:5-446:48 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                      433:5-445:60 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                        433:5-444:55 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                          433:5-443:54 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                            433:5-442:70 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                              433:5-441:69 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                                433:5-440:92 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                                  433:5-439:100 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                                    433:5-438:34 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                                      433:5-437:60 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                                        433:5-436:58 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                                          433:5-435:40 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                                            433:5-434:66 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                                              433:5-433:6 VarLocal :: Int
+                                              434:12-434:66 Call :: Int -> Int
+                                                434:12-434:15 VarTopLevel :: String -> List Int -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := List Int   sig#: 8c0c5258   subst: v0 := List Int
+                                                434:16-434:27 Str :: String
+                                                434:29-434:66 Call :: List Int
+                                                  434:29-434:37 VarForeign :: (Int -> Int) -> List Int -> List Int   callee: elm/core:List.map   instance: a := Int, b := Int   sig#: 6a702f63   subst: v0 := Int, v1 := Int
+                                                  434:38-434:47 VarTopLevel :: Int -> Int   callee: author/project:Constlet.readTwice   use: gen
+                                                  434:48-434:66 List :: List Int
+                                                    434:50-434:51 Int :: Int
+                                                    434:53-434:54 Int :: Int
+                                                    434:56-434:57 Int :: Int
+                                                    434:59-434:60 Int :: Int
+                                                    434:62-434:64 Int :: Int
+                                            435:12-435:40 Call :: Int -> Int
+                                              435:12-435:15 VarTopLevel :: String -> Int -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := Int   sig#: 8c0c5258   subst: v0 := Int
+                                              435:16-435:26 Str :: String
+                                              435:28-435:40 Call :: Int
+                                                435:28-435:36 VarTopLevel :: Int -> Int -> Int   callee: author/project:Constlet.readLoop   use: gen
+                                                435:37-435:38 Int :: Int
+                                                435:39-435:40 Int :: Int
+                                          436:12-436:58 Call :: Int -> Int
+                                            436:12-436:15 VarTopLevel :: String -> List String -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := List String   sig#: 8c0c5258   subst: v0 := List String
+                                            436:16-436:28 Str :: String
+                                            436:30-436:58 Call :: List String
+                                              436:30-436:38 VarForeign :: (Int -> String) -> List Int -> List String   callee: elm/core:List.map   instance: a := Int, b := String   sig#: 6a702f63   subst: v0 := Int, v1 := String
+                                              436:39-436:49 VarTopLevel :: Int -> String   callee: author/project:Constlet.readRecord   use: gen
+                                              436:50-436:58 List :: List Int
+                                                436:52-436:53 Int :: Int
+                                                436:55-436:56 Int :: Int
+                                        437:12-437:60 Call :: Int -> Int
+                                          437:12-437:15 VarTopLevel :: String -> ( List String, List String ) -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := ( List String, List String )   sig#: 8c0c5258   subst: v0 := ( List String, List String )
+                                          437:16-437:26 Str :: String
+                                          437:27-437:60 Pair :: ( List String, List String )
+                                            437:29-437:42 Call :: List String
+                                              437:29-437:37 VarTopLevel :: Bool -> List String   callee: author/project:Constlet.returned   use: gen
+                                              437:38-437:42 VarCtor :: Bool   callee: elm/core:Basics.True
+                                            437:44-437:58 Call :: List String
+                                              437:44-437:52 VarTopLevel :: Bool -> List String   callee: author/project:Constlet.returned   use: gen
+                                              437:53-437:58 VarCtor :: Bool   callee: elm/core:Basics.False
+                                      438:12-438:34 Call :: Int -> Int
+                                        438:12-438:15 VarTopLevel :: String -> List (List String) -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := List (List String)   sig#: 8c0c5258   subst: v0 := List (List String)
+                                        438:16-438:24 Str :: String
+                                        438:26-438:34 Call :: List (List String)
+                                          438:26-438:32 VarTopLevel :: Int -> List (List String)   callee: author/project:Constlet.stored   use: gen
+                                          438:33-438:34 Int :: Int
+                                    439:12-439:100 Call :: Int -> Int
+                                      439:12-439:15 VarTopLevel :: String -> ( List Int, List Int ) -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := ( List Int, List Int )   sig#: 8c0c5258   subst: v0 := ( List Int, List Int )
+                                      439:16-439:31 Str :: String
+                                      439:32-439:100 Pair :: ( List Int, List Int )
+                                        439:34-439:64 Call :: List Int
+                                          439:34-439:47 VarForeign :: Vector Int -> List Int   callee: author/project:Vector.toList   instance: a := Int   sig#: 7ff6eeb5   subst: v0 := Int
+                                          439:49-439:64 Call :: Vector Int
+                                            439:49-439:62 VarTopLevel :: Int -> Vector Int   callee: author/project:Constlet.changedVector   use: gen
+                                            439:63-439:64 Int :: Int
+                                        439:67-439:97 Call :: List Int
+                                          439:67-439:80 VarForeign :: Vector Int -> List Int   callee: author/project:Vector.toList   instance: a := Int   sig#: 7ff6eeb5   subst: v0 := Int
+                                          439:82-439:97 Call :: Vector Int
+                                            439:82-439:95 VarTopLevel :: Int -> Vector Int   callee: author/project:Constlet.changedVector   use: gen
+                                            439:96-439:97 Int :: Int
+                                  440:12-440:92 Call :: Int -> Int
+                                    440:12-440:15 VarTopLevel :: String -> ( List Int, Int ) -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := ( List Int, Int )   sig#: 8c0c5258   subst: v0 := ( List Int, Int )
+                                    440:16-440:30 Str :: String
+                                    440:32-440:92 Call :: ( List Int, Int )
+                                      440:32-440:46 VarForeign :: (Array Int -> List Int) -> ( Array Int, Int ) -> ( List Int, Int )   callee: elm/core:Tuple.mapFirst   instance: a := Array Int, b := Int, x := List Int   sig#: d4792ba8   subst: v0 := Array Int, v1 := List Int, v2 := Int
+                                      440:48-440:75 Binop :: Array Int -> List Int   callee: elm/core:Basics.composeR   instance: a := Array Int, b := List Int, c := List Int   sig#: 1a546f22   subst: v0 := Array Int, v1 := List Int, v2 := List Int
+                                        440:48-440:60 VarForeign :: Array Int -> List Int   callee: elm/core:Array.toList   instance: a := Int   sig#: 7d46edeb   subst: v0 := Int
+                                        440:64-440:75 Call :: List Int -> List Int
+                                          440:64-440:73 VarForeign :: Int -> List Int -> List Int   callee: elm/core:List.take   instance: a := Int   sig#: 7b4b0ecd   subst: v0 := Int
+                                          440:74-440:75 Int :: Int
+                                      440:78-440:92 Call :: ( Array Int, Int )
+                                        440:78-440:90 VarTopLevel :: Int -> ( Array Int, Int )   callee: author/project:Constlet.changedArray   use: gen
+                                        440:91-440:92 Int :: Int
+                                441:12-441:69 Call :: Int -> Int
+                                  441:12-441:15 VarTopLevel :: String -> List Int -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := List Int   sig#: 8c0c5258   subst: v0 := List Int
+                                  441:16-441:34 Str :: String
+                                  441:36-441:69 Call :: List Int
+                                    441:36-441:49 VarForeign :: Vector Int -> List Int   callee: author/project:Vector.toList   instance: a := Int   sig#: 7ff6eeb5   subst: v0 := Int
+                                    441:51-441:69 Call :: Vector Int
+                                      441:51-441:67 VarTopLevel :: Int -> Vector Int   callee: author/project:Constlet.startedFromTable   use: gen
+                                      441:68-441:69 Int :: Int
+                              442:12-442:70 Call :: Int -> Int
+                                442:12-442:15 VarTopLevel :: String -> ( List String, Int ) -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := ( List String, Int )   sig#: 8c0c5258   subst: v0 := ( List String, Int )
+                                442:16-442:25 Str :: String
+                                442:26-442:70 Pair :: ( List String, Int )
+                                  442:27-442:49 Access :: List String
+                                    442:28-442:42 Call :: { n : Int, tree : Tree, names : List String, table : Vector Int }
+                                      442:28-442:35 VarTopLevel :: String -> Rec   callee: author/project:Constlet.updated   use: gen
+                                      442:36-442:42 Str :: String
+                                  442:51-442:69 Access :: Int
+                                    442:52-442:66 Call :: { n : Int, tree : Tree, names : List String, table : Vector Int }
+                                      442:52-442:59 VarTopLevel :: String -> Rec   callee: author/project:Constlet.updated   use: gen
+                                      442:60-442:66 Str :: String
+                            443:12-443:54 Call :: Int -> Int
+                              443:12-443:15 VarTopLevel :: String -> ( Tree, Int ) -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := ( Tree, Int )   sig#: 8c0c5258   subst: v0 := ( Tree, Int )
+                              443:16-443:23 Str :: String
+                              443:24-443:54 Pair :: ( Tree, Int )
+                                443:26-443:33 Call :: Tree
+                                  443:26-443:31 VarTopLevel :: Int -> Tree   callee: author/project:Constlet.grown   use: gen
+                                  443:32-443:33 Int :: Int
+                                443:35-443:51 Call :: Int
+                                  443:35-443:40 VarTopLevel :: Tree -> Int   callee: author/project:Constlet.total   use: gen
+                                  443:42-443:51 Call :: Tree
+                                    443:42-443:47 VarTopLevel :: Int -> Tree   callee: author/project:Constlet.grown   use: gen
+                                    443:48-443:51 Int :: Int
+                          444:12-444:55 Call :: Int -> Int
+                            444:12-444:15 VarTopLevel :: String -> List ( Int, Tree ) -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := List ( Int, Tree )   sig#: 8c0c5258   subst: v0 := List ( Int, Tree )
+                            444:16-444:25 Str :: String
+                            444:27-444:55 Call :: List ( Int, Tree )
+                              444:27-444:35 VarForeign :: (Int -> ( Int, Tree )) -> List Int -> List ( Int, Tree )   callee: elm/core:List.map   instance: a := Int, b := ( Int, Tree )   sig#: 6a702f63   subst: v0 := Int, v1 := ( Int, Tree )
+                              444:36-444:43 VarTopLevel :: Int -> ( Int, Tree )   callee: author/project:Constlet.matched   use: gen
+                              444:44-444:55 List :: List Int
+                                444:46-444:47 Int :: Int
+                                444:49-444:50 Int :: Int
+                                444:52-444:53 Int :: Int
+                        445:12-445:60 Call :: Int -> Int
+                          445:12-445:15 VarTopLevel :: String -> List (List String) -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := List (List String)   sig#: 8c0c5258   subst: v0 := List (List String)
+                          445:16-445:29 Str :: String
+                          445:31-445:60 Call :: List (List String)
+                            445:31-445:39 VarForeign :: (Int -> List String) -> List Int -> List (List String)   callee: elm/core:List.map   instance: a := Int, b := List String   sig#: 6a702f63   subst: v0 := Int, v1 := List String
+                            445:40-445:51 VarTopLevel :: Int -> List String   callee: author/project:Constlet.matchedList   use: gen
+                            445:52-445:60 List :: List Int
+                              445:54-445:55 Int :: Int
+                              445:57-445:58 Int :: Int
+                      446:12-446:48 Call :: Int -> Int
+                        446:12-446:15 VarTopLevel :: String -> List ( List String, Int ) -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := List ( List String, Int )   sig#: 8c0c5258   subst: v0 := List ( List String, Int )
+                        446:16-446:23 Str :: String
+                        446:25-446:48 Call :: List ( List String, Int )
+                          446:25-446:33 VarForeign :: (Int -> ( List String, Int )) -> List Int -> List ( List String, Int )   callee: elm/core:List.map   instance: a := Int, b := ( List String, Int )   sig#: 6a702f63   subst: v0 := Int, v1 := ( List String, Int )
+                          446:34-446:39 VarTopLevel :: Int -> ( List String, Int )   callee: author/project:Constlet.taken   use: gen
+                          446:40-446:48 List :: List Int
+                            446:42-446:43 Int :: Int
+                            446:45-446:46 Int :: Int
+                    447:12-447:37 Call :: Int -> Int
+                      447:12-447:15 VarTopLevel :: String -> List String -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := List String   sig#: 8c0c5258   subst: v0 := List String
+                      447:16-447:25 Str :: String
+                      447:27-447:37 Call :: List String
+                        447:27-447:34 VarTopLevel :: () -> List String   callee: author/project:Constlet.renamed   use: gen
+                        447:35-447:37 Unit :: ()
+                  448:12-448:57 Call :: Int -> Int
+                    448:12-448:15 VarTopLevel :: String -> List (List Int) -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := List (List Int)   sig#: 8c0c5258   subst: v0 := List (List Int)
+                    448:16-448:26 Str :: String
+                    448:28-448:57 Call :: List (List Int)
+                      448:28-448:36 VarForeign :: (Int -> List Int) -> List Int -> List (List Int)   callee: elm/core:List.map   instance: a := Int, b := List Int   sig#: 6a702f63   subst: v0 := Int, v1 := List Int
+                      448:37-448:45 VarTopLevel :: Int -> List Int   callee: author/project:Constlet.captured   use: gen
+                      448:46-448:57 List :: List Int
+                        448:48-448:49 Int :: Int
+                        448:51-448:52 Int :: Int
+                        448:54-448:55 Int :: Int
+                449:12-449:58 Call :: Int -> Int
+                  449:12-449:15 VarTopLevel :: String -> List (List String) -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := List (List String)   sig#: 8c0c5258   subst: v0 := List (List String)
+                  449:16-449:26 Str :: String
+                  449:28-449:58 Call :: List (List String)
+                    449:28-449:36 VarForeign :: (Int -> List String) -> List Int -> List (List String)   callee: elm/core:List.map   instance: a := Int, b := List String   sig#: 6a702f63   subst: v0 := Int, v1 := List String
+                    449:38-449:48 Call :: Int -> List String
+                      449:38-449:46 VarTopLevel :: Int -> Int -> List String   callee: author/project:Constlet.escaping   use: gen
+                      449:47-449:48 Int :: Int
+                    449:50-449:58 List :: List Int
+                      449:52-449:53 Int :: Int
+                      449:55-449:56 Int :: Int
+              450:12-450:34 Call :: Int -> Int
+                450:12-450:15 VarTopLevel :: String -> Int -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := Int   sig#: 8c0c5258   subst: v0 := Int
+                450:16-450:24 Str :: String
+                450:26-450:34 Call :: Int
+                  450:26-450:32 VarTopLevel :: Int -> Int   callee: author/project:Constlet.called   use: gen
+                  450:33-450:34 Int :: Int
+            451:12-451:38 Call :: Int -> Int
+              451:12-451:15 VarTopLevel :: String -> String -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := String   sig#: 8c0c5258   subst: v0 := String
+              451:16-451:26 Str :: String
+              451:28-451:38 Call :: String
+                451:28-451:36 VarTopLevel :: Int -> String   callee: author/project:Constlet.together   use: gen
+                451:37-451:38 Int :: Int
+          452:12-452:86 Call :: Int -> Int
+            452:12-452:15 VarTopLevel :: String -> List (List String) -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := List (List String)   sig#: 8c0c5258   subst: v0 := List (List String)
+            452:16-452:24 Str :: String
+            452:26-452:86 Call :: List (List String)
+              452:26-452:34 VarForeign :: (String -> List String) -> List String -> List (List String)   callee: elm/core:List.map   instance: a := String, b := List String   sig#: 6a702f63   subst: v0 := String, v1 := List String
+              452:35-452:41 VarTopLevel :: String -> List String   callee: author/project:Constlet.mapped   use: gen
+              452:42-452:86 List :: List String
+                452:44-452:46 Str :: String
+                452:48-452:64 Str :: String
+                452:66-452:74 Str :: String
+                452:76-452:84 Str :: String
+        453:12-453:64 Call :: Int -> Int
+          453:12-453:15 VarTopLevel :: String -> ( List Int, List String, Tree ) -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := ( List Int, List String, Tree )   sig#: 8c0c5258   subst: v0 := ( List Int, List String, Tree )
+          453:16-453:24 Str :: String
+          453:26-453:64 Triple :: ( List Int, List String, Tree )
+            453:28-453:49 Call :: List Int
+              453:28-453:41 VarForeign :: Vector Int -> List Int   callee: author/project:Vector.toList   instance: a := Int   sig#: 7ff6eeb5   subst: v0 := Int
+              453:42-453:49 VarTopLevel :: Vector Int   callee: author/project:Constlet.numbers   use: gen
+            453:51-453:56 VarTopLevel :: List String   callee: author/project:Constlet.words   use: gen
+            453:58-453:62 VarTopLevel :: Tree   callee: author/project:Constlet.tree   use: gen
+      454:12-454:100 Call :: Int -> Int
+        454:12-454:15 VarTopLevel :: String -> ( Int, Int, List String ) -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := ( Int, Int, List String )   sig#: 8c0c5258   subst: v0 := ( Int, Int, List String )
+        454:16-454:24 Str :: String
+        454:26-454:100 Triple :: ( Int, Int, List String )
+          454:28-454:49 Call :: Int
+            454:28-454:41 VarForeign :: Vector Char -> Int   callee: author/project:Vector.length   instance: a := Char   sig#: fa6fb87a   subst: v0 := Char
+            454:42-454:49 VarTopLevel :: Vector Char   callee: author/project:Constlet.letters   use: gen
+          454:51-454:79 Call :: Int
+            454:51-454:59 VarForeign :: List Int -> Int   callee: elm/core:List.sum   instance: number := Int   sig#: 78b59c50   subst: v0 := Int
+            454:61-454:79 Call :: List Int
+              454:61-454:73 VarForeign :: Array Int -> List Int   callee: elm/core:Array.toList   instance: a := Int   sig#: 7d46edeb   subst: v0 := Int
+              454:74-454:79 VarTopLevel :: Array Int   callee: author/project:Constlet.array   use: gen
+          454:82-454:98 Call :: List String
+            454:82-454:93 VarForeign :: ( List String, Vector Int ) -> List String   callee: elm/core:Tuple.first   instance: a := List String, b := Vector Int   sig#: ee0f5e96   subst: v0 := List String, v1 := Vector Int
+            454:94-454:98 VarTopLevel :: ( List String, Vector Int )   callee: author/project:Constlet.pair   use: gen
+    455:12-455:86 Call :: Int -> Int
+      455:12-455:15 VarTopLevel :: String -> ( List String, List Int, ( String, Dict String (List Int) ) ) -> Int -> Int   callee: author/project:Constlet.say   use: gen   instance: a := ( List String, List Int, ( String, Dict String (List Int) ) )   sig#: 8c0c5258   subst: v0 := ( List String, List Int, ( String, Dict String (List Int) ) )
+      455:16-455:24 Str :: String
+      455:26-455:86 Triple :: ( List String, List Int, ( String, Dict String (List Int) ) )
+        455:28-455:40 Access :: List String
+          455:28-455:34 VarTopLevel :: { n : Int, tree : Tree, names : List String, table : Vector Int }   callee: author/project:Constlet.record   use: gen
+        455:42-455:68 Call :: List Int
+          455:42-455:55 VarForeign :: Vector Int -> List Int   callee: author/project:Vector.toList   instance: a := Int   sig#: 7ff6eeb5   subst: v0 := Int
+          455:56-455:68 Access :: Vector Int
+            455:56-455:62 VarTopLevel :: { n : Int, tree : Tree, names : List String, table : Vector Int }   callee: author/project:Constlet.record   use: gen
+        455:70-455:84 Pair :: ( String, Dict String (List Int) )
+          455:72-455:76 VarTopLevel :: String   callee: author/project:Constlet.text   use: gen
+          455:78-455:82 VarTopLevel :: Dict String (List Int)   callee: author/project:Constlet.dict   use: gen
+def main :: Program () () ()    [459:1-459:5]   id: author/project:Constlet.main   sig: Program () () ()   kinds:    group: author/project:Constlet.main nonrec ann
+  460:5-470:10 Call :: Program () () ()
+    460:5-460:20 VarForeign :: { init : () -> ( (), Cmd () ), update : () -> () -> ( (), Cmd () ), subscriptions : () -> Sub () } -> Program () () ()   callee: elm/core:Platform.worker   instance: flags := (), model := (), msg := ()   sig#: 43ee8ef3   subst: v0 := (), v1 := (), v2 := ()
+    461:9-470:10 Record :: { init : () -> ( (), Cmd () ), update : () -> () -> ( (), Cmd () ), subscriptions : () -> Sub () }
+      462:13-467:37 Lambda :: () -> ( (), Cmd () )
+        462:14-462:15 PAnything :: ()
+        463:17-467:37 If :: ( (), Cmd () )
+          463:20-463:36 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := Int   sig#: 2cdc0786   subst: v0 := Int
+            463:20-463:30 Call :: Int
+              463:20-463:23 VarTopLevel :: Int -> Int   callee: author/project:Constlet.run   use: gen
+              463:25-463:30 Call :: Int
+                463:25-463:28 VarTopLevel :: Int -> Int   callee: author/project:Constlet.run   use: gen
+                463:29-463:30 Int :: Int
+            463:35-463:36 Int :: Int
+          464:21-464:37 Pair :: ( (), Cmd () )
+            464:23-464:25 Unit :: ()
+            464:27-464:35 VarForeign :: Cmd ()   callee: elm/core:Platform.Cmd.none   instance: msg := ()   sig#: ac14a2d9   subst: v0 := ()
+          467:21-467:37 Pair :: ( (), Cmd () )
+            467:23-467:25 Unit :: ()
+            467:27-467:35 VarForeign :: Cmd ()   callee: elm/core:Platform.Cmd.none   instance: msg := ()   sig#: ac14a2d9   subst: v0 := ()
+      468:20-468:43 Lambda :: () -> () -> ( (), Cmd () )
+        468:21-468:22 PAnything :: ()
+        468:23-468:24 PVar m :: ()
+        468:28-468:43 Pair :: ( (), Cmd () )
+          468:30-468:31 VarLocal :: ()
+          468:33-468:41 VarForeign :: Cmd ()   callee: elm/core:Platform.Cmd.none   instance: msg := ()   sig#: ac14a2d9   subst: v0 := ()
+      469:27-469:41 Lambda :: () -> Sub ()
+        469:28-469:29 PAnything :: ()
+        469:33-469:41 VarForeign :: Sub ()   callee: elm/core:Platform.Sub.none   instance: msg := ()   sig#: d1f6d82f   subst: v0 := ()
 init: 0   id: author/project:Constlet.changedLoop   kind: function   reads:    needs:    group: author/project:Constlet.changedLoop
 init: 1   id: author/project:Constlet.numbers   kind: value   reads:    needs:    init-dep: no
 init: 2   id: author/project:Constlet.captured   kind: function   reads: author/project:Constlet.numbers   needs: author/project:Constlet.numbers
@@ -1585,11 +1620,12 @@ init: 27   id: author/project:Constlet.readRecord   kind: function   reads: auth
 init: 28   id: author/project:Constlet.matched   kind: function   reads: author/project:Constlet.tree   needs: author/project:Constlet.tree
 init: 29   id: author/project:Constlet.text   kind: value   reads: author/project:Constlet.words   needs: author/project:Constlet.words   init-dep: yes
 init: 30   id: author/project:Constlet.pair   kind: value   reads: author/project:Constlet.numbers,author/project:Constlet.words   needs: author/project:Constlet.numbers,author/project:Constlet.words   init-dep: yes
-init: 31   id: author/project:Constlet.taken   kind: function   reads: author/project:Constlet.pair   needs: author/project:Constlet.numbers,author/project:Constlet.words,author/project:Constlet.pair
-init: 32   id: author/project:Constlet.dict   kind: value   reads:    needs:    init-dep: no
-init: 33   id: author/project:Constlet.together   kind: function   reads: author/project:Constlet.text,author/project:Constlet.dict   needs: author/project:Constlet.words,author/project:Constlet.text,author/project:Constlet.dict
-init: 34   id: author/project:Constlet.say   kind: function   reads:    needs: 
-init: 35   id: author/project:Constlet.big   kind: function   reads: author/project:Constlet.lookUp   needs: author/project:Constlet.letters
-init: 36   id: author/project:Constlet.mapped   kind: function   reads: author/project:Constlet.lookUp,author/project:Constlet.logged,author/project:Constlet.steps,author/project:Constlet.big   needs: author/project:Constlet.letters
-init: 37   id: author/project:Constlet.run   kind: function   reads: author/project:Constlet.numbers,author/project:Constlet.captured,author/project:Constlet.readLoop,author/project:Constlet.readTwice,author/project:Constlet.changedVector,author/project:Constlet.startedFromTable,author/project:Constlet.letters,author/project:Constlet.words,author/project:Constlet.stored,author/project:Constlet.renamed,author/project:Constlet.returned,author/project:Constlet.matchedList,author/project:Constlet.total,author/project:Constlet.array,author/project:Constlet.changedArray,author/project:Constlet.called,author/project:Constlet.tree,author/project:Constlet.grown,author/project:Constlet.record,author/project:Constlet.updated,author/project:Constlet.escaping,author/project:Constlet.readRecord,author/project:Constlet.matched,author/project:Constlet.text,author/project:Constlet.pair,author/project:Constlet.taken,author/project:Constlet.dict,author/project:Constlet.together,author/project:Constlet.say,author/project:Constlet.mapped   needs: author/project:Constlet.numbers,author/project:Constlet.letters,author/project:Constlet.words,author/project:Constlet.array,author/project:Constlet.adder,author/project:Constlet.tree,author/project:Constlet.record,author/project:Constlet.text,author/project:Constlet.pair,author/project:Constlet.dict
-init: 38   id: author/project:Constlet.main   kind: value   reads: author/project:Constlet.run   needs: author/project:Constlet.numbers,author/project:Constlet.letters,author/project:Constlet.words,author/project:Constlet.array,author/project:Constlet.adder,author/project:Constlet.tree,author/project:Constlet.record,author/project:Constlet.text,author/project:Constlet.pair,author/project:Constlet.dict   init-dep: yes
+init: 31   id: author/project:Constlet.keep   kind: function   reads:    needs: 
+init: 32   id: author/project:Constlet.taken   kind: function   reads: author/project:Constlet.pair,author/project:Constlet.keep   needs: author/project:Constlet.numbers,author/project:Constlet.words,author/project:Constlet.pair
+init: 33   id: author/project:Constlet.dict   kind: value   reads:    needs:    init-dep: no
+init: 34   id: author/project:Constlet.together   kind: function   reads: author/project:Constlet.text,author/project:Constlet.dict   needs: author/project:Constlet.words,author/project:Constlet.text,author/project:Constlet.dict
+init: 35   id: author/project:Constlet.say   kind: function   reads:    needs: 
+init: 36   id: author/project:Constlet.big   kind: function   reads: author/project:Constlet.lookUp   needs: author/project:Constlet.letters
+init: 37   id: author/project:Constlet.mapped   kind: function   reads: author/project:Constlet.lookUp,author/project:Constlet.logged,author/project:Constlet.steps,author/project:Constlet.big   needs: author/project:Constlet.letters
+init: 38   id: author/project:Constlet.run   kind: function   reads: author/project:Constlet.numbers,author/project:Constlet.captured,author/project:Constlet.readLoop,author/project:Constlet.readTwice,author/project:Constlet.changedVector,author/project:Constlet.startedFromTable,author/project:Constlet.letters,author/project:Constlet.words,author/project:Constlet.stored,author/project:Constlet.renamed,author/project:Constlet.returned,author/project:Constlet.matchedList,author/project:Constlet.total,author/project:Constlet.array,author/project:Constlet.changedArray,author/project:Constlet.called,author/project:Constlet.tree,author/project:Constlet.grown,author/project:Constlet.record,author/project:Constlet.updated,author/project:Constlet.escaping,author/project:Constlet.readRecord,author/project:Constlet.matched,author/project:Constlet.text,author/project:Constlet.pair,author/project:Constlet.taken,author/project:Constlet.dict,author/project:Constlet.together,author/project:Constlet.say,author/project:Constlet.mapped   needs: author/project:Constlet.numbers,author/project:Constlet.letters,author/project:Constlet.words,author/project:Constlet.array,author/project:Constlet.adder,author/project:Constlet.tree,author/project:Constlet.record,author/project:Constlet.text,author/project:Constlet.pair,author/project:Constlet.dict
+init: 39   id: author/project:Constlet.main   kind: value   reads: author/project:Constlet.run   needs: author/project:Constlet.numbers,author/project:Constlet.letters,author/project:Constlet.words,author/project:Constlet.array,author/project:Constlet.adder,author/project:Constlet.tree,author/project:Constlet.record,author/project:Constlet.text,author/project:Constlet.pair,author/project:Constlet.dict   init-dep: yes

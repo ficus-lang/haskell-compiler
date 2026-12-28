@@ -280,7 +280,17 @@ taken k =
         ( names, Vector.length table )
 
     else
-        ( Tuple.first p ++ names, k )
+        keep k p names
+
+
+keep : Int -> ( List String, Vector Int ) -> List String -> ( List String, Int )
+keep k p names =
+    case ( List.length names > k, p ) of
+        ( True, ( more, _ ) ) ->
+            ( List.take (k + 1) more ++ names, k )
+
+        ( False, ( _, v ) ) ->
+            ( names, Vector.length v )
 
 
 renamed : () -> List String

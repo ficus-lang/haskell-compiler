@@ -42,7 +42,7 @@ median of 6 layouts, 3 runs. The machine was busy: provisional.
 | parse_json | 1.010 | **1.027** | 1.047 | 1.05 |
 | parse_json-adapted | 0.965 | 0.970 | 1.055 | 1.15 |
 | unify | 1.003 | 0.982 | 1.118 | 1.13 |
-| the other 25 | 0.999 to 1.001 | not separated from noise | 1.000 to 1.024 | |
+| the other 25 | 0.990 (lisp) to 1.001 | not separated from noise | 1.000 to 1.024 | |
 
 Mean of the cycles over the 30 programs, the other 25 counted as 1: 0.991 (0.961 before CLO-FIX1). With at most 12 statements (rule c): 1.018, 0.938, 1.000, 0.946,
 1.031 for the five. The spreads (4 to 51%) are larger than most of these gains; calc-adapted is the only clear one. The self-hosted compiler was

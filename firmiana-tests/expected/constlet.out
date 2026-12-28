@@ -14,7 +14,7 @@ updated: (["four","one1","two","three"],8)
 grown: (Node (Node Leaf 2 (Node Leaf 3 Leaf)) 4 (Node (Node Leaf 5 Leaf) 9 Leaf),120)
 matched: [(4,Node Leaf 2 Leaf),(4,Node (Node Leaf 5 Leaf) 9 Leaf),(4,Node (Node (Node Leaf 5 Leaf) 9 Leaf) 4 (Node (Node Leaf 2 Leaf) 4 (Node (Node Leaf 5 Leaf) 9 Leaf)))]
 matchedList: [["two","one1","three"],["one1","two","three"]]
-taken: [(["zero","one1","two","three"],10),(["zero","one1","two","three","zero","one1","two","three"],1)]
+taken: [(["zero","one1","two","three"],10),(["zero","one1","zero","one1","two","three"],1)]
 renamed: ["x","one1","two","three","one1","two","three"]
 captured: [[0,1,4],[25,36,49],[81,0,0]]
 escaping: [["one1","two","three","one1","two","three"],["one1","two","three"]]
@@ -40,7 +40,7 @@ updated: (["four","one1","two","three"],8)
 grown: (Node (Node Leaf 2 (Node Leaf 3 Leaf)) 4 (Node (Node Leaf 5 Leaf) 9 Leaf),120)
 matched: [(4,Node Leaf 2 Leaf),(4,Node (Node Leaf 5 Leaf) 9 Leaf),(4,Node (Node (Node Leaf 5 Leaf) 9 Leaf) 4 (Node (Node Leaf 2 Leaf) 4 (Node (Node Leaf 5 Leaf) 9 Leaf)))]
 matchedList: [["two","one1","three"],["one1","two","three"]]
-taken: [(["zero","one1","two","three"],10),(["zero","one1","two","three","zero","one1","two","three"],1)]
+taken: [(["zero","one1","two","three"],10),(["zero","one1","zero","one1","two","three"],1)]
 renamed: ["x","one1","two","three","one1","two","three"]
 captured: [[0,1,4],[25,36,49],[81,0,0]]
 escaping: [["one1","two","three","one1","two","three"],["one1","two","three"]]
