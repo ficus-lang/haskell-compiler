@@ -428,8 +428,10 @@ executable fmn
         Firmiana.Mono.BorrowCalls
         Firmiana.Mono.Rc
         Firmiana.Mono.Rc.Base
+        Firmiana.Mono.Rc.ConstLet
         Firmiana.Mono.Rc.Reuse
         Firmiana.Mono.Rc.Mutate
+        Firmiana.Mono.Rc.MutateConst
         Firmiana.Mono.Rc.MutateDrop
         Firmiana.Mono.Rc.MutateTree
         Firmiana.Mono.Rc.MutateIndex
@@ -542,6 +544,7 @@ executable fmn
         Firmiana.Mono.CGen.LiteralGuard
         Firmiana.Mono.CGen.Structs
         Firmiana.Mono.CGen.KnownFn
+        Firmiana.Mono.CGen.MapInline
         Firmiana.Mono.CGen.Values
         Firmiana.Mono.CGen.VectorHelpers
         Firmiana.Mono.CGen.StaticData

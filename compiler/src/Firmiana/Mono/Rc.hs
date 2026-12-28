@@ -9,6 +9,7 @@ module Firmiana.Mono.Rc
   , rcMutateS6
   , rcMutateView
   , rcMutateUnpack
+  , rcMutateConst
   , rcMutateDrop
   , rcMutateTree
   , rcMutateIndex
@@ -48,7 +49,9 @@ module Firmiana.Mono.Rc
 -- The code is in Firmiana.Mono.Rc.* (no cycles; a module imports only modules above it in this list):
 --   * Base       the state and context of the pass, uses of variables and the switches;
 --   * Reuse      late reuse and take calls;
+--   * ConstLet   the variables that only name a top level value;
 --   * Mutate     the deliberate faults that test Firmiana.Mono.RcCheck;
+--   * MutateConst a count taken from a variable that has none (the same purpose);
 --   * MutateDrop the owner of a lent view dropped before the call (the same purpose);
 --   * Walk       the walk that inserts the counts (one mutually recursive group);
 --   * Top        the pass over a program and its definitions;
@@ -56,6 +59,7 @@ module Firmiana.Mono.Rc
 
 
 import Firmiana.Mono.Rc.Mutate (rcMutate, rcMutateS6, rcMutateSplit, rcMutateView, rcMutateUnpack)
+import Firmiana.Mono.Rc.MutateConst (rcMutateConst)
 import Firmiana.Mono.Rc.MutateDrop (rcMutateDrop)
 import Firmiana.Mono.Rc.MutateIndex (rcMutateIndex)
 import Firmiana.Mono.Rc.MutateKeep (rcMutateKeep)

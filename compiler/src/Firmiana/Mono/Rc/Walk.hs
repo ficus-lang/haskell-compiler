@@ -24,6 +24,7 @@ import Firmiana.Mono.Layout (objSizeClass)
 import Firmiana.Mono.LeafSplit (Plan(..), planSplit, dealiasOnly, rewriteSplit)
 import Firmiana.Mono.Reuse
 
+import Firmiana.Mono.Rc.ConstLet (constLet)
 import Firmiana.Mono.Rc.Base (Env, Live, RS(..), RM, Ctx(..), failRc, fresh, fvOf, fvNames, consumedAfter, closureValue, Use(..), useOf, staticValue, staticFn, isView, isAtom, aliasLetOn, stealOn, lateOn, specOn, reuseOn, leafRange)
 import Firmiana.Mono.Rc.LateArms (lateArms, settle)
 import Firmiana.Mono.Rc.Reuse (lateOk, renameLocal, takeCall)
@@ -142,6 +143,11 @@ rcNode ctx env live e =
     MIf bs final -> rcIf ctx env live cls bs final
     MLetVal n v b
       | Just v' <- takeCall ctx env live v [n] [b] -> rcNode ctx env live (node (MLetVal n v' b))
+      -- INLINE-1: another name of a top level value: borrowed (Firmiana.Mono.Rc.ConstLet)
+      | constLet (cClones ctx) v, not (Set.member n (fvNames ctx b)) -> rcNode ctx env live b       -- LiftConst took its uses away
+      | constLet (cClones ctx) v ->
+          do  b' <- rc ctx { cViews = Map.delete n (cViews ctx) } (Map.delete n env) live b
+              return (node (MLetVal n v b'))
     MLetVal n v b ->
       do  let liveV = Set.union live (Set.delete n (fvNames ctx b))
           v' <- rc ctx env liveV v

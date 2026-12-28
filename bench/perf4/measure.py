@@ -12,7 +12,7 @@ import inline
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORK = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 REF = os.path.join(WORK, "bench", "ref")
-FLAGS = ["-std=c99", "-O2", "-ffp-contract=off", "-mpopcnt", "-w"]
+FLAGS = ["-std=c99", "-O2", "-ffp-contract=off", "-fno-math-errno", "-mpopcnt", "-w"]
 LIBS = ["-pthread", "-lm"]
 SHIMS = {"pidigits-gmp": ["-I" + os.path.join(HERE, "..", "..", "runtime"), os.path.join(HERE, "..", "clbg", "pidigits-gmp", "c", "shim.c"), "-lgmp"]}     # C of the project itself
 
