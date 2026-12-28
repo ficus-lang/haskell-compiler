@@ -1,7 +1,7 @@
 # TOOL-POSTRENAME: lsp and playgrounds after the rename (27 Dec 2026)
 
 Branch `fix/tooling-rename` from ec17857d4. Binaries: `bin/elmficHead` (ec17857d4), `bin/fmnE1ec17857d` (its
-self-hosted twin, from job post55fix), `bin/elmficPOSTRENAME` (d41fb6856).
+self-hosted twin, from job post55fix), `bin/elmficPOSTRENAME` (d41fb6856), `bin/elmficPOSTRENAME2` (83f1ff81f).
 
 ## Found and fixed
 
@@ -26,19 +26,20 @@ self-hosted twin, from job post55fix), `bin/elmficPOSTRENAME` (d41fb6856).
 Run_local's fails: `example-vector` and `share-round-trip` (the bug), and once `light-after-reload-under-dark`
 (Firefox, self-hosted; PG-7b saw it too). Bulb, with a built copy of vscode-firmiana f57611f: 30/0.
 
+## Icons
+
+The playground favicons were a fig (*Ficus*) tree. Both pages now carry `website/assets/logo` icon-32 and icon-180
+(website 9fd723c). With elmficPOSTRENAME2: pg_client 144/0, run_local 107/0, picker 70/0.
+
 ## Kept
 
 `Ficcus` in source comments, including the module doc comments of `Iter`, `LList` and `Step` (hover shows only a
-definition's comment). The favicon is a fig tree (Ficus): artwork, not changed.
+definition's comment).
 
-## Not done (the gate lock was held)
+## Left to job toolrename-dist
 
-The trial dist, the online suites, the 122 bundles, the ten packages, the sizes, and the fixed self-hosted compiler's
-tests (the dist's stage 1 is that compiler). From this worktree:
-
-    bash firmiana-tests/gatelock.sh run -x pgdist env S=/home/gordon/claude-tmp/postrename/dist-build \
-      FIRMIANA=$PWD/../bin/elmficPOSTRENAME ELMFIC=$PWD/../bin/elmficPOSTRENAME OUT=$PWD/../results/postrename/dist \
-      sh firmiana-tools/pg/pg_dist.sh
-
-`results/saf2` has the serve scripts, checklist and programs; it needs that `dist/` copied in and the serve step tried
-in WebKit.
+`firmiana-tests/pg/postrename_dist.sh` (queued after job toolrename, from branch `fix/tooling-rename-dist` at the same
+commit, so that the queue does not replace one with the other) builds the compiler (`bin/elmficPOSTDIST`) and the trial
+dist, runs the online suites in Chrome, Firefox and WebKit, 10 packages, copies the dist into `results/saf2` and runs
+the kit's steps in WebKit (`saf_serve_test.mjs`; 20/0 here on PG-7b's dist). Counts and sizes:
+`results/postrename/summary.txt`. The fixed self-hosted compiler is that build's stage 1.
