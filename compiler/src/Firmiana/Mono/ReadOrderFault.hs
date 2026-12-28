@@ -29,11 +29,12 @@ module Firmiana.Mono.ReadOrderFault
 -- operand that now takes the last count of the value. The checker must see a read of a value that is not alive. (Were the program accepted,
 -- the value would still have a count there, and moving the read would have gained nothing.) A read of a number that the leaf split took out
 -- of its record has no value behind it that could be dead: it is not counted. Nor is a read whose use is in another moved read: it goes
--- back in front of the operand all the same.
+-- back in front of the operand all the same. Nor is a read of a variable that only names a top level value (Firmiana.Mono.Rc.ConstLet).
 
 
 import Control.Monad.State.Strict (State, get, put, runState)
 import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
 
 import Firmiana.Mono.Class
 import Firmiana.Mono.Free (patBinders, refClass)
@@ -153,15 +154,18 @@ rcMutateRead n program =
     mutDef d =
       case mdBody d of
         Nothing -> return d
-        Just b -> do { b' <- mut b; return d { mdBody = Just b' } }
-    mut :: MExpr -> State Int MExpr
-    mut e =
+        Just b -> do { b' <- mut (constants b) b; return d { mdBody = Just b' } }
+    -- INLINE-1: the variables that only name a top level value: no use consumes it, so a read of one may stand anywhere
+    constants e =
+      Set.unions ((case mNode e of { MLetVal x (MExpr _ (MGlobal _)) _ -> Set.singleton x; _ -> Set.empty }) : map constants (children e))
+    mut :: Set.Set String -> MExpr -> State Int MExpr
+    mut cs e =
       case mNode e of
-        MLetVal x r b | isReadName x, any (refClass . mRep) (locals r), not (inRead x b) ->
+        MLetVal x r b | isReadName x, or [ refClass (mRep l) | l@(MExpr _ (MLocal y)) <- locals r, not (Set.member y cs) ], not (inRead x b) ->
           do  back <- hit n
-              b' <- mut b
+              b' <- mut cs b
               return (if back then replace x r b' else e { mNode = MLetVal x r b' })
-        _ -> do { node <- descendRc mut (mNode e); return e { mNode = node } }
+        _ -> do { node <- descendRc (mut cs) (mNode e); return e { mNode = node } }
     inRead x e =
       case mNode e of
         MLetVal y r b | isReadName y -> x `elem` names r || inRead x b
