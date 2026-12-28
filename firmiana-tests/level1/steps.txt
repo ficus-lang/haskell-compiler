@@ -31,7 +31,7 @@ step publishcmds;  # (expected: publishcmds: >=34 checks, 0 failed)
 step w64lit;  # (expected: w64lit: 10 ok, 0 failures)
 step allocsize;  # (expected: allocsize: 110 ok, 0 failures)  without wasi-sdk: allocsize: 41 ok, 0 failures
 step g30;  # (expected: g30: >=10 kinds, 0 failed)
-step corepkg-la;  # (expected: corepkg-la: >=6 results, 0 failed)
+step corepkg-la;  # (expected: corepkg-la: >=6 results, 0 failed)  needs: wasm
 step floatcmp;  # (expected: floatcmp: 20 modules, 60 checks, 0 failed)
 step tyext;  # (expected: tyext: >=36 checks, 0 failed)
 step jsvec-ports;  # (expected: jsvec-ports: >=141 cases, 0 failed)
@@ -58,7 +58,7 @@ step listfuse;  # (expected: listfuse: >=33 ok, 0 failures)
 step recabi;  # (expected: recabi: >=16 ok, 0 failures)
 step hoist1;  # (expected: hoist1: >=17 cases, 0 failed, >=26 faults rejected (sanitizers))
 step iterhoist;  # (expected: hoist1: >=4 cases, 0 failed, >=14 faults rejected (sanitizers))
-step inlineq;  # (expected: inlineq: >=54 ok, 0 failures)
+step inlineq;  # (expected: inlineq: >=54 ok, 0 failures)  without wasi-sdk: inlineq: >=52 ok, 0 failures
 step compat1;  # (expected: compat1: >=40 ok, 0 failures)
 step compatfix1;  # (expected: compatfix1: >=55 ok, 0 failures)
 step k4;  # (expected: k4: >=14 ok, 0 failures)
