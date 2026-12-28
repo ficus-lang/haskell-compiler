@@ -19,6 +19,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Firmiana.DevBuild as DevBuild
+import qualified Firmiana.Mono.CGen.MapInline as MapInline
 import qualified Firmiana.Mono.LeafInline as LeafInline
 import qualified Firmiana.Mono.Erase as Erase
 import qualified Firmiana.Mono.Extern as MonoExtern
@@ -118,13 +119,14 @@ generateFor native order rcMode program =
         -- GG-1 rule 1: the fast loops F of the stride guards (the loop as it is runs when F does not)
         hot <- made "gen: fast loops" length (\_ -> LeafInline.hotLeaves clones (mpMain program) [ Maybe.maybeToList (mdBody f) | (_, f) <- Map.elems strided ])
         let
-          info = Info byId0 caps (mpUnions program)
+          info = info0 { iMapped = MapInline.mapped info0 clones }
+          info0 = Info byId0 caps (mpUnions program)
                     (Set.fromList objects) (Set.fromList structs) mgrs pairs (mpMembers program)
                     (mpDerived program) (mpOwnMembers program) (BrowserProgram.viewOf byId0 root)
                     (BrowserProgram.extraOf BrowserProgram.urlChangeId byId0 root, BrowserProgram.extraOf BrowserProgram.urlRequestId byId0 root) (mpUnique program) (Erase.repsOf (Map.union (Sized.sizedEnums (mpUnions program)) (Map.map usEnum (mpUnions program))) (mpUnions program)) (if rcMode then mpGuards program else Map.empty)
                     strided (StrideGuardCheck.strideCopies program)
                     (mpSlots program)
-                    hot
+                    hot Set.empty
           -- by name: gFast and gMt are both Bool (RANGE-3 review, N1), and a field left out is an error (see the top)
           g0 = G { gOut = [], gDone = [], gWords = Pieces.noWords, gIndent = 0, gTmp = 0, gErrors = [], gSelf = Nothing, gSelfParams = [], gLooped = False, gWhere = ""
                , gHelpers = Map.empty, gPending = [], gProtos = [], gExtraObjs = Set.empty, gExtraStructs = Set.empty, gNullary = Set.empty

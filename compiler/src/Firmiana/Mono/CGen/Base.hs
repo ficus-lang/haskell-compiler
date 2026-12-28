@@ -120,6 +120,7 @@ data Info =
     , iStrideCopies :: Set.Set CloneId              -- PT-1: the helper functions without a bounds test, called by those only
     , iSlots :: SlotClosures                        -- CLO-RET 2: the closures with an entry that returns slots (Firmiana.Mono.UnboxClosure)
     , iHot :: Set.Set CloneId                       -- GG-1 rule 1: the leaves of the hot loops, written always inline (Firmiana.Mono.LeafInline)
+    , iMapped :: Set.Set CloneId                    -- INLINE-1: the functions that String.map calls, written `static inline` (CGen.MapInline)
     }
 
 

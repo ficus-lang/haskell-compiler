@@ -1,0 +1,470 @@
+module Constlet exposing (main)
+
+-- INLINE-1: variables that only name a top level value (Firmiana.Mono.Rc.ConstLet), read and consumed in every way, and the functions
+-- given to String.map (Firmiana.Mono.CGen.MapInline). Each table is printed again at the end: nothing may have changed or freed it.
+-- Output equal to Elm's (expected/constlet.out: Elm 0.19.3 with firmiana-tests/vecshim for Vector).
+
+import Array exposing (Array)
+import Dict exposing (Dict)
+import Vector exposing (Vector)
+
+
+type Tree
+    = Leaf
+    | Node Tree Int Tree
+
+
+type alias Rec =
+    { names : List String, table : Vector Int, tree : Tree, n : Int }
+
+
+letters : Vector Char
+letters =
+    Vector.initialize 128 (\code -> Char.toUpper (Char.fromCode code))
+
+
+numbers : Vector Int
+numbers =
+    Vector.initialize 10 (\i -> i * i)
+
+
+array : Array Int
+array =
+    Array.initialize 40 (\i -> 100 - i)
+
+
+words : List String
+words =
+    [ "one" ++ String.fromInt 1, "two", "three" ]
+
+
+tree : Tree
+tree =
+    insert 5 (insert 2 (insert 9 (insert 4 Leaf)))
+
+
+pair : ( List String, Vector Int )
+pair =
+    ( "zero" :: words, numbers )
+
+
+record : Rec
+record =
+    { names = words, table = numbers, tree = tree, n = 7 }
+
+
+text : String
+text =
+    String.join "-" words
+
+
+dict : Dict String (List Int)
+dict =
+    Dict.fromList [ ( "a", [ 1, 2 ] ), ( "b", [] ), ( "c", [ 3 ] ) ]
+
+
+adder : Int -> Int -> Int
+adder =
+    let
+        k =
+            List.length words
+    in
+    \a b -> a + b * k
+
+
+insert : Int -> Tree -> Tree
+insert x t =
+    case t of
+        Leaf ->
+            Node Leaf x Leaf
+
+        Node l y r ->
+            if x < y then
+                Node (insert x l) y r
+
+            else
+                Node l y (insert x r)
+
+
+total : Tree -> Int
+total t =
+    case t of
+        Leaf ->
+            0
+
+        Node l y r ->
+            total l + y + total r
+
+
+
+-- READ ONLY
+
+
+lookUp : Char -> Char
+lookUp c =
+    case Vector.get (Char.toCode c) letters of
+        Just d ->
+            d
+
+        Nothing ->
+            c
+
+
+readTwice : Int -> Int
+readTwice i =
+    let
+        t =
+            numbers
+    in
+    Maybe.withDefault -1 (Vector.get i t) + Vector.length t + Maybe.withDefault -2 (Vector.get (i + 1) t)
+
+
+readLoop : Int -> Int -> Int
+readLoop i acc =
+    let
+        t =
+            numbers
+    in
+    if i >= Vector.length t then
+        acc
+
+    else
+        readLoop (i + 1) (acc * 3 + Maybe.withDefault 0 (Vector.get i t))
+
+
+readRecord : Int -> String
+readRecord k =
+    let
+        r =
+            record
+    in
+    if k > r.n then
+        String.join "," r.names
+
+    else
+        String.fromInt (total r.tree + Vector.length r.table)
+
+
+
+-- CONSUMED
+
+
+returned : Bool -> List String
+returned b =
+    let
+        t =
+            words
+    in
+    if b then
+        t
+
+    else
+        []
+
+
+stored : Int -> List (List String)
+stored n =
+    let
+        t =
+            words
+    in
+    [ t, List.take n t, t ]
+
+
+changedVector : Int -> Vector Int
+changedVector k =
+    let
+        t =
+            numbers
+
+        u =
+            Vector.set k 1000 t
+    in
+    Vector.set (k + 1) (Vector.length t) u
+
+
+changedArray : Int -> ( Array Int, Int )
+changedArray k =
+    let
+        t =
+            array
+    in
+    ( Array.push k (Array.set k -1 t), Array.length t )
+
+
+changedLoop : Int -> Vector Int -> Vector Int
+changedLoop i v =
+    if i == 0 then
+        v
+
+    else
+        changedLoop (i - 1) (Vector.push (i + Vector.length v) v)
+
+
+startedFromTable : Int -> Vector Int
+startedFromTable n =
+    let
+        t =
+            numbers
+    in
+    changedLoop n t
+
+
+updated : String -> Rec
+updated s =
+    let
+        r =
+            record
+    in
+    { r | names = s :: r.names, n = r.n + 1 }
+
+
+grown : Int -> Tree
+grown x =
+    let
+        t =
+            tree
+    in
+    insert x t
+
+
+matched : Int -> ( Int, Tree )
+matched k =
+    let
+        t =
+            tree
+    in
+    case t of
+        Leaf ->
+            ( 0, t )
+
+        Node l y r ->
+            if k == 0 then
+                ( y, l )
+
+            else if k == 1 then
+                ( y, r )
+
+            else
+                ( y, Node r y t )
+
+
+matchedList : Int -> List String
+matchedList k =
+    let
+        t =
+            words
+    in
+    case t of
+        a :: ((b :: rest) as more) ->
+            if k == 0 then
+                b :: a :: rest
+
+            else
+                a :: more
+
+        _ ->
+            t
+
+
+taken : Int -> ( List String, Int )
+taken k =
+    let
+        ( names, table ) =
+            pair
+
+        p =
+            pair
+    in
+    if k == 0 then
+        ( names, Vector.length table )
+
+    else
+        keep k p names
+
+
+keep : Int -> ( List String, Vector Int ) -> List String -> ( List String, Int )
+keep k p names =
+    case ( List.length names > k, p ) of
+        ( True, ( more, _ ) ) ->
+            ( List.take (k + 1) more ++ names, k )
+
+        ( False, ( _, v ) ) ->
+            ( names, Vector.length v )
+
+
+renamed : () -> List String
+renamed () =
+    let
+        a =
+            words
+
+        b =
+            a
+
+        c =
+            b
+    in
+    "x" :: c ++ a
+
+
+
+-- CAPTURED
+
+
+captured : Int -> List Int
+captured k =
+    let
+        t =
+            numbers
+    in
+    List.map (\i -> Maybe.withDefault 0 (Vector.get (i + k) t)) [ 0, 1, 2 ]
+
+
+escaping : Int -> (Int -> List String)
+escaping k =
+    let
+        t =
+            words
+
+        r =
+            record
+    in
+    \n ->
+        if n > k then
+            t
+
+        else
+            r.names ++ t
+
+
+called : Int -> Int
+called n =
+    let
+        f =
+            adder
+    in
+    f n (f 1 2)
+
+
+together : Int -> String
+together k =
+    let
+        s =
+            text
+
+        d =
+            dict
+    in
+    s ++ String.fromInt k ++ s ++ String.concat (Dict.keys (Dict.insert s [ k ] d)) ++ String.fromInt (Dict.size d)
+
+
+
+-- String.map
+
+
+big : Char -> Char
+big c =
+    let
+        n =
+            Char.toCode c
+    in
+    if n < 48 then
+        '.'
+
+    else if n < 58 then
+        Char.fromCode (n + 17)
+
+    else
+        case c of
+            'a' ->
+                'é'
+
+            'b' ->
+                '😀'
+
+            'c' ->
+                lookUp 'x'
+
+            'd' ->
+                'D'
+
+            'é' ->
+                'a'
+
+            _ ->
+                Char.toLower (lookUp c)
+
+
+steps : Char -> Char
+steps c =
+    if Char.toCode c > 100 && Char.toCode c < 1000 then
+        steps (Char.fromCode (Char.toCode c - 7))
+
+    else
+        c
+
+
+logged : Char -> Char
+logged c =
+    if c == 'x' then
+        Debug.log "x" 'é'
+
+    else
+        c
+
+
+mapped : String -> List String
+mapped s =
+    [ String.map lookUp s, String.map big s, String.map steps s, String.map logged s, String.fromList (List.map big (String.toList s)) ]
+
+
+say : String -> a -> Int -> Int
+say name x n =
+    let
+        _ =
+            Debug.log name x
+    in
+    n + 1
+
+
+run : Int -> Int
+run n =
+    n
+        |> say "readTwice" (List.map readTwice [ 0, 3, 8, 9, 20 ])
+        |> say "readLoop" (readLoop 0 1)
+        |> say "readRecord" (List.map readRecord [ 0, 9 ])
+        |> say "returned" ( returned True, returned False )
+        |> say "stored" (stored 2)
+        |> say "changedVector" ( Vector.toList (changedVector 2), Vector.toList (changedVector 9) )
+        |> say "changedArray" (Tuple.mapFirst (Array.toList >> List.take 5) (changedArray 1))
+        |> say "startedFromTable" (Vector.toList (startedFromTable 3))
+        |> say "updated" ((updated "four").names, (updated "five").n)
+        |> say "grown" ( grown 3, total (grown 100) )
+        |> say "matched" (List.map matched [ 0, 1, 2 ])
+        |> say "matchedList" (List.map matchedList [ 0, 1 ])
+        |> say "taken" (List.map taken [ 0, 1 ])
+        |> say "renamed" (renamed ())
+        |> say "captured" (List.map captured [ 0, 5, 9 ])
+        |> say "escaping" (List.map (escaping 1) [ 0, 2 ])
+        |> say "called" (called 4)
+        |> say "together" (together 3)
+        |> say "mapped" (List.map mapped [ "", "hello 09 abcdx", "xaé😀bx", "€uro x" ])
+        |> say "tables" (( Vector.toList numbers, words, tree ))
+        |> say "tables" (( Vector.length letters, List.sum (Array.toList array), Tuple.first pair ))
+        |> say "tables" (( record.names, Vector.toList record.table, ( text, dict ) ))
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                if run (run 0) == 0 then
+                    ( (), Cmd.none )
+
+                else
+                    ( (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

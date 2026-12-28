@@ -1,0 +1,52 @@
+x: 'é'
+x: 'é'
+x: 'é'
+x: 'é'
+readTwice: [11,35,155,89,7]
+readLoop: 88518
+readRecord: ["30","one1,two,three"]
+returned: (["one1","two","three"],[])
+stored: [["one1","two","three"],["one1","two"],["one1","two","three"]]
+changedVector: ([0,1,1000,10,16,25,36,49,64,81],[0,1,4,9,16,25,36,49,64,1000])
+changedArray: ([100,-1,98,97,96],40)
+startedFromTable: [0,1,4,9,16,25,36,49,64,81,13,13,13]
+updated: (["four","one1","two","three"],8)
+grown: (Node (Node Leaf 2 (Node Leaf 3 Leaf)) 4 (Node (Node Leaf 5 Leaf) 9 Leaf),120)
+matched: [(4,Node Leaf 2 Leaf),(4,Node (Node Leaf 5 Leaf) 9 Leaf),(4,Node (Node (Node Leaf 5 Leaf) 9 Leaf) 4 (Node (Node Leaf 2 Leaf) 4 (Node (Node Leaf 5 Leaf) 9 Leaf)))]
+matchedList: [["two","one1","three"],["one1","two","three"]]
+taken: [(["zero","one1","two","three"],10),(["zero","one1","zero","one1","two","three"],1)]
+renamed: ["x","one1","two","three","one1","two","three"]
+captured: [[0,1,4],[25,36,49],[81,0,0]]
+escaping: [["one1","two","three","one1","two","three"],["one1","two","three"]]
+called: 25
+together: "one1-two-three3one1-two-threeabcone1-two-three3"
+mapped: [["","","","",""],["HELLO 09 ABCDX","hello.AJ.é😀XDx","a^^^a 09 abcdc","hello 09 abcdé","hello.AJ.é😀XDx"],["XAé😀BX","xéa😀😀x","cad😀bc","éaé😀bé","xéa😀😀x"],["€URO X","€uro.x","€`da c","€uro é","€uro.x"]]
+tables: ([0,1,4,9,16,25,36,49,64,81],["one1","two","three"],Node (Node Leaf 2 Leaf) 4 (Node (Node Leaf 5 Leaf) 9 Leaf))
+tables: (128,3220,["zero","one1","two","three"])
+tables: (["one1","two","three"],[0,1,4,9,16,25,36,49,64,81],("one1-two-three",Dict.fromList [("a",[1,2]),("b",[]),("c",[3])]))
+x: 'é'
+x: 'é'
+x: 'é'
+x: 'é'
+readTwice: [11,35,155,89,7]
+readLoop: 88518
+readRecord: ["30","one1,two,three"]
+returned: (["one1","two","three"],[])
+stored: [["one1","two","three"],["one1","two"],["one1","two","three"]]
+changedVector: ([0,1,1000,10,16,25,36,49,64,81],[0,1,4,9,16,25,36,49,64,1000])
+changedArray: ([100,-1,98,97,96],40)
+startedFromTable: [0,1,4,9,16,25,36,49,64,81,13,13,13]
+updated: (["four","one1","two","three"],8)
+grown: (Node (Node Leaf 2 (Node Leaf 3 Leaf)) 4 (Node (Node Leaf 5 Leaf) 9 Leaf),120)
+matched: [(4,Node Leaf 2 Leaf),(4,Node (Node Leaf 5 Leaf) 9 Leaf),(4,Node (Node (Node Leaf 5 Leaf) 9 Leaf) 4 (Node (Node Leaf 2 Leaf) 4 (Node (Node Leaf 5 Leaf) 9 Leaf)))]
+matchedList: [["two","one1","three"],["one1","two","three"]]
+taken: [(["zero","one1","two","three"],10),(["zero","one1","zero","one1","two","three"],1)]
+renamed: ["x","one1","two","three","one1","two","three"]
+captured: [[0,1,4],[25,36,49],[81,0,0]]
+escaping: [["one1","two","three","one1","two","three"],["one1","two","three"]]
+called: 25
+together: "one1-two-three3one1-two-threeabcone1-two-three3"
+mapped: [["","","","",""],["HELLO 09 ABCDX","hello.AJ.é😀XDx","a^^^a 09 abcdc","hello 09 abcdé","hello.AJ.é😀XDx"],["XAé😀BX","xéa😀😀x","cad😀bc","éaé😀bé","xéa😀😀x"],["€URO X","€uro.x","€`da c","€uro é","€uro.x"]]
+tables: ([0,1,4,9,16,25,36,49,64,81],["one1","two","three"],Node (Node Leaf 2 Leaf) 4 (Node (Node Leaf 5 Leaf) 9 Leaf))
+tables: (128,3220,["zero","one1","two","three"])
+tables: (["one1","two","three"],[0,1,4,9,16,25,36,49,64,81],("one1-two-three",Dict.fromList [("a",[1,2]),("b",[]),("c",[3])]))

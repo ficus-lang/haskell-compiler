@@ -252,6 +252,28 @@ withOwned n c body =
         return r
 
 
+-- | INLINE-1: a variable that only names a top level value, which the program keeps alive: a view without a count that nothing may consume
+withView :: String -> CK a -> CK a
+withView n body =
+  do  old <- gets (Map.lookup n . cxScope)
+      modify' (\s -> s { cxScope = Map.insert n (V False 0 Nothing) (cxScope s) })
+      r <- body
+      v <- gets (Map.lookup n . cxScope)
+      case v of
+        Just x | vCount x /= 0 -> bad ("variable " ++ n ++ " has " ++ show (vCount x) ++ " count(s) left at the end of its scope")
+        _ -> return ()
+      modify' (\s -> s { cxScope = maybe (Map.delete n (cxScope s)) (\o -> Map.insert n o (cxScope s)) old })
+      return r
+
+
+-- | a bare top level value (no `MOwn`) with a reference, not converted to another class on the way
+isGlobalValue :: Cx -> MExpr -> Bool
+isGlobalValue cx v =
+  case mNode v of
+    MGlobal c | Just d <- Map.lookup c (cxClones cx) -> mdKind d == Value && refClass (mRep v) && mdResult d == mRep v
+    _ -> False
+
+
 -- EXPRESSIONS
 
 -- | an expression in an owned position: it yields a count
@@ -277,8 +299,10 @@ owned e =
     MLam _ _ -> bad "a lambda"
     MIf bs final -> ifChain bs final
     MLetVal n v b ->
-      do  owned v
-          withOwned n (mRep v) (owned b)
+      do  constant <- gets (\cx -> isGlobalValue cx v)
+          if constant
+            then withView n (owned b)
+            else owned v >> withOwned n (mRep v) (owned b)
     MSeq a b ->
       do  when (refClass (mRep a)) (bad "the value of a sequence is a reference that is never consumed")
           owned a

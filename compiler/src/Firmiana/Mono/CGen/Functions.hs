@@ -48,7 +48,7 @@ genFunction info d =
       let headText = if toOut then ClosureTail.outSignature info d else signature info d
       modify' (\g -> g { gRetOut = toOut })
       -- GG-1 rule 1 (Firmiana.Mono.LeafInline): a leaf of a hot loop
-      emit ((if Set.member (mdClone d) (iHot info) then hotInline else if ClosureSlots.outOfLine info (mdClone d) then coldOut else id) headText ++ " {")
+      emit ((if Set.member (mdClone d) (iHot info) then hotInline else if ClosureSlots.outOfLine info (mdClone d) then coldOut else if Set.member (mdClone d) (iMapped info) then plainInline else id) headText ++ " {")
       when allocSitesOn (emit "  FMN_ENTER();")
       -- a loop has a range guard, a stride guard (PT-1) or none: the lines of its condition, the comment, and F
       let guard = case (Map.lookup (mdClone d) (iGuards info), Map.lookup (mdClone d) (iStrides info)) of
@@ -102,6 +102,11 @@ genFunction info d =
 -- `static T f(..)` written `static inline FMN_ALWAYS_INLINE T f(..)`
 hotInline :: String -> String
 hotInline s = case List.stripPrefix "static " s of { Just rest -> "static inline FMN_ALWAYS_INLINE " ++ rest; Nothing -> s }
+
+
+-- `static T f(..)` written `static inline T f(..)` (INLINE-1, Firmiana.Mono.CGen.MapInline)
+plainInline :: String -> String
+plainInline s = case List.stripPrefix "static " s of { Just rest -> "static inline " ++ rest; Nothing -> s }
 
 
 -- `static T f(..)` written `static FMN_NOINLINE T f(..)`

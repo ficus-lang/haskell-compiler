@@ -15,7 +15,7 @@ module Firmiana.DevBuild
 -- nor the output. Each asks `production ()` where its own switch FIRMIANA_NO_... is read:
 --
 --   Known, KnownAlt (K4), ListFuse, KnownIter (iterator fusion), RecAbi, LiftConst, Cte with CGen.StaticData, Hoist, RangeGuard,
---   StrideGuard, VecLoop, QueryBound (two switches), Unroll, LeafInline, CGen.VecOps, Rc.TokenCall, ReuseTree, ReuseYield, Keep,
+--   StrideGuard, VecLoop, QueryBound (two switches), Unroll, LeafInline, CGen.MapInline, CGen.VecOps, Rc.TokenCall, ReuseTree, ReuseYield, Keep,
 --   Rc.LateArms, BorrowCalls, BorrowPath, CGen.ColdStore, CGen.RecCopy, CGen.PatLoad (two switches), and NativePopcnt (terminal)
 --
 -- Every other pass stays on: without borrow inference, ReadOrder, LeafSplit, TAKE, STEAL, the update rule or the closure twins a vector

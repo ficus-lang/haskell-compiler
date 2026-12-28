@@ -299,6 +299,7 @@ firmiana-tests/slots/** : rcfaults     # CLO-RET 2
 firmiana-tests/readorder/** : @prog readorder     # READ-ORDER
 firmiana-tests/takeset/** : @prog takeset     # VEC-REC
 firmiana-tests/nestupd/** : @prog nestupd     # NEST-1
+firmiana-tests/constlet/** : @prog constlet     # INLINE-1
 firmiana-tests/readorder-review/** : rcfaults readorderrev     # REV-2 (rcfaults takes Another and AnotherLet from it)
 firmiana-tests/strgrow/** : @prog strgrow     # STR-4
 firmiana-tests/reuserev/** firmiana-tests/reuserev2/** : @prog     # REUSE2-REV
