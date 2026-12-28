@@ -833,11 +833,35 @@ shrink n s =
         shrink (n - 1) (String.right (String.length s * 2 // 3) s ++ "x")
 
 
+{-| appends only: the block is resized where it lies (realloc, then a mapping of its own above 2 MB) -}
+appends : Int -> String -> String -> String
+appends n chunk s =
+    if n <= 0 then
+        s
+
+    else
+        appends (n - 1) chunk (s ++ chunk)
+
+
+prepends : Int -> String -> String -> String
+prepends n chunk s =
+    if n <= 0 then
+        s
+
+    else
+        prepends (n - 1) chunk (chunk ++ s)
+
+
 large : Int -> String
 large k =
     let
+        chunk =
+            String.repeat 3000 "0123456é89"
+
+        long =
+            appends 80 chunk (mk (k + 3))
         e =
-            ends 30000 (mk k)
+            ends 12000 (mk k)
 
         b =
             blocks 400 (mk (k + 1))
@@ -851,8 +875,16 @@ large k =
         , String.join "," [ String.dropLeft 1 b, "x" ]
         , shrink 40 b
         , shrink 40 (blocks 300 (mk (k + 2)))
-        , ends 2000 (String.right 400000 b)
+        , ends 500 (String.right 400000 b)
         , e
+        , long
+        , appends 40 chunk long
+        , prepends 80 chunk (mk (k + 4))
+        , appends 20 chunk (String.dropLeft 100 long)
+        , String.concat [ chunk, long, chunk ]
+        , ends 60 long
+        , long
+        , String.fromInt (String.length chunk)
         ]
 
 
