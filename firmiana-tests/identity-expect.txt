@@ -12,3 +12,28 @@
 # program with `compare` on two Floats differs outside the runtime text too. Item 4: fmn_mt_ncpu.h, the default number of
 # workers from the affinity mask (MT runtime text). Item 2 (-fno-math-errno) changes the flags of the C compiler, not the C.
 * * RUNTIME AL-3: scattered class lists go into the page bitmaps; SMALL-1: fmn_f_le, fmn_f_gt, fmn_f_cmp, fmn_sz_f32_cmp and the MT default number of workers
+#
+# INLINE-1: programs whose C differs from the build of integ/dec38 (rules on against off, the same compiler). ConstLet: a variable that names
+# a top level value is not counted. MapInline: `static inline` on a function that String.map calls directly. In iterbid and itereid the label
+# --no-rc means "no flag", so --rc. With a real --no-rc (a3b-identity, e1p-identity) only wordfreq differs, by the word `inline`.
+wordfreq --rc INLINE-1: ConstLet: no count for a variable that names a top level value; MapInline: `static inline` on String.map's function
+wordfreq --no-rc INLINE-1: ConstLet: no count for a variable that names a top level value; MapInline: `static inline` on String.map's function
+mandel --rc INLINE-1: ConstLet: no count for a variable that names a top level value
+mandel --no-rc INLINE-1: ConstLet: no count for a variable that names a top level value
+arr --rc INLINE-1: ConstLet: no count for a variable that names a top level value
+arr --no-rc INLINE-1: ConstLet: no count for a variable that names a top level value
+str --rc INLINE-1: MapInline: `static inline` on String.map's function
+str --no-rc INLINE-1: MapInline: `static inline` on String.map's function
+indirectjson --rc INLINE-1: ConstLet: no count for a variable that names a top level value
+indirectjson --no-rc INLINE-1: ConstLet: no count for a variable that names a top level value
+indirectregex --rc INLINE-1: ConstLet: no count for a variable that names a top level value
+indirectregex --no-rc INLINE-1: ConstLet: no count for a variable that names a top level value
+dbg --rc INLINE-1: ConstLet: no count for a variable that names a top level value
+dbg --no-rc INLINE-1: ConstLet: no count for a variable that names a top level value
+parse --rc INLINE-1: ConstLet: no count for a variable that names a top level value
+parse --no-rc INLINE-1: ConstLet: no count for a variable that names a top level value
+regexex --rc INLINE-1: ConstLet: no count for a variable that names a top level value
+regexex --no-rc INLINE-1: ConstLet: no count for a variable that names a top level value
+constlet --rc INLINE-1: ConstLet: no count for a variable that names a top level value; MapInline: `static inline` on String.map's function
+constlet --no-rc INLINE-1: ConstLet: no count for a variable that names a top level value; MapInline: `static inline` on String.map's function
+e2review/R10Zone.fmn --rc INLINE-1: ConstLet: no count for a variable that names a top level value

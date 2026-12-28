@@ -18,7 +18,7 @@ Gate step `constlet`; timing `bench/inline1/time.sh`.
 
 A function with captured variables, or one that comes in as a parameter, still goes through its closure.
 
-With both switches the C is that of 377471ef7. One thread, `bench/perf4` sizes, gcc -O2, G instructions before and after:
+With both switches the C of the test `Constlet.fmn` is that of 377471ef7. One thread, `bench/perf4` sizes, gcc -O2, G instructions before and after:
 
 | program | instructions | |
 |---|---|---|
@@ -29,6 +29,20 @@ With both switches the C is that of 377471ef7. One thread, `bench/perf4` sizes, 
 
 Which part does it, reverse-complement: without the counts alone 0.837 (the function is then small enough for GCC), `inline` alone 0.910. Cycles: see
 the job `inline1-time`; the first two layouts gave 0.80 (gcc) and 0.95 (clang) for reverse-complement, 0.33 and 0.48 for map-table.
+
+### Identity steps: the intended differences
+
+Rules on against rules off, the same compiler, each step's own switches; listed in `firmiana-tests/identity-expect.txt`.
+
+| step | programs |
+|---|---|
+| iterbid, itereid (both labels; `--no-rc` there means no flag) | by ConstLet: mandel, arr, indirectjson, indirectregex, dbg, parse, regexex; by MapInline: str; by both: wordfreq, constlet |
+| a3b-identity, e1p-identity | mandel (`--rc`), wordfreq (both modes; `--no-rc` only the word `inline`) |
+| t1a, t1c2 | e2review/R10Zone (`--rc`), ConstLet |
+| dx0 | none |
+
+The a3b-identity and e1p-identity lines follow from the programs that these steps share with itereid. The job `inline1` runs all of them against the
+build of `integ/dec38` (`bench/inline1/identity.sh`): against the merge base with `ficus` INTEG-38's own differences would show too.
 
 ## Request 13, measured again, not built
 
