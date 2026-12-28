@@ -61,7 +61,12 @@ index n s acc =
         acc ++ s
 
     else
-        index (n - 1) ("€é" ++ String.dropLeft 1 s ++ "é") (acc ++ String.slice (n + 50) (n + 52) s)
+        let
+            -- read first: the cache holds s when the view takes its block
+            c =
+                String.slice (n + 50) (n + 52) s
+        in
+        index (n - 1) ("€é" ++ String.dropLeft 1 s ++ "é") (acc ++ c)
 
 
 {-| what a receiver does with a message: every text is changed, and read again afterwards -}

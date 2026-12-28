@@ -72,9 +72,13 @@ and right; a consumed one borrowed; a `join` that consumes a list it was lent; a
 
 | tests | found |
 |---|---|
-| `run.py --fault all` (the two programs by hand) | FOUND_HAND of 24 |
-| `faults.sh` (random programs, seeds 1 to 16) | FOUND_FUZZ of 24 |
+| `run.py --fault all` (the two programs by hand) | 24 of 24 |
+| `faults.sh` (random programs, seeds 1 to 16; the six it missed again on seeds 17 to 64) | 18 of 24, then 3 more: **21 of 24** |
 | `threads.sh … FAULT` (owner, crossed cell, cache, parent of a view, two of `join`, left over bytes) | FOUND_THR of 7 |
+
+**The random programs do not reach three paths**: no seed of 64 found the cache that keeps its count, the parent of a view taken with a second
+owner, or the copy of an overlap in the wrong direction. Three more were found by 1 to 3 seeds of 48 only (the room test, a list cell with two
+owners in `join`, a count not taken). For those six the 392 random programs prove little; the programs by hand find each of them.
 
 The first version of `Attack.fmn` missed three: the cell's bytes used without the owner test (it had no short text with two owners), overlap
 with a second owner (no text with room for its view), and a slide that leaves the NUL behind. I added programs for the first two. The third
@@ -101,4 +105,5 @@ is no fault my programs can see (below).
 | `Rc/StrGrow.hs`, `BorrowGrow.hs`, `LeafSplit.hs`, `Rc/Walk.hs`, `Borrow*.hs` | `fuzz.py --seeds 1-400` (15 minutes), `run.py`, steps `strgrow` and `rccheck` |
 | `fmn_mt_cross.h`, `fmn_mt_ustring.h` | `threads.sh`, and with `owner` and `crossed` as the fault |
 
-All of them inside one scope: `systemd-run --user --scope -p MemoryMax=10G -p MemorySwapMax=0 -- timeout N …` (`rt/run.sh` uses 3 GB).
+All of them inside one scope: `systemd-run --user --scope -p MemoryMax=10G -p MemorySwapMax=0 -- timeout N …` (`rt/run.sh` uses 3 GB). The
+`--no-rc` build of `Attack.fmn` frees nothing and peaks at 2.5 GB (90 MB with counts): keep the texts of `large` small.
