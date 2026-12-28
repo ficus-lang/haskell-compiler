@@ -109,10 +109,11 @@ inferBorrow unions root caps clones0
     fresh = freshClones clones0
     -- the parameters that the reuse rule would own (a property of the bodies alone); REUSE-2 2c: it owns those of them that some call
     -- passes an owned value (Firmiana.Mono.BorrowCalls), which is found along with the ownership. STR-4: the same for the parameters that
-    -- the result appends to (Firmiana.Mono.BorrowGrow)
+    -- the result appends to, or to a part of which (Firmiana.Mono.BorrowGrow)
     cands = candsWith fresh
     candsBefore = if Set.null fresh then cands else candsWith Set.empty          -- no token yields (Firmiana.Mono.ReuseYield)
-    candsWith fr = Map.fromList [ (mdClone d, ns) | d <- clones0, mdKind d == Function, let ns = Set.union (if reuseRule then reuseOwned fr caps d else Set.empty) (growOwned caps d), not (Set.null ns) ]
+    candsWith fr = Map.fromList [ (mdClone d, ns) | d <- clones0, mdKind d == Function, let ns = Set.union (if reuseRule then reuseOwned fr caps d else Set.empty) (Map.findWithDefault Set.empty (mdClone d) grown), not (Set.null ns) ]
+    grown = growOwned caps clones0
     byCalls = callerRule () && not (Map.null cands)
     facts = callFacts caps clones0
     -- `able`: the candidates to go by. One round after another until no parameter changes; `changed`: the clones that the round before changed. What `step` finds for a
