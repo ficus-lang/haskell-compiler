@@ -335,6 +335,21 @@ def files(s, folder, work):
     st, d, raw = s.api("project", {})
     check("project: the modules with their text", st == 200 and d["dir"] == folder and [m["path"] for m in d["modules"]] == ["Main.elm"]
           and d["modules"][0]["source"].endswith("-- edited\n"), raw[:300])
+    # TOOL-POSTRENAME: a .fmn module is saved, listed, compiled (as an import and as the main module) and deleted
+    util = "module Util exposing (word)\n\n\nword =\n    \"from fmn\"\n"
+    main = "module Main exposing (main)\n\nimport Html exposing (text)\nimport Util\n\n\nmain =\n    text Util.word\n"
+    st, d, raw = s.api("save", {"path": "Util.fmn", "source": util})
+    check("fmn: a module is saved", st == 200 and os.path.isfile(os.path.join(src, "Util.fmn")), raw)
+    st, d, raw = s.api("project", {})
+    check("fmn: the project lists it", st == 200 and "Util.fmn" in [m["path"] for m in d["modules"]], raw[:300])
+    st, d, raw = s.api("compile", {"main": "src/Main.elm", "modules": [{"path": "Main.elm", "source": main}, {"path": "Util.fmn", "source": util}]})
+    check("fmn: compile with an imported .fmn module", st == 200 and d["ok"] and "from fmn" in d["js"], raw[:500])
+    st, d, raw = s.api("compile", {"main": "src/Main.fmn", "modules": [{"path": "Main.fmn", "source": main}, {"path": "Util.fmn", "source": util}]})
+    check("fmn: compile with src/Main.fmn as the main module", st == 200 and d["ok"] and "from fmn" in d["js"], raw[:500])
+    st, d, raw = s.api("delete", {"path": "Util.fmn", "base": util})
+    check("fmn: a module is deleted", st == 200 and not os.path.exists(os.path.join(src, "Util.fmn")), raw)
+    st, d, raw = s.api("save", {"path": "Util.fic", "source": util})
+    check("save refuses the extension .fic (400)", st == 400 and not os.path.exists(os.path.join(src, "Util.fic")), raw)
 
 
 def limits(cmd, work, env):

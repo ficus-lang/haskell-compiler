@@ -107,7 +107,7 @@ async function run(name, check, b, url, info) {
   info.forced = forced;
   check("decoder", info.decoder === (native && !forced ? "native" : "bundled"), [info.decoder, native, forced]);
   check("decoder-only-when-needed", asked.some((p) => /^\/vendor\/brotli-decode-[0-9a-f]+\.mjs$/.test(p)) === (!native || forced), asked);
-  check("br-served", asked.some((p) => /^\/firmiana-[0-9a-f]+\.wasm\.br$/.test(p)) && !asked.some((p) => p.endsWith(".wasm")) && !asked.some((p) => p.startsWith("/bundle/project")), asked);
+  check("br-served", asked.some((p) => /^\/fmn-[0-9a-f]+\.wasm\.br$/.test(p)) && !asked.some((p) => p.endsWith(".wasm")) && !asked.some((p) => p.startsWith("/bundle/project")), asked);
 
   // (b): Vector in a fresh page, after an Add, after project switches
   await page.select("#examples", "vector");
