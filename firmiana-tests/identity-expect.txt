@@ -42,3 +42,8 @@ e2review/R8Every.fmn --rc SMALL-1: the inline Float compare in Dict.get and Dict
 e2review/R8Every.fmn --no-rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
 e2review/R9Slow.fmn --rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
 e2review/R9Slow.fmn --no-rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
+* * RUNTIME AL-3: scattered class lists go into the page bitmaps
+#
+# ALLOC-FIX changes sizes and messages in the runtime (fmn_rt.h, fmn_pool.h, fmn_mt_*.h, fmn_vector.h, fmn_ustring.h, fmn_url.h, fmn_regex.h, fmn_fs.h,
+# fmn_stdin.h, fmn_ports.h, fmn_runner_input.h) and nothing in the compiler.
+* * RUNTIME ALLOC-FIX: fmn_oom, and sizes that wrapped on wasm32

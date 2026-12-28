@@ -1,0 +1,223 @@
+module AllocMix exposing (main)
+
+-- REV-3: allocmix SEED PIECES: processes that build random dictionaries, lists, strings and vectors, send them on (kept or given away), and drop
+-- them on other workers; children that are killed inside their work; short processes one after another. The output does not depend on the workers.
+
+import Cli
+import Concurrent exposing (Exit(..), Mailbox)
+import Console
+import Dict exposing (Dict)
+import Io
+import Process
+import Task exposing (Task)
+import Vector exposing (Vector)
+
+
+type Thing
+    = Leaf Int
+    | Pair Thing Thing
+    | Words String (List Int)
+    | Table (Dict Int String)
+    | Many (Vector ( Int, Thing ))
+    | Wide Int Thing Int Thing Int Int Int Int
+
+
+next : Int -> Int
+next s =
+    modBy 2147483647 (s * 48271 + 11)
+
+
+thing : Int -> Int -> ( Thing, Int )
+thing depth s =
+    let
+        s1 =
+            next s
+
+        two make =
+            let
+                ( a, s2 ) =
+                    thing (depth - 1) s1
+
+                ( b, s3 ) =
+                    thing (depth - 1) s2
+            in
+            ( make a b, s3 )
+    in
+    if depth <= 0 then
+        ( Leaf s1, s1 )
+
+    else
+        case modBy 9 s1 of
+            0 ->
+                ( Words (String.repeat (modBy 40 s1) "ab") (List.range 0 (modBy 60 s1)), s1 )
+
+            1 ->
+                ( Table (List.foldl (\i d -> Dict.insert (modBy 997 (i * s1)) (String.fromInt i) d) Dict.empty (List.range 0 (modBy 200 s1))), s1 )
+
+            2 ->
+                many (modBy 40 s1) depth s1 Vector.empty
+
+            3 ->
+                two (\a b -> Wide depth a s1 b 1 2 3 4)
+
+            4 ->
+                let
+                    ( a, s2 ) =
+                        thing (depth - 1) s1
+                in
+                ( Pair a a, s2 )
+
+            _ ->
+                two Pair
+
+
+many : Int -> Int -> Int -> Vector ( Int, Thing ) -> ( Thing, Int )
+many n depth s acc =
+    if n <= 0 then
+        ( Many acc, s )
+
+    else
+        let
+            ( t, s1 ) =
+                thing (min 2 (depth - 1)) s
+        in
+        many (n - 1) depth s1 (Vector.push ( n, t ) acc)
+
+
+sum : Thing -> Int
+sum t =
+    modBy 1000003
+        (case t of
+            Leaf n ->
+                n
+
+            Pair a b ->
+                sum a + 3 * sum b
+
+            Words w xs ->
+                String.length w + List.sum xs
+
+            Table d ->
+                Dict.foldl (\k v r -> k + String.length v + r) 0 d
+
+            Many v ->
+                Vector.foldl (\( n, x ) r -> n + sum x + r) 0 v
+
+            Wide a b c d _ _ _ e ->
+                a + sum b + c + sum d + e
+        )
+
+
+rounds : Int -> Int -> Int -> Int
+rounds n s acc =
+    if n <= 0 then
+        acc
+
+    else
+        let
+            ( a, s1 ) =
+                thing 11 s
+
+            ( b, s2 ) =
+                thing 9 s1
+        in
+        rounds (n - 1) s2 (modBy 1000003 (acc + sum (Pair b a)))
+
+
+server : Int -> Int -> Mailbox Thing -> Task Never Int
+server n acc box =
+    if n <= 0 then
+        Task.succeed acc
+
+    else
+        Concurrent.receive box |> Task.andThen (\t -> server (n - 1) (modBy 1000003 (acc + sum t)) box)
+
+
+feed : Int -> Int -> Int -> Concurrent.Address Thing -> Task Never Int
+feed n s acc to =
+    if n <= 0 then
+        Task.succeed acc
+
+    else
+        let
+            ( t, s1 ) =
+                thing 9 s
+        in
+        Concurrent.send to t
+            |> Task.andThen
+                (\_ ->
+                    if modBy 2 s1 == 0 then
+                        feed (n - 1) s1 (modBy 1000003 (acc + sum t)) to
+
+                    else
+                        feed (n - 1) s1 acc to
+                )
+
+
+endless : Int -> Task Never Int
+endless s =
+    Process.sleep 0 |> Task.andThen (\_ -> endless (rounds 1 s 0 + 1))
+
+
+value : Exit Never Int -> Int
+value e =
+    case e of
+        Done n ->
+            n
+
+        _ ->
+            -1
+
+
+piece : Int -> Task Never Int
+piece s =
+    Concurrent.spawnWith (server 12 0)
+        |> Task.andThen
+            (\p ->
+                Concurrent.spawn (endless s)
+                    |> Task.andThen
+                        (\k ->
+                            feed 12 s 0 (Concurrent.address p)
+                                |> Task.andThen
+                                    (\a ->
+                                        Concurrent.spawn (Task.succeed s |> Task.map (\x -> rounds 2 x 0))
+                                            |> Task.andThen Concurrent.await
+                                            |> Task.andThen
+                                                (\b ->
+                                                    Concurrent.kill k
+                                                        |> Task.andThen (\_ -> Concurrent.await p)
+                                                        |> Task.map (\c -> modBy 1000003 (a + value b + value c))
+                                                )
+                                    )
+                        )
+            )
+
+
+each : (a -> Task Never b) -> List a -> List b -> Task Never (List b)
+each f xs acc =
+    case xs of
+        [] ->
+            Task.succeed (List.reverse acc)
+
+        x :: rest ->
+            f x |> Task.andThen (\y -> each f rest (y :: acc))
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString
+        (Cli.arguments
+            |> Task.andThen
+                (\args ->
+                    case List.filterMap String.toInt args of
+                        [ seed, n ] ->
+                            each (\i -> Concurrent.spawn (piece (next (seed * 1000 + i)))) (List.range 1 n) []
+                                |> Task.andThen (\ps -> each Concurrent.await ps [])
+                                |> Task.mapError never
+                                |> Task.andThen (\rs -> Console.printLine (String.join " " (List.map (value >> String.fromInt) rs)))
+
+                        _ ->
+                            Console.printLine "allocmix SEED PIECES"
+                )
+            |> Task.map (\_ -> 0)
+        )

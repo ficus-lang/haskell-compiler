@@ -22,7 +22,7 @@ static void fmn_rin_free(void) {
 
 /* one line (without its \n) on `input`, invalid UTF-8 repaired to U+FFFD */
 static void fmn_rin_send(const char *p, size_t n) {
-  size_t cap = 3 * n + 1, k, bad, j = 0, o = 0;
+  size_t cap = fmn_size((int64_t)n, 3, 1), k, bad, j = 0, o = 0;
   char *t = (char *)malloc(cap);
   fmn_hv v;
   int rc;
@@ -49,7 +49,7 @@ static void fmn_rin_cb(fmn_loop_fd fd, int revents, void *env) {
   (void)revents; (void)env;
   if (fmn_rin_cap - fmn_rin_len < 65536) {
     size_t cap = fmn_rin_cap == 0 ? 131072 : fmn_rin_cap * 2;
-    char *b = (char *)realloc(fmn_rin_buf, cap);
+    char *b = cap <= fmn_rin_cap ? NULL : (char *)realloc(fmn_rin_buf, cap);
     if (b == NULL) { fputs("out of memory\n", stderr); exit(1); }
     fmn_rin_buf = b; fmn_rin_cap = cap;
   }

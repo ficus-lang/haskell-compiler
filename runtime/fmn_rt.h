@@ -175,6 +175,25 @@ FMN_STATIC_ASSERT(offsetof(fmn_pap, args) == 8 + 2 * sizeof(void *) + 8 && offse
 static fmn_hdr fmn_nul0 FMN_UNUSED = { FMN_IMMORTAL, 0u, 0, 0 };
 static fmn_hdr fmn_nul1 FMN_UNUSED = { FMN_IMMORTAL, 1u, 0, 0 };
 
+/* ALLOC-FIX: the end of a program whose memory is used up: every allocation of an object, of a slab and of the stacks of the drop and the
+   crossing comes here when the system gives nothing, and every size that does not fit (fmn_size). Out of line and cold: the callers test
+   the result of a system call, never on the path of a free cell. */
+#if defined(__GNUC__) && !defined(__TINYC__)
+static void fmn_oom(void) __attribute__((noinline, cold, noreturn, unused));
+#endif
+#ifndef FMN_MT
+static void fmn_oom(void) { fflush(stdout); fputs("Firmiana: out of memory\n", stderr); abort(); }
+#else
+static void fmn_oom(void) {
+#ifdef FMN_MT_EXIT_H                                                 /* T1c-4: a worker may come here: the wait for stdout has a limit */
+  fmn_mt_crash_flush();
+#else
+  fflush(stdout);
+#endif
+  fputs("Firmiana: out of memory\n", stderr); abort();
+}
+#endif
+
 /* ---- allocator: size classes with free lists (compile with -DFMN_NO_POOL for plain malloc) ----
    Objects up to 256 bytes come from per-size free lists (classes of 8 byte steps, 16..256),
    carved from 1 MB slabs; a freed object goes on the list of its class (the class is in the
@@ -230,12 +249,12 @@ static size_t fmn_huge_page;
 static size_t fmn_huge_len(size_t bytes) {
 #ifndef FMN_MT
   if (fmn_huge_page == 0) { long ps = sysconf(_SC_PAGESIZE); fmn_huge_page = ps > 0 ? (size_t)ps : 4096; }
-  if (bytes > SIZE_MAX / 2) abort();
+  if (bytes > SIZE_MAX / 2) fmn_oom();
   return (bytes + FMN_HUGE_PRE + fmn_huge_page - 1) & ~(fmn_huge_page - 1);
 #else
   size_t pg = __atomic_load_n(&fmn_huge_page, __ATOMIC_RELAXED);     /* MT: any thread may set it first, always to the same value */
   if (pg == 0) { long ps = sysconf(_SC_PAGESIZE); pg = ps > 0 ? (size_t)ps : 4096; __atomic_store_n(&fmn_huge_page, pg, __ATOMIC_RELAXED); }
-  if (bytes > SIZE_MAX / 2) abort();
+  if (bytes > SIZE_MAX / 2) fmn_oom();
   return (bytes + FMN_HUGE_PRE + pg - 1) & ~(pg - 1);
 #endif
 }
@@ -307,7 +326,7 @@ static void *fmn_bump_alloc(size_t n) {
   unsigned char *p;
   if ((size_t)(fmn_bump_end - fmn_bump) < n) {
     unsigned char *slab = (unsigned char *)malloc(FMN_SLAB_BYTES);
-    if (slab == NULL) abort();
+    if (slab == NULL) fmn_oom();
     *(void **)slab = fmn_slabs; fmn_slabs = slab; fmn_slab_count++;
     fmn_bump = slab + 16; fmn_bump_end = slab + FMN_SLAB_BYTES;
     FMN_POISON(fmn_bump, (size_t)(fmn_bump_end - fmn_bump));
@@ -336,7 +355,7 @@ static void fmn_reg_grow(void) {
   uintptr_t *old = fmn_reg_tab; size_t oc = fmn_reg_cap, i;
   fmn_reg_cap = oc == 0 ? 1024 : (fmn_reg_count * 2 >= oc ? oc * 2 : oc);   /* only tombstones: rehash at the same size */
   fmn_reg_tab = (uintptr_t *)calloc(fmn_reg_cap, sizeof(uintptr_t));
-  if (fmn_reg_tab == NULL) abort();
+  if (fmn_reg_tab == NULL) fmn_oom();
   fmn_reg_used = 0;
   for (i = 0; i < oc; i++) {
     uintptr_t p = old[i];
@@ -378,20 +397,10 @@ static void fmn_reg_del(void *o) {
 #endif
 
 /* W1: the byte size n * esize + extra of a buffer or object whose counts are 64 bit. On a 4 byte size_t (wasm32) a size that does
-   not fit would wrap to a small allocation that is then overrun; it stops the program as a failed allocation does. */
+   not fit would wrap to a small allocation that is then overrun; it stops the program as a failed allocation does. ALLOC-FIX: 7 bytes less
+   than SIZE_MAX, because fmn_alloc and FMN_VECTOR_BYTES round up to 8: the last 7 sizes wrapped there, to a cell of the smallest class */
 static inline size_t fmn_size(int64_t n, size_t esize, size_t extra) {
-#ifndef FMN_MT
-  if (n < 0 || (uint64_t)n > (uint64_t)(SIZE_MAX - extra) / (esize != 0 ? esize : 1)) { fflush(stdout); fputs("Firmiana: out of memory\n", stderr); abort(); }
-#else
-  if (n < 0 || (uint64_t)n > (uint64_t)(SIZE_MAX - extra) / (esize != 0 ? esize : 1)) {
-#ifdef FMN_MT_EXIT_H                                                 /* T1c-4: a worker may come here: the wait for stdout has a limit */
-    fmn_mt_crash_flush();
-#else
-    fflush(stdout);
-#endif
-    fputs("Firmiana: out of memory\n", stderr); abort();
-  }
-#endif
+  if (n < 0 || (uint64_t)n > (uint64_t)(SIZE_MAX - 7 - extra) / (esize != 0 ? esize : 1)) fmn_oom();
   return (size_t)n * esize + extra;
 }
 
@@ -400,9 +409,9 @@ static inline size_t fmn_size(int64_t n, size_t esize, size_t extra) {
 static void *fmn_alloc_large(size_t bytes) {
   fmn_hdr *h;
 #ifdef FMN_HUGE
-  if (bytes >= FMN_HUGE_MIN) { h = fmn_huge_alloc(bytes); if (h == NULL) abort(); return h; }
+  if (bytes >= FMN_HUGE_MIN) { h = fmn_huge_alloc(bytes); if (h == NULL) fmn_oom(); return h; }
 #endif
-  h = (fmn_hdr *)malloc(bytes); if (h == NULL) abort(); h->cls = 0;
+  h = (fmn_hdr *)malloc(bytes); if (h == NULL) fmn_oom(); h->cls = 0;
   return h;
 }
 #endif
@@ -445,7 +454,7 @@ static inline FMN_ALWAYS_INLINE void *fmn_alloc(size_t bytes, uint16_t tag, uint
     size_t c = (bytes + 7) >> 3;
     if (c < 2) c = 2;
     h = (fmn_hdr *)malloc(c * 8);
-    if (h == NULL) abort();
+    if (h == NULL) fmn_oom();
     h->cls = c <= FMN_MAX_CLASS ? (uint8_t)c : 0;
   }
 #endif
@@ -640,7 +649,7 @@ static void fmn_dpush(fmn_ref o) {
   if (fmn_dtop == fmn_dcap) {
     size_t cap = fmn_dcap == 0 ? 256 : fmn_dcap * 2;
     fmn_ref *s = (fmn_ref *)realloc(fmn_dstack, cap * sizeof(fmn_ref));
-    if (s == NULL) abort();
+    if (s == NULL) fmn_oom();
     fmn_dstack = s; fmn_dcap = cap;
   }
   fmn_dstack[fmn_dtop++] = o;

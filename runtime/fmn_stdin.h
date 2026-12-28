@@ -68,7 +68,7 @@ static int64_t fmn_in_fill(void) {
       size_t cap = fmn_in_cap == 0 ? 2 * FMN_STDIN_READ : fmn_in_cap * 2;
       char *b;
       while (cap - fmn_in_end < FMN_STDIN_READ) cap *= 2;
-      b = (char *)realloc(fmn_in_buf, cap);
+      b = cap <= fmn_in_cap ? NULL : (char *)realloc(fmn_in_buf, cap);     /* wasm32: twice the size may not fit */
       if (b == NULL) { fflush(stdout); fputs("Console: out of memory reading stdin\n", stderr); exit(1); }
       fmn_in_buf = b; fmn_in_cap = cap;
       fmn_loop_on_teardown(fmn_in_end_all);
@@ -158,7 +158,7 @@ static void fmn_in_putback(const char *raw, size_t n) {
     size_t cap = fmn_in_cap == 0 ? 2 * FMN_STDIN_READ : fmn_in_cap;
     char *b;
     while (cap - fmn_in_end < n) cap *= 2;
-    b = (char *)realloc(fmn_in_buf, cap);
+    b = cap <= fmn_in_cap ? NULL : (char *)realloc(fmn_in_buf, cap);     /* wasm32: twice the size may not fit */
     if (b == NULL) { fflush(stdout); fputs("Console: out of memory reading stdin\n", stderr); exit(1); }
     fmn_in_buf = b; fmn_in_cap = cap;
     fmn_loop_on_teardown(fmn_in_end_all);

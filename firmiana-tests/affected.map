@@ -191,6 +191,7 @@ firmiana-tests/corepkg-la/** : corepkg-la
 firmiana-tests/elmmode/** : elmmode
 firmiana-tests/dx0/** : dx0
 firmiana-tests/w64lit/** : w64lit     # W64-LIT
+firmiana-tests/alloc-review/** : allocsize     # ALLOC-FIX; run.py and progs.py are run by hand
 firmiana-tests/sized/** : sized-fuzz
 firmiana-tests/g30/** : g30 attach attach-wasm     # G30: run.py, and gen_cases.py writes attach cases
 firmiana-tests/stringdiff.py firmiana-tests/strunits.py firmiana-tests/strunits/** : stringdiff

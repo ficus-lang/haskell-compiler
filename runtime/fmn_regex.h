@@ -103,8 +103,8 @@ static void *fmn_re_grow(void *p, size_t *cap, size_t need, size_t esz) {
     size_t nc = *cap ? *cap * 2 : 64;
     void *q;
     while (nc < need) nc *= 2;
-    q = realloc(p, nc * esz);
-    if (q == NULL) abort();
+    q = realloc(p, fmn_size((int64_t)nc, esz, 0));
+    if (q == NULL) fmn_oom();
     *cap = nc; return q;
   }
   return p;

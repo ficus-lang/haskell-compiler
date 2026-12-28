@@ -96,12 +96,12 @@ static int fmn_fs_slurp(const char *path, char **buf, size_t *len) {
   if (fd < 0) return errno;
   if (FMN_FS(fstat)(fd, &st) == 0) {
     if (S_ISDIR(st.st_mode)) { FMN_FS(close)(fd); return EISDIR; }     /* as Linux's read; WASI's would give EBADF */
-    if (S_ISREG(st.st_mode) && st.st_size > 0) cap = (size_t)st.st_size + 1;
+    if (S_ISREG(st.st_mode) && st.st_size > 0) cap = (uint64_t)st.st_size < SIZE_MAX ? (size_t)st.st_size + 1 : SIZE_MAX;     /* wasm32: a file that does not fit */
   }
   b = (char *)fmn_fs_alloc(cap);
   for (;;) {
     if (n == cap) {
-      char *nb = (char *)realloc(b, cap * 2);
+      char *nb = cap > SIZE_MAX / 2 ? NULL : (char *)realloc(b, cap * 2);     /* wasm32: twice the size may not fit */
 #ifndef FMN_MT
       if (nb == NULL) { free(b); FMN_FS(close)(fd); fflush(stdout); fputs("out of memory\n", stderr); exit(1); }
 #else

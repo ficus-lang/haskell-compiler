@@ -61,7 +61,7 @@ static void fmn_pool_block(void) {
   if (n > 16) n = 16;
   block = malloc((n + 1) * FMN_SLAB_BYTES);
   if (block == NULL && n > 1) { n = 1; block = malloc(2 * FMN_SLAB_BYTES); }
-  if (block == NULL) abort();
+  if (block == NULL) fmn_oom();
   s = (fmn_slab *)(((uintptr_t)block + FMN_SLAB_BYTES - 1) & ~(uintptr_t)(FMN_SLAB_BYTES - 1));
   s->next = fmn_pool_blocks; s->block = block; fmn_pool_blocks = s;
   fmn_pool_pages = (unsigned char *)s; fmn_pool_pages_end = fmn_pool_pages + n * FMN_SLAB_BYTES;

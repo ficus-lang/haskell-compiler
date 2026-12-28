@@ -7,7 +7,12 @@
  *     list with one exchange, so there is no ABA); the owner drains it when one of its class lists is empty;
  *   - every heap is on a global list (taken under a lock when a thread makes its first slab), so the slabs of a thread that ended stay
  *     reachable: its cells may still be held by other threads, and frees of them still go to its remote list. They are given back by
- *     fmn_mt_pool_release_all, when every thread is done. */
+ *     fmn_mt_pool_release_all, when every thread is done.
+ * ALLOC-FIX: the link of a remote list is the cell's second word (below). With 4 byte pointers that is the header's tag, nptr and class byte,
+ * which the owner still needs, so threads need 8 byte pointers. wasm32 without threads may have this text (FIRMIANA_MT=1): no cell is remote. */
+#if !defined(__wasm__) || defined(__wasm_atomics__)
+FMN_STATIC_ASSERT(sizeof(void *) >= sizeof(fmn_hdr), threads_need_8_byte_pointers);
+#endif
 static void fmn_heap_free_slabs(fmn_heap *h) {
   while (h->slabs != NULL) { fmn_slab *s = (fmn_slab *)h->slabs; h->slabs = s->next; free(s->block); }
   h->nslabs = 0; h->remote = NULL;
