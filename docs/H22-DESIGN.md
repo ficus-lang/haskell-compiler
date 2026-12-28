@@ -101,12 +101,13 @@ Evaluation is **stuck**, and the candidate is abandoned, on:
 
 | budget | default | switch |
 |---|---|---|
-| steps per candidate | 10^7 | `FIRMIANA_CTE_STEPS` |
-| steps per build | 10^8 | `FIRMIANA_CTE_TOTAL` |
+| steps per candidate | 100,000 | `FIRMIANA_CTE_STEPS` |
+| steps per build | 3,000,000 | `FIRMIANA_CTE_TOTAL` |
 | live cells per candidate | 4 M | `FIRMIANA_CTE_CELLS` |
 | size of an emitted value, counted as LiftBytes counts | 1 MB | `FIRMIANA_CTE_BYTES` |
 
-These figures are proposals. H22-1 measures the evaluator and sets them for at most about 1 s of extra build time.
+The two step budgets are those of CTE-COST (docs/notes/CTE-COST.md); the other figures were proposals that H22-1 was to measure.
+A value over a budget is computed at run time.
 
 The interpreter is strict, with a step counter in a `State` monad, so a loop only exhausts its budget and the compile
 never hangs. `FIRMIANA_NO_CTE=1` turns the pass off, `FIRMIANA_CTE_STATS=1` prints what was evaluated and each refusal reason,
@@ -381,7 +382,7 @@ H22-0, H22-1 and H22-8 are independent of each other. The others follow the orde
 3. **Width views:** the consuming cast (a′, recommended), or the scoped `withWord64` (b) that the planning chat leaned
    towards [dec 483]?
 4. **Budget defaults:** 10^7 steps per value, 10^8 per build, 1 MB per value. Should they be environment variables or
-   `fmn make` flags?
+   `fmn make` flags? (Now environment variables; the step defaults are 100,000 and 3,000,000, section 2.2.)
 5. **L2 reference:** may a session make the UNROLL only copy of your C in its scratch space, or will you supply one?
 6. **Strided loops:** a RangeGuard style single bound test for `r += bp` loops, as a separate item after H22?
 7. **Timing harness:** merge BENCH-0's harness into `ficus` before H22-9, or let H22-9 carry its own timing script?

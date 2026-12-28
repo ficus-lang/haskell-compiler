@@ -51,10 +51,11 @@ import Firmiana.Mono.Ir
 -- BUDGETS
 
 
--- | H22-2, decided (from H22-1's measurements): 10^6 steps a value, 10^7 a build, 10^6 cells, a depth of 2000 (the C stack of the
--- translated compiler)
+-- | CTE-COST, decided (docs/notes/CTE-COST.md): 100,000 steps a value and 3,000,000 a build, so that a value which is thrown
+-- away costs a build little (before: 10^6 and 10^7). A value over a budget is computed at run time. H22-2: 10^6 cells, a depth
+-- of 2000 (the C stack of the translated compiler)
 defaultBudgets :: Budgets
-defaultBudgets = Budgets 1000000 10000000 1000000 2000
+defaultBudgets = Budgets 100000 3000000 1000000 2000
 
 
 budgetsFromEnv :: IO Budgets
