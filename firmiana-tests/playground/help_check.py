@@ -12,7 +12,8 @@ import argparse, os, re, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 W = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
-CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout", "120"]
+CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
+CAP = [CAPPED, "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout", "120"]
 checks = failed = 0
 
 

@@ -28,8 +28,9 @@ import run as cterun  # noqa: E402
 
 TESTS = os.path.dirname(HERE)
 RUN3 = os.path.join(TESTS, "effects3", "ref", "run3.js")
-CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout", "600"]
-CAPRUN = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "--", "timeout", "300"]
+CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
+CAP = [CAPPED, "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout", "600"]
+CAPRUN = [CAPPED, "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "--", "timeout", "300"]
 BASE = ["-std=c99", "-ffp-contract=off", "-w"]
 LIBS = ["-lm", "-lpthread"]
 SAN = ["-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-DFMN_NO_POOL", "-DFMN_CHECK", "-DFMN_DROP_ALL"]

@@ -12,7 +12,7 @@
 #   must equal elm0193's JS under node for the same program with A annotated (ref/A.elm), which elm0193 compiles.
 R=$(cd "$(dirname "$0")/../../.." && pwd); H=$(cd "$(dirname "$0")" && pwd); SP_REPO=$H/../..; . "$H/../safepath.sh"
 NEW=$(realpath "$1"); EH=$(realpath "$2"); W=$(realpath -m "$3"); OLD=$R/bin/elm0193; UP=$R/bin/elm0194
-CAP=(systemd-run --user --scope --quiet -p MemoryMax=4G -p MemorySwapMax=0 timeout -k 5 60)
+CAP=("$H/../capped" --user --scope --quiet -p MemoryMax=4G -p MemorySwapMax=0 timeout -k 5 60)
 mkdir -p "$W"; fail=0; n=0
 build() { # elm dir out log   (elm.json takes the compiler's own version: elm0194 refuses 0.19.3)
   local ver; ver=$("$1" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | tail -1); [ -n "$ver" ] || ver=0.19.3

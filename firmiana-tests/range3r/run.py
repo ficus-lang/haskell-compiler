@@ -36,7 +36,8 @@ main =
 """
 
 
-def cap(sec): return ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout", str(sec)]
+CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
+def cap(sec): return [CAPPED, "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout", str(sec)]
 
 
 def compile_c(elm, home, work, name, tag, src, env_extra=None, flags=("--rc",), out="main.c"):

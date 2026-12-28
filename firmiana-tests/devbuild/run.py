@@ -23,7 +23,8 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, RUNALL)
 import run_all      # noqa: E402  (normalize_c)
 
-CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "timeout", "-k", "5"]
+CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
+CAP = [CAPPED, "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "timeout", "-k", "5"]
 NOTE = "Development build:"
 N = 5000
 
@@ -149,7 +150,7 @@ def compilers(a, t, tmp):
         env["PATH"] = bins
         if cc: env["CC"] = cc
         out = os.path.join(bins, "prog")
-        p = subprocess.run([shutil.which("systemd-run")] + CAP[1:-3] + [shutil.which("timeout"), "120", a.elm, "make", src, "--output=" + out, *flags],
+        p = subprocess.run([CAPPED] + CAP[1:-3] + [shutil.which("timeout"), "120", a.elm, "make", src, "--output=" + out, *flags],
                            cwd=d, env=env, capture_output=True, text=True)
         used = sorted(set(open(log).read().split())) if os.path.exists(log) else []
         t.check("C compiler, " + name, p.stdout + p.stderr if p.returncode else None if used == [want] else "ran %s, not %s" % (used, want))

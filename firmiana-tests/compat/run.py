@@ -29,8 +29,9 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(HERE, ".."))
 import jsid_diff      # noqa: E402
 
+CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
 # compiled test programs run with a memory cap (systemd-run --user --scope, when there is one)
-CAP = ["systemd-run", "--user", "--scope", "--quiet", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"] if shutil.which("systemd-run") else []
+CAP = [CAPPED, "--user", "--scope", "--quiet", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]
 
 # name: (kind, entry directory[, entry module (default Main)[, "gui"]])
 CASES = {"parser100": ("worker", "src"), "dotsrc": ("worker", "."), "workerinit": ("worker", "src"), "polysort": ("worker", "src"),

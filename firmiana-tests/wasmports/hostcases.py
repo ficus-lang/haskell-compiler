@@ -21,7 +21,8 @@ import os, re, shutil, subprocess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DRIVER = os.path.join(HERE, "host_run.mjs")
-CAP = ["systemd-run", "--user", "--scope", "--quiet", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"] if shutil.which("systemd-run") else []
+CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
+CAP = [CAPPED, "--user", "--scope", "--quiet", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]
 SCENARIOS = ["resolve", "reject", "order", "kill", "stale", "sync", "unknown", "stopin"]
 API = ["answer", "errors", "kill", "stale", "same", "two", "unknown", "nohosts", "proxy",     # GUI-R3a
        "dialog", "file", "wrapper-errors", "dialog-kill", "nohosts-wrappers"]     # GUI-R3b

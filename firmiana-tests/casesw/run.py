@@ -22,7 +22,8 @@ SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g", 
 WASI = os.environ.get("WASI_SDK_PATH") or "/opt/wasi-sdk"
 WASM = ["--target=wasm32-wasip1", "--sysroot=" + WASI + "/share/wasi-sysroot", "-std=c99", "-ffp-contract=off", "-O2",
         "-DFMN_NO_BIG_STACK", "-w", "-Wl,--stack-first", "-Wl,-z,stack-size=8388608", "-Wl,--max-memory=4294967296"]
-CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]     # each test program at most 4 GB (a cgroup: ASan and wasmtime reserve far more address space than ulimit -v allows)
+CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
+CAP = [CAPPED, "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]     # each test program at most 4 GB (a cgroup: ASan and wasmtime reserve far more address space than ulimit -v allows)
 
 
 def project(d, name, n, order, ext):

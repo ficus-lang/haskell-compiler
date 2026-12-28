@@ -14,7 +14,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FT = os.path.dirname(HERE)
 WS = os.path.dirname(os.path.dirname(FT))
 DRIVER = os.path.join(FT, "wasmports", "run_wasm.mjs")
-CAP = ["systemd-run", "--user", "--scope", "--quiet", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]
+CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
+CAP = [CAPPED, "--user", "--scope", "--quiet", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]
 PROGRAMS = ["T1aChanDrop", "T1aChannel"]
 BUDGETS = {"default": {}, "steps1": {"FMN_WASM_YIELD_STEPS": "1"}}
 

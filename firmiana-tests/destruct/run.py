@@ -26,7 +26,8 @@ sys.path.insert(0, os.path.join(HERE, "..", "iter"))
 from run import RT, WARN, WS, Run      # noqa: E402
 sys.path.insert(0, HERE); import letgen      # noqa: E402
 
-CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout", "-k", "5", "120"]
+CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
+CAP = [CAPPED, "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout", "-k", "5", "120"]
 NOISE = ("FMN_STATS", "FMN_DROP_ALL", "Compiled in DEV mode")
 ELM_JSON = {"type": "application", "source-directories": ["src"], "elm-version": "0.19.3",
             "dependencies": {"direct": {"elm/core": "1.0.5", "elm/html": "1.0.1", "elm/json": "1.1.4"}, "indirect": {"elm/virtual-dom": "1.0.5"}},
