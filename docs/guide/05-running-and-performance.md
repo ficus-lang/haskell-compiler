@@ -484,6 +484,7 @@ expect: 1 passed, 1 failed, 0 crashed
 
 Limits:
 
-- The expression cannot contain `{-` or `-}`, not even inside a string. Such a test is not run, and nothing warns you.
+- A `{-` or `-}` in the expression without its partner is an error of `fmn test`, also inside a string. For a string,
+  the message shows how to write the text in two parts, for example `"{" ++ "-"`.
 - A test that never ends hangs the run: there is no time limit. Press Ctrl-C to stop it.
 - `EXPECT_CRASH` and `EXPECT_OUTPUT` are not run yet. `fmn test` lists them as not run.
