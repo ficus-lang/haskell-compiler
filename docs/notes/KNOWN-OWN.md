@@ -35,6 +35,21 @@ program without the result of Known:
 
 The growth is what Known always did on this source (170,606 nodes added before the repair, 170,642 after); its result was thrown away.
 
+## The C step in several files
+
+`e1build.py` and `fixedpoint.py` compile the compiler's own C as CS-2 divides it: `FIRMIANA_SPLIT_C=1` makes `--output=x.c` write `x.parts/` beside `x.c`
+(NativeSplit.writeBeside), and `firmiana-tests/t5/ccparts.py` compiles the 32 parts, the kernels and the pages' files (46 files), at most 4 at a time
+(FIRMIANA_CC_JOBS), and measures all compilers together. `x.c` is as before, and the fixed point compares it. `--one-file` or `E1_ONE_FILE=1`: one file.
+
+| the same 118 MB of C, gcc | one file, -O1 | 46 files, -O1 | 46 files, -O2 |
+|---|---|---|---|
+| peak memory, together | 9,963 MB | 1,859 MB | 1,814 MB |
+| elapsed | about 260 s | 73 s | 147 s |
+| the resulting compiler, known15 to C: instructions | 1.665 billion | 1.714 billion (+3.0%) | 1.407 billion (-15.5%) |
+
+At -O1 gcc no longer inlines what is in another file. The step by hand (-O1): three stages equal, 1,853 and 1,857 MB. The builds with clang stay one file:
+winself (-O0) 4,140 MB, pgwasm (-Oz) 6,688 MB, of 10,240 MB; pgpkgs takes pgwasm's module. winself --full (-O1, by hand) was not measured.
+
 ## Every test program, to C, under FMN_STRICT_CHECKS=1
 
 The test folders, bench, targets, corpus/apps, ElmFiccusSamples and compat-try (703 programs): 596 with the C of the compiler before, byte for byte, 11 that fell back
