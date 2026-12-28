@@ -21,13 +21,19 @@ act on it. `fmn test`, the playground and the GUI build start `fmn make`, so the
 - **No loop:** a marked run starts no child. When it is refused it writes to FILE, says nothing and ends; the first process goes on
   with the next group. No exit code has a special meaning, since that of `fmn run` is the program's.
 - **`fmn run`:** the whole command is run again, after stdout is the program's again. The program does not see the variables above.
-- **Known** checks its own result and goes on without it, as before; now the same line is printed, without a second run.
+- **Known** checks its own result and goes on without it, as before; now the same line is printed when the program is accepted, without
+  a second run.
 - **The C generator's** internal errors (`internal: ...`) are treated in the same way, its own rules first. What it says about a program that
   it does not support is an error, as before.
 - **Not covered:** ReprCheck (it checks the specializer, which is required) and the JavaScript output, which has none of these passes.
 - With `--report=json` the line is not printed: stderr is JSON there.
 
 Nothing is kept in memory for this, and a compile without a refusal does nothing more than read a few variables.
+
+Measured against elmficINTEG38 (user instructions, the same C). The compiler's own source, `+RTS -N1 -A64m`, two runs each: 342.8 and 343.6
+billion before, 343.1 and 341.6 now; peak memory 2.20 to 2.29 GB before, 2.14 to 2.18 GB now. Do not count with `-xn` and threads: single
+runs differed by 2.4%. fib, takeset, known15, slots: within the spread of the runs. During a second run the first process waits beside the child: it
+collects its garbage first, since the refused build is of no more use.
 
 ## FMN_STRICT_CHECKS=1
 
@@ -46,5 +52,5 @@ With FMN_STRICT_CHECKS=1 the C step of the self-hosted compiler stops: `closed c
 It is not new: elmficINTEG38 falls back in silence too (FIRMIANA_KNOWN_STATS=1: `closed-check-fallback` 1), so the self-hosted compiler is built
 without the result of Known (ListFuse, InlineMatch and KnownAlt stay on). FIRMIANA_KNOWN_CHECK=1 lists 149 errors with three causes: `decoders_1` free in the copies of
 `Builder.Reporting.Task.chain` and in all that calls them, `args` in a lambda of `Firmiana.Mono.ContainerMembers`, `chunk` in the lambda of
-`Firmiana.JsOverlay.console` (its owner's `let` is gone, the lambda in the list still captures it). Until Known is repaired, the steps that build
+`Firmiana.JsOverlay.console`: the checker says that the owner of the lambda does not bind the name (why is not examined yet). Until Known is repaired, the steps that build
 the self-hosted compiler (fixedpoint, devself, winself, pgwasm, pgpkgs) fail, as the switch means them to.
