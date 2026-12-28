@@ -3,8 +3,8 @@
 State: 28 Nov 2026, `elmficR1`. Draft (COMPAT-1). *Unverified* marks claims with no test result behind them.
 
 Short answer: on every corpus run so far, Firmiana accepted and rejected exactly what Elm 0.19.3 did (one typed corpus program is an exception, *unverified* which), and its JavaScript output is Elm's own, apart from the Elm bugs it fixes there (chapter 4, 4.11: a program that sets DOM properties or attributes gets setter guards). The C
-backend gives Elm's results for pure and library code, apart from the deviations below, but cannot yet run browser,
-HTTP or file programs.
+backend gives Elm's results for pure and library code, apart from the deviations below. Browser and HTTP programs build
+as WebAssembly pages, not as native programs, and `elm/file` works only in a page (0.3).
 
 ## 0.1 Four measures
 
@@ -76,5 +76,5 @@ All optional.
 - `.fmn` files beside `.elm`; native programs through C99, reference counted, no garbage collector.
 - 64 bit `Int`, sized integers `Int8` to `Word64` and `Float32`, `Bitwise64`, and `Vector` (chapter 3).
 - Attached functions and `derive` for `compare`, `hash`, `toString` and enumeration (chapter 2).
-- `Concurrent` (lightweight processes, C and JS).
+- `Concurrent` (lightweight processes: C, WebAssembly and JavaScript; chapter 8).
 - Syntax: `1_000_000`, `-1 ->` patterns, `[a]` for `List a`.

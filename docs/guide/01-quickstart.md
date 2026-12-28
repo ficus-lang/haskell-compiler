@@ -118,7 +118,8 @@ fmn make src/Hello.fmn --optimize --output=hello
 `--optimize` refuses programs that use `Debug`.
 
 Which C compiler is used? A development build uses `$CC` (an environment variable that names a compiler) if it is set,
-else `tcc`, `clang` or `gcc`, the first one it finds (`tcc` is by far the fastest compiler). A production build uses
+else `tcc`, `clang` or `gcc`, the first one it finds (`tcc` is by far the fastest compiler; a program that starts processes, chapter 8, or has C files of its
+own, chapter 7, takes clang or gcc before `tcc`). A production build uses
 `$CC`, else `cc`. Add `--cc=clang` to pick a different compiler, or `--debug` to build with `-O0 -g` (no optimisation,
 with information for a debugger). `--output=hello.c` writes only the C, of the production build (with `--dev`, of the
 development build).
