@@ -1,0 +1,55 @@
+module Main exposing (main)
+
+import Cli
+import Concurrent exposing (Exit(..))
+import Console
+import Io
+import Task exposing (Task)
+
+
+sumTo : Int -> Int -> Int
+sumTo n acc =
+    if n == 0 then
+        acc
+
+    else
+        sumTo (n - 1) (acc + n)
+
+
+work : Int -> Task x Int
+work n =
+    Task.succeed ()
+        |> Task.map (\_ -> sumTo n 0)
+
+
+total : Exit Never Int -> Int
+total exit =
+    case exit of
+        Done n ->
+            n
+
+        _ ->
+            0
+
+
+-- start both first, then wait for each: in a native program they run at the same time
+run : Task Io.Error Int
+run =
+    Concurrent.spawn (work 1000000)
+        |> Task.andThen
+            (\first ->
+                Concurrent.spawn (work 2000000)
+                    |> Task.andThen
+                        (\second ->
+                            Task.map2 (\a b -> total a + total b)
+                                (Concurrent.await first)
+                                (Concurrent.await second)
+                        )
+            )
+        |> Task.andThen (\sum -> Console.printLine (String.fromInt sum))
+        |> Task.map (\_ -> 0)
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString run

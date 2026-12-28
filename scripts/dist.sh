@@ -46,7 +46,7 @@ install -m755 "$BIN" "$STAGE/$NAME/bin/fmn"
 strip "$STAGE/$NAME/bin/fmn" 2>/dev/null || true
 # the guide chapters that ship (00-compatibility.md is a stale draft); the test markers of the examples are left out
 mkdir "$STAGE/$NAME/docs/guide"
-for f in docs/guide/0[1-7]-*.md; do sed '/^<!-- guide/d' "$f" > "$STAGE/$NAME/docs/guide/$(basename "$f")"; done
+for f in docs/guide/0[1-8]-*.md; do sed '/^<!-- guide/d' "$f" > "$STAGE/$NAME/docs/guide/$(basename "$f")"; done
 cp LICENSE "$STAGE/$NAME/LICENSE"
 # FFI-GUIDE, FFI-inc: the header of a C shim; fmn passes this folder to the C compiler (terminal/src/FfiInclude.hs)
 mkdir -p "$STAGE/$NAME/share/firmiana/include"

@@ -1,0 +1,46 @@
+module Main exposing (main)
+
+import Dict exposing (Dict)
+import Vector exposing (Vector)
+
+
+-- the fast form: take the Vector out of the Dict, so that it has one holder, then push
+add : Int -> Int -> Dict Int (Vector Int) -> Dict Int (Vector Int)
+add k i d =
+    case Dict.get k d of
+        Just v ->
+            let
+                d1 =
+                    Dict.insert k Vector.empty d
+            in
+            Dict.insert k (Vector.push i v) d1
+
+        Nothing ->
+            d
+
+
+fill : Int -> Dict Int (Vector Int) -> Dict Int (Vector Int)
+fill i d =
+    if i >= 1000 then
+        d
+
+    else
+        fill (i + 1) (add (modBy 2 i) i d)
+
+
+report : () -> ()
+report _ =
+    let
+        d =
+            fill 0 (Dict.fromList [ ( 0, Vector.empty ), ( 1, Vector.empty ) ])
+    in
+    Debug.log "lengths" (List.map Vector.length (Dict.values d)) |> always ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

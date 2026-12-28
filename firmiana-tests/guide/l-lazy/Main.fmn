@@ -1,0 +1,22 @@
+module Main exposing (main)
+
+import Lazy exposing (Lazy)
+
+
+slow : Lazy Int
+slow =
+    Lazy.makeLazy (\_ -> Debug.log "computing" (6 * 7))
+
+
+report : () -> ()
+report _ =
+    Debug.log "twice" (Lazy.lazyValue slow + Lazy.lazyValue slow) |> always ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

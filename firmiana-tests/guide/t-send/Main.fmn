@@ -1,0 +1,68 @@
+module Main exposing (main)
+
+import Cli
+import Concurrent exposing (Exit(..))
+import Console
+import Io
+import Task exposing (Task)
+
+
+type Command
+    = Add Int
+    | Say String
+    | Stop
+
+
+-- a process that keeps a running total: it takes one message, acts on it, and calls itself for the next
+counter : Int -> Concurrent.Mailbox Command -> Task Io.Error Int
+counter total box =
+    Concurrent.receive box
+        |> Task.andThen
+            (\command ->
+                case command of
+                    Add n ->
+                        counter (total + n) box
+
+                    Say text ->
+                        Console.printLine (text ++ " " ++ String.fromInt total)
+                            |> Task.andThen (\_ -> counter total box)
+
+                    Stop ->
+                        Task.succeed total
+            )
+
+
+run : Task Io.Error Int
+run =
+    Concurrent.spawnWith (counter 0)
+        |> Task.andThen
+            (\pid ->
+                let
+                    to =
+                        Concurrent.address pid
+                in
+                Concurrent.send to (Add 1)
+                    |> Task.andThen (\_ -> Concurrent.send to (Add 2))
+                    |> Task.andThen (\_ -> Concurrent.send to (Say "so far"))
+                    |> Task.andThen (\_ -> Concurrent.send to (Add 3))
+                    |> Task.andThen (\_ -> Concurrent.send to Stop)
+                    |> Task.andThen (\_ -> Concurrent.await pid)
+            )
+        |> Task.andThen
+            (\exit ->
+                case exit of
+                    Done total ->
+                        Console.printLine ("total " ++ String.fromInt total)
+
+                    Failed error ->
+                        Console.printLine (Io.errorToString error)
+
+                    Killed ->
+                        Console.printLine "killed"
+            )
+        |> Task.map (\_ -> 0)
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString run

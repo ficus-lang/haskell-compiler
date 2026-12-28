@@ -1,0 +1,50 @@
+module Main exposing (main)
+
+import Cli
+import Concurrent exposing (Exit(..))
+import Console
+import Io
+import Task exposing (Task)
+
+
+-- the sum of the numbers from 1 to n, added to acc
+sumTo : Int -> Int -> Int
+sumTo n acc =
+    if n == 0 then
+        acc
+
+    else
+        sumTo (n - 1) (acc + n)
+
+
+-- a task that does the sum when it runs
+work : Int -> Task x Int
+work n =
+    Task.succeed ()
+        |> Task.map (\_ -> sumTo n 0)
+
+
+show : Exit Never Int -> String
+show exit =
+    case exit of
+        Done total ->
+            String.fromInt total
+
+        Failed _ ->
+            "failed"
+
+        Killed ->
+            "killed"
+
+
+run : Task Io.Error Int
+run =
+    Concurrent.spawn (work 1000000)
+        |> Task.andThen Concurrent.await
+        |> Task.andThen (\exit -> Console.printLine (show exit))
+        |> Task.map (\_ -> 0)
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString run

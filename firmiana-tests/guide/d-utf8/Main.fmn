@@ -1,0 +1,39 @@
+module Main exposing (main)
+
+import Platform
+import Utf8
+import Vector
+import Word8
+
+
+report : () -> ()
+report _ =
+    let
+        bytes =
+            Utf8.encode "hé😀"
+
+        _ =
+            Debug.log "byte count" (Vector.length bytes)
+
+        _ =
+            Debug.log "bytes" (List.map Word8.toInt (Vector.toList bytes))
+
+        _ =
+            Debug.log "decoded" (Utf8.decode bytes)
+
+        bad =
+            Vector.fromList (List.map Word8.fromInt [ 104, 105, 255, 33 ])
+
+        _ =
+            Debug.log "bad bytes" (Utf8.decode bad)
+    in
+    ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

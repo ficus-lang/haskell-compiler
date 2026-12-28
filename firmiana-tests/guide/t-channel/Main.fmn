@@ -1,0 +1,64 @@
+module Main exposing (main)
+
+import Concurrent
+import Task exposing (Task)
+
+
+type alias Model =
+    { inbox : Maybe (Concurrent.Channel Int)
+    , total : Int
+    }
+
+
+type Msg
+    = Opened (Concurrent.Channel Int)
+    | Started
+    | Got Int
+
+
+-- what the process does: send three numbers, one after another
+sender : Concurrent.Address Int -> Task x ()
+sender to =
+    Concurrent.send to 1
+        |> Task.andThen (\_ -> Concurrent.send to 2)
+        |> Task.andThen (\_ -> Concurrent.send to 3)
+
+
+init : () -> ( Model, Cmd Msg )
+init _ =
+    ( { inbox = Nothing, total = 0 }, Task.perform Opened Concurrent.channel )
+
+
+update : Msg -> Model -> ( Model, Cmd Msg )
+update msg model =
+    case msg of
+        Opened inbox ->
+            ( { model | inbox = Just inbox }
+            , Concurrent.spawn (sender (Concurrent.toAddress inbox))
+                |> Task.perform (\_ -> Started)
+            )
+
+        Started ->
+            ( model, Cmd.none )
+
+        Got n ->
+            let
+                total =
+                    Debug.log "total" (model.total + n)
+            in
+            ( { model | total = total }, Cmd.none )
+
+
+subscriptions : Model -> Sub Msg
+subscriptions model =
+    case model.inbox of
+        Just inbox ->
+            Concurrent.listen inbox Got
+
+        Nothing ->
+            Sub.none
+
+
+main : Program () Model Msg
+main =
+    Platform.worker { init = init, update = update, subscriptions = subscriptions }
