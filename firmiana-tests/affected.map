@@ -84,6 +84,7 @@ runtime/fmn_wasm_dom*.js : @jsrt wasm-ports wasmyield webhtml webhttp webfile gu
 runtime/fmn_wasm_*.js : @jsrt wasm-ports wasmyield webhtml webhttp webfile guir5 site     # the reactor's shim and DOM glue (WASM-yield)
 runtime/fmn_lazy.js : lazy1 @jsrt site     # LAZY-1b: the JavaScript cells
 runtime/fmn_vector_view.js : @jsrt vecview site     # H22-8: the JavaScript views
+runtime/fmn_utf8.js : @jsrt utf8 site     # UTF8: the JavaScript kernels
 runtime/*.js : @jsrt site
 runtime/test* runtime/gen_* runtime/fdlibm_diff* : runtime effects-e2 effects-e3 site
 runtime/fmn_ffi.h : @c eco-native guide site     # FFI-GUIDE: the guide's shims are compiled against it
@@ -209,6 +210,7 @@ firmiana-tests/lazy1/** : lazy1 t1c2
 firmiana-tests/bitops/** : bitops     # BITOPS
 firmiana-tests/successflush/** : successflush     # FLUSH
 firmiana-tests/vecview/** : vecview     # H22-8
+firmiana-tests/utf8/** : utf8     # UTF8
 firmiana-tests/vecops/** : vecops     # VEC-OPS
 firmiana-tests/lazyrc/** : rcfaults
 firmiana-tests/iter/** : iter k4 goldens     # k4/run.py imports iter/run.py

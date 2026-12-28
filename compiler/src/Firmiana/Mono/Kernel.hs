@@ -30,6 +30,7 @@ import qualified Firmiana.Mono.Sized as Sized
 import Firmiana.Mono.WebMisc (webKernels)
 import Firmiana.Mono.BrowserFx (browserFxKernels)
 import Firmiana.Mono.VecView (viewKernels)
+import Firmiana.Mono.Utf8 (utf8Kernels, utf8KernelId)
 
 
 -- Firmiana, stage (iii) slice 1: the kernel table (decision A2).
@@ -106,6 +107,7 @@ arityTable =
     , ("elm/core:Platform.Cmd.none", 0), ("elm/core:Platform.Sub.none", 0)
     ]
     ++ jsonKernels ++ bytesKernels ++ regexKernels ++ [ (vectorKernelId n, k) | (n, k, _) <- vectorKernels ++ viewKernels ]     -- H22-8: the views
+    ++ [ (utf8KernelId n, k) | (n, k, _) <- utf8Kernels ]      -- UTF8: the module Utf8 (Firmiana.Mono.Utf8)
     ++ [ (n, k) | (n, k, _) <- effectKernels ]      -- E1: the scheduler and platform kernels (Firmiana.Mono.Effects)
     ++ [ (concKernelId n, k) | (n, k, _) <- concKernels ]      -- T1a: Concurrent (Firmiana.Mono.Concurrent)
     ++ [ (lazyKernelId n, k) | (n, k, _) <- lazyKernels ]      -- LAZY-1a: Lazy (Firmiana.Mono.Lazy)
@@ -263,6 +265,7 @@ sigTable =
       ]
       ++ [ (n, replicate k 's') | (n, k) <- scalarKernels ]
       ++ [ (vectorKernelId n, sig) | (n, _, sig) <- vectorKernels ++ viewKernels ]     -- H22-8 (Firmiana.Mono.VecView)
+      ++ [ (utf8KernelId n, sig) | (n, _, sig) <- utf8Kernels ]     -- UTF8: all borrowed
       ++ [ (n, sig) | (n, _, sig) <- effectKernels ]
       ++ [ (concKernelId n, sig) | (n, _, sig) <- concKernels ]
       ++ [ (lazyKernelId n, sig) | (n, _, sig) <- lazyKernels ]     -- LAZY-1a: the closure is stored, the cell borrowed

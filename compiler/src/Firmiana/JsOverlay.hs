@@ -27,6 +27,7 @@ import qualified Firmiana.Mono.Overlay as Overlay
 import qualified Firmiana.Mono.Io as Io
 import qualified Firmiana.Mono.FileSystem as FileSystem
 import qualified Firmiana.Mono.Stdin as Stdin
+import qualified Firmiana.Mono.Utf8 as Utf8
 import qualified Firmiana.Mono.HostApi as HostApi
 import qualified Firmiana.Mono.HostServices as HostServices
 import Firmiana.Mono.Embed (embedFiles)
@@ -54,7 +55,7 @@ data JsOverlay =
 
 jsOverlays :: [JsOverlay]
 jsOverlays =
-  concurrent : lazy : map sizedInt sizedInts ++ [ word64, int64, bitwise64, bits_, bitsInt, float32, float64, vector, vectorWords ] ++ [ cli, console, clock, ioModule, fileSystem, host ]
+  concurrent : lazy : map sizedInt sizedInts ++ [ word64, int64, bitwise64, bits_, bitsInt, float32, float64, vector, vectorWords, utf8 ] ++ [ cli, console, clock, ioModule, fileSystem, host ]
   ++ [ plain "Step" IterOverlay.stepFileName IterOverlay.stepSource, plain "Iter" IterOverlay.iterFileName IterOverlay.iterSource
      , plain "LList" IterOverlay.llistFileName IterOverlay.llistSource ]
   -- GUI-R3b: the wrappers of Firmiana.Host (Firmiana.Mono.HostServices); Make writes them only when elm.json lists elm/json
@@ -281,6 +282,24 @@ vectorWords =
     , joBefore = before
     , joKernels = [ (k, RuntimeWith cs e) | (k, cs, e) <- ks ]
     }
+
+-- UTF8: the module Utf8 (Firmiana.Mono.Utf8), on the runtime file of the Vector row; `encode` makes a vector of the kind u8
+utf8 :: JsOverlay
+utf8 =
+  let (_, _, _, _, rid, rt, before, _) = JsVector.vectorRow
+      chunks = [ JsVector.kindChunk "u8", ("fmn_utf8.js", Utf8.utf8JsRuntime, []) ]
+  in
+  JsOverlay
+    { joModule = "Utf8"
+    , joFile = Utf8.utf8FileName
+    , joSource = Utf8.utf8Source
+    , joMarker = Just Utf8.utf8Marker
+    , joRuntimeId = rid
+    , joRuntime = rt
+    , joBefore = before
+    , joKernels = [ (k, RuntimeWith chunks ("_FmnU8_" ++ k)) | (k, _, _) <- Utf8.utf8Kernels ]
+    }
+
 
 -- IO-a (docs/IO-DESIGN.md IO-D14): the runtime owned modules Cli and Console (overlay/Cli.fmn, overlay/Console.fmn); their externs are
 -- the twins of runtime/fmn_io.js, which needs the scheduler's kernels (reached through Task.succeed)

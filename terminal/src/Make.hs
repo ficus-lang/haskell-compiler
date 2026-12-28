@@ -39,6 +39,7 @@ import Firmiana.Mono.CGen.Pieces (CText(..))
 import qualified Firmiana.Mono.CGen.Pieces as Pieces
 import qualified Firmiana.Timings as Timings
 import qualified Firmiana.Mono.VecView as VecView
+import qualified Firmiana.Mono.Utf8 as Utf8
 import qualified Firmiana.Mono.Stdin as Stdin
 import qualified Firmiana.Mono.WebHttp as WebHttp
 import qualified Firmiana.Mono.WebFile as WebFile
@@ -858,6 +859,7 @@ writeOverlay root =
       writeFile (dir FP.</> Overlay.vectorFileName) Overlay.vectorSource
       Dir.createDirectoryIfMissing True (FP.takeDirectory (dir FP.</> VecView.wordsFileName))
       writeFile (dir FP.</> VecView.wordsFileName) VecView.wordsSource     -- H22-8: Vector.Words (compiled only when imported)
+      writeFile (dir FP.</> Utf8.utf8FileName) Utf8.utf8Source     -- UTF8: Utf8 (compiled only when imported)
       mapM_ (\(n, src) -> writeFile (dir FP.</> n) src) Overlay.bitsSources     -- BITOPS
       writeFile (dir FP.</> Conc.concFileName) Conc.concSource     -- T1a: the Concurrent module (Firmiana.Mono.Concurrent)
       writeFile (dir FP.</> Lazy.lazyFileName) Lazy.lazySource     -- LAZY-1a: the Lazy module (Firmiana.Mono.Lazy)

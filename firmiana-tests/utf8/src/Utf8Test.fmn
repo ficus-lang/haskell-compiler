@@ -1,0 +1,257 @@
+module Utf8Test exposing (main)
+
+{-| UTF8 (docs/notes/UTF8.md): Utf8.encode and Utf8.decode on the cases that run.py writes into Cases.fmn, one output line per case;
+run.py builds the expected lines with Python's strict decoder and encoder. Then fixed cases that need the program's own values: half
+characters (from slices and Char.fromCode), views, a vector of which an older version is decoded, constants, large texts.
+-}
+
+import Cases
+import Console
+import Task
+import Utf8
+import Vector exposing (Vector)
+import Word8 exposing (Word8)
+
+
+hexDigit : Int -> Int
+hexDigit c =
+    if c >= 97 then
+        c - 87
+
+    else
+        c - 48
+
+
+pushHex : List Char -> Vector Word8 -> Vector Word8
+pushHex chars v =
+    case chars of
+        hi :: lo :: rest ->
+            pushHex rest (Vector.push (Word8.fromInt (16 * hexDigit (Char.toCode hi) + hexDigit (Char.toCode lo))) v)
+
+        _ ->
+            v
+
+
+bytesOfHex : String -> Vector Word8
+bytesOfHex text =
+    pushHex (String.toList text) Vector.empty
+
+
+nibble : Int -> String
+nibble n =
+    String.slice n (n + 1) "0123456789abcdef"
+
+
+byteHex : Word8 -> String
+byteHex b =
+    nibble (Word8.toInt b // 16) ++ nibble (modBy 16 (Word8.toInt b))
+
+
+hexOf : Vector Word8 -> String
+hexOf v =
+    String.concat (List.map byteHex (Vector.toList v))
+
+
+codes : String -> String
+codes text =
+    String.join "." (List.map (\c -> String.fromInt (Char.toCode c)) (String.toList text))
+
+
+textOfCodes : String -> String
+textOfCodes line =
+    if line == "" then
+        ""
+
+    else
+        String.fromList (List.map (\n -> Char.fromCode (Maybe.withDefault 0 (String.toInt n))) (String.split "." line))
+
+
+result : Result Int String -> String
+result r =
+    case r of
+        Ok text ->
+            "ok " ++ codes text ++ " " ++ String.fromInt (String.length text)
+
+        Err offset ->
+            "err " ++ String.fromInt offset
+
+
+{-| The bytes are printed after the decoding and the encoding: neither changes its argument.
+-}
+decodeLine : String -> String
+decodeLine hex =
+    let
+        v =
+            bytesOfHex hex
+
+        r =
+            Utf8.decode v
+
+        again =
+            case r of
+                Ok text ->
+                    " " ++ hexOf (Utf8.encode text)
+
+                Err _ ->
+                    ""
+    in
+    result r ++ again ++ " | " ++ hexOf v
+
+
+encodeLine : String -> String
+encodeLine line =
+    let
+        text =
+            textOfCodes line
+
+        bytes =
+            Utf8.encode text
+
+        back =
+            if Utf8.decode bytes == Ok text then
+                "same"
+
+            else
+                "DIFFERENT"
+    in
+    hexOf bytes ++ " " ++ back ++ " " ++ String.fromInt (String.length text) ++ " " ++ codes text
+
+
+{-| `n` times the byte `a`, then the bytes of the hex text: the offsets around the steps of 8 and 16 bytes of the runtime.
+-}
+longLine : ( Int, String ) -> String
+longLine ( n, hex ) =
+    let
+        v =
+            Vector.append (Vector.repeat n (Word8.fromInt 97)) (bytesOfHex hex)
+    in
+    case Utf8.decode v of
+        Ok text ->
+            "ok " ++ String.fromInt (String.length text) ++ " " ++ String.fromInt (Vector.length (Utf8.encode text))
+
+        Err offset ->
+            "err " ++ String.fromInt offset
+
+
+halfLine : String -> String
+halfLine text =
+    let
+        bytes =
+            Utf8.encode text
+    in
+    hexOf bytes ++ " " ++ result (Utf8.decode bytes) ++ " " ++ String.fromInt (String.length text)
+
+
+{-| Half characters, made from an emoji by slices and by Char.fromCode (a surrogate literal is refused in a build to C). The emoji is
+given as an argument, so that one list is made at run time and one may be folded by the compiler. run.py has the same list as UTF-16
+code units (HALVES), in the same order.
+-}
+halves : String -> List String
+halves emoji =
+    [ String.slice 0 1 emoji
+    , String.slice 1 2 emoji
+    , String.left 1 emoji
+    , String.right 1 emoji
+    , String.dropLeft 1 (emoji ++ "a")
+    , String.dropRight 1 ("ab" ++ emoji)
+    , "x" ++ String.left 1 emoji ++ "y"
+    , String.fromChar (Char.fromCode 0xD800)
+    , String.fromChar (Char.fromCode 0xDFFF)
+    , String.cons (Char.fromCode 0xDC00) "ab"
+    , String.fromList [ 'a', Char.fromCode 0xD800, 'b' ]
+    , String.repeat 30 ("ab" ++ String.left 1 emoji) ++ "cd"
+    ]
+
+
+constantHalves : List String
+constantHalves =
+    halves "\u{1F600}"
+
+
+twice : a -> Vector a
+twice x =
+    Vector.push x (Vector.push x Vector.empty)
+
+
+constantBytes : Vector Word8
+constantBytes =
+    Utf8.encode "h\u{00E9} \u{20AC} \u{1F600}"
+
+
+constantText : Result Int String
+constantText =
+    Utf8.decode constantBytes
+
+
+big : String -> Int -> String
+big piece n =
+    let
+        text =
+            String.repeat n piece
+
+        bytes =
+            Utf8.encode text
+    in
+    case Utf8.decode bytes of
+        Ok back ->
+            String.fromInt (Vector.length bytes)
+                ++ " "
+                ++ String.fromInt (String.length back)
+                ++ (if back == text then
+                        " same"
+
+                    else
+                        " DIFFERENT"
+                   )
+
+        Err offset ->
+            "err " ++ String.fromInt offset
+
+
+ownValues : List String
+ownValues =
+    let
+        long =
+            "x\u{00E9}" ++ String.repeat 40 "abc\u{20AC}\u{1F600} "
+
+        old =
+            Utf8.encode "abc"
+
+        new =
+            Vector.set 0 (Word8.fromInt 255) old
+
+        sliced =
+            Vector.slice 1 7 (Utf8.encode "a\u{00E9}\u{20AC}b")
+    in
+    [ "view " ++ hexOf (Utf8.encode (String.dropLeft 1 long))
+    , "view2 " ++ result (Utf8.decode (Utf8.encode (String.dropLeft 200 long)))
+    , "old " ++ result (Utf8.decode old) ++ " new " ++ result (Utf8.decode new) ++ " " ++ hexOf old ++ " " ++ hexOf new
+    , "slice " ++ hexOf sliced ++ " " ++ result (Utf8.decode sliced)
+    , "any " ++ result (Utf8.decode (twice (Word8.fromInt 65)))
+    , "constant " ++ hexOf constantBytes ++ " " ++ result constantText
+    , "constant again " ++ hexOf constantBytes
+    , "empty " ++ String.fromInt (Vector.length (Utf8.encode "")) ++ " " ++ result (Utf8.decode Vector.empty)
+    , "big ascii " ++ big "abcdefgh ijklmnopqrstuvwxyz\n" 40000
+    , "big mixed " ++ big "a\u{00E9}\u{20AC}\u{1F600} word " 80000
+    ]
+
+
+lines : List String
+lines =
+    List.concat
+        [ List.map decodeLine Cases.byteCases
+        , List.map encodeLine Cases.textCases
+        , List.map longLine Cases.longCases
+        , List.map halfLine (halves (textOfCodes "128512"))
+        , List.map halfLine constantHalves
+        , ownValues
+        ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( (), Task.perform identity (Console.printLine (String.join "\n" lines)) )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

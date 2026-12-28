@@ -1,0 +1,76 @@
+module Utf8 exposing (decode, encode)
+
+{-| Firmiana: the UTF-8 bytes of a `String`, and the `String` of UTF-8 bytes (docs/notes/UTF8.md). The same results in C,
+WebAssembly and JavaScript. Importable from `.fmn` modules only; a module `Utf8` of the project or of a package wins.
+
+    encode : String -> Vector Word8
+    decode : Vector Word8 -> Result Int String
+
+Neither function changes its argument. Each takes time in proportion to the number of bytes and runs in the runtime: there is no
+loop over the characters in the program.
+
+The module is added to the source directories of every build (Firmiana.Mono.Utf8) and compiled only when it is imported. The bodies
+of `encode`, `scan` and `fromScanned` only give the types: the compiler replaces each by a kernel (runtime/fmn_utf8.h, and in
+JavaScript runtime/fmn_utf8.js).
+
+-}
+
+import Vector exposing (Vector)
+import Word8 exposing (Word8)
+
+
+{-| The UTF-8 bytes of the text. Nothing is added: no byte order mark, no final zero byte. A leading U+FEFF of the text is kept.
+
+Half a character (one of the two UTF-16 units of a character above U+FFFF, for example an emoji: a lone surrogate) has no UTF-8
+form and is written as U+FFFD, the three bytes `EF BF BD`. In C and WebAssembly a text never holds one (`String.slice`, `String.left`
+and `Char.fromCode` give U+FFFD there already); a text of JavaScript can, and is written the same way.
+
+    encode "h\u{00E9}" == Vector.fromList [ Word8.fromInt 104, Word8.fromInt 195, Word8.fromInt 169 ]
+
+-}
+encode : String -> Vector Word8
+encode text =
+    encode text
+
+
+{-| The text of the bytes, or `Err` with the offset of the first byte that does not start a valid UTF-8 sequence, counted from 0:
+the offset that `Io.InvalidUtf8` carries. Overlong forms, encoded surrogates, values above U+10FFFF, a continuation byte on its own
+and a sequence that the end cuts off are not valid. Nothing is repaired and nothing is left out: a byte order mark at the start
+becomes the character U+FEFF.
+
+    decode (encode text) == Ok text     -- for every text without half a character
+
+-}
+decode : Vector Word8 -> Result Int String
+decode bytes =
+    let
+        units =
+            scan bytes
+    in
+    if units >= 0 then
+        Ok (fromScanned units bytes)
+
+    else
+        Err (-1 - units)
+
+
+{-| not exposed: the length in UTF-16 units of the text of the bytes, or `-1 - offset` when they are not UTF-8 (JavaScript: 0 for
+valid bytes, its strings count their own units)
+-}
+scan : Vector Word8 -> Int
+scan bytes =
+    scan bytes
+
+
+{-| not exposed: the text of bytes that `scan` has found valid, with the number of units that it gave
+-}
+fromScanned : Int -> Vector Word8 -> String
+fromScanned units bytes =
+    fromScanned units bytes
+
+
+{-| the marker of the overlay module (Firmiana.Mono.Utf8, Firmiana.JsOverlay): a module `Utf8` of the project has none
+-}
+fmnUtf8Builtin : ()
+fmnUtf8Builtin =
+    ()

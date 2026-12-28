@@ -25,6 +25,7 @@ import qualified Firmiana.Mono.Cell as Cell
 import qualified Firmiana.Mono.FfiMap as FfiMap
 import qualified Firmiana.Mono.VecStore as VecStore
 import qualified Firmiana.Mono.VecView as VecView
+import qualified Firmiana.Mono.Utf8 as Utf8
 import qualified Firmiana.Mono.CGen.ColdStore as ColdStore
 import qualified Firmiana.Mono.CGen.RecCopy as RecCopy
 import Firmiana.Mono.Effects (Direction(..), leafHome, portOf)
@@ -997,6 +998,10 @@ kernelCall info cls name key args =
           vs <- atomsTo info [(c, CRef), (v, vc)]
           return (Cell.cellCall (vs !! 0) (wordMk vc (vs !! 1)) (vc == CRef))
     _ | Just op <- List.stripPrefix "elm/core:Elm.JsArray." name -> jsArrayCall info cls op key args
+    -- UTF8: the kernels of the module Utf8 (Firmiana.Mono.Utf8, runtime/fmn_utf8.h)
+    _ | Just op <- List.stripPrefix Utf8.utf8KernelPrefix name, Just acs <- Utf8.utf8ArgClasses op, length acs == length args ->
+      do  vs <- atomsTo info (zip args acs)
+          return (Utf8.utf8CText op vs)
     -- H22-8: the byte and word views and countBits (Firmiana.Mono.VecView, runtime/fmn_vector_view.h); no element key
     _ | Just op <- List.stripPrefix "elm/core:Vector." name, Just acs <- VecView.viewArgClasses op, length acs == length args ->
       do  vs <- atomsTo info (zip args acs)
