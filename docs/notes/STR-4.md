@@ -58,7 +58,8 @@ also owned, by hand (slice 3). 40,000 steps, ms, whole process:
 | self-hosted compiler on its own source | +0.10% | -2.8% |
 
 Outputs and peak memory are the same. The compiler's cycles: +2.7% and -2.2% in two pairs, undecided. A long string that is kept can hold
-twice its length, like a Vector.
+four times its length: a view that takes over its text's block keeps the block while it is a quarter of it or more (STR-4-REVIEW,
+finding 3; `fmn_sg_open`), and nothing gives the rest back until the text is copied.
 
 ## STR-3 invariants that change
 
@@ -106,6 +107,8 @@ Still quadratic:
   the read. `( k + String.length s, s ++ x )` is linear;
 - `( Tuple.first acc ++ x, Tuple.second acc + 1 )`: `Tuple.first` returns a second owner;
 - a tuple in a tuple, `( ( s, k ), m )`: the inner one is a heap cell;
+- an alias on the tuple, `step x (( s, k ) as p)` with `p` used in another arm: `s` stays lent by `p`, so it is written in front of `x` at
+  every step (STR-4-REVIEW, finding 4);
 - `String.cons`, Dict.update, an accumulator behind the eighth element of a list, an old string kept at *every* step (by design).
 
 | 40,000 steps, ms, whole process, beside another job | slice 2 | slice 3 |
