@@ -1,17 +1,5 @@
 # 2. Functions attached to a type, and constrained type variables
 
-The examples print with `Debug.log`; the `main` that calls `report` is the same in all of them and left out here.
-Output lines are what a run prints on stdout.
-
-A custom type can carry its own functions, called *members*. A function can also say "my type variable `a` must
-have a member `add` of this type".
-Everything is decided at compile time: every call is a direct call, nothing is looked up at run time.
-The syntax is new, so it only adds programs: no Elm 0.19 program changes meaning. It is accepted in `.fmn` files only: a
-`.elm` file follows Elm 0.19.3 and gets Elm's own error with the hint "This is Firmiana syntax; rename the file to .fmn"
-A program that uses it is no longer valid Elm.
-
-## 2.1 Members: the `where` block of a type
-
 <!-- guide: a-money/Main.fmn -->
 ```elm
 type Money
@@ -30,11 +18,6 @@ type Money
             a
 ```
 
-- `where` comes after the last variant, on a later line, indented. The members are aligned under it.
-  A member is an ordinary definition, with or without a signature. It can use the constructors of the type.
-- A member is called with the type name in front: `Money.add`, `Money.zero`. Currying, `|>` and `<<` work as
-  for any function.
-
 <!-- guide: a-money/Main.fmn -->
 ```elm
 total : List Money -> Money
@@ -48,10 +31,34 @@ total: 42
 piped: 11
 ```
 
-(`total` of `[ Money 1, Money 2, Money 39 ]`, and `Money 5 |> Money.add (Money 6) |> Money.toInt`.)
+Here the type `Money` carries three functions of its own: `zero`, `add` and `toInt`. They are called its **members**.
+You call them with the type name in front, as in `Money.add`. The two lines of output are `total` of
+`[ Money 1, Money 2, Money 39 ]`, and `Money 5 |> Money.add (Money 6) |> Money.toInt`.
 
-- Two types of one module may both have a member `zero`. A member may have the name of a top level function:
-  the names live in different places, and `zero` alone still means the top level one.
+This chapter shows members, and then functions that work for any type that has the members they need. Such a function
+says "my **type variable** `a` (the `a` in `List a`) must have a member `add` of this type". That is a **constraint**.
+
+Everything is decided at **compile time** (when `fmn` builds the program, not when it runs). Every call is a direct call:
+nothing is looked up while the program runs.
+
+The syntax is new, so it only adds programs: no Elm 0.19 program changes meaning. It is accepted in `.fmn` files only
+(Firmiana's own source files). A `.elm` file follows Elm 0.19.3 and gets Elm's own error with the hint "This is Firmiana
+syntax; rename the file to .fmn". A program that uses the syntax is no longer valid Elm.
+
+The examples print with `Debug.log`, which prints a label and a value. The `main` that calls `report` is the same in all
+of them and left out here. Output lines are what a run prints on stdout (the normal output of a program).
+
+## 2.1 Members: the `where` block of a type
+
+The `where` block in the example above follows these rules:
+
+- `where` comes after the last variant (the last choice of the custom type), on a later line, indented. The members are
+  aligned under it. A member is an ordinary definition, with or without a **signature** (the line that gives its type, such
+  as `zero : Money`). It can use the constructors of the type (`Money` is one).
+- A member is called with the type name in front: `Money.add`, `Money.zero`. Currying (giving a function only some of
+  its arguments), `|>` and `<<` work as for any function.
+
+A member may have the same name as a top level function (one defined outside any block):
 
 <!-- guide: a-two-types/Main.fmn -->
 ```elm
@@ -68,9 +75,8 @@ Count.zero: Count 101
 zero: 7
 ```
 
-- **Inside the `where` block** the members of that type are visible by their plain names (also recursively), and
-  there they win over a top level function of the same name. Outside the block write `Money.add`; a bare `add` also
-  works when no other name `add` is in scope (2.2).
+Two types of one module may both have a member `zero`. The names live in different places, and `zero` alone still means
+the top level one.
 
 <!-- guide: a-inside/Main.fmn -->
 ```elm
@@ -80,26 +86,45 @@ zero: 7
             List.foldl add zero ms
 ```
 
-- A type alias cannot have members (two names for one type would share them). Wrap the type instead:
-  `type Meters = Meters Float where ...`. The error is shown in 1.6.
+**Inside the `where` block** the members of that type are visible by their plain names (also recursively, so a member can
+call itself), and there they win over a top level function of the same name. Outside the block write `Money.add`. A bare
+`add` also works when no other name `add` is in scope (2.2).
 
-How `P.f` is resolved, in this order: (1) `P` is a module or an import alias that exposes `f`, exactly as in Elm;
-(2) `P` is a type declared in this module that has the member `f`; (3) `P` is an imported type in scope that has it,
-or `Alias.Type.f` / `Module.Type.f`; (4) otherwise Elm's own "cannot find" error, except that for a type with members
-you get the list of its members (2.6). A local type hides an imported one of the same name.
-Two imported types with one name that both have `f` give an AMBIGUOUS NAME error naming both modules.
+A **type alias** (`type alias Meters = Float`) cannot have members:
+
+<!-- guide-out: n-alias err -->
+```text
+A type alias is only another name for an existing type, so it cannot have
+attached functions of its own. Two names for one type would have to share one
+set of them.
+```
+
+Wrap the type in a custom type instead: `type Meters = Meters Float where ...`.
+
+**How `P.f` is resolved**, that is, how the compiler decides what a name such as `Money.add` means. It tries in this order:
+
+1. `P` is a module or an import alias (the name after `as`) that exposes `f`, exactly as in Elm.
+2. `P` is a type declared in this module that has the member `f`.
+3. `P` is an imported type in scope that has it, or the name is written `Alias.Type.f` or `Module.Type.f`.
+4. Otherwise you get Elm's own "cannot find" error, except that for a type with members you get the list of its members
+   (2.4).
+
+A local type hides an imported one of the same name. Two imported types with one name that both have `f` give an
+AMBIGUOUS NAME error that names both modules.
 
 ## 2.2 Modules: export and import
-
-`module M exposing (Money(..))` exports the type, its constructors **and its members**. `exposing (Money)` exports
-the type and its members, and hides only the constructors. Members cannot be exported one by one.
 
 <!-- guide: a-export/Finance/Money.fmn -->
 ```elm
 module Finance.Money exposing (Money(..), fromInt)
 ```
 
-An importer reaches the members through the type name, or through the module name and the type name:
+This line at the top of a module **exports** the type, its constructors **and its members**: other modules can use them.
+`exposing (Money)` exports the type and its members, and hides only the constructors. Members cannot be exported one by
+one.
+
+An importer (a module that says `import`) reaches the members through the type name, or through the module name and the
+type name:
 
 <!-- guide: a-export/Main.fmn -->
 ```elm
@@ -113,11 +138,9 @@ Money.add: Money 3
 Fm.Money.add: Money 3
 ```
 
-(`Money.add (Money 1) (Money 2)` and `Fm.Money.add (Fm.fromInt 3) Money.zero`.)
+(The two lines are `Money.add (Money 1) (Money 2)` and `Fm.Money.add (Fm.fromInt 3) Money.zero`.)
 `Finance.Money.add` would mean the function `add` of the module `Finance.Money`, not the member:
 there is no shortcut for a module that is named like its type.
-
-The members come with the type, so `exposing (Money)` on the import (no constructors) is enough to write `Money.add`:
 
 <!-- guide: a-import-type/Main.fmn -->
 ```elm
@@ -129,8 +152,10 @@ import Finance.Money exposing (Money, fromInt)
 sum: Money 6
 ```
 
-**A type exported closed keeps its members.** Importers cannot build a `Money` with a constructor, but they can call
-`Money.add`: hiding the constructors does not hide the functions of the type. An importer of the closed type:
+The members come with the type, so `exposing (Money)` on the import (no constructors) is enough to write `Money.add`.
+
+**A type exported closed keeps its members.** "Closed" means exported without its constructors. Here the type is exported
+as `Money`:
 
 <!-- guide-out: a-closed -->
 ```text
@@ -138,11 +163,10 @@ total: Money 3
 add: Money 3
 ```
 
-(`total [ fromInt 1, fromInt 2 ]` and `Money.add (fromInt 1) (fromInt 2)`, the type being exported as `Money`.)
+(`total [ fromInt 1, fromInt 2 ]` and `Money.add (fromInt 1) (fromInt 2)`.) Importers cannot build a `Money` with a
+constructor, but they can call `Money.add`: hiding the constructors does not hide the functions of the type.
 
-**Bare names.** Where Elm would say "I cannot find a variable `add`", a name that is a function attached to a type in
-scope is the function of that type, chosen by the types at the use. A top level function, a local variable or an imported
-name of the same spelling comes first, as in Elm. In the module of `Money`, outside the `where` block:
+**Bare names.** In the module of `Money`, outside the `where` block, this works:
 
 <!-- guide: a-plain-name/Finance/Money.fmn -->
 ```elm
@@ -156,9 +180,14 @@ total =
 total: Money 3
 ```
 
-`Money.add` says the same; write it when the bare name could be unclear to a reader.
-Members also work across packages (the `.elmi` interface carries them), and a constrained function (next section)
-finds the members of a type wherever the type is known, whether its module exported it with `(..)` or not.
+Where Elm would say "I cannot find a variable `add`", a name that is a function attached to a type in scope is the
+function of that type. The types at the use decide which one. A top level function, a local variable or an imported name
+of the same spelling comes first, as in Elm. `Money.add` says the same; write it when the bare name could be unclear to
+a reader.
+
+Members also work across packages (libraries): the compiled interface of a module (its `.elmi` file) carries them. A
+constrained function (next section) finds the members of a type wherever the type is known, whether its module exported
+it with `(..)` or not.
 
 ## 2.3 Constraints: `where` after a signature
 
@@ -172,10 +201,6 @@ sum xs =
     List.foldl add zero xs
 ```
 
-Read: "`sum` works for every type `a` that has a member `zero : a` and a member `add : a -> a -> a`."
-Inside the body `add` and `zero` are plain names. Each use is checked against the type it is used with,
-and the compiler makes one copy of `sum` per type, calling that type's members directly (no run time cost).
-
 <!-- guide-out: c-sum -->
 ```text
 money: Money 6
@@ -183,13 +208,17 @@ vectors: V2 4 6
 empty: Money 0
 ```
 
-(`sum` of three `Money`, of two `V2 Float Float`, and of an empty `List Money`.)
+The three lines are `sum` of three `Money`, of two `V2 Float Float`, and of an empty `List Money`.
+
+Read the signature like this: "`sum` works for every type `a` that has a member `zero : a` and a member
+`add : a -> a -> a`." Inside the body `add` and `zero` are plain names. Each use is checked against the type it is used
+with. The compiler makes one copy of `sum` per type, and each copy calls that type's members directly, so there is no
+cost while the program runs.
 
 Rules:
 
 - **The signature may be left out, or must be complete.** A function without a signature gets its `where` lines
-  inferred: `total xs = sum xs` works and is used at `Money` like `sum` is. A signature that leaves out a `where` line
-  it needs is an error (INCOMPLETE TYPE ANNOTATION, 2.4). Write the signature of a function that others read.
+  **inferred** (worked out by the compiler):
 
 <!-- guide: e-no-signature/Main.fmn -->
 ```elm
@@ -202,8 +231,12 @@ total xs =
 r: T 1
 ```
 
-- `has` is a keyword only on these lines. Each line is `var has member : type`; the lines are aligned under `where`.
-- The variable must occur in the signature's type. Zero-argument members (`zero`) work.
+`total` is used at `Money` like `sum` is. A signature that leaves out a `where` line it needs is an error (INCOMPLETE
+TYPE ANNOTATION, 2.4). Write the signature of a function that others read.
+
+- `has` is a keyword (a reserved word) only on these lines. Each line is `var has member : type`; the lines are aligned
+  under `where`.
+- The variable must occur in the signature's type. Members that take no arguments (`zero`) work.
 - A function that calls a constrained function with its own type variable must repeat the constraints it needs:
 
 <!-- guide: c-chain/Main.fmn -->
@@ -216,8 +249,7 @@ sumPlusZero xs =
     sum [ sum xs, zero ]
 ```
 
-- **Name clashes and `as`.** Elm does not allow shadowing, so a constraint whose member name is already a top level
-  name (or two constraints with one name) must rename it with `as`. The type of the member is unchanged:
+- **Name clashes and `as`.** A constraint may need a name that is taken:
 
 <!-- guide: c-as/Main.fmn -->
 ```elm
@@ -234,13 +266,17 @@ twice: Money 42
 add: 42
 ```
 
-- A constrained function can live in another module or package; the constraint is part of its type in the
-  interface (`c-modules`: `Algebra.sum` used on `Types.Money`).
+Elm does not allow **shadowing** (reusing a name that is already visible). So a constraint whose member name is already a
+top level name (or two constraints with one name) must rename it with `as`. Above, the member `add` is called `plus`
+inside `twice`. The type of the member is unchanged.
+
+- A constrained function can live in another module or package. The constraint is part of its type in the
+  interface (the example `c-modules` uses `Algebra.sum` on `Types.Money`).
 - Elm's `number`, `comparable`, `appendable`, `compappend` are untouched and keep their Elm meaning.
 
 ## 2.4 Errors and their fixes
 
-NO ATTACHED FUNCTION: the type has no attached function of that name. The message names the ones it has and the line to add.
+**NO ATTACHED FUNCTION.** Here `sum [ T 1 ]` is used, and `T` has only `mul` and `zero`:
 
 <!-- guide-out: e-no-member err -->
 ```text
@@ -256,10 +292,11 @@ Add it to the `where` block of `T`:
     add : T -> T -> T
 ```
 
+The type has no attached function (member) of that name. The message names the ones it has and the line to add.
 Fix: add the function to the `where` block of the type (and export the type if it lives in another module).
-ATTACHED FUNCTION MISMATCH is the same with a function of the wrong type (here `T.plus : T -> Int -> T` where
-`T -> T -> T` is needed). The names of the operators (`add`, `sub`, `mul`, `compare`, ...) get their own title,
-OPERATOR FUNCTION WITH THE WRONG TYPE, because `+` and `<` use them (2.5).
+
+**ATTACHED FUNCTION MISMATCH** is the same with a function of the wrong type (here `T.plus : T -> Int -> T` where
+`T -> T -> T` is needed):
 
 <!-- guide-out: e-wrong-type err -->
 ```text
@@ -276,7 +313,10 @@ But `T.plus` has this type:
     T -> Int -> T
 ```
 
-INCOMPLETE TYPE ANNOTATION: generic code uses a constrained function at its own type variable, and its signature does not say so.
+The names of the operators (`add`, `sub`, `mul`, `compare`, ...) get their own title, OPERATOR FUNCTION WITH THE WRONG
+TYPE, because `+` and `<` use them (2.5).
+
+**INCOMPLETE TYPE ANNOTATION.** A function has a type annotation (its signature) and calls `sum` at its own type variable:
 
 <!-- guide-out: e-missing err -->
 ```text
@@ -297,9 +337,9 @@ lines under it:
 Or remove the type annotation: I can work out the `where` lines myself.
 ```
 
-Fix: copy the `where` lines it shows, or remove the signature.
+The signature does not say what `a` must have. Fix: copy the `where` lines it shows, or remove the signature.
 
-NAME CLASH: the name of a `has` line is already a top level name.
+**NAME CLASH.** The name of a `has` line is already a top level name:
 
 <!-- guide-out: e-clash err -->
 ```text
@@ -322,9 +362,13 @@ function another name here with `as`:
 
 A NAME CLASH is also the error for two attached functions of one type with one name ("The `T` type has multiple
 attached `zero` functions").
-Other titles: ATTACHED FUNCTION WITHOUT TYPE ANNOTATION (a function that has to satisfy a `where` line inside its own module
-needs a signature), CYCLIC DEFINITION (two attached functions defined by each other; it names `T.a` and `T.b`, never the
-internal `T$$a`).
+
+Two other titles:
+
+- ATTACHED FUNCTION WITHOUT TYPE ANNOTATION: a function that has to satisfy a `where` line inside its own module needs a
+  signature.
+- CYCLIC DEFINITION: two attached functions are defined by each other. It names them `T.a` and `T.b`, never the internal
+  `T$$a`.
 
 A name that does not exist, written as `Money.plus`, is Elm's NAMING ERROR with the list of the functions the type has:
 
@@ -342,7 +386,7 @@ The `Money` type has these attached functions:
     Money.zero
 ```
 
-UNUSED VARIABLE IN WHERE: a type variable of a `has` line is not in the signature's type, so no use could ever say which type it is.
+**UNUSED VARIABLE IN WHERE.** A type variable of a `has` line is not in the signature's type:
 
 <!-- guide-out: e-unused-var err -->
 ```text
@@ -360,12 +404,11 @@ that function). Here no use of `size` could say what `b` is.
 Use `b` in the type of `size` (an argument or the result), or remove the line.
 ```
 
-Fix: use `b` in the type of the function, or remove the line.
+No use could ever say which type `b` is. Fix: use `b` in the type of the function, or remove the line.
 
 ## 2.5 Operators, built-in types, `derive`, JavaScript, and what is not there
 
-**Operators for your own types.** A type that has the attached functions of `number` (`add`, `sub`, `mul`, `pow`, `neg`,
-`abs`, `fromInt`, `compare`, each with its usual type) works with the number operators:
+**Operators for your own types.**
 
 <!-- guide: o-operator/Main.fmn -->
 ```elm
@@ -377,7 +420,10 @@ Debug.log "r" ( Money 1 + Money 2, Money 5 - Money 7, Money 3 * Money 4 )
 r: (Money 3,Money -2,Money 12)
 ```
 
-A type with only some of them (`Money` with just `add`) is a type error, and the message lists what is missing:
+A type that has the attached functions of `number` (`add`, `sub`, `mul`, `pow`, `neg`, `abs`, `fromInt`, `compare`, each
+with its usual type) works with the number operators, as `Money` does above.
+
+A type with only some of them (`Money` with just `add`) is a type error:
 
 <!-- guide-out: n-operator err -->
 ```text
@@ -392,19 +438,18 @@ This `Money` call produces:
 But (+) only works with Int and Float values.
 ```
 
-Write `Money.add` for such a type, or add the missing functions. `==` keeps working structurally on any type without functions.
+The message lists what is missing. Write `Money.add` for such a type, or add the missing functions. `==` keeps working on
+any type without functions: it compares the two values part by part.
 
-**Built-in types have attached functions too.** `sum [ 1, 2, 3 ]` with the `sum` of 2.3 works and gives `6`: `Int` and `Float` have
-`add` and `zero`.
+**Built-in types have attached functions too.** `sum [ 1, 2, 3 ]` with the `sum` of 2.3 works and gives `6`, because `Int`
+and `Float` have `add` and `zero`:
 
 <!-- guide-out: e-builtin -->
 ```text
 r: 6
 ```
 
-**`derive`.** A line `derive compare, toString` in the `where` block generates those functions from the constructors.
-It works in C and WASM output and is refused in JavaScript output (message DERIVED MEMBERS). It compiles to C
-(`fmn make src/Main.fmn --output=main` and run it: it logs `r: (LT,"Spades")`):
+**`derive`.** You can ask the compiler to write some functions for you:
 
 <!-- guide: n-derive/Main.fmn -->
 ```elm
@@ -420,10 +465,14 @@ type Suit
 r: (LT,"Spades")
 ```
 
-A derived `compare` ignores a hand written `eq`; a type with its own `eq` must write `compare` itself.
+A line `derive compare, toString` in the `where` block generates those functions from the constructors. It works in C and
+WASM (WebAssembly) output and is refused in JavaScript output (message DERIVED MEMBERS). The example compiles to C:
+`fmn make src/Main.fmn --output=main` and run it, and it logs `r: (LT,"Spades")`.
 
-**`where` on local definitions.** Only top level functions and attached functions can have a `where` after the signature;
-the `where` lines of a `let` definition are inferred, and writing them is an error:
+A derived `compare` ignores a hand written `eq` (a member that says when two values are equal). A type with its own `eq`
+must write `compare` itself.
+
+**`where` on local definitions.** A definition inside a `let` cannot have a `where`:
 
 <!-- guide-out: n-local err -->
 ```text
@@ -432,16 +481,28 @@ the `where` lines of a `let` definition are inferred, and writing them is an err
 The type annotation of `twice` is in a `let`, but I got stuck at this `where`:
 ```
 
-**JavaScript output.** Constrained functions work in the JavaScript output too: the `sum` of 2.3 on `Money`, compiled to JavaScript and run under node prints
+Only top level functions and attached functions can have a `where` after the signature. The `where` lines of a `let`
+definition are inferred, and writing them is an error.
+
+**JavaScript output.** Constrained functions work in the JavaScript output too. The `sum` of 2.3 on `Money`, compiled to
+JavaScript and run under node (a program that runs JavaScript), prints:
 
 <!-- guide-out: e-js -->
 ```text
 r: Money 1
 ```
 
-`derive` is the exception (above). Members themselves (without constraints) are ordinary top level functions in the JS output.
+`derive` is the exception (above). Members themselves (without constraints) are ordinary top level functions in the
+JavaScript output.
 
-Also not there: attached functions in `fmn make --docs` output (a doc comment on one is ignored), exporting single
-functions. Not planned: method syntax `x.add(y)`, instances for types you do not own (wrap the type), higher-kinded
-constraints (`Functor`, `Monad`). In the `.types` and `.mono` dumps an attached function shows as `Money$$add`; error
-messages never do.
+Also not there: attached functions in the output of `fmn make --docs` (a doc comment on one is ignored), and exporting
+single functions.
+
+Not planned:
+
+- method syntax `x.add(y)`;
+- instances for types you do not own (saying, from outside, that someone else's type has `add`): wrap the type;
+- higher-kinded constraints (constraints on a type that itself takes a type, such as `Functor`, `Monad`).
+
+In the `.types` and `.mono` dumps (internal listings the compiler can write) an attached function shows as `Money$$add`.
+Error messages never do.
