@@ -1,57 +1,10 @@
 # The intended identity differences of this branch against the build of its merge base (GATES-identity; see
 # identity_expect.py for the format). One line per difference: PROGRAM MODE REASON. Empty after a merge.
 #
-# INTEG-37 (the rename to Firmiana): the reference is P, the last commit before the rename (idref.py), which holds every
-# change of the integration but the names. No difference is intended, and the runtime text is compared too (no RUNTIME line).
+# INTEG-39 (integ/dec39 on ab6883dbc, INTEG-38). Runtime text, cut out of the comparison by the line below: ALLOC-FIX (fmn_oom, sizes that wrapped
+# on wasm32), SMALL-2 (every comparison of two Floats hides an operand from gcc: FMN_F_HIDE, fmn_f_eq) and STR-4 (a string with room, fmn_rt.h).
+* * RUNTIME ALLOC-FIX: fmn_oom and wasm32 sizes; SMALL-2: the Float comparisons; STR-4: strings with room
 #
-# AL-3 changes the memory pool (runtime/fmn_pool.h, fmn_rt.h, fmn_mt_drop.h, fmn_mt_hist.h, fmn_mt_look.h) and nothing in the
-# compiler: the program text is compared in full, the embedded runtime text is cut out.
-#
-# SMALL-1 (fix/small1). Item 1: the Float <=, >, compare of fmn_num.h, fmn_sized.h and the inline compare of CGen/Expr.hs are written
-# with <= and < (gcc 16.2.1 -O2 compiled == beside < wrongly for a NaN, the only case whose output may differ); C of a
-# program with `compare` on two Floats differs outside the runtime text too. Item 4: fmn_mt_ncpu.h, the default number of
-# workers from the affinity mask (MT runtime text). Item 2 (-fno-math-errno) changes the flags of the C compiler, not the C.
-* * RUNTIME AL-3: scattered class lists go into the page bitmaps; SMALL-1: fmn_f_le, fmn_f_gt, fmn_f_cmp, fmn_sz_f32_cmp and the MT default number of workers
-#
-# POST56-FIX: the programs whose C differs through SMALL-1's inline Float compare (CGen/Expr.hs), each read, nothing else differs.
-E2Teardown --rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
-E2Teardown --no-rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
-effects2/E2Teardown --rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
-effects2/E2Teardown --no-rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
-E2Time --rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
-E2Time --no-rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
-effects2/E2Time --rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
-effects2/E2Time --no-rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
-G17a --rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
-G17a --no-rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
-effects2/G17a --rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
-effects2/G17a --no-rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
-nan --rc SMALL-1: the inline Float compare in Nan.six and in Dict.get, Dict.insertHelp (Float keys) is written <=, < instead of ==, <
-nan --no-rc SMALL-1: the inline Float compare in Nan.six and in Dict.get, Dict.insertHelp (Float keys) is written <=, < instead of ==, <
-init2 --rc SMALL-1: the inline Float compare in Dict.insertHelp (Float keys) is written <=, < instead of ==, <
-init2 --no-rc SMALL-1: the inline Float compare in Dict.insertHelp (Float keys) is written <=, < instead of ==, <
-e2review/R6Maps.fmn --rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
-e2review/R6Maps.fmn --no-rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
-e2review/R7OrderA.fmn --rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
-e2review/R7OrderA.fmn --no-rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
-e2review/R7OrderB.fmn --rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
-e2review/R7OrderB.fmn --no-rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
-e2review/R7OrderC.fmn --rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
-e2review/R7OrderC.fmn --no-rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
-e2review/R8Every.fmn --rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
-e2review/R8Every.fmn --no-rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
-e2review/R9Slow.fmn --rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
-e2review/R9Slow.fmn --no-rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
-* * RUNTIME AL-3: scattered class lists go into the page bitmaps
-#
-# ALLOC-FIX changes sizes and messages in the runtime (fmn_rt.h, fmn_pool.h, fmn_mt_*.h, fmn_vector.h, fmn_ustring.h, fmn_url.h, fmn_regex.h, fmn_fs.h,
-# fmn_stdin.h, fmn_ports.h, fmn_runner_input.h) and nothing in the compiler.
-* * RUNTIME ALLOC-FIX: fmn_oom, and sizes that wrapped on wasm32
-# SMALL-1 and SMALL-2 (fix/small2, docs/notes/SMALL-2.md): the comparisons of two Floats hide an operand from gcc (runtime/fmn_num.h,
-# fmn_sized.h, fmn_sort.h, fmn_json.h, fmn_vdom_diff.h; gcc 16.2.1 compiles several comparisons of a NaN wrongly, the only case whose
-# output may differ). C outside the runtime text differs in a program with ==, /= or compare on two Floats: fmn_f_eq, fmn_f_cmp. MT-F4:
-# fmn_mt_ncpu.h, the default number of workers from the affinity mask. -fno-math-errno changes the flags of the C compiler, not the C.
-* * RUNTIME SMALL-1, SMALL-2: the Float comparisons (FMN_F_HIDE, fmn_f_eq) and the MT default number of workers
 # INLINE-1: programs whose C differs from the build of integ/dec38 (rules on against off, the same compiler). ConstLet: a variable that names
 # a top level value is not counted. MapInline: `static inline` on a function that String.map calls directly. In iterbid and itereid the label
 # --no-rc means "no flag", so --rc. With a real --no-rc (a3b-identity, e1p-identity) only wordfreq differs, by the word `inline`.
