@@ -15,6 +15,7 @@ only by the fast loops, their conditions and the copies of helpers. Cases withou
   python3 firmiana-tests/strideguard/run.py --elm BIN --elm-home DIR [--only NAME,..|none] [--gen 0..20] [--wasm] [--mt] [--depth] [--keep]
 At most two programs run at a time. Exit status 1 when a check fails."""
 import argparse, concurrent.futures, os, re, shutil, subprocess, sys, tempfile
+os.environ["FMN_STRICT_CHECKS"] = "1"      # CHECK-FALLBACK: a program that a checker refuses is an error
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "range3r"))

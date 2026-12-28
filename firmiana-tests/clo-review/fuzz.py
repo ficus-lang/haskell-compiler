@@ -10,6 +10,7 @@ the C with the passes are compared with those of each switch (printed when there
 failures since CLO-FIX1.)
 Last line: `clo-fuzz: N ok, M failures, K skipped`."""
 import argparse, concurrent.futures as cf, os, random, re, shutil, subprocess, sys, tempfile
+os.environ["FMN_STRICT_CHECKS"] = "1"      # CHECK-FALLBACK: a program that a checker refuses is an error
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SW = ["NO_CLORET", "NO_CLOSLOTS", "NO_UNBOXC", "NO_INLINEMATCH", "NO_KNOWN_CAPS"]

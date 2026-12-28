@@ -16,6 +16,7 @@ TAKEN is counted in the first binary by a patch of the branch to it. Programs ru
 Exit status 1 when a check fails.
 """
 import argparse, json, os, re, shutil, subprocess, sys, tempfile
+os.environ["FMN_STRICT_CHECKS"] = "1"      # CHECK-FALLBACK: a program that a checker refuses is an error
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..")); import safepath  # noqa: E402

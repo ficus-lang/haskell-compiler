@@ -1,6 +1,6 @@
 module Kernel.IO exposing
     ( Handle, Permissions, CreateProcess, StdStream(..), ProcessHandle, FileLock, SharedExclusive(..), IOMode(..)
-    , getArgs, lookupEnv, setEnv, getExecutablePath, os
+    , getArgs, getFullArgs, lookupEnv, setEnv, getExecutablePath, os
     , stdout, stderr, putStr, putStrLn, getLine, hPutStr, hPutStrLn, hPutBuilder, hFlush, hIsTerminalDevice
     , openFile, openTempFile, openBinaryTempFile, hClose
     , readText, writeText, appendText, readBytes, writeBytes, writeBuilder, readBytesAt, writeBytesAt, Opener(..), withFileLock
@@ -183,6 +183,13 @@ inappropriate path description =
 getArgs : IO (List String)
 getArgs =
     Cli.arguments
+
+
+{-| `GHC.Environment.getFullArgs`: the name of the program first. There is no GHC runtime here that takes arguments of its own.
+-}
+getFullArgs : IO (List String)
+getFullArgs =
+    T5.IO.map (\args -> "fmn" :: args) getArgs
 
 
 lookupEnv : String -> IO (Maybe String)

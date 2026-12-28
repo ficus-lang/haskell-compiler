@@ -4,6 +4,9 @@ module Make
   , Output(..)
   , ReportType(..)
   , run
+  , runOnce
+  , Refused
+  , restart
   , reportType
   , output
   , docsFile
@@ -94,6 +97,7 @@ import qualified Generate
 import qualified Generate.Html as Html
 import qualified Firmiana.Ports as Ports
 import qualified MakeRefusals as Refusals
+import qualified CheckFallback
 import qualified DevMode
 import qualified GuiApp
 import qualified HostReactor
@@ -185,10 +189,35 @@ type Task a = Task.Task Exit.Make a
 -- | WIN-D3: on Windows an executable without --target is a Windows program (Win64.hostTarget)
 run :: [FilePath] -> Flags -> IO ()
 run paths flags =
+  runOnce paths flags >>= mapM_ restart
+
+
+-- | CHECK-FALLBACK: the result: an internal checker refused the program, and `restart` can build it again without the pass at fault
+-- (`Run.run` calls it when its stdout is the program's again)
+runOnce :: [FilePath] -> Flags -> IO (Maybe Refused)
+runOnce paths flags =
   runFor paths flags { _target = Win64.hostTarget (windowsOut (_output flags)) (_target flags) }
 
 
-runFor :: [FilePath] -> Flags -> IO ()
+data Refused = Refused Reporting.Style [String] Exit.Make
+
+
+-- | ends as the run that is accepted, or with the refusal when none can be started
+restart :: Refused -> IO ()
+restart (Refused style msgs problem) =
+  do  CheckFallback.restart msgs
+      Reporting.attemptWithStyle style Exit.makeToReport (return (Left problem))
+
+
+-- | the result of a build: refused, or done (runHelp)
+settled :: Reporting.Style -> Either Exit.Make (Maybe FilePath) -> IO (Either Exit.Make (Either Refused (Maybe FilePath)))
+settled style result =
+  case result of
+    Left problem -> maybe (Left problem) (\msgs -> Right (Left (Refused style msgs problem))) <$> CheckFallback.pending
+    Right again -> return (Right (Right again))
+
+
+runFor :: [FilePath] -> Flags -> IO (Maybe Refused)
 runFor paths flags1@(Flags debug optimize maybeOutput1 report _ _ _ ccFlag target1 idFlag _ _ _ _ dev) =
   do  style <- getStyle report
       -- WEB-html: the output of a page (--output=NAME.html --target=wasm) and of `make` without --output (WebHtml.defaultOutput)
@@ -233,13 +262,14 @@ runFor paths flags1@(Flags debug optimize maybeOutput1 report _ _ _ ccFlag targe
       again <- Reporting.attemptWithStyle style Exit.makeToReport $
         case (either Just (const ccProblem) gui, maybeRoot) of
           (Just problem, _) -> return $ Left $ Exit.MakeFirmiana [problem]
-          (Nothing, Just root) -> runHelp root paths style (either (const Nothing) id gui) flags
+          (Nothing, Just root) -> runHelp root paths style (either (const Nothing) id gui) flags >>= settled style     -- the root's lock is free here
           (Nothing, Nothing) -> return $ Left $ Exit.MakeNoOutline
       -- WEB-html: a Cli.program found by a JavaScript build without --output is built again as its executable; else the notice
       -- of a JavaScript index.html made for want of a wasi-sdk
       case again of
-        Just exe -> run paths flags1 { _output = Just (Exe exe True) }
-        Nothing -> mapM_ (\line -> hFlush stdout >> hPutStrLn stderr line) notice     -- SMALL-1: a pipe: "Success!" stays first
+        Left refused -> return (Just refused)
+        Right (Just exe) -> runOnce paths flags1 { _output = Just (Exe exe True) }
+        Right Nothing -> mapM_ (\line -> hFlush stdout >> hPutStrLn stderr line) notice >> return Nothing     -- SMALL-1: a pipe: "Success!" stays first
 
 
 -- | WEB-html: `--output=NAME.html --target=wasm` is a page over the reactor, except with --debug (rev 273: JS with Elm's Debugger,
@@ -457,6 +487,9 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                           -- with `--rc`: the Rc pass, then its independent checker, then the generator with counts
                           -- FIRMIANA_RC_MUTATE=n (tests of the checker): remove the n-th dup/drop the pass inserted, then check
                           mutation <- Task.io (System.Environment.lookupEnv "FIRMIANA_RC_MUTATE")
+                          -- CHECK-FALLBACK: a run without a refused pass plants the fault again with FMN_KEEP_FAULTS=1, where there still is such a site
+                          child <- Task.io CheckFallback.isChild
+                          let ifThere fault prog = case fault prog of { Left _ | child -> Right prog; planted -> planted }
                           -- "rN": only the S4 sites (drop specializations, tokens, reuses)
                           let mutated prog = case mutation of
                                                Just ('r' : digits) | Just k <- readMaybeInt digits ->
@@ -540,6 +573,11 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                           matchCounted <- Task.io (Timings.counts countersOn matchCounters)
                           let (knownResult, knownCounters) = Known.knownRun matched
                           Task.io (Timings.pass "known functions" (either (const ()) Timings.program knownResult))
+                          -- CHECK-FALLBACK: Known went on without its result (its own closed check): said, or an error with FMN_STRICT_CHECKS=1
+                          let knownFell = rcMode && lookup "closed-check-fallback" knownCounters == Just 1
+                          Task.io (Timings.settle knownFell)
+                          unclosed <- if knownFell then Task.io (CheckFallback.knownFell style) else return []
+                          if null unclosed then return () else failWith unclosed
                           knownCounted <- Task.io (Timings.counts countersOn knownCounters)
                           -- FIRMIANA_KNOWN_DUMP=text (debugging): print the clones of Known's output whose definition name contains the text
                           knownDump <- Task.io (System.Environment.lookupEnv "FIRMIANA_KNOWN_DUMP")
@@ -592,7 +630,10 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                           let twinned = fmap (\(lp, _) -> ModelUnpack.unpackModel (Twin.twinProgram lp)) liftedRc
                           Task.io (Timings.pass "twins and model unpacking" (if rcMode then either (const ()) Timings.program twinned else ()))
                           rcRun <- case twinned of
-                                     Right tp | rcMode -> Right <$> Task.io (Rc.rcProgramStatsWith readFault tp)
+                                     Right tp | rcMode -> do { result <- Task.io (Rc.rcProgramStatsWith readFault tp)
+                                                             ; case result of
+                                                                 (Left (msg : _), _) | child, "FIRMIANA_RC_MUTATE: " `List.isPrefixOf` msg -> Right <$> Task.io (Rc.rcProgramStatsWith Nothing tp)
+                                                                 _ -> return (Right result) }
                                      Left errs | rcMode -> return (Left errs)
                                      _ -> return (Left [])
                           Task.io (Timings.pass "RC insertion with reuse" (if rcMode then either (const ()) (either (const ()) Timings.program . fst) rcRun else ()))
@@ -614,7 +655,7 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                             (Just "1", Right (_, copies)) | rcMode -> Task.io (mapM_ (hPutStrLn stderr . ("FIRMIANA_TOKEN_STATS: " ++)) copies)
                             _ -> return ()
                           Task.io (Timings.pass "reuse tokens to callees" (if rcMode then either (const ()) (Timings.program . fst) tokened else ()))
-                          let hoisted = tokened >>= mutated . fst >>= hoistFault . Hoist.hoistProgram
+                          let hoisted = tokened >>= ifThere mutated . fst >>= ifThere hoistFault . Hoist.hoistProgram
                           Task.io (Timings.pass "hoisting" (if rcMode then either (const ()) Timings.program hoisted else ()))
                           -- RANGE-3: the bounds tests of loops over a range, made once (Firmiana.Mono.RangeGuard; FIRMIANA_NO_RANGEGUARD=1 off);
                           -- FIRMIANA_RC_MUTATE=gN: the n-th fault of its claims (RangeGuardCheck.rangeMutate), which the checker must reject
@@ -631,8 +672,8 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                                    Just ('t' : digits) | Just k <- readMaybeInt digits ->
                                                      maybe (Left ["FIRMIANA_RC_MUTATE: there is no stride guard fault number " ++ show k]) Right (StrideGuardCheck.strideMutate k prog)
                                                    _ -> Right prog
-                          let strided = fmap (StrideGuard.strideGuardProgram unswitched) (guarded >>= rangeFault . fst)
-                          let rced = if rcMode then strided >>= strideFault . fst else either (const (Left [])) (Right . fst) liftedNoRc
+                          let strided = fmap (StrideGuard.strideGuardProgram unswitched) (guarded >>= ifThere rangeFault . fst)
+                          let rced = if rcMode then strided >>= ifThere strideFault . fst else either (const (Left [])) (Right . fst) liftedNoRc
                           Task.io (Timings.pass "stride guards" (either (const ()) Timings.program rced))
                           strideCounted <- Task.io (Timings.counts countersOn (either (const []) snd strided))
                           case knownStatsOn of
@@ -660,7 +701,7 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                             _ -> return counted
                           Task.io (Timings.lap "unbox check" ())
                           case unboxChecked of
-                            Left errs -> failWith errs
+                            Left errs -> Task.io (CheckFallback.refuse errs) >> failWith errs     -- CHECK-FALLBACK: Make.run builds it again without the pass
                             Right program' ->
                               do  let managed = ManagerTable.hasManagers program'
                                   let order = if managed then managerOrder else []
@@ -675,7 +716,7 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                   -- thread: fmn_mt_base.h), also as a native .gui (T1c-4: runtime/fmn_mt_rx.h); WASM and the pages stay ST
                                   generated <- Task.io (CGen.generateFor (not wasm || GuiApp.nativeBuild guiApp) order rcMode program')
                                   case generated of
-                                    Left errs -> failWith errs
+                                    Left errs -> Task.io (CheckFallback.generatorRefused errs) >> failWith errs
                                     -- R4b: a native .gui is the reactor too, with the reactor's limits and its own words for them
                                     -- GUI-R4e: asynchronous extern tasks are allowed there (the GUI host polls fmn_post's wake fd); Console reads are not
                                     Right cText | Just (plan, _) <- guiApp, Just _ <- GuiApp.nativeDir plan, Stdin.bodyUsesStdin (ctDigest cText) -> failWith [GuiApp.nativeUnsupportedProblem (GuiApp._out plan)]
@@ -686,6 +727,7 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                     Right cText | Exe _ False <- out, entry : _ <- paths, Just why <- Dist.browserRunRefusal entry (ctDigest cText) -> failWith [why]
                                     Right cText ->
                                       do  Task.io (Timings.lap "C generation" (Timings.text (ctDigest cText)))
+                                          Task.io (CheckFallback.report style)     -- in a run without a refused pass: the line that names it
                                           -- DEV-1: a development build looks for a fast C compiler
                                           shims <- if dev then Task.io (DevMode.hasShims root) else return False
                                           let onHost = not (Win64.isWindows targetFlag || Win64.isWindows (Win64.hostTarget (windowsOut maybeOutput) Nothing))     -- Win64 finds its own

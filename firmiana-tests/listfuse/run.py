@@ -12,6 +12,7 @@ a closure (`fmn_ap`); FuseRange's allocation count is the same at size 1000 and 
 usage: run.py --elm BIN --elm-home DIR [--ref ELM0193] [--golden] [--only a,b]
 """
 import argparse, os, re, shutil, subprocess, sys, tempfile
+os.environ["FMN_STRICT_CHECKS"] = "1"      # CHECK-FALLBACK: a program that a checker refuses is an error
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "iter"))

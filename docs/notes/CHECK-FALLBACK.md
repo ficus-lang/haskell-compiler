@@ -1,0 +1,41 @@
+# CHECK-FALLBACK: a program that an internal checker refuses still compiles
+
+Branch `feat/check-fallback` from integ/dec38 377471ef7.
+
+The compiler checks its own optimisations (RcCheck, ReadOrderCheck, TakeCheck, KeepCheck, HoistCheck, RangeGuardCheck,
+StrideGuardCheck, UnboxClosureCheck). A refusal means that a pass has a bug, not that the program is wrong. Until now `fmn` stopped
+there. Now it starts itself again as a child process with that pass switched off, and the run that is accepted prints one line:
+
+    Firmiana: an internal check refused an optimisation: takes of elements (TakeSet). Your program was compiled without it. Please report this, ...
+
+## How it works
+
+`terminal/src/CheckFallback.hs`; `Make.runOnce` gives the refusal back when the lock of elm-stuff is free, `Make.run` and `Run.run`
+act on it. `fmn test`, the playground and the GUI build start `fmn make`, so they have it too.
+
+- **The child** is the same executable with the same arguments (also `+RTS`), folder, input and output. Its environment has the switches of
+  the pass (`FIRMIANA_NO_...=1`) and `FMN_CHECK_RETRY=GROUP:SWITCHES:FILE`. Its exit code is passed on.
+- **Which pass:** the groups in the table `passes`. First those that the message points to, then the others, the last pass
+  first, then all together. If that run is refused too, it prints the refusal and stops, as before. In a development build the groups that
+  it leaves out anyway are skipped.
+- **No loop:** a marked run starts no child. When it is refused it writes to FILE, says nothing and ends; the first process goes on
+  with the next group. No exit code has a special meaning, since that of `fmn run` is the program's.
+- **`fmn run`:** the whole command is run again, after stdout is the program's again. The program does not see the variables above.
+- **Known** checks its own result and goes on without it, as before; now the same line is printed, without a second run.
+- **The C generator's** internal errors (`internal: ...`) are treated in the same way, its own rules first. What it says about a program that
+  it does not support is an error, as before.
+- **Not covered:** ReprCheck (it checks the specializer, which is required) and the JavaScript output, which has none of these passes.
+- With `--report=json` the line is not printed: stderr is JSON there.
+
+Nothing is kept in memory for this, and a compile without a refusal does nothing more than read a few variables.
+
+## FMN_STRICT_CHECKS=1
+
+A refusal is an error at once. `gates.sh`, `gatelock.sh` and `nq/run.sh` set it, and so do the tests that plant faults. The name does not start with
+`FIRMIANA_` because several tests remove those variables. Each script is tested alone, with the lines of the other two taken out.
+
+## Tests
+
+Step `checkfallback` (`firmiana-tests/checkfallback/run.py`). A planted fault is in the first run only; `FMN_KEEP_FAULTS=1` keeps it in the
+children, where there still is such a site, so that the search for the pass is tested too. The self-hosted compiler: step `devself`; Windows: `winself`.
+By hand: `--only faults --each 0 --programs all`, `--only groups --programs all`.

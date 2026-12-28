@@ -1,0 +1,36 @@
+module Args exposing (main)
+
+-- The program of `fmn run` in firmiana-tests/checkfallback/run.py: it prints its arguments and its input, and exits with 7. With the argument
+-- `env` it prints the variables of the compiler's own that it was given.
+
+import Cli
+import Console
+import Dict
+import Task exposing (Task)
+
+
+ours : String -> Bool
+ours name =
+    String.startsWith "FIRMIANA_" name || String.startsWith "FMN_" name
+
+
+run : Task String Int
+run =
+    Cli.arguments
+        |> Task.andThen
+            (\args ->
+                if args == [ "env" ] then
+                    Cli.environment
+                        |> Task.andThen (\env -> Console.print (String.join " " (List.filter ours (Dict.keys env))))
+
+                else
+                    Console.readLine
+                        |> Task.onError (\_ -> Task.succeed Nothing)
+                        |> Task.andThen (\line -> Console.printLine (String.join "|" (args ++ [ Maybe.withDefault "no input" line ])))
+            )
+        |> Task.map (\_ -> 7)
+
+
+main : Cli.Program
+main =
+    Cli.program identity run

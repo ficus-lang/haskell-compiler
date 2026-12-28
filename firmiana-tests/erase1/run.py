@@ -17,6 +17,7 @@ Programs run under systemd-run (memcap rule).
   python3 firmiana-tests/erase1/run.py --elm BIN --elm-home DIR --ref ELM0193 [--only C01Rings,random] [--programs 60] [--seed 1] [--keep]"""
 import argparse, json, os, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
+os.environ["FMN_STRICT_CHECKS"] = "1"      # CHECK-FALLBACK: a program that a checker refuses is an error
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); import gen  # noqa: E402

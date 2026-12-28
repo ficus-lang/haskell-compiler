@@ -112,6 +112,7 @@ executable fmn
 
     other-modules:
         Bump
+        CheckFallback
         Chmod
         Commands
         Develop
@@ -455,6 +456,7 @@ executable fmn
         Firmiana.Mono.LiftPlace
         Firmiana.Mono.KnownAlt
         Firmiana.Mono.KnownCaps
+        Firmiana.Mono.KnownFault
         Firmiana.Mono.Recipe
         Firmiana.Mono.KnownIter
         Firmiana.Mono.IterState

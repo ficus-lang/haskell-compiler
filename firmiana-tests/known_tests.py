@@ -7,6 +7,7 @@ live objects.
 
   python3 firmiana-tests/known_tests.py --elm bin/elmficNN --elm-home H [--only known3,known4]   exit 1 on any failure"""
 import argparse, os, shutil, subprocess, sys, tempfile
+os.environ["FMN_STRICT_CHECKS"] = "1"      # CHECK-FALLBACK: a program that a checker refuses is an error
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RT = os.path.join(HERE, "..", "..", "targets", "c")

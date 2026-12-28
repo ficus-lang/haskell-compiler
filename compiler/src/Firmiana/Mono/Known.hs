@@ -52,6 +52,7 @@ import Firmiana.Mono.CapsInc (CapsIdx, capsEqual, capsIdx, markChanged, syncCaps
 import Firmiana.Mono.Free (captures, patVars, usedAndBound)
 import Firmiana.Mono.Ir
 import Firmiana.Mono.KnownCaps
+import Firmiana.Mono.KnownFault (knownFault)
 import Firmiana.Mono.KnownIter
 
 
@@ -236,7 +237,8 @@ knownRun prog
     info = mkInfo prog caps0
     start = St 0 (1 + maximum (0 : [ n | d <- clones, let CloneId n = mdClone d ])) Map.empty byId0 [] [] Map.empty Map.empty Map.empty
               caps0 Map.empty 0 [] Map.empty (CloneId 0) Map.empty Map.empty Map.empty Map.empty Set.empty Map.empty Set.empty (capsIdx clones)
-    ((out, testErrs), st) = runState go start
+    ((out0, testErrs), st) = runState go start
+    out = knownFault clones out0     -- tests only
     go =
       do  terrs <- if copyTestOn then copyTest byId0 (sCaps start) clones else return []
           rounds info 1

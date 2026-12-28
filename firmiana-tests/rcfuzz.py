@@ -22,6 +22,7 @@ For each program:
 A failing program is copied to --keep (default firmiana-tests/rcfuzz/) as seed<N>_<setting>.fmn with the reason in a comment line: it
 stays as a test case (--replay). Exit status 1 on any failure. Serial; every program run goes through --safe (memory cap, timeout)."""
 import argparse, os, random, shutil, subprocess, sys, tempfile
+os.environ["FMN_STRICT_CHECKS"] = "1"      # CHECK-FALLBACK: a program that a checker refuses is an error
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import libshape                                           # H16 W3 fix: library functions with known function arguments inside a worker
 
