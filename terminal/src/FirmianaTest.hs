@@ -155,10 +155,12 @@ run args (Flags maybeSeed maybeFuzz target cc report) =
       plan <- orFail =<< Expect.discover canonicalRoot sourceDirs searched
       let cases = Expect._cases plan
       let skips = Expect._skips plan
-      let hasPragmas = not (null cases && null skips)
+      let errors = Expect._errors plan
+      let hasPragmas = not (null cases && null skips && null errors)
+      let adding = not (null cases && null errors)       -- the builds read the pragmas (Parse.Expect)
 
       files <- case found of
-        Right _ -> return named
+        Right _ -> return (filter (`notElem` Expect._broken plan) named)          -- the report says which are left out
         Left problem -> if hasPragmas && null args then return [] else failWith problem
 
       -- a project without elm-explorations/test can have expectations, but no suites
@@ -175,7 +177,7 @@ run args (Flags maybeSeed maybeFuzz target cc report) =
       _ <- orFail (mapM (Find.moduleNameOf sourceDirs) suiteFiles)
 
       -- the builds of a project with expectations have a folder of their own: its cached modules hold the added functions
-      let genDir = rootDir </> "elm-stuff" </> (if null cases then "firmiana-test" else "firmiana-expect")
+      let genDir = rootDir </> "elm-stuff" </> (if adding then "firmiana-expect" else "firmiana-test")
       let genSrc = genDir </> "src"
       Dir.createDirectoryIfMissing True (genSrc </> "FirmianaTest")
       corePackages <- CorePackages.readSetting (R.elm_json root)
@@ -185,7 +187,7 @@ run args (Flags maybeSeed maybeFuzz target cc report) =
       let wasm = target == Just Wasm.TargetWasm
       let build :: IO () -> IO ()       -- a build that adds the functions of the pragmas; the programs do not see the variable
           build make =
-            do  unless (null cases) (Env.setEnv Parse.Expect.variable "1")
+            do  when adding (Env.setEnv Parse.Expect.variable "1")
                 make
                 Env.setEnv Parse.Expect.variable ""
       let checked = List.nub (suiteFiles ++ Expect._files plan)
@@ -262,12 +264,12 @@ run args (Flags maybeSeed maybeFuzz target cc report) =
                 case report of
                   Nothing ->
                     do  IO.hFlush IO.stdout
-                        B.hPutBuilder IO.stdout (B.stringUtf8 (unlines logs ++ Expect.humanReport results skips))
+                        B.hPutBuilder IO.stdout (B.stringUtf8 (unlines logs ++ Expect.humanReport results skips errors))
                   Just _ ->
                     do  B.hPutBuilder IO.stderr (B.stringUtf8 (unlines logs))
-                        B.hPutBuilder IO.stdout (Encode.encode (Expect.jsonReport results skips) <> B.char7 '\n')
+                        B.hPutBuilder IO.stdout (Encode.encode (Expect.jsonReport results skips errors) <> B.char7 '\n')
                 IO.hFlush IO.stdout
-                return (if all Expect.passed results then 0 else 2)
+                return (if all Expect.passed results && null errors then 0 else 2)
 
       let code = if suiteExit == 1 then 1 else if expectExit /= 0 then expectExit else suiteExit
       if code == 0 then Exit.exitSuccess else Exit.exitWith (Exit.ExitFailure code)

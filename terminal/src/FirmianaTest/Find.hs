@@ -34,6 +34,7 @@ import qualified Elm.Interface as I
 import qualified Elm.ModuleName as ModuleName
 import qualified Elm.Package as Pkg
 import qualified File
+import qualified Parse.Expect as Expect
 import qualified Parse.Module as Parse
 import qualified Reporting.Annotation as A
 import qualified Root as R
@@ -130,7 +131,7 @@ moduleNameOf sourceDirs file =
 exposedValues :: FilePath -> IO (Maybe (Module.Name, [String]))
 exposedValues file =
   do  source <- BS.readFile file
-      parsed <- Parse.fromByteStringFmn (FP.takeExtension file == ".fmn") Parse.Application source
+      parsed <- Parse.fromByteStringFmn (FP.takeExtension file == ".fmn") Parse.Application (Expect.repair source)      -- EXPECT-1
       return $
         case parsed of
           Left _ -> Nothing

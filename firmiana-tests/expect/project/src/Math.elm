@@ -55,6 +55,7 @@ quote =
 
 -- {-# EXPECT False #-}
 {- outer {-# EXPECT False #-} comment -}
-{-# EXPECT False -}
-{- # EXPECTATIONS # -}
+  {-# EXPECT False -}
+  {- # EXPECTATIONS # -}
+  {-# EXPECT f "{-" #-} -}
 {-# EXPECT quote == '"' && string /= multi #-}

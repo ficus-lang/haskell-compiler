@@ -3,6 +3,7 @@ module FirmianaTest.Expect
   ( Plan(..)
   , Case(..)
   , Skip(..)
+  , Error(..)
   , Result(..)
   , Status(..)
   , discover
@@ -27,6 +28,7 @@ import qualified Data.ByteString as BS
 import qualified Data.ByteString.Char8 as BS8
 import qualified Data.ByteString.UTF8 as BU
 import qualified Data.List as List
+import qualified Data.Maybe as Maybe
 import qualified System.Exit as Exit
 import System.FilePath ((</>))
 import qualified System.FilePath as FP
@@ -34,10 +36,12 @@ import qualified System.IO as IO
 import qualified System.Process as Proc
 
 import qualified File
+import qualified Firmiana.ElmStrict as ElmStrict
 import qualified FirmianaTest.Find as Find
 import qualified Json.Encode as Encode
 import qualified Json.String as Json
 import qualified Parse.Expect as Parse
+import qualified Parse.Module
 import qualified WinHost
 
 
@@ -50,6 +54,8 @@ data Plan =
     { _files :: [FilePath]          -- the files of the modules with a case
     , _cases :: [Case]
     , _skips :: [Skip]
+    , _errors :: [Error]
+    , _broken :: [FilePath]         -- the files that are left out because they do not parse
     }
 
 
@@ -68,24 +74,47 @@ data Skip =
   Skip String Int String
 
 
+-- | a pragma that is not well formed, or a module that does not parse: file, line, what is wrong
+data Error =
+  Error String Int String
+
+
 -- | the pragmas of the files; `rootDir` and `sourceDirs` and `files` are canonical
 discover :: FilePath -> [FilePath] -> [FilePath] -> IO (Either Find.Problem Plan)
 discover rootDir sourceDirs files =
   do  sources <- mapM readSource (List.sort (List.nub files))
-      return (fmap merge (mapM (planFile rootDir sourceDirs) sources))
+      plans <- mapM (planFile rootDir sourceDirs) sources
+      return (fmap merge (sequence plans))
   where
     merge plans =
-      Plan (concatMap _files plans) (concatMap _cases plans) (concatMap _skips plans)
+      Plan (concatMap _files plans) (concatMap _cases plans) (concatMap _skips plans) (concatMap _errors plans)
+        (concatMap _broken plans)
 
     readSource file =
       do  source <- File.readUtf8 file
           return (file, source)
 
 
-planFile :: FilePath -> [FilePath] -> (FilePath, BS.ByteString) -> Either Find.Problem Plan
+-- | a module that does not parse is left out, and said to be, when it mentions expectations and either has no case (nothing
+-- would compile it) or has a pragma that is not well formed (the tests of the other modules are to run)
+planFile :: FilePath -> [FilePath] -> (FilePath, BS.ByteString) -> IO (Either Find.Problem Plan)
 planFile rootDir sourceDirs (file, source) =
-  let
+  do  broken <-
+        case Parse.mentions source of
+          Just first | not effect && (null cases || not (null bad)) ->
+            do  let fmn = FP.takeExtension file == ".fmn"
+                parsed <- ElmStrict.parse fmn (ElmStrict.isElmModule fmn) Parse.Module.Application (Parse.repair source)
+                let line = maybe first fst (Maybe.listToMaybe bad)
+                return (either (const (Just line)) (const Nothing) parsed)
+
+          _ ->
+            return Nothing
+
+      return (plan broken)
+  where
     pragmas = Parse.find source
+    bad = Parse.issues source
+    errors = [ Error path line why | (line, why) <- bad ]
     path = map slash (FP.makeRelative rootDir file)
     slash c = if c == '\\' then '/' else c
 
@@ -105,16 +134,24 @@ planFile rootDir sourceDirs (file, source) =
     (cases, others) = List.partition isCase pragmas
     skipped = skips notYet others
     effect = any (BS.isPrefixOf (BU.fromString "effect module ")) (BS8.lines source)
-  in
-  if null cases then
-    Right (Plan [] [] skipped)
-  else if effect then
-    Right (Plan [] [] (skips (\_ -> "EXPECT is not run: `fmn test` cannot build an effect module") cases ++ skipped))
-  else
-    do  name <- Find.moduleNameOf sourceDirs file
-        let make n p =
-              Case path (Parse._line p) (BU.toString (Parse._text p)) name (name ++ "." ++ Parse.valueName source n)
-        return (Plan [ file ] (zipWith make [ 1 .. length cases ] cases) skipped)
+
+    plan broken =
+      case broken of
+        Just line ->
+          let why = "this module does not parse, so its tests are not run; `fmn make " ++ path ++ "` shows why"
+          in Right (Plan [] [] skipped (errors ++ [ Error path line why ]) [ file ])
+
+        Nothing | null cases ->
+          Right (Plan [] [] skipped errors [])
+
+        Nothing | effect ->
+          Right (Plan [] [] (skips (\_ -> "EXPECT is not run: `fmn test` cannot build an effect module") cases ++ skipped) errors [])
+
+        Nothing ->
+          do  name <- Find.moduleNameOf sourceDirs file
+              let make n p =
+                    Case path (Parse._line p) (BU.toString (Parse._text p)) name (name ++ "." ++ Parse.valueName source n)
+              return (Plan [ file ] (zipWith make [ 1 .. length cases ] cases) skipped errors [])
 
 
 
@@ -268,14 +305,21 @@ crashText code err =
 -- REPORT
 
 
-humanReport :: [Result] -> [Skip] -> String
-humanReport results skips =
+humanReport :: [Result] -> [Skip] -> [Error] -> String
+humanReport results skips errors =
   unlines $
     concatMap one results
+    ++ [ "ERROR " ++ path ++ ":" ++ show line ++ ": " ++ why | Error path line why <- errors ]
     ++ [ path ++ ":" ++ show line ++ ": " ++ why | Skip path line why <- skips ]
     ++ [ "expect: " ++ show (count isPassed) ++ " passed, " ++ show (count isFailed) ++ " failed, "
-         ++ show (count isCrashed) ++ " crashed" ]
+         ++ show (count isCrashed) ++ " crashed" ++ errorCount ]
   where
+    errorCount =
+      case length errors of
+        0 -> ""
+        1 -> ", 1 error"
+        n -> ", " ++ show n ++ " errors"
+
     count which = length [ () | Result _ status <- results, which status ]
 
     one (Result c status) =
@@ -314,8 +358,8 @@ isCrashed status =
     _ -> False
 
 
-jsonReport :: [Result] -> [Skip] -> Encode.Value
-jsonReport results skips =
+jsonReport :: [Result] -> [Skip] -> [Error] -> Encode.Value
+jsonReport results skips errors =
   let
     count which = Encode.int (length [ () | Result _ status <- results, which status ])
     key text = Json.fromChars text
@@ -338,6 +382,9 @@ jsonReport results skips =
 
     skip (Skip path line why) =
       at path line "skipped" [ (key "message", text_ why) ]
+
+    wrong (Error path line why) =
+      at path line "error" [ (key "message", text_ why) ]
   in
   Encode.object
     [ (key "type", text_ "expect")
@@ -345,5 +392,6 @@ jsonReport results skips =
     , (key "failed", count isFailed)
     , (key "crashed", count isCrashed)
     , (key "skipped", Encode.int (length skips))
-    , (key "results", Encode.array (map one results ++ map skip skips))
+    , (key "errors", Encode.int (length errors))
+    , (key "results", Encode.array (map one results ++ map skip skips ++ map wrong errors))
     ]
