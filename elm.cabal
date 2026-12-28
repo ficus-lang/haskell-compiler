@@ -19,9 +19,11 @@ name: elm
 version: 0.19.3
 
 homepage: https://firmiana-lang.org
-author: Evan Czaplicki
-maintainer: info@elm-lang.org
-copyright: Copyright (c) 2011-present, Evan Czaplicki
+author: Evan Czaplicki, William Gordon Goodsman (AKA GordonBGood)
+maintainer: https://github.com/firmiana-lang
+copyright:
+    Copyright 2026-present William Gordon Goodsman (AKA GordonBGood),
+    Copyright 2012-present Evan Czaplicki
 license: BSD-3-Clause
 license-file: LICENSE
 
