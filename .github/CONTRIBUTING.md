@@ -1,41 +1,47 @@
-# Contributing to Elm
+# Contributing to Firmiana
 
-Thanks helping with the development of Elm! This document describes the basic
-standards for opening pull requests and making the review process as smooth as
-possible.
+Firmiana is not released yet. Please open an issue before starting a large change.
 
+## Build
 
-## Expectations
+With GHC 9.10.3, cabal 3.16 and zlib, in the repository's folder:
 
-- Pull requests are reviewed in [batches](https://github.com/elm/expectations/blob/master/batching.md), so it can take some time to get a response.
-- Smaller pull requests are easier to review. To fix nine typos, nine specific issues will always go faster than one big one. Learn why [here](https://github.com/elm/expectations/blob/master/small-pull-requests.md).
-- Reviewers may not know as much as you about certain situations, so add links to supporting evidence for important claims, especially regarding standards for CSS, HTTP, URI, etc.
+```sh
+cabal -j1 build exe:fmn --ghc-options="+RTS -M6g -RTS"
+FMN=$(cabal list-bin exe:fmn)
+```
 
-Finally, please be patient with the core team. They are trying their best with limited resources!
+## Tests
 
+These run on Linux from a plain clone. You need gcc, clang, Python 3, GNU time and `systemd-run --user`; `casesw` also needs node, wasmtime and wasi-sdk.
 
-## Style Guide
+First make a package home for the tests (`init` asks a question, answer `y`; it downloads packages):
 
-  * Haskell &mdash; conform to [these guidelines][haskell]
-  * JavaScript &mdash; use [Google's JS style guide][js]
+```sh
+export FIRMIANA_HOME="$HOME/fmn-test-home"
+mkdir -p "$HOME/fmn-first" && (cd "$HOME/fmn-first" && "$FMN" init)
+```
 
-[haskell]: https://gist.github.com/evancz/0a1f3717c92fe71702be
-[js]: https://google.github.io/styleguide/javascriptguide.xml
+Then, from the repository's folder:
 
+```sh
+sh runtime/test.sh
+H=$FIRMIANA_HOME S=$PWD/firmiana-tools/safe T=firmiana-tests
+python3 $T/playground/help_check.py --firmiana "$FMN"
+for t in lettime g30 bigmod err7 compat1; do python3 $T/$t/run.py --elm "$FMN" --elm-home "$H"; done
+python3 $T/w64lit/run.py --elm "$FMN" --safe $S --elm-home "$H"
+python3 $T/effects_e1.py --elm "$FMN" --elm-home "$H"
+python3 $T/e1_review.py --elm "$FMN" --elm-home "$H" --targets
+python3 $T/fbip_check.py --elm "$FMN" --elm-home "$H" --safe $S
+WASI_SDK_PATH=/opt/wasi-sdk python3 $T/casesw/run.py --elm "$FMN" --safe $S --elm-home "$H" --wasm
+```
 
-## Branches
+Other tests under `firmiana-tests/` still need files that are not in this repository.
 
-[The master branch][master] is the home of the next release of the compiler
-so new features and improvements get merged there. Most pull requests
-should target this branch!
+## The rule for output
 
-[master]: http://github.com/elm-lang/elm/tree/master
+A compiled program must print what Elm 0.19.3 prints for the same program, byte for byte. Compare the two outputs; do not judge by eye. A deliberate difference needs a recorded decision (see `firmiana-tests/elm-differs.txt`).
 
+## Licence
 
-## Licensing
-
-Nothing extra to do for this. The default on GitHub described [here](https://docs.github.com/en/github/site-policy/github-terms-of-service#6-contributions-under-repository-license) is that:
-
-> Whenever you add Content to a repository containing notice of a license, you license that Content under the same terms, and you agree that you have the right to license that Content under those terms. If you have a separate agreement to license that Content under different terms, such as a contributor license agreement, that agreement will supersede.
-
-
+Contributions are under the licence of this repository, BSD-3-Clause ([LICENSE](../LICENSE)). By sending one you agree to that.
