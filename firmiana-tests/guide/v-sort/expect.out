@@ -1,0 +1,1 @@
+sorted: (Vector.fromList [-4,2,3],Vector.fromList [2,3,-4],Vector.fromList [3,2,-4])

@@ -10,6 +10,9 @@ squares =
 This makes a vector that holds the six numbers 0, 1, 4, 9, 16 and 25. `Vector.initialize 6` calls the function with
 0, 1, 2, 3, 4 and 5 and keeps the results. It reads like `Array.initialize`.
 
+In a `.fmn` file the name of the type, `Vector`, is known without an import, so you can write it in a type signature. Its
+functions, such as `Vector.initialize`, need `import Vector`.
+
 `Vector a` is a new type of the core library (the library that comes with the language). It is a sequence of values
 stored side by side in one unbroken block of memory. It has the same functions as `Array`. The difference is what
 happens when you change one:
@@ -58,7 +61,25 @@ Array prints as: Array.fromList [15,12,9,6,3]
 Vector prints as: Vector.fromList [15,12,9,6,3]
 ```
 
-Only the module name changes, and the name printed. Inside, the two are quite different:
+Only the module name changes, and the name printed.
+
+**What you gain with `Vector`** is speed. Reading or changing an element goes straight to it, and a change writes into the
+memory the vector already has. A benchmark is a program written to measure speed. On five of them, the `Vector` version
+is 1.7 to 10.5 times faster than the `Array` version (nbody 1.7, spectral 2.7, fannkuch 3.6, hamvec 6.1, sieve 10.5).
+It also needs less memory: a `Vector Int` takes 8 bytes per element. See
+[5.5](05-running-and-performance.md#55-what-is-fast-and-what-is-not) for the numbers against C and Rust.
+
+**What you give up:** `Vector` is not there in Elm, and changing a vector that is **shared** (held in more than one place) copies all of
+it.
+
+So:
+
+- Use `Vector` when you want speed in a C build (a native program) and mostly go on with the newest version of your data.
+- Use `Array` when the program must also build as Elm.
+- Use `Array` too when you keep many old versions of a long sequence: a change to an `Array` copies only a few small
+  pieces of it.
+
+**Optional reading: how the two differ inside.** You can go on with 3.2 without it.
 
 | | `Array` | `Vector` |
 |---|---|---|
@@ -85,13 +106,6 @@ The words in the table:
 - A value is **unique** when only one place holds it, and **shared** when more than one does.
 - **O(1)**: the time does not grow with the length of the vector. **O(n)**: the time grows with the length.
 - **`comparable`** is Elm's word for values that work with `<` and can be `Dict` keys. A vector is not one.
-
-A benchmark is a program written to measure speed. On five of them, the `Vector` version is 1.7 to 10.5 times faster
-than the `Array` version (nbody 1.7, spectral 2.7, fannkuch 3.6, hamvec 6.1, sieve 10.5). It has no tree to walk, no
-boxing, and it does not ask for new memory at every update. See
-[5.5](05-running-and-performance.md#55-what-is-fast-and-what-is-not) for the numbers against C and Rust.
-
-Use `Array` when the program must also build as Elm. Use `Vector` when you want speed in a C build.
 
 ## 3.2 The API
 
@@ -133,10 +147,39 @@ All the functions:
 empty  singleton  initialize  repeat  withCapacity  fromList  toList
 isEmpty  length  get  set  update  swap  push  append  slice
 map  indexedMap  foldl  foldr  filter  toIndexedList
+sort  sortBy  sortWith
 ```
 
-Each one means what the `Array` function of the same name means. Two are new: `swap` and `withCapacity`.
-There is no `pop` and no `sort` (use `toList`, `List.sort`, `fromList`). In detail:
+Each one means what the `Array` function of the same name means. `Array` has no `swap`, no `withCapacity` and no
+sorting. There is no `pop`.
+
+The three sorts work like `List.sort`, `List.sortBy` and `List.sortWith`:
+
+<!-- guide: v-sort/Main.fmn -->
+```elm
+        v =
+            Vector.fromList [ 3, -4, 2 ]
+
+        ascending =
+            Vector.sort v
+
+        bySize =
+            Vector.sortBy abs v
+
+        descending =
+            Vector.sortWith (\a b -> compare b a) v
+```
+
+<!-- guide-out: v-sort -->
+```text
+sorted: (Vector.fromList [-4,2,3],Vector.fromList [2,3,-4],Vector.fromList [3,2,-4])
+```
+
+`sort` puts the smallest first. `sortBy f` orders the elements by what `f` gives for each. `sortWith cmp` uses your own
+comparison. All three are stable: elements that compare as equal keep their order. `sort` and `sortWith` sort in place
+when the vector has one holder, and sort a copy when it is shared.
+
+In detail:
 
 - `get i v`: `Nothing` when out of range. `set i x v` and `swap i j v`: the vector unchanged when an index is out of range.
   `update i f v`: unchanged when out of range, else `set i (f x)`.
@@ -258,44 +301,36 @@ FMN_STATS: allocs 6 live 0 peak 2 dup 2 drop 4 free_slow 2 reuse_hit 0 reuse_mis
 There are 2000 updates and 0 copies of a shared vector (`vec_copy 0`). The 9 `copied` are `fill` moving to a block
 twice the size when the old one is full; `Vector.withCapacity n` avoids them.
 
-Now the same loop, but the old vector `v` may still be passed on after the update:
+Now suppose you want to be able to undo the changes. So the loop keeps every old vector in a list, here called `undo`:
 
 <!-- guide: v-slow/Main.fmn -->
 ```elm
-        let
-            w =
-                Vector.update i (\x -> x + 1) v
+bump : Int -> Int -> Vector Int -> List (Vector Int) -> ( Vector Int, List (Vector Int) )
+bump i n v undo =
+    if i >= n then
+        ( v, undo )
 
-            next =
-                if Vector.length w < 0 then
-                    v
-
-                else
-                    w
-        in
-        bump (i + 1) n next
+    else
+        bump (i + 1) n (Vector.update i (\k -> k + 1) v) (v :: undo)
 ```
 
-`next` would be the old vector `v` if the new one had a negative length. That never happens, but the compiler does not
-know it, so `v` has to stay as it was. A program that keeps the old vector to be able to undo a change looks like this.
-It copies each time:
+The list still holds `v`, so the update must leave `v` alone and write into a copy. It copies at every step:
 
 <!-- guide-out: v-slow stderr -->
 ```text
-FMN_STATS: allocs 1006 live 0 peak 2 dup 1002 drop 2004 free_slow 1002 reuse_hit 0 reuse_miss 0 inplace 991 copied 1009 pap_steal 0 clo_steal 0 vec_copy 1000
+FMN_STATS: allocs 2009 live 0 peak 2001 dup 1003 drop 1008 free_slow 6 reuse_hit 0 reuse_miss 0 inplace 991 copied 1009 pap_steal 0 clo_steal 0 vec_copy 1000
 ```
 
-That is 1000 copies of the whole vector for 1000 updates. Fix: do not keep the old vector. Read what you need from it
-before the update, and use only the new one afterwards.
-
-In a simple case such as `Vector.length v` written after the update in the same expression, the compiler does the read
-first for you, and nothing is copied. Do not count on it: read before you update.
+That is 1000 copies of the whole vector for 1000 updates, and `peak 2001` shows that all the old vectors stay alive. The
+copies are the price of the history. If you do not need the old versions, do not keep them. If you do, an `Array` may
+be the better choice (3.1).
 
 Rules of thumb:
 
 1. **One owner.** Update the vector you were handed and return it. Do not store it in two places, and do not read the
    old value after the update. A vector held in a record field, a closure (a function together with the values it uses)
-   or a second variable counts as another holder.
+   or a second variable counts as another holder. (A simple read of the old vector in the same expression, such as
+   `Vector.length v` after the update, is done first by the compiler and causes no copy. Do not count on it.)
 2. **No sharing in loops.** A grid can be a vector of rows, each row a vector. This way of building it has a trap:
 
 <!-- guide: v-repeat-shared/Main.fmn -->
@@ -372,6 +407,9 @@ and has room.
 8. **Out of range is a silent no-op** for `set`, `swap`, `update`: nothing happens and nothing is reported. So a wrong
    index shows as a wrong answer, not a crash. Test with `FMN_CHECK` (a build macro: `-DFMN_CHECK` tests every index read).
 
+Each update has to know that the vector has only one holder. In many loops the compiler checks this once, before the
+loop, and not at every step (C and WebAssembly).
+
 ## 3.6 The module rule
 
 This program has its own file `src/Vector.fmn`, which makes a 2D vector (a point with two coordinates):
@@ -402,7 +440,5 @@ A package that itself imports the core `Vector` builds (the overlay is passed to
 
 ## 3.7 Not there yet
 
-- No literal syntax (a way to write a vector out directly, `[| 1, 2, 3 |]` or similar) and no `Vector` in the default
-  imports (you have to write `import Vector`): planned.
-- Each update first checks that the vector has only one holder. Two ways of making these checks cheaper, such as doing
-  the check once before a loop instead of in every step, are not done: measured upper bound 14 % on the sieve.
+- No literal syntax (a way to write a vector out directly, `[| 1, 2, 3 |]` or similar): planned. Write
+  `Vector.fromList [ 1, 2, 3 ]`.

@@ -12,31 +12,23 @@ fill i n acc =
         fill (i + 1) n (Vector.push (i * i) acc)
 
 
--- `v` is read after the update, so the old vector is still alive and every update copies it
-bump : Int -> Int -> Vector Int -> Vector Int
-bump i n v =
+-- every old vector is kept in the list `undo`, so that changes can be undone: every update has to copy
+bump : Int -> Int -> Vector Int -> List (Vector Int) -> ( Vector Int, List (Vector Int) )
+bump i n v undo =
     if i >= n then
-        v
+        ( v, undo )
 
     else
-        let
-            w =
-                Vector.update i (\x -> x + 1) v
-        in
-        if Vector.length v < 0 then
-            w
-
-        else
-            bump (i + 1) n w
+        bump (i + 1) n (Vector.update i (\k -> k + 1) v) (v :: undo)
 
 
 report : () -> ()
 report _ =
     let
-        v =
-            bump 0 1000 (fill 0 1000 Vector.empty)
+        ( v, undo ) =
+            bump 0 1000 (fill 0 1000 Vector.empty) []
     in
-    Debug.log "sum" (Vector.foldl (+) 0 v) |> always ()
+    Debug.log "sum, saved versions" ( Vector.foldl (+) 0 v, List.length undo ) |> always ()
 
 
 main : Program () () ()

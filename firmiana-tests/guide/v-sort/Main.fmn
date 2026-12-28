@@ -1,0 +1,30 @@
+module Main exposing (main)
+
+import Vector exposing (Vector)
+
+
+report : () -> ()
+report _ =
+    let
+        v =
+            Vector.fromList [ 3, -4, 2 ]
+
+        ascending =
+            Vector.sort v
+
+        bySize =
+            Vector.sortBy abs v
+
+        descending =
+            Vector.sortWith (\a b -> compare b a) v
+    in
+    Debug.log "sorted" ( ascending, bySize, descending ) |> always ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
