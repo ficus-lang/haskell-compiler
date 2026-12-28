@@ -1,0 +1,37 @@
+module Main exposing (main)
+
+import Dict exposing (Dict)
+import Vector exposing (Vector)
+
+
+-- the slow form: the Vector grows inside the Dict through Dict.update
+add : Int -> Int -> Dict Int (Vector Int) -> Dict Int (Vector Int)
+add k i d =
+    Dict.update k (Maybe.map (Vector.push i)) d
+
+
+fill : Int -> Dict Int (Vector Int) -> Dict Int (Vector Int)
+fill i d =
+    if i >= 1000 then
+        d
+
+    else
+        fill (i + 1) (add (modBy 2 i) i d)
+
+
+report : () -> ()
+report _ =
+    let
+        d =
+            fill 0 (Dict.fromList [ ( 0, Vector.empty ), ( 1, Vector.empty ) ])
+    in
+    Debug.log "lengths" (List.map Vector.length (Dict.values d)) |> always ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
