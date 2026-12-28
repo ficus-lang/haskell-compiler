@@ -5,7 +5,7 @@
 # on wasm32), SMALL-2 (every comparison of two Floats hides an operand from gcc: FMN_F_HIDE, fmn_f_eq) and STR-4 (a string with room, fmn_rt.h).
 * * RUNTIME ALLOC-FIX: fmn_oom and wasm32 sizes; SMALL-2: the Float comparisons; STR-4: strings with room
 #
-# INLINE-1: programs whose C differs from the build of integ/dec38 (rules on against off, the same compiler). ConstLet: a variable that names
+# INLINE-1: programs whose C differs from the build of integ/dec38, the compiler of ab6883dbc (rules on against off, the same compiler). ConstLet: a variable that names
 # a top level value is not counted. MapInline: `static inline` on a function that String.map calls directly. In iterbid and itereid the label
 # --no-rc means "no flag", so --rc. With a real --no-rc (a3b-identity, e1p-identity) only wordfreq differs, by the word `inline`.
 wordfreq --rc INLINE-1: ConstLet: no count for a variable that names a top level value; MapInline: `static inline` on String.map's function
@@ -29,3 +29,39 @@ regexex --no-rc INLINE-1: ConstLet: no count for a variable that names a top lev
 constlet --rc INLINE-1: ConstLet: no count for a variable that names a top level value; MapInline: `static inline` on String.map's function
 constlet --no-rc INLINE-1: ConstLet: no count for a variable that names a top level value; MapInline: `static inline` on String.map's function
 e2review/R10Zone.fmn --rc INLINE-1: ConstLet: no count for a variable that names a top level value
+#
+# SMALL-2: each read: a Float `==` is written fmn_f_eq and a `compare` fmn_f_cmp, nothing else differs.
+eqcmp --rc SMALL-2: a Float == is fmn_f_eq
+eqcmp --no-rc SMALL-2: a Float == is fmn_f_eq
+rand --rc SMALL-2: a Float == is fmn_f_eq
+rand --no-rc SMALL-2: a Float == is fmn_f_eq
+reuserev --rc SMALL-2: a Float == is fmn_f_eq
+reuserev --no-rc SMALL-2: a Float == is fmn_f_eq
+nan --rc SMALL-2: Float == and compare are fmn_f_eq and fmn_f_cmp
+nan --no-rc SMALL-2: Float == and compare are fmn_f_eq and fmn_f_cmp
+init2 --rc SMALL-2: compare on two Floats is fmn_f_cmp
+init2 --no-rc SMALL-2: compare on two Floats is fmn_f_cmp
+E2Teardown --rc SMALL-2: compare on two Floats is fmn_f_cmp
+E2Teardown --no-rc SMALL-2: compare on two Floats is fmn_f_cmp
+effects2/E2Teardown --rc SMALL-2: compare on two Floats is fmn_f_cmp
+effects2/E2Teardown --no-rc SMALL-2: compare on two Floats is fmn_f_cmp
+E2Time --rc SMALL-2: compare on two Floats is fmn_f_cmp
+E2Time --no-rc SMALL-2: compare on two Floats is fmn_f_cmp
+effects2/E2Time --rc SMALL-2: compare on two Floats is fmn_f_cmp
+effects2/E2Time --no-rc SMALL-2: compare on two Floats is fmn_f_cmp
+G17a --rc SMALL-2: compare on two Floats is fmn_f_cmp
+G17a --no-rc SMALL-2: compare on two Floats is fmn_f_cmp
+effects2/G17a --rc SMALL-2: compare on two Floats is fmn_f_cmp
+effects2/G17a --no-rc SMALL-2: compare on two Floats is fmn_f_cmp
+e2review/R6Maps.fmn --rc SMALL-2: compare on two Floats is fmn_f_cmp
+e2review/R6Maps.fmn --no-rc SMALL-2: compare on two Floats is fmn_f_cmp
+e2review/R7OrderA.fmn --rc SMALL-2: compare on two Floats is fmn_f_cmp
+e2review/R7OrderA.fmn --no-rc SMALL-2: compare on two Floats is fmn_f_cmp
+e2review/R7OrderB.fmn --rc SMALL-2: compare on two Floats is fmn_f_cmp
+e2review/R7OrderB.fmn --no-rc SMALL-2: compare on two Floats is fmn_f_cmp
+e2review/R7OrderC.fmn --rc SMALL-2: compare on two Floats is fmn_f_cmp
+e2review/R7OrderC.fmn --no-rc SMALL-2: compare on two Floats is fmn_f_cmp
+e2review/R8Every.fmn --rc SMALL-2: compare on two Floats is fmn_f_cmp
+e2review/R8Every.fmn --no-rc SMALL-2: compare on two Floats is fmn_f_cmp
+e2review/R9Slow.fmn --rc SMALL-2: compare on two Floats is fmn_f_cmp
+e2review/R9Slow.fmn --no-rc SMALL-2: compare on two Floats is fmn_f_cmp
