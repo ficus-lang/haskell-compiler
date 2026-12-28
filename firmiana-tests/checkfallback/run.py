@@ -13,7 +13,7 @@ groups    (--programs all: by hand) every group of passes switched off, on the p
 commands  make (C, a program, a development build, JSON reports), run (output, arguments, input, environment, exit code), test, a page, a .gui,
           the compile of the playground; a child that is refused; no file left behind
 
-usage: run.py --elm BIN --elm-home DIR [--only strict,faults,keep,groups,commands] [--each N] [--programs a,b|all] [-j 2]
+usage: run.py --elm BIN --elm-home DIR [--only strict,faults,keep,groups,commands] [--each N] [--step K] [--programs a,b|all] [-j 2]
 last line: checkfallback: N ok, 0 failed"""
 import argparse, concurrent.futures as cf, json, os, re, shutil, subprocess, sys, tempfile, threading
 
@@ -28,6 +28,7 @@ PROGRAMS = {"fib": ["K", ""], "rcroots": ["v", "u"], "borrowpath": ["d"], "reuse
             "e1p/H1Helper": ["p"], "hoist1/cases/A1Fill": ["h"], "rangeguard/cases/G2Grid": ["g"], "strideguard/cases/A2Faults": ["t"]}
 ALL = """fib lists acc clo dict letnum str2 inl clos vecself recfn known14 known15 known16 rcroots rcalias lazyrc borrowpath reusetree readorder slots
 takeset nestupd readorder-review/Another e1p/H1Helper e1p/H2HelperFull e1p/H3CallerLive e1p/H4TwoLevel e1p/H5Nested e1p/H6DictUpd e1p/H7Closure""".split()
+LOOPS = ["%s/cases/%s" % x for x in (("hoist1", "A1Fill"), ("hoist1", "A3Swap"), ("hoist1", "A6Nested"), ("rangeguard", "G2Grid"), ("rangeguard", "G4TwoVectors"), ("strideguard", "A2Faults"))]
 # keep: (program, fault, the group that must be named; None: refused to the end)
 KEPT = [("hoist1/cases/A1Fill", "h0", "hoist"), ("rangeguard/cases/G2Grid", "g0", "rangeguard"), ("strideguard/cases/A2Faults", "t0", "strideguard"),
         ("reusetree", "k0", "reuse"), ("reusetree", "c0", "keep"), ("reusetree", "f0", "tokencall"), ("takeset", "a0", "take"), ("readorder", "o0", "readorder"), ("slots", "w0", "unbox"),
@@ -139,8 +140,8 @@ def faults_of(t, name):
         plants = [("FIRMIANA_KNOWN_MUTATE", "", None)] + [("FIRMIANA_RC_MUTATE", k, SAYS.get(k, "rc check:")) for k in KINDS]
         for variable, kind, says in plants:
             if wanted and ("K" if says is None else kind) not in wanted: continue
-            n = 0
-            while t.a.each == 0 or n < t.a.each:
+            n = tried = 0
+            while t.a.each == 0 or tried < t.a.each:
                 value = "1" if says is None else "%s%d" % (kind, n)
                 rc, o, e, c = p.c(FMN_STRICT_CHECKS="1", **{variable: value})
                 if "FIRMIANA_RC_MUTATE: there is no" in o + e: break
@@ -153,10 +154,10 @@ def faults_of(t, name):
                     else: wrong, key = fell_back(t, p, result)
                     used[key] = used.get(key, 0) + 1
                 t.check(label, wrong, quiet=True)
-                n += 1
+                tried += 1; n += t.a.step if kind == "" and says else 1
                 if says is None: break
-            if wanted and n == 0: t.check("%s has a fault of the kind %s" % (name, kind or "count"), "none")
-            used["=" + (kind or ("known" if says is None else "count"))] = n
+            if wanted and tried == 0: t.check("%s has a fault of the kind %s" % (name, kind or "count"), "none")
+            used["=" + (kind or ("known" if says is None else "count"))] = tried
         return used
     finally: p.close()
 
@@ -302,7 +303,7 @@ def strict(t):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--elm", required=True); ap.add_argument("--elm-home", required=True); ap.add_argument("--only", default="strict,faults,keep,commands"); ap.add_argument("--each", type=int, default=1)
+    ap.add_argument("--elm", required=True); ap.add_argument("--elm-home", required=True); ap.add_argument("--only", default="strict,faults,keep,commands"); ap.add_argument("--each", type=int, default=1); ap.add_argument("--step", type=int, default=1, help="with --each 0: every STEP-th fault in the counts")
     ap.add_argument("--programs"); ap.add_argument("-j", type=int, default=2); ap.add_argument("--gate", action="store_true", help="run by gates.sh"); ap.add_argument("--self", action="store_true", help="BIN is the self-hosted compiler")
     a = ap.parse_args(); a.elm = os.path.abspath(a.elm); a.elm_home = os.path.abspath(a.elm_home); a.programs = ALL if a.programs == "all" else a.programs.split(",") if a.programs else None
     a.work = tempfile.mkdtemp(prefix="checkfb-", dir=os.environ.get("TMPDIR"))

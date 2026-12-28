@@ -122,6 +122,7 @@ suspects msgs =
       , (": the reuse of ", [ "keep" ])
       , (": read order: ", [ "readorder" ])
       , ("rc check: slots: ", [ "unbox" ])
+      , ("closed check: ", [ "known" ])
       , (generatorSign, [ "cgen" ])
       ]
 
