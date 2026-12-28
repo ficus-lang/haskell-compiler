@@ -55,6 +55,7 @@ data Plan =
     , _cases :: [Case]
     , _skips :: [Skip]
     , _errors :: [Error]
+    , _broken :: [FilePath]         -- the files that are left out because they do not parse
     }
 
 
@@ -87,6 +88,7 @@ discover rootDir sourceDirs files =
   where
     merge plans =
       Plan (concatMap _files plans) (concatMap _cases plans) (concatMap _skips plans) (concatMap _errors plans)
+        (concatMap _broken plans)
 
     readSource file =
       do  source <- File.readUtf8 file
@@ -136,20 +138,20 @@ planFile rootDir sourceDirs (file, source) =
     plan broken =
       case broken of
         Just line ->
-          Right $ Plan [] [] skipped $ errors ++
-            [ Error path line ("this module does not parse, so its expectations are not run; `fmn make " ++ path ++ "` shows why") ]
+          let why = "this module does not parse, so its tests are not run; `fmn make " ++ path ++ "` shows why"
+          in Right (Plan [] [] skipped (errors ++ [ Error path line why ]) [ file ])
 
         Nothing | null cases ->
-          Right (Plan [] [] skipped errors)
+          Right (Plan [] [] skipped errors [])
 
         Nothing | effect ->
-          Right (Plan [] [] (skips (\_ -> "EXPECT is not run: `fmn test` cannot build an effect module") cases ++ skipped) errors)
+          Right (Plan [] [] (skips (\_ -> "EXPECT is not run: `fmn test` cannot build an effect module") cases ++ skipped) errors [])
 
         Nothing ->
           do  name <- Find.moduleNameOf sourceDirs file
               let make n p =
                     Case path (Parse._line p) (BU.toString (Parse._text p)) name (name ++ "." ++ Parse.valueName source n)
-              return (Plan [ file ] (zipWith make [ 1 .. length cases ] cases) skipped errors)
+              return (Plan [ file ] (zipWith make [ 1 .. length cases ] cases) skipped errors [])
 
 
 

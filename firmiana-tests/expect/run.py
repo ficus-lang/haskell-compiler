@@ -73,7 +73,7 @@ WRONG = [
 ]
 OPEN = 'a `{-` in a string opens a second comment: write the text in two parts, "{" ++ "-"'
 EARLY = 'a `-}` in a string ends the comment early: write the text in two parts, "-" ++ "}"'
-NOPARSE = "this module does not parse, so its expectations are not run; `fmn make src/%s` shows why"
+NOPARSE = "this module does not parse, so its tests are not run; `fmn make src/%s` shows why"
 UNFINISHED = "this pragma is not finished: it needs `#-}` at its end"
 WORD = "`%s` is not a pragma: write EXPECT, EXPECT_CRASH or EXPECT_OUTPUT"
 # kind: (module, [(line, message)])
@@ -194,6 +194,15 @@ def main():
     r = fmn(suite, "test", "--report=json")
     check("suite with --report=json", r.returncode == 0 and report(r).get("passed") == 2 and "TEST RUN PASSED" in r.stderr,
           (r.returncode, r.stdout, r.stderr))
+    faulty = 'module %s exposing (suite)\n\nimport Expect\nimport Test\n\n\n%s\n\n\nsuite =\n    Test.test "%s" <| \\_ -> Expect.equal 1 1\n'
+    write(os.path.join(suite, "tests", "B.elm"), faulty % ("B", '{-# EXPECT "{-" == "" #-}', "b"))
+    write(os.path.join(suite, "tests", "C.elm"), faulty % ("C", "{-# EXPECT 1 == 1", "c"))
+    r = fmn(suite, "test")
+    check("errors in suite files", r.returncode == 2 and "Passed:   2" in r.stdout and "ERROR tests/B.elm:7: " + OPEN in r.stdout
+          and "ERROR tests/C.elm:7: this module does not parse" in r.stdout and "expect: 2 passed, 0 failed, 0 crashed, 3 errors" in r.stdout,
+          (r.returncode, r.stdout, r.stderr))
+    os.remove(os.path.join(suite, "tests", "B.elm"))
+    os.remove(os.path.join(suite, "tests", "C.elm"))
     t = os.path.join(suite, "tests", "T.elm")
     write(t, open(t).read().replace("Expect.equal 2", "Expect.equal 3"))
     r = fmn(suite, "test")

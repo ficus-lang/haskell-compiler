@@ -23,7 +23,7 @@ comment or in a string it stays a comment. The messages:
 - ``` `EXPECTS` is not a pragma: write EXPECT, EXPECT_CRASH or EXPECT_OUTPUT ```
 - `a space is needed after EXPECT`
 - `this pragma has no expression`
-- ``this module does not parse, so its expectations are not run; `fmn make PATH` shows why``
+- ``this module does not parse, so its tests are not run; `fmn make PATH` shows why``
 
 When the writer's `#-}` can be found (the first that no string or comment holds) and is not the comment's own end, the builds of
 `fmn test` read the pragma up to it as white space, so the module parses and its other expectations run. A module is reported as

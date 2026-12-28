@@ -160,7 +160,7 @@ run args (Flags maybeSeed maybeFuzz target cc report) =
       let adding = not (null cases && null errors)       -- the builds read the pragmas (Parse.Expect)
 
       files <- case found of
-        Right _ -> return named
+        Right _ -> return (filter (`notElem` Expect._broken plan) named)          -- the report says which are left out
         Left problem -> if hasPragmas && null args then return [] else failWith problem
 
       -- a project without elm-explorations/test can have expectations, but no suites
