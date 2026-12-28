@@ -54,6 +54,7 @@ import Firmiana.Mono.Ir
 import Firmiana.Mono.KnownCaps
 import Firmiana.Mono.KnownFault (knownFault)
 import Firmiana.Mono.KnownIter
+import Firmiana.Mono.KnownScope (bindCaptured, ownerIn)
 
 
 knownOn :: () -> Bool
@@ -459,7 +460,8 @@ spineParam c ps p = all go
 
 
 -- `case G of ..` with G a static spine: the branch that matches, with the head and tail variables replaced (the head by the function, the
--- tail by the static value of the rest of the list). Only the patterns that `spineParam` admits.
+-- tail by the static value of the rest of the list; a variable that a lifted clone captures also stays bound, KNOWN-OWN). Only the patterns
+-- that `spineParam` admits.
 spineCase :: Info -> MExpr -> [(MPat, MExpr)] -> K (Maybe MExpr)
 spineCase info s bs
   | not spineOn || not (all admitted bs) = return Nothing
@@ -475,7 +477,7 @@ spineCase info s bs
                     (PCons h t, f : _) ->
                       do  tl <- case mpNode t of { PVar v -> fmap (\a -> [(v, a)]) (tailValue g s); _ -> return [] }
                           let hs = case mpNode h of { PVar v -> [(v, MExpr (mpRep h) (MGlobal f))]; _ -> [] }
-                          return (Just (substLocals (Map.fromList (hs ++ tl)) b))
+                          return (Just (bindCaptured (sCaps st) (hs ++ tl) (substLocals (Map.fromList (hs ++ tl)) b)))
                     _ -> return (Just b)
         _ -> return Nothing
   where
@@ -1201,7 +1203,7 @@ copyFamilyWith classFree limit byId caps sub root newOwner =
                                        , Map.fromList [ (n, BRen) | n <- names ] ]
                    cp x = copyExpr (base x) rn idm
                    params x = [ (rn n, c) | (n, c) <- mdParams x ]
-                   owner o = if o == root then newOwner else Map.findWithDefault newOwner o idm
+                   owner = ownerIn byId root newOwner idm
                    copyDef x c =
                      x { mdClone = c, mdParams = params x, mdBody = fmap (cp x) (mdBody x), mdLifted = fmap owner (mdLifted x)
                        , mdOwn = [], mdTwin = Nothing, mdCapsOwned = False, mdInit = Nothing, mdNeeds = [] }
