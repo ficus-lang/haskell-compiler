@@ -301,6 +301,7 @@ static fmn_ref fmn_us_lower(fmn_ref s) { return fmn_us_case(s, 0); }
     memcpy(buf, r->bytes, (size_t)i); o += i; \
     o += fmn_us_put(o, c); \
     for (i++; i < n; i++) { ch = p[i]; o += fmn_us_put(o, (CALL)); } \
+    r->len = i; r->units = i; r->bytes[i] = 0;     /* the copy is dropped, but with --no-rc it stays: it must be a well formed string */ \
     FMN_RC_DROP(&r->h); \
   } else { \
     while (p < end) { ch = fmn_us_get(&p); o += fmn_us_put(o, (CALL)); } \
