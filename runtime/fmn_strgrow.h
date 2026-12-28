@@ -42,7 +42,7 @@ static fmn_ref fmn_sg_extend(fmn_ref s, size_t cap) {
   else
 #endif
   r = (fmn_string *)realloc(s, bytes);
-  if (r == NULL) abort();
+  if (r == NULL) fmn_oom();
 #ifdef FMN_DROP_ALL
   fmn_reg_add(r);
 #endif
