@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""e1build.py --compiler FIRMIANA [--t5 EXE] [--hie DIR] [--work DIR] [--level -O1] [--from STEP] [--to STEP] [--cc-extra ARGS] [--one-file]
+"""e1build.py --compiler FIRMIANA [--t5 EXE] [--hie DIR] [--work DIR] [--level LEVEL] [--from STEP] [--to STEP] [--cc-extra ARGS] [--one-file]
 T5-E1: the whole compiler, translated, as a native executable (make, init, run and test: terminal/src/SelfMain.hs).
 
 Steps (--from skips the earlier ones; their files must be in WORK):
@@ -7,7 +7,9 @@ Steps (--from skips the earlier ones; their files must be in WORK):
   c          FIRMIANA make src/Terminal/SelfMain.fmn --output=firmiana-e1.c (FIRMIANA_SELFHOST=1, an ELM_HOME with elm/bytes)
   gcc        gcc LEVEL -ffp-contract=off -fno-math-errno firmiana-e1.c kernel/*.c WORK/t5_assets.c -lm -lpthread -lz -lcurl -> WORK/project/firmiana-e1
              KNOWN-OWN: the C in several files (the step c writes them beside firmiana-e1.c: FIRMIANA_SPLIT_C=1), at most 4 compilers at a
-             time (FIRMIANA_CC_JOBS; ccparts.py); the peak is that of all of them together. --one-file or E1_ONE_FILE=1: as one file
+             time (FIRMIANA_CC_JOBS; ccparts.py); the peak is that of all of them together. --one-file or E1_ONE_FILE=1: as one file.
+             LEVEL: -O2 in several files (-O1 there costs 3% more instructions than one file), -O1 as one file; the level and the
+             number of parts are printed. Speed figures of self-hosted compilers before 28 Dec 2026 are of one file, -O1
              (WIN-D4b3: t5_assets.c, the files of reactor's pages, by firmiana-tools/t5/assets.py with FIRMIANA in the step c, or here if missing)
 Every step runs under systemd-run (MemoryMax=10G, no swap) and /usr/bin/time: CPU, peak memory and elapsed time are printed
 and written to WORK/e1build.json."""
@@ -45,6 +47,17 @@ def timed(cmd, cwd, env, log, limit):
 ONE_FILE = os.environ.get("E1_ONE_FILE") == "1"
 
 
+def level_of(given, one_file=ONE_FILE):
+    """the level of gcc: the one that was asked for, or that of the kind of build"""
+    return given or ("-O1" if one_file else "-O2")
+
+
+def built_as(project, level, one_file=ONE_FILE):
+    """what the log says of the build"""
+    if one_file: return "gcc %s, one file" % level
+    return "gcc %s, in %d parts" % (level, len(glob.glob(os.path.join(project, "firmiana-e1.parts", "*.c"))))
+
+
 def compile_command(project, level, extra, assets_c, one_file=ONE_FILE):
     """the command that makes firmiana-e1 in `project`, of the parts of firmiana-e1.c (or that file), the kernels and the pages' files.
     No parts is an error, not one file without a word"""
@@ -67,7 +80,7 @@ def main():
     ap.add_argument("--t5")
     ap.add_argument("--hie", default=os.path.join(ROOT, "dist-newstyle", "t5-hie"))
     ap.add_argument("--work", default=os.path.join(os.environ.get("TMPDIR", "/tmp"), "t5-e1"))
-    ap.add_argument("--level", default="-O1")
+    ap.add_argument("--level", help="default: -O2 in parts, -O1 as one file")
     ap.add_argument("--cc-extra", default="")
     ap.add_argument("--from", dest="start", default="translate", choices=STEPS)
     ap.add_argument("--to", dest="end", default="gcc", choices=STEPS)
@@ -124,7 +137,10 @@ def main():
         assets.make(compiler, os.path.join(work, "t5_assets.c"), os.path.join(work, "assets"))
     if "gcc" in run:
         if not os.path.exists(os.path.join(work, "t5_assets.c")): assets.make(compiler, os.path.join(work, "t5_assets.c"), os.path.join(work, "assets"))
-        cmd = compile_command(d, a.level, a.cc_extra.split(), os.path.join(work, "t5_assets.c"), a.one_file)
+        level = level_of(a.level, a.one_file)
+        cmd = compile_command(d, level, a.cc_extra.split(), os.path.join(work, "t5_assets.c"), a.one_file)
+        results["build"] = {"level": level, "one_file": a.one_file}
+        print("build: " + built_as(d, level, a.one_file), flush=True)
         step("gcc", cmd, d, env, 7200)
         print("executable: %s (%d bytes)" % (os.path.join(d, "firmiana-e1"), os.path.getsize(os.path.join(d, "firmiana-e1"))))
 
