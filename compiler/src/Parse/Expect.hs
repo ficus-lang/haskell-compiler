@@ -286,7 +286,10 @@ comment source open row col =
 
       Just k ->
         let
-          AsCode codeEnd inLiteral token = asCode source wordEnd False False
+          AsCode codeEnd inLiteral _ = asCode source wordEnd False False
+          empty c =             -- of the pragma's own text: a `--` in it can hide its `#-}` from the scan above
+            let AsCode _ _ token = asCode (BS.take (backWhile source isSpaceByte (c - 3)) source) wordEnd False False
+            in not token
           apart e why = (e, Just (Bad row why (Just (open, e))))        -- the writer's end is not the comment's
           cause literal = if inLiteral then literal else "a `{-` or `-}` in this pragma has no partner"
         in
@@ -302,7 +305,7 @@ comment source open row col =
 
           (_, Just c)
             | not (hashEnd c) -> bad "this comment ends at a `-}` with no `#` before it: a pragma ends with `#-}`"
-            | not token -> bad "this pragma has no expression"
+            | empty c -> bad "this pragma has no expression"
             | otherwise -> (end, Just (pragma k c))
 
 
