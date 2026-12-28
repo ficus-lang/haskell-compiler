@@ -15,7 +15,7 @@
 #include "fmn_debug.h"
 #include "fmn_sized.h"
 
-static long checks, bad;
+static FMN_UNUSED long checks, bad;
 static void chk(const char *t, const char *op, long long a, long long b, long long got, long long want) {
   checks++;
   if (got != want) { if (bad++ < 20) printf("MISMATCH %s %s %lld %lld: got %lld want %lld\n", t, op, a, b, got, want); }

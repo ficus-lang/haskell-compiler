@@ -19,7 +19,7 @@
 #endif
 #include "fmn_list.h"
 
-static int failures, checks;
+static FMN_UNUSED int failures, checks;
 #define NEED(cond) do { checks++; if (!(cond)) { if (failures < 20) printf("FAIL line %d: %s (layout %d, length %d, case %d)\n", __LINE__, #cond, c_layout, c_len, c_case); failures++; } } while (0)
 static int c_layout, c_len, c_case;
 

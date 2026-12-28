@@ -200,7 +200,7 @@ patchSched text =
     header =
       "/* FFI-e2: fmn_sched.h with the hooks of runtime/fmn_ffi_async.h (Firmiana.Mono.ExternAsync.patchSched) */\n"
       ++ "#define FMN_BIND_FFI 66u\n#define FMN_FFIA_BASE 16\n"
-      ++ "static size_t fmn_ffia_live;\n"
+      ++ "static FMN_UNUSED size_t fmn_ffia_live;\n"
       ++ "static void fmn_ffia_start(void *p, void *b);\nstatic void fmn_ffia_cancel(void *p);\nstatic void fmn_ffia_teardown(void);\n"
 
 

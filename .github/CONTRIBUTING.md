@@ -19,7 +19,7 @@ From a plain clone, in about an hour on 16 threads, with 8 GB of memory:
 bash firmiana-tests/gates.sh --level1
 ```
 
-This needs Linux on x86-64, gcc, clang 22 or older with its sanitizer runtime (compiler-rt), Python 3, node and npm. Some steps also need tcc, GMP's development files, or wasi-sdk with wasmtime; without them they are reported as skipped. `STEPS="examples known" bash firmiana-tests/gates.sh --level1` runs only those steps. The names are in `firmiana-tests/level1/steps.txt`.
+This needs Linux on x86-64, gcc, clang with its sanitizer runtime (the package `compiler-rt` on Fedora), Python 3, node and npm. Some steps also need tcc, GMP's development files, or wasi-sdk with wasmtime; without them they are reported as skipped. `STEPS="examples known" bash firmiana-tests/gates.sh --level1` runs only those steps. The names are in `firmiana-tests/level1/steps.txt`.
 
 The first run downloads Elm 0.19.3 and the packages the tests use into `~/.cache/firmiana/level1`, and npm packages for the browser tests. Where there is a systemd user manager, test programs run under a memory limit; elsewhere they run without one.
 

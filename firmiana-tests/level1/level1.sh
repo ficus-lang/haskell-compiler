@@ -2,7 +2,7 @@
 # level1.sh -- the Level 1 gate steps from a plain clone: those that need nothing beside this repository, the compiler and
 # the usual tools, on a machine with 8 GB, in about an hour.
 #   bash firmiana-tests/gates.sh --level1 [COMPILER]       (default: BIN, else the one of `cabal list-bin exe:fmn`)
-# Needs gcc, clang (22 or older, with its sanitizer runtime), python3, node and npm; tcc, GMP, and wasi-sdk with wasmtime
+# Needs gcc, clang (with its sanitizer runtime, compiler-rt), python3, node and npm; tcc, GMP, and wasi-sdk with wasmtime
 # for some steps, which are reported as skipped without them.
 # The steps and their expected counts are in steps.txt beside this script; the step commands themselves are those of
 # gates.sh.  home.py fetches the package home and Elm 0.19.3 once (LEVEL1_HOME, default ~/.cache/firmiana/level1).
@@ -19,11 +19,11 @@ for c in gcc clang python3 node npm; do command -v $c > /dev/null || { echo "lev
 T=$(mktemp -d "${TMPDIR:-/tmp}/level1.XXXXXX") || exit 2
 trap 'rm -rf "$T"' EXIT
 trap 'exit 143' TERM INT
-# the tests fail on any compiler warning and use the sanitizers: ask clang once, not sixty times
-printf '#include <sanitizer/asan_interface.h>\nstatic int g;\nint main(void) { g = 1; return 0; }\n' > "$T/probe.c"
-clang -Wall -Wextra -Werror -fsanitize=address "$T/probe.c" -o "$T/probe" > "$T/probe.log" 2>&1 || {
-  echo "level1: $(command -v clang) cannot run these tests: it needs its sanitizer runtime (compiler-rt), and clang 23 warns about"
-  echo "level1: the C the tests compile; use clang 22 or older"; grep -m3 -E 'error|warning' "$T/probe.log"; exit 2; }
+# the tests use the sanitizers: ask clang once, not sixty times
+printf '#include <sanitizer/asan_interface.h>\nint main(void) { return 0; }\n' > "$T/probe.c"
+clang -fsanitize=address "$T/probe.c" -o "$T/probe" > "$T/probe.log" 2>&1 || {
+  echo "level1: $(command -v clang) cannot build with the address sanitizer: install its sanitizer runtime"
+  echo "level1: (the package compiler-rt on Fedora, libclang-rt-dev on Debian and Ubuntu)"; grep -m3 error "$T/probe.log"; exit 2; }
 # WASM legs: only with both wasi-sdk and wasmtime
 [ -n "${WASI_SDK_PATH:-}" ] || { [ -d /opt/wasi-sdk ] && export WASI_SDK_PATH=/opt/wasi-sdk; }
 WASM=1; [ -d "${WASI_SDK_PATH:-/nonexistent}" ] && command -v "${WASMTIME:-wasmtime}" > /dev/null || { WASM=0; unset WASI_SDK_PATH; }
