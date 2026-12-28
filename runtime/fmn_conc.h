@@ -1,5 +1,6 @@
 /* fmn_conc.h -- Firmiana T1a: the kernels of the `Concurrent` module (overlay/Concurrent.elm; docs/attach/T1A-NOTES.md;
- * docs/T1-THREADING-DESIGN.md T1-D2 to T1-D6, T1-D13, T1-D14) on the E2 scheduler (runtime/fmn_sched.h), one thread, green processes.
+ * docs/T1-THREADING-DESIGN.md T1-D2 to T1-D6, T1-D13, T1-D14) on the E2 scheduler (runtime/fmn_sched.h), green processes. Native
+ * builds run them on worker threads (fmn_mt_conc.h); WebAssembly and tcc builds have one thread.
  * The JavaScript twin is runtime/fmn_conc.js (same rules; the differential reference).
  * Emitted after fmn_sched.h only by programs that reach a kernel of Concurrent; such a program gets fmn_sched.h with three checked
  * text patches (Firmiana.Mono.Concurrent.patchSched): the run queue's pick is fmn_conc_pick, the process being stepped is kept in
