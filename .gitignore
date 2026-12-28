@@ -12,3 +12,4 @@ __pycache__/
 targets/roc/SortBench
 dist-out/
 compiler/src/Firmiana/build-stamp.txt
+firmiana-tests/*/elm-home-difftest/
