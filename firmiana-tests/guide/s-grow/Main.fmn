@@ -1,0 +1,50 @@
+module Main exposing (main)
+
+
+-- in a loop
+dots : Int -> String -> String
+dots n text =
+    if n == 0 then
+        text
+
+    else
+        dots (n - 1) (text ++ ".")
+
+
+-- in a fold
+stars : Int -> String
+stars n =
+    List.foldl (\_ text -> text ++ "*") "" (List.range 1 n)
+
+
+-- in a tuple
+numbered : Int -> ( String, Int )
+numbered n =
+    List.foldl (\_ ( text, count ) -> ( text ++ "+", count + 1 )) ( "", 0 ) (List.range 1 n)
+
+
+-- in a record
+logged : Int -> { text : String, count : Int }
+logged n =
+    List.foldl
+        (\_ entry -> { entry | text = entry.text ++ "-", count = entry.count + 1 })
+        { text = "", count = 0 }
+        (List.range 1 n)
+
+
+report : () -> ()
+report _ =
+    Debug.log "lengths"
+        ( ( String.length (dots 1000 ""), String.length (stars 1000) )
+        , ( String.length (Tuple.first (numbered 1000)), String.length (logged 1000).text )
+        )
+        |> always ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

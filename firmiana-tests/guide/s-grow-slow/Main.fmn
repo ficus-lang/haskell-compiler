@@ -1,0 +1,42 @@
+module Main exposing (main)
+
+
+-- slow: the text is read after the append, in the same expression
+readAfter : Int -> String -> Int -> Int
+readAfter n text seen =
+    if n == 0 then
+        seen
+
+    else
+        readAfter (n - 1) (text ++ ".") (seen + String.length text)
+
+
+-- slow: Tuple.first
+viaFirst : Int -> ( String, Int )
+viaFirst n =
+    List.foldl (\_ pair -> ( Tuple.first pair ++ "+", Tuple.second pair + 1 )) ( "", 0 ) (List.range 1 n)
+
+
+-- slow: a tuple inside a tuple
+nested : Int -> ( ( String, Int ), Int )
+nested n =
+    List.foldl (\_ ( ( text, a ), b ) -> ( ( text ++ "*", a + 1 ), b )) ( ( "", 0 ), 0 ) (List.range 1 n)
+
+
+report : () -> ()
+report _ =
+    Debug.log "results"
+        ( readAfter 1000 "" 0
+        , String.length (Tuple.first (viaFirst 1000))
+        , String.length (Tuple.first (Tuple.first (nested 1000)))
+        )
+        |> always ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

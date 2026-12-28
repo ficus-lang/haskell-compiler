@@ -180,7 +180,8 @@ block for all nodes, instead of allocating each node; a `BinaryHeap` changed in 
    repeated random access into a very long non-ASCII string is slower than into ASCII.
 6. **A regex with catastrophic backtracking** (a pattern that tries the same text in ever more ways) aborts at the step budget
    (chapter 4) instead of running for hours.
-7. **A `Vector` that grows inside a `Dict` through `Dict.update`.** This is slow, because every step copies the whole vector:
+7. **A `Vector` or `String` that grows inside a `Dict` through `Dict.update`.** This is slow, because every step copies the
+   whole of it. For a vector:
 
 <!-- guide: v-dict-update/Main.fmn -->
 ```elm
@@ -208,7 +209,75 @@ add k i d =
 ```
 
 Here `v` is taken out, then an empty vector is put in its place, so that `v` has only one holder and `push` works in place:
-`vec_copy 0`.
+`vec_copy 0`. The same form works for a `String`, with `""` in place of `Vector.empty` and `++` in place of
+`Vector.push`.
+
+8. **A `String` that grows by `++`.** These forms are fast, because the text grows where it is:
+
+<!-- guide: s-grow/Main.fmn -->
+```elm
+-- in a loop
+dots : Int -> String -> String
+dots n text =
+    if n == 0 then
+        text
+
+    else
+        dots (n - 1) (text ++ ".")
+
+
+-- in a fold
+stars : Int -> String
+stars n =
+    List.foldl (\_ text -> text ++ "*") "" (List.range 1 n)
+
+
+-- in a tuple
+numbered : Int -> ( String, Int )
+numbered n =
+    List.foldl (\_ ( text, count ) -> ( text ++ "+", count + 1 )) ( "", 0 ) (List.range 1 n)
+
+
+-- in a record
+logged : Int -> { text : String, count : Int }
+logged n =
+    List.foldl
+        (\_ entry -> { entry | text = entry.text ++ "-", count = entry.count + 1 })
+        { text = "", count = 0 }
+        (List.range 1 n)
+```
+
+These three are slow, because each step copies the whole text:
+
+<!-- guide: s-grow-slow/Main.fmn -->
+```elm
+-- slow: the text is read after the append, in the same expression
+readAfter : Int -> String -> Int -> Int
+readAfter n text seen =
+    if n == 0 then
+        seen
+
+    else
+        readAfter (n - 1) (text ++ ".") (seen + String.length text)
+
+
+-- slow: Tuple.first
+viaFirst : Int -> ( String, Int )
+viaFirst n =
+    List.foldl (\_ pair -> ( Tuple.first pair ++ "+", Tuple.second pair + 1 )) ( "", 0 ) (List.range 1 n)
+
+
+-- slow: a tuple inside a tuple
+nested : Int -> ( ( String, Int ), Int )
+nested n =
+    List.foldl (\_ ( ( text, a ), b ) -> ( ( text ++ "*", a + 1 ), b )) ( ( "", 0 ), 0 ) (List.range 1 n)
+```
+
+To make them fast:
+
+- read the text **before** the append: `let size = String.length text in`, then use `size`;
+- take the tuple apart in the argument, `\_ ( text, count ) ->`, instead of using `Tuple.first`;
+- use one tuple of three, `( text, a, b )`, or a record, instead of a tuple inside a tuple.
 
 ## 5.6 Lazy
 
