@@ -3,7 +3,7 @@
 Branch `fix/known-own` from feat/check-fallback 8a2ba0652, with fix/post56 f64d0a7d5.
 
 Known checks at its end that the program is closed (`Known.checkClosed`) and otherwise goes on with the program that it was given. It did so
-in silence on the compiler's own source and on nine programs of the test folders. A lifted clone finds its captured variables by name where
+in silence on the compiler's own source and on 15 of the test programs. A lifted clone finds its captured variables by name where
 it is referred to; `mdLifted` names its owner, the clone that binds them.
 
 ## Causes
@@ -34,3 +34,9 @@ program without the result of Known:
 | self-hosted compiler, its own source to C: instructions | 430.7 billion | 398.5 billion (-7.5%) |
 
 The growth is what Known always did on this source (170,606 nodes added before the repair, 170,642 after); its result was thrown away.
+
+## Every test program, to C, under FMN_STRICT_CHECKS=1
+
+The test folders, bench, targets, corpus/apps, ElmFiccusSamples and compat-try (703 programs): 596 with the C of the compiler before, byte for byte, 11 that fell back
+before and changed, 96 that neither compiler takes to C. The programs of eco-native (1,469): 1,105, 4 and 360 (348 of them expect a compile error). No
+internal checker refuses one, and no program changed in which Known had not fallen back. The packages of `typed` have no `main`, so no C.
