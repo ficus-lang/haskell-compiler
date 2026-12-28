@@ -1,0 +1,11 @@
+module Ranges exposing (total)
+
+import Iter
+
+
+total : Int
+total =
+    10
+
+
+{-# EXPECT Iter.sum (1 .. 4) == total #-}

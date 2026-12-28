@@ -97,7 +97,9 @@ terminal/src/Win64.hs : win guiapp gui-cmd webhtml dx0 winself
 firmiana-tests/win/** : win guiapp gui-cmd webhtml dx0
 
 # TEST-1: `fmn test` and its runner's sources
-terminal/src/FirmianaTest.hs terminal/src/FirmianaTest/** : test1 dx0 t5
+terminal/src/FirmianaTest.hs terminal/src/FirmianaTest/** : test1 expect dx0 t5
+# EXPECT-1: the pragmas, added to a module by the builds of `fmn test`
+compiler/src/Parse/Expect.hs firmiana-tests/expect/** : expect test1 t5
 overlay/test/** : test1 dx0 t5 @overlay
 # WIN-D3: the rules of fmn on Windows, and the system part of `run` and `test`, which firmiana-tools/t5/kernel has by hand
 terminal/src/WinHost.hs terminal/src/CommandIO.hs : dx0 test1 win guiapp webhtml t5 winself

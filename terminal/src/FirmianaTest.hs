@@ -9,7 +9,7 @@ module FirmianaTest
   where
 
 
--- TEST-1 (docs/notes/TEST-1.md): `fmn test [files] [--seed=N] [--fuzz=N] [--target=wasm]`.
+-- TEST-1 (docs/notes/TEST-1.md): `fmn test [files] [--seed=N] [--fuzz=N] [--target=wasm] [--report=json]`.
 --
 -- 1. find the test files (FirmianaTest.Find) and write `elm-stuff/firmiana-test/elm.json`, an application over the project's source
 --    directories and tests/ with its dependencies and test-dependencies;
@@ -17,11 +17,13 @@ module FirmianaTest
 -- 3. write the main (a .fmn Cli.program that lists them, one `describe` per module as elm-test) and its reporter (overlay/test);
 -- 4. `fmn make` it to an executable, or to a .wasm run by wasmtime, and exit with its code: 0, 2 (failures), 3 (incomplete).
 --
+-- EXPECT-1 (docs/notes/EXPECT-1.md): beside them, the EXPECT pragmas of src/ and tests/: a second program (FirmianaTest.Expect).
+--
 -- The builds are runs of this executable, so that the compiler's global state starts fresh and only their errors are shown.
 
 
 import qualified Control.Exception as E
-import Control.Monad (unless, when)
+import Control.Monad (filterM, unless, when)
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Builder as B
 import qualified Data.ByteString.Char8 as BS8
@@ -48,9 +50,12 @@ import qualified Elm.Version as V
 import qualified Firmiana.CorePackages as CorePackages
 import qualified FfiProject
 import Firmiana.Mono.Embed (embedFiles)
+import qualified FirmianaTest.Expect as Expect
 import qualified FirmianaTest.Find as Find
 import qualified Json.Encode as Encode
+import qualified Make
 import qualified NullDevice
+import qualified Parse.Expect
 import qualified Root as R
 import Terminal (Parser(..))
 import qualified Wasm
@@ -67,6 +72,7 @@ data Flags =
     , _fuzz :: Maybe Int
     , _target :: Maybe Wasm.Target
     , _cc :: Maybe String
+    , _report :: Maybe Make.ReportType       -- --report=json: of the compiler's errors and of the expectations
     }
 
 
@@ -113,76 +119,175 @@ mainFile =
 
 
 run :: [String] -> Flags -> IO ()
-run args (Flags maybeSeed maybeFuzz target cc) =
+run args (Flags maybeSeed maybeFuzz target cc report) =
   do  root <- maybe (failWith "`fmn test` needs an elm.json (or firmiana.json) here or above, but there is none.") return =<< R.findRoot
       let rootDir = R.toAbsolutePath root (R.Relative "")
       self <- Env.getExecutablePath
       outline <- either (const (firmianaMake self rootDir [ "--output=/dev/null" ]     -- `make` reports what is wrong with elm.json
                                  >> failWith "`fmn test` cannot read the elm.json of this project.")) return
                    =<< Outline.read root
-      let genDir = rootDir </> "elm-stuff" </> "firmiana-test"
-      let genSrc = genDir </> "src"
       hasTests <- Dir.doesDirectoryExist (rootDir </> "tests")
 
       (projectDirs, direct, indirect) <-
         case outline of
           Outline.App (Outline.AppOutline _ dirs deps depsIndirect testDeps testIndirect) ->
             do  let (direct, indirect) = splitDirect (Map.union deps testDeps) (Map.union depsIndirect testIndirect)
-                requireElmTest (Map.union direct indirect)
                 return (map (R.toAbsolutePath root) (NE.toList dirs), direct, indirect)
           Outline.Pkg (Outline.PkgOutline _ _ _ _ _ deps testDeps _) ->
             do  let constraints = Map.union deps testDeps
                 solution <- solve constraints
-                requireElmTest solution
                 let (direct, indirect) = splitDirect (Map.intersection solution constraints) (Map.difference solution constraints)
                 return ([ rootDir </> "src" ], direct, indirect)
 
       sourceDirs <- fmap List.nub $ mapM Dir.canonicalizePath (projectDirs ++ [ rootDir </> "tests" | hasTests ])
-      files <- mapM Dir.canonicalizePath =<< orFail =<< Find.testFiles rootDir args
-      _ <- orFail (mapM (Find.moduleNameOf sourceDirs) files)
 
+      -- the files of the suites, and the files that may hold EXPECT pragmas: those named, else src/ and tests/
+      found <- Find.testFiles rootDir args
+      named <- mapM Dir.canonicalizePath (either (const []) id found)
+      searched <-
+        if null args
+          then
+            do  existing <- filterM Dir.doesDirectoryExist sourceDirs
+                mapM Dir.canonicalizePath . concat =<< mapM Find.modulesUnder existing
+          else return named
+      canonicalRoot <- Dir.canonicalizePath rootDir
+      plan <- orFail =<< Expect.discover canonicalRoot sourceDirs searched
+      let cases = Expect._cases plan
+      let skips = Expect._skips plan
+      let hasPragmas = not (null cases && null skips)
+
+      files <- case found of
+        Right _ -> return named
+        Left problem -> if hasPragmas && null args then return [] else failWith problem
+
+      -- a project without elm-explorations/test can have expectations, but no suites
+      let allDeps = Map.union direct indirect
+      suiteFiles <-
+        if any ((== "elm-explorations/test") . Pkg.toChars) (Map.keys allDeps)
+          then
+            do  requireElmTest allDeps
+                return files
+          else
+            do  tests <- filterM importsTest files
+                when (not hasPragmas || not (null tests)) (requireElmTest allDeps)
+                return []
+      _ <- orFail (mapM (Find.moduleNameOf sourceDirs) suiteFiles)
+
+      -- the builds of a project with expectations have a folder of their own: its cached modules hold the added functions
+      let genDir = rootDir </> "elm-stuff" </> (if null cases then "firmiana-test" else "firmiana-expect")
+      let genSrc = genDir </> "src"
       Dir.createDirectoryIfMissing True (genSrc </> "FirmianaTest")
       corePackages <- CorePackages.readSetting (R.elm_json root)
       writeBytesIfChanged (genDir </> "elm.json") (elmJson corePackages genSrc sourceDirs direct indirect)
 
-      firmianaMake self genDir (files ++ [ "--output=/dev/null" ])
+      let reportArgs = [ "--report=json" | Just _ <- [ report ] ]
+      let wasm = target == Just Wasm.TargetWasm
+      let build make =                  -- a build that adds the functions of the pragmas; the programs do not see the variable
+            do  unless (null cases) (Env.setEnv Parse.Expect.variable "1")
+                make
+                Env.setEnv Parse.Expect.variable ""
+      let checked = List.nub (suiteFiles ++ Expect._files plan)
+      unless (null checked) $
+        build (firmianaMake self genDir (checked ++ [ "--output=/dev/null" ] ++ reportArgs))
 
       genRoot <- Dir.withCurrentDirectory genDir R.pwd
-      modules <- mapM (testsOf genRoot) files
+      modules <- mapM (testsOf genRoot) suiteFiles
       let withTests = [ m | m@(_, _ : _) <- modules ]
-      when (null withTests) (failWith (noTestsFound args))
+      when (null withTests && not hasPragmas) (failWith (noTestsFound args))
 
-      seed <- maybe CommandIO.randomSeed return maybeSeed
-      let fuzz = maybe 100 id maybeFuzz
-      let wasm = target == Just Wasm.TargetWasm
-      listAll <- (== Just "1") <$> Env.lookupEnv "FIRMIANA_TEST_LIST"
-      let command =
-            unwords $ [ "fmn test --fuzz=" ++ show fuzz, "--seed=" ++ show seed ] ++ [ "--target=wasm" | wasm ] ++ args
+      let buildProgram main program =
+            build $ FfiProject.building root rootDir $ firmianaMake self genDir $
+              [ "src" </> main, "--output=" ++ program ]
+              ++ [ "--target=wasm" | wasm ]
+              ++ [ "--cc=" ++ c | Just c <- [ cc ] ]
+              ++ reportArgs
 
-      mapM_ (\(name, source) -> CommandIO.writeIfChanged (genSrc </> "FirmianaTest" </> name) source) reporterSources
-      CommandIO.writeIfChanged (genSrc </> mainFile) (mainModule seed fuzz command listAll withTests)
+      suiteCode <-
+        if null withTests
+          then return Exit.ExitSuccess
+          else
+            do  seed <- maybe CommandIO.randomSeed return maybeSeed
+                let fuzz = maybe 100 id maybeFuzz
+                listAll <- (== Just "1") <$> Env.lookupEnv "FIRMIANA_TEST_LIST"
+                let command =
+                      unwords $ [ "fmn test --fuzz=" ++ show fuzz, "--seed=" ++ show seed ] ++ [ "--target=wasm" | wasm ] ++ args
 
-      let program = genDir </> (if wasm then "runner.wasm" else WinHost.withExe "runner")
-      FfiProject.building root rootDir $ firmianaMake self genDir $
-        [ "src" </> mainFile, "--output=" ++ program ]
-        ++ [ "--target=wasm" | wasm ]
-        ++ [ "--cc=" ++ c | Just c <- [ cc ] ]
+                mapM_ (\(name, source) -> CommandIO.writeIfChanged (genSrc </> "FirmianaTest" </> name) source) reporterSources
+                CommandIO.writeIfChanged (genSrc </> mainFile) (mainModule seed fuzz command listAll withTests)
 
-      IO.hFlush IO.stdout
-      code <-
-        if wasm
-          then do  wasmtime <- maybe "wasmtime" id <$> Env.lookupEnv "WASMTIME"
-                   started <- E.try (runProgram (Proc.proc wasmtime [ "run", program ]))
-                   either (\e -> failWith ("cannot run `" ++ wasmtime ++ "` (set WASMTIME): " ++ show (e :: E.IOException))) return started
-          else runProgram (Proc.proc program [])
-      case code of
-        Exit.ExitSuccess -> Exit.exitSuccess
-        Exit.ExitFailure n | n == 2 || n == 3 -> Exit.exitWith code
-        Exit.ExitFailure n ->
-          do  IO.hPutStrLn IO.stderr $
-                "\nfirmiana test: the test program stopped before its summary (" ++ WinHost.exitText n
-                ++ ").\nA crash in a test (Debug.todo, a runtime error, no more stack or memory) ends the run: there is nothing to catch it."
-              Exit.exitWith (Exit.ExitFailure 1)
+                let program = genDir </> (if wasm then "runner.wasm" else WinHost.withExe "runner")
+                buildProgram mainFile program
+
+                IO.hFlush IO.stdout
+                -- with --report=json, stdout holds the report of the expectations alone
+                let quiet process = case report of
+                      Just _ -> process { Proc.std_out = Proc.UseHandle IO.stderr }
+                      Nothing -> process
+                if wasm
+                  then
+                    do  wasmtime <- wasmtimeProgram
+                        started <- E.try (runProgram (quiet (Proc.proc wasmtime [ "run", program ])))
+                        either (noWasmtime wasmtime) return started
+                  else runProgram (quiet (Proc.proc program []))
+
+      suiteExit <-
+        case suiteCode of
+          Exit.ExitSuccess -> return 0
+          Exit.ExitFailure n | n == 2 || n == 3 -> return n
+          Exit.ExitFailure n ->
+            do  IO.hPutStrLn IO.stderr $
+                  "\nfirmiana test: the test program stopped before its summary (" ++ WinHost.exitText n
+                  ++ ").\nA crash in a test (Debug.todo, a runtime error, no more stack or memory) ends the run: there is nothing to catch it."
+                return 1
+
+      expectExit <-
+        if not hasPragmas
+          then return 0
+          else
+            do  (results, logs) <-
+                  if null cases
+                    then return ([], [])
+                    else
+                      do  CommandIO.writeIfChanged (genSrc </> Expect.mainFile) (Expect.mainModule cases)
+                          let program = genDir </> (if wasm then "expect.wasm" else WinHost.withExe "expect")
+                          buildProgram Expect.mainFile program
+                          if wasm
+                            then
+                              do  wasmtime <- wasmtimeProgram
+                                  started <- E.try (Expect.execute genDir wasmtime [ "run", program ] cases)
+                                  either (noWasmtime wasmtime) return started
+                            else Expect.execute genDir program [] cases
+                case report of
+                  Nothing ->
+                    do  IO.hFlush IO.stdout
+                        B.hPutBuilder IO.stdout (B.stringUtf8 (unlines logs ++ Expect.humanReport results skips))
+                  Just _ ->
+                    do  B.hPutBuilder IO.stderr (B.stringUtf8 (unlines logs))
+                        B.hPutBuilder IO.stdout (Encode.encode (Expect.jsonReport results skips) <> B.char7 '\n')
+                IO.hFlush IO.stdout
+                return (if all Expect.passed results then 0 else 2)
+
+      let code = if suiteExit == 1 then 1 else if expectExit /= 0 then expectExit else suiteExit
+      if code == 0 then Exit.exitSuccess else Exit.exitWith (Exit.ExitFailure code)
+
+
+wasmtimeProgram :: IO FilePath
+wasmtimeProgram =
+  maybe "wasmtime" id <$> Env.lookupEnv "WASMTIME"
+
+
+noWasmtime :: FilePath -> E.IOException -> IO a
+noWasmtime wasmtime e =
+  failWith ("cannot run `" ++ wasmtime ++ "` (set WASMTIME): " ++ show e)
+
+
+importsTest :: FilePath -> IO Bool
+importsTest file =
+  do  source <- BS.readFile file
+      let isTestImport line =
+            line == BS8.pack "import Test" || BS.isPrefixOf (BS8.pack "import Test ") line
+            || BS.isPrefixOf (BS8.pack "import Test.") line
+      return (any isTestImport (BS8.lines source))
 
 
 testsOf :: R.Root -> FilePath -> IO (String, [String])

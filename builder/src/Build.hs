@@ -29,6 +29,7 @@ import qualified Data.NonEmptyList as NE
 import qualified Data.OneOrMore as OneOrMore
 import qualified Data.Set as Set
 import qualified System.Directory as Dir
+import qualified System.Environment as Environment
 import qualified System.FilePath as FP
 import System.FilePath ((</>), (<.>))
 
@@ -63,6 +64,7 @@ import qualified File
 import qualified Firmiana.TypesFile as TypesFile
 import qualified Type.Readout as Typed
 import qualified Json.Encode as E
+import qualified Parse.Expect as Expect
 import qualified Parse.Module as Parse
 import qualified Reporting
 import qualified Reporting.Annotation as A
@@ -857,7 +859,12 @@ parseFor path projectType source =
       result <- ElmStrict.parse (isFmnPath path) (ElmStrict.isElmModule fmn) projectType source
       -- Ficcus (PRELUDE-1): the soft prelude import of the built-in `Vector` in a `.fmn` module (Canonicalize.Environment.PreludeVector)
       -- (BITOPS) and the one of the bitwise operators (Canonicalize.Environment.PreludeBits)
-      return $ if isFmnPath path then fmap (PreludeBits.addSoftImport source . PreludeVector.addSoftImport source) result else result
+      let parsed = if isFmnPath path then fmap (PreludeBits.addSoftImport source . PreludeVector.addSoftImport source) result else result
+      -- EXPECT-1: in a build of `fmn test`, the functions of the module's EXPECT pragmas (Parse.Expect)
+      testing <- Environment.lookupEnv Expect.variable
+      case (testing, parsed) of
+        (Just (_ : _), Right modul) -> Expect.inject (isFmnPath path) (ElmStrict.isElmModule fmn) source modul
+        _ -> return parsed
 
 
 compile :: File.Writer R.PROJECT -> Env -> DocsNeed -> Details.Local -> B.ByteString -> Map.Map Module.Name I.Interface -> Src.Module -> IO Result
@@ -870,10 +877,19 @@ compile writer (Env key _ stuff projectType _ buildID _ _) docsNeed (Details.Loc
       -- ports of the Firmiana payload types, (JS-b) a `.fmn` module of a build to JavaScript ports of `Word64`
       fmn <- isFmnCode path
       let mode = Mode.Mode fmn (typedOutput && fmn) (not typedOutput && isFmnPath path)
-      let compiled =
+      let compile_ m =
             if typedOutput
-              then fmap (\(a, t) -> (a, Just t)) (Compile.compileTypedWith mode pkg ifaces modul)
-              else fmap (\a -> (a, Nothing)) (Compile.compileJs mode pkg ifaces modul)     -- Firmiana (JS-d1)
+              then fmap (\(a, t) -> (a, Just t)) (Compile.compileTypedWith mode pkg ifaces m)
+              else fmap (\a -> (a, Nothing)) (Compile.compileJs mode pkg ifaces m)     -- Firmiana (JS-d1)
+      testing <- Environment.lookupEnv Expect.variable
+      -- EXPECT-1: the errors of a module with expectations are those of the expressions alone, so each is reported once
+      let compiled =
+            case compile_ modul of
+              Left errors | Just (_ : _) <- testing, Expect.hasExpectations source ->
+                case compile_ (Expect.checkOnly source modul) of
+                  Left errors' -> Left errors'
+                  Right _ -> Left errors
+              result -> result
       compileHelp writer key stuff pkg path time deps main lastChange buildID docsNeed source modul compiled
 
 
