@@ -6,7 +6,7 @@ module Firmiana.Mono.Rc.MutateConst
   where
 
 
--- INLINE-1, fault injection (`FIRMIANA_RC_MUTATE=eK`): deliberate faults that test Firmiana.Mono.RcCheck.
+-- INLINE-1, fault injection (`FIRMIANA_RC_MUTATE=jK`): deliberate faults that test Firmiana.Mono.RcCheck.
 --
 -- A variable that only names a top level value has no count (Firmiana.Mono.Rc.ConstLet). The K-th fault takes one from it all the same, so
 -- that the program could free the table or change it in place: a use that consumes the variable loses its `MOwn`, or the variable is dropped

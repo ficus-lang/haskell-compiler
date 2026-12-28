@@ -505,8 +505,8 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                                -- "aN" (VEC-REC): a wrong take of a vector's or an array's element (Rc.rcMutateTake)
                                                Just ('a' : digits) | Just k <- readMaybeInt digits ->
                                                  maybe (Left ["FIRMIANA_RC_MUTATE: there is no take fault number " ++ show k]) Right (Rc.rcMutateTake k prog)
-                                               -- "eN" (INLINE-1): a count taken from a variable that only names a top level value (Rc.rcMutateConst)
-                                               Just ('e' : digits) | Just k <- readMaybeInt digits ->
+                                               -- "jN" (INLINE-1): a count taken from a variable that only names a top level value (Rc.rcMutateConst)
+                                               Just ('j' : digits) | Just k <- readMaybeInt digits ->
                                                  maybe (Left ["FIRMIANA_RC_MUTATE: there is no constant fault number " ++ show k]) Right (Rc.rcMutateConst k prog)
                                                -- "pN" (E1p): the faults at the split sites (Rc.rcMutateSplit)
                                                Just ('p' : digits) | Just k <- readMaybeInt digits ->

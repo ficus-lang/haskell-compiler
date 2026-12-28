@@ -57,7 +57,7 @@ STR-4 (FIRMIANA_RC_MUTATE=bK), also always in full: a wrong `++` that consumes a
 are consumed, the consumed variable is dropped again or is the other operand too. eK (slice 3, Rc.rcMutateGrowOwn): the parameter that it takes is borrowed by its signature,
 dropped first or counted once more, in the function or at a call; String.join that takes its list; slice 4: a tuple or a record of which `++` takes a part, also where it is taken apart. `strgrow` has them.
 
-INLINE-1 (FIRMIANA_RC_MUTATE=eK), also always in full: a count taken from a variable that only names a top level value and has none (Rc.rcMutateConst):
+INLINE-1 (FIRMIANA_RC_MUTATE=jK), also always in full: a count taken from a variable that only names a top level value and has none (Rc.rcMutateConst):
 a use that consumes it without the count, or a drop. `constlet` has them.
 
 E1p (FIRMIANA_RC_MUTATE=pK), also always in full: the faults at a leaf split site (Rc.rcMutateSplit): a field dropped twice, the drop of an
@@ -127,7 +127,7 @@ def main():
         for k in range(1, J):
             dsts.append(os.path.join(work, "j%d" % k, d)); shutil.copytree(dst, dsts[-1])
         homes = dict(zip(dsts, homes_list))
-        for prefix in (("o", "q") if name in READS else ("p",) if one else ("", "r", "s", "p", "v", "u", "d", "n", "o", "q", "i", "k", "c", "l", "f", "w", "a", "b", "e")):
+        for prefix in (("o", "q") if name in READS else ("p",) if one else ("", "r", "s", "p", "v", "u", "d", "n", "o", "q", "i", "k", "c", "l", "f", "w", "a", "b", "e", "j")):
             def sites():       # the site numbers to try, in order (the sample draws one random number per site, as before)
                 n = 0
                 while True:
@@ -155,7 +155,7 @@ def main():
                     if prefix == "w": slots_n += 1
                     if prefix == "a": take_n += 1
                     if prefix in ("b", "e"): grow_n += 1
-                    if prefix == "e": const_n += 1
+                    if prefix == "j": const_n += 1
                     if prefix == "p": split_n += 1
         total += caught + missed; bad += missed
         print("%-8s %d mutations (%d reset/reuse/S6/root/unpack/lent, %d split, %d tree, %d read, %d index, %d keep, %d late, %d passed, %d slots, %d take, %d growth, %d constant): %d caught, %d missed" % (name, caught + missed, reuse_n, split_n, tree_n, read_n, index_n, keep_n, late_n, pass_n, slots_n, take_n, grow_n, const_n, caught, missed), flush=True)
