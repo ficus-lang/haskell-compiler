@@ -4,13 +4,18 @@
 --
 -- A pragma is a block comment that is not inside another comment or a literal. `fmn make` does not read them: only the builds of
 -- `fmn test` (Build.parseFor, told by the environment variable `variable`) add to each module, after parsing, one function per
--- EXPECT pragma:
+-- EXPECT pragma. It returns [] when the expression holds, else the values to print:
 --
---     fmnExpect1 () = if <expression> then [] else [ Debug.toString <left>, Debug.toString <right> ]    -- a comparison
---     fmnExpect1 () = if <expression> then [] else [ Debug.toString () ]                               -- anything else
+--     fmnExpect1 () = (\a b -> if a == b then [] else [ Debug.toString a, Debug.toString b ]) <left> <right>    -- a comparison
+--     fmnExpect1 () = (\a -> if a then [] else [ Debug.toString () ]) <expression>                             -- anything else
 --
--- The expression is parsed from a copy of its text put at its own line and column, so every report of the compiler points at the
--- pragma. `checkOnly` is the same module without the Debug.toString calls: the form whose errors are shown.
+-- When that does not compile, the errors shown are those of the form `checkOnly`, which is what the user wrote:
+--
+--     fmnExpect1 () = if <expression> then [] else []
+--
+-- The C back end tells the nodes of a module apart by their regions, so no expression is used twice and no added node has the
+-- region of another. The expression is parsed from a copy of its text put at its own line and column, so every report of the
+-- compiler points at the pragma; the added code is parsed from text put after the last line of the file.
 module Parse.Expect
   ( Kind(..)
   , Pragma(..)
@@ -25,6 +30,7 @@ module Parse.Expect
 
 
 import qualified Data.ByteString as BS
+import qualified Data.ByteString.Char8 as BS8
 import qualified Data.ByteString.UTF8 as BU
 import qualified Data.List as List
 import Data.Word (Word8)
@@ -61,6 +67,7 @@ data Pragma =
   Pragma
     { _kind :: Kind
     , _line :: Int                  -- of the `{-`
+    , _open :: Int                  -- its column
     , _row :: Int                   -- of the first character of the expression
     , _col :: Int
     , _text :: BS.ByteString        -- the expression, as written
@@ -178,7 +185,7 @@ pragma source open end row col =
     textStart = min close (skipWhile source isSpaceByte wordEnd)
     textStop = backWhile source isSpaceByte (close - 1) + 1
     (textRow, textCol) = advance source open textStart row col
-    make kind = Just (Pragma kind row textRow textCol (BS.take (textStop - textStart) (BS.drop textStart source)))
+    make kind = Just (Pragma kind row col textRow textCol (BS.take (textStop - textStart) (BS.drop textStart source)))
   in
   if byte source (end - 2) /= 0x2D || byte source (end - 1) /= 0x7D then Nothing
   else if byte source hash /= 0x23 || byte source close /= 0x23 || close <= hash then Nothing
@@ -263,8 +270,8 @@ isExpect p =
 
 data Added =
   Added
-    { _value :: A.Located Src.Value
-    , _name :: N.Name
+    { _name :: N.Name
+    , _value :: A.Located Src.Value
     , _usedRange :: Bool
     }
 
@@ -273,29 +280,50 @@ data Added =
 -- operator; `elm`: the Elm mode of a .elm module
 inject :: Bool -> Bool -> BS.ByteString -> Src.Module -> IO (Either E.Error Src.Module)
 inject range elm source modul =
-  case filter isExpect (find source) of
-    [] -> return (Right modul)
-    pragmas -> injectAll range elm source modul 1 pragmas []
+  if not (hasExpectations source)
+    then return (Right modul)
+    else fmap (fmap (extend source modul)) (definitions range elm False source)
 
 
-injectAll :: Bool -> Bool -> BS.ByteString -> Src.Module -> Int -> [Pragma] -> [Added] -> IO (Either E.Error Src.Module)
-injectAll range elm source modul n pragmas done =
-  case pragmas of
-    [] -> return (Right (extend source modul (reverse done)))
-    p : rest ->
-      do  result <- parseExpression range elm p
-          case result of
-            Left err -> return (Left (E.ParseError err))
-            Right (expr, used) ->
-              let added = define source (name_ (valueName source n)) expr used
-              in injectAll range elm source modul (n + 1) rest (added : done)
+-- | the module of `inject` with each added function replaced by `if <expression> then [] else []`
+checkOnly :: Bool -> Bool -> BS.ByteString -> Src.Module -> IO (Either E.Error Src.Module)
+checkOnly range elm source (Src.Module header exports docs imports values unions aliases binops effects) =
+  do  result <- definitions range elm True source
+      return (fmap replaced result)
+  where
+    replaced added =
+      Src.Module header exports docs imports (map (replace added) values) unions aliases binops effects
+
+    replace added value@(A.At _ (Src.Value (A.At _ name) _ _ _)) =
+      case [ _value a | a <- added, _name a == name ] of
+        new : _ -> new
+        [] -> value
 
 
-parseExpression :: Bool -> Bool -> Pragma -> IO (Either E.Module (Src.Expr, Bool))
-parseExpression range elm p =
+definitions :: Bool -> Bool -> Bool -> BS.ByteString -> IO (Either E.Error [Added])
+definitions range elm checking source =
+  go 1 (filter isExpect (find source))
+  where
+    lineCount = 1 + length (BS8.lines source)
+
+    go n pragmas =
+      case pragmas of
+        [] -> return (Right [])
+        p : rest ->
+          do  first <- define range elm checking source (name_ (valueName source n)) (lineCount + n) p
+              case first of
+                Left err -> return (Left (E.ParseError err))
+                Right added ->
+                  do  others <- go (n + 1) rest
+                      return (fmap (added :) others)
+
+
+-- | `text`, read as an expression at this line and column
+parseAt :: Bool -> Bool -> Int -> Int -> BS.ByteString -> IO (Either E.Module (Src.Expr, Bool))
+parseAt range elm row col text =
   let
     padded =
-      BS.concat [ BS.replicate (_row p - 1) 0x0A, BS.replicate (_col p - 1) 0x20, _text p ]
+      BS.concat [ BS.replicate (row - 1) 0x0A, BS.replicate (col - 1) 0x20, text ]
 
     definition = name_ "EXPECT"
 
@@ -309,37 +337,69 @@ parseExpression range elm p =
   P.fromByteString (RangeSugar.withFirmiana range (ElmStrict.withMode elm parser)) E.ModuleBadEnd padded
 
 
-define :: BS.ByteString -> N.Name -> Src.Expr -> Bool -> Added
-define source name expr@(A.At region _) used =
+define :: Bool -> Bool -> Bool -> BS.ByteString -> N.Name -> Int -> Pragma -> IO (Either E.Module Added)
+define range elm checking source name synthetic p =
+  do  written <- parseAt range elm (_row p) (_col p) (_text p)
+      opening <- parseAt False False (_line p) (_open p) (BU.fromString "()")
+      case (written, opening) of
+        (Left err, _) -> return (Left err)
+        (_, Left err) -> return (Left err)
+        (Right (expr@(A.At (A.Region _ end) _), used), Right (A.At (A.Region start _) _, _)) ->
+          do  let (code, arguments) = template source checking expr
+              wrapper <- parseAt False False synthetic 1 (BU.fromString code)
+              return (fmap (\(added, _) -> build (A.Region start end) used added arguments) wrapper)
+  where
+    build region used wrapper arguments =
+      let body = fill region wrapper arguments
+      in
+      Added name (A.At region (Src.Value (A.At region name) [ A.At region Src.PUnit ] body Nothing)) used
+
+
+-- | the added code and the expressions that take the place of its `()`
+template :: BS.ByteString -> Bool -> Src.Expr -> (String, [Src.Expr])
+template source checking expr =
   let
-    at = A.At region
-
-    toString argument@(A.At argRegion _) =
-      A.At argRegion (Src.Call (A.At argRegion (Src.VarQual Src.LowVar (debugPrefix source) (name_ "toString"))) [ argument ])
-
-    failure =
-      case sides expr of
-        Just (left, right) -> [ toString left, toString right ]
-        Nothing -> [ toString (at Src.Unit) ]
-
-    body = at (Src.If [ (expr, at (Src.List [])) ] (at (Src.List failure)))
+    a = stem source "fmnExpectLeft"
+    b = stem source "fmnExpectRight"
+    debug = stem source "FmnExpectDebug" ++ ".toString "
   in
-  Added (at (Src.Value (at name) [ at Src.PUnit ] body Nothing)) name used
+  if checking then
+    ( "if () then [] else []", [ expr ] )
+  else
+    case sides expr of
+      Just (left, op, right) ->
+        ( "(\\" ++ a ++ " " ++ b ++ " -> if " ++ a ++ " " ++ op ++ " " ++ b ++ " then [] else [ " ++ debug ++ a ++ ", "
+            ++ debug ++ b ++ " ]) () ()"
+        , [ left, right ]
+        )
+
+      Nothing ->
+        ( "(\\" ++ a ++ " -> if " ++ a ++ " then [] else [ " ++ debug ++ "() ]) ()", [ expr ] )
 
 
--- | the two sides, when the outermost operator of the expression is a comparison: exactly one comparison operator and none that
--- binds less (`&&`, `||`, `<|`, `|>`)
-sides :: Src.Expr -> Maybe (Src.Expr, Src.Expr)
+-- | the added code with the expressions in it. The `if` of the check form gets the region of the pragma, which its report shows
+fill :: A.Region -> Src.Expr -> [Src.Expr] -> Src.Expr
+fill pragmaRegion wrapper@(A.At region code) arguments =
+  case (code, arguments) of
+    (Src.Call function _, _) -> A.At region (Src.Call function arguments)
+    (Src.If [ (_, yes) ] no, [ condition ]) -> A.At pragmaRegion (Src.If [ (condition, yes) ] no)
+    _ -> wrapper
+
+
+-- | the two sides and the operator, when the outermost operator of the expression is a comparison: exactly one comparison
+-- operator and none that binds less (`&&`, `||`, `<|`, `|>`)
+sides :: Src.Expr -> Maybe (Src.Expr, String, Src.Expr)
 sides (A.At region expr) =
   case expr of
     Src.Binops ops final ->
       let
         operators = map (\(_, A.At _ op) -> op) ops
-        comparisons = [ i | (i, op) <- zip [ 0 .. length operators - 1 ] operators, op `elem` comparisonOps ]
+        comparisons =
+          [ (i, text) | (i, op) <- zip [ 0 .. length operators - 1 ] operators, text <- comparisonOps, op == op_ text ]
       in
       case comparisons of
-        [ i ] | not (any (`elem` looserOps) operators) ->
-          Just (chain region (take i ops) (fst (ops !! i)), chain region (drop (i + 1) ops) final)
+        [ (i, text) ] | not (any (`elem` looserOps) operators) ->
+          Just (chain region (take i ops) (fst (ops !! i)), text, chain region (drop (i + 1) ops) final)
 
         _ -> Nothing
 
@@ -360,9 +420,9 @@ op_ text =
   Op.fromString (S.fromChars text)
 
 
-comparisonOps :: [Op.Name]
+comparisonOps :: [String]
 comparisonOps =
-  List.map op_ [ "==", "/=", "<", ">", "<=", ">=" ]
+  [ "==", "/=", "<", ">", "<=", ">=" ]
 
 
 looserOps :: [Op.Name]
@@ -391,20 +451,3 @@ extend source (Src.Module header (A.At exportsRegion exports) docs imports value
   if any _usedRange added && not hasRange
     then RangeImport.add modul
     else modul
-
-
--- | the module with the added functions reduced to `if <expression> then [] else []`
-checkOnly :: BS.ByteString -> Src.Module -> Src.Module
-checkOnly source (Src.Module header exports docs imports values unions aliases binops effects) =
-  let
-    added = [ name_ (valueName source n) | n <- [ 1 .. length (filter isExpect (find source)) ] ]
-
-    reduce located@(A.At region (Src.Value name@(A.At _ text) args (A.At bodyRegion body) annotation)) =
-      case body of
-        Src.If [ (condition, yes) ] (A.At noRegion _) | text `elem` added ->
-          A.At region (Src.Value name args (A.At bodyRegion (Src.If [ (condition, yes) ] (A.At noRegion (Src.List [])))) annotation)
-
-        _ ->
-          located
-  in
-  Src.Module header exports docs imports (map reduce values) unions aliases binops effects

@@ -882,14 +882,18 @@ compile writer (Env key _ stuff projectType _ buildID _ _) docsNeed (Details.Loc
               then fmap (\(a, t) -> (a, Just t)) (Compile.compileTypedWith mode pkg ifaces m)
               else fmap (\a -> (a, Nothing)) (Compile.compileJs mode pkg ifaces m)     -- Firmiana (JS-d1)
       testing <- Environment.lookupEnv Expect.variable
-      -- EXPECT-1: the errors of a module with expectations are those of the expressions alone, so each is reported once
-      let compiled =
-            case compile_ modul of
-              Left errors | Just (_ : _) <- testing, Expect.hasExpectations source ->
-                case compile_ (Expect.checkOnly source modul) of
-                  Left errors' -> Left errors'
-                  Right _ -> Left errors
-              result -> result
+      -- EXPECT-1: the errors of a module with expectations are those of the expressions as written (Parse.Expect.checkOnly)
+      let first = compile_ modul
+      compiled <-
+        case (first, testing) of
+          (Left _, Just (_ : _)) | Expect.hasExpectations source ->
+            do  checked <- Expect.checkOnly (isFmnPath path) (ElmStrict.isElmModule fmn) source modul
+                return $ case checked of
+                  Right plain -> case compile_ plain of
+                    Left errors -> Left errors
+                    Right _ -> first
+                  Left _ -> first
+          _ -> return first
       compileHelp writer key stuff pkg path time deps main lastChange buildID docsNeed source modul compiled
 
 

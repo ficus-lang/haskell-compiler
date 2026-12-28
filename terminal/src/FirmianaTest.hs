@@ -135,7 +135,8 @@ run args (Flags maybeSeed maybeFuzz target cc report) =
                 return (map (R.toAbsolutePath root) (NE.toList dirs), direct, indirect)
           Outline.Pkg (Outline.PkgOutline _ _ _ _ _ deps testDeps _) ->
             do  let constraints = Map.union deps testDeps
-                solution <- solve constraints
+                -- EXPECT-1: an application needs elm/json, which a package without tests may not have; it is indirect then
+                solution <- solve (Map.union constraints (Map.singleton Pkg.json (Con.untilNextMajor V.one)))
                 let (direct, indirect) = splitDirect (Map.intersection solution constraints) (Map.difference solution constraints)
                 return ([ rootDir </> "src" ], direct, indirect)
 
@@ -182,7 +183,8 @@ run args (Flags maybeSeed maybeFuzz target cc report) =
 
       let reportArgs = [ "--report=json" | Just _ <- [ report ] ]
       let wasm = target == Just Wasm.TargetWasm
-      let build make =                  -- a build that adds the functions of the pragmas; the programs do not see the variable
+      let build :: IO () -> IO ()       -- a build that adds the functions of the pragmas; the programs do not see the variable
+          build make =
             do  unless (null cases) (Env.setEnv Parse.Expect.variable "1")
                 make
                 Env.setEnv Parse.Expect.variable ""

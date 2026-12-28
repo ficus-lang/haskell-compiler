@@ -205,7 +205,7 @@ def main():
     write(os.path.join(ill, "src", "Bad.elm"), "module Bad exposing (value)\n\n\nvalue =\n    1\n\n\n{-# EXPECT value #-}\n")
     r = fmn(ill, "test", "--report=json")
     check("compile errors as JSON", r.returncode == 1 and '"compile-errors"' in r.stderr and r.stdout == "", (r.returncode, r.stdout, r.stderr))
-    r = fmn(ill, "make", "src/Bad.elm", "--output=bad.js")
+    r = fmn(ill, "make", "src/Bad.elm", "--output=/dev/null")
     check("make ignores an ill-typed pragma", r.returncode == 0, (r.returncode, r.stderr))
 
     shutil.rmtree(tmp, ignore_errors=True)
