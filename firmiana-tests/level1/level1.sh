@@ -62,6 +62,7 @@ else sed 's/(expected: .*  without wasi-sdk: \(.*\)$/(expected: \1)/' "$L/steps.
 # the name gates-subset.sh is the one gates.sh lets run more than five steps (as nq and this list do)
 python3 "$R/firmiana-tests/affected.py" script --gates "$R/firmiana-tests/gates.sh" --steps "$STEPS" --w "$T/ws" --r "$T/ws/repo" > "$T/gates-subset.sh" || exit 2
 export GATES_MINFREE_GB=${GATES_MINFREE_GB:-3}
+export GATECACHE_DIR=${GATECACHE_DIR:-$T/gatecache}      # else results/ beside the checkout: a run writes nothing there
 LOG=${LEVEL1_LOG:-${TMPDIR:-/tmp}/level1.log}
 t0=$(date +%s)
 BIN="$T/ws/bin/fmn" bash "$T/gates-subset.sh" 2>&1 | tee "$LOG"
