@@ -815,7 +815,7 @@ static size_t fmn_check_object(const fmn_hdr *o) {
       const fmn_string *p = (const fmn_string *)((const fmn_strview *)o)->parent;
       if (o->nptr != 1) { fprintf(stderr, "FMN_DROP_ALL: string %p: nptr %u\n", (const void *)o, (unsigned)o->nptr); bad++; break; }
       if (fmn_check_child(o, p, 0)) { bad++; break; }
-      if (p->h.tag != FMN_TAG_STRING || p->h.nptr != 0 || p->data != p->bytes || s->len < 0 || s->len > p->len || s->units > p->units
+      if (p->h.tag != FMN_TAG_STRING || p->h.nptr != 0 || (p->data != p->bytes && !fmn_check_room(p)) || s->len < 0 || s->len > p->len || s->units > p->units
           || d != p->data + (p->len - s->len) || ((unsigned char)d[0] & 0xC0u) == 0x80u) {
         fprintf(stderr, "FMN_DROP_ALL: view %p (length %lld) is no suffix of a string that owns its text\n", (const void *)o, (long long)s->len); bad++; break; }
     }
