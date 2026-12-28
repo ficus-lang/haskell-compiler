@@ -18,7 +18,7 @@ extra-source-files:
 name: elm
 version: 0.19.3
 
-homepage: https://elm-lang.org
+homepage: https://firmiana-lang.org
 author: Evan Czaplicki
 maintainer: info@elm-lang.org
 copyright: Copyright (c) 2011-present, Evan Czaplicki
