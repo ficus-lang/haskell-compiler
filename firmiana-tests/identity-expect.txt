@@ -12,3 +12,33 @@
 # program with `compare` on two Floats differs outside the runtime text too. Item 4: fmn_mt_ncpu.h, the default number of
 # workers from the affinity mask (MT runtime text). Item 2 (-fno-math-errno) changes the flags of the C compiler, not the C.
 * * RUNTIME AL-3: scattered class lists go into the page bitmaps; SMALL-1: fmn_f_le, fmn_f_gt, fmn_f_cmp, fmn_sz_f32_cmp and the MT default number of workers
+#
+# POST56-FIX: the programs whose C differs through SMALL-1's inline Float compare (CGen/Expr.hs), each read, nothing else differs.
+E2Teardown --rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
+E2Teardown --no-rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
+effects2/E2Teardown --rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
+effects2/E2Teardown --no-rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
+E2Time --rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
+E2Time --no-rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
+effects2/E2Time --rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
+effects2/E2Time --no-rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
+G17a --rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
+G17a --no-rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
+effects2/G17a --rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
+effects2/G17a --no-rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
+nan --rc SMALL-1: the inline Float compare in Nan.six and in Dict.get, Dict.insertHelp (Float keys) is written <=, < instead of ==, <
+nan --no-rc SMALL-1: the inline Float compare in Nan.six and in Dict.get, Dict.insertHelp (Float keys) is written <=, < instead of ==, <
+init2 --rc SMALL-1: the inline Float compare in Dict.insertHelp (Float keys) is written <=, < instead of ==, <
+init2 --no-rc SMALL-1: the inline Float compare in Dict.insertHelp (Float keys) is written <=, < instead of ==, <
+e2review/R6Maps.fmn --rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
+e2review/R6Maps.fmn --no-rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
+e2review/R7OrderA.fmn --rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
+e2review/R7OrderA.fmn --no-rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
+e2review/R7OrderB.fmn --rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
+e2review/R7OrderB.fmn --no-rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
+e2review/R7OrderC.fmn --rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
+e2review/R7OrderC.fmn --no-rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
+e2review/R8Every.fmn --rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
+e2review/R8Every.fmn --no-rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
+e2review/R9Slow.fmn --rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
+e2review/R9Slow.fmn --no-rc SMALL-1: the inline Float compare in Dict.get and Dict.insertHelp (Float keys) is written <=, < instead of ==, <
