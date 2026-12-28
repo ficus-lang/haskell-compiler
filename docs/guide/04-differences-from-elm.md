@@ -285,6 +285,76 @@ Elm gives `NaN` for the first line (the other three equal).
 - **L15** `sort`, `sortBy`, `sortWith` are stable: elements that compare as equal keep their order (documented).
 - **L16** `Debug.toString` keeps Elm's escapes.
 
+### 4.4.1 UTF-8 bytes: Utf8
+
+A file or a network message holds text as **bytes** (whole numbers from 0 to 255). The module `Utf8` turns a `String`
+into its bytes, and bytes back into a `String`:
+
+<!-- guide: d-utf8/Main.fmn -->
+```elm
+module Main exposing (main)
+
+import Platform
+import Utf8
+import Vector
+import Word8
+
+
+report : () -> ()
+report _ =
+    let
+        bytes =
+            Utf8.encode "hé😀"
+
+        _ =
+            Debug.log "byte count" (Vector.length bytes)
+
+        _ =
+            Debug.log "bytes" (List.map Word8.toInt (Vector.toList bytes))
+
+        _ =
+            Debug.log "decoded" (Utf8.decode bytes)
+
+        bad =
+            Vector.fromList (List.map Word8.fromInt [ 104, 105, 255, 33 ])
+
+        _ =
+            Debug.log "bad bytes" (Utf8.decode bad)
+    in
+    ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
+```
+
+<!-- guide-out: d-utf8 -->
+```text
+byte count: 7
+bytes: [104,195,169,240,159,152,128]
+decoded: Ok "hé😀"
+bad bytes: Err 2
+```
+
+- `Utf8.encode text` gives the bytes of the text, as a `Vector Word8`. A [`Vector`](03-vector.md) is a row of values that
+  you reach by position. A `Word8` is a whole number from 0 to 255.
+- There are 7 bytes for three characters: `h` takes one, `é` two, the emoji four. So the number of bytes is not
+  `String.length`, which says 4 here (see above).
+- `Utf8.decode bytes` gives `Ok` with the text. If the bytes are not valid UTF-8, it gives `Err` with the position of the
+  first bad byte, counted from 0. Here that is `Err 2`: the byte 255 never occurs in UTF-8. Nothing is repaired or left out.
+
+Limits:
+
+- `Utf8` can be imported in `.fmn` files only.
+- A text with a character cut in half (see above) has no bytes for that half. `encode` writes `�` (U+FFFD) instead. Such
+  a text can differ between JavaScript output and the other two, so its bytes can differ too.
+- A module of your own called `Utf8` wins over this one. A project with its own module `Vector` cannot use `Utf8`.
+
 ## 4.5 Bitwise and Bitwise64 (L6, L19)
 
 <!-- guide: d-bitwise/Main.fmn -->
