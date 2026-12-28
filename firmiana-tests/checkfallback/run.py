@@ -21,18 +21,18 @@ HERE = os.path.dirname(os.path.abspath(__file__)); TESTS = os.path.dirname(HERE)
 CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "--", "timeout", "-k", "5"]
 CC = "tcc" if shutil.which("tcc") else "gcc"      # the quick one: outputs are compared, not times
 LINE = "Firmiana: an internal check refused an optimisation: "
-KINDS = ["", "r", "s", "p", "v", "u", "d", "n", "o", "q", "i", "k", "c", "l", "f", "w", "a", "h", "g", "t"]
+KINDS = ["", "r", "s", "p", "v", "u", "d", "n", "o", "q", "i", "k", "c", "l", "f", "w", "a", "b", "e", "j", "h", "g", "t"]
 SAYS = {"h": "hoist check:", "g": "range guard check:", "t": "stride guard check:"}      # every other kind: "rc check:"
 # the gate: each kind of fault in one program that has it ("K": FIRMIANA_KNOWN_MUTATE, "": a count)
-PROGRAMS = {"fib": ["K", ""], "rcroots": ["v", "u"], "borrowpath": ["d"], "reusetree": ["r", "n", "k", "c", "l", "f"], "readorder": ["o", "q"], "slots": ["w", "i"], "takeset": ["a", "s", "K"],
+PROGRAMS = {"fib": ["K", ""], "rcroots": ["v", "u"], "borrowpath": ["d"], "reusetree": ["r", "n", "k", "c", "l", "f"], "readorder": ["o", "q"], "slots": ["w", "i"], "takeset": ["a", "s", "K"], "strgrow": ["b", "e"], "constlet": ["j"],
             "e1p/H1Helper": ["p"], "hoist1/cases/A1Fill": ["h"], "rangeguard/cases/G2Grid": ["g"], "strideguard/cases/A2Faults": ["t"]}
 ALL = """fib lists acc clo dict letnum str2 inl clos vecself recfn known14 known15 known16 rcroots rcalias lazyrc borrowpath reusetree readorder slots
-takeset nestupd readorder-review/Another e1p/H1Helper e1p/H2HelperFull e1p/H3CallerLive e1p/H4TwoLevel e1p/H5Nested e1p/H6DictUpd e1p/H7Closure""".split()
+takeset strgrow constlet nestupd readorder-review/Another e1p/H1Helper e1p/H2HelperFull e1p/H3CallerLive e1p/H4TwoLevel e1p/H5Nested e1p/H6DictUpd e1p/H7Closure""".split()
 LOOPS = ["%s/cases/%s" % x for x in (("hoist1", "A1Fill"), ("hoist1", "A3Swap"), ("hoist1", "A6Nested"), ("rangeguard", "G2Grid"), ("rangeguard", "G4TwoVectors"), ("strideguard", "A2Faults"))]
 # keep: (program, fault, the group that must be named; None: refused to the end)
 KEPT = [("hoist1/cases/A1Fill", "h0", "hoist"), ("rangeguard/cases/G2Grid", "g0", "rangeguard"), ("strideguard/cases/A2Faults", "t0", "strideguard"),
         ("reusetree", "k0", "reuse"), ("reusetree", "c0", "keep"), ("reusetree", "f0", "tokencall"), ("takeset", "a0", "take"), ("readorder", "o0", "readorder"), ("slots", "w0", "unbox"),
-        ("reusetree", "n0", "reuse"), ("reusetree", "l0", "reuse"), ("e1p/H1Helper", "p0", "leafsplit"), ("fib", "0", None)]
+        ("reusetree", "n0", "reuse"), ("reusetree", "l0", "reuse"), ("e1p/H1Helper", "p0", "leafsplit"), ("strgrow", "b0", "strgrow"), ("strgrow", "e0", "strgrow"), ("constlet", "j0", "constlet"), ("fib", "0", None)]
 ELM_JSON = {"type": "application", "source-directories": ["src"], "elm-version": "0.19.3", "dependencies": {"direct": {"elm/core": "1.0.5"}, "indirect": {"elm/json": "1.1.3"}},
             "test-dependencies": {"direct": {}, "indirect": {}}}
 

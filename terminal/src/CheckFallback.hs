@@ -67,6 +67,8 @@ passes =
   , Group "reuse" "reuse of cells (Reuse)" [ "NO_REUSE", "NO_SPEC", "NO_LATE_SPEC", "NO_REUSE_TREES", "NO_REUSE_ARMS", "NO_REUSE_YIELD" ] False
   , Group "steal" "consumed closures (Steal, Twin)" [ "NO_STEAL", "NO_HYBRID_CLO", "NO_CLO_STEAL" ] False
   , Group "leafsplit" "split structs (LeafSplit)" [ "NO_LEAFSPLIT" ] False
+  , Group "strgrow" "strings that grow in place (StrGrow)" [ "NO_STRGROW", "NO_STRGROW_PARAMS", "NO_STRGROW_PARTS" ] False
+  , Group "constlet" "counts of top level names (ConstLet)" [ "NO_CONSTLET" ] False
   , Group "readorder" "moved reads (ReadOrder)" [ "NO_READORDER" ] False
   , Group "borrow" "borrow rules (Borrow)" [ "NO_BORROW_PATH", "NO_REUSE_CALLERS", "NO_UPDATE_RULE", "NO_STEAL_RULE", "NO_ALIAS_LET" ] False
   , Group "model" "unpacked models (ModelUnpack)" [ "NO_MODEL_UNPACK" ] False
@@ -84,7 +86,7 @@ generator :: Group
 generator =
   Group "cgen" "rules of the C generator"
     [ "NO_VECLOOP", "NO_UNROLL", "NO_LEAFINLINE", "NO_QUERYBOUND", "NO_UDIV", "NO_RECCOPY", "NO_COLD_STORE", "NO_VECOPS", "NO_VECVIEW"
-    , "NO_CASESW", "NO_VOLATILE_LOADS", "NO_VOLATILE_ARMS" ]
+    , "NO_CASESW", "NO_VOLATILE_LOADS", "NO_VOLATILE_ARMS", "NO_MAPINLINE" ]
     False
 
 
