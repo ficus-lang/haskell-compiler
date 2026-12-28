@@ -38,7 +38,7 @@ def peak_heap(cmd, cwd):
     p = subprocess.run(cmd[:1] + ["--trace-gc"] + cmd[1:], cwd=cwd, capture_output=True, text=True, timeout=600)
     peak, out = 0.0, []
     for line in p.stdout.splitlines():
-        m = re.search(r"ms: (?:Scavenge|Mark-Compact|Mark-Sweep|Minor Mark-Sweep)[^0-9]*([0-9.]+) \(", line)
+        m = re.search(r"ms: (?:Scavenge|(?:Incremental )?Mark-Compact|Mark-Sweep|Minor Mark-Sweep)[^0-9]*([0-9.]+) \(", line)
         if m:
             peak = max(peak, float(m.group(1)))
         else:

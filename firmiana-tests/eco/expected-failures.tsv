@@ -2,7 +2,6 @@
 js	elm-bytes/BytesIssue15BytesEqualityTest	Elm 0.19.3 fails it too: wrong or missing output	elm/bytes#15
 js	elm-bytes/BytesIssue20InvalidUtf8StringTest	Elm 0.19.3 fails it too: wrong or missing output	elm/bytes#20
 js	elm-bytes/BytesIssue9DecoderSwallowsExceptionTest	Elm 0.19.3 fails it too: exit code 0, expected 1	elm/bytes#9
-js	elm-core/CharCaseFullRangeTest	Unicode 17 case mapping; Node here is 21.5 and the suite wants 22	Node 21.5
 js	elm-core/CompilerIssue2362NanTupleEqualityTest	Elm 0.19.3 fails it too: wrong or missing output	elm/compiler#2362
 js	elm-core/CoreIssue1001CharToUpperSharpSTest	Elm 0.19.3 fails it too: wrong or missing output	elm/core#1001
 js	elm-core/CoreIssue1019StringWordsEmptyTest	Elm 0.19.3 fails it too: wrong or missing output	elm/core#1019
