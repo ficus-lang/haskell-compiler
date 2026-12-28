@@ -1,0 +1,39 @@
+module Main exposing (main)
+
+import Cli
+import Concurrent exposing (Exit(..))
+import Console
+import Io
+import Process
+import Task exposing (Task)
+
+
+show : Exit Never () -> String
+show exit =
+    case exit of
+        Done () ->
+            "done"
+
+        Failed _ ->
+            "failed"
+
+        Killed ->
+            "killed"
+
+
+-- the process would sleep for an hour; it is stopped instead
+run : Task Io.Error Int
+run =
+    Concurrent.spawn (Process.sleep 3600000)
+        |> Task.andThen
+            (\pid ->
+                Concurrent.kill pid
+                    |> Task.andThen (\_ -> Concurrent.await pid)
+            )
+        |> Task.andThen (\exit -> Console.printLine (show exit))
+        |> Task.map (\_ -> 0)
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString run
