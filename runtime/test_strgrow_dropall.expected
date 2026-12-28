@@ -4,6 +4,8 @@ ok   prepend
 ok   both ends
 ok   queue
 ok   join
+ok   join, the last
+ok   join, the middle
 ok   a view of the left operand
 ok   a view of the right operand
 ok   keepcopy
