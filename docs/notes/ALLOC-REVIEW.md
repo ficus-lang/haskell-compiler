@@ -2,6 +2,8 @@
 
 Branch `review/alloc` from perf/al3 69f447a6c, `bin/elmficAL3`. Nothing repaired. Programs: `firmiana-tests/alloc-review`.
 
+Findings 1 to 4 are repaired on `fix/alloc1`: `ALLOC-FIX.md`.
+
 ## Verdict
 
 **Sound: merge.** No fault in the bitmaps, looks, history, remote lists or MT-F2's queue. The two findings with memory errors are older than AL-1.
