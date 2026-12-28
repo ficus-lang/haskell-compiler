@@ -29,7 +29,7 @@ async function open(u) {
   await until(p, () => window.pg && pg.results.length);
   return p;
 }
-const set = (p, t) => ev(p, (t) => { const v = document.querySelector("fic-editor").view; v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: t } }); }, t);
+const set = (p, t) => ev(p, (t) => { const v = document.querySelector("fmn-editor").view; v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: t } }); }, t);
 async function compile(p, want) {
   await sleep(300);
   const n = await ev(p, () => pg.results.length);
@@ -103,10 +103,10 @@ try {
   await sleep(1500);
   if (!(await p.$("#history-panel"))) await p.click("#history");
   await sleep(500);
-  r = await ev(p, () => [document.querySelector("fic-editor").text.includes("Hello, Safari"), document.querySelector(".snaps")?.innerText.includes("before restore")]);
+  r = await ev(p, () => [document.querySelector("fmn-editor").text.includes("Hello, Safari"), document.querySelector(".snaps")?.innerText.includes("before restore")]);
   check("17 restore", found && r[0] && r[1], [found, r]);
   await p.reload({ waitUntil: "load" }); await until(p, () => window.pg && pg.results.length);
-  r = await ev(p, () => document.querySelector("fic-editor").text.includes("Hello, Safari")); check("18 reload keeps text", r, r);
+  r = await ev(p, () => document.querySelector("fmn-editor").text.includes("Hello, Safari")); check("18 reload keeps text", r, r);
   const q = await open(url); await sleep(1000);
   const banner = (x) => ev(x, () => !!document.getElementById("edit-here"));
   r = [await banner(p), await banner(q)]; check("19 second tab read-only", !r[0] && r[1], r);

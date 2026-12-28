@@ -38,8 +38,11 @@ definition's comment).
 
 ## Left to job toolrename-dist
 
-`firmiana-tests/pg/postrename_dist.sh` (queued after job toolrename, from branch `fix/tooling-rename-dist` at the same
-commit, so that the queue does not replace one with the other) builds the compiler (`bin/elmficPOSTDIST`) and the trial
+`firmiana-tests/pg/postrename_dist.sh` (job toolrename-dist) builds the compiler (`bin/elmficPOSTDIST`) and the trial
 dist, runs the online suites in Chrome, Firefox and WebKit, 10 packages, copies the dist into `results/saf2` and runs
 the kit's steps in WebKit (`saf_serve_test.mjs`; 20/0 here on PG-7b's dist). Counts and sizes:
 `results/postrename/summary.txt`. The fixed self-hosted compiler is that build's stage 1.
+
+First run (f4ef766e1): 7 of 504 checks failed, all old names in tests (`/firmiana-*.wasm.br`, `fic-editor`); the
+redeploy test's compiler filter had the old name too and checked nothing. Repaired; against that run's dist: release
+60/0 both ways, redeploy 108/0, kit 20/0.

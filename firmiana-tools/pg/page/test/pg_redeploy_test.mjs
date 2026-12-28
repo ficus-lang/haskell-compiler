@@ -191,7 +191,7 @@ async function run(check, b, url, info) {
   r = await ready(three.page);
   let build = await buildOf(three.page);
   info.visitedAgain = build === builds.A ? "A (from the cache)" : "B";
-  check("again-whole", r.ok && (build === builds.A ? strays(from, "A") : served(from).filter((x) => x.p.startsWith("/firmiana-") && !files.B.has(x.p))).length === 0, [build, strays(from, build === builds.A ? "A" : "B")]);
+  check("again-whole", r.ok && (build === builds.A ? strays(from, "A") : served(from).filter((x) => x.p.startsWith("/fmn-") && !files.B.has(x.p))).length === 0, [build, strays(from, build === builds.A ? "A" : "B")]);
   await three.context.close();
 
   // the browser has A's entry.js and nothing else of A
