@@ -1,4 +1,4 @@
-/* REV-3 finding: the link of the remote list is the cell's second WORD, which with 4 byte pointers is the header's tag, nptr and cls; a drain
+/* REV-3 finding 2 (ALLOC-FIX: a static assertion in fmn_mt_pool.h now refuses the build with 4 byte pointers): the link of the remote list is the cell's second WORD, which with 4 byte pointers is the header's tag, nptr and cls; a drain
  * then reads the class from a pointer. Two threads, one cell. -m32, or wasm32-wasip1-threads. On 64 bits: class 3. */
 #include <stdio.h>
 #include <stdlib.h>

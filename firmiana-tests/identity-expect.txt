@@ -7,3 +7,7 @@
 # AL-3 changes the memory pool (runtime/fmn_pool.h, fmn_rt.h, fmn_mt_drop.h, fmn_mt_hist.h, fmn_mt_look.h) and nothing in the
 # compiler: the program text is compared in full, the embedded runtime text is cut out.
 * * RUNTIME AL-3: scattered class lists go into the page bitmaps
+#
+# ALLOC-FIX changes sizes and messages in the runtime (fmn_rt.h, fmn_pool.h, fmn_mt_*.h, fmn_vector.h, fmn_ustring.h, fmn_url.h, fmn_regex.h, fmn_fs.h,
+# fmn_stdin.h, fmn_ports.h, fmn_runner_input.h) and nothing in the compiler.
+* * RUNTIME ALLOC-FIX: fmn_oom, and sizes that wrapped on wasm32
