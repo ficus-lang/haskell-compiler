@@ -138,7 +138,7 @@ run shape n =
             text2 (List.foldl (\i ( s, k ) -> ( String.concat [ "(", s, String.fromInt i, ")" ], k + 1 )) ( "", 0 ) (count n))
 
         "tupJoin" ->
-            text2 (List.foldr (\i ( s, k ) -> ( String.join "," [ s, String.fromInt i ], k + 1 )) ( "", 0 ) (count n))
+            text2 (List.foldl (\i ( s, k ) -> ( String.join "," [ s, String.fromInt i ], k + 1 )) ( "", 0 ) (count n))
 
         "tupTwo" ->
             (\( a, b ) -> a ++ b) (List.foldl (\i ( a, b ) -> ( b ++ String.fromInt i, "." ++ a )) ( "", "" ) (count n))

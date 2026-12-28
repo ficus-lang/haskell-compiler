@@ -113,7 +113,7 @@ Still quadratic:
 | `acc ++ x` in a fold | 289 | 5 |
 | `String.concat` | 1,122 | 5 |
 | `String.join` | 1,059 | 7 |
-| `( s ++ x, n + 1 )` | 523 | 560 (slice 4: @T4@) |
+| `( s ++ x, n + 1 )` | 523 | 560 (linear after slice 4, below) |
 
 | cost of slice 2 | instructions |
 |---|---|
@@ -132,8 +132,11 @@ The compiler's cycles: `bench/strgrow/time.sh` (6 layouts, through nq). A first 
 
 | cost of slice 4 against slice 3 | instructions |
 |---|---|
-| self-hosted compiler on its own source, same C | @SELF@ |
+| self-hosted compiler on its own source, same C | +0.01% (370.82 to 370.84 G) |
 | wordfreq (the same C) | 0.00% |
+
+40,000 steps, ms, slice 3 to slice 4: `( s, n )` with `case` or a pattern 396 to 6, a triple 210 to 6, a record literal 208 to 6, a loop through a step
+function 214 to 4.
 
 The first `join` walked its whole list to find a long string: +1.03% on wordfreq (`concat` of 400,000 short strings). Hence the eight cells.
 
@@ -144,7 +147,7 @@ The first `join` walked its whole list to find a long string: +1.03% on wordfreq
   found.
 - Gate step `strgrow`: 47 loops and 52 single calls equal to Elm's in twelve builds, the growth limit for forty loops, quadratic with the switches.
 - `FIRMIANA_RC_MUTATE=bK` (`Rc/MutateGrow.hs`) and `eK` (`Rc/MutateGrowOwn.hs`, the ownership of slices 3 and 4: signature, function, caller, join, the place where
-  a struct is taken apart): @E@ `e` faults in `strgrow`, all rejected by RcCheck.
+  a struct is taken apart): 377 `e` faults in `strgrow`, all rejected by RcCheck.
 
 ## What a soundness review must attack
 
