@@ -21,6 +21,7 @@ factor =
 
 
 {-# EXPECT factor == 2 #-}
+{-# EXPECT Debug.toString factor == "2" #-}
 {-# EXPECT double 5 == 11 #-}
 {-# EXPECT
     List.map double

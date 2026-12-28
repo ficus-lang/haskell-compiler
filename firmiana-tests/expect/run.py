@@ -22,6 +22,7 @@ WANT = [
     ("src/Math.elm", "EXPECT double 2 == 4", "pass"),
     ("src/Math.elm", "EXPECT double 3 == 6", "pass"),
     ("src/Math.elm", "EXPECT factor == 2", "pass"),
+    ("src/Math.elm", "EXPECT Debug.toString", "pass"),       # make --optimize of Main compiles this module
     ("src/Math.elm", "EXPECT double 5 == 11", "fail", "10", "11"),
     ("src/Math.elm", "{-# EXPECT\n    List.map", "fail", "[2,4]", "[2,5]"),
     ("src/Math.elm", "{- # EXPECT\n      double 1", "fail", "2", "2"),
@@ -113,7 +114,7 @@ def main():
         got = rows(rep)
         check(name + " results", got == want,
               rep.get("bad") or ("missing %s extra %s" % ([w for w in want if w not in got], [g for g in got if g not in want])))
-        check(name + " counts", [rep.get(k) for k in ("passed", "failed", "crashed", "skipped")] == [11, 9, 2, 3], rep)
+        check(name + " counts", [rep.get(k) for k in ("passed", "failed", "crashed", "skipped")] == [12, 9, 2, 3], rep)
         crash = [e.get("message", "") for e in rep["results"] if e["status"] == "crash"]
         check(name + " crash message", len(crash) == 2 and all("no half" in m for m in crash), crash)
         check(name + " Debug.log", "seen: 1" in r.stderr, r.stderr)
@@ -122,7 +123,7 @@ def main():
         check(name + " text report", r.returncode == 2 and "seen: 1" in r.stdout
               and "FAIL src/Math.elm:%d\n    double 5 == 11\n    left:  10\n    right: 11" % math in r.stdout
               and "CRASH src/Crash.fmn:" in r.stdout and "EXPECT_CRASH is not run yet" in r.stdout
-              and "expect: 11 passed, 9 failed, 2 crashed" in r.stdout, (r.returncode, r.stdout, r.stderr))
+              and "expect: 12 passed, 9 failed, 2 crashed" in r.stdout, (r.returncode, r.stdout, r.stderr))
     check("no files in src", listing(proj) == before, listing(proj))
 
     r = fmn(proj, "test", "src/Ports.elm")
