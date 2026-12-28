@@ -488,6 +488,7 @@ executable fmn
         Firmiana.Mono.Sized
         Firmiana.Mono.VecStore
         Firmiana.Mono.VecView
+        Firmiana.Mono.Utf8
         Firmiana.Mono.Extern
         Firmiana.Mono.ExternAsync
         Firmiana.Mono.FfiBuilderCheck

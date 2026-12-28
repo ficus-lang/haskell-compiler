@@ -1,0 +1,23 @@
+module Probe exposing (main)
+
+{-| measure.py takes the runtime of this program's C (the kernels of Utf8) for harness.c. -}
+
+import Utf8
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                ( case Utf8.decode (Utf8.encode "probe") of
+                    Ok text ->
+                        Debug.log "probe" text |> always ()
+
+                    Err _ ->
+                        ()
+                , Cmd.none
+                )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

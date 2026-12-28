@@ -93,7 +93,7 @@ def main():
     refused("a \"firmiana\" object", "elm.json", "has a \"firmiana\" object in elm.json", firmiana={})
     refused("firmiana.json beside elm.json", "firmiana.json", "has a firmiana.json", files={"firmiana.json": "{}"})
     refused("firmiana.json alone", "firmiana.json", "has a firmiana.json", manifest="firmiana.json")
-    for m in ("Vector", "Cli", "Console", "Int8", "Word64", "Concurrent", "Iter", "Firmiana.Host"):
+    for m in ("Vector", "Cli", "Console", "Int8", "Word64", "Concurrent", "Iter", "Utf8", "Firmiana.Host"):
         refused("import " + m, "src/Pure.elm", "imports %s, a module that only Firmiana has" % m, files={"src/Pure.elm": module(imports="\nimport %s\n" % m)})
     refused("an import in a module that is not exposed", "src/Inner.elm", "imports Vector", files={"src/Inner.elm": module("Inner", "\nimport Vector as V\n")})
     refused("an extern declaration", "src/Pure.elm", "has an `extern` declaration", files={"src/Pure.elm": module() + "\n\nextern \"cbrt\" cbrt : Float -> Float\n"})

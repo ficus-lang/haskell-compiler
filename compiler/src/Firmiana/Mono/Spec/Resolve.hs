@@ -37,6 +37,7 @@ import qualified Firmiana.Mono.Erase as Erase
 import Firmiana.Mono.Effects (leafKernelId, mapKernelKind, portKernelId)
 import qualified Firmiana.Mono.Sized as Sized
 import Firmiana.Mono.VecView (viewKernels, wordsModuleId)
+import Firmiana.Mono.Utf8 (utf8Kernels, utf8KernelId, utf8ModuleId, utf8Marker)
 import Firmiana.Mono.Overlay (overlayId, randomOverlayPrefix, vectorModuleId)
 import Firmiana.Mono.Concurrent (concRedirect)
 import Firmiana.Mono.Lazy (lazyRedirect)
@@ -254,6 +255,8 @@ resolve se region e =
               | vecOn, Just n <- List.stripPrefix vectorModuleId cid0, n `elem` [ k | (k, _, _) <- vectorKernels ] -> foreignOrTop' (vectorKernelId n)
               -- H22-8: the views of the module Vector.Words (Firmiana.Mono.VecView) are Vector kernels too
               | vecOn, Just n <- List.stripPrefix wordsModuleId cid0, n `elem` [ k | (k, _, _) <- viewKernels ] -> foreignOrTop' (vectorKernelId n)
+              -- UTF8: the kernels of the overlay module Utf8 (its marker: not a module Utf8 of the project)
+              | Just n <- List.stripPrefix utf8ModuleId cid0, n `elem` [ k | (k, _, _) <- utf8Kernels ], Map.member (utf8ModuleId ++ utf8Marker) tops0 -> foreignOrTop' (utf8KernelId n)
               -- T1a: the kernel section of the Concurrent overlay
               | Just k <- concRedirect (\u -> [ c | (c, _, _) <- usCtors u ]) unionsNow cid0 -> foreignOrTop' k
               -- LAZY-1a: makeLazy and lazyValue of the Lazy overlay
