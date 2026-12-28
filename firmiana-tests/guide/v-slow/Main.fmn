@@ -12,7 +12,7 @@ fill i n acc =
         fill (i + 1) n (Vector.push (i * i) acc)
 
 
--- `v` is read after the update, so the old vector is still alive and every update copies it
+-- an update that would give 0 is rejected and `v` kept, so `v` is still needed after the update and every update copies it
 bump : Int -> Int -> Vector Int -> Vector Int
 bump i n v =
     if i >= n then
@@ -23,8 +23,8 @@ bump i n v =
             w =
                 Vector.update i (\x -> x + 1) v
         in
-        if Vector.length v < 0 then
-            w
+        if Maybe.withDefault 0 (Vector.get i w) == 0 then
+            v
 
         else
             bump (i + 1) n w

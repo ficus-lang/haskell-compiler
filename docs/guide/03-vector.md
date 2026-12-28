@@ -173,8 +173,8 @@ FMN_STATS: allocs 6 live 0 peak 2 dup 2 drop 4 free_slow 2 reuse_hit 0 reuse_mis
 ```
 
 2000 updates, 0 copies (the 9 `copied` are the growth by doubling of `fill`; `Vector.withCapacity n` avoids them).
-The same loop where the old vector is still read after the update (here `Vector.length v` after `Vector.update i ... v`)
-copies each time:
+The same loop where the old vector is still needed after the update (here an update that gives 0 is rejected and `v` is
+kept) copies each time:
 
 <!-- guide: v-slow/Main.fmn -->
 ```elm
@@ -182,8 +182,8 @@ copies each time:
             w =
                 Vector.update i (\x -> x + 1) v
         in
-        if Vector.length v < 0 then
-            w
+        if Maybe.withDefault 0 (Vector.get i w) == 0 then
+            v
 
         else
             bump (i + 1) n w
@@ -194,7 +194,7 @@ copies each time:
 FMN_STATS: allocs 1006 live 0 peak 2 dup 1002 drop 2004 free_slow 1002 reuse_hit 0 reuse_miss 0 inplace 991 copied 1009 pap_steal 0 clo_steal 0 vec_copy 1000
 ```
 
-1000 whole-vector copies for 1000 updates. Fix: read what you need (`Vector.length v`) before the update, or from `w`.
+1000 whole-vector copies for 1000 updates. Fix: decide from `v`, before the update, whether to make it.
 
 Rules of thumb:
 
