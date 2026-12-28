@@ -1,0 +1,1894 @@
+-- module Shapes: problems=0 instances=124 instance-failures=0 defaulted=0
+-- equality-uses: total=8 at-function=0
+module author/project:Shapes
+def yLetLength :: Int -> Vector Int -> ( Vector Int, Int )    [226:1-226:11]   id: author/project:Shapes.yLetLength   sig: Int -> Vector Int -> ( Vector Int, Int )   kinds:    group: author/project:Shapes.yLetLength nonrec ann
+  226:12-226:13 PVar x :: Int
+  226:14-226:15 PVar v :: Vector Int
+  def w :: Vector Int    [228:9-228:10]   id: author/project:Shapes.w@228:9   sig: Vector Int   kinds:    group: author/project:Shapes.w@228:9 nonrec inferred
+    229:13-229:28 Call :: Vector Int
+      229:13-229:24 VarForeign :: Int -> Vector Int -> Vector Int   callee: author/project:Vector.push   instance: a := Int   sig#: dd6303d9   subst: v0 := Int
+      229:25-229:26 VarLocal :: Int
+      229:27-229:28 VarLocal :: Vector Int
+  231:5-231:27 Pair :: ( Vector Int, Int )
+    231:7-231:8 VarLocal :: Vector Int   callee: author/project:Shapes.w@228:9   use: gen
+    231:10-231:25 Call :: Int
+      231:10-231:23 VarForeign :: Vector Int -> Int   callee: author/project:Vector.length   instance: a := Int   sig#: fa6fb87a   subst: v0 := Int
+      231:24-231:25 VarLocal :: Vector Int
+def yVecOnly :: Int -> Vector One -> Vector One    [247:1-247:9]   id: author/project:Shapes.yVecOnly   sig: Int -> Vector One -> Vector One   kinds:    group: author/project:Shapes.yVecOnly nonrec ann
+  247:10-247:11 PVar x :: Int
+  247:12-247:13 PVar v :: Vector One
+  248:5-256:10 Call :: Vector One
+    248:5-248:18 VarForeign :: Int -> ({ items : Vector Int } -> { items : Vector Int }) -> Vector { items : Vector Int } -> Vector One   callee: author/project:Vector.update   instance: a := { items : Vector Int }   sig#: 65916ebf   subst: v0 := { items : Vector Int }
+    248:20-248:29 Call :: Int
+      248:20-248:25 VarForeign :: Int -> Int -> Int   callee: elm/core:Basics.modBy
+      248:26-248:27 Int :: Int
+      248:28-248:29 VarLocal :: Int
+    249:10-254:33 Lambda :: { items : Vector Int } -> { items : Vector Int }
+      249:11-249:12 PVar b :: { items : Vector Int }
+      def more :: Vector Int    [251:17-251:21]   id: author/project:Shapes.more@251:17   sig: Vector Int   kinds:    group: author/project:Shapes.more@251:17 nonrec inferred
+        252:21-252:42 Call :: Vector Int
+          252:21-252:32 VarForeign :: Int -> Vector Int -> Vector Int   callee: author/project:Vector.push   instance: a := Int   sig#: dd6303d9   subst: v0 := Int
+          252:33-252:34 VarLocal :: Int
+          252:35-252:42 Access :: Vector Int
+            252:35-252:36 VarLocal :: { items : Vector Int }
+      254:13-254:33 Update :: { items : Vector Int }
+        254:15-254:16 VarLocal :: { items : Vector Int }
+        254:27-254:31 VarLocal :: Vector Int   callee: author/project:Shapes.more@251:17   use: gen
+    256:9-256:10 VarLocal :: Vector { items : Vector Int }
+def yVecLet :: Int -> Vector Bag -> Vector Bag    [260:1-260:8]   id: author/project:Shapes.yVecLet   sig: Int -> Vector Bag -> Vector Bag   kinds:    group: author/project:Shapes.yVecLet nonrec ann
+  260:9-260:10 PVar x :: Int
+  260:11-260:12 PVar v :: Vector Bag
+  261:5-269:10 Call :: Vector Bag
+    261:5-261:18 VarForeign :: Int -> ({ n : Int, name : String, items : Vector Int } -> { n : Int, name : String, items : Vector Int }) -> Vector { n : Int, name : String, items : Vector Int } -> Vector Bag   callee: author/project:Vector.update   instance: a := { n : Int, name : String, items : Vector Int }   sig#: 65916ebf   subst: v0 := { n : Int, name : String, items : Vector Int }
+    261:20-261:29 Call :: Int
+      261:20-261:25 VarForeign :: Int -> Int -> Int   callee: elm/core:Basics.modBy
+      261:26-261:27 Int :: Int
+      261:28-261:29 VarLocal :: Int
+    262:10-267:46 Lambda :: { n : Int, name : String, items : Vector Int } -> { n : Int, name : String, items : Vector Int }
+      262:11-262:12 PVar b :: { n : Int, name : String, items : Vector Int }
+      def more :: Vector Int    [264:17-264:21]   id: author/project:Shapes.more@264:17   sig: Vector Int   kinds:    group: author/project:Shapes.more@264:17 nonrec inferred
+        265:21-265:42 Call :: Vector Int
+          265:21-265:32 VarForeign :: Int -> Vector Int -> Vector Int   callee: author/project:Vector.push   instance: a := Int   sig#: dd6303d9   subst: v0 := Int
+          265:33-265:34 VarLocal :: Int
+          265:35-265:42 Access :: Vector Int
+            265:35-265:36 VarLocal :: { n : Int, name : String, items : Vector Int }
+      267:13-267:46 Update :: { n : Int, name : String, items : Vector Int }
+        267:15-267:16 VarLocal :: { n : Int, name : String, items : Vector Int }
+        267:37-267:44 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+          267:37-267:40 Access :: Int
+            267:37-267:38 VarLocal :: { n : Int, name : String, items : Vector Int }
+          267:43-267:44 Int :: Int
+        267:27-267:31 VarLocal :: Vector Int   callee: author/project:Shapes.more@264:17   use: gen
+    269:9-269:10 VarLocal :: Vector { n : Int, name : String, items : Vector Int }
+def yInline :: Int -> Outer -> Outer    [108:1-108:8]   id: author/project:Shapes.yInline   sig: Int -> Outer -> Outer   kinds:    group: author/project:Shapes.yInline nonrec ann
+  108:9-108:10 PVar x :: Int
+  108:11-108:12 PVar o :: Outer
+  def b :: Bag    [110:9-110:10]   id: author/project:Shapes.b@110:9   sig: Bag   kinds:    group: author/project:Shapes.b@110:9 nonrec inferred
+    111:13-111:18 Access :: Bag
+      111:13-111:14 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+  113:5-113:77 Update :: Outer
+    113:7-113:8 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+    113:17-113:54 Update :: Bag
+      113:19-113:20 VarLocal :: { n : Int, name : String, items : Vector Int }   callee: author/project:Shapes.b@110:9   use: gen
+      113:31-113:52 Call :: Vector Int
+        113:31-113:42 VarForeign :: Int -> Vector Int -> Vector Int   callee: author/project:Vector.push   instance: a := Int   sig#: dd6303d9   subst: v0 := Int
+        113:43-113:44 VarLocal :: Int
+        113:45-113:52 Access :: Vector Int
+          113:45-113:46 VarLocal :: { n : Int, name : String, items : Vector Int }   callee: author/project:Shapes.b@110:9   use: gen
+    113:64-113:75 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+      113:64-113:71 Access :: Int
+        113:64-113:65 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+      113:74-113:75 Int :: Int
+def yOnly :: Int -> One -> One    [198:1-198:6]   id: author/project:Shapes.yOnly   sig: Int -> One -> One   kinds:    group: author/project:Shapes.yOnly nonrec ann
+  198:7-198:8 PVar x :: Int
+  198:9-198:10 PVar b :: One
+  def more :: Vector Int    [200:9-200:13]   id: author/project:Shapes.more@200:9   sig: Vector Int   kinds:    group: author/project:Shapes.more@200:9 nonrec inferred
+    201:13-201:34 Call :: Vector Int
+      201:13-201:24 VarForeign :: Int -> Vector Int -> Vector Int   callee: author/project:Vector.push   instance: a := Int   sig#: dd6303d9   subst: v0 := Int
+      201:25-201:26 VarLocal :: Int
+      201:27-201:34 Access :: Vector Int
+        201:27-201:28 VarLocal :: { items : Vector Int }
+  203:5-203:25 Update :: One
+    203:7-203:8 VarLocal :: { items : Vector Int }
+    203:19-203:23 VarLocal :: Vector Int   callee: author/project:Shapes.more@200:9   use: gen
+def yHof :: (Int -> Bag -> Bag) -> Int -> Outer -> Outer    [146:1-146:5]   id: author/project:Shapes.yHof   sig: (Int -> Bag -> Bag) -> Int -> Outer -> Outer   kinds:    group: author/project:Shapes.yHof nonrec ann
+  146:6-146:7 PVar f :: Int -> Bag -> Bag
+  146:8-146:9 PVar x :: Int
+  146:10-146:11 PVar o :: Outer
+  147:5-147:49 Update :: Outer
+    147:7-147:8 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+    147:17-147:26 Call :: Bag
+      147:17-147:18 VarLocal :: Int -> Bag -> Bag
+      147:19-147:20 VarLocal :: Int
+      147:21-147:26 Access :: Bag
+        147:21-147:22 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+    147:36-147:47 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+      147:36-147:43 Access :: Int
+        147:36-147:37 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+      147:46-147:47 Int :: Int
+def pack :: Bag -> Int -> String -> Bag -> Outer    [61:1-61:5]   id: author/project:Shapes.pack   sig: Bag -> Int -> String -> Bag -> Outer   kinds:    group: author/project:Shapes.pack rec ann
+  61:6-61:7 PVar b :: Bag
+  61:8-61:9 PVar t :: Int
+  61:10-61:11 PVar s :: String
+  61:12-61:13 PVar c :: Bag
+  62:5-66:52 If :: Outer
+    62:8-62:15 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := Int   sig#: 2cdc0786   subst: v0 := Int
+      62:8-62:9 VarLocal :: Int
+      62:13-62:15 Negate :: Int
+        62:14-62:15 Int :: Int
+    63:9-63:27 Call :: Outer
+      63:9-63:13 VarTopLevel :: Bag -> Int -> String -> Bag -> Outer   callee: author/project:Shapes.pack   use: rec
+      63:14-63:15 VarLocal :: Bag
+      63:17-63:22 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        63:17-63:18 VarLocal :: Int
+        63:21-63:22 Int :: Int
+      63:24-63:25 VarLocal :: String
+      63:26-63:27 VarLocal :: Bag
+    66:9-66:52 Record :: Outer
+      66:17-66:18 VarLocal :: Bag
+      66:38-66:39 VarLocal :: String
+      66:49-66:50 VarLocal :: Bag
+      66:28-66:29 VarLocal :: Int
+def grow :: Int -> Bag -> Maybe Bag    [49:1-49:5]   id: author/project:Shapes.grow   sig: Int -> Bag -> Maybe Bag   kinds:    group: author/project:Shapes.grow rec ann
+  49:6-49:7 PVar x :: Int
+  49:8-49:9 PVar b :: Bag
+  50:5-57:64 If :: Maybe Bag
+    50:8-50:15 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := Int   sig#: 2cdc0786   subst: v0 := Int
+      50:8-50:9 VarLocal :: Int
+      50:13-50:15 Negate :: Int
+        50:14-50:15 Int :: Int
+    51:9-51:23 Call :: Maybe Bag
+      51:9-51:13 VarTopLevel :: Int -> Bag -> Maybe Bag   callee: author/project:Shapes.grow   use: rec
+      51:15-51:20 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        51:15-51:16 VarLocal :: Int
+        51:19-51:20 Int :: Int
+      51:22-51:23 VarLocal :: Bag
+    53:13-53:20 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := Int   sig#: 2cdc0786   subst: v0 := Int
+      53:13-53:14 VarLocal :: Int
+      53:18-53:20 Negate :: Int
+        53:19-53:20 Int :: Int
+    54:9-54:16 VarCtor :: Maybe Bag   callee: elm/core:Maybe.Nothing   instance: a := { n : Int, name : String, items : Vector Int }   sig#: d83d645a   subst: v0 := { n : Int, name : String, items : Vector Int }
+    57:9-57:64 Call :: Maybe Bag
+      57:9-57:13 VarCtor :: { n : Int, name : String, items : Vector Int } -> Maybe Bag   callee: elm/core:Maybe.Just   instance: a := { n : Int, name : String, items : Vector Int }   sig#: c14b2381   subst: v0 := { n : Int, name : String, items : Vector Int }
+      57:14-57:64 Update :: { n : Int, name : String, items : Vector Int }
+        57:16-57:17 VarLocal :: { n : Int, name : String, items : Vector Int }
+        57:55-57:62 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+          57:55-57:58 Access :: Int
+            57:55-57:56 VarLocal :: { n : Int, name : String, items : Vector Int }
+          57:61-57:62 Int :: Int
+        57:28-57:49 Call :: Vector Int
+          57:28-57:39 VarForeign :: Int -> Vector Int -> Vector Int   callee: author/project:Vector.push   instance: a := Int   sig#: dd6303d9   subst: v0 := Int
+          57:40-57:41 VarLocal :: Int
+          57:42-57:49 Access :: Vector Int
+            57:42-57:43 VarLocal :: { n : Int, name : String, items : Vector Int }
+def yCase :: Int -> Outer -> Outer    [216:1-216:6]   id: author/project:Shapes.yCase   sig: Int -> Outer -> Outer   kinds:    group: author/project:Shapes.yCase nonrec ann
+  216:7-216:8 PVar x :: Int
+  216:9-216:10 PVar o :: Outer
+  217:5-222:45 Case :: Outer
+    217:10-217:22 Call :: Maybe Bag
+      217:10-217:14 VarTopLevel :: Int -> Bag -> Maybe Bag   callee: author/project:Shapes.grow   use: gen
+      217:15-217:16 VarLocal :: Int
+      217:17-217:22 Access :: Bag
+        217:17-217:18 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+    218:9-218:15 PCtor Just :: Maybe Bag
+      218:14-218:15 PVar b :: Bag
+    219:13-219:49 Update :: Outer
+      219:15-219:16 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+      219:25-219:26 VarLocal :: Bag
+      219:36-219:47 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        219:36-219:43 Access :: Int
+          219:36-219:37 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+        219:46-219:47 Int :: Int
+    221:9-221:16 PCtor Nothing :: Maybe Bag
+    222:13-222:45 Update :: Outer
+      222:15-222:16 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+      222:25-222:32 Access :: Bag
+        222:25-222:26 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+      222:42-222:43 Int :: Int
+def pop :: Int -> Bag -> ( Int, Bag )    [40:1-40:4]   id: author/project:Shapes.pop   sig: Int -> Bag -> ( Int, Bag )   kinds:    group: author/project:Shapes.pop rec ann
+  40:5-40:6 PVar x :: Int
+  40:7-40:8 PVar b :: Bag
+  41:5-45:72 If :: ( Int, Bag )
+    41:8-41:15 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := Int   sig#: 2cdc0786   subst: v0 := Int
+      41:8-41:9 VarLocal :: Int
+      41:13-41:15 Negate :: Int
+        41:14-41:15 Int :: Int
+    42:9-42:22 Call :: ( Int, Bag )
+      42:9-42:12 VarTopLevel :: Int -> Bag -> ( Int, Bag )   callee: author/project:Shapes.pop   use: rec
+      42:14-42:19 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        42:14-42:15 VarLocal :: Int
+        42:18-42:19 Int :: Int
+      42:21-42:22 VarLocal :: Bag
+    45:9-45:72 Pair :: ( Int, Bag )
+      45:11-45:18 Binop :: Int   callee: elm/core:Basics.mul   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        45:11-45:14 Access :: Int
+          45:11-45:12 VarLocal :: { n : Int, name : String, items : Vector Int }
+        45:17-45:18 Int :: Int
+      45:20-45:70 Update :: { n : Int, name : String, items : Vector Int }
+        45:22-45:23 VarLocal :: { n : Int, name : String, items : Vector Int }
+        45:61-45:68 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+          45:61-45:64 Access :: Int
+            45:61-45:62 VarLocal :: { n : Int, name : String, items : Vector Int }
+          45:67-45:68 Int :: Int
+        45:34-45:55 Call :: Vector Int
+          45:34-45:45 VarForeign :: Int -> Vector Int -> Vector Int   callee: author/project:Vector.push   instance: a := Int   sig#: dd6303d9   subst: v0 := Int
+          45:46-45:47 VarLocal :: Int
+          45:48-45:55 Access :: Vector Int
+            45:48-45:49 VarLocal :: { n : Int, name : String, items : Vector Int }
+def yPair :: Int -> Outer -> Outer    [207:1-207:6]   id: author/project:Shapes.yPair   sig: Int -> Outer -> Outer   kinds:    group: author/project:Shapes.yPair nonrec ann
+  207:7-207:8 PVar x :: Int
+  207:9-207:10 PVar o :: Outer
+  209:9-209:17 PPair :: ( Int, Bag )
+    209:11-209:12 PVar k :: Int
+    209:14-209:15 PVar b :: Bag
+  210:13-210:24 Call :: ( Int, Bag )
+    210:13-210:16 VarTopLevel :: Int -> Bag -> ( Int, Bag )   callee: author/project:Shapes.pop   use: gen
+    210:17-210:18 VarLocal :: Int
+    210:19-210:24 Access :: Bag
+      210:19-210:20 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+  212:5-212:41 Update :: Outer
+    212:7-212:8 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+    212:17-212:18 VarLocal :: Bag
+    212:28-212:39 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+      212:28-212:35 Access :: Int
+        212:28-212:29 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+      212:38-212:39 VarLocal :: Int
+def add :: Int -> Bag -> Bag    [31:1-31:4]   id: author/project:Shapes.add   sig: Int -> Bag -> Bag   kinds:    group: author/project:Shapes.add rec ann
+  31:5-31:6 PVar x :: Int
+  31:7-31:8 PVar b :: Bag
+  32:5-36:59 If :: Bag
+    32:8-32:15 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := Int   sig#: 2cdc0786   subst: v0 := Int
+      32:8-32:9 VarLocal :: Int
+      32:13-32:15 Negate :: Int
+        32:14-32:15 Int :: Int
+    33:9-33:22 Call :: Bag
+      33:9-33:12 VarTopLevel :: Int -> Bag -> Bag   callee: author/project:Shapes.add   use: rec
+      33:14-33:19 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        33:14-33:15 VarLocal :: Int
+        33:18-33:19 Int :: Int
+      33:21-33:22 VarLocal :: Bag
+    36:9-36:59 Update :: Bag
+      36:11-36:12 VarLocal :: { n : Int, name : String, items : Vector Int }
+      36:50-36:57 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        36:50-36:53 Access :: Int
+          36:50-36:51 VarLocal :: { n : Int, name : String, items : Vector Int }
+        36:56-36:57 Int :: Int
+      36:23-36:44 Call :: Vector Int
+        36:23-36:34 VarForeign :: Int -> Vector Int -> Vector Int   callee: author/project:Vector.push   instance: a := Int   sig#: dd6303d9   subst: v0 := Int
+        36:35-36:36 VarLocal :: Int
+        36:37-36:44 Access :: Vector Int
+          36:37-36:38 VarLocal :: { n : Int, name : String, items : Vector Int }
+def nOld :: Int -> Outer -> Outer    [300:1-300:5]   id: author/project:Shapes.nOld   sig: Int -> Outer -> Outer   kinds:    group: author/project:Shapes.nOld nonrec ann
+  300:6-300:7 PVar x :: Int
+  300:8-300:9 PVar o :: Outer
+  301:5-301:45 Update :: Outer
+    301:7-301:8 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+    301:17-301:28 Call :: Bag
+      301:17-301:20 VarTopLevel :: Int -> Bag -> Bag   callee: author/project:Shapes.add   use: gen
+      301:21-301:22 VarLocal :: Int
+      301:23-301:28 Access :: Bag
+        301:23-301:24 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+    301:38-301:43 Access :: Bag
+      301:38-301:39 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+def yAll :: Int -> Outer -> Outer    [84:1-84:5]   id: author/project:Shapes.yAll   sig: Int -> Outer -> Outer   kinds:    group: author/project:Shapes.yAll nonrec ann
+  84:6-84:7 PVar x :: Int
+  84:8-84:9 PVar o :: Outer
+  85:5-85:83 Update :: Outer
+    85:7-85:8 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+    85:17-85:28 Call :: Bag
+      85:17-85:20 VarTopLevel :: Int -> Bag -> Bag   callee: author/project:Shapes.add   use: gen
+      85:21-85:22 VarLocal :: Int
+      85:23-85:28 Access :: Bag
+        85:23-85:24 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+    85:58-85:64 Access :: String
+      85:58-85:59 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+    85:74-85:81 Access :: Bag
+      85:74-85:75 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+    85:38-85:49 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+      85:38-85:45 Access :: Int
+        85:38-85:39 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+      85:48-85:49 Int :: Int
+def yLet :: Int -> Outer -> Outer    [173:1-173:5]   id: author/project:Shapes.yLet   sig: Int -> Outer -> Outer   kinds:    group: author/project:Shapes.yLet nonrec ann
+  173:6-173:7 PVar x :: Int
+  173:8-173:9 PVar o :: Outer
+  def b :: Bag    [175:9-175:10]   id: author/project:Shapes.b@175:9   sig: Bag   kinds:    group: author/project:Shapes.b@175:9 nonrec inferred
+    176:13-176:24 Call :: Bag
+      176:13-176:16 VarTopLevel :: Int -> Bag -> Bag   callee: author/project:Shapes.add   use: gen
+      176:17-176:18 VarLocal :: Int
+      176:19-176:24 Access :: Bag
+        176:19-176:20 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+  178:5-178:20 Update :: Outer
+    178:7-178:8 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+    178:17-178:18 VarLocal :: Bag   callee: author/project:Shapes.b@175:9   use: gen
+def yOne :: Int -> Outer -> Outer    [74:1-74:5]   id: author/project:Shapes.yOne   sig: Int -> Outer -> Outer   kinds:    group: author/project:Shapes.yOne nonrec ann
+  74:6-74:7 PVar x :: Int
+  74:8-74:9 PVar o :: Outer
+  75:5-75:30 Update :: Outer
+    75:7-75:8 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+    75:17-75:28 Call :: Bag
+      75:17-75:20 VarTopLevel :: Int -> Bag -> Bag   callee: author/project:Shapes.add   use: gen
+      75:21-75:22 VarLocal :: Int
+      75:23-75:28 Access :: Bag
+        75:23-75:24 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+def yTwo :: Int -> Outer -> Outer    [89:1-89:5]   id: author/project:Shapes.yTwo   sig: Int -> Outer -> Outer   kinds:    group: author/project:Shapes.yTwo nonrec ann
+  89:6-89:7 PVar x :: Int
+  89:8-89:9 PVar o :: Outer
+  90:5-90:59 Update :: Outer
+    90:7-90:8 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+    90:17-90:28 Call :: Bag
+      90:17-90:20 VarTopLevel :: Int -> Bag -> Bag   callee: author/project:Shapes.add   use: gen
+      90:21-90:22 VarLocal :: Int
+      90:23-90:28 Access :: Bag
+        90:23-90:24 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+    90:38-90:57 Call :: Bag
+      90:38-90:41 VarTopLevel :: Int -> Bag -> Bag   callee: author/project:Shapes.add   use: gen
+      90:43-90:48 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        90:43-90:44 VarLocal :: Int
+        90:47-90:48 Int :: Int
+      90:50-90:57 Access :: Bag
+        90:50-90:51 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+def nHeld :: Int -> Outer -> ( Outer, Outer )    [295:1-295:6]   id: author/project:Shapes.nHeld   sig: Int -> Outer -> ( Outer, Outer )   kinds:    group: author/project:Shapes.nHeld nonrec ann
+  295:7-295:8 PVar x :: Int
+  295:9-295:10 PVar o :: Outer
+  296:5-296:37 Pair :: ( Outer, Outer )
+    296:7-296:32 Update :: { bag : Bag, name : String, other : Bag, turns : Int }
+      296:9-296:10 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+      296:19-296:30 Call :: Bag
+        296:19-296:22 VarTopLevel :: Int -> Bag -> Bag   callee: author/project:Shapes.add   use: gen
+        296:23-296:24 VarLocal :: Int
+        296:25-296:30 Access :: Bag
+          296:25-296:26 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+    296:34-296:35 VarLocal :: Outer
+def noisy :: Int -> Bag -> Bag    [155:1-155:6]   id: author/project:Shapes.noisy   sig: Int -> Bag -> Bag   kinds:    group: author/project:Shapes.noisy nonrec ann
+  155:7-155:8 PVar x :: Int
+  155:9-155:10 PVar b :: Bag
+  157:9-157:10 PAnything :: Int
+  158:13-158:32 Call :: Int
+    158:13-158:22 VarDebug :: String -> Int -> Int   callee: elm/core:Debug.log   instance: a := Int   sig#: 6ecaa5dd   subst: v0 := Int
+    158:23-158:30 Str :: String
+    158:31-158:32 VarLocal :: Int
+  160:5-160:12 Call :: Bag
+    160:5-160:8 VarTopLevel :: Int -> Bag -> Bag   callee: author/project:Shapes.add   use: gen
+    160:9-160:10 VarLocal :: Int
+    160:11-160:12 VarLocal :: Bag
+def yLog :: Int -> Outer -> Outer    [164:1-164:5]   id: author/project:Shapes.yLog   sig: Int -> Outer -> Outer   kinds:    group: author/project:Shapes.yLog nonrec ann
+  164:6-164:7 PVar x :: Int
+  164:8-164:9 PVar o :: Outer
+  165:5-165:73 Update :: Outer
+    165:7-165:8 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+    165:17-165:30 Call :: Bag
+      165:17-165:22 VarTopLevel :: Int -> Bag -> Bag   callee: author/project:Shapes.noisy   use: gen
+      165:23-165:24 VarLocal :: Int
+      165:25-165:30 Access :: Bag
+        165:25-165:26 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+    165:40-165:70 Call :: Int
+      165:40-165:49 VarDebug :: String -> Int -> Int   callee: elm/core:Debug.log   instance: a := Int   sig#: 6ecaa5dd   subst: v0 := Int
+      165:50-165:57 Str :: String
+      165:59-165:70 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        165:59-165:66 Access :: Int
+          165:59-165:60 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+        165:69-165:70 Int :: Int
+def yLetLog :: Int -> Outer -> Outer    [235:1-235:8]   id: author/project:Shapes.yLetLog   sig: Int -> Outer -> Outer   kinds:    group: author/project:Shapes.yLetLog nonrec ann
+  235:9-235:10 PVar x :: Int
+  235:11-235:12 PVar o :: Outer
+  240:9-240:10 PAnything :: Int
+  241:13-241:37 Call :: Int
+    241:13-241:22 VarDebug :: String -> Int -> Int   callee: elm/core:Debug.log   instance: a := Int   sig#: 6ecaa5dd   subst: v0 := Int
+    241:23-241:29 Str :: String
+    241:30-241:37 Access :: Int
+      241:30-241:31 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+  def b :: Bag    [237:9-237:10]   id: author/project:Shapes.b@237:9   sig: Bag   kinds:    group: author/project:Shapes.b@237:9 nonrec inferred
+    238:13-238:26 Call :: Bag
+      238:13-238:18 VarTopLevel :: Int -> Bag -> Bag   callee: author/project:Shapes.noisy   use: gen
+      238:19-238:20 VarLocal :: Int
+      238:21-238:26 Access :: Bag
+        238:21-238:22 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+  243:5-243:20 Update :: Outer
+    243:7-243:8 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+    243:17-243:18 VarLocal :: Bag   callee: author/project:Shapes.b@237:9   use: gen
+def yBoth :: Int -> Outer -> Outer    [79:1-79:6]   id: author/project:Shapes.yBoth   sig: Int -> Outer -> Outer   kinds:    group: author/project:Shapes.yBoth nonrec ann
+  79:7-79:8 PVar x :: Int
+  79:9-79:10 PVar o :: Outer
+  80:5-80:51 Update :: Outer
+    80:7-80:8 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+    80:17-80:28 Call :: Bag
+      80:17-80:20 VarTopLevel :: Int -> Bag -> Bag   callee: author/project:Shapes.add   use: gen
+      80:21-80:22 VarLocal :: Int
+      80:23-80:28 Access :: Bag
+        80:23-80:24 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+    80:38-80:49 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+      80:38-80:45 Access :: Int
+        80:38-80:39 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+      80:48-80:49 Int :: Int
+def yDeep :: Int -> World -> World    [94:1-94:6]   id: author/project:Shapes.yDeep   sig: Int -> World -> World   kinds:    group: author/project:Shapes.yDeep nonrec ann
+  94:7-94:8 PVar x :: Int
+  94:9-94:10 PVar w :: World
+  95:5-95:49 Update :: World
+    95:7-95:8 VarLocal :: { k : Int, outer : Outer }
+    95:40-95:47 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+      95:40-95:43 Access :: Int
+        95:40-95:41 VarLocal :: { k : Int, outer : Outer }
+      95:46-95:47 Int :: Int
+    95:19-95:34 Call :: Outer
+      95:19-95:24 VarTopLevel :: Int -> Outer -> Outer   callee: author/project:Shapes.yBoth   use: gen
+      95:25-95:26 VarLocal :: Int
+      95:27-95:34 Access :: Outer
+        95:27-95:28 VarLocal :: { k : Int, outer : Outer }
+def yCall :: Int -> Outer -> Outer    [141:1-141:6]   id: author/project:Shapes.yCall   sig: Int -> Outer -> Outer   kinds:    group: author/project:Shapes.yCall nonrec ann
+  141:7-141:8 PVar x :: Int
+  141:9-141:10 PVar o :: Outer
+  142:5-142:52 Call :: Outer
+    142:5-142:9 VarTopLevel :: Bag -> Int -> String -> Bag -> Outer   callee: author/project:Shapes.pack   use: gen
+    142:11-142:22 Call :: Bag
+      142:11-142:14 VarTopLevel :: Int -> Bag -> Bag   callee: author/project:Shapes.add   use: gen
+      142:15-142:16 VarLocal :: Int
+      142:17-142:22 Access :: Bag
+        142:17-142:18 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+    142:25-142:36 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+      142:25-142:32 Access :: Int
+        142:25-142:26 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+      142:35-142:36 Int :: Int
+    142:38-142:44 Access :: String
+      142:38-142:39 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+    142:45-142:52 Access :: Bag
+      142:45-142:46 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+def nItems :: Int -> Outer -> Outer    [305:1-305:7]   id: author/project:Shapes.nItems   sig: Int -> Outer -> Outer   kinds:    group: author/project:Shapes.nItems nonrec ann
+  305:8-305:9 PVar x :: Int
+  305:10-305:11 PVar o :: Outer
+  306:5-306:70 Update :: Outer
+    306:7-306:8 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+    306:17-306:28 Call :: Bag
+      306:17-306:20 VarTopLevel :: Int -> Bag -> Bag   callee: author/project:Shapes.add   use: gen
+      306:21-306:22 VarLocal :: Int
+      306:23-306:28 Access :: Bag
+        306:23-306:24 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+    306:38-306:68 Call :: Int
+      306:38-306:50 VarForeign :: (Int -> Int -> Int) -> Int -> Vector Int -> Int   callee: author/project:Vector.foldl   instance: a := Int, b := Int   sig#: e5000738   subst: v0 := Int, v1 := Int
+      306:51-306:54 VarOperator :: Int -> Int -> Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+      306:55-306:56 Int :: Int
+      306:57-306:68 Access :: Vector Int
+        306:57-306:62 Access :: { n : Int, name : String, items : Vector Int }
+          306:57-306:58 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+def nBranch :: Int -> Outer -> Outer    [310:1-310:8]   id: author/project:Shapes.nBranch   sig: Int -> Outer -> Outer   kinds:    group: author/project:Shapes.nBranch nonrec ann
+  310:9-310:10 PVar x :: Int
+  310:11-310:12 PVar o :: Outer
+  def b :: Bag    [312:9-312:10]   id: author/project:Shapes.b@312:9   sig: Bag   kinds:    group: author/project:Shapes.b@312:9 nonrec inferred
+    313:13-313:24 Call :: Bag
+      313:13-313:16 VarTopLevel :: Int -> Bag -> Bag   callee: author/project:Shapes.add   use: gen
+      313:17-313:18 VarLocal :: Int
+      313:19-313:24 Access :: Bag
+        313:19-313:20 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+  315:5-319:38 If :: Outer
+    315:8-315:24 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := Int   sig#: 2cdc0786   subst: v0 := Int
+      315:8-315:19 Call :: Int
+        315:8-315:13 VarForeign :: Int -> Int -> Int   callee: elm/core:Basics.modBy
+        315:14-315:15 Int :: Int
+        315:16-315:19 Access :: Int
+          315:16-315:17 VarLocal :: { n : Int, name : String, items : Vector Int }   callee: author/project:Shapes.b@312:9   use: gen
+      315:23-315:24 Int :: Int
+    316:9-316:24 Update :: Outer
+      316:11-316:12 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+      316:21-316:22 VarLocal :: Bag   callee: author/project:Shapes.b@312:9   use: gen
+    319:9-319:38 Update :: Outer
+      319:11-319:12 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+      319:23-319:36 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        319:23-319:30 Access :: Int
+          319:23-319:24 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+        319:33-319:36 Access :: Int
+          319:33-319:34 VarLocal :: { n : Int, name : String, items : Vector Int }   callee: author/project:Shapes.b@312:9   use: gen
+def yBranch :: Int -> Outer -> Outer    [117:1-117:8]   id: author/project:Shapes.yBranch   sig: Int -> Outer -> Outer   kinds:    group: author/project:Shapes.yBranch nonrec ann
+  117:9-117:10 PVar x :: Int
+  117:11-117:12 PVar o :: Outer
+  118:5-132:6 Update :: Outer
+    118:7-118:8 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+    119:17-119:28 Call :: Bag
+      119:17-119:20 VarTopLevel :: Int -> Bag -> Bag   callee: author/project:Shapes.add   use: gen
+      119:21-119:22 VarLocal :: Int
+      119:23-119:28 Access :: Bag
+        119:23-119:24 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+    127:13-131:23 If :: String
+      127:16-127:22 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := Int   sig#: 2cdc0786   subst: v0 := Int
+        127:16-127:17 VarLocal :: Int
+        127:21-127:22 Int :: Int
+      128:17-128:30 Binop :: String   callee: elm/core:Basics.append   instance: appendable := String   sig#: 08810ccc   subst: v0 := String
+        128:17-128:23 Access :: String
+          128:17-128:18 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+        128:27-128:30 Str :: String
+      131:17-131:23 Access :: String
+        131:17-131:18 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+    121:13-125:24 If :: Int
+      121:16-121:30 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := Int   sig#: 2cdc0786   subst: v0 := Int
+        121:16-121:25 Call :: Int
+          121:16-121:21 VarForeign :: Int -> Int -> Int   callee: elm/core:Basics.modBy
+          121:22-121:23 Int :: Int
+          121:24-121:25 VarLocal :: Int
+        121:29-121:30 Int :: Int
+      122:17-122:28 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        122:17-122:24 Access :: Int
+          122:17-122:18 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+        122:27-122:28 Int :: Int
+      125:17-125:24 Access :: Int
+        125:17-125:18 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+def yLength :: Int -> Outer -> Outer    [136:1-136:8]   id: author/project:Shapes.yLength   sig: Int -> Outer -> Outer   kinds:    group: author/project:Shapes.yLength nonrec ann
+  136:9-136:10 PVar x :: Int
+  136:11-136:12 PVar o :: Outer
+  137:5-137:100 Update :: Outer
+    137:7-137:8 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+    137:17-137:28 Call :: Bag
+      137:17-137:20 VarTopLevel :: Int -> Bag -> Bag   callee: author/project:Shapes.add   use: gen
+      137:21-137:22 VarLocal :: Int
+      137:23-137:28 Access :: Bag
+        137:23-137:24 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+    137:38-137:98 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+      137:38-137:75 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        137:38-137:45 Access :: Int
+          137:38-137:39 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+        137:48-137:75 Call :: Int
+          137:48-137:61 VarForeign :: Vector Int -> Int   callee: author/project:Vector.length   instance: a := Int   sig#: fa6fb87a   subst: v0 := Int
+          137:62-137:75 Access :: Vector Int
+            137:62-137:69 Access :: { n : Int, name : String, items : Vector Int }
+              137:62-137:63 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+      137:78-137:98 Call :: Int
+        137:78-137:91 VarForeign :: String -> Int   callee: elm/core:String.length
+        137:92-137:98 Access :: String
+          137:92-137:93 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+def nClosure :: Int -> Outer -> ( Outer, Int -> Int )    [323:1-323:9]   id: author/project:Shapes.nClosure   sig: Int -> Outer -> ( Outer, Int -> Int )   kinds:    group: author/project:Shapes.nClosure nonrec ann
+  323:10-323:11 PVar x :: Int
+  323:12-323:13 PVar o :: Outer
+  def b :: Bag    [325:9-325:10]   id: author/project:Shapes.b@325:9   sig: Bag   kinds:    group: author/project:Shapes.b@325:9 nonrec inferred
+    326:13-326:24 Call :: Bag
+      326:13-326:16 VarTopLevel :: Int -> Bag -> Bag   callee: author/project:Shapes.add   use: gen
+      326:17-326:18 VarLocal :: Int
+      326:19-326:24 Access :: Bag
+        326:19-326:20 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+  328:5-328:71 Pair :: ( Outer, Int -> Int )
+    328:7-328:22 Update :: { bag : Bag, name : String, other : Bag, turns : Int }
+      328:9-328:10 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+      328:19-328:20 VarLocal :: Bag   callee: author/project:Shapes.b@325:9   use: gen
+    328:24-328:69 Lambda :: Int -> Int
+      328:25-328:26 PVar y :: Int
+      328:30-328:69 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        328:30-328:41 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+          328:30-328:31 VarLocal :: Int
+          328:34-328:41 Access :: Int
+            328:34-328:39 Access :: { n : Int, name : String, items : Vector Int }
+              328:34-328:35 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+        328:44-328:69 Call :: Int
+          328:44-328:57 VarForeign :: Vector Int -> Int   callee: author/project:Vector.length   instance: a := Int   sig#: fa6fb87a   subst: v0 := Int
+          328:58-328:69 Access :: Vector Int
+            328:58-328:63 Access :: { n : Int, name : String, items : Vector Int }
+              328:58-328:59 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+def nRebound :: Int -> Outer -> Outer -> Outer    [332:1-332:9]   id: author/project:Shapes.nRebound   sig: Int -> Outer -> Outer -> Outer   kinds:    group: author/project:Shapes.nRebound nonrec ann
+  332:10-332:11 PVar x :: Int
+  332:12-332:13 PVar o :: Outer
+  332:14-332:15 PVar p :: Outer
+  333:5-342:6 Update :: Outer
+    333:7-333:8 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+    334:17-334:28 Call :: Bag
+      334:17-334:20 VarTopLevel :: Int -> Bag -> Bag   callee: author/project:Shapes.add   use: gen
+      334:21-334:22 VarLocal :: Int
+      334:23-334:28 Access :: Bag
+        334:23-334:24 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+    336:13-341:38 Case :: Int
+      336:18-336:26 Pair :: ( Outer, Int )
+        336:20-336:21 VarLocal :: Outer
+        336:23-336:24 VarLocal :: Int
+      337:17-337:25 PPair :: ( Outer, Int )
+        337:19-337:20 PVar q :: Outer
+        337:22-337:23 PInt :: Int
+      338:21-338:57 Call :: Int
+        338:21-338:33 VarForeign :: (Int -> Int -> Int) -> Int -> Vector Int -> Int   callee: author/project:Vector.foldl   instance: a := Int, b := Int   sig#: e5000738   subst: v0 := Int, v1 := Int
+        338:34-338:37 VarOperator :: Int -> Int -> Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        338:38-338:45 Access :: Int
+          338:38-338:39 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+        338:46-338:57 Access :: Vector Int
+          338:46-338:51 Access :: { n : Int, name : String, items : Vector Int }
+            338:46-338:47 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+      340:17-340:25 PPair :: ( Outer, Int )
+        340:19-340:20 PVar q :: Outer
+        340:22-340:23 PAnything :: Int
+      341:21-341:38 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        341:21-341:28 Access :: Int
+          341:21-341:22 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+        341:31-341:38 Access :: Int
+          341:31-341:32 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+def yDeepLet :: Int -> World -> World    [99:1-99:9]   id: author/project:Shapes.yDeepLet   sig: Int -> World -> World   kinds:    group: author/project:Shapes.yDeepLet nonrec ann
+  99:10-99:11 PVar x :: Int
+  99:12-99:13 PVar w :: World
+  def o :: Outer    [101:9-101:10]   id: author/project:Shapes.o@101:9   sig: Outer   kinds:    group: author/project:Shapes.o@101:9 nonrec inferred
+    102:13-102:20 Access :: Outer
+      102:13-102:14 VarLocal :: { k : Int, outer : Outer }
+  104:5-104:82 Update :: World
+    104:7-104:8 VarLocal :: { k : Int, outer : Outer }
+    104:73-104:80 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+      104:73-104:76 Access :: Int
+        104:73-104:74 VarLocal :: { k : Int, outer : Outer }
+      104:79-104:80 Int :: Int
+    104:19-104:67 Update :: Outer
+      104:21-104:22 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }   callee: author/project:Shapes.o@101:9   use: gen
+      104:31-104:42 Call :: Bag
+        104:31-104:34 VarTopLevel :: Int -> Bag -> Bag   callee: author/project:Shapes.add   use: gen
+        104:35-104:36 VarLocal :: Int
+        104:37-104:42 Access :: Bag
+          104:37-104:38 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }   callee: author/project:Shapes.o@101:9   use: gen
+      104:52-104:65 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        104:52-104:59 Access :: Int
+          104:52-104:53 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }   callee: author/project:Shapes.o@101:9   use: gen
+        104:62-104:65 Access :: Int
+          104:62-104:63 VarLocal :: { k : Int, outer : Outer }
+def yLetTurns :: Int -> Outer -> Outer    [182:1-182:10]   id: author/project:Shapes.yLetTurns   sig: Int -> Outer -> Outer   kinds:    group: author/project:Shapes.yLetTurns nonrec ann
+  182:11-182:12 PVar x :: Int
+  182:13-182:14 PVar o :: Outer
+  def b :: Bag    [184:9-184:10]   id: author/project:Shapes.b@184:9   sig: Bag   kinds:    group: author/project:Shapes.b@184:9 nonrec inferred
+    185:13-185:24 Call :: Bag
+      185:13-185:16 VarTopLevel :: Int -> Bag -> Bag   callee: author/project:Shapes.add   use: gen
+      185:17-185:18 VarLocal :: Int
+      185:19-185:24 Access :: Bag
+        185:19-185:20 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+  def t :: Int    [187:9-187:10]   id: author/project:Shapes.t@187:9   sig: Int   kinds:    group: author/project:Shapes.t@187:9 nonrec inferred
+    188:13-188:26 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+      188:13-188:20 Access :: Int
+        188:13-188:14 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+      188:23-188:26 Access :: Int
+        188:23-188:24 VarLocal :: { n : Int, name : String, items : Vector Int }   callee: author/project:Shapes.b@184:9   use: gen
+  190:5-194:35 If :: Outer
+    190:8-190:19 Binop :: Bool   callee: elm/core:Basics.gt   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
+      190:8-190:9 VarLocal :: Int   callee: author/project:Shapes.t@187:9   use: gen
+      190:12-190:19 Int :: Int
+    191:9-191:35 Update :: Outer
+      191:11-191:12 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+      191:21-191:22 VarLocal :: Bag   callee: author/project:Shapes.b@184:9   use: gen
+      191:32-191:33 Int :: Int
+    194:9-194:35 Update :: Outer
+      194:11-194:12 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+      194:21-194:22 VarLocal :: Bag   callee: author/project:Shapes.b@184:9   use: gen
+      194:32-194:33 VarLocal :: Int   callee: author/project:Shapes.t@187:9   use: gen
+def yVecOuter :: Int -> Vector Outer -> Vector Outer    [273:1-273:10]   id: author/project:Shapes.yVecOuter   sig: Int -> Vector Outer -> Vector Outer   kinds:    group: author/project:Shapes.yVecOuter nonrec ann
+  273:11-273:12 PVar x :: Int
+  273:13-273:14 PVar v :: Vector Outer
+  274:5-274:87 Call :: Vector Outer
+    274:5-274:18 VarForeign :: Int -> ({ bag : Bag, name : String, other : Bag, turns : Int } -> { bag : Bag, name : String, other : Bag, turns : Int }) -> Vector { bag : Bag, name : String, other : Bag, turns : Int } -> Vector Outer   callee: author/project:Vector.update   instance: a := { bag : Bag, name : String, other : Bag, turns : Int }   sig#: 65916ebf   subst: v0 := { bag : Bag, name : String, other : Bag, turns : Int }
+    274:20-274:29 Call :: Int
+      274:20-274:25 VarForeign :: Int -> Int -> Int   callee: elm/core:Basics.modBy
+      274:26-274:27 Int :: Int
+      274:28-274:29 VarLocal :: Int
+    274:32-274:84 Lambda :: { bag : Bag, name : String, other : Bag, turns : Int } -> { bag : Bag, name : String, other : Bag, turns : Int }
+      274:33-274:34 PVar o :: { bag : Bag, name : String, other : Bag, turns : Int }
+      274:38-274:84 Update :: { bag : Bag, name : String, other : Bag, turns : Int }
+        274:40-274:41 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+        274:50-274:61 Call :: Bag
+          274:50-274:53 VarTopLevel :: Int -> Bag -> Bag   callee: author/project:Shapes.add   use: gen
+          274:54-274:55 VarLocal :: Int
+          274:56-274:61 Access :: Bag
+            274:56-274:57 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+        274:71-274:82 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+          274:71-274:78 Access :: Int
+            274:71-274:72 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+          274:81-274:82 Int :: Int
+    274:86-274:87 VarLocal :: Vector { bag : Bag, name : String, other : Bag, turns : Int }
+def yVecOuterLet :: Int -> Vector Outer -> Vector Outer    [278:1-278:13]   id: author/project:Shapes.yVecOuterLet   sig: Int -> Vector Outer -> Vector Outer   kinds:    group: author/project:Shapes.yVecOuterLet nonrec ann
+  278:14-278:15 PVar x :: Int
+  278:16-278:17 PVar v :: Vector Outer
+  279:5-287:10 Call :: Vector Outer
+    279:5-279:18 VarForeign :: Int -> ({ bag : Bag, name : String, other : Bag, turns : Int } -> { bag : Bag, name : String, other : Bag, turns : Int }) -> Vector { bag : Bag, name : String, other : Bag, turns : Int } -> Vector Outer   callee: author/project:Vector.update   instance: a := { bag : Bag, name : String, other : Bag, turns : Int }   sig#: 65916ebf   subst: v0 := { bag : Bag, name : String, other : Bag, turns : Int }
+    279:20-279:29 Call :: Int
+      279:20-279:25 VarForeign :: Int -> Int -> Int   callee: elm/core:Basics.modBy
+      279:26-279:27 Int :: Int
+      279:28-279:29 VarLocal :: Int
+    280:10-285:28 Lambda :: { bag : Bag, name : String, other : Bag, turns : Int } -> { bag : Bag, name : String, other : Bag, turns : Int }
+      280:11-280:12 PVar o :: { bag : Bag, name : String, other : Bag, turns : Int }
+      def b :: Bag    [282:17-282:18]   id: author/project:Shapes.b@282:17   sig: Bag   kinds:    group: author/project:Shapes.b@282:17 nonrec inferred
+        283:21-283:32 Call :: Bag
+          283:21-283:24 VarTopLevel :: Int -> Bag -> Bag   callee: author/project:Shapes.add   use: gen
+          283:25-283:26 VarLocal :: Int
+          283:27-283:32 Access :: Bag
+            283:27-283:28 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+      285:13-285:28 Update :: { bag : Bag, name : String, other : Bag, turns : Int }
+        285:15-285:16 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+        285:25-285:26 VarLocal :: Bag   callee: author/project:Shapes.b@282:17   use: gen
+    287:9-287:10 VarLocal :: Vector { bag : Bag, name : String, other : Bag, turns : Int }
+init: 0   id: author/project:Shapes.yLetLength   kind: function   reads:    needs: 
+init: 1   id: author/project:Shapes.yVecOnly   kind: function   reads:    needs: 
+init: 2   id: author/project:Shapes.yVecLet   kind: function   reads:    needs: 
+init: 3   id: author/project:Shapes.yInline   kind: function   reads:    needs: 
+init: 4   id: author/project:Shapes.yOnly   kind: function   reads:    needs: 
+init: 5   id: author/project:Shapes.yHof   kind: function   reads:    needs: 
+init: 6   id: author/project:Shapes.pack   kind: function   reads:    needs:    group: author/project:Shapes.pack
+init: 7   id: author/project:Shapes.grow   kind: function   reads:    needs:    group: author/project:Shapes.grow
+init: 8   id: author/project:Shapes.yCase   kind: function   reads: author/project:Shapes.grow   needs: 
+init: 9   id: author/project:Shapes.pop   kind: function   reads:    needs:    group: author/project:Shapes.pop
+init: 10   id: author/project:Shapes.yPair   kind: function   reads: author/project:Shapes.pop   needs: 
+init: 11   id: author/project:Shapes.add   kind: function   reads:    needs:    group: author/project:Shapes.add
+init: 12   id: author/project:Shapes.nOld   kind: function   reads: author/project:Shapes.add   needs: 
+init: 13   id: author/project:Shapes.yAll   kind: function   reads: author/project:Shapes.add   needs: 
+init: 14   id: author/project:Shapes.yLet   kind: function   reads: author/project:Shapes.add   needs: 
+init: 15   id: author/project:Shapes.yOne   kind: function   reads: author/project:Shapes.add   needs: 
+init: 16   id: author/project:Shapes.yTwo   kind: function   reads: author/project:Shapes.add   needs: 
+init: 17   id: author/project:Shapes.nHeld   kind: function   reads: author/project:Shapes.add   needs: 
+init: 18   id: author/project:Shapes.noisy   kind: function   reads: author/project:Shapes.add   needs: 
+init: 19   id: author/project:Shapes.yLog   kind: function   reads: author/project:Shapes.noisy   needs: 
+init: 20   id: author/project:Shapes.yLetLog   kind: function   reads: author/project:Shapes.noisy   needs: 
+init: 21   id: author/project:Shapes.yBoth   kind: function   reads: author/project:Shapes.add   needs: 
+init: 22   id: author/project:Shapes.yDeep   kind: function   reads: author/project:Shapes.yBoth   needs: 
+init: 23   id: author/project:Shapes.yCall   kind: function   reads: author/project:Shapes.pack,author/project:Shapes.add   needs: 
+init: 24   id: author/project:Shapes.nItems   kind: function   reads: author/project:Shapes.add   needs: 
+init: 25   id: author/project:Shapes.nBranch   kind: function   reads: author/project:Shapes.add   needs: 
+init: 26   id: author/project:Shapes.yBranch   kind: function   reads: author/project:Shapes.add   needs: 
+init: 27   id: author/project:Shapes.yLength   kind: function   reads: author/project:Shapes.add   needs: 
+init: 28   id: author/project:Shapes.nClosure   kind: function   reads: author/project:Shapes.add   needs: 
+init: 29   id: author/project:Shapes.nRebound   kind: function   reads: author/project:Shapes.add   needs: 
+init: 30   id: author/project:Shapes.yDeepLet   kind: function   reads: author/project:Shapes.add   needs: 
+init: 31   id: author/project:Shapes.yLetTurns   kind: function   reads: author/project:Shapes.add   needs: 
+init: 32   id: author/project:Shapes.yVecOuter   kind: function   reads: author/project:Shapes.add   needs: 
+init: 33   id: author/project:Shapes.yVecOuterLet   kind: function   reads: author/project:Shapes.add   needs: 
+
+-- module Vector: problems=0 instances=128 instance-failures=0 defaulted=0
+-- equality-uses: total=3 at-function=0
+module author/project:Vector
+type Vector   id: author/project:Vector.Vector   params: 1   ctors: 1   layout: enum
+  ctor FmnVectorBuiltin   id: author/project:Vector.FmnVectorBuiltin   tag: 0   arity: 0   fields:    sig: Vector v0   kinds: v0:any
+def fmnVectorOverlay :: Int    [43:1-43:17]   id: author/project:Vector.fmnVectorOverlay   sig: Int   kinds:    group: author/project:Vector.fmnVectorOverlay nonrec ann
+  44:5-44:6 Int :: Int
+def withCapacity :: Int -> Vector a    [58:1-58:13]   id: author/project:Vector.withCapacity   sig: Int -> Vector v0   kinds: v0:any   group: author/project:Vector.withCapacity rec ann
+  58:14-58:15 PVar n :: Int
+  59:5-59:19 Call :: Vector a
+    59:5-59:17 VarTopLevel :: Int -> Vector a   callee: author/project:Vector.withCapacity   use: rec   sig#: ba4bfc0f   subst: v0 := <<author/project:Vector.withCapacity|v0>>
+    59:18-59:19 VarLocal :: Int
+def unsafeSwap :: Int -> Int -> Vector a -> Vector a    [84:1-84:11]   id: author/project:Vector.unsafeSwap   sig: Int -> Int -> Vector v0 -> Vector v0   kinds: v0:any   group: author/project:Vector.unsafeSwap rec ann
+  84:12-84:13 PVar i :: Int
+  84:14-84:15 PVar j :: Int
+  84:16-84:17 PVar v :: Vector a
+  85:5-85:21 Call :: Vector a
+    85:5-85:15 VarTopLevel :: Int -> Int -> Vector a -> Vector a   callee: author/project:Vector.unsafeSwap   use: rec   sig#: 76b7d331   subst: v0 := <<author/project:Vector.unsafeSwap|v0>>
+    85:16-85:17 VarLocal :: Int
+    85:18-85:19 VarLocal :: Int
+    85:20-85:21 VarLocal :: Vector a
+def unsafeSet :: Int -> a -> Vector a -> Vector a    [77:1-77:10]   id: author/project:Vector.unsafeSet   sig: Int -> v0 -> Vector v0 -> Vector v0   kinds: v0:any   group: author/project:Vector.unsafeSet rec ann
+  77:11-77:12 PVar i :: Int
+  77:13-77:14 PVar x :: a
+  77:15-77:16 PVar v :: Vector a
+  78:5-78:20 Call :: Vector a
+    78:5-78:14 VarTopLevel :: Int -> a -> Vector a -> Vector a   callee: author/project:Vector.unsafeSet   use: rec   sig#: f4fb5478   subst: v0 := <<author/project:Vector.unsafeSet|v0>>
+    78:15-78:16 VarLocal :: Int
+    78:17-78:18 VarLocal :: a
+    78:19-78:20 VarLocal :: Vector a
+def unsafeGet :: Int -> Vector a -> a    [70:1-70:10]   id: author/project:Vector.unsafeGet   sig: Int -> Vector v0 -> v0   kinds: v0:any   group: author/project:Vector.unsafeGet rec ann
+  70:11-70:12 PVar i :: Int
+  70:13-70:14 PVar v :: Vector a
+  71:5-71:18 Call :: a
+    71:5-71:14 VarTopLevel :: Int -> Vector a -> a   callee: author/project:Vector.unsafeGet   use: rec   sig#: 430fd360   subst: v0 := <<author/project:Vector.unsafeGet|v0>>
+    71:15-71:16 VarLocal :: Int
+    71:17-71:18 VarLocal :: Vector a
+def toIndexedHelp :: Int -> Vector a -> List ( Int, a ) -> List ( Int, a )    [326:1-326:14]   id: author/project:Vector.toIndexedHelp   sig: Int -> Vector v0 -> List ( Int, v0 ) -> List ( Int, v0 )   kinds: v0:any   group: author/project:Vector.toIndexedHelp rec ann
+  326:15-326:16 PVar i :: Int
+  326:17-326:18 PVar v :: Vector a
+  326:19-326:22 PVar acc :: List ( Int, a )
+  327:5-331:62 If :: List ( Int, a )
+    327:8-327:13 Binop :: Bool   callee: elm/core:Basics.lt   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
+      327:8-327:9 VarLocal :: Int
+      327:12-327:13 Int :: Int
+    328:9-328:12 VarLocal :: List ( Int, a )
+    331:9-331:61 Call :: List ( Int, a )
+      331:9-331:22 VarTopLevel :: Int -> Vector a -> List ( Int, a ) -> List ( Int, a )   callee: author/project:Vector.toIndexedHelp   use: rec   sig#: ce3e9cdb   subst: v0 := <<author/project:Vector.toIndexedHelp|v0>>
+      331:24-331:29 Binop :: Int   callee: elm/core:Basics.sub   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        331:24-331:25 VarLocal :: Int
+        331:28-331:29 Int :: Int
+      331:31-331:32 VarLocal :: Vector a
+      331:34-331:61 Binop :: List ( Int, a )   callee: elm/core:List.cons   instance: a := ( Int, a )   sig#: ddd4c5f2   subst: v0 := ( Int, <<author/project:Vector.toIndexedHelp|v0>> )
+        331:34-331:54 Pair :: ( Int, a )
+          331:36-331:37 VarLocal :: Int
+          331:39-331:52 Call :: a
+            331:39-331:48 VarTopLevel :: Int -> Vector a -> a   callee: author/project:Vector.unsafeGet   use: gen   instance: a1 := a   sig#: 430fd360   subst: v0 := <<author/project:Vector.toIndexedHelp|v0>>
+            331:49-331:50 VarLocal :: Int
+            331:51-331:52 VarLocal :: Vector a
+        331:58-331:61 VarLocal :: List ( Int, a )
+def foldrHelp :: Int -> (a -> b -> b) -> b -> Vector a -> b    [276:1-276:10]   id: author/project:Vector.foldrHelp   sig: Int -> (v0 -> v1 -> v1) -> v1 -> Vector v0 -> v1   kinds: v0:any,v1:any   group: author/project:Vector.foldrHelp rec ann
+  276:11-276:12 PVar i :: Int
+  276:13-276:14 PVar f :: a -> b -> b
+  276:15-276:18 PVar acc :: b
+  276:19-276:20 PVar v :: Vector a
+  277:5-281:54 If :: b
+    277:8-277:13 Binop :: Bool   callee: elm/core:Basics.lt   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
+      277:8-277:9 VarLocal :: Int
+      277:12-277:13 Int :: Int
+    278:9-278:12 VarLocal :: b
+    281:9-281:54 Call :: b
+      281:9-281:18 VarTopLevel :: Int -> (a -> b -> b) -> b -> Vector a -> b   callee: author/project:Vector.foldrHelp   use: rec   sig#: 0002ad9b   subst: v0 := <<author/project:Vector.foldrHelp|v0>>, v1 := <<author/project:Vector.foldrHelp|v1>>
+      281:20-281:25 Binop :: Int   callee: elm/core:Basics.sub   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        281:20-281:21 VarLocal :: Int
+        281:24-281:25 Int :: Int
+      281:27-281:28 VarLocal :: a -> b -> b
+      281:30-281:51 Call :: b
+        281:30-281:31 VarLocal :: a -> b -> b
+        281:33-281:46 Call :: a
+          281:33-281:42 VarTopLevel :: Int -> Vector a -> a   callee: author/project:Vector.unsafeGet   use: gen   instance: a1 := a   sig#: 430fd360   subst: v0 := <<author/project:Vector.foldrHelp|v0>>
+          281:43-281:44 VarLocal :: Int
+          281:45-281:46 VarLocal :: Vector a
+        281:48-281:51 VarLocal :: b
+      281:53-281:54 VarLocal :: Vector a
+def foldlHelp :: Int -> Int -> (a -> b -> b) -> b -> Vector a -> b    [260:1-260:10]   id: author/project:Vector.foldlHelp   sig: Int -> Int -> (v0 -> v1 -> v1) -> v1 -> Vector v0 -> v1   kinds: v0:any,v1:any   group: author/project:Vector.foldlHelp rec ann
+  260:11-260:12 PVar i :: Int
+  260:13-260:14 PVar n :: Int
+  260:15-260:16 PVar f :: a -> b -> b
+  260:17-260:20 PVar acc :: b
+  260:21-260:22 PVar v :: Vector a
+  261:5-265:56 If :: b
+    261:8-261:14 Binop :: Bool   callee: elm/core:Basics.ge   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
+      261:8-261:9 VarLocal :: Int
+      261:13-261:14 VarLocal :: Int
+    262:9-262:12 VarLocal :: b
+    265:9-265:56 Call :: b
+      265:9-265:18 VarTopLevel :: Int -> Int -> (a -> b -> b) -> b -> Vector a -> b   callee: author/project:Vector.foldlHelp   use: rec   sig#: 1114ee5d   subst: v0 := <<author/project:Vector.foldlHelp|v0>>, v1 := <<author/project:Vector.foldlHelp|v1>>
+      265:20-265:25 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        265:20-265:21 VarLocal :: Int
+        265:24-265:25 Int :: Int
+      265:27-265:28 VarLocal :: Int
+      265:29-265:30 VarLocal :: a -> b -> b
+      265:32-265:53 Call :: b
+        265:32-265:33 VarLocal :: a -> b -> b
+        265:35-265:48 Call :: a
+          265:35-265:44 VarTopLevel :: Int -> Vector a -> a   callee: author/project:Vector.unsafeGet   use: gen   instance: a1 := a   sig#: 430fd360   subst: v0 := <<author/project:Vector.foldlHelp|v0>>
+          265:45-265:46 VarLocal :: Int
+          265:47-265:48 VarLocal :: Vector a
+        265:50-265:53 VarLocal :: b
+      265:55-265:56 VarLocal :: Vector a
+def sortWith :: (a -> a -> Order) -> Vector a -> Vector a    [350:1-350:9]   id: author/project:Vector.sortWith   sig: (v0 -> v0 -> Order) -> Vector v0 -> Vector v0   kinds: v0:any   group: author/project:Vector.sortWith rec ann
+  350:10-350:13 PVar cmp :: a -> a -> Order
+  350:14-350:15 PVar v :: Vector a
+  351:5-351:19 Call :: Vector a
+    351:5-351:13 VarTopLevel :: (a -> a -> Order) -> Vector a -> Vector a   callee: author/project:Vector.sortWith   use: rec   sig#: 098eb17b   subst: v0 := <<author/project:Vector.sortWith|v0>>
+    351:14-351:17 VarLocal :: a -> a -> Order
+    351:18-351:19 VarLocal :: Vector a
+def sortMember :: Vector comparable -> Vector comparable    [358:1-358:11]   id: author/project:Vector.sortMember   sig: Vector v0 -> Vector v0   kinds: v0:comparable   group: author/project:Vector.sortMember nonrec ann
+  358:12-358:13 PVar v :: Vector comparable
+  359:5-359:23 Call :: Vector comparable
+    359:5-359:13 VarTopLevel :: (comparable -> comparable -> Order) -> Vector comparable -> Vector comparable   callee: author/project:Vector.sortWith   use: gen   instance: a := comparable   sig#: 098eb17b   subst: v0 := <<author/project:Vector.sortMember|v0>>
+    359:14-359:21 VarForeign :: comparable -> comparable -> Order   callee: elm/core:Basics.compare   instance: comparable := comparable   sig#: c949accf   subst: v0 := <<author/project:Vector.sortMember|v0>>
+    359:22-359:23 VarLocal :: Vector comparable
+def sortPerm :: Vector comparable -> Vector Int    [143:1-143:9]   id: author/project:Vector.sortPerm   sig: Vector v0 -> Vector Int   kinds: v0:comparable   group: author/project:Vector.sortPerm rec ann
+  143:10-143:11 PVar v :: Vector comparable
+  144:5-144:15 Call :: Vector Int
+    144:5-144:13 VarTopLevel :: Vector comparable -> Vector Int   callee: author/project:Vector.sortPerm   use: rec   sig#: d1772f48   subst: v0 := <<author/project:Vector.sortPerm|v0>>
+    144:14-144:15 VarLocal :: Vector comparable
+def fromList :: List a -> Vector a    [123:1-123:9]   id: author/project:Vector.fromList   sig: List v0 -> Vector v0   kinds: v0:any   group: author/project:Vector.fromList rec ann
+  123:10-123:12 PVar xs :: List a
+  124:5-124:16 Call :: Vector a
+    124:5-124:13 VarTopLevel :: List a -> Vector a   callee: author/project:Vector.fromList   use: rec   sig#: 87d340af   subst: v0 := <<author/project:Vector.fromList|v0>>
+    124:14-124:16 VarLocal :: List a
+def sortIdx :: (Int -> Int -> Order) -> Vector Int -> Vector Int    [150:1-150:8]   id: author/project:Vector.sortIdx   sig: (Int -> Int -> Order) -> Vector Int -> Vector Int   kinds:    group: author/project:Vector.sortIdx rec ann
+  150:9-150:10 PVar f :: Int -> Int -> Order
+  150:11-150:12 PVar v :: Vector Int
+  151:5-151:16 Call :: Vector Int
+    151:5-151:12 VarTopLevel :: (Int -> Int -> Order) -> Vector Int -> Vector Int   callee: author/project:Vector.sortIdx   use: rec
+    151:13-151:14 VarLocal :: Int -> Int -> Order
+    151:15-151:16 VarLocal :: Vector Int
+def toList :: Vector a -> List a    [128:1-128:7]   id: author/project:Vector.toList   sig: Vector v0 -> List v0   kinds: v0:any   group: author/project:Vector.toList rec ann
+  128:8-128:9 PVar v :: Vector a
+  129:5-129:13 Call :: List a
+    129:5-129:11 VarTopLevel :: Vector a -> List a   callee: author/project:Vector.toList   use: rec   sig#: 7ff6eeb5   subst: v0 := <<author/project:Vector.toList|v0>>
+    129:12-129:13 VarLocal :: Vector a
+def repeat :: Int -> a -> Vector a    [220:1-220:7]   id: author/project:Vector.repeat   sig: Int -> v0 -> Vector v0   kinds: v0:any   group: author/project:Vector.repeat rec ann
+  220:8-220:9 PVar n :: Int
+  220:10-220:11 PVar x :: a
+  221:5-221:15 Call :: Vector a
+    221:5-221:11 VarTopLevel :: Int -> a -> Vector a   callee: author/project:Vector.repeat   use: rec   sig#: 6d686a6c   subst: v0 := <<author/project:Vector.repeat|v0>>
+    221:12-221:13 VarLocal :: Int
+    221:14-221:15 VarLocal :: a
+def length :: Vector a -> Int    [63:1-63:7]   id: author/project:Vector.length   sig: Vector v0 -> Int   kinds: v0:any   group: author/project:Vector.length rec ann
+  63:8-63:9 PVar v :: Vector a
+  64:5-64:13 Call :: Int
+    64:5-64:11 VarTopLevel :: Vector a -> Int   callee: author/project:Vector.length   use: rec   sig#: fa6fb87a   subst: v0 := <<author/project:Vector.length|v0>>
+    64:12-64:13 VarLocal :: Vector a
+def update :: Int -> (a -> a) -> Vector a -> Vector a    [173:1-173:7]   id: author/project:Vector.update   sig: Int -> (v0 -> v0) -> Vector v0 -> Vector v0   kinds: v0:any   group: author/project:Vector.update nonrec ann
+  173:8-173:9 PVar i :: Int
+  173:10-173:11 PVar f :: a -> a
+  173:12-173:13 PVar v :: Vector a
+  174:5-182:10 If :: Vector a
+    174:8-174:30 Binop :: Bool   callee: elm/core:Basics.and
+      174:8-174:14 Binop :: Bool   callee: elm/core:Basics.le   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
+        174:8-174:9 Int :: Int
+        174:13-174:14 VarLocal :: Int
+      174:18-174:30 Binop :: Bool   callee: elm/core:Basics.lt   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
+        174:18-174:19 VarLocal :: Int
+        174:22-174:30 Call :: Int
+          174:22-174:28 VarTopLevel :: Vector a -> Int   callee: author/project:Vector.length   use: gen   instance: a1 := a   sig#: fa6fb87a   subst: v0 := <<author/project:Vector.update|v0>>
+          174:29-174:30 VarLocal :: Vector a
+    def x :: a    [176:13-176:14]   id: author/project:Vector.x@176:13   sig: <<author/project:Vector.update|v0>>   kinds: v0:any   group: author/project:Vector.x@176:13 nonrec inferred
+      177:17-177:30 Call :: a
+        177:17-177:26 VarTopLevel :: Int -> Vector a -> a   callee: author/project:Vector.unsafeGet   use: gen   instance: a2 := a   sig#: 430fd360   subst: v0 := <<author/project:Vector.update|v0>>
+        177:27-177:28 VarLocal :: Int
+        177:29-177:30 VarLocal :: Vector a
+    179:9-179:28 Call :: Vector a
+      179:9-179:18 VarTopLevel :: Int -> a -> Vector a -> Vector a   callee: author/project:Vector.unsafeSet   use: gen   instance: a3 := a   sig#: f4fb5478   subst: v0 := <<author/project:Vector.update|v0>>
+      179:19-179:20 VarLocal :: Int
+      179:22-179:25 Call :: a
+        179:22-179:23 VarLocal :: a -> a
+        179:24-179:25 VarLocal :: a   callee: author/project:Vector.x@176:13   use: gen
+      179:27-179:28 VarLocal :: Vector a
+    182:9-182:10 VarLocal :: Vector a
+def isEmpty :: Vector a -> Bool    [193:1-193:8]   id: author/project:Vector.isEmpty   sig: Vector v0 -> Bool   kinds: v0:any   group: author/project:Vector.isEmpty nonrec ann
+  193:9-193:10 PVar v :: Vector a
+  194:5-194:18 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := Int   sig#: 2cdc0786   subst: v0 := Int
+    194:5-194:13 Call :: Int
+      194:5-194:11 VarTopLevel :: Vector a -> Int   callee: author/project:Vector.length   use: gen   instance: a1 := a   sig#: fa6fb87a   subst: v0 := <<author/project:Vector.isEmpty|v0>>
+      194:12-194:13 VarLocal :: Vector a
+    194:17-194:18 Int :: Int
+def toIndexedList :: Vector a -> List ( Int, a )    [321:1-321:14]   id: author/project:Vector.toIndexedList   sig: Vector v0 -> List ( Int, v0 )   kinds: v0:any   group: author/project:Vector.toIndexedList nonrec ann
+  321:15-321:16 PVar v :: Vector a
+  322:5-322:38 Call :: List ( Int, a )
+    322:5-322:18 VarTopLevel :: Int -> Vector a -> List ( Int, a ) -> List ( Int, a )   callee: author/project:Vector.toIndexedHelp   use: gen   instance: a1 := a   sig#: ce3e9cdb   subst: v0 := <<author/project:Vector.toIndexedList|v0>>
+    322:20-322:32 Binop :: Int   callee: elm/core:Basics.sub   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+      322:20-322:28 Call :: Int
+        322:20-322:26 VarTopLevel :: Vector a -> Int   callee: author/project:Vector.length   use: gen   instance: a2 := a   sig#: fa6fb87a   subst: v0 := <<author/project:Vector.toIndexedList|v0>>
+        322:27-322:28 VarLocal :: Vector a
+      322:31-322:32 Int :: Int
+    322:34-322:35 VarLocal :: Vector a
+    322:36-322:38 List :: List ( Int, a )
+def reverseInPlace :: Int -> Vector a -> Vector a    [306:1-306:15]   id: author/project:Vector.reverseInPlace   sig: Int -> Vector v0 -> Vector v0   kinds: v0:any   group: author/project:Vector.reverseInPlace rec ann
+  306:16-306:17 PVar i :: Int
+  306:18-306:19 PVar v :: Vector a
+  def j :: Int    [308:9-308:10]   id: author/project:Vector.j@308:9   sig: Int   kinds:    group: author/project:Vector.j@308:9 nonrec inferred
+    309:13-309:29 Binop :: Int   callee: elm/core:Basics.sub   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+      309:13-309:25 Binop :: Int   callee: elm/core:Basics.sub   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        309:13-309:21 Call :: Int
+          309:13-309:19 VarTopLevel :: Vector a -> Int   callee: author/project:Vector.length   use: gen   instance: a1 := a   sig#: fa6fb87a   subst: v0 := <<author/project:Vector.reverseInPlace|v0>>
+          309:20-309:21 VarLocal :: Vector a
+        309:24-309:25 Int :: Int
+      309:28-309:29 VarLocal :: Int
+  311:5-315:50 If :: Vector a
+    311:8-311:14 Binop :: Bool   callee: elm/core:Basics.ge   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
+      311:8-311:9 VarLocal :: Int
+      311:13-311:14 VarLocal :: Int   callee: author/project:Vector.j@308:9   use: gen
+    312:9-312:10 VarLocal :: Vector a
+    315:9-315:49 Call :: Vector a
+      315:9-315:23 VarTopLevel :: Int -> Vector a -> Vector a   callee: author/project:Vector.reverseInPlace   use: rec   sig#: 6c156ea3   subst: v0 := <<author/project:Vector.reverseInPlace|v0>>
+      315:25-315:30 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        315:25-315:26 VarLocal :: Int
+        315:29-315:30 Int :: Int
+      315:33-315:49 Call :: Vector a
+        315:33-315:43 VarTopLevel :: Int -> Int -> Vector a -> Vector a   callee: author/project:Vector.unsafeSwap   use: gen   instance: a2 := a   sig#: 76b7d331   subst: v0 := <<author/project:Vector.reverseInPlace|v0>>
+        315:44-315:45 VarLocal :: Int
+        315:46-315:47 VarLocal :: Int   callee: author/project:Vector.j@308:9   use: gen
+        315:48-315:49 VarLocal :: Vector a
+def append :: Vector a -> Vector a -> Vector a    [118:1-118:7]   id: author/project:Vector.append   sig: Vector v0 -> Vector v0 -> Vector v0   kinds: v0:any   group: author/project:Vector.append rec ann
+  118:8-118:9 PVar a :: Vector a
+  118:10-118:11 PVar b :: Vector a
+  119:5-119:15 Call :: Vector a
+    119:5-119:11 VarTopLevel :: Vector a -> Vector a -> Vector a   callee: author/project:Vector.append   use: rec   sig#: 6766b6a4   subst: v0 := <<author/project:Vector.append|v0>>
+    119:12-119:13 VarLocal :: Vector a
+    119:14-119:15 VarLocal :: Vector a
+def slice :: Int -> Int -> Vector a -> Vector a    [113:1-113:6]   id: author/project:Vector.slice   sig: Int -> Int -> Vector v0 -> Vector v0   kinds: v0:any   group: author/project:Vector.slice rec ann
+  113:7-113:11 PVar from :: Int
+  113:12-113:14 PVar to :: Int
+  113:15-113:16 PVar v :: Vector a
+  114:5-114:20 Call :: Vector a
+    114:5-114:10 VarTopLevel :: Int -> Int -> Vector a -> Vector a   callee: author/project:Vector.slice   use: rec   sig#: 76b7d331   subst: v0 := <<author/project:Vector.slice|v0>>
+    114:11-114:15 VarLocal :: Int
+    114:16-114:18 VarLocal :: Int
+    114:19-114:20 VarLocal :: Vector a
+def foldr :: (a -> b -> b) -> b -> Vector a -> b    [271:1-271:6]   id: author/project:Vector.foldr   sig: (v0 -> v1 -> v1) -> v1 -> Vector v0 -> v1   kinds: v0:any,v1:any   group: author/project:Vector.foldr nonrec ann
+  271:7-271:8 PVar f :: a -> b -> b
+  271:9-271:12 PVar acc :: b
+  271:13-271:14 PVar v :: Vector a
+  272:5-272:37 Call :: b
+    272:5-272:14 VarTopLevel :: Int -> (a -> b -> b) -> b -> Vector a -> b   callee: author/project:Vector.foldrHelp   use: gen   instance: a1 := a, b1 := b   sig#: 0002ad9b   subst: v0 := <<author/project:Vector.foldr|v0>>, v1 := <<author/project:Vector.foldr|v1>>
+    272:16-272:28 Binop :: Int   callee: elm/core:Basics.sub   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+      272:16-272:24 Call :: Int
+        272:16-272:22 VarTopLevel :: Vector a -> Int   callee: author/project:Vector.length   use: gen   instance: a2 := a   sig#: fa6fb87a   subst: v0 := <<author/project:Vector.foldr|v0>>
+        272:23-272:24 VarLocal :: Vector a
+      272:27-272:28 Int :: Int
+    272:30-272:31 VarLocal :: a -> b -> b
+    272:32-272:35 VarLocal :: b
+    272:36-272:37 VarLocal :: Vector a
+def foldl :: (a -> b -> b) -> b -> Vector a -> b    [255:1-255:6]   id: author/project:Vector.foldl   sig: (v0 -> v1 -> v1) -> v1 -> Vector v0 -> v1   kinds: v0:any,v1:any   group: author/project:Vector.foldl nonrec ann
+  255:7-255:8 PVar f :: a -> b -> b
+  255:9-255:12 PVar acc :: b
+  255:13-255:14 PVar v :: Vector a
+  256:5-256:35 Call :: b
+    256:5-256:14 VarTopLevel :: Int -> Int -> (a -> b -> b) -> b -> Vector a -> b   callee: author/project:Vector.foldlHelp   use: gen   instance: a1 := a, b1 := b   sig#: 1114ee5d   subst: v0 := <<author/project:Vector.foldl|v0>>, v1 := <<author/project:Vector.foldl|v1>>
+    256:15-256:16 Int :: Int
+    256:18-256:26 Call :: Int
+      256:18-256:24 VarTopLevel :: Vector a -> Int   callee: author/project:Vector.length   use: gen   instance: a2 := a   sig#: fa6fb87a   subst: v0 := <<author/project:Vector.foldl|v0>>
+      256:25-256:26 VarLocal :: Vector a
+    256:28-256:29 VarLocal :: a -> b -> b
+    256:30-256:33 VarLocal :: b
+    256:34-256:35 VarLocal :: Vector a
+def empty :: Vector a    [50:1-50:6]   id: author/project:Vector.empty   sig: Vector v0   kinds: v0:any   group: author/project:Vector.empty nonrec ann
+  51:5-51:21 VarCtor :: Vector a   callee: author/project:Vector.FmnVectorBuiltin   instance: a := a   sig#: 36ada11f   subst: v0 := <<author/project:Vector.empty|v0>>
+def swap :: Int -> Int -> Vector a -> Vector a    [98:1-98:5]   id: author/project:Vector.swap   sig: Int -> Int -> Vector v0 -> Vector v0   kinds: v0:any   group: author/project:Vector.swap rec ann
+  98:6-98:7 PVar i :: Int
+  98:8-98:9 PVar j :: Int
+  98:10-98:11 PVar v :: Vector a
+  99:5-99:15 Call :: Vector a
+    99:5-99:9 VarTopLevel :: Int -> Int -> Vector a -> Vector a   callee: author/project:Vector.swap   use: rec   sig#: 76b7d331   subst: v0 := <<author/project:Vector.swap|v0>>
+    99:10-99:11 VarLocal :: Int
+    99:12-99:13 VarLocal :: Int
+    99:14-99:15 VarLocal :: Vector a
+def sort :: Vector comparable -> Vector comparable    [136:1-136:5]   id: author/project:Vector.sort   sig: Vector v0 -> Vector v0   kinds: v0:comparable   group: author/project:Vector.sort rec ann
+  136:6-136:7 PVar v :: Vector comparable
+  137:5-137:11 Call :: Vector comparable
+    137:5-137:9 VarTopLevel :: Vector comparable -> Vector comparable   callee: author/project:Vector.sort   use: rec   sig#: 6b322dc2   subst: v0 := <<author/project:Vector.sort|v0>>
+    137:10-137:11 VarLocal :: Vector comparable
+def push :: a -> Vector a -> Vector a    [105:1-105:5]   id: author/project:Vector.push   sig: v0 -> Vector v0 -> Vector v0   kinds: v0:any   group: author/project:Vector.push rec ann
+  105:6-105:7 PVar x :: a
+  105:8-105:9 PVar v :: Vector a
+  106:5-106:13 Call :: Vector a
+    106:5-106:9 VarTopLevel :: a -> Vector a -> Vector a   callee: author/project:Vector.push   use: rec   sig#: dd6303d9   subst: v0 := <<author/project:Vector.push|v0>>
+    106:10-106:11 VarLocal :: a
+    106:12-106:13 VarLocal :: Vector a
+def mapHelp :: Int -> Int -> (a -> b) -> Vector a -> Vector b -> Vector b    [230:1-230:8]   id: author/project:Vector.mapHelp   sig: Int -> Int -> (v0 -> v1) -> Vector v0 -> Vector v1 -> Vector v1   kinds: v0:any,v1:any   group: author/project:Vector.mapHelp rec ann
+  230:9-230:10 PVar i :: Int
+  230:11-230:12 PVar n :: Int
+  230:13-230:14 PVar f :: a -> b
+  230:15-230:16 PVar v :: Vector a
+  230:17-230:20 PVar acc :: Vector b
+  231:5-235:61 If :: Vector b
+    231:8-231:14 Binop :: Bool   callee: elm/core:Basics.ge   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
+      231:8-231:9 VarLocal :: Int
+      231:13-231:14 VarLocal :: Int
+    232:9-232:12 VarLocal :: Vector b
+    235:9-235:60 Call :: Vector b
+      235:9-235:16 VarTopLevel :: Int -> Int -> (a -> b) -> Vector a -> Vector b -> Vector b   callee: author/project:Vector.mapHelp   use: rec   sig#: c3ae0231   subst: v0 := <<author/project:Vector.mapHelp|v0>>, v1 := <<author/project:Vector.mapHelp|v1>>
+      235:18-235:23 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        235:18-235:19 VarLocal :: Int
+        235:22-235:23 Int :: Int
+      235:25-235:26 VarLocal :: Int
+      235:27-235:28 VarLocal :: a -> b
+      235:29-235:30 VarLocal :: Vector a
+      235:32-235:60 Call :: Vector b
+        235:32-235:36 VarTopLevel :: b -> Vector b -> Vector b   callee: author/project:Vector.push   use: gen   instance: a1 := b   sig#: dd6303d9   subst: v0 := <<author/project:Vector.mapHelp|v1>>
+        235:38-235:54 Call :: b
+          235:38-235:39 VarLocal :: a -> b
+          235:41-235:54 Call :: a
+            235:41-235:50 VarTopLevel :: Int -> Vector a -> a   callee: author/project:Vector.unsafeGet   use: gen   instance: a2 := a   sig#: 430fd360   subst: v0 := <<author/project:Vector.mapHelp|v0>>
+            235:51-235:52 VarLocal :: Int
+            235:53-235:54 VarLocal :: Vector a
+        235:57-235:60 VarLocal :: Vector b
+def singleton :: a -> Vector a    [188:1-188:10]   id: author/project:Vector.singleton   sig: v0 -> Vector v0   kinds: v0:any   group: author/project:Vector.singleton nonrec ann
+  188:11-188:12 PVar x :: a
+  189:5-189:27 Call :: Vector a
+    189:5-189:9 VarTopLevel :: a -> Vector a -> Vector a   callee: author/project:Vector.push   use: gen   instance: a1 := a   sig#: dd6303d9   subst: v0 := <<author/project:Vector.singleton|v0>>
+    189:10-189:11 VarLocal :: a
+    189:13-189:27 Call :: Vector a
+      189:13-189:25 VarTopLevel :: Int -> Vector a   callee: author/project:Vector.withCapacity   use: gen   instance: a2 := a   sig#: ba4bfc0f   subst: v0 := <<author/project:Vector.singleton|v0>>
+      189:26-189:27 Int :: Int
+def filterHelp :: Int -> (a -> Bool) -> Vector a -> Vector a -> Vector a    [293:1-293:11]   id: author/project:Vector.filterHelp   sig: Int -> (v0 -> Bool) -> Vector v0 -> Vector v0 -> Vector v0   kinds: v0:any   group: author/project:Vector.filterHelp rec ann
+  293:12-293:13 PVar i :: Int
+  293:14-293:15 PVar p :: a -> Bool
+  293:16-293:17 PVar v :: Vector a
+  293:18-293:21 PVar acc :: Vector a
+  294:5-302:65 If :: Vector a
+    294:8-294:13 Binop :: Bool   callee: elm/core:Basics.lt   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
+      294:8-294:9 VarLocal :: Int
+      294:12-294:13 Int :: Int
+    295:9-295:12 VarLocal :: Vector a
+    def x :: a    [299:13-299:14]   id: author/project:Vector.x@299:13   sig: <<author/project:Vector.filterHelp|v0>>   kinds: v0:any   group: author/project:Vector.x@299:13 nonrec inferred
+      300:17-300:30 Call :: a
+        300:17-300:26 VarTopLevel :: Int -> Vector a -> a   callee: author/project:Vector.unsafeGet   use: gen   instance: a1 := a   sig#: 430fd360   subst: v0 := <<author/project:Vector.filterHelp|v0>>
+        300:27-300:28 VarLocal :: Int
+        300:29-300:30 VarLocal :: Vector a
+    302:9-302:64 Call :: Vector a
+      302:9-302:19 VarTopLevel :: Int -> (a -> Bool) -> Vector a -> Vector a -> Vector a   callee: author/project:Vector.filterHelp   use: rec   sig#: b7e1cac0   subst: v0 := <<author/project:Vector.filterHelp|v0>>
+      302:21-302:26 Binop :: Int   callee: elm/core:Basics.sub   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        302:21-302:22 VarLocal :: Int
+        302:25-302:26 Int :: Int
+      302:28-302:29 VarLocal :: a -> Bool
+      302:30-302:31 VarLocal :: Vector a
+      302:33-302:64 If :: Vector a
+        302:36-302:39 Call :: Bool
+          302:36-302:37 VarLocal :: a -> Bool
+          302:38-302:39 VarLocal :: a   callee: author/project:Vector.x@299:13   use: gen
+        302:45-302:55 Call :: Vector a
+          302:45-302:49 VarTopLevel :: a -> Vector a -> Vector a   callee: author/project:Vector.push   use: gen   instance: a2 := a   sig#: dd6303d9   subst: v0 := <<author/project:Vector.filterHelp|v0>>
+          302:50-302:51 VarLocal :: a   callee: author/project:Vector.x@299:13   use: gen
+          302:52-302:55 VarLocal :: Vector a
+        302:61-302:64 VarLocal :: Vector a
+def filter :: (a -> Bool) -> Vector a -> Vector a    [288:1-288:7]   id: author/project:Vector.filter   sig: (v0 -> Bool) -> Vector v0 -> Vector v0   kinds: v0:any   group: author/project:Vector.filter nonrec ann
+  288:8-288:9 PVar p :: a -> Bool
+  288:10-288:11 PVar v :: Vector a
+  289:5-289:58 Call :: Vector a
+    289:5-289:19 VarTopLevel :: Int -> Vector a -> Vector a   callee: author/project:Vector.reverseInPlace   use: gen   instance: a1 := a   sig#: 6c156ea3   subst: v0 := <<author/project:Vector.filter|v0>>
+    289:20-289:21 Int :: Int
+    289:23-289:58 Call :: Vector a
+      289:23-289:33 VarTopLevel :: Int -> (a -> Bool) -> Vector a -> Vector a -> Vector a   callee: author/project:Vector.filterHelp   use: gen   instance: a2 := a   sig#: b7e1cac0   subst: v0 := <<author/project:Vector.filter|v0>>
+      289:35-289:47 Binop :: Int   callee: elm/core:Basics.sub   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        289:35-289:43 Call :: Int
+          289:35-289:41 VarTopLevel :: Vector a -> Int   callee: author/project:Vector.length   use: gen   instance: a3 := a   sig#: fa6fb87a   subst: v0 := <<author/project:Vector.filter|v0>>
+          289:42-289:43 VarLocal :: Vector a
+        289:46-289:47 Int :: Int
+      289:49-289:50 VarLocal :: a -> Bool
+      289:51-289:52 VarLocal :: Vector a
+      289:53-289:58 VarTopLevel :: Vector a   callee: author/project:Vector.empty   use: gen   instance: a4 := a   sig#: 36ada11f   subst: v0 := <<author/project:Vector.filter|v0>>
+def permuteHelp :: Int -> Int -> Vector a -> Vector Int -> Vector a -> Vector a    [377:1-377:12]   id: author/project:Vector.permuteHelp   sig: Int -> Int -> Vector v0 -> Vector Int -> Vector v0 -> Vector v0   kinds: v0:any   group: author/project:Vector.permuteHelp rec ann
+  377:13-377:14 PVar k :: Int
+  377:15-377:16 PVar n :: Int
+  377:17-377:18 PVar v :: Vector a
+  377:19-377:22 PVar idx :: Vector Int
+  377:23-377:26 PVar acc :: Vector a
+  378:5-382:79 If :: Vector a
+    378:8-378:14 Binop :: Bool   callee: elm/core:Basics.ge   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
+      378:8-378:9 VarLocal :: Int
+      378:13-378:14 VarLocal :: Int
+    379:9-379:12 VarLocal :: Vector a
+    382:9-382:78 Call :: Vector a
+      382:9-382:20 VarTopLevel :: Int -> Int -> Vector a -> Vector Int -> Vector a -> Vector a   callee: author/project:Vector.permuteHelp   use: rec   sig#: 51f10152   subst: v0 := <<author/project:Vector.permuteHelp|v0>>
+      382:22-382:27 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        382:22-382:23 VarLocal :: Int
+        382:26-382:27 Int :: Int
+      382:29-382:30 VarLocal :: Int
+      382:31-382:32 VarLocal :: Vector a
+      382:33-382:36 VarLocal :: Vector Int
+      382:38-382:78 Call :: Vector a
+        382:38-382:42 VarTopLevel :: a -> Vector a -> Vector a   callee: author/project:Vector.push   use: gen   instance: a1 := a   sig#: dd6303d9   subst: v0 := <<author/project:Vector.permuteHelp|v0>>
+        382:44-382:73 Call :: a
+          382:44-382:53 VarTopLevel :: Int -> Vector a -> a   callee: author/project:Vector.unsafeGet   use: gen   instance: a2 := a   sig#: 430fd360   subst: v0 := <<author/project:Vector.permuteHelp|v0>>
+          382:55-382:70 Call :: Int
+            382:55-382:64 VarTopLevel :: Int -> Vector Int -> Int   callee: author/project:Vector.unsafeGet   use: gen   instance: a2 := Int   sig#: 430fd360   subst: v0 := Int
+            382:65-382:66 VarLocal :: Int
+            382:67-382:70 VarLocal :: Vector Int
+          382:72-382:73 VarLocal :: Vector a
+        382:75-382:78 VarLocal :: Vector a
+def permute :: Vector a -> Vector Int -> Vector a    [372:1-372:8]   id: author/project:Vector.permute   sig: Vector v0 -> Vector Int -> Vector v0   kinds: v0:any   group: author/project:Vector.permute nonrec ann
+  372:9-372:10 PVar v :: Vector a
+  372:11-372:14 PVar idx :: Vector Int
+  373:5-373:63 Call :: Vector a
+    373:5-373:16 VarTopLevel :: Int -> Int -> Vector a -> Vector Int -> Vector a -> Vector a   callee: author/project:Vector.permuteHelp   use: gen   instance: a1 := a   sig#: 51f10152   subst: v0 := <<author/project:Vector.permute|v0>>
+    373:17-373:18 Int :: Int
+    373:20-373:30 Call :: Int
+      373:20-373:26 VarTopLevel :: Vector Int -> Int   callee: author/project:Vector.length   use: gen   instance: a2 := Int   sig#: fa6fb87a   subst: v0 := Int
+      373:27-373:30 VarLocal :: Vector Int
+    373:32-373:33 VarLocal :: Vector a
+    373:34-373:37 VarLocal :: Vector Int
+    373:39-373:63 Call :: Vector a
+      373:39-373:51 VarTopLevel :: Int -> Vector a   callee: author/project:Vector.withCapacity   use: gen   instance: a3 := a   sig#: ba4bfc0f   subst: v0 := <<author/project:Vector.permute|v0>>
+      373:53-373:63 Call :: Int
+        373:53-373:59 VarTopLevel :: Vector Int -> Int   callee: author/project:Vector.length   use: gen   instance: a2 := Int   sig#: fa6fb87a   subst: v0 := Int
+        373:60-373:63 VarLocal :: Vector Int
+def indexedMapHelp :: Int -> Int -> (Int -> a -> b) -> Vector a -> Vector b -> Vector b    [244:1-244:15]   id: author/project:Vector.indexedMapHelp   sig: Int -> Int -> (Int -> v0 -> v1) -> Vector v0 -> Vector v1 -> Vector v1   kinds: v0:any,v1:any   group: author/project:Vector.indexedMapHelp rec ann
+  244:16-244:17 PVar i :: Int
+  244:18-244:19 PVar n :: Int
+  244:20-244:21 PVar f :: Int -> a -> b
+  244:22-244:23 PVar v :: Vector a
+  244:24-244:27 PVar acc :: Vector b
+  245:5-249:70 If :: Vector b
+    245:8-245:14 Binop :: Bool   callee: elm/core:Basics.ge   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
+      245:8-245:9 VarLocal :: Int
+      245:13-245:14 VarLocal :: Int
+    246:9-246:12 VarLocal :: Vector b
+    249:9-249:69 Call :: Vector b
+      249:9-249:23 VarTopLevel :: Int -> Int -> (Int -> a -> b) -> Vector a -> Vector b -> Vector b   callee: author/project:Vector.indexedMapHelp   use: rec   sig#: 93d29975   subst: v0 := <<author/project:Vector.indexedMapHelp|v0>>, v1 := <<author/project:Vector.indexedMapHelp|v1>>
+      249:25-249:30 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        249:25-249:26 VarLocal :: Int
+        249:29-249:30 Int :: Int
+      249:32-249:33 VarLocal :: Int
+      249:34-249:35 VarLocal :: Int -> a -> b
+      249:36-249:37 VarLocal :: Vector a
+      249:39-249:69 Call :: Vector b
+        249:39-249:43 VarTopLevel :: b -> Vector b -> Vector b   callee: author/project:Vector.push   use: gen   instance: a1 := b   sig#: dd6303d9   subst: v0 := <<author/project:Vector.indexedMapHelp|v1>>
+        249:45-249:63 Call :: b
+          249:45-249:46 VarLocal :: Int -> a -> b
+          249:47-249:48 VarLocal :: Int
+          249:50-249:63 Call :: a
+            249:50-249:59 VarTopLevel :: Int -> Vector a -> a   callee: author/project:Vector.unsafeGet   use: gen   instance: a2 := a   sig#: 430fd360   subst: v0 := <<author/project:Vector.indexedMapHelp|v0>>
+            249:60-249:61 VarLocal :: Int
+            249:62-249:63 VarLocal :: Vector a
+        249:66-249:69 VarLocal :: Vector b
+def indexedMap :: (Int -> a -> b) -> Vector a -> Vector b    [239:1-239:11]   id: author/project:Vector.indexedMap   sig: (Int -> v0 -> v1) -> Vector v0 -> Vector v1   kinds: v0:any,v1:any   group: author/project:Vector.indexedMap nonrec ann
+  239:12-239:13 PVar f :: Int -> a -> b
+  239:14-239:15 PVar v :: Vector a
+  240:5-240:60 Call :: Vector b
+    240:5-240:19 VarTopLevel :: Int -> Int -> (Int -> a -> b) -> Vector a -> Vector b -> Vector b   callee: author/project:Vector.indexedMapHelp   use: gen   instance: a1 := a, b1 := b   sig#: 93d29975   subst: v0 := <<author/project:Vector.indexedMap|v0>>, v1 := <<author/project:Vector.indexedMap|v1>>
+    240:20-240:21 Int :: Int
+    240:23-240:31 Call :: Int
+      240:23-240:29 VarTopLevel :: Vector a -> Int   callee: author/project:Vector.length   use: gen   instance: a2 := a   sig#: fa6fb87a   subst: v0 := <<author/project:Vector.indexedMap|v0>>
+      240:30-240:31 VarLocal :: Vector a
+    240:33-240:34 VarLocal :: Int -> a -> b
+    240:35-240:36 VarLocal :: Vector a
+    240:38-240:60 Call :: Vector b
+      240:38-240:50 VarTopLevel :: Int -> Vector b   callee: author/project:Vector.withCapacity   use: gen   instance: a3 := b   sig#: ba4bfc0f   subst: v0 := <<author/project:Vector.indexedMap|v1>>
+      240:52-240:60 Call :: Int
+        240:52-240:58 VarTopLevel :: Vector a -> Int   callee: author/project:Vector.length   use: gen   instance: a2 := a   sig#: fa6fb87a   subst: v0 := <<author/project:Vector.indexedMap|v0>>
+        240:59-240:60 VarLocal :: Vector a
+def initializeHelp :: Int -> Int -> (Int -> a) -> Vector a -> Vector a    [209:1-209:15]   id: author/project:Vector.initializeHelp   sig: Int -> Int -> (Int -> v0) -> Vector v0 -> Vector v0   kinds: v0:any   group: author/project:Vector.initializeHelp rec ann
+  209:16-209:17 PVar i :: Int
+  209:18-209:19 PVar n :: Int
+  209:20-209:21 PVar f :: Int -> a
+  209:22-209:25 PVar acc :: Vector a
+  210:5-214:52 If :: Vector a
+    210:8-210:14 Binop :: Bool   callee: elm/core:Basics.ge   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
+      210:8-210:9 VarLocal :: Int
+      210:13-210:14 VarLocal :: Int
+    211:9-211:12 VarLocal :: Vector a
+    214:9-214:51 Call :: Vector a
+      214:9-214:23 VarTopLevel :: Int -> Int -> (Int -> a) -> Vector a -> Vector a   callee: author/project:Vector.initializeHelp   use: rec   sig#: fd6a3d30   subst: v0 := <<author/project:Vector.initializeHelp|v0>>
+      214:25-214:30 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        214:25-214:26 VarLocal :: Int
+        214:29-214:30 Int :: Int
+      214:32-214:33 VarLocal :: Int
+      214:34-214:35 VarLocal :: Int -> a
+      214:37-214:51 Call :: Vector a
+        214:37-214:41 VarTopLevel :: a -> Vector a -> Vector a   callee: author/project:Vector.push   use: gen   instance: a1 := a   sig#: dd6303d9   subst: v0 := <<author/project:Vector.initializeHelp|v0>>
+        214:43-214:46 Call :: a
+          214:43-214:44 VarLocal :: Int -> a
+          214:45-214:46 VarLocal :: Int
+        214:48-214:51 VarLocal :: Vector a
+def initialize :: Int -> (Int -> a) -> Vector a    [200:1-200:11]   id: author/project:Vector.initialize   sig: Int -> (Int -> v0) -> Vector v0   kinds: v0:any   group: author/project:Vector.initialize nonrec ann
+  200:12-200:13 PVar n :: Int
+  200:14-200:15 PVar f :: Int -> a
+  201:5-205:46 If :: Vector a
+    201:8-201:14 Binop :: Bool   callee: elm/core:Basics.le   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
+      201:8-201:9 VarLocal :: Int
+      201:13-201:14 Int :: Int
+    202:9-202:14 VarTopLevel :: Vector a   callee: author/project:Vector.empty   use: gen   instance: a1 := a   sig#: 36ada11f   subst: v0 := <<author/project:Vector.initialize|v0>>
+    205:9-205:45 Call :: Vector a
+      205:9-205:23 VarTopLevel :: Int -> Int -> (Int -> a) -> Vector a -> Vector a   callee: author/project:Vector.initializeHelp   use: gen   instance: a2 := a   sig#: fd6a3d30   subst: v0 := <<author/project:Vector.initialize|v0>>
+      205:24-205:25 Int :: Int
+      205:26-205:27 VarLocal :: Int
+      205:28-205:29 VarLocal :: Int -> a
+      205:31-205:45 Call :: Vector a
+        205:31-205:43 VarTopLevel :: Int -> Vector a   callee: author/project:Vector.withCapacity   use: gen   instance: a3 := a   sig#: ba4bfc0f   subst: v0 := <<author/project:Vector.initialize|v0>>
+        205:44-205:45 VarLocal :: Int
+def sortPermMember :: Vector comparable -> Vector Int    [365:1-365:15]   id: author/project:Vector.sortPermMember   sig: Vector v0 -> Vector Int   kinds: v0:comparable   group: author/project:Vector.sortPermMember nonrec ann
+  365:16-365:20 PVar keys :: Vector comparable
+  366:5-366:103 Call :: Vector Int
+    366:5-366:12 VarTopLevel :: (Int -> Int -> Order) -> Vector Int -> Vector Int   callee: author/project:Vector.sortIdx   use: gen
+    366:14-366:67 Lambda :: Int -> Int -> Order
+      366:15-366:16 PVar i :: Int
+      366:17-366:18 PVar j :: Int
+      366:22-366:66 Call :: Order
+        366:22-366:29 VarForeign :: comparable -> comparable -> Order   callee: elm/core:Basics.compare   instance: comparable := comparable   sig#: c949accf   subst: v0 := <<author/project:Vector.sortPermMember|v0>>
+        366:31-366:47 Call :: comparable
+          366:31-366:40 VarTopLevel :: Int -> Vector comparable -> comparable   callee: author/project:Vector.unsafeGet   use: gen   instance: a := comparable   sig#: 430fd360   subst: v0 := <<author/project:Vector.sortPermMember|v0>>
+          366:41-366:42 VarLocal :: Int
+          366:43-366:47 VarLocal :: Vector comparable
+        366:50-366:66 Call :: comparable
+          366:50-366:59 VarTopLevel :: Int -> Vector comparable -> comparable   callee: author/project:Vector.unsafeGet   use: gen   instance: a := comparable   sig#: 430fd360   subst: v0 := <<author/project:Vector.sortPermMember|v0>>
+          366:60-366:61 VarLocal :: Int
+          366:62-366:66 VarLocal :: Vector comparable
+    366:70-366:103 Call :: Vector Int
+      366:70-366:80 VarTopLevel :: Int -> (Int -> Int) -> Vector Int   callee: author/project:Vector.initialize   use: gen   instance: a1 := Int   sig#: e274f185   subst: v0 := Int
+      366:82-366:93 Call :: Int
+        366:82-366:88 VarTopLevel :: Vector comparable -> Int   callee: author/project:Vector.length   use: gen   instance: a2 := comparable   sig#: fa6fb87a   subst: v0 := <<author/project:Vector.sortPermMember|v0>>
+        366:89-366:93 VarLocal :: Vector comparable
+      366:95-366:103 VarForeign :: Int -> Int   callee: elm/core:Basics.identity   instance: a := Int   sig#: 1f734da5   subst: v0 := Int
+def set :: Int -> a -> Vector a -> Vector a    [91:1-91:4]   id: author/project:Vector.set   sig: Int -> v0 -> Vector v0 -> Vector v0   kinds: v0:any   group: author/project:Vector.set rec ann
+  91:5-91:6 PVar i :: Int
+  91:7-91:8 PVar x :: a
+  91:9-91:10 PVar v :: Vector a
+  92:5-92:14 Call :: Vector a
+    92:5-92:8 VarTopLevel :: Int -> a -> Vector a -> Vector a   callee: author/project:Vector.set   use: rec   sig#: f4fb5478   subst: v0 := <<author/project:Vector.set|v0>>
+    92:9-92:10 VarLocal :: Int
+    92:11-92:12 VarLocal :: a
+    92:13-92:14 VarLocal :: Vector a
+def map :: (a -> b) -> Vector a -> Vector b    [225:1-225:4]   id: author/project:Vector.map   sig: (v0 -> v1) -> Vector v0 -> Vector v1   kinds: v0:any,v1:any   group: author/project:Vector.map nonrec ann
+  225:5-225:6 PVar f :: a -> b
+  225:7-225:8 PVar v :: Vector a
+  226:5-226:53 Call :: Vector b
+    226:5-226:12 VarTopLevel :: Int -> Int -> (a -> b) -> Vector a -> Vector b -> Vector b   callee: author/project:Vector.mapHelp   use: gen   instance: a1 := a, b1 := b   sig#: c3ae0231   subst: v0 := <<author/project:Vector.map|v0>>, v1 := <<author/project:Vector.map|v1>>
+    226:13-226:14 Int :: Int
+    226:16-226:24 Call :: Int
+      226:16-226:22 VarTopLevel :: Vector a -> Int   callee: author/project:Vector.length   use: gen   instance: a2 := a   sig#: fa6fb87a   subst: v0 := <<author/project:Vector.map|v0>>
+      226:23-226:24 VarLocal :: Vector a
+    226:26-226:27 VarLocal :: a -> b
+    226:28-226:29 VarLocal :: Vector a
+    226:31-226:53 Call :: Vector b
+      226:31-226:43 VarTopLevel :: Int -> Vector b   callee: author/project:Vector.withCapacity   use: gen   instance: a3 := b   sig#: ba4bfc0f   subst: v0 := <<author/project:Vector.map|v1>>
+      226:45-226:53 Call :: Int
+        226:45-226:51 VarTopLevel :: Vector a -> Int   callee: author/project:Vector.length   use: gen   instance: a2 := a   sig#: fa6fb87a   subst: v0 := <<author/project:Vector.map|v0>>
+        226:52-226:53 VarLocal :: Vector a
+def sortBy :: (a -> comparable) -> Vector a -> Vector a    [338:1-338:7]   id: author/project:Vector.sortBy   sig: (v0 -> v1) -> Vector v0 -> Vector v0   kinds: v0:any,v1:comparable   group: author/project:Vector.sortBy nonrec ann
+  338:8-338:9 PVar f :: a -> comparable
+  338:10-338:11 PVar v :: Vector a
+  339:5-343:39 If :: Vector a
+    339:8-339:20 Binop :: Bool   callee: elm/core:Basics.lt   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
+      339:8-339:16 Call :: Int
+        339:8-339:14 VarTopLevel :: Vector a -> Int   callee: author/project:Vector.length   use: gen   instance: a1 := a   sig#: fa6fb87a   subst: v0 := <<author/project:Vector.sortBy|v0>>
+        339:15-339:16 VarLocal :: Vector a
+      339:19-339:20 Int :: Int
+    340:9-340:10 VarLocal :: Vector a
+    343:9-343:37 Call :: Vector a
+      343:9-343:16 VarTopLevel :: Vector a -> Vector Int -> Vector a   callee: author/project:Vector.permute   use: gen   instance: a2 := a   sig#: 9ead9f55   subst: v0 := <<author/project:Vector.sortBy|v0>>
+      343:17-343:18 VarLocal :: Vector a
+      343:20-343:37 Call :: Vector Int
+        343:20-343:28 VarTopLevel :: Vector comparable -> Vector Int   callee: author/project:Vector.sortPerm   use: gen   instance: comparable1 := comparable   sig#: d1772f48   subst: v0 := <<author/project:Vector.sortBy|v1>>
+        343:30-343:37 Call :: Vector comparable
+          343:30-343:33 VarTopLevel :: (a -> comparable) -> Vector a -> Vector comparable   callee: author/project:Vector.map   use: gen   instance: a3 := a, b := comparable   sig#: b34cdcb4   subst: v0 := <<author/project:Vector.sortBy|v0>>, v1 := <<author/project:Vector.sortBy|v1>>
+          343:34-343:35 VarLocal :: a -> comparable
+          343:36-343:37 VarLocal :: Vector a
+def get :: Int -> Vector a -> Maybe a    [161:1-161:4]   id: author/project:Vector.get   sig: Int -> Vector v0 -> Maybe v0   kinds: v0:any   group: author/project:Vector.get nonrec ann
+  161:5-161:6 PVar i :: Int
+  161:7-161:8 PVar v :: Vector a
+  162:5-166:16 If :: Maybe a
+    162:8-162:30 Binop :: Bool   callee: elm/core:Basics.and
+      162:8-162:14 Binop :: Bool   callee: elm/core:Basics.le   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
+        162:8-162:9 Int :: Int
+        162:13-162:14 VarLocal :: Int
+      162:18-162:30 Binop :: Bool   callee: elm/core:Basics.lt   instance: comparable := Int   sig#: 2cdc0786   subst: v0 := Int
+        162:18-162:19 VarLocal :: Int
+        162:22-162:30 Call :: Int
+          162:22-162:28 VarTopLevel :: Vector a -> Int   callee: author/project:Vector.length   use: gen   instance: a1 := a   sig#: fa6fb87a   subst: v0 := <<author/project:Vector.get|v0>>
+          162:29-162:30 VarLocal :: Vector a
+    163:9-163:28 Call :: Maybe a
+      163:9-163:13 VarCtor :: a -> Maybe a   callee: elm/core:Maybe.Just   instance: a := a   sig#: c14b2381   subst: v0 := <<author/project:Vector.get|v0>>
+      163:15-163:28 Call :: a
+        163:15-163:24 VarTopLevel :: Int -> Vector a -> a   callee: author/project:Vector.unsafeGet   use: gen   instance: a2 := a   sig#: 430fd360   subst: v0 := <<author/project:Vector.get|v0>>
+        163:25-163:26 VarLocal :: Int
+        163:27-163:28 VarLocal :: Vector a
+    166:9-166:16 VarCtor :: Maybe a   callee: elm/core:Maybe.Nothing   instance: a := a   sig#: d83d645a   subst: v0 := <<author/project:Vector.get|v0>>
+init: 0   id: author/project:Vector.fmnVectorOverlay   kind: value   reads:    needs:    init-dep: no
+init: 1   id: author/project:Vector.withCapacity   kind: function   reads:    needs:    group: author/project:Vector.withCapacity
+init: 2   id: author/project:Vector.unsafeSwap   kind: function   reads:    needs:    group: author/project:Vector.unsafeSwap
+init: 3   id: author/project:Vector.unsafeSet   kind: function   reads:    needs:    group: author/project:Vector.unsafeSet
+init: 4   id: author/project:Vector.unsafeGet   kind: function   reads:    needs:    group: author/project:Vector.unsafeGet
+init: 5   id: author/project:Vector.toIndexedHelp   kind: function   reads: author/project:Vector.unsafeGet   needs:    group: author/project:Vector.toIndexedHelp
+init: 6   id: author/project:Vector.foldrHelp   kind: function   reads: author/project:Vector.unsafeGet   needs:    group: author/project:Vector.foldrHelp
+init: 7   id: author/project:Vector.foldlHelp   kind: function   reads: author/project:Vector.unsafeGet   needs:    group: author/project:Vector.foldlHelp
+init: 8   id: author/project:Vector.sortWith   kind: function   reads:    needs:    group: author/project:Vector.sortWith
+init: 9   id: author/project:Vector.sortMember   kind: function   reads: author/project:Vector.sortWith   needs: 
+init: 10   id: author/project:Vector.sortPerm   kind: function   reads:    needs:    group: author/project:Vector.sortPerm
+init: 11   id: author/project:Vector.fromList   kind: function   reads:    needs:    group: author/project:Vector.fromList
+init: 12   id: author/project:Vector.sortIdx   kind: function   reads:    needs:    group: author/project:Vector.sortIdx
+init: 13   id: author/project:Vector.toList   kind: function   reads:    needs:    group: author/project:Vector.toList
+init: 14   id: author/project:Vector.repeat   kind: function   reads:    needs:    group: author/project:Vector.repeat
+init: 15   id: author/project:Vector.length   kind: function   reads:    needs:    group: author/project:Vector.length
+init: 16   id: author/project:Vector.update   kind: function   reads: author/project:Vector.unsafeSet,author/project:Vector.unsafeGet,author/project:Vector.length   needs: 
+init: 17   id: author/project:Vector.isEmpty   kind: function   reads: author/project:Vector.length   needs: 
+init: 18   id: author/project:Vector.toIndexedList   kind: function   reads: author/project:Vector.toIndexedHelp,author/project:Vector.length   needs: 
+init: 19   id: author/project:Vector.reverseInPlace   kind: function   reads: author/project:Vector.unsafeSwap,author/project:Vector.length   needs:    group: author/project:Vector.reverseInPlace
+init: 20   id: author/project:Vector.append   kind: function   reads:    needs:    group: author/project:Vector.append
+init: 21   id: author/project:Vector.slice   kind: function   reads:    needs:    group: author/project:Vector.slice
+init: 22   id: author/project:Vector.foldr   kind: function   reads: author/project:Vector.foldrHelp,author/project:Vector.length   needs: 
+init: 23   id: author/project:Vector.foldl   kind: function   reads: author/project:Vector.foldlHelp,author/project:Vector.length   needs: 
+init: 24   id: author/project:Vector.empty   kind: value   reads:    needs:    init-dep: no
+init: 25   id: author/project:Vector.swap   kind: function   reads:    needs:    group: author/project:Vector.swap
+init: 26   id: author/project:Vector.sort   kind: function   reads:    needs:    group: author/project:Vector.sort
+init: 27   id: author/project:Vector.push   kind: function   reads:    needs:    group: author/project:Vector.push
+init: 28   id: author/project:Vector.mapHelp   kind: function   reads: author/project:Vector.unsafeGet,author/project:Vector.push   needs:    group: author/project:Vector.mapHelp
+init: 29   id: author/project:Vector.singleton   kind: function   reads: author/project:Vector.withCapacity,author/project:Vector.push   needs: 
+init: 30   id: author/project:Vector.filterHelp   kind: function   reads: author/project:Vector.unsafeGet,author/project:Vector.push   needs:    group: author/project:Vector.filterHelp
+init: 31   id: author/project:Vector.filter   kind: function   reads: author/project:Vector.length,author/project:Vector.reverseInPlace,author/project:Vector.empty,author/project:Vector.filterHelp   needs: author/project:Vector.empty
+init: 32   id: author/project:Vector.permuteHelp   kind: function   reads: author/project:Vector.unsafeGet,author/project:Vector.push   needs:    group: author/project:Vector.permuteHelp
+init: 33   id: author/project:Vector.permute   kind: function   reads: author/project:Vector.withCapacity,author/project:Vector.length,author/project:Vector.permuteHelp   needs: 
+init: 34   id: author/project:Vector.indexedMapHelp   kind: function   reads: author/project:Vector.unsafeGet,author/project:Vector.push   needs:    group: author/project:Vector.indexedMapHelp
+init: 35   id: author/project:Vector.indexedMap   kind: function   reads: author/project:Vector.withCapacity,author/project:Vector.length,author/project:Vector.indexedMapHelp   needs: 
+init: 36   id: author/project:Vector.initializeHelp   kind: function   reads: author/project:Vector.push   needs:    group: author/project:Vector.initializeHelp
+init: 37   id: author/project:Vector.initialize   kind: function   reads: author/project:Vector.withCapacity,author/project:Vector.empty,author/project:Vector.initializeHelp   needs: author/project:Vector.empty
+init: 38   id: author/project:Vector.sortPermMember   kind: function   reads: author/project:Vector.unsafeGet,author/project:Vector.sortIdx,author/project:Vector.length,author/project:Vector.initialize   needs: author/project:Vector.empty
+init: 39   id: author/project:Vector.set   kind: function   reads:    needs:    group: author/project:Vector.set
+init: 40   id: author/project:Vector.map   kind: function   reads: author/project:Vector.withCapacity,author/project:Vector.length,author/project:Vector.mapHelp   needs: 
+init: 41   id: author/project:Vector.sortBy   kind: function   reads: author/project:Vector.sortPerm,author/project:Vector.length,author/project:Vector.permute,author/project:Vector.map   needs: 
+init: 42   id: author/project:Vector.get   kind: function   reads: author/project:Vector.unsafeGet,author/project:Vector.length   needs: 
+
+-- module Nestupd: problems=0 instances=192 instance-failures=0 defaulted=0
+-- equality-uses: total=2 at-function=0
+module author/project:Nestupd
+def vecText :: (a -> String) -> Vector a -> String    [70:1-70:8]   id: author/project:Nestupd.vecText   sig: (v0 -> String) -> Vector v0 -> String   kinds: v0:any   group: author/project:Nestupd.vecText nonrec ann
+  70:9-70:10 PVar f :: a -> String
+  70:11-70:12 PVar v :: Vector a
+  71:5-71:50 Call :: String
+    71:5-71:16 VarForeign :: String -> List String -> String   callee: elm/core:String.join
+    71:17-71:21 Str :: String
+    71:23-71:50 Call :: List String
+      71:23-71:31 VarForeign :: (a -> String) -> List a -> List String   callee: elm/core:List.map   instance: a := a, b := String   sig#: 6a702f63   subst: v0 := <<author/project:Nestupd.vecText|v0>>, v1 := String
+      71:32-71:33 VarLocal :: a -> String
+      71:35-71:50 Call :: List a
+        71:35-71:48 VarForeign :: Vector a -> List a   callee: author/project:Vector.toList   instance: a := a   sig#: 7ff6eeb5   subst: v0 := <<author/project:Nestupd.vecText|v0>>
+        71:49-71:50 VarLocal :: Vector a
+def oneText :: One -> String    [75:1-75:8]   id: author/project:Nestupd.oneText   sig: One -> String   kinds:    group: author/project:Nestupd.oneText nonrec ann
+  75:9-75:10 PVar b :: One
+  76:5-76:42 Call :: String
+    76:5-76:19 VarDebug :: List Int -> String   callee: elm/core:Debug.toString   instance: a := List Int   sig#: d170fa67   subst: v0 := List Int
+    76:21-76:42 Call :: List Int
+      76:21-76:34 VarForeign :: Vector Int -> List Int   callee: author/project:Vector.toList   instance: a := Int   sig#: 7ff6eeb5   subst: v0 := Int
+      76:35-76:42 Access :: Vector Int
+        76:35-76:36 VarLocal :: { items : Vector Int }
+def bagText :: Bag -> String    [21:1-21:8]   id: author/project:Nestupd.bagText   sig: Bag -> String   kinds:    group: author/project:Nestupd.bagText nonrec ann
+  21:9-21:10 PVar b :: Bag
+  22:5-22:75 Binop :: String   callee: elm/core:Basics.append   instance: appendable := String   sig#: 08810ccc   subst: v0 := String
+    22:5-22:42 Call :: String
+      22:5-22:19 VarDebug :: List Int -> String   callee: elm/core:Debug.toString   instance: a := List Int   sig#: d170fa67   subst: v0 := List Int
+      22:21-22:42 Call :: List Int
+        22:21-22:34 VarForeign :: Vector Int -> List Int   callee: author/project:Vector.toList   instance: a := Int   sig#: 7ff6eeb5   subst: v0 := Int
+        22:35-22:42 Access :: Vector Int
+          22:35-22:36 VarLocal :: { n : Int, name : String, items : Vector Int }
+    22:47-22:75 Binop :: String   callee: elm/core:Basics.append   instance: appendable := String   sig#: 08810ccc   subst: v0 := String
+      22:47-22:65 Call :: String
+        22:47-22:61 VarForeign :: Int -> String   callee: elm/core:String.fromInt
+        22:62-22:65 Access :: Int
+          22:62-22:63 VarLocal :: { n : Int, name : String, items : Vector Int }
+      22:69-22:75 Access :: String
+        22:69-22:70 VarLocal :: { n : Int, name : String, items : Vector Int }
+def times :: Int -> (Int -> a -> a) -> a -> a    [31:1-31:6]   id: author/project:Nestupd.times   sig: Int -> (Int -> v0 -> v0) -> v0 -> v0   kinds: v0:any   group: author/project:Nestupd.times rec ann
+  31:7-31:8 PVar k :: Int
+  31:9-31:10 PVar f :: Int -> a -> a
+  31:11-31:12 PVar a :: a
+  32:5-36:32 If :: a
+    32:8-32:14 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := Int   sig#: 2cdc0786   subst: v0 := Int
+      32:8-32:9 VarLocal :: Int
+      32:13-32:14 Int :: Int
+    33:9-33:10 VarLocal :: a
+    36:9-36:31 Call :: a
+      36:9-36:14 VarTopLevel :: Int -> (Int -> a -> a) -> a -> a   callee: author/project:Nestupd.times   use: rec   sig#: b3bc33a7   subst: v0 := <<author/project:Nestupd.times|v0>>
+      36:16-36:21 Binop :: Int   callee: elm/core:Basics.sub   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        36:16-36:17 VarLocal :: Int
+        36:20-36:21 Int :: Int
+      36:23-36:24 VarLocal :: Int -> a -> a
+      36:26-36:31 Call :: a
+        36:26-36:27 VarLocal :: Int -> a -> a
+        36:28-36:29 VarLocal :: Int
+        36:30-36:31 VarLocal :: a
+def checkAny :: String -> (Int -> a -> a) -> (a -> String) -> a -> Int -> Int    [58:1-58:9]   id: author/project:Nestupd.checkAny   sig: String -> (Int -> v0 -> v0) -> (v0 -> String) -> v0 -> Int -> Int   kinds: v0:any   group: author/project:Nestupd.checkAny nonrec ann
+  58:10-58:14 PVar name :: String
+  58:15-58:16 PVar f :: Int -> a -> a
+  58:17-58:23 PVar toText :: a -> String
+  58:24-58:25 PVar a :: a
+  58:26-58:27 PVar k :: Int
+  def new :: a    [60:9-60:12]   id: author/project:Nestupd.new@60:9   sig: <<author/project:Nestupd.checkAny|v0>>   kinds: v0:any   group: author/project:Nestupd.new@60:9 nonrec inferred
+    61:13-61:24 Call :: a
+      61:13-61:18 VarTopLevel :: Int -> (Int -> a -> a) -> a -> a   callee: author/project:Nestupd.times   use: gen   instance: a1 := a   sig#: b3bc33a7   subst: v0 := <<author/project:Nestupd.checkAny|v0>>
+      61:19-61:20 Int :: Int
+      61:21-61:22 VarLocal :: Int -> a -> a
+      61:23-61:24 VarLocal :: a
+  def both :: ( String, String )    [63:9-63:13]   id: author/project:Nestupd.both@63:9   sig: ( String, String )   kinds:    group: author/project:Nestupd.both@63:9 nonrec inferred
+    64:13-64:52 Call :: ( String, String )
+      64:13-64:22 VarDebug :: String -> ( String, String ) -> ( String, String )   callee: elm/core:Debug.log   instance: a := ( String, String )   sig#: 6ecaa5dd   subst: v0 := ( String, String )
+      64:23-64:27 VarLocal :: String
+      64:28-64:52 Pair :: ( String, String )
+        64:30-64:40 Call :: String
+          64:30-64:36 VarLocal :: a -> String
+          64:37-64:40 VarLocal :: a   callee: author/project:Nestupd.new@60:9   use: gen
+        64:42-64:50 Call :: String
+          64:42-64:48 VarLocal :: a -> String
+          64:49-64:50 VarLocal :: a
+  66:5-66:41 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+    66:5-66:6 VarLocal :: Int
+    66:9-66:40 Call :: Int
+      66:9-66:22 VarForeign :: String -> Int   callee: elm/core:String.length
+      66:24-66:40 Call :: String
+        66:24-66:35 VarForeign :: ( String, String ) -> String   callee: elm/core:Tuple.first   instance: a := String, b := String   sig#: ee0f5e96   subst: v0 := String, v1 := String
+        66:36-66:40 VarLocal :: ( String, String )   callee: author/project:Nestupd.both@63:9   use: gen
+def text :: Outer -> String    [26:1-26:5]   id: author/project:Nestupd.text   sig: Outer -> String   kinds:    group: author/project:Nestupd.text nonrec ann
+  26:6-26:7 PVar o :: Outer
+  27:5-27:87 Call :: String
+    27:5-27:16 VarForeign :: String -> List String -> String   callee: elm/core:String.join
+    27:17-27:20 Str :: String
+    27:21-27:87 List :: List String
+      27:23-27:36 Call :: String
+        27:23-27:30 VarTopLevel :: Bag -> String   callee: author/project:Nestupd.bagText   use: gen
+        27:31-27:36 Access :: Bag
+          27:31-27:32 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+      27:38-27:60 Call :: String
+        27:38-27:52 VarForeign :: Int -> String   callee: elm/core:String.fromInt
+        27:53-27:60 Access :: Int
+          27:53-27:54 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+      27:62-27:68 Access :: String
+        27:62-27:63 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+      27:70-27:85 Call :: String
+        27:70-27:77 VarTopLevel :: Bag -> String   callee: author/project:Nestupd.bagText   use: gen
+        27:78-27:85 Access :: Bag
+          27:78-27:79 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+def bag :: Int -> Bag    [11:1-11:4]   id: author/project:Nestupd.bag   sig: Int -> Bag   kinds:    group: author/project:Nestupd.bag nonrec ann
+  11:5-11:6 PVar k :: Int
+  12:5-12:86 Record :: Bag
+    12:49-12:50 VarLocal :: Int
+    12:59-12:84 Binop :: String   callee: elm/core:Basics.append   instance: appendable := String   sig#: 08810ccc   subst: v0 := String
+      12:59-12:64 Str :: String
+      12:68-12:84 Call :: String
+        12:68-12:82 VarForeign :: Int -> String   callee: elm/core:String.fromInt
+        12:83-12:84 VarLocal :: Int
+    12:15-12:43 Call :: Vector Int
+      12:15-12:30 VarForeign :: List Int -> Vector Int   callee: author/project:Vector.fromList   instance: a := Int   sig#: 87d340af   subst: v0 := Int
+      12:31-12:43 List :: List Int
+        12:33-12:34 VarLocal :: Int
+        12:36-12:41 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+          12:36-12:37 VarLocal :: Int
+          12:40-12:41 Int :: Int
+def outer :: Int -> Outer    [16:1-16:6]   id: author/project:Nestupd.outer   sig: Int -> Outer   kinds:    group: author/project:Nestupd.outer nonrec ann
+  16:7-16:8 PVar k :: Int
+  17:5-17:93 Record :: Outer
+    17:13-17:18 Call :: Bag
+      17:13-17:16 VarTopLevel :: Int -> Bag   callee: author/project:Nestupd.bag   use: gen
+      17:17-17:18 VarLocal :: Int
+    17:43-17:70 Binop :: String   callee: elm/core:Basics.append   instance: appendable := String   sig#: 08810ccc   subst: v0 := String
+      17:43-17:50 Str :: String
+      17:54-17:70 Call :: String
+        17:54-17:68 VarForeign :: Int -> String   callee: elm/core:String.fromInt
+        17:69-17:70 VarLocal :: Int
+    17:80-17:90 Call :: Bag
+      17:80-17:83 VarTopLevel :: Int -> Bag   callee: author/project:Nestupd.bag   use: gen
+      17:85-17:90 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        17:85-17:86 VarLocal :: Int
+        17:89-17:90 Int :: Int
+    17:28-17:34 Binop :: Int   callee: elm/core:Basics.mul   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+      17:28-17:29 VarLocal :: Int
+      17:32-17:34 Int :: Int
+def check :: String -> (Int -> Outer -> Outer) -> Int -> Int    [40:1-40:6]   id: author/project:Nestupd.check   sig: String -> (Int -> Outer -> Outer) -> Int -> Int   kinds:    group: author/project:Nestupd.check nonrec ann
+  40:7-40:11 PVar name :: String
+  40:12-40:13 PVar f :: Int -> Outer -> Outer
+  40:14-40:15 PVar k :: Int
+  def own :: String    [42:9-42:12]   id: author/project:Nestupd.own@42:9   sig: String   kinds:    group: author/project:Nestupd.own@42:9 nonrec inferred
+    43:13-43:53 Call :: String
+      43:13-43:22 VarDebug :: String -> String -> String   callee: elm/core:Debug.log   instance: a := String   sig#: 6ecaa5dd   subst: v0 := String
+      43:23-43:27 VarLocal :: String
+      43:29-43:53 Call :: String
+        43:29-43:33 VarTopLevel :: Outer -> String   callee: author/project:Nestupd.text   use: gen
+        43:35-43:53 Call :: Outer
+          43:35-43:40 VarTopLevel :: Int -> (Int -> Outer -> Outer) -> Outer -> Outer   callee: author/project:Nestupd.times   use: gen   instance: a := { bag : Bag, name : String, other : Bag, turns : Int }   sig#: b3bc33a7   subst: v0 := { bag : Bag, name : String, other : Bag, turns : Int }
+          43:41-43:42 Int :: Int
+          43:43-43:44 VarLocal :: Int -> Outer -> Outer
+          43:46-43:53 Call :: Outer
+            43:46-43:51 VarTopLevel :: Int -> Outer   callee: author/project:Nestupd.outer   use: gen
+            43:52-43:53 VarLocal :: Int
+  def o :: Outer    [45:9-45:10]   id: author/project:Nestupd.o@45:9   sig: Outer   kinds:    group: author/project:Nestupd.o@45:9 nonrec inferred
+    46:13-46:25 Call :: Outer
+      46:13-46:18 VarTopLevel :: Int -> Outer   callee: author/project:Nestupd.outer   use: gen
+      46:20-46:25 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+        46:20-46:21 VarLocal :: Int
+        46:24-46:25 Int :: Int
+  def new :: Outer    [48:9-48:12]   id: author/project:Nestupd.new@48:9   sig: Outer   kinds:    group: author/project:Nestupd.new@48:9 nonrec inferred
+    49:13-49:24 Call :: Outer
+      49:13-49:18 VarTopLevel :: Int -> (Int -> Outer -> Outer) -> Outer -> Outer   callee: author/project:Nestupd.times   use: gen   instance: a := { bag : Bag, name : String, other : Bag, turns : Int }   sig#: b3bc33a7   subst: v0 := { bag : Bag, name : String, other : Bag, turns : Int }
+      49:19-49:20 Int :: Int
+      49:21-49:22 VarLocal :: Int -> Outer -> Outer
+      49:23-49:24 VarLocal :: Outer   callee: author/project:Nestupd.o@45:9   use: gen
+  def shared :: ( String, String )    [51:9-51:15]   id: author/project:Nestupd.shared@51:9   sig: ( String, String )   kinds:    group: author/project:Nestupd.shared@51:9 nonrec inferred
+    52:13-52:52 Call :: ( String, String )
+      52:13-52:22 VarDebug :: String -> ( String, String ) -> ( String, String )   callee: elm/core:Debug.log   instance: a := ( String, String )   sig#: 6ecaa5dd   subst: v0 := ( String, String )
+      52:23-52:31 Str :: String
+      52:32-52:52 Pair :: ( String, String )
+        52:34-52:42 Call :: String
+          52:34-52:38 VarTopLevel :: Outer -> String   callee: author/project:Nestupd.text   use: gen
+          52:39-52:42 VarLocal :: Outer   callee: author/project:Nestupd.new@48:9   use: gen
+        52:44-52:50 Call :: String
+          52:44-52:48 VarTopLevel :: Outer -> String   callee: author/project:Nestupd.text   use: gen
+          52:49-52:50 VarLocal :: Outer   callee: author/project:Nestupd.o@45:9   use: gen
+  54:5-54:63 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+    54:5-54:26 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+      54:5-54:6 VarLocal :: Int
+      54:9-54:26 Call :: Int
+        54:9-54:22 VarForeign :: String -> Int   callee: elm/core:String.length
+        54:23-54:26 VarLocal :: String   callee: author/project:Nestupd.own@42:9   use: gen
+    54:29-54:62 Call :: Int
+      54:29-54:42 VarForeign :: String -> Int   callee: elm/core:String.length
+      54:44-54:62 Call :: String
+        54:44-54:55 VarForeign :: ( String, String ) -> String   callee: elm/core:Tuple.first   instance: a := String, b := String   sig#: ee0f5e96   subst: v0 := String, v1 := String
+        54:56-54:62 VarLocal :: ( String, String )   callee: author/project:Nestupd.shared@51:9   use: gen
+def run :: () -> Int    [80:1-80:4]   id: author/project:Nestupd.run   sig: () -> Int   kinds:    group: author/project:Nestupd.run nonrec ann
+  80:5-80:7 PUnit :: ()
+  81:5-125:91 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+    81:5-124:83 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+      81:5-123:80 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+        81:5-122:109 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+          81:5-121:118 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+            81:5-120:76 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+              81:5-119:102 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                81:5-118:96 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                  81:5-117:60 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                    81:5-115:42 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                      81:5-108:35 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                        81:5-107:33 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                          81:5-106:29 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                            81:5-104:68 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                              81:5-97:35 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                                81:5-96:53 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                                  81:5-95:31 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                                    81:5-94:31 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                                      81:5-93:39 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                                        81:5-92:29 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                                          81:5-91:29 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                                            81:5-90:34 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                                              81:5-89:31 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                                                81:5-88:35 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                                                  81:5-87:35 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                                                    81:5-86:35 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                                                      81:5-85:29 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                                                        81:5-84:29 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                                                          81:5-83:31 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                                                            81:5-82:29 Binop :: Int   callee: elm/core:Basics.apR   instance: a := Int, b := Int   sig#: 742a0ff5   subst: v0 := Int, v1 := Int
+                                                              81:5-81:6 Int :: Int
+                                                              82:12-82:29 Call :: Int -> Int
+                                                                82:12-82:17 VarTopLevel :: String -> (Int -> Outer -> Outer) -> Int -> Int   callee: author/project:Nestupd.check   use: gen
+                                                                82:18-82:24 Str :: String
+                                                                82:25-82:29 VarForeign :: Int -> Outer -> Outer   callee: author/project:Shapes.yOne
+                                                            83:12-83:31 Call :: Int -> Int
+                                                              83:12-83:17 VarTopLevel :: String -> (Int -> Outer -> Outer) -> Int -> Int   callee: author/project:Nestupd.check   use: gen
+                                                              83:18-83:25 Str :: String
+                                                              83:26-83:31 VarForeign :: Int -> Outer -> Outer   callee: author/project:Shapes.yBoth
+                                                          84:12-84:29 Call :: Int -> Int
+                                                            84:12-84:17 VarTopLevel :: String -> (Int -> Outer -> Outer) -> Int -> Int   callee: author/project:Nestupd.check   use: gen
+                                                            84:18-84:24 Str :: String
+                                                            84:25-84:29 VarForeign :: Int -> Outer -> Outer   callee: author/project:Shapes.yAll
+                                                        85:12-85:29 Call :: Int -> Int
+                                                          85:12-85:17 VarTopLevel :: String -> (Int -> Outer -> Outer) -> Int -> Int   callee: author/project:Nestupd.check   use: gen
+                                                          85:18-85:24 Str :: String
+                                                          85:25-85:29 VarForeign :: Int -> Outer -> Outer   callee: author/project:Shapes.yTwo
+                                                      86:12-86:35 Call :: Int -> Int
+                                                        86:12-86:17 VarTopLevel :: String -> (Int -> Outer -> Outer) -> Int -> Int   callee: author/project:Nestupd.check   use: gen
+                                                        86:18-86:27 Str :: String
+                                                        86:28-86:35 VarForeign :: Int -> Outer -> Outer   callee: author/project:Shapes.yInline
+                                                    87:12-87:35 Call :: Int -> Int
+                                                      87:12-87:17 VarTopLevel :: String -> (Int -> Outer -> Outer) -> Int -> Int   callee: author/project:Nestupd.check   use: gen
+                                                      87:18-87:27 Str :: String
+                                                      87:28-87:35 VarForeign :: Int -> Outer -> Outer   callee: author/project:Shapes.yBranch
+                                                  88:12-88:35 Call :: Int -> Int
+                                                    88:12-88:17 VarTopLevel :: String -> (Int -> Outer -> Outer) -> Int -> Int   callee: author/project:Nestupd.check   use: gen
+                                                    88:18-88:27 Str :: String
+                                                    88:28-88:35 VarForeign :: Int -> Outer -> Outer   callee: author/project:Shapes.yLength
+                                                89:12-89:31 Call :: Int -> Int
+                                                  89:12-89:17 VarTopLevel :: String -> (Int -> Outer -> Outer) -> Int -> Int   callee: author/project:Nestupd.check   use: gen
+                                                  89:18-89:25 Str :: String
+                                                  89:26-89:31 VarForeign :: Int -> Outer -> Outer   callee: author/project:Shapes.yCall
+                                              90:12-90:34 Call :: Int -> Int
+                                                90:12-90:17 VarTopLevel :: String -> (Int -> Outer -> Outer) -> Int -> Int   callee: author/project:Nestupd.check   use: gen
+                                                90:18-90:24 Str :: String
+                                                90:26-90:34 Call :: Int -> Outer -> Outer
+                                                  90:26-90:30 VarForeign :: (Int -> Bag -> Bag) -> Int -> Outer -> Outer   callee: author/project:Shapes.yHof
+                                                  90:31-90:34 VarForeign :: Int -> Bag -> Bag   callee: author/project:Shapes.add
+                                            91:12-91:29 Call :: Int -> Int
+                                              91:12-91:17 VarTopLevel :: String -> (Int -> Outer -> Outer) -> Int -> Int   callee: author/project:Nestupd.check   use: gen
+                                              91:18-91:24 Str :: String
+                                              91:25-91:29 VarForeign :: Int -> Outer -> Outer   callee: author/project:Shapes.yLog
+                                          92:12-92:29 Call :: Int -> Int
+                                            92:12-92:17 VarTopLevel :: String -> (Int -> Outer -> Outer) -> Int -> Int   callee: author/project:Nestupd.check   use: gen
+                                            92:18-92:24 Str :: String
+                                            92:25-92:29 VarForeign :: Int -> Outer -> Outer   callee: author/project:Shapes.yLet
+                                        93:12-93:39 Call :: Int -> Int
+                                          93:12-93:17 VarTopLevel :: String -> (Int -> Outer -> Outer) -> Int -> Int   callee: author/project:Nestupd.check   use: gen
+                                          93:18-93:29 Str :: String
+                                          93:30-93:39 VarForeign :: Int -> Outer -> Outer   callee: author/project:Shapes.yLetTurns
+                                      94:12-94:31 Call :: Int -> Int
+                                        94:12-94:17 VarTopLevel :: String -> (Int -> Outer -> Outer) -> Int -> Int   callee: author/project:Nestupd.check   use: gen
+                                        94:18-94:25 Str :: String
+                                        94:26-94:31 VarForeign :: Int -> Outer -> Outer   callee: author/project:Shapes.yPair
+                                    95:12-95:31 Call :: Int -> Int
+                                      95:12-95:17 VarTopLevel :: String -> (Int -> Outer -> Outer) -> Int -> Int   callee: author/project:Nestupd.check   use: gen
+                                      95:18-95:25 Str :: String
+                                      95:26-95:31 VarForeign :: Int -> Outer -> Outer   callee: author/project:Shapes.yCase
+                                  96:12-96:53 Call :: Int -> Int
+                                    96:12-96:17 VarTopLevel :: String -> (Int -> Outer -> Outer) -> Int -> Int   callee: author/project:Nestupd.check   use: gen
+                                    96:18-96:33 Str :: String
+                                    96:35-96:53 Lambda :: Int -> Outer -> Outer
+                                      96:36-96:37 PAnything :: Int
+                                      96:38-96:39 PVar o :: Outer
+                                      96:43-96:53 Call :: Outer
+                                        96:43-96:48 VarForeign :: Int -> Outer -> Outer   callee: author/project:Shapes.yCase
+                                        96:49-96:51 Negate :: Int
+                                          96:50-96:51 Int :: Int
+                                        96:52-96:53 VarLocal :: Outer
+                                97:12-97:35 Call :: Int -> Int
+                                  97:12-97:17 VarTopLevel :: String -> (Int -> Outer -> Outer) -> Int -> Int   callee: author/project:Nestupd.check   use: gen
+                                  97:18-97:27 Str :: String
+                                  97:28-97:35 VarForeign :: Int -> Outer -> Outer   callee: author/project:Shapes.yLetLog
+                              98:12-104:68 Call :: Int -> Int
+                                98:12-98:17 VarTopLevel :: String -> (Int -> Outer -> Outer) -> Int -> Int   callee: author/project:Nestupd.check   use: gen
+                                98:18-98:25 Str :: String
+                                99:14-104:68 Lambda :: Int -> Outer -> Outer
+                                  99:15-99:16 PVar x :: Int
+                                  99:17-99:18 PVar o :: Outer
+                                  101:21-101:29 PPair :: ( Outer, Outer )
+                                    101:23-101:24 PVar p :: Outer
+                                    101:26-101:27 PVar q :: Outer
+                                  102:25-102:34 Call :: ( Outer, Outer )
+                                    102:25-102:30 VarForeign :: Int -> Outer -> ( Outer, Outer )   callee: author/project:Shapes.nHeld
+                                    102:31-102:32 VarLocal :: Int
+                                    102:33-102:34 VarLocal :: Outer
+                                  104:17-104:68 Update :: { bag : Bag, name : String, other : Bag, turns : Int }
+                                    104:19-104:20 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+                                    104:31-104:66 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+                                      104:31-104:38 Access :: Int
+                                        104:31-104:32 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+                                      104:41-104:66 Call :: Int
+                                        104:41-104:54 VarForeign :: Vector Int -> Int   callee: author/project:Vector.length   instance: a := Int   sig#: fa6fb87a   subst: v0 := Int
+                                        104:55-104:66 Access :: Vector Int
+                                          104:55-104:60 Access :: { n : Int, name : String, items : Vector Int }
+                                            104:55-104:56 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+                            106:12-106:29 Call :: Int -> Int
+                              106:12-106:17 VarTopLevel :: String -> (Int -> Outer -> Outer) -> Int -> Int   callee: author/project:Nestupd.check   use: gen
+                              106:18-106:24 Str :: String
+                              106:25-106:29 VarForeign :: Int -> Outer -> Outer   callee: author/project:Shapes.nOld
+                          107:12-107:33 Call :: Int -> Int
+                            107:12-107:17 VarTopLevel :: String -> (Int -> Outer -> Outer) -> Int -> Int   callee: author/project:Nestupd.check   use: gen
+                            107:18-107:26 Str :: String
+                            107:27-107:33 VarForeign :: Int -> Outer -> Outer   callee: author/project:Shapes.nItems
+                        108:12-108:35 Call :: Int -> Int
+                          108:12-108:17 VarTopLevel :: String -> (Int -> Outer -> Outer) -> Int -> Int   callee: author/project:Nestupd.check   use: gen
+                          108:18-108:27 Str :: String
+                          108:28-108:35 VarForeign :: Int -> Outer -> Outer   callee: author/project:Shapes.nBranch
+                      109:12-115:42 Call :: Int -> Int
+                        109:12-109:17 VarTopLevel :: String -> (Int -> Outer -> Outer) -> Int -> Int   callee: author/project:Nestupd.check   use: gen
+                        109:18-109:28 Str :: String
+                        110:14-115:42 Lambda :: Int -> Outer -> Outer
+                          110:15-110:16 PVar x :: Int
+                          110:17-110:18 PVar o :: Outer
+                          112:21-112:29 PPair :: ( Outer, Int -> Int )
+                            112:23-112:24 PVar p :: Outer
+                            112:26-112:27 PVar f :: Int -> Int
+                          113:25-113:37 Call :: ( Outer, Int -> Int )
+                            113:25-113:33 VarForeign :: Int -> Outer -> ( Outer, Int -> Int )   callee: author/project:Shapes.nClosure
+                            113:34-113:35 VarLocal :: Int
+                            113:36-113:37 VarLocal :: Outer
+                          115:17-115:42 Update :: { bag : Bag, name : String, other : Bag, turns : Int }
+                            115:19-115:20 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+                            115:31-115:40 Call :: Int
+                              115:31-115:32 VarLocal :: Int -> Int
+                              115:33-115:40 Access :: Int
+                                115:33-115:34 VarLocal :: { bag : Bag, name : String, other : Bag, turns : Int }
+                    117:12-117:60 Call :: Int -> Int
+                      117:12-117:17 VarTopLevel :: String -> (Int -> Outer -> Outer) -> Int -> Int   callee: author/project:Nestupd.check   use: gen
+                      117:18-117:28 Str :: String
+                      117:30-117:60 Lambda :: Int -> Outer -> Outer
+                        117:31-117:32 PVar x :: Int
+                        117:33-117:34 PVar o :: Outer
+                        117:38-117:59 Call :: Outer
+                          117:38-117:46 VarForeign :: Int -> Outer -> Outer -> Outer   callee: author/project:Shapes.nRebound
+                          117:47-117:48 VarLocal :: Int
+                          117:49-117:50 VarLocal :: Outer
+                          117:52-117:59 Call :: Outer
+                            117:52-117:57 VarTopLevel :: Int -> Outer   callee: author/project:Nestupd.outer   use: gen
+                            117:58-117:59 VarLocal :: Int
+                  118:12-118:96 Call :: Int -> Int
+                    118:12-118:20 VarTopLevel :: String -> (Int -> World -> World) -> (World -> String) -> World -> Int -> Int   callee: author/project:Nestupd.checkAny   use: gen   instance: a := { k : Int, outer : Outer }   sig#: 37eb4a47   subst: v0 := { k : Int, outer : Outer }
+                    118:21-118:28 Str :: String
+                    118:29-118:34 VarForeign :: Int -> World -> World   callee: author/project:Shapes.yDeep
+                    118:36-118:76 Lambda :: World -> String
+                      118:37-118:38 PVar w :: { k : Int, outer : Outer }
+                      118:42-118:76 Binop :: String   callee: elm/core:Basics.append   instance: appendable := String   sig#: 08810ccc   subst: v0 := String
+                        118:42-118:54 Call :: String
+                          118:42-118:46 VarTopLevel :: Outer -> String   callee: author/project:Nestupd.text   use: gen
+                          118:47-118:54 Access :: Outer
+                            118:47-118:48 VarLocal :: { k : Int, outer : Outer }
+                        118:58-118:76 Call :: String
+                          118:58-118:72 VarForeign :: Int -> String   callee: elm/core:String.fromInt
+                          118:73-118:76 Access :: Int
+                            118:73-118:74 VarLocal :: { k : Int, outer : Outer }
+                    118:79-118:96 Call :: World
+                      118:79-118:84 VarCtor :: Outer -> Int -> World   callee: author/project:Shapes.World
+                      118:86-118:93 Call :: Outer
+                        118:86-118:91 VarTopLevel :: Int -> Outer   callee: author/project:Nestupd.outer   use: gen
+                        118:92-118:93 Int :: Int
+                      118:95-118:96 Int :: Int
+                119:12-119:102 Call :: Int -> Int
+                  119:12-119:20 VarTopLevel :: String -> (Int -> World -> World) -> (World -> String) -> World -> Int -> Int   callee: author/project:Nestupd.checkAny   use: gen   instance: a := { k : Int, outer : Outer }   sig#: 37eb4a47   subst: v0 := { k : Int, outer : Outer }
+                  119:21-119:31 Str :: String
+                  119:32-119:40 VarForeign :: Int -> World -> World   callee: author/project:Shapes.yDeepLet
+                  119:42-119:82 Lambda :: World -> String
+                    119:43-119:44 PVar w :: { k : Int, outer : Outer }
+                    119:48-119:82 Binop :: String   callee: elm/core:Basics.append   instance: appendable := String   sig#: 08810ccc   subst: v0 := String
+                      119:48-119:60 Call :: String
+                        119:48-119:52 VarTopLevel :: Outer -> String   callee: author/project:Nestupd.text   use: gen
+                        119:53-119:60 Access :: Outer
+                          119:53-119:54 VarLocal :: { k : Int, outer : Outer }
+                      119:64-119:82 Call :: String
+                        119:64-119:78 VarForeign :: Int -> String   callee: elm/core:String.fromInt
+                        119:79-119:82 Access :: Int
+                          119:79-119:80 VarLocal :: { k : Int, outer : Outer }
+                  119:85-119:102 Call :: World
+                    119:85-119:90 VarCtor :: Outer -> Int -> World   callee: author/project:Shapes.World
+                    119:92-119:99 Call :: Outer
+                      119:92-119:97 VarTopLevel :: Int -> Outer   callee: author/project:Nestupd.outer   use: gen
+                      119:98-119:99 Int :: Int
+                    119:101-119:102 Int :: Int
+              120:12-120:76 Call :: Int -> Int
+                120:12-120:20 VarTopLevel :: String -> (Int -> One -> One) -> (One -> String) -> One -> Int -> Int   callee: author/project:Nestupd.checkAny   use: gen   instance: a := { items : Vector Int }   sig#: 37eb4a47   subst: v0 := { items : Vector Int }
+                120:21-120:28 Str :: String
+                120:29-120:34 VarForeign :: Int -> One -> One   callee: author/project:Shapes.yOnly
+                120:35-120:42 VarTopLevel :: One -> String   callee: author/project:Nestupd.oneText   use: gen
+                120:43-120:76 Record :: One
+                  120:53-120:74 Call :: Vector Int
+                    120:53-120:68 VarForeign :: List Int -> Vector Int   callee: author/project:Vector.fromList   instance: a := Int   sig#: 87d340af   subst: v0 := Int
+                    120:69-120:74 List :: List Int
+                      120:71-120:72 Int :: Int
+            121:12-121:118 Call :: Int -> Int
+              121:12-121:20 VarTopLevel :: String -> (Int -> ( Vector Int, Int ) -> ( Vector Int, Int )) -> (( Vector Int, Int ) -> String) -> ( Vector Int, Int ) -> Int -> Int   callee: author/project:Nestupd.checkAny   use: gen   instance: a := ( Vector Int, Int )   sig#: 37eb4a47   subst: v0 := ( Vector Int, Int )
+              121:21-121:33 Str :: String
+              121:35-121:70 Lambda :: Int -> ( Vector Int, Int ) -> ( Vector Int, Int )
+                121:36-121:37 PVar x :: Int
+                121:38-121:46 PPair :: ( Vector Int, Int )
+                  121:40-121:41 PVar v :: Vector Int
+                  121:43-121:44 PVar n :: Int
+                121:50-121:70 Call :: ( Vector Int, Int )
+                  121:50-121:60 VarForeign :: Int -> Vector Int -> ( Vector Int, Int )   callee: author/project:Shapes.yLetLength
+                  121:62-121:67 Binop :: Int   callee: elm/core:Basics.add   instance: number := Int   sig#: 08810ccc   subst: v0 := Int
+                    121:62-121:63 VarLocal :: Int
+                    121:66-121:67 VarLocal :: Int
+                  121:69-121:70 VarLocal :: Vector Int
+              121:72-121:86 VarDebug :: ( Vector Int, Int ) -> String   callee: elm/core:Debug.toString   instance: a := ( Vector Int, Int )   sig#: d170fa67   subst: v0 := ( Vector Int, Int )
+              121:87-121:118 Pair :: ( Vector Int, Int )
+                121:89-121:113 Call :: Vector Int
+                  121:89-121:104 VarForeign :: List Int -> Vector Int   callee: author/project:Vector.fromList   instance: a := Int   sig#: 87d340af   subst: v0 := Int
+                  121:105-121:113 List :: List Int
+                    121:107-121:108 Int :: Int
+                    121:110-121:111 Int :: Int
+                121:115-121:116 Int :: Int
+          122:12-122:109 Call :: Int -> Int
+            122:12-122:20 VarTopLevel :: String -> (Int -> Vector One -> Vector One) -> (Vector One -> String) -> Vector One -> Int -> Int   callee: author/project:Nestupd.checkAny   use: gen   instance: a := Vector One   sig#: 37eb4a47   subst: v0 := Vector One
+            122:21-122:31 Str :: String
+            122:32-122:40 VarForeign :: Int -> Vector One -> Vector One   callee: author/project:Shapes.yVecOnly
+            122:42-122:57 Call :: Vector One -> String
+              122:42-122:49 VarTopLevel :: (One -> String) -> Vector One -> String   callee: author/project:Nestupd.vecText   use: gen   instance: a1 := { items : Vector Int }   sig#: 133c10ff   subst: v0 := { items : Vector Int }
+              122:50-122:57 VarTopLevel :: One -> String   callee: author/project:Nestupd.oneText   use: gen
+            122:60-122:109 Call :: Vector One
+              122:60-122:73 VarForeign :: Int -> { items : Vector Int } -> Vector One   callee: author/project:Vector.repeat   instance: a := { items : Vector Int }   sig#: 6d686a6c   subst: v0 := { items : Vector Int }
+              122:74-122:75 Int :: Int
+              122:76-122:109 Record :: { items : Vector Int }
+                122:86-122:107 Call :: Vector Int
+                  122:86-122:101 VarForeign :: List Int -> Vector Int   callee: author/project:Vector.fromList   instance: a := Int   sig#: 87d340af   subst: v0 := Int
+                  122:102-122:107 List :: List Int
+                    122:104-122:105 Int :: Int
+        123:12-123:80 Call :: Int -> Int
+          123:12-123:20 VarTopLevel :: String -> (Int -> Vector Bag -> Vector Bag) -> (Vector Bag -> String) -> Vector Bag -> Int -> Int   callee: author/project:Nestupd.checkAny   use: gen   instance: a := Vector Bag   sig#: 37eb4a47   subst: v0 := Vector Bag
+          123:21-123:30 Str :: String
+          123:31-123:38 VarForeign :: Int -> Vector Bag -> Vector Bag   callee: author/project:Shapes.yVecLet
+          123:40-123:55 Call :: Vector Bag -> String
+            123:40-123:47 VarTopLevel :: (Bag -> String) -> Vector Bag -> String   callee: author/project:Nestupd.vecText   use: gen   instance: a1 := { n : Int, name : String, items : Vector Int }   sig#: 133c10ff   subst: v0 := { n : Int, name : String, items : Vector Int }
+            123:48-123:55 VarTopLevel :: Bag -> String   callee: author/project:Nestupd.bagText   use: gen
+          123:58-123:80 Call :: Vector Bag
+            123:58-123:71 VarForeign :: Int -> Bag -> Vector Bag   callee: author/project:Vector.repeat   instance: a := { n : Int, name : String, items : Vector Int }   sig#: 6d686a6c   subst: v0 := { n : Int, name : String, items : Vector Int }
+            123:72-123:73 Int :: Int
+            123:75-123:80 Call :: Bag
+              123:75-123:78 VarTopLevel :: Int -> Bag   callee: author/project:Nestupd.bag   use: gen
+              123:79-123:80 Int :: Int
+      124:12-124:83 Call :: Int -> Int
+        124:12-124:20 VarTopLevel :: String -> (Int -> Vector Outer -> Vector Outer) -> (Vector Outer -> String) -> Vector Outer -> Int -> Int   callee: author/project:Nestupd.checkAny   use: gen   instance: a := Vector Outer   sig#: 37eb4a47   subst: v0 := Vector Outer
+        124:21-124:32 Str :: String
+        124:33-124:42 VarForeign :: Int -> Vector Outer -> Vector Outer   callee: author/project:Shapes.yVecOuter
+        124:44-124:56 Call :: Vector Outer -> String
+          124:44-124:51 VarTopLevel :: (Outer -> String) -> Vector Outer -> String   callee: author/project:Nestupd.vecText   use: gen   instance: a1 := { bag : Bag, name : String, other : Bag, turns : Int }   sig#: 133c10ff   subst: v0 := { bag : Bag, name : String, other : Bag, turns : Int }
+          124:52-124:56 VarTopLevel :: Outer -> String   callee: author/project:Nestupd.text   use: gen
+        124:59-124:83 Call :: Vector Outer
+          124:59-124:72 VarForeign :: Int -> Outer -> Vector Outer   callee: author/project:Vector.repeat   instance: a := { bag : Bag, name : String, other : Bag, turns : Int }   sig#: 6d686a6c   subst: v0 := { bag : Bag, name : String, other : Bag, turns : Int }
+          124:73-124:74 Int :: Int
+          124:76-124:83 Call :: Outer
+            124:76-124:81 VarTopLevel :: Int -> Outer   callee: author/project:Nestupd.outer   use: gen
+            124:82-124:83 Int :: Int
+    125:12-125:89 Call :: Int -> Int
+      125:12-125:20 VarTopLevel :: String -> (Int -> Vector Outer -> Vector Outer) -> (Vector Outer -> String) -> Vector Outer -> Int -> Int   callee: author/project:Nestupd.checkAny   use: gen   instance: a := Vector Outer   sig#: 37eb4a47   subst: v0 := Vector Outer
+      125:21-125:35 Str :: String
+      125:36-125:48 VarForeign :: Int -> Vector Outer -> Vector Outer   callee: author/project:Shapes.yVecOuterLet
+      125:50-125:62 Call :: Vector Outer -> String
+        125:50-125:57 VarTopLevel :: (Outer -> String) -> Vector Outer -> String   callee: author/project:Nestupd.vecText   use: gen   instance: a1 := { bag : Bag, name : String, other : Bag, turns : Int }   sig#: 133c10ff   subst: v0 := { bag : Bag, name : String, other : Bag, turns : Int }
+        125:58-125:62 VarTopLevel :: Outer -> String   callee: author/project:Nestupd.text   use: gen
+      125:65-125:89 Call :: Vector Outer
+        125:65-125:78 VarForeign :: Int -> Outer -> Vector Outer   callee: author/project:Vector.repeat   instance: a := { bag : Bag, name : String, other : Bag, turns : Int }   sig#: 6d686a6c   subst: v0 := { bag : Bag, name : String, other : Bag, turns : Int }
+        125:79-125:80 Int :: Int
+        125:82-125:89 Call :: Outer
+          125:82-125:87 VarTopLevel :: Int -> Outer   callee: author/project:Nestupd.outer   use: gen
+          125:88-125:89 Int :: Int
+def main :: Program () () ()    [129:1-129:5]   id: author/project:Nestupd.main   sig: Program () () ()   kinds:    group: author/project:Nestupd.main nonrec ann
+  130:5-140:10 Call :: Program () () ()
+    130:5-130:20 VarForeign :: { init : () -> ( (), Cmd () ), update : () -> () -> ( (), Cmd () ), subscriptions : () -> Sub () } -> Program () () ()   callee: elm/core:Platform.worker   instance: flags := (), model := (), msg := ()   sig#: 43ee8ef3   subst: v0 := (), v1 := (), v2 := ()
+    131:9-140:10 Record :: { init : () -> ( (), Cmd () ), update : () -> () -> ( (), Cmd () ), subscriptions : () -> Sub () }
+      132:13-137:37 Lambda :: () -> ( (), Cmd () )
+        132:14-132:15 PAnything :: ()
+        133:17-137:37 If :: ( (), Cmd () )
+          133:20-133:31 Binop :: Bool   callee: elm/core:Basics.eq   instance: a := Int   sig#: 2cdc0786   subst: v0 := Int
+            133:20-133:26 Call :: Int
+              133:20-133:23 VarTopLevel :: () -> Int   callee: author/project:Nestupd.run   use: gen
+              133:24-133:26 Unit :: ()
+            133:30-133:31 Int :: Int
+          134:21-134:37 Pair :: ( (), Cmd () )
+            134:23-134:25 Unit :: ()
+            134:27-134:35 VarForeign :: Cmd ()   callee: elm/core:Platform.Cmd.none   instance: msg := ()   sig#: ac14a2d9   subst: v0 := ()
+          137:21-137:37 Pair :: ( (), Cmd () )
+            137:23-137:25 Unit :: ()
+            137:27-137:35 VarForeign :: Cmd ()   callee: elm/core:Platform.Cmd.none   instance: msg := ()   sig#: ac14a2d9   subst: v0 := ()
+      138:20-138:43 Lambda :: () -> () -> ( (), Cmd () )
+        138:21-138:22 PAnything :: ()
+        138:23-138:24 PVar m :: ()
+        138:28-138:43 Pair :: ( (), Cmd () )
+          138:30-138:31 VarLocal :: ()
+          138:33-138:41 VarForeign :: Cmd ()   callee: elm/core:Platform.Cmd.none   instance: msg := ()   sig#: ac14a2d9   subst: v0 := ()
+      139:27-139:41 Lambda :: () -> Sub ()
+        139:28-139:29 PAnything :: ()
+        139:33-139:41 VarForeign :: Sub ()   callee: elm/core:Platform.Sub.none   instance: msg := ()   sig#: d1f6d82f   subst: v0 := ()
+init: 0   id: author/project:Nestupd.vecText   kind: function   reads:    needs: 
+init: 1   id: author/project:Nestupd.oneText   kind: function   reads:    needs: 
+init: 2   id: author/project:Nestupd.bagText   kind: function   reads:    needs: 
+init: 3   id: author/project:Nestupd.times   kind: function   reads:    needs:    group: author/project:Nestupd.times
+init: 4   id: author/project:Nestupd.checkAny   kind: function   reads: author/project:Nestupd.times   needs: 
+init: 5   id: author/project:Nestupd.text   kind: function   reads: author/project:Nestupd.bagText   needs: 
+init: 6   id: author/project:Nestupd.bag   kind: function   reads:    needs: 
+init: 7   id: author/project:Nestupd.outer   kind: function   reads: author/project:Nestupd.bag   needs: 
+init: 8   id: author/project:Nestupd.check   kind: function   reads: author/project:Nestupd.times,author/project:Nestupd.text,author/project:Nestupd.outer   needs: 
+init: 9   id: author/project:Nestupd.run   kind: function   reads: author/project:Nestupd.vecText,author/project:Nestupd.oneText,author/project:Nestupd.bagText,author/project:Nestupd.checkAny,author/project:Nestupd.text,author/project:Nestupd.bag,author/project:Nestupd.outer,author/project:Nestupd.check   needs: 
+init: 10   id: author/project:Nestupd.main   kind: value   reads: author/project:Nestupd.run   needs:    init-dep: no
