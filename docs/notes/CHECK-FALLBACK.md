@@ -34,6 +34,11 @@ Measured against elmficINTEG38 (user instructions, the same C). The compiler's o
 billion before, 343.1 and 341.6 now; peak memory 2.20 to 2.29 GB before, 2.14 to 2.18 GB now. Do not count with `-xn` and threads: single
 runs differed by 2.4%. fib, takeset, known15, slots: within the spread of the runs. During a second run the first process waits beside the child: it
 collects its garbage first, since the refused build is of no more use.
+With a planted fault in the compiler's own source and the default settings it falls from 2.8 to 1.1 GB, the child reaches 3.0 GB, and the largest
+sum is 4.7 GB. With `-xn` it gives nothing back (2.4 GB; sum 4.5 GB).
+
+The self-hosted compiler passes the parts `keep` and `commands` (`--self`), and `fmn.exe` under Wine the three checks in winnative.py. Both were
+built by hand with the switch off, because of the finding below.
 
 ## FMN_STRICT_CHECKS=1
 
