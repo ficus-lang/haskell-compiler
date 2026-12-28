@@ -53,9 +53,9 @@ def main():
         p = subprocess.run([elm, "make", "src/%s.fmn" % mod, "--output=" + out, *flags], cwd=d, env=dict(os.environ, ELM_HOME=a.elm_home, **more), capture_output=True, text=True, timeout=300)
         say(p.returncode == 0, "compile " + out, (p.stdout + p.stderr)[-600:])
 
-    def build(job):
+    def build(job):       # WASM: the stack is as large as terminal/src/Wasm.hs makes it (the default of 64 KB is too small for a foldr over 1,001 tuples)
         cc, flags, c, exe = job
-        cmd = {"wasm": [os.path.join(SDK, "bin", "clang"), "-w", "-ffp-contract=off"], "wine": [os.path.join(MINGW, "bin", "x86_64-w64-mingw32-clang"), "-w", "-ffp-contract=off"]}.get(cc, [cc, *WARN])
+        cmd = {"wasm": [os.path.join(SDK, "bin", "clang"), "-w", "-ffp-contract=off", "-Wl,--stack-first", "-Wl,-z,stack-size=8388608"], "wine": [os.path.join(MINGW, "bin", "x86_64-w64-mingw32-clang"), "-w", "-ffp-contract=off"]}.get(cc, [cc, *WARN])
         b = subprocess.run([*cmd, *flags, c, "-o", exe] + ([] if cc == "wasm" else ["-lm", "-lpthread"]), cwd=d, capture_output=True, text=True)
         return None if b.returncode == 0 and not b.stderr else b.stderr[-400:] or "exit %d" % b.returncode
 
