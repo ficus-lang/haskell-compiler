@@ -23,13 +23,13 @@ higherKernelNames =
 
 higherKernel :: (Value -> [Value] -> EM Value) -> String -> [Value] -> Maybe (EM Value)
 higherKernel call name args =
-  case (name, args) of
-    ("elm/core:String.map", [f, VStr s]) -> Just ((\cs -> VStr (Text.ofCodes cs)) <$> mapped f (Text.codes s))
-    ("elm/core:String.filter", [f, VStr s]) -> Just ((\cs -> VStr (Text.ofCodes cs)) <$> kept f (Text.codes s))
-    ("elm/core:String.any", [f, VStr s]) -> Just (VBool <$> anyOf f True (Text.codes s))
-    ("elm/core:String.all", [f, VStr s]) -> Just ((\b -> VBool (not b)) <$> anyOf f False (Text.codes s))
-    ("elm/core:String.foldl", [f, acc, VStr s]) -> Just (folded f acc (Text.codes s))
-    ("elm/core:String.foldr", [f, acc, VStr s]) -> Just (folded f acc (reverse (Text.codes s)))
+  case (args, name) of
+    ([f, VStr s], "elm/core:String.map") -> Just ((\cs -> VStr (Text.ofCodes cs)) <$> mapped f (Text.codes s))
+    ([f, VStr s], "elm/core:String.filter") -> Just ((\cs -> VStr (Text.ofCodes cs)) <$> kept f (Text.codes s))
+    ([f, VStr s], "elm/core:String.any") -> Just (VBool <$> anyOf f True (Text.codes s))
+    ([f, VStr s], "elm/core:String.all") -> Just ((\b -> VBool (not b)) <$> anyOf f False (Text.codes s))
+    ([f, acc, VStr s], "elm/core:String.foldl") -> Just (folded f acc (Text.codes s))
+    ([f, acc, VStr s], "elm/core:String.foldr") -> Just (folded f acc (reverse (Text.codes s)))
     _ -> Nothing
   where
     mapped f cs =

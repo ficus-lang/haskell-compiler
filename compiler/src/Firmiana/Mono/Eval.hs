@@ -258,7 +258,7 @@ kernel cx name key args =
 -- is left to run time.
 greaterNaN :: String -> [MExpr] -> [Value] -> Value -> EM Value
 greaterNaN name args vs r
-  | name `elem` ["elm/core:Basics.gt", "elm/core:Basics.ge"], any isNaNValue vs =
+  | any isNaNValue vs, name `elem` ["elm/core:Basics.gt", "elm/core:Basics.ge"] =
       if any numberLiteral args then return (VBool False) else stuck "a NaN in > or >= with no literal operand"
   | otherwise = return r
   where
@@ -274,13 +274,14 @@ limit cx = bCells (cxBudgets cx)
 -- capacity above the cell budget is not evaluated (the value has no capacity, but the run time aborts on one it cannot allocate)
 tooLarge :: Ctx -> String -> [Value] -> EM Bool
 tooLarge cx name args =
-  case (name, args) of
-    ("elm/core:Vector.repeat", [VInt n, _]) ->
+  case (args, name) of
+    -- CTE-COST: a capacity or a count first, so that `add` of two numbers is told apart from `repeat` only when it has to be
+    ([VInt n, _], "elm/core:Vector.repeat") ->
       do  cells (limit cx) (max 0 n)
           return True
-    ("elm/core:Vector.withCapacity", [VInt n])
+    ([VInt n], "elm/core:Vector.withCapacity")
       | n > limit cx -> stuck "a capacity above the cell budget"
-    ("elm/core:String.join", [VStr sep, VList xs]) ->
+    ([VStr sep, VList xs], "elm/core:String.join") ->
       do  let size = sum (map (\x -> case x of { VStr s -> length s; _ -> 0 }) xs) + length sep * length xs
           cells (limit cx) (1 + size `quot` 4)
           return True
@@ -316,7 +317,7 @@ call :: Ctx -> Env -> MExpr -> [MExpr] -> EM Res
 call cx env f args =
   case mNode f of
     -- `&&` and `||` evaluate the second operand only when it decides (the C generator's shortCircuit)
-    MKernel name _ | name == "elm/core:Basics.and" || name == "elm/core:Basics.or", [a, b] <- args ->
+    MKernel name _ | [a, b] <- args, shortCircuits name ->
       do  va <- evalE cx env a
           case va of
             VBool x
@@ -343,6 +344,14 @@ call cx env f args =
           case fv of
             VClo c cenv held -> return (TailCall (Callee c cenv held) vs)
             _ -> stuck "internal: a call of a value that is not a function"
+
+
+-- | `&&` or `||`: one comparison of the common prefix, not two (CTE-COST)
+shortCircuits :: String -> Bool
+shortCircuits name =
+  case List.stripPrefix "elm/core:Basics." name of
+    Just op -> op == "and" || op == "or"
+    Nothing -> False
 
 
 -- | a call that is not in tail position: one level of depth
