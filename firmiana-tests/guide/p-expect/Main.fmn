@@ -1,0 +1,14 @@
+module Main exposing (area)
+
+{-# EXPECT area 3 4 == 12 #-}
+{-# EXPECT double 5 == 11 #-}
+
+
+area : Int -> Int -> Int
+area width height =
+    width * height
+
+
+double : Int -> Int
+double n =
+    n * 2

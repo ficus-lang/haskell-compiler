@@ -1,0 +1,6 @@
+FAIL src/Main.fmn:4
+    double 5 == 11
+    left:  10
+    right: 11
+
+expect: 1 passed, 1 failed, 0 crashed

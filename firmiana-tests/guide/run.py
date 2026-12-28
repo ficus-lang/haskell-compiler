@@ -19,7 +19,8 @@ optional
   entry         the file with `main` when it is not Main.fmn (one line, e.g. Hello.fmn)
   deps          packages the example needs besides elm/core and elm/json (elm/regex elm/parser elm/bytes elm/random elm/time)
   target        `js`: compile with --output=x.js, it must fail (an error example about the JavaScript output);
-                `jsrun`: compile to JavaScript and run it with node (the output must equal expect.out)
+                `jsrun`: compile to JavaScript and run it with node (the output must equal expect.out);
+                `test`: run `fmn test` on it (expect.out is its standard output, `exit` its status)
 Modes: norc  `--no-rc`, the oracle (never frees; the output is the reference)
        rc    `--rc`, built with -DFMN_STATS: the program must end with no live object
        san   `--rc` under AddressSanitizer + UBSan (-DFMN_NO_POOL, leaks reported)
@@ -85,6 +86,7 @@ def build(name, elm, mode, work):
     main = "src/" + entry if entry else "src/Main.fmn" if os.path.exists(os.path.join(proj, "src", "Main.fmn")) else "src/Main.elm"
     flag = "--no-rc" if mode == "norc" else "--rc"
     target = (read(os.path.join(src, "target")) or "").strip()
+    if target == "test": return True, ["env", "-C", proj, elm, "test"]
     if target in ("js", "jsrun"):      # js: an example about the JavaScript output, it must fail to compile; jsrun: compile to JS and run with node
         rc, so, se = sh([elm, "make", main, "--output=" + os.path.join(work, "x.js")], proj)
         if target == "js" or rc != 0: return rc == 0, so + se
@@ -150,7 +152,7 @@ def check(name, elm, modes, verbose):
                 problems.append("error text differs:\n--- expected\n%s--- got\n%s" % (exp_err, error_text(text)))
             return problems, runs
         if cffi.has_c(src): modes = cffi.modes(src, modes)
-        for mode in (["rc"] if (read(os.path.join(src, "target")) or "").strip() == "jsrun" else modes):
+        for mode in (["rc"] if (read(os.path.join(src, "target")) or "").strip() in ("jsrun", "test") else modes):
             ok, text = build(name, elm, mode, work)
             runs += 1
             if not ok:

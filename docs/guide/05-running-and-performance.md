@@ -429,3 +429,61 @@ highlighter:
 
 The JavaScript file beside the module adds 15 KB. A `--debug` build, a command line program (`NAME.wasm`) and a native
 executable are not built this way, and `--small` does not change them.
+
+## 5.9 Tests in the source: EXPECT
+
+A **test** checks that a function gives the result you want. You can write one in a comment, in the same file as the
+function:
+
+<!-- guide: p-expect/Main.fmn -->
+```elm
+module Main exposing (area)
+
+{-# EXPECT area 3 4 == 12 #-}
+{-# EXPECT double 5 == 11 #-}
+
+
+area : Int -> Int -> Int
+area width height =
+    width * height
+
+
+double : Int -> Int
+double n =
+    n * 2
+```
+
+In the folder of the project (where `elm.json` is), run:
+
+```sh
+fmn test
+```
+
+After a line that says it made a development build (made fast, runs slower), it prints:
+
+<!-- guide-out: p-expect -->
+```text
+FAIL src/Main.fmn:4
+    double 5 == 11
+    left:  10
+    right: 11
+
+expect: 1 passed, 1 failed, 0 crashed
+```
+
+- `{-# EXPECT expression #-}` says that the expression must be `True`. Put it on the left margin, not inside a function,
+  in a `.fmn` or `.elm` file. You need no test package. (`elm-format` writes it as `{- # EXPECT expression # -}`; that
+  works too.)
+- The first test passes, so nothing is printed for it. The second is wrong on purpose. A failing comparison shows both
+  sides: `left` is what `double 5` gave, `right` is what the test says. (An expression that is not one comparison, such
+  as `a == 1 && b == 2`, is shown without sides.)
+- `double` is not in the `exposing` list. A test can still use it: private names work.
+- `fmn make` ignores these comments, so they change nothing in your program.
+- If a test fails or crashes (`Debug.todo`, for example), `fmn test` ends with exit code 2. After a crash the other tests
+  still run.
+
+Limits:
+
+- The expression cannot contain `{-` or `-}`, not even inside a string. Such a test is not run, and nothing warns you.
+- A test that never ends hangs the run: there is no time limit. Press Ctrl-C to stop it.
+- `EXPECT_CRASH` and `EXPECT_OUTPUT` are not run yet. `fmn test` lists them as not run.
