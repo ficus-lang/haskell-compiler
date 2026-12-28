@@ -182,6 +182,7 @@ executable fmn
         SelfMain
         -- TEST-1: `fmn test`
         FirmianaTest
+        FirmianaTest.Expect
         FirmianaTest.Find
 
         -- terminal args
@@ -607,6 +608,7 @@ executable fmn
         Parse.Keyword
         Parse.Members
         Parse.ElmStrict
+        Parse.Expect
         Parse.RangeImport
         Parse.RangeSugar
         Parse.Keyword_TH

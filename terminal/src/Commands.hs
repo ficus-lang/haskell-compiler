@@ -191,7 +191,7 @@ test =
   let
     summary =
       "Firmiana: run the tests of tests/ (elm-explorations/test) as elm-test does,\
-      \ on native C or WebAssembly."
+      \ and the EXPECT pragmas of src/ and tests/, on native C or WebAssembly."
 
     details =
       "The `test` command builds the tests to a native executable and runs them:"
@@ -204,6 +204,9 @@ test =
             "The arguments are test files or directories (default: tests/). The exit code is 0\
             \ when all tests pass, 2 when one fails, 3 when the run is incomplete (Test.todo,\
             \ Test.only, Test.skip) and 1 on any other problem. A crash in a test ends the run."
+        , reflow
+            "A comment {-# EXPECT square 3 == 9 #-} at the top level of a module is a test of that module. It sees the\
+            \ private names. A false or crashing one gives the exit code 2; the others still run."
         ]
 
     testFlags =
@@ -212,6 +215,7 @@ test =
         |-- flag "fuzz" FirmianaTest.fuzzParser "How many times each fuzz test runs. The default is 100."
         |-- flag "target" Wasm.targetParser "--target=wasm builds a .wasm and runs it with wasmtime (or $WASMTIME). The default is native C."
         |-- flag "cc" Native.ccParser WinHost.ccHelp
+        |-- flag "report" Make.reportType "--report=json gives the errors of the compiler and the results of the EXPECT pragmas as JSON."
   in
   Terminal.command "test" (Common summary) details example (zeroOrMore testFile) testFlags FirmianaTest.run
 

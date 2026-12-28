@@ -2,6 +2,7 @@
 module FirmianaTest.Find
   ( Problem
   , testFiles
+  , modulesUnder
   , moduleNameOf
   , exposedValues
   , testsIn
