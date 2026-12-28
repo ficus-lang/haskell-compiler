@@ -13,7 +13,7 @@ FMN=$(cabal list-bin exe:fmn)
 
 ## Tests
 
-These run on Linux from a plain clone. You need gcc, clang, Python 3, GNU time and `systemd-run --user`; `casesw` also needs node, wasmtime and wasi-sdk.
+These run on Linux from a plain clone. You need gcc, clang, Python 3, GNU time and `systemd-run --user`. `w64lit` also needs node; `casesw` needs node, wasmtime and wasi-sdk.
 
 First make a package home for the tests (`init` asks a question, answer `y`; it downloads packages):
 
