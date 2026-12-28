@@ -37,7 +37,7 @@ module Firmiana.Mono.Spec.DestructPoly
 --
 -- Before, the instances were read off the uses in the let's own body (NUMLET, COMPAT-fix1, INTEG-13): a use in a local function has an
 -- instance in that function's variables, which could not be read there, and the name was bound at the default type and read
--- at the real one (ficus-planning/reviews/R2c-soundness.md, findings 1 to 3).
+-- at the real one (wrong output, a segfault, C that gcc refuses or a rejection).
 --
 -- Not rewritten: a pattern without such a name (its names have one type here), and the call of one of four kernel functions written in a
 -- package (`( row, col ) = Elm.Kernel.Parser.findSubString ..`): its type is free in the source, but it has one representation
