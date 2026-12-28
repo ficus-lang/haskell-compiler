@@ -3,9 +3,11 @@ module Loops exposing (Flags, R, run)
 -- STR-4: strings built in a loop. Every function takes the number of steps first. growth/Turns.fmn measures them, Grow.fmn compares short runs with
 -- Elm. `rec2` has both orders of the fields, `viewR` and `viewL` an operand that is a view of the other, `owners` keeps the old string at each
 -- step (it copies at each step, by design), `keep` only at four of them. Slice 3: `fold...`, `concat...` and `join...` have the string in a fold;
--- `foldName` a named function that other calls give a string they keep, `foldIf` an arm without `++`, `foldTuple` a pattern variable (it copies).
+-- `foldName` a named function that other calls give a string they keep, `foldIf` an arm without `++`. Slice 4: `foldTuple` a pattern variable;
+-- Pairs.fmn has the other tuples, triples and records.
 
 import Dict exposing (Dict)
+import Pairs
 
 
 type alias R =
@@ -315,4 +317,4 @@ run f =
             hash (cons f.n "")
 
         _ ->
-            -1
+            hash (Pairs.run f.shape f.n)

@@ -9,7 +9,8 @@ string with one owner grows in place.
   growth   Turns.fmn: for each shape of LINEAR, 200,000 steps may cost at most LIMIT times the instructions of 100,000 (perf stat, user mode;
            without perf the least time of three runs, with 20 ms more). gcc -O2; for the shapes of WASM also WASM, by time
   off      with the switch `append` and `prepend` are quadratic again: the rule is what makes them linear; the same for the folds, concat and join
-           with the switch of slice 3 alone (FIRMIANA_NO_STRGROW_PARAMS=1), which leaves `append` linear
+           with the switch of slice 3 alone (FIRMIANA_NO_STRGROW_PARAMS=1), which leaves `append` linear; and for tuples, triples and records with that of slice 4
+           (FIRMIANA_NO_STRGROW_PARTS=1), which leaves `foldApp` linear
   faults   faults.sh: the tests of the runtime find each fault put into fmn_strgrow.h
 The faults of the pass (FIRMIANA_RC_MUTATE=bN and eN) are tested by firmiana-tests/rccheck_faults.py, the ThreadSanitizer test by runtime/test.sh.
 """
@@ -23,10 +24,13 @@ CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "Me
 SDK = os.environ.get("WASI_SDK_PATH") or "/opt/wasi-sdk"
 MINGW = os.environ.get("LLVM_MINGW") or next((p for p in [os.path.join(HERE, "..", "..", "..", "tools", "llvm-mingw-20261202")] if os.path.isdir(p)), "")
 LINEAR = ["append", "prepend", "both", "rec", "rec2", "double", "viewR", "viewL", "keep", "readEnd", "index",
-          "foldApp", "foldPre", "foldR", "foldIf", "foldName", "concatF", "concatLast", "joinF", "joinMid"]       # the second line: slice 3 (Firmiana.Mono.BorrowGrow)
-# not linear: dict, cons; owners by design
-ONWASM = ["append", "prepend", "both", "rec2", "foldApp", "concatF", "joinMid"]
+          "foldApp", "foldPre", "foldR", "foldIf", "foldName", "concatF", "concatLast", "joinF", "joinMid",       # this line: slice 3 (Firmiana.Mono.BorrowGrow); the next ones: slice 4, foldTuple and Pairs.fmn
+          "foldTuple", "tupCase", "tupLet", "tupIf", "tupName", "tupEta", "tupParts", "tupMap", "tupMix", "tupConcat", "tupJoin", "tupTwo",
+          "triple", "tripleName", "recLit", "recPat", "recName", "loopStep", "loopParts", "loopCase"]
+# not linear: dict, cons, lenAfter, first, inner; owners and kept by design
+ONWASM = ["append", "prepend", "both", "rec2", "foldApp", "concatF", "joinMid", "foldTuple", "triple", "loopStep"]
 SLICE3 = ["foldApp", "concatF", "joinF"]
+SLICE4 = ["foldTuple", "tupMap", "triple", "recLit", "loopStep"]
 N, LIMIT = 100000, 2.3
 
 
@@ -86,6 +90,7 @@ def main():
         make("Grow", "on.c", "--rc"); make("Grow", "norc.c", "--no-rc"); make("Grow", "off.c", "--rc", FIRMIANA_NO_STRGROW="1"); make("Grow", "mt.c", "--rc", FIRMIANA_MT="1")
         make("Turns", "turns.c", "--rc"); make("Turns", "turnsoff.c", "--rc", FIRMIANA_NO_STRGROW="1")
         make("Grow", "off3.c", "--rc", FIRMIANA_NO_STRGROW_PARAMS="1"); make("Turns", "turnsoff3.c", "--rc", FIRMIANA_NO_STRGROW_PARAMS="1")
+        make("Grow", "off4.c", "--rc", FIRMIANA_NO_STRGROW_PARTS="1"); make("Turns", "turnsoff4.c", "--rc", FIRMIANA_NO_STRGROW_PARTS="1")
         text = {c: open(os.path.join(d, c)).read() if os.path.exists(os.path.join(d, c)) else "" for c in ("on.c", "off.c", "off3.c")}
         say(all(re.search(r"\bfmn_str_append_%s\(" % k, text["on.c"]) for k in ("l", "r", "lr")), "the three kernels are in on.c")
         say("fmn_us_join_r(" in text["on.c"] and "fmn_us_join_r(" not in text["off3.c"], "join_r is in on.c, not in off3.c")
@@ -93,10 +98,10 @@ def main():
         O2, DROP = ["-O2", "-DFMN_STATS"], ["-O1", "-DFMN_DROP_ALL", "-DFMN_STATS"]
         free = r"FMN_DROP_ALL: \d+ objects checked, 0 bad, 0 live after the free"
         outs = [("gcc", O2, "on.c", r" live 0 "), ("clang", O2, "on.c", r" live 0 "), ("gcc", SAN, "on.c", None), ("gcc", DROP, "on.c", free), ("gcc", ["-O1"], "norc.c", None),
-                ("gcc", O2, "off.c", r" live 0 "), ("gcc", O2, "off3.c", r" live 0 "), ("gcc", ["-O2"], "mt.c", None), ("gcc", SAN + ["-D_POSIX_C_SOURCE=200809L"], "mt.c", None)]
+                ("gcc", O2, "off.c", r" live 0 "), ("gcc", O2, "off3.c", r" live 0 "), ("gcc", O2, "off4.c", r" live 0 "), ("gcc", ["-O2"], "mt.c", None), ("gcc", SAN + ["-D_POSIX_C_SOURCE=200809L"], "mt.c", None)]
         if wasm: outs.append(("wasm", O2, "on.c", r" live 0 "))
         if wine: outs.append(("wine", ["-O2"], "on.c", None))
-        grow = [("gcc", ["-O2"], "turns.c"), ("gcc", ["-O2"], "turnsoff.c"), ("gcc", ["-O2"], "turnsoff3.c")] + ([("wasm", ["-O2"], "turns.c")] if wasm else [])
+        grow = [("gcc", ["-O2"], "turns.c"), ("gcc", ["-O2"], "turnsoff.c"), ("gcc", ["-O2"], "turnsoff3.c"), ("gcc", ["-O2"], "turnsoff4.c")] + ([("wasm", ["-O2"], "turns.c")] if wasm else [])
         jobs = [(cc, fl, c, "x%d%s" % (k, ".exe" if cc == "wine" else "")) for k, (cc, fl, c) in enumerate([o[:3] for o in outs] + grow)]
         noleak.update(j[3] for j in jobs if j[2] == "mt.c")
         errs = list(pool.map(build, jobs))
@@ -108,11 +113,12 @@ def main():
         worst = 0.0
         for (cc, fl, c, exe), err in list(zip(jobs, errs))[len(outs):]:
             if err: say(False, "growth %s %s" % (c, cc), err); continue
-            if c == "turnsoff3.c":
-                good, one, two = ratio(cc, exe, "append")
-                say(good, "off3: append stays linear", "%.4g %.4g" % (one, two))
+            if c in ("turnsoff3.c", "turnsoff4.c"):
+                still = "append" if c == "turnsoff3.c" else "foldApp"
+                good, one, two = ratio(cc, exe, still)
+                say(good, "%s: %s stays linear" % (c, still), "%.4g %.4g" % (one, two))
             if c != "turns.c":
-                for s in ("append", "prepend") if c == "turnsoff.c" else SLICE3:
+                for s in ("append", "prepend") if c == "turnsoff.c" else SLICE3 if c == "turnsoff3.c" else SLICE4:
                     one, two = cost(cc, exe, s, 20000)[1], cost(cc, exe, s, 40000)[1]
                     # the copies are memcpy's: a quarter of an instruction for each byte or less, so the total grows by less than four times
                     say(two > 2.6 * one, "%s: %s is quadratic with the switch" % (c, s), "%.4g %.4g" % (one, two))
@@ -128,7 +134,7 @@ def main():
         for x in lines: say(x.startswith("ok "), "faults " + x[3:])
         say(len(lines) == 13, "faults.sh", f.stderr[-300:] or "%d lines" % len(lines))
 
-        checks = 60 + (8 if wasm else 0) + (1 if wine else 0)      # 8 compiles, 3 texts, 9 outputs, 20 shapes, 6 off, 14 faults; + WASM: 1 output, 7 shapes; + wine
+        checks = 89 + (11 if wasm else 0) + (1 if wine else 0)      # 10 compiles, 3 texts, 10 outputs, 40 shapes, 12 off, 14 faults; + WASM: 1 output, 10 shapes; + wine
         if len(ok) + len(bad) != checks: say(False, "checks", "%d run, %d expected" % (len(ok) + len(bad), checks))
         print("strgrow: %d ok, %d failures; %d shapes linear, the worst %.2f times for twice the steps (%s); wine %s" % (len(ok), len(bad), len(LINEAR), worst, "instructions" if perf else "ms", "yes" if wine else "no"))
     finally:

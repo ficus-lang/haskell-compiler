@@ -84,19 +84,36 @@ Invariant 3 stays: a view's count on its parent blocks growth.
    dies in it (`fmn_strgrow_join.h`; `String.concat` is a join): a string that is at least half of the result takes the others in, at any place among
    the first eight cells of the list. Switch `FIRMIANA_NO_STRGROW_PARAMS=1`: the C of the self-hosted compiler is then that of slice 2.
 
+4. **Tuples and records (built, 27 Dec, branch perf/str4d).** The parameter may be a tuple, a triple or a record of which the result appends to a
+   part: `\x ( s, n ) -> ( s ++ x, n + 1 )`, also with `case` or `let`, and through a named function that gets the tuple or its parts.
+   - Why a record worked: only the *update* `{ r | s = r.s ++ x }` did, because an update consumes its record. A record literal or a record
+     pattern in the same fold was as quadratic as the tuple.
+   - Why the own loop worked: a self tail call owns its accumulator already. Only a loop through a step function copied.
+   - The change is in `BorrowGrow.hs` alone: such a struct parameter is a candidate too, under the same caller rule. The Rc pass then takes
+     the struct apart (`MUnpack`), as for the update; no new node, no change of RcCheck.
+   - Also new: a parameter that goes on to a candidate of another function (`\x acc -> step x acc`), found in rounds.
+   - Switch `FIRMIANA_NO_STRGROW_PARTS=1`: the C of the self-hosted compiler is then that of slice 3.
+
 Linear after slice 2 (200,000 steps cost at most 2.0 times the instructions of 100,000): append, prepend, both ends, a record with one or
 two String fields, `s ++ s`, an operand that is a view of the other (both sides), a second owner now and then, `endsWith` or `right 1` then append.
 Linear after slice 3 as well: `acc ++ x`, `x ++ acc` and both in a fold, also with an arm without `++` or in a named function; `String.concat`
-and `String.join` with the accumulator first, last or in the middle. Still quadratic: an accumulator inside a tuple
-(`\x ( s, n ) -> ( s ++ x, n + 1 )`: `s` is a pattern variable, not a parameter), `String.cons`, Dict.update, an accumulator behind the
-eighth element of a list, and an old string kept at *every* step (by design).
+and `String.join` with the accumulator first, last or in the middle. After slice 4: the same inside tuples, triples and records.
+
+Still quadratic:
+
+- the text is read *after* the append in the same expression: `( s ++ x, k + String.length s )`, also without a tuple:
+  `loop (n - 1) (s ++ x) (k + String.length s)`. `ReadOrder` runs before the Rc pass chooses the consuming `++`, so it sees no reason to move
+  the read. `( k + String.length s, s ++ x )` is linear;
+- `( Tuple.first acc ++ x, Tuple.second acc + 1 )`: `Tuple.first` returns a second owner;
+- a tuple in a tuple, `( ( s, k ), m )`: the inner one is a heap cell;
+- `String.cons`, Dict.update, an accumulator behind the eighth element of a list, an old string kept at *every* step (by design).
 
 | 40,000 steps, ms, whole process, beside another job | slice 2 | slice 3 |
 |---|---|---|
 | `acc ++ x` in a fold | 289 | 5 |
 | `String.concat` | 1,122 | 5 |
 | `String.join` | 1,059 | 7 |
-| `( s ++ x, n + 1 )` | 523 | 560 |
+| `( s ++ x, n + 1 )` | 523 | 560 (slice 4: @T4@) |
 
 | cost of slice 2 | instructions |
 |---|---|
@@ -113,6 +130,11 @@ The compiler's cycles: `bench/strgrow/time.sh` (6 layouts, through nq). A first 
 | wordfreq | 0.00% |
 | lisp, calc, unify, parse_json, n-body | 0.00% |
 
+| cost of slice 4 against slice 3 | instructions |
+|---|---|
+| self-hosted compiler on its own source, same C | @SELF@ |
+| wordfreq (the same C) | 0.00% |
+
 The first `join` walked its whole list to find a long string: +1.03% on wordfreq (`concat` of 400,000 short strings). Hence the eight cells.
 
 ## Tests
@@ -120,9 +142,9 @@ The first `join` walked its whole list to find a long string: +1.03% on wordfreq
 - `runtime/test_strgrow.c`, `test_strgrow_mt.c`: random operations against copies, work per byte, `right 300`, strings that cross threads: gcc,
   ASan/UBSan, FMN_DROP_ALL, ThreadSanitizer, wasm32, Windows (llvm-mingw, wine). `firmiana-tests/strgrow/faults.sh`: ten planted faults, all
   found.
-- Gate step `strgrow`: 24 loops and 36 single calls equal to Elm's in eleven builds, the growth limit for twenty loops, quadratic with the switches.
-- `FIRMIANA_RC_MUTATE=bK` (`Rc/MutateGrow.hs`) and `eK` (`Rc/MutateGrowOwn.hs`, the ownership of slice 3: signature, function, caller, join): 179 `e` faults in
-  `strgrow`, all rejected by RcCheck.
+- Gate step `strgrow`: 47 loops and 52 single calls equal to Elm's in twelve builds, the growth limit for forty loops, quadratic with the switches.
+- `FIRMIANA_RC_MUTATE=bK` (`Rc/MutateGrow.hs`) and `eK` (`Rc/MutateGrowOwn.hs`, the ownership of slices 3 and 4: signature, function, caller, join, the place where
+  a struct is taken apart): @E@ `e` faults in `strgrow`, all rejected by RcCheck.
 
 ## What a soundness review must attack
 
@@ -146,7 +168,13 @@ The places where a wrong answer frees a string too early, changes a text that so
    the cache of another thread.
 8. **C functions** (sync and async externs) that keep `data` after the call: forbidden before, but it fails sooner now.
 9. **`appendable` and `Program`-level values**: `++` specialized to List must never reach `isStrAppend`; a top level String is immortal.
-10. **Work, not soundness:** slides, the quarter rule and growth mixed by an adversary; 2 `len` + 2 `need` overflow on wasm32.
+10. **Structs taken apart (slice 4).** An owned tuple gives `++` one part and must drop or hand on each of the others, on every path: an arm that
+    returns the tuple whole, one that uses no part, a part bound twice (`( s, k ) as p`), the same text in two parts (`f ( s, s )`, where each has a
+    count of its own), two parts in one `++`. The struct is a C value: does a copy of it stay in a C variable after `MUnpack` and get
+    dropped (`tail1`, `s0`, `v_rc_…`)? Also a struct in a struct (`FMN_TAG_BOX`), and the versions of RecAbi and Unbox, which pass its fields apart.
+11. **The caller rule and closures (slice 4).** More functions own a struct now. A function that is also used as a value must have one convention
+    for `fmn_ap`, the typed closure entries, `Twin` and foldl's own copy: attack a step function that is passed, partially applied and called.
+12. **Work, not soundness:** slides, the quarter rule and growth mixed by an adversary; 2 `len` + 2 `need` overflow on wasm32.
 
-Tools: `FIRMIANA_RC_DUMP=Name.` prints the counts of a function; `FIRMIANA_NO_STRGROW=1` and `FIRMIANA_NO_STRGROW_PARAMS=1` give two references for
+Tools: `FIRMIANA_RC_DUMP=Name.` prints the counts of a function; `FIRMIANA_NO_STRGROW=1`, `_PARAMS=1` and `_PARTS=1` give three references for
 differential runs; `FMN_DROP_ALL` and ASan with `FMN_NO_POOL` see an early free, the pool hides it.

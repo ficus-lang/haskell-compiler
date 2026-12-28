@@ -54,7 +54,7 @@ range through. `takeset` has them.
 
 STR-4 (FIRMIANA_RC_MUTATE=bK), also always in full: a wrong `++` that consumes an operand (Rc.rcMutateGrow): the count is lost, the other operand or both
 are consumed, the consumed variable is dropped again or is the other operand too. eK (slice 3, Rc.rcMutateGrowOwn): the parameter that it takes is borrowed by its signature,
-dropped first or counted once more, in the function or at a call; String.join that takes its list. `strgrow` has them.
+dropped first or counted once more, in the function or at a call; String.join that takes its list; slice 4: a tuple or a record of which `++` takes a part, also where it is taken apart. `strgrow` has them.
 
 E1p (FIRMIANA_RC_MUTATE=pK), also always in full: the faults at a leaf split site (Rc.rcMutateSplit): a field dropped twice, the drop of an
 unused field skipped (a leak), a field moved and also read from the struct after the unpack. The removal kinds above already reach a

@@ -1,9 +1,10 @@
 module Grow exposing (main)
 
--- STR-4 (Firmiana.Mono.Rc.StrGrow): `++` that consumes its operands. Every shape of Loops.fmn with a few sizes, then single calls: which operand
+-- STR-4 (Firmiana.Mono.Rc.StrGrow): `++` that consumes its operands. Every shape of Loops.fmn with a few sizes, then single calls (also of Pairs.fmn): which operand
 -- dies, which is used again. No cut goes through a character above U+FFFF. Output equal to Elm's (expected/strgrow.out).
 
 import Loops
+import Pairs
 
 
 main : Program () () ()
@@ -19,6 +20,8 @@ tests : () -> List ( String, Int )
 tests _ =
     List.map (\s -> Debug.log "shape" ( s, List.sum (List.map (\n -> Loops.run { shape = s, n = n }) [ 0, 1, 2, 7, 40, 300, 1001 ]) ))
         [ "append", "prepend", "both", "foldApp", "concatF", "joinF", "foldPre", "foldR", "foldIf", "foldName", "foldTuple", "concatLast", "joinMid", "rec", "rec2", "dict", "owners", "keep", "double", "viewR", "viewL", "readEnd", "index", "cons" ]
+        ++ List.map (\s -> Debug.log "pairs" ( s, List.sum (List.map (\n -> Loops.run { shape = s, n = n }) [ 0, 1, 2, 7, 40, 300, 1001 ]) ))
+            [ "tupCase", "tupLet", "tupIf", "tupName", "tupEta", "tupParts", "tupMap", "tupMix", "tupConcat", "tupJoin", "tupTwo", "triple", "tripleName", "recLit", "recPat", "recName", "loopStep", "loopParts", "loopCase", "kept", "lenAfter", "first", "inner" ]
         ++ List.map one [ "", "é", String.repeat 40 "abcdefg", String.repeat 90 "añ中ü€" ]
 
 
@@ -74,6 +77,7 @@ one text =
             , show (String.concat [ String.dropLeft 1 (fresh 200), fresh 1 ])
             , show (viewAndText (fresh 200))
             ]
+                ++ List.map show (Pairs.lines text)
     in
     Debug.log "one" ( String.join " " lines, n )
 
