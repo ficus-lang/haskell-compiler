@@ -41,7 +41,7 @@ static FMN_UNUSED void fmn_xpush(fmn_ref o) {
   if (fmn_xtop == fmn_xcap) {
     size_t cap = fmn_xcap == 0 ? 1024 : fmn_xcap * 2;
     fmn_ref *s = (fmn_ref *)realloc(fmn_xstack, cap * sizeof(fmn_ref));
-    if (s == NULL) abort();
+    if (s == NULL) fmn_oom();
     fmn_xstack = s; fmn_xcap = cap;
   }
   fmn_xstack[fmn_xtop++] = o;
@@ -162,7 +162,7 @@ static FMN_UNUSED void fmn_mt_sw_add(fmn_ref **a, size_t *n, size_t *cap, fmn_re
   if (*n == *cap) {
     size_t nc = *cap == 0 ? 256 : *cap * 2;
     fmn_ref *na = (fmn_ref *)realloc(*a, nc * sizeof(fmn_ref));
-    if (na == NULL) abort();
+    if (na == NULL) fmn_oom();
     *a = na; *cap = nc;
   }
   (*a)[(*n)++] = p;
@@ -202,7 +202,7 @@ static FMN_TLS fmn_ref **fmn_cslot; static FMN_TLS size_t fmn_ctop, fmn_ccap;
 
 /* one object copied; the slots of its references (still the originals' children) go on the copy stack */
 #define FMN_CPUSH(s) do { if (fmn_ctop == fmn_ccap) { fmn_ccap = fmn_ccap ? fmn_ccap * 2 : 1024; \
-      fmn_cslot = (fmn_ref **)realloc(fmn_cslot, fmn_ccap * sizeof *fmn_cslot); if (!fmn_cslot) abort(); } fmn_cslot[fmn_ctop++] = (s); } while (0)
+      fmn_cslot = (fmn_ref **)realloc(fmn_cslot, fmn_ccap * sizeof *fmn_cslot); if (!fmn_cslot) fmn_oom(); } fmn_cslot[fmn_ctop++] = (s); } while (0)
 static FMN_UNUSED fmn_ref fmn_copy_one(fmn_ref o) {
   size_t n;
   fmn_ref c;

@@ -70,7 +70,7 @@ static const fmn_vdesc fmn_vd_ref FMN_UNUSED = { 1u, fmn_vd_ref_off };
 static fmn_ref fmn_vector_new(int64_t cap, uint32_t esize, const fmn_vdesc *desc) {
   fmn_vector *v;
   if (cap < 0) cap = 0;
-  if (esize == 0 || (uint64_t)cap > (uint64_t)(SIZE_MAX / 2 - sizeof(fmn_vector)) / esize) abort();
+  if (esize == 0 || (uint64_t)cap > (uint64_t)(SIZE_MAX / 2 - sizeof(fmn_vector)) / esize) fmn_oom();
   v = (fmn_vector *)fmn_alloc(FMN_VECTOR_BYTES(cap, esize), FMN_TAG_VECTOR, desc != NULL ? 1 : 0);      /* H22-8: data padded to 8 bytes */
   v->esize = esize; v->spare = 0; v->len = 0; v->cap = cap; v->desc = desc;
   return &v->h;
@@ -194,7 +194,7 @@ static fmn_ref fmn_vector_regrow(fmn_ref v, int64_t cap) {
 #else
   if (p->h.cls != 0) return fmn_vector_move(v, cap);
 #endif
-  if (p->esize == 0 || (uint64_t)cap > (uint64_t)(SIZE_MAX / 2 - sizeof(fmn_vector)) / p->esize) abort();
+  if (p->esize == 0 || (uint64_t)cap > (uint64_t)(SIZE_MAX / 2 - sizeof(fmn_vector)) / p->esize) fmn_oom();
   bytes = FMN_VECTOR_BYTES(cap, p->esize);      /* H22-8: data padded to 8 bytes */
 #ifdef FMN_HUGE
   if (p->h.cls == 0 && bytes >= FMN_HUGE_MIN) return fmn_vector_move(v, cap);   /* PERF-thp: malloc block to a huge one, one copy */
@@ -207,7 +207,7 @@ static fmn_ref fmn_vector_regrow(fmn_ref v, int64_t cap) {
   else
 #endif
   q = (fmn_vector *)realloc(p, bytes);
-  if (q == NULL) abort();
+  if (q == NULL) fmn_oom();
 #ifdef FMN_DROP_ALL
   fmn_reg_add(q);
 #endif

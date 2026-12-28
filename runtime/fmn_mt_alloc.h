@@ -20,7 +20,7 @@ static inline FMN_ALWAYS_INLINE void *fmn_alloc(size_t bytes, uint16_t tag, uint
     size_t c = (bytes + 7) >> 3;
     if (c < 2) c = 2;
     h = (fmn_hdr *)malloc(c * 8);
-    if (h == NULL) abort();
+    if (h == NULL) fmn_oom();
     h->cls = c <= FMN_MAX_CLASS ? (uint8_t)c : 0;
   }
 #endif

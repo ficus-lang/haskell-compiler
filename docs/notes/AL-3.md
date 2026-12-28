@@ -20,7 +20,7 @@ fewer than `FMN_LOOK_SLABS` = 4 slabs (4 MB) are not looked at. `-DFMN_LOOK_WALK
 
 - One counter, `fmn_walk_left`, serves this and the history of AL-1b (1 while there is one). A look that moves a list ends the plain walks.
 - MT: a thread marks only cells of its own slabs. Other cells stay on the list; after 256 of them the rest of the list stays too.
-- Cells in the bitmaps are used for other classes as before, when a page is empty.
+- Cells in the bitmaps are used for their own class only: a page keeps its class to the end, also when it is empty (REV-3, ALLOC-REVIEW.md).
 
 ## Why these numbers
 

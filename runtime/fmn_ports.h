@@ -624,7 +624,7 @@ static FMN_UNUSED fmn_hv fmn_flags_env(void) {
     size_t n = 0, cap = 0, k;
     if (fp == NULL) { fflush(stdout); fprintf(stderr, "FMN_FLAGS_FILE: cannot open %s\n", f); exit(1); }
     do {
-      if (n == cap) { cap = cap == 0 ? 4096 : cap * 2; buf = (char *)realloc(buf, cap); if (buf == NULL) abort(); }
+      if (n == cap) { cap = cap == 0 ? 4096 : cap * 2; buf = cap == 0 ? NULL : (char *)realloc(buf, cap); if (buf == NULL) fmn_oom(); }
       k = fread(buf + n, 1, cap - n, fp);
       n += k;
     } while (k > 0);

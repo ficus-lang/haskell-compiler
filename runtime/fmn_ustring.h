@@ -193,9 +193,9 @@ static fmn_ref fmn_us_words(fmn_ref s) {
     n++;
     while (p < b) { q = p; c = fmn_us_get(&q); if (fmn_us_ws(c)) break; p = q; }
   }
-  starts = (const unsigned char **)malloc((size_t)n * sizeof(*starts));
-  ends = (const unsigned char **)malloc((size_t)n * sizeof(*ends));
-  if (starts == NULL || ends == NULL) abort();
+  starts = (const unsigned char **)malloc(fmn_size(n, sizeof(*starts), 0));
+  ends = (const unsigned char **)malloc(fmn_size(n, sizeof(*ends), 0));
+  if (starts == NULL || ends == NULL) fmn_oom();
   for (p = a; p < b; ) {
     q = p; c = fmn_us_get(&q);
     if (fmn_us_ws(c)) { p = q; continue; }
@@ -394,8 +394,8 @@ static fmn_ref fmn_us_indexes(fmn_ref sub, fmn_ref s) {
   fmn_ref list = fmn_nil();
   const char *p;
   if (sl < 1) return list;
-  at = (int64_t *)malloc((size_t)(hl / sl + 1) * 2 * sizeof(int64_t));      /* at most hl / sl matches: byte offset and index */
-  if (at == NULL) abort();
+  at = (int64_t *)malloc(fmn_size(hl / sl + 1, 2 * sizeof(int64_t), 0));      /* at most hl / sl matches: byte offset and index */
+  if (at == NULL) fmn_oom();
   while ((p = fmn_us_memmem(FMN_STR(s)->data, hl, FMN_STR(sub)->data, sl, i)) != NULL) {
     int64_t b = (int64_t)(p - FMN_STR(s)->data);
     prev_i = ascii ? b : prev_i + fmn_str_units_of(FMN_STR(s)->data + prev_b, b - prev_b); prev_b = b;
@@ -422,9 +422,9 @@ static fmn_ref fmn_us_pieces(fmn_ref s, const int64_t *st, const int64_t *ln, in
    the two halves of a character above U+FFFF) */
 static fmn_ref fmn_us_split(fmn_ref sep, fmn_ref s) {
   int64_t sl = FMN_STR(sep)->len, hl = FMN_STR(s)->len, n = 0, i = 0, cap = hl + 2;
-  int64_t *st = (int64_t *)malloc((size_t)cap * sizeof(int64_t)), *ln = (int64_t *)malloc((size_t)cap * sizeof(int64_t));
+  int64_t *st = (int64_t *)malloc(fmn_size(cap, sizeof(int64_t), 0)), *ln = (int64_t *)malloc(fmn_size(cap, sizeof(int64_t), 0));
   fmn_ref r;
-  if (st == NULL || ln == NULL) abort();
+  if (st == NULL || ln == NULL) fmn_oom();
   if (sl == 0) {
     while (i < hl) { int64_t b = i + 1; while (b < hl && ((unsigned char)FMN_STR(s)->data[b] & 0xC0u) == 0x80u) b++; st[n] = i; ln[n] = b - i; n++; i = b; }
   } else {
@@ -444,10 +444,10 @@ static fmn_ref fmn_us_split(fmn_ref sep, fmn_ref s) {
 /* String.lines: split at \r\n, \r or \n */
 static fmn_ref fmn_us_lines(fmn_ref s) {
   int64_t hl = FMN_STR(s)->len, n = 0, i, from = 0;
-  int64_t *st = (int64_t *)malloc((size_t)(hl + 2) * sizeof(int64_t)), *ln = (int64_t *)malloc((size_t)(hl + 2) * sizeof(int64_t));
+  int64_t *st = (int64_t *)malloc(fmn_size(hl + 2, sizeof(int64_t), 0)), *ln = (int64_t *)malloc(fmn_size(hl + 2, sizeof(int64_t), 0));
   const char *d = FMN_STR(s)->data;
   fmn_ref r;
-  if (st == NULL || ln == NULL) abort();
+  if (st == NULL || ln == NULL) fmn_oom();
   for (i = 0; i < hl; i++) {
     if (d[i] == '\n' || d[i] == '\r') {
       st[n] = from; ln[n] = i - from; n++;

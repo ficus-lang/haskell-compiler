@@ -16,9 +16,9 @@ static fmn_ref fmn_url_encode(fmn_ref s) {
   static const char hex[] = "0123456789ABCDEF";
   const unsigned char *p = (const unsigned char *)FMN_STR(s)->data;
   int64_t n = FMN_STR(s)->len, i, o = 0;
-  char *buf = (char *)malloc((size_t)(3 * n + 1));
+  char *buf = (char *)malloc(fmn_size(n, 3, 1));
   fmn_ref r;
-  if (buf == NULL) abort();
+  if (buf == NULL) fmn_oom();
   for (i = 0; i < n; i++) {
     unsigned char c = p[i];
     if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || (c != 0 && strchr("-_.!~*'()", c) != NULL))

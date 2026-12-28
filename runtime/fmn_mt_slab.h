@@ -21,7 +21,7 @@ static fmn_heap *fmn_heaps; static unsigned char fmn_heaps_lock;
 
 static fmn_heap *fmn_heap_new(void) {
   fmn_heap *h = (fmn_heap *)calloc(1, sizeof(fmn_heap));
-  if (h == NULL) abort();
+  if (h == NULL) fmn_oom();
   FMN_MT_LOCK(fmn_heaps_lock);
   h->next = fmn_heaps; fmn_heaps = h;
   FMN_MT_UNLOCK(fmn_heaps_lock);
@@ -81,7 +81,7 @@ static void fmn_pool_block(void) {
   if (n > 16) n = 16;
   block = malloc((n + 1) * FMN_SLAB_BYTES);
   if (block == NULL && n > 1) { n = 1; block = malloc(2 * FMN_SLAB_BYTES); }
-  if (block == NULL) abort();
+  if (block == NULL) fmn_oom();
   if (fmn_heap_self == NULL) fmn_heap_self = fmn_heap_new();
   s = (unsigned char *)(((uintptr_t)block + FMN_SLAB_BYTES - 1) & ~(uintptr_t)(FMN_SLAB_BYTES - 1));
   for (i = 0; i < n; i++) ((fmn_slab *)(void *)(s + i * FMN_SLAB_BYTES))->owner = fmn_heap_self;
@@ -177,7 +177,7 @@ static void *fmn_bump_alloc(size_t n) {
   if ((size_t)(fmn_bump_end - fmn_bump) < n) {
     unsigned char *block = (unsigned char *)malloc(2 * FMN_SLAB_BYTES), *slab;
     fmn_slab *s;
-    if (block == NULL) abort();
+    if (block == NULL) fmn_oom();
     if (fmn_heap_self == NULL) fmn_heap_self = fmn_heap_new();
     slab = (unsigned char *)(((uintptr_t)block + FMN_SLAB_BYTES - 1) & ~(uintptr_t)(FMN_SLAB_BYTES - 1));
     s = (fmn_slab *)slab;
