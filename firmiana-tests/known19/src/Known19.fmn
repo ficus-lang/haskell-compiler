@@ -1,0 +1,99 @@
+module Known19 exposing (main)
+
+-- KNOWN-OWN: a lambda (`subst args f`) inside a lambda that InlineMatch writes out in its owner (`Maybe.map`), in a local function of a function
+-- that Known copies: the copy of the inner lambda belongs to the copy of the local function, which binds `args`. Output equals Elm 0.19.3.
+
+import Dict exposing (Dict)
+
+
+type Type
+    = Var Int
+    | Con String (List Type)
+    | Tup (List Type)
+
+
+subst : List Type -> Type -> Type
+subst args t =
+    case t of
+        Var n ->
+            Maybe.withDefault t (List.head (List.drop n args))
+
+        Con c ts ->
+            Con c (List.map (subst args) ts)
+
+        Tup ts ->
+            Tup (List.map (subst args) ts)
+
+
+type alias Union =
+    { name : String, ctors : List ( String, Int, List Type ) }
+
+
+count : Dict String Union -> (String -> Bool) -> Type -> Result String (List String)
+count unions skip t0 =
+    let
+        go ( seen, found ) todo =
+            case todo of
+                [] ->
+                    Ok found
+
+                t :: rest ->
+                    if List.member t seen then
+                        go ( seen, found ) rest
+
+                    else if List.length seen > 40 then
+                        Err "too many"
+
+                    else
+                        let
+                            seen_1 =
+                                t :: seen
+                        in
+                        case t of
+                            Con tid args ->
+                                if skip tid then
+                                    go ( seen_1, found ) rest
+
+                                else
+                                    let
+                                        fields =
+                                            Maybe.withDefault []
+                                                (Maybe.map
+                                                    (\u ->
+                                                        List.concatMap (\( _, _, fs ) -> List.map (\f -> subst args f) fs) u.ctors
+                                                    )
+                                                    (Dict.get tid unions)
+                                                )
+                                    in
+                                    go ( seen_1, tid :: found ) (args ++ fields ++ rest)
+
+                            Tup xs ->
+                                go ( seen_1, found ) (xs ++ rest)
+
+                            Var _ ->
+                                go ( seen_1, found ) rest
+    in
+    go ( [], [] ) [ t0 ]
+
+
+result : () -> String
+result _ =
+    let
+        unions =
+            Dict.fromList
+                [ ( "Box", Union "Box" [ ( "Box", 1, [ Var 0, Con "Leaf" [] ] ) ] )
+                , ( "Two", Union "Two" [ ( "A", 1, [ Var 0 ] ), ( "B", 2, [ Con "Box" [ Var 1 ] ] ) ] )
+                ]
+    in
+    (Debug.toString (count unions (\n -> n == "Skip") (Con "Two" [ Con "Box" [ Con "Skip" [] ], Tup [ Con "Int" [] ] ]))
+            ++ Debug.toString (count unions (\n -> n == "Box") (Con "Two" [ Con "Box" [ Con "Skip" [] ], Tup [ Con "Int" [] ] ]))
+        )
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (result ()) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

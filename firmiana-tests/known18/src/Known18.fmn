@@ -1,0 +1,128 @@
+module Known18 exposing (main)
+
+-- KNOWN-OWN: rule 1b (Known.spineCase) replaces the head and tail of a static list in the branch that matches. A lambda in that branch that
+-- captures the tail (`rest`, in `oneOf` and in the record of `steps`) finds it by name, so it must stay bound. Output equals Elm 0.19.3.
+
+
+
+type Decoder a
+    = Decoder (Int -> Maybe a)
+
+
+run : Decoder a -> Int -> Maybe a
+run (Decoder d) n =
+    d n
+
+
+chain : (Maybe a -> Maybe b) -> Maybe a -> Maybe b
+chain f m =
+    f m
+
+
+oneOf : List (Decoder a) -> Decoder a
+oneOf decoders =
+    Decoder
+        (\n ->
+            case decoders of
+                (Decoder d) :: rest ->
+                    chain
+                        (\r ->
+                            case r of
+                                Just x ->
+                                    Just x
+
+                                Nothing ->
+                                    help n rest
+                        )
+                        (d n)
+
+                [] ->
+                    Nothing
+        )
+
+
+help : Int -> List (Decoder a) -> Maybe a
+help n ds =
+    case ds of
+        (Decoder d) :: rest ->
+            case d n of
+                Just x ->
+                    Just x
+
+                Nothing ->
+                    help n rest
+
+        [] ->
+            Nothing
+
+
+type alias Step =
+    { value : Maybe String, next : Int -> Maybe String }
+
+
+steps : List (Decoder String) -> Decoder Step
+steps decoders =
+    Decoder
+        (\n ->
+            case decoders of
+                (Decoder d) :: rest ->
+                    Just { value = d n, next = \m -> help (m + n) rest }
+
+                [] ->
+                    Nothing
+        )
+
+
+show : Maybe Step -> String
+show s =
+    case s of
+        Just t ->
+            Maybe.withDefault "-" t.value ++ Debug.toString (List.map t.next [ 1, 2, 20 ])
+
+        Nothing ->
+            "none"
+
+
+small : Decoder String
+small =
+    Decoder (\n -> if n < 10 then Just "small" else Nothing)
+
+
+even : Decoder String
+even =
+    Decoder (\n -> if modBy 2 n == 0 then Just "even" else Nothing)
+
+
+first : List (Int -> Maybe String) -> Int -> Maybe String
+first fs n =
+    case fs of
+        f :: rest ->
+            chain
+                (\r ->
+                    case r of
+                        Just x ->
+                            Just x
+
+                        Nothing ->
+                            first rest n
+                )
+                (f n)
+
+        [] ->
+            Nothing
+
+
+result : () -> String
+result _ =
+    (String.concat (List.map (\n -> show (run (steps [ small, even ]) n)) [ 3, 12, 13 ]) ++ Debug.toString (List.map (run (oneOf [ small, even ])) [ 3, 12, 13 ])
+            ++ Debug.toString (List.map (first [ \n -> if n < 5 then Just "a" else Nothing, \n -> if n > 12 then Just "b" else Nothing ]) [ 3, 12, 13 ])
+        )
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (result ()) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

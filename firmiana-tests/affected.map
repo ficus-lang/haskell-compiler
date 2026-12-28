@@ -245,6 +245,7 @@ firmiana-tests/csplit/** terminal/src/NativeSplit.hs terminal/src/NativeChoice.h
 firmiana-tests/workers/** : workers     # CS-7
 src/threaded/ThreadSafe/Workers.hs src/sequential/ThreadSafe/Workers.hs : workers t5 fixedpoint @c     # CS-7: count insertion, the checkers and C generation by threads
 firmiana-tests/cnames.py : a3b-identity iterbid itereid e1p-identity t1a t1c2 dx0     # CS-7: equal C but for its names
+firmiana-tests/known_tests.py : known     # KNOWN-OWN
 firmiana-tests/checkfallback/** terminal/src/CheckFallback.hs compiler/src/Firmiana/Mono/KnownFault.hs : checkfallback     # CHECK-FALLBACK
 firmiana-tests/devbuild/** : devbuild     # DEV-1; devself needs fixedpoint: full runs only
 firmiana-tests/tcc/** : tcc     # ANN-tcc
@@ -291,7 +292,8 @@ firmiana-tests/acc/** firmiana-tests/arr/** firmiana-tests/bits/** firmiana-test
 firmiana-tests/consts/** firmiana-tests/consts64/** firmiana-tests/dbg/** firmiana-tests/dict/** firmiana-tests/eqcmp/** firmiana-tests/eqfun/** : @prog
 firmiana-tests/evo/** firmiana-tests/fib/** firmiana-tests/groups/** firmiana-tests/grow1/** firmiana-tests/grow2/** firmiana-tests/grow3/** firmiana-tests/grow4/** firmiana-tests/grow5/** : @prog
 firmiana-tests/indirectbytes/** firmiana-tests/indirectjson/** firmiana-tests/indirectregex/** firmiana-tests/init/** firmiana-tests/init2/** : @prog
-firmiana-tests/initlazy/** firmiana-tests/inl/** firmiana-tests/jsondeep/** firmiana-tests/jsondeep1m/** firmiana-tests/known*/** : @prog
+firmiana-tests/initlazy/** firmiana-tests/inl/** firmiana-tests/jsondeep/** firmiana-tests/jsondeep1m/** : @prog
+firmiana-tests/known*/** : @prog known
 firmiana-tests/rcalias/** firmiana-tests/rcroots/** : @prog
 firmiana-tests/reusetree/** : @prog     # REUSE-2 2a
 firmiana-tests/slots/** : rcfaults     # CLO-RET 2
