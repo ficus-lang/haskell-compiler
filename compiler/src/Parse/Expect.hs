@@ -103,7 +103,13 @@ repair source =
         (before, rest) = BS.splitAt from text
         (inside, after) = BS.splitAt (to - from) rest
       in
-      BS.concat [ before, BS.map (\c -> if c == 0x0A then c else 0x20) inside, after ]
+      BS.concat [ before, spaces inside, after ]
+
+    spaces text =
+      let n = lineEnd text 0
+      in
+      if n >= BS.length text then BS.replicate n 0x20
+      else BS.concat [ BS.replicate n 0x20, BS.take 1 (BS.drop n text), spaces (BS.drop (n + 1) text) ]
 
 
 -- | the line of the first text that begins like a pragma, wherever it is: also in a comment or a string
