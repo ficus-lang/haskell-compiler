@@ -52,7 +52,10 @@ import Firmiana.Mono.CapsInc (CapsIdx, capsEqual, capsIdx, markChanged, syncCaps
 import Firmiana.Mono.Free (captures, patVars, usedAndBound)
 import Firmiana.Mono.Ir
 import Firmiana.Mono.KnownCaps
+import Firmiana.Mono.KnownFault (knownFault)
 import Firmiana.Mono.KnownIter
+import Firmiana.Mono.KnownOwners (settleOwners)
+import Firmiana.Mono.KnownScope (bindCaptured, ownerIn)
 
 
 knownOn :: () -> Bool
@@ -223,20 +226,21 @@ builders byId = grow direct
 
 -- | the pass and its counters (empty when the pass is off)
 knownRun :: MProgram -> (Either [String] MProgram, [(String, Int)])
-knownRun prog
-  | not (knownOn ()) = (Right prog, [])
+knownRun prog0
+  | not (knownOn ()) = (Right prog0, [])
   | otherwise = (if null errs then Right prog { mpClones = if safe then out else clones } else Left errs,
                  Map.toList (sStats st) ++ [ ("closed-check-fallback", 1) | not safe ])
   where
     -- the safety net: a result that is not closed (checkClosed) is never used, the program goes on as it was (with FIRMIANA_KNOWN_CHECK=1 it is an error)
     safe = checkOn || null (checkClosed (iMain info) clones out)
-    clones = mpClones prog
+    (clones, caps0) = settleOwners (captures (mpClones prog0)) (maybe [] pure (mpMain prog0) ++ Map.elems (mpMembers prog0)) (mpClones prog0)
+    prog = prog0 { mpClones = clones }
     byId0 = Map.fromList [ (mdClone d, d) | d <- clones ]
-    caps0 = captures clones
     info = mkInfo prog caps0
     start = St 0 (1 + maximum (0 : [ n | d <- clones, let CloneId n = mdClone d ])) Map.empty byId0 [] [] Map.empty Map.empty Map.empty
               caps0 Map.empty 0 [] Map.empty (CloneId 0) Map.empty Map.empty Map.empty Map.empty Set.empty Map.empty Set.empty (capsIdx clones)
-    ((out, testErrs), st) = runState go start
+    ((out0, testErrs), st) = runState go start
+    out = knownFault clones out0     -- tests only
     go =
       do  terrs <- if copyTestOn then copyTest byId0 (sCaps start) clones else return []
           rounds info 1
@@ -457,7 +461,8 @@ spineParam c ps p = all go
 
 
 -- `case G of ..` with G a static spine: the branch that matches, with the head and tail variables replaced (the head by the function, the
--- tail by the static value of the rest of the list). Only the patterns that `spineParam` admits.
+-- tail by the static value of the rest of the list; a variable that a lifted clone captures also stays bound, KNOWN-OWN). Only the patterns
+-- that `spineParam` admits.
 spineCase :: Info -> MExpr -> [(MPat, MExpr)] -> K (Maybe MExpr)
 spineCase info s bs
   | not spineOn || not (all admitted bs) = return Nothing
@@ -473,7 +478,7 @@ spineCase info s bs
                     (PCons h t, f : _) ->
                       do  tl <- case mpNode t of { PVar v -> fmap (\a -> [(v, a)]) (tailValue g s); _ -> return [] }
                           let hs = case mpNode h of { PVar v -> [(v, MExpr (mpRep h) (MGlobal f))]; _ -> [] }
-                          return (Just (substLocals (Map.fromList (hs ++ tl)) b))
+                          return (Just (bindCaptured (sCaps st) (hs ++ tl) (substLocals (Map.fromList (hs ++ tl)) b)))
                     _ -> return (Just b)
         _ -> return Nothing
   where
@@ -1199,7 +1204,7 @@ copyFamilyWith classFree limit byId caps sub root newOwner =
                                        , Map.fromList [ (n, BRen) | n <- names ] ]
                    cp x = copyExpr (base x) rn idm
                    params x = [ (rn n, c) | (n, c) <- mdParams x ]
-                   owner o = if o == root then newOwner else Map.findWithDefault newOwner o idm
+                   owner = ownerIn byId root newOwner idm
                    copyDef x c =
                      x { mdClone = c, mdParams = params x, mdBody = fmap (cp x) (mdBody x), mdLifted = fmap owner (mdLifted x)
                        , mdOwn = [], mdTwin = Nothing, mdCapsOwned = False, mdInit = Nothing, mdNeeds = [] }

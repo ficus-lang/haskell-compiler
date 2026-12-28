@@ -130,7 +130,12 @@ cteProgram opts outs prog =
       results = Map.fromList [ (mdClone (oDef o), v) | o <- outs, Right v <- [oResult o] ]
       start = 1 + maximum (0 : [ n | d <- clones, let CloneId n = mdClone d ])
       (revOut, _, _, notes) = List.foldl' (visit cx results) ([], 0, start, []) clones
-  in (prog { mpClones = reverse revOut }, reverse notes)
+      out = reverse revOut
+      -- verify mode: the clones lifted out of an initialiser belong to the copy that keeps it (KNOWN-OWN: they find their captured variables there)
+      copies = Set.fromList [ mdClone d | d <- out, coVerify opts, isVerifyCopy d ]
+      keeper = Map.fromList [ (mdClone d, c) | not (Set.null copies), d <- out, c <- mdNeeds d, Set.member c copies ]
+      adopt d = d { mdLifted = fmap (\o -> Map.findWithDefault o o keeper) (mdLifted d) }
+  in (prog { mpClones = if Map.null keeper then out else map adopt out }, reverse notes)
   where
     visit cx results (acc, tmp, next, notes) d =
       case Map.lookup (mdClone d) results of

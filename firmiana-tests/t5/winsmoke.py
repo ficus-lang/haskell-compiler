@@ -16,7 +16,7 @@ commands (WIN-D4a) `install`, `diff` and `bump` (pkgcmds.py) with the same site;
 gitpkg   (REG-R1) gitpkgcmds.py: install and make with packages from git (git.exe a stand-in that runs Linux git): text, firmiana.lock and the
          cached trees equal to the Linux compiler's, so the tree hashes are the same on Windows (all cases, also with --short)
 gui      (WIN-D4c) `gui run` and `gui pack` with a fake host for Windows (wingui.py), `make --output=NAME.gui` without --target; --real DIR: apps made with the host's files
-native   winnative.py: programs built (which compiler, which name), run and tested by fmn.exe
+native   winnative.py: programs built (which compiler, which name), run and tested by fmn.exe; built again after a refusal (CHECK-FALLBACK)
 repl     (WIN-D4b-4) winrepl.py: node.exe through PATH, scripts on a pipe against the Linux compiler, a console typed at (wincon.c)
 reactor  (WIN-D4b-4) winreactor.py: requests against the Linux reactor, the Windows path rules, both loopback addresses, a port in use, Ctrl+C
 --short (the gate step, winself.py): hello, and one program in the folder with a space; three programs that do not compile; one bad

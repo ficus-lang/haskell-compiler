@@ -11,6 +11,7 @@ and output) and must report at least MIN_SITES unswitched calls.
 usage: run.py --elm BIN --safe SAFE --elm-home DIR [--ref ELM0193] [--golden] [--only a,b]
 """
 import argparse, os, re, subprocess, sys, tempfile
+os.environ["FMN_STRICT_CHECKS"] = "1"      # CHECK-FALLBACK: a program that a checker refuses is an error
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "iter"))

@@ -10,6 +10,7 @@ Written by the review session (docs/review/REVIEW-1.md); adopted in FIX1 (docs/S
 H is the ELM_HOME with elm/core (a copy of elm-home-difftest/0.19.3 is fine). A failing seed is kept as DIR/seedN.fmn with the reason
 in a comment; the exit status is 1 when any program was flagged. Serial, about 1.3 s per program."""
 import argparse, os, random, subprocess, sys, shutil, tempfile
+os.environ["FMN_STRICT_CHECKS"] = "1"      # CHECK-FALLBACK: a program that a checker refuses is an error
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import libshape                                           # H16 W3 fix: library functions with known function arguments inside a worker
 

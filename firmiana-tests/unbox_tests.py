@@ -7,6 +7,7 @@ identical in both settings.
 
   python3 firmiana-tests/unbox_tests.py --elm bin/elmficNN --elm-home H [--only known14,known16]"""
 import argparse, os, re, shutil, subprocess, sys, tempfile
+os.environ["FMN_STRICT_CHECKS"] = "1"      # CHECK-FALLBACK: a program that a checker refuses is an error
 HERE = os.path.dirname(os.path.abspath(__file__))
 RT = os.path.join(HERE, "..", "..", "targets", "c")
 sys.path.insert(0, HERE); import safepath  # noqa: E402

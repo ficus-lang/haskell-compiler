@@ -12,6 +12,7 @@ The faults (FIRMIANA_RC_MUTATE=oN, qN) are tested by firmiana-tests/rccheck_faul
 """
 import argparse, os, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
+os.environ["FMN_STRICT_CHECKS"] = "1"      # CHECK-FALLBACK: a program that a checker refuses is an error
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MOVES = {"mTuple": 1, "mSum": 2, "mCtor": 1, "mGet": 1, "mGetRef": 1, "mDefault": 1, "mRecord": 1, "mField": 2, "mNested": 1, "mCall": 1,

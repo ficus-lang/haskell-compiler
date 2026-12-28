@@ -1,4 +1,5 @@
 #!/bin/bash
+export FMN_STRICT_CHECKS=1     # CHECK-FALLBACK: a refused program is an error
 # mvloop.sh OUT N NET "RTS" BIN1 [BIN2 ...] : N rounds; each round compiles the known15 mutant 216 once with each binary
 # (interleaved), with the RTS options "RTS" (may be empty) and NET = online | offline (unshare -rn: no network).
 # A run counts as a crash when the output has no "rc check:"; its output and eventlog are kept in OUT/crash-*.

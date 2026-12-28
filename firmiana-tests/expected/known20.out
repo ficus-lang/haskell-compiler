@@ -1,0 +1,1 @@
+{ name = "Console", kernels = [("printRaw",Plain "_print"),("flushRaw",Plain "_flush"),("readLineRaw",With [("stdin.js",3)] "_In_readLine"),("readAllRaw",With [("stdin.js",3)] "_In_readAll")] }: ()

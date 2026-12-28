@@ -14,6 +14,7 @@
 The counters are in firmiana-tests/fbip_check.py (path-*), the threads in firmiana-tests/t1c3/src/T1c3Dict.fmn, the checker's fault in
 rccheck_faults.py (FIRMIANA_RC_MUTATE=dK), the random shapes in libshape.path_shape (rcfuzz). Last line: `borrowpath: N ok, M failures`."""
 import argparse, os, re, shutil, subprocess, sys, tempfile
+os.environ["FMN_STRICT_CHECKS"] = "1"      # CHECK-FALLBACK: a program that a checker refuses is an error
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "--", "timeout", "300"]

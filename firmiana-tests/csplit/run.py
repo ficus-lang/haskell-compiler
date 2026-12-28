@@ -165,6 +165,28 @@ def choice(a, home, root):
     return "FAIL" if bad else "same", "the choice of the C compiler", "\n".join(bad)
 
 
+def beside(a, home, root):
+    """KNOWN-OWN: FIRMIANA_SPLIT_C=1 with --output=x.c: x.c is the same as without it, x.parts/ makes the same program (t5/ccparts.py), and a
+    C compiler that fails stops ccparts.py"""
+    w = os.path.join(root, "beside"); shutil.copytree(os.path.join(TESTS, "fib"), w, ignore=shutil.ignore_patterns("elm-stuff"))
+    env = dict(os.environ, ELM_HOME=home, FIRMIANA_SPLIT_LIMIT="0"); env.pop("FIRMIANA_HOME", None); env.pop("FIRMIANA_SPLIT_C", None)
+    make = lambda c, e: sh([a.elm, "make", "src/Fibonacci.fmn", "--output=" + c], w, e, 300)
+    r1, r2 = make("one.c", env), make("x.c", dict(env, FIRMIANA_SPLIT_C="1"))
+    if r1[0] or r2[0]: return "FAIL", "the parts beside x.c", (r1[1] + r1[2] + r2[1] + r2[2])[-1500:]
+    parts = sorted(glob.glob(w + "/x.parts/*.c")); bad = []
+    if os.path.exists(w + "/one.parts"): bad.append("parts without the switch")
+    if not parts: bad.append("no parts")
+    if open(w + "/one.c").read() != open(w + "/x.c").read(): bad.append("x.c differs")
+    cc = "%s -O1 -w -ffp-contract=off -fno-math-errno" % a.cc
+    link = lambda c, files: sh([sys.executable, TESTS + "/t5/ccparts.py", "--cc=" + c, "--link=-lm -lpthread", "--out=prog", "--"] + files, w, env, 300)
+    r = link(cc, parts) if parts else (1, "", "")
+    one = sh(cc.split() + ["one.c", "-o", "prog1", "-lm", "-lpthread"], w, env, 300)
+    if r[0] or one[0] or sh(["./prog"], w, env, 40) != sh(["./prog1"], w, env, 40): bad.append("the programs differ: %s" % (r[1] + r[2])[-500:])
+    r = link(cc + " -include missing.h", parts)
+    if r[0] != 1 or "ccparts: exit" not in r[1]: bad.append("a C compiler that fails: exit %d" % r[0])
+    return "FAIL" if bad else "same", "the parts beside x.c", "; ".join(bad)
+
+
 def main():
     p = argparse.ArgumentParser(); p.add_argument("--elm", required=True); p.add_argument("--elm-home", required=True); p.add_argument("--cc", default="gcc")
     p.add_argument("--san", action="store_true"); p.add_argument("--plain", action="store_true", help="without the counters, which turn the page pool off"); p.add_argument("--refused", action="store_true", help="show them"); p.add_argument("--only", default=""); p.add_argument("--part", default="0/1", help="K/N: every Nth program"); p.add_argument("-j", type=int, default=2); a = p.parse_args()
@@ -175,7 +197,7 @@ def main():
         only = [x for x in a.only.split(",") if x]; k, n = map(int, a.part.split("/"))
         jobs = [(a, home, root, i, *x) for i, x in enumerate([(d, f, None) for d, f in programs(only)] + list(cases(only))) if i % n == k]
         with cf.ThreadPoolExecutor(a.j) as ex: results = list(ex.map(one, jobs))
-        results += [refusal(a, home, root), choice(a, home, root)]
+        results += [refusal(a, home, root), choice(a, home, root), beside(a, home, root)]
     for kind, name, more in results:
         if kind in ("FAIL", "whole", "varies") or a.refused and kind == "refused": print("%s %s %s" % (kind, name, more))
     c = collections.Counter(r[0] for r in results)

@@ -8,6 +8,7 @@ generator alone (no checker runs). --rc: for the nodes that only the Rc pass mak
   python3 firmiana-tests/range3r/tails.py --elm BIN --elm-home DIR"""
 import argparse, os, shutil, sys, tempfile
 import run as R
+os.environ["FMN_STRICT_CHECKS"] = "1"      # CHECK-FALLBACK: a program that a checker refuses is an error
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SAYS = "that Firmiana.Mono.Tail does not list"

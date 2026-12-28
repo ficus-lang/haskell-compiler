@@ -1,0 +1,21 @@
+module Page exposing (main)
+
+-- A page for firmiana-tests/checkfallback/run.py.
+
+import Browser
+import Html exposing (Html)
+import Html.Events
+
+
+type Msg
+    = Add
+
+
+view : List Int -> Html Msg
+view model =
+    Html.div [ Html.Events.onClick Add ] (List.map (\n -> Html.text (String.fromInt n)) model)
+
+
+main : Program () (List Int) Msg
+main =
+    Browser.sandbox { init = [ 1 ], update = \Add model -> List.length model :: model, view = view }

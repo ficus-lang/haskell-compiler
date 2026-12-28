@@ -9,6 +9,7 @@ opposite order).
   names     two strings with one C name stop the compiler (FIRMIANA_SHORT_NAMES=1); a program whose variables are called rc_000, rc_001, ..
 """
 import argparse, concurrent.futures as cf, os, re, shutil, subprocess, sys, tempfile
+os.environ["FMN_STRICT_CHECKS"] = "1"      # CHECK-FALLBACK: a program that a checker refuses is an error
 
 HERE = os.path.dirname(os.path.abspath(__file__)); TESTS = os.path.dirname(HERE); ROOT = os.path.dirname(TESTS)
 COUNTS = ["1", "2", "8", "16", "16r"]

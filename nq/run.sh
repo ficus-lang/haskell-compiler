@@ -6,6 +6,7 @@
 # A started job is moved to running/ (no second runner takes it). Never pushes; never writes the worktree's tracked files (a
 # build step writes only its ignored dist-newstyle).
 set -u
+export FMN_STRICT_CHECKS=1     # CHECK-FALLBACK: in every job a program that an internal checker refuses is an error
 NQ=${NQ_DIR:-$(cd "$(dirname "$0")" && pwd)}
 LOCK=${NQ_LOCK:-${CLAUDE_CODE_TMPDIR:-/tmp}/ficcus-gates.lock}   # the same expression as gates.sh
 POLL=${NQ_POLL:-60}; DEADLINE=; ONCE=

@@ -71,6 +71,7 @@ mostly wait for each other); the results are taken in site order and the batch p
 counts and the sample (the random numbers are drawn in the same order) are those of the serial run (-j 1)."""
 import argparse, os, random, subprocess, sys, shutil, tempfile
 from concurrent.futures import ThreadPoolExecutor
+os.environ["FMN_STRICT_CHECKS"] = "1"      # CHECK-FALLBACK: a program that a checker refuses is an error
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SPLIT = ["e1p/H1Helper", "e1p/H2HelperFull", "e1p/H3CallerLive", "e1p/H4TwoLevel", "e1p/H5Nested", "e1p/H6DictUpd", "e1p/H7Closure", "effects/G17b",

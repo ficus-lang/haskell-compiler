@@ -13,6 +13,7 @@
 """
 import argparse, os, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
+os.environ["FMN_STRICT_CHECKS"] = "1"      # CHECK-FALLBACK: a program that a checker refuses is an error
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TAKES = ["yAfter", "yCell", "yEmpty", "yField", "yLet", "yLiteral", "yNested", "yNode", "yPaths", "yRow"]

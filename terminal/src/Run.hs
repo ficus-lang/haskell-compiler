@@ -15,6 +15,7 @@ import qualified System.Directory as Dir
 import qualified System.IO as IO
 import qualified System.Process as Proc
 
+import qualified CheckFallback
 import qualified CommandIO
 import qualified Make
 import qualified Native
@@ -54,11 +55,17 @@ run progArgs path (Flags debug optimize cc) =
                         _ <- E.try (Dir.removeDirectoryRecursive (NativeSplit.partsDir cFile)) :: IO (Either E.IOException ())     -- CS-2
                         return ()
                   Nothing -> return ()
-      code <- flip E.finally cleanup $
-        do  CommandIO.toStderr (Make.run [path] (Make.Flags debug optimize (Just (Make.Exe exe False)) Nothing Nothing False False cc Nothing Nothing Nothing False False False False))
-            Proc.withCreateProcess ((Proc.proc exe progArgs) { Proc.delegate_ctlc = True })
-              (\_ _ _ p -> Proc.waitForProcess p)
-      CommandIO.exitAsProgram code
+      result <- flip E.finally cleanup $
+        do  refused <- CommandIO.toStderr (Make.runOnce [path] (Make.Flags debug optimize (Just (Make.Exe exe False)) Nothing Nothing False False cc Nothing Nothing Nothing False False False False))
+            case refused of
+              Just again -> return (Left again)
+              Nothing ->
+                do  CheckFallback.leave
+                    Right <$> Proc.withCreateProcess ((Proc.proc exe progArgs) { Proc.delegate_ctlc = True })
+                                (\_ _ _ p -> Proc.waitForProcess p)
+      case result of
+        Left again -> Make.restart again     -- CHECK-FALLBACK: the whole command, here where stdout is the program's
+        Right code -> CommandIO.exitAsProgram code
 
 
 removeQuietly :: FilePath -> IO ()

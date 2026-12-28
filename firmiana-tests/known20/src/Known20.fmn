@@ -1,0 +1,45 @@
+module Known20 exposing (main)
+
+-- KNOWN-OWN: a top level value that is evaluated at compile time (Cte) and whose initialiser had a lambda with a captured variable (`chunk`).
+-- The lambda is dead and its variable is gone. Output equals Elm 0.19.3.
+
+
+
+type Kernel
+    = Plain String
+    | With (List ( String, Int )) String
+
+
+type alias Overlay =
+    { name : String, kernels : List ( String, Kernel ) }
+
+
+io : String -> List String -> Overlay
+io name externs =
+    { name = name, kernels = List.map (\k -> ( k ++ "Raw", Plain ("_" ++ k) )) externs }
+
+
+console : Overlay
+console =
+    let
+        chunk =
+            ( "stdin.js", 3 )
+
+        o =
+            io "Console" [ "print", "flush" ]
+    in
+    { o | kernels = o.kernels ++ List.map (\k -> ( k ++ "Raw", With [ chunk ] ("_In_" ++ k) )) [ "readLine", "readAll" ] }
+
+
+result : () -> String
+result _ =
+    (Debug.toString console)
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( Debug.log (result ()) (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

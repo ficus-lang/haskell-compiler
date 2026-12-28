@@ -33,6 +33,8 @@ con	System.FileLock	Exclusive	-	Kernel.IO.Exclusive	SharedExclusive
 #
 # --- the program: arguments, environment, system
 value	GHC.Internal.System.Environment	getArgs	-	Kernel.IO.getArgs	IO (List String)
+value	GHC.Internal.Environment	getFullArgs	-	Kernel.IO.getFullArgs	IO (List String)
+value	GHC.Internal.System.Mem	performMajorGC	-	Kernel.IO.performMajorGC	IO ()
 value	GHC.Internal.System.Environment	lookupEnv	-	Kernel.IO.lookupEnv	String -> IO (Maybe String)
 value	GHC.Internal.System.Environment	setEnv	-	Kernel.IO.setEnv	String -> String -> IO ()
 value	GHC.Internal.System.Environment.ExecutablePath	getExecutablePath	-	Kernel.IO.getExecutablePath	IO String

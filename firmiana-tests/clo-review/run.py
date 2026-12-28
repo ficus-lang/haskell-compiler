@@ -8,6 +8,7 @@ Each .elm program: the output of Elm 0.19.3 under node is the reference (with `R
 wasmtime (WASI_SDK_PATH; not the program with ports). Const, Consts and Switch are findings 1 and 3, repaired in CLO-FIX1; Tails and deep/Deep.elm finding 2. Gate step clorev.
 Run it inside one systemd-run scope with a memory limit. Last line: `clo-review: N ok, M failures`."""
 import argparse, concurrent.futures as cf, glob, os, re, shutil, subprocess, sys, tempfile
+os.environ["FMN_STRICT_CHECKS"] = "1"      # CHECK-FALLBACK: a program that a checker refuses is an error
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SW = ["NO_CLORET", "NO_CLOSLOTS", "NO_UNBOXC", "NO_INLINEMATCH", "NO_KNOWN_CAPS"]

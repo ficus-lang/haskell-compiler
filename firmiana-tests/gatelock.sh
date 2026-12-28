@@ -17,6 +17,7 @@
 #   GATES_MINFREE_GB   GB of MemAvailable a step waits for (default 8)
 #   GATES_NOLOCK=1     no step locks (a private machine)
 #   GATES_MEMLOG=FILE  sample the RSS sum of the run's processes once a second; at each step end append "step peak_MB seconds"
+export FMN_STRICT_CHECKS=1     # CHECK-FALLBACK: for the steps, and for CMD of `run`
 GL_DIR=${CLAUDE_CODE_TMPDIR:-/tmp}
 GL_RW=$GL_DIR/ficcus-gates.lock
 GL_D=$GL_DIR/ficcus-gates.d
