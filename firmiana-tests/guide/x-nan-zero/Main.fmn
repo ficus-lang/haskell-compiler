@@ -1,0 +1,28 @@
+module Main exposing (main)
+
+
+isZero : Float -> Bool
+isZero x =
+    x == 0
+
+
+report : () -> ()
+report _ =
+    let
+        -- zero is 0, but the compiler cannot work that out before the program runs
+        zero =
+            toFloat (String.length "")
+
+        nan =
+            zero / zero
+    in
+    Debug.log "isNaN, isZero" ( isNaN nan, isZero nan ) |> always ()
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( report (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
