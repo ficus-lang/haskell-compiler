@@ -397,7 +397,6 @@ executable fmn
         Firmiana.Mono.Eval.Vectors
         Firmiana.Mono.Eval.Higher
         Firmiana.Mono.Cte
-        Firmiana.Mono.CteOrphans
         Firmiana.Mono.CteStrings
         Firmiana.Mono.Eval.Charge
         Firmiana.Mono.Eval.Value
@@ -458,6 +457,7 @@ executable fmn
         Firmiana.Mono.KnownAlt
         Firmiana.Mono.KnownCaps
         Firmiana.Mono.KnownFault
+        Firmiana.Mono.KnownOwners
         Firmiana.Mono.KnownScope
         Firmiana.Mono.Recipe
         Firmiana.Mono.KnownIter

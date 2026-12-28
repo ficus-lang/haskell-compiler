@@ -54,6 +54,7 @@ import Firmiana.Mono.Ir
 import Firmiana.Mono.KnownCaps
 import Firmiana.Mono.KnownFault (knownFault)
 import Firmiana.Mono.KnownIter
+import Firmiana.Mono.KnownOwners (settleOwners)
 import Firmiana.Mono.KnownScope (bindCaptured, ownerIn)
 
 
@@ -225,16 +226,16 @@ builders byId = grow direct
 
 -- | the pass and its counters (empty when the pass is off)
 knownRun :: MProgram -> (Either [String] MProgram, [(String, Int)])
-knownRun prog
-  | not (knownOn ()) = (Right prog, [])
+knownRun prog0
+  | not (knownOn ()) = (Right prog0, [])
   | otherwise = (if null errs then Right prog { mpClones = if safe then out else clones } else Left errs,
                  Map.toList (sStats st) ++ [ ("closed-check-fallback", 1) | not safe ])
   where
     -- the safety net: a result that is not closed (checkClosed) is never used, the program goes on as it was (with FIRMIANA_KNOWN_CHECK=1 it is an error)
     safe = checkOn || null (checkClosed (iMain info) clones out)
-    clones = mpClones prog
+    (clones, caps0) = settleOwners (captures (mpClones prog0)) (maybe [] pure (mpMain prog0) ++ Map.elems (mpMembers prog0)) (mpClones prog0)
+    prog = prog0 { mpClones = clones }
     byId0 = Map.fromList [ (mdClone d, d) | d <- clones ]
-    caps0 = captures clones
     info = mkInfo prog caps0
     start = St 0 (1 + maximum (0 : [ n | d <- clones, let CloneId n = mdClone d ])) Map.empty byId0 [] [] Map.empty Map.empty Map.empty
               caps0 Map.empty 0 [] Map.empty (CloneId 0) Map.empty Map.empty Map.empty Map.empty Set.empty Map.empty Set.empty (capsIdx clones)

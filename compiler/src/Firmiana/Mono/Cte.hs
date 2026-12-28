@@ -52,7 +52,6 @@ import System.IO (hPutStrLn, stderr)
 
 import qualified Firmiana.DevBuild as DevBuild
 import Firmiana.Mono.Class (Class(..), Key(..), KeyPart(..))
-import Firmiana.Mono.CteOrphans (withoutOrphans)
 import Firmiana.Mono.CteStrings (addedBytes, sourceStrings)
 import Firmiana.Mono.Eval (Outcome(..), budgetsFromEnv, evalValues, outcomeLines)
 import Firmiana.Mono.Eval.Value (Value(..))
@@ -122,13 +121,7 @@ digits s =
 -- THE PASS
 
 
--- | what is made so far: the clones (last first), the next temporary, the next free clone id, the lines (last first), and the values that were
--- replaced, with the copy that keeps the initialiser in verify mode
-data Out = Out [MDef] Int Int [String] (Map.Map CloneId (Maybe CloneId))
-
-
--- | the program with every value that finished (and is worth it) replaced by its residual, and the lines of the decisions. The lifted clones that
--- lost their scope with an initialiser go too (KNOWN-OWN: Firmiana.Mono.CteOrphans)
+-- | the program with every value that finished (and is worth it) replaced by its residual, and the lines of the decisions
 cteProgram :: CteOpts -> [Outcome] -> MProgram -> (MProgram, [String])
 cteProgram opts outs prog =
   let clones = mpClones prog
@@ -136,16 +129,20 @@ cteProgram opts outs prog =
              (Set.fromList [ mdClone d | d <- clones, mdKind d == Value, mdResult d == CRef ])
       results = Map.fromList [ (mdClone (oDef o), v) | o <- outs, Right v <- [oResult o] ]
       start = 1 + maximum (0 : [ n | d <- clones, let CloneId n = mdClone d ])
-      Out revOut _ _ notes replaced = List.foldl' (visit cx results) (Out [] 0 start [] Map.empty) clones
-      roots = maybe [] pure (mpMain prog) ++ Map.elems (mpMembers prog)
-  in (prog { mpClones = withoutOrphans (rCaps cx) replaced roots (reverse revOut) }, reverse notes)
+      (revOut, _, _, notes) = List.foldl' (visit cx results) ([], 0, start, []) clones
+      out = reverse revOut
+      -- verify mode: the clones lifted out of an initialiser belong to the copy that keeps it (KNOWN-OWN: they find their captured variables there)
+      copies = Set.fromList [ mdClone d | d <- out, coVerify opts, isVerifyCopy d ]
+      keeper = Map.fromList [ (mdClone d, c) | not (Set.null copies), d <- out, c <- mdNeeds d, Set.member c copies ]
+      adopt d = d { mdLifted = fmap (\o -> Map.findWithDefault o o keeper) (mdLifted d) }
+  in (prog { mpClones = if Map.null keeper then out else map adopt out }, reverse notes)
   where
-    visit cx results (Out acc tmp next notes replaced) d =
+    visit cx results (acc, tmp, next, notes) d =
       case Map.lookup (mdClone d) results of
-        Nothing -> Out (d : acc) tmp next notes replaced
+        Nothing -> (d : acc, tmp, next, notes)
         Just v ->
           case decide cx tmp d v of
-            Left why -> Out (d : acc) tmp next (("kept " ++ mdName d ++ ": " ++ why) : notes) replaced
+            Left why -> (d : acc, tmp, next, ("kept " ++ mdName d ++ ": " ++ why) : notes)
             Right (r, tmp', size) ->
               let d' = d { mdBody = Just r, mdNeeds = [] }
                   note = "residual " ++ mdName d ++ " " ++ show size
@@ -154,8 +151,8 @@ cteProgram opts outs prog =
                      -- the copy goes first (its initialiser runs where the value's did), and the value lists it in its needs, so that
                      -- no pass removes it as unreferenced (Known rule V makes a copy whose body is a closure an alias and drops it)
                      let copy = d { mdClone = CloneId next, mdName = mdName d ++ verifySuffix }
-                     in Out (d' { mdNeeds = [CloneId next] } : copy : acc) tmp' (next + 1) (note : notes) (Map.insert (mdClone d) (Just (CloneId next)) replaced)
-                   else Out (d' : acc) tmp' next (note : notes) (Map.insert (mdClone d) Nothing replaced)
+                     in (d' { mdNeeds = [CloneId next] } : copy : acc, tmp', next + 1, note : notes)
+                   else (d' : acc, tmp', next, note : notes)
     decide cx tmp d v =
       do  body <- maybe (Left "no body") Right (mdBody d)
           -- `Node t1 t1`: static data takes the body as it is and refers to the objects of t1; a residual would write them out again
