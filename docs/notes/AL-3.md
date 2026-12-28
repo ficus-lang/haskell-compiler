@@ -28,7 +28,7 @@ fewer than `FMN_LOOK_SLABS` = 4 slabs (4 MB) are not looked at. `-DFMN_LOOK_WALK
 |---|---|
 | a budget of 4096 objects over several walks | nql good; instructions of cfold +13%, unify +4.7%, lisp +3.9%: rejected |
 | a look every 16384 walks | own source +2.4% instructions, +4.2% cycles: it counts long cold lists too often |
-| no limit on slabs | cfold (10 MB) -29% cycles, but +7.4% instructions |
+| a limit of 2 slabs or of 1 (`FMN_LOOK_SLABS`; the two measure alike) | cfold 30 and cfold 100: -6.9% and -8.7% cycles, +1.32% and +1.75% instructions; no other program loses. Not worth it (the rule asked 15%): the limit stays 4 |
 
 ## Measurements (old = elmficINTEG37e's runtime; gcc -O2, one core, `FMN_WORKERS=0`)
 
