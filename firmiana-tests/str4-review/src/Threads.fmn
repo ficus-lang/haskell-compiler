@@ -54,14 +54,14 @@ huge k =
     grown 20 (String.repeat 230000 (String.fromInt k ++ "abcdefgh"))
 
 
-{-| the position cache holds the text while a view of it takes its block over -}
+{-| the position cache holds the text while a view of it takes its block over and the text moves in it -}
 index : Int -> String -> String -> String
 index n s acc =
     if n <= 0 then
         acc ++ s
 
     else
-        index (n - 1) (String.dropLeft 1 s ++ "é") (acc ++ String.slice (n + 50) (n + 52) s)
+        index (n - 1) ("€é" ++ String.dropLeft 1 s ++ "é") (acc ++ String.slice (n + 50) (n + 52) s)
 
 
 {-| what a receiver does with a message: every text is changed, and read again afterwards -}
@@ -100,18 +100,15 @@ use shared tiny p =
         g2 =
             String.join tiny (List.reverse p.l)
 
-        -- short texts: one that every process holds, one with two owners here, one that came alone in the message
+        -- short texts: one that every process holds, one with two owners here (the one that came alone in the message: `server`)
         mine =
             String.left (3 + modBy 9 p.k) shared
 
         h =
             List.foldl (\x acc -> acc ++ String.left 1 x) tiny p.l ++ List.foldl (\x acc -> acc ++ String.left 1 x) mine (p.v :: p.l)
-
-        i =
-            p.t ++ String.left 40 shared
     in
     modBy 1000003
-        (sum a + sum b + sum c + sum d + sum (Tuple.first e) + Tuple.second e + sum f + sum g + sum (String.concat rest) + sum g2 + sum h + sum i
+        (sum a + sum b + sum c + sum d + sum (Tuple.first e) + Tuple.second e + sum f + sum g + sum (String.concat rest) + sum g2 + sum h
             + sum mine + sum tiny + sum (String.concat p.l) + sum p.s + sum p.v + sum shared
         )
 
@@ -149,13 +146,33 @@ pack shared k =
             { s = String.left 30 s, v = String.left 250 t ++ "v", l = mk k :: grown 30 t :: List.map mk (List.range k (k + 5)), k = k, t = u }
 
 
+{-| t dies in the first step: in place only if nothing else holds it -}
+more : String -> Int -> String -> String
+more x n t =
+    if n <= 0 then
+        t
+
+    else
+        more x (n - 1) (t ++ x)
+
+
 server : String -> String -> Mailbox Pack -> Int -> Int -> Task Never Int
 server shared tiny box n acc =
     if n == 0 then
         Task.succeed acc
 
     else
-        Concurrent.receive box |> Task.andThen (\p -> server shared tiny box (n - 1) (modBy 1000003 (acc + use shared tiny p)))
+        Concurrent.receive box
+            |> Task.andThen
+                (\p ->
+                    let
+                        t =
+                            p.t
+                    in
+                    -- p dies with this function; the next one owns what it captured: a short text in a cell of another thread, with one owner
+                    Task.succeed (use shared tiny p)
+                        |> Task.andThen (\r -> server shared tiny box (n - 1) (modBy 1000003 (acc + r + sum (more shared 2 t))))
+                )
 
 
 worker shared tiny to k =
