@@ -4,10 +4,9 @@ effect module Concurrent where { command = MyCmd, subscription = MySub } exposin
     , channel, toAddress, listen, sendCmd
     )
 
-{-| Firmiana T1a (docs/T1-THREADING-DESIGN.md T1-D2 to T1-D6; docs/attach/T1A-NOTES.md): green processes with typed mailboxes on
-the scheduler of the run time: worker threads in native programs, one thread in JavaScript, WebAssembly and with tcc. Every
-operation is a `Task`; run them with `Task.perform` / `Task.attempt` from `init` or `update`, or inside a process. Importable from
-`.fmn` modules only.
+{-| Firmiana T1a (docs/T1-THREADING-DESIGN.md T1-D2 to T1-D6; docs/attach/T1A-NOTES.md): green processes with typed mailboxes on the scheduler
+of the run time: worker threads in native programs, one thread in JavaScript, WebAssembly and with tcc. Every operation is a `Task`; run them
+with `Task.perform` / `Task.attempt` from `init` or `update`, or inside a process. Importable from `.fmn` modules only.
 
     spawn         : run a task as a process; its result is `Done a`, its failure `Failed err`, a kill `Killed`
     spawnWith     : the same, the body gets its own `Mailbox` (only the body may receive from it)
