@@ -548,9 +548,7 @@ genericHelpMessage =
   \\n\
   \  :exit    Exit the REPL\n\
   \  :help    Show this information\n\
-  \  :reset   Clear all previous imports and definitions\n\
-  \\n\
-  \More info at " ++ D.makeLink "repl" ++ "\n"
+  \  :reset   Clear all previous imports and definitions\n"
 
 
 
