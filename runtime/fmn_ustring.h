@@ -3,7 +3,7 @@
    take a Char see whole characters. Strings are always valid UTF-8 (the heap object of fmn_base.h). Needs the
    closure runtime (fmn_word) and fmn_case.h, emitted only into programs that use one of the fmn_us_ functions. */
 
-typedef struct fmn_us_cell { fmn_hdr h; fmn_ref f0; fmn_ref f1; } fmn_us_cell;   /* a cons cell of a List String */
+typedef struct FMN_ALIAS fmn_us_cell { fmn_hdr h; fmn_ref f0; fmn_ref f1; } fmn_us_cell;   /* a cons cell of a List String */
 
 static uint32_t fmn_us_get(const unsigned char **p) {
   const unsigned char *s = *p;
@@ -349,7 +349,7 @@ static uint32_t fmn_us_clower(uint32_t c) {
 }
 
 /* String.fromList: the cells of a List Char hold the code point (uint32_t) and the tail */
-typedef struct fmn_us_ccell { fmn_hdr h; fmn_ref f1; uint32_t f0; } fmn_us_ccell;   /* a cons cell of a List Char: the reference first */
+typedef struct FMN_ALIAS fmn_us_ccell { fmn_hdr h; fmn_ref f1; uint32_t f0; } fmn_us_ccell;   /* a cons cell of a List Char: the reference first */
 static fmn_ref fmn_us_from_list(fmn_ref list) {
   int64_t total = 0;
   fmn_ref p;
@@ -367,7 +367,7 @@ static fmn_ref fmn_us_from_list(fmn_ref list) {
 
 /* ---- searching and splitting (UTF-8 byte comparison is the code point comparison; indexes count UTF-16 units) ---- */
 
-typedef struct fmn_us_icell { fmn_hdr h; fmn_ref f1; int64_t f0; } fmn_us_icell;   /* a cons cell of a List Int */
+typedef struct FMN_ALIAS fmn_us_icell { fmn_hdr h; fmn_ref f1; int64_t f0; } fmn_us_icell;   /* a cons cell of a List Int */
 
 static const char *fmn_us_memmem(const char *h, int64_t hl, const char *n, int64_t nl, int64_t from) {
   int64_t i;

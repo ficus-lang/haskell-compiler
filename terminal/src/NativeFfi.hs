@@ -29,6 +29,8 @@ import qualified System.Exit as Exit
 import qualified System.FilePath as FP
 import qualified System.Process as Proc
 
+import qualified CcFlags
+
 import qualified Firmiana.Manifest as Manifest
 import qualified FfiInclude
 import qualified FfiProject
@@ -107,7 +109,7 @@ compileShims root cFile compile debug cffi pcs =
           objDir = FP.dropExtension cFile ++ "-ffi"
           theirFlags = concatMap _pcCflags pcs ++ Manifest._cflags cffi
           shimFlags =
-            (if debug then ["-O0", "-g"] else ["-O2"])
+            (if debug then ["-O0", "-g"] else CcFlags.optimized)
             ++ map (("-I" ++) . absP) (Manifest._includeDirs cffi)
             ++ theirFlags
             ++ kit

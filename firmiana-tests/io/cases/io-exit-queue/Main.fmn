@@ -1,0 +1,32 @@
+module Main exposing (main)
+
+-- POST57-FIX: the processes that wait in the scheduler's queue behind the one that calls Cli.exit make no step (the last command of a batch runs
+-- first)
+
+import Cli
+import Console
+import Platform
+import Task
+
+
+update : () -> () -> ( (), Cmd () )
+update _ model =
+    ( model, Cmd.none )
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                ( ()
+                , Cmd.batch
+                    [ Task.perform identity (Console.printLine "queued: never")
+                    , Task.perform identity (Console.printLine "queued: never")
+                    , Task.perform identity (Console.printLine "queued: never")
+                    , Task.perform never (Console.printLine "last" |> Task.andThen (\_ -> Cli.exit 3))
+                    ]
+                )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

@@ -147,6 +147,7 @@ executable fmn
         Uninstall
         Make
         Native
+        CcFlags
         NativeFfi
         DevMode
         NativePopcnt
@@ -445,7 +446,9 @@ executable fmn
         Firmiana.Mono.Rc.MutateKeep
         Firmiana.Mono.Rc.MutateLate
         Firmiana.Mono.Rc.MutateToken
+        Firmiana.Mono.Rc.MutateSplit
         Firmiana.Mono.Rc.MutateTake
+        Firmiana.Mono.Rc.Owners
         Firmiana.Mono.Rc.TakeSet
         Firmiana.Mono.TakeCheck
         Firmiana.Mono.Rc.TokenCall

@@ -137,5 +137,6 @@ int main(int argc, char **argv) {
   keepcopy();
   fmn_us_release(); fmn_drop(none);
   printf("%s live %lu\n", fmn_live_objects == 0 ? "ok  " : "FAIL", (unsigned long)fmn_live_objects);
+  fflush(stdout);     /* Windows has no line buffering: the report of fmn_shutdown on stderr comes after these lines */
   return bad || fmn_live_objects != 0 || fmn_shutdown();
 }

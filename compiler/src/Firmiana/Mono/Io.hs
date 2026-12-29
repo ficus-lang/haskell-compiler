@@ -8,6 +8,7 @@ module Firmiana.Mono.Io
   , runnerRuntime
   , runnerUsed
   , ioJsRuntime
+  , exitJsRuntime
   , usesIo
   , bodyUsesIo
   , patchSched
@@ -78,6 +79,12 @@ runnerUsed hasFlags outPorts =
 ioJsRuntime :: String
 ioJsRuntime =
   $(embedFiles [ "runtime/fmn_io.js" ])
+
+
+-- | the chunk of Cli.exit (after runtime/fmn_io.js)
+exitJsRuntime :: String
+exitJsRuntime =
+  $(embedFiles [ "runtime/fmn_exit.js" ])
 
 
 -- | the prefix of the shims' symbols

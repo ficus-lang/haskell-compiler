@@ -321,7 +321,9 @@ io m text externs =
 
 cli :: JsOverlay
 cli =
-  io "Cli" Io.cliSource [ "exit", "arguments", "programName", "getEnv", "environment" ]
+  let o = io "Cli" Io.cliSource [ "arguments", "programName", "getEnv", "environment" ]
+  -- the exit is a chunk: a program that uses Console alone keeps its JavaScript
+  in o { joKernels = ("exitRaw", RuntimeWith [("fmn_exit.js", Io.exitJsRuntime, [])] "_FmnIo_exit") : joKernels o }
 
 
 console :: JsOverlay

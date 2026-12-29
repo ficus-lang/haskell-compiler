@@ -29,6 +29,8 @@ import qualified System.Exit as Exit
 import qualified System.FilePath as FP
 import qualified System.Process as Proc
 
+import qualified CcFlags
+
 import Terminal (Parser(..))
 import qualified WasmReactor
 import qualified WasmSize
@@ -191,7 +193,7 @@ precheck =
 wasmFlags :: FilePath -> Bool -> [String]
 wasmFlags sysroot debug =
   [ "--target=wasm32-wasip1", "--sysroot=" ++ sysroot
-  , "-std=c99", "-ffp-contract=off", "-fno-math-errno" ] ++ (if debug then ["-O0", "-g"] else ["-O2", "-fno-jump-tables"]) ++
+  , "-std=c99", "-ffp-contract=off", "-fno-math-errno" ] ++ (if debug then ["-O0", "-g"] else CcFlags.optimized ++ ["-fno-jump-tables"]) ++
   [ "-DFMN_NO_BIG_STACK" ]
 
 

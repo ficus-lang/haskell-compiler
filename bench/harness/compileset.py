@@ -46,7 +46,7 @@ import rowfail
 T5 = os.path.join(REPO, "firmiana-tests", "t5")
 
 # SET AT THE MERGE: the self-hosted twin of the BIN that is timed (bin/BUILDS.txt).
-PINNED = os.path.join(WORK, "bin", "elmficINTEG39-self")
+PINNED = os.path.join(WORK, "bin", "elmficALIAS1-self")
 HOME_SRC = os.path.join(WORK, "elm-home-difftest", "0.19.3")
 HOME_APPS = os.path.join(WORK, "elm-home-difftest-apps", "0.19.3")     # the packages of the corpus applications
 CC_STD = fmnflags.STD     # a case with "std": [] is built without

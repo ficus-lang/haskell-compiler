@@ -1,0 +1,32 @@
+port module Main exposing (main)
+
+-- POST57-FIX: a worker that node starts (harness.js), which sends into a port after Cli.exit: `update` is not called again
+
+import Cli
+import Console
+import Platform
+import Task
+
+
+port input : (String -> msg) -> Sub msg
+
+
+update : String -> Int -> ( Int, Cmd String )
+update msg n =
+    let
+        _ =
+            Debug.log "update" msg
+    in
+    if msg == "stop" then
+        ( n, Task.perform never (Console.printLine "last" |> Task.andThen (\_ -> Cli.exit 3)) )
+
+    else if msg == "printed" then
+        ( n + 1, Cmd.none )
+
+    else
+        ( n, Task.perform (\_ -> "printed") (Console.printLine ("got " ++ msg)) )
+
+
+main : Program () Int String
+main =
+    Platform.worker { init = \_ -> ( 0, Cmd.none ), update = update, subscriptions = \_ -> input identity }

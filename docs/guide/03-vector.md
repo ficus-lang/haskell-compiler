@@ -241,7 +241,7 @@ compile it:
 
 ```sh
 fmn make src/Main.fmn --output=main.c
-gcc -std=c99 -O2 -ffp-contract=off -DFMN_STATS main.c -o main -lm
+gcc -std=c99 -O2 -fno-strict-aliasing -ffp-contract=off -DFMN_STATS main.c -o main -lm
 ./main
 ```
 

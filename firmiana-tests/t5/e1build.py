@@ -5,7 +5,7 @@ T5-E1: the whole compiler, translated, as a native executable (make, init, run a
 Steps (--from skips the earlier ones; their files must be in WORK):
   translate  t5 translate --subset all, with lib/ and kernel/ (as pilots.firmiana)
   c          FIRMIANA make src/Terminal/SelfMain.fmn --output=firmiana-e1.c (FIRMIANA_SELFHOST=1, an ELM_HOME with elm/bytes)
-  gcc        gcc LEVEL -ffp-contract=off -fno-math-errno firmiana-e1.c kernel/*.c WORK/t5_assets.c -lm -lpthread -lz -lcurl -> WORK/project/firmiana-e1
+  gcc        gcc LEVEL, the flags of ccflags.py, firmiana-e1.c kernel/*.c WORK/t5_assets.c -lm -lpthread -lz -lcurl -> WORK/project/firmiana-e1
              KNOWN-OWN: the C in several files (the step c writes them beside firmiana-e1.c: FIRMIANA_SPLIT_C=1), at most 4 compilers at a
              time (FIRMIANA_CC_JOBS; ccparts.py); the peak is that of all of them together. --one-file or E1_ONE_FILE=1: as one file.
              LEVEL: -O2 in several files (-O1 there costs 3% more instructions than one file), -O1 as one file; the level and the
@@ -23,7 +23,7 @@ import kernels
 sys.path.insert(0, TOOL)
 import assets
 sys.path.insert(0, HERE)
-import buildstamp
+import buildstamp, ccflags
 
 STEPS = ["translate", "c", "gcc"]
 
@@ -61,7 +61,7 @@ def built_as(project, level, one_file=ONE_FILE):
 def compile_command(project, level, extra, assets_c, one_file=ONE_FILE):
     """the command that makes firmiana-e1 in `project`, of the parts of firmiana-e1.c (or that file), the kernels and the pages' files.
     No parts is an error, not one file without a word"""
-    cc = ["gcc", level, "-w", "-ffp-contract=off", "-fno-math-errno"] + extra + ["-I" + os.path.join(ROOT, "runtime")]
+    cc = ["gcc", level, "-w"] + ccflags.GENERATED_C + extra + ["-I" + os.path.join(ROOT, "runtime")]
     own, libs = kernels.sources() + [assets_c], ["-lm", "-lpthread", "-lz", "-lcurl"]
     if one_file: return cc + ["firmiana-e1.c"] + own + ["-o", "firmiana-e1"] + libs
     parts = sorted(glob.glob(os.path.join(project, "firmiana-e1.parts", "*.c")))
