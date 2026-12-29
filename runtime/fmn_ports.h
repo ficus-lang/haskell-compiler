@@ -537,7 +537,7 @@ static int fmn_pd_refuse(const char *prefix, const char *desc, fmn_ref v) {
 /* ---- Array payloads (D6): Elm's Array.fromList and a walk of the tree (elm/core 1.0.5 Array.elm: branchFactor 32, shiftStep 5;
         Node = SubTree (tag 0) | Leaf (tag 1)) ---- */
 
-typedef struct { fmn_hdr h; fmn_ref r0; } fmn_port_node;
+typedef struct FMN_ALIAS { fmn_hdr h; fmn_ref r0; } fmn_port_node;
 
 static fmn_ref fmn_port_node_new(uint16_t tag, fmn_ref arr) {
   fmn_port_node *n = (fmn_port_node *)fmn_alloc(sizeof(fmn_port_node), tag, 1);

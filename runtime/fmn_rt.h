@@ -63,6 +63,17 @@ static void fmn_popcnt_check(void) {
 #  define FMN_NOINLINE
 #endif
 
+/* ALIAS-1: a struct type of the runtime that is a second type for an object which the generated code (or another part of the runtime) writes
+   or reads through its own type: a closure is an fmn_k_* and an fmn_clo, a list cell an fmn_o_* and an fmn_us_cell. C lets a compiler
+   assume that accesses through two unrelated struct types never meet; gcc -O2 did (a crash). An access through a type with this mark
+   may meet any other, so one mark per pair is enough: it goes to the runtime's type. Every new type of this kind needs it (gate step
+   `alias`). TinyC does no such analysis: empty. `fmn make` passes -fno-strict-aliasing as well (terminal/src/CcFlags.hs). */
+#if (defined(__GNUC__) || defined(__clang__)) && !defined(__TINYC__)
+#  define FMN_ALIAS __attribute__((may_alias))
+#else
+#  define FMN_ALIAS
+#endif
+
 /* cls: allocation size class in 8 byte units (0 = plain malloc), so a free needs no size */
 typedef struct fmn_hdr { uint32_t rc; uint16_t tag; uint8_t nptr; uint8_t cls; } fmn_hdr;
 typedef fmn_hdr *fmn_ref;
@@ -159,7 +170,7 @@ typedef struct fmn_code { void (*fn)(void); unsigned arity; void (*own)(void); u
 typedef struct fmn_code { void (*fn)(void); unsigned arity; unsigned rsig; void (*fnr)(void); } fmn_code;
 #define FMN_CODE_OWN0
 #endif
-typedef struct fmn_clo { fmn_hdr h; const fmn_code *code; } fmn_clo;
+typedef struct FMN_ALIAS fmn_clo { fmn_hdr h; const fmn_code *code; } fmn_clo;
 typedef struct fmn_pap { fmn_hdr h; const fmn_code *code; fmn_ref fun; uint32_t mask; uint32_t nargs; fmn_word args[]; } fmn_pap;
 FMN_STATIC_ASSERT(sizeof(fmn_word) == 8, word_size);
 FMN_STATIC_ASSERT(offsetof(fmn_clo, code) == 8, clo_code);       /* the code pointer right after the header (the generic drop skips it) */
@@ -496,13 +507,19 @@ static inline FMN_ALWAYS_INLINE void *fmn_alloc(size_t bytes, uint16_t tag, uint
 static FMN_UNUSED FMN_NOINLINE void *fmn_alloc_cold(size_t bytes, uint16_t tag, uint16_t nptr) { return fmn_alloc(bytes, tag, nptr); }
 
 /* S4 reuse: an object built in the cell of a token (the cell of a unique object that was taken apart, of the same size class), or a fresh
-   one when the token is NULL (the cell was shared). The class check makes a wrong pairing a miss, never a heap overflow. */
+   one when the token is NULL (the cell was shared). The class check makes a wrong pairing a miss, never a heap overflow.
+   ALIAS-1: the new object may have another struct type than the old one. gcc keeps the order of the reads of the old fields and the stores
+   of the new ones: it uses the types only to pass a read over an earlier store, never a store over a read or another store. clang promises no
+   such thing, so its builds need -fno-strict-aliasing. FMN_NO_REUSE (firmiana-tests/alias): every token is freed, for TypeSanitizer. */
 static inline FMN_ALWAYS_INLINE void fmn_free_obj(void *o);
 static inline FMN_ALWAYS_INLINE void *fmn_reuse(void *tok, size_t bytes, uint16_t tag, uint16_t nptr) {
   if (tok != NULL) {
     size_t c = (bytes + 7) >> 3;
     fmn_hdr *h = (fmn_hdr *)tok;
     if (c < 2) c = 2;
+#ifdef FMN_NO_REUSE
+    c = 0;                                              /* the class of no token */
+#endif
     if (h->cls == c) {
       h->rc = 1; h->tag = tag; h->nptr = (uint8_t)nptr;
       FMN_STAT(fmn_n_reuse_hit++);
@@ -567,7 +584,7 @@ FMN_STATIC_ASSERT(offsetof(fmn_vec, data) == 32 && offsetof(fmn_vector, data) ==
    So the text is always reached through `data`, and no size or address of it follows from the address of the object. `spent` belongs to
    the copy rule of runtime/fmn_strview.h. */
 typedef struct fmn_string { fmn_hdr h; int64_t len; int64_t units; char *data; char bytes[]; } fmn_string;   /* byte length, length in UTF-16 units (STR-2) */
-typedef struct fmn_strview { fmn_hdr h; int64_t len; int64_t units; char *data; fmn_ref parent; int64_t spent; } fmn_strview;
+typedef struct FMN_ALIAS fmn_strview { fmn_hdr h; int64_t len; int64_t units; char *data; fmn_ref parent; int64_t spent; } fmn_strview;
 #define FMN_STR(r) ((fmn_string *)(r))
 #define FMN_STRVIEW(r) ((fmn_strview *)(r))
 FMN_STATIC_ASSERT(offsetof(fmn_string, data) == 24 && offsetof(fmn_string, bytes) == 24 + sizeof(char *), string_data);

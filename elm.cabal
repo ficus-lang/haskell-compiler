@@ -147,6 +147,7 @@ executable fmn
         Uninstall
         Make
         Native
+        CcFlags
         NativeFfi
         DevMode
         NativePopcnt

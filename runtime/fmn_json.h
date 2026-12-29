@@ -530,9 +530,9 @@ static fmn_ref fmn_jd_andthen(fmn_ref f, fmn_ref d1) { fmn_jdec *d = fmn_jd_new(
 
 /* ---- the Error values of Json.Decode: Field String Error | Index Int Error | OneOf (List Error) | Failure String Value ---- */
 
-typedef struct fmn_jd_e2 { fmn_hdr h; fmn_ref r0; fmn_ref r1; } fmn_jd_e2;
-typedef struct fmn_jd_ei { fmn_hdr h; fmn_ref r0; int64_t s0; } fmn_jd_ei;
-typedef struct fmn_jd_e1 { fmn_hdr h; fmn_ref r0; } fmn_jd_e1;
+typedef struct FMN_ALIAS fmn_jd_e2 { fmn_hdr h; fmn_ref r0; fmn_ref r1; } fmn_jd_e2;
+typedef struct FMN_ALIAS fmn_jd_ei { fmn_hdr h; fmn_ref r0; int64_t s0; } fmn_jd_ei;
+typedef struct FMN_ALIAS fmn_jd_e1 { fmn_hdr h; fmn_ref r0; } fmn_jd_e1;
 
 static fmn_ref fmn_jd_err_field(fmn_ref name, fmn_ref err) {       /* name borrowed, err consumed */
   fmn_jd_e2 *e = (fmn_jd_e2 *)fmn_alloc(sizeof(fmn_jd_e2), 0u, 2);
@@ -565,10 +565,10 @@ static fmn_ref fmn_jd_expecting(const char *what, fmn_ref val) {
 }
 
 /* a list cell of the element class `code` (the layouts of the generated code: the reference words first) */
-typedef struct fmn_jd_ci { fmn_hdr h; fmn_ref r0; int64_t s0; } fmn_jd_ci;
-typedef struct fmn_jd_cd { fmn_hdr h; fmn_ref r0; double s0; } fmn_jd_cd;
-typedef struct fmn_jd_cc { fmn_hdr h; fmn_ref r0; uint32_t s0; } fmn_jd_cc;
-typedef struct fmn_jd_ce { fmn_hdr h; fmn_ref r0; uint8_t s0; } fmn_jd_ce;
+typedef struct FMN_ALIAS fmn_jd_ci { fmn_hdr h; fmn_ref r0; int64_t s0; } fmn_jd_ci;
+typedef struct FMN_ALIAS fmn_jd_cd { fmn_hdr h; fmn_ref r0; double s0; } fmn_jd_cd;
+typedef struct FMN_ALIAS fmn_jd_cc { fmn_hdr h; fmn_ref r0; uint32_t s0; } fmn_jd_cc;
+typedef struct FMN_ALIAS fmn_jd_ce { fmn_hdr h; fmn_ref r0; uint8_t s0; } fmn_jd_ce;
 
 static fmn_ref fmn_jd_cons(char code, fmn_word x, fmn_ref tail) {
   switch (code) {

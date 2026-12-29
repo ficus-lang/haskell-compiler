@@ -67,7 +67,7 @@ typedef struct {
 #endif
 } fmn_cproc;
 
-typedef struct { fmn_hdr h; fmn_ref cproc; uint32_t mgr; uint32_t kind; } fmn_conc_router;
+typedef struct FMN_ALIAS { fmn_hdr h; fmn_ref cproc; uint32_t mgr; uint32_t kind; } fmn_conc_router;
 /* F3: fmn_sched_receive reads ((fmn_router *)r)->mgr of a fmn_conc_router: the two must start alike (a compile time check, C99) */
 typedef char fmn_conc_router_layout[(offsetof(fmn_router, proc) == offsetof(fmn_conc_router, cproc)
                                      && offsetof(fmn_router, mgr) == offsetof(fmn_conc_router, mgr)
@@ -579,7 +579,7 @@ static const fmn_code fmn_conc_advance_code = { (void (*)(void))fmn_conc_advance
 static FMN_UNUSED fmn_ref fmn_conc_advance(fmn_ref ref, int64_t n) { return fmn_conc_op_task(&fmn_conc_advance_code, ref, fmn_none(), fmn_w_i(n), 0); }
 
 /* held (): the kept channels, oldest first (O9; onEffects delivers them with the new subscriptions) */
-typedef struct { fmn_hdr h; fmn_ref f0; fmn_ref f1; } fmn_conc_cell;
+typedef struct FMN_ALIAS { fmn_hdr h; fmn_ref f0; fmn_ref f1; } fmn_conc_cell;
 static fmn_word fmn_conc_held_entry(fmn_ref self, fmn_word u) {
   fmn_ref list = fmn_nil();
   (void)self; (void)u;

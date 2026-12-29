@@ -58,7 +58,7 @@ FMN_STATIC_ASSERT(FMN_TAG_TASK_BIND == 0xFFC2u && FMN_TAG_TASK_RECEIVE == 0xFFC5
                   && offsetof(fmn_task_bind, b) == offsetof(fmn_task_bind, a) + 8 && offsetof(fmn_task_recv, state) == offsetof(fmn_task_recv, router) + 8
                   && offsetof(fmn_mail, a) == offsetof(fmn_mail, next) + 8 && offsetof(fmn_mail, b) == offsetof(fmn_mail, a) + 8, sched_word_stride);
 /* a list cell of references (List.cons with a reference head: tag 1, head and tail) */
-typedef struct { fmn_hdr h; fmn_ref head; fmn_ref tail; } fmn_sched_cell;
+typedef struct FMN_ALIAS { fmn_hdr h; fmn_ref head; fmn_ref tail; } fmn_sched_cell;
 
 /* the kinds of a binding (the runtime's version of Elm's binding callbacks) */
 enum { FMN_BIND_SPAWN, FMN_BIND_SPAWN_UNIT, FMN_BIND_SEND_SELF, FMN_BIND_KILL, FMN_BIND_SEND_TO_APP, FMN_BIND_SLEEP, FMN_BIND_NOW, FMN_BIND_INTERVAL,

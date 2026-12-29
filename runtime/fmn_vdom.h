@@ -72,7 +72,7 @@ FMN_VD_REF_AT(fmn_vdom_evh, prevent, 5);
 #define FMN_VD_MAPO(r)  ((fmn_vdom_map_o *)(r))
 
 /* static strings: the empty namespace and the category keys of the facts object (Elm's 'a__1_EVENT' .. 'a__1_ATTR_NS') */
-typedef struct fmn_vdom_sstr { fmn_hdr h; int64_t len; int64_t units; char *data; char bytes[4]; } fmn_vdom_sstr;
+typedef struct FMN_ALIAS fmn_vdom_sstr { fmn_hdr h; int64_t len; int64_t units; char *data; char bytes[4]; } fmn_vdom_sstr;
 static fmn_vdom_sstr fmn_vdom_strs[6] = {
   { { FMN_IMMORTAL, FMN_TAG_STRING, 0, 0 }, 0, 0, fmn_vdom_strs[0].bytes, "" },
   { { FMN_IMMORTAL, FMN_TAG_STRING, 0, 0 }, 2, 2, fmn_vdom_strs[1].bytes, "a0" }, { { FMN_IMMORTAL, FMN_TAG_STRING, 0, 0 }, 2, 2, fmn_vdom_strs[2].bytes, "a1" },
@@ -92,7 +92,7 @@ static int fmn_vdom_ieq(const char *a, int64_t n, const char *c) {       /* ASCI
 
 /* ---- the lists of the arguments: List (Attribute msg), List (Node msg), List (String, Node msg): cons cells { head, tail }; a tuple
    element is boxed (FMN_TAG_BOX, its two references flattened: { key, node }) ---- */
-typedef struct fmn_vdom_cell2 { fmn_hdr h; fmn_ref f0; fmn_ref f1; } fmn_vdom_cell2;
+typedef struct FMN_ALIAS fmn_vdom_cell2 { fmn_hdr h; fmn_ref f0; fmn_ref f1; } fmn_vdom_cell2;
 static int64_t fmn_vdom_list_len(fmn_ref l) {
   int64_t n = 0;
   for (; l->tag != 0u; l = ((fmn_vdom_cell2 *)l)->f1) n++;

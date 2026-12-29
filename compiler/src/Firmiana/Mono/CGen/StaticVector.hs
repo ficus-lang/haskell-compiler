@@ -27,7 +27,7 @@ vectorDef name ty desc elements =
         if n == 0 then ""
         else ", .data = { { " ++ commas elements ++ " } }"
       nptr = if desc == "NULL" then "0" else "1"
-  in "static struct { fmn_hdr h; uint32_t esize; uint32_t spare; int64_t len; int64_t cap; const fmn_vdesc *desc; FMN_PAD32(pad)"
+  in "static struct FMN_ALIAS { fmn_hdr h; uint32_t esize; uint32_t spare; int64_t len; int64_t cap; const fmn_vdesc *desc; FMN_PAD32(pad)"
      ++ member ++ " } " ++ name ++ " = { .h = { FMN_IMMORTAL, FMN_TAG_VECTOR, " ++ nptr ++ ", 0 }, .esize = (uint32_t)sizeof(" ++ ty
      ++ "), .len = " ++ count ++ ", .cap = " ++ count ++ ", .desc = " ++ desc ++ values ++ " };"
 

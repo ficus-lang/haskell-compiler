@@ -27,12 +27,12 @@ static int64_t fmn_bytes_string_width(fmn_ref s) { return FMN_STR(s)->len; }
    type Encoder = I8 Int | I16 Endianness Int | I32 Endianness Int | U8 Int | U16 Endianness Int | U32 Endianness Int
                 | F32 Endianness Float | F64 Endianness Float | Seq Int (List Encoder) | Utf8 Int String | Bytes Bytes
    (tags 0 to 10; Endianness is the enumeration LE = 0, BE = 1; the reference words of an object come first) */
-typedef struct fmn_bytes_en { fmn_hdr h; int64_t s0; } fmn_bytes_en;                 /* I8, U8 */
-typedef struct fmn_bytes_een { fmn_hdr h; uint8_t s0; int64_t s1; } fmn_bytes_een;   /* I16, I32, U16, U32 */
-typedef struct fmn_bytes_eef { fmn_hdr h; uint8_t s0; double s1; } fmn_bytes_eef;    /* F32, F64 */
-typedef struct fmn_bytes_ewr { fmn_hdr h; fmn_ref r0; int64_t s0; } fmn_bytes_ewr;   /* Seq, Utf8 */
-typedef struct fmn_bytes_er { fmn_hdr h; fmn_ref r0; } fmn_bytes_er;                 /* Bytes */
-typedef struct fmn_bytes_cell { fmn_hdr h; fmn_ref f0; fmn_ref f1; } fmn_bytes_cell; /* a cell of a List Encoder */
+typedef struct FMN_ALIAS fmn_bytes_en { fmn_hdr h; int64_t s0; } fmn_bytes_en;                 /* I8, U8 */
+typedef struct FMN_ALIAS fmn_bytes_een { fmn_hdr h; uint8_t s0; int64_t s1; } fmn_bytes_een;   /* I16, I32, U16, U32 */
+typedef struct FMN_ALIAS fmn_bytes_eef { fmn_hdr h; uint8_t s0; double s1; } fmn_bytes_eef;    /* F32, F64 */
+typedef struct FMN_ALIAS fmn_bytes_ewr { fmn_hdr h; fmn_ref r0; int64_t s0; } fmn_bytes_ewr;   /* Seq, Utf8 */
+typedef struct FMN_ALIAS fmn_bytes_er { fmn_hdr h; fmn_ref r0; } fmn_bytes_er;                 /* Bytes */
+typedef struct FMN_ALIAS fmn_bytes_cell { fmn_hdr h; fmn_ref f0; fmn_ref f1; } fmn_bytes_cell; /* a cell of a List Encoder */
 
 static int64_t fmn_bytes_enc_width(fmn_ref e) {
   switch (e->tag) {
