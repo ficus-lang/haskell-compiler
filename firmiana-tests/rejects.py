@@ -64,7 +64,7 @@ def main():
         open(os.path.join(d, "src", "Main.fmn"), "w").write(HEAD.replace("\n\n\nmain :", "\n\nimport %s\nimport %s\n\n\nmain :" % (direct, module), 1))
         c = subprocess.run([a.safe, a.elm, "make", "src/Main.fmn", "--output=x.c"], cwd=d, env=dict(os.environ, ELM_HOME=a.elm_home), capture_output=True, text=True)
         text = c.stdout + c.stderr       # Elm 0.19.3's text: only elm/json has the install hint there, the others get the general "cannot find it"
-        ok = c.returncode != 0 and "MODULE NOT FOUND" in text and (("Running elm install %s should make it available" % pkg) if pkg == "elm/json" else "but I cannot find it!") in text
+        ok = c.returncode != 0 and "MODULE NOT FOUND" in text and (("Running fmn install %s should make it available" % pkg) if pkg == "elm/json" else "but I cannot find it!") in text
         print(("ok   " if ok else "FAIL ") + "rejects import-of-indirect-package " + module); bad += 0 if ok else 1
         if not ok: print((c.stdout + c.stderr)[-300:])
         shutil.rmtree(d, ignore_errors=True)

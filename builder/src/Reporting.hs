@@ -40,6 +40,7 @@ import qualified Elm.Package as Pkg
 import qualified Elm.Version as V
 import qualified Firmiana.FsProblem as FsProblem
 import qualified Firmiana.JsonMode as JsonMode
+import Firmiana.ReportTo (reportWhere)
 import qualified Json.Encode as Encode
 import Reporting.Doc ((<+>))
 import qualified Reporting.Doc as D
@@ -452,19 +453,15 @@ putException e = do
         "I ran into something that bypassed the normal error reporting process!\
         \ I extracted whatever information I could from the internal error:"
     , D.vcat $ map (\line -> D.red ">" <> "   " <> D.fromChars line) (lines (show e))
-    , D.reflow $
-        "These errors are usually pretty confusing, so start by asking around on one of\
-        \ forums listed at https://elm-lang.org/community to see if anyone can get you\
-        \ unstuck quickly."
     , D.dullyellow "-- REQUEST ---------------------------------------------------------------------"
     , D.reflow $
         "If you are feeling up to it, please try to get your code down to the smallest\
         \ version that still triggers this message. Ideally in a single Main.elm and\
         \ elm.json file."
     , D.reflow $
-        "From there open a NEW issue at https://github.com/elm/compiler/issues with\
-        \ your reduced example pasted in directly. (Not a link to a repo or gist!) Do not\
-        \ worry about if someone else saw something similar. More examples is better!"
+        "From there report it " ++ reportWhere ++ ", with your reduced example pasted\
+        \ in directly. (Not a link to a repo or gist!) Do not worry about if someone else\
+        \ saw something similar. More examples is better!"
     , D.reflow $
         "This kind of error is usually tied up in larger architectural choices that are\
         \ hard to change, so even when we have a couple good examples, it can take some\

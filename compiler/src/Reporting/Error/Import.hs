@@ -67,7 +67,7 @@ toReport source (Error region name unimportedModules problem) =
                   -- Firmiana (SIZED, recommendation f): the sized integer and Float32 modules exist in builds to C only
                   Nothing | Module.toChars name `elem` sizedModuleNames ->
                     D.toSimpleHint $
-                      "`" ++ Module.toChars name ++ "` is a Firmiana module for builds to C (`elm make Main.elm --output=main.c`).\
+                      "`" ++ Module.toChars name ++ "` is a Firmiana module for builds to C (`fmn make Main.fmn --output=main.c`).\
                       \ The JavaScript output does not support the 64 bit integers `Int64` and `Word64` (yet), so this program\
                       \ cannot be compiled to JavaScript."
 
@@ -87,7 +87,7 @@ toReport source (Error region name unimportedModules problem) =
                       ,"module","defined","in","the"
                       ,D.fromChars (Pkg.toChars dependency)
                       ,"package?","Running"
-                      ,D.green (D.fromChars ("elm install " ++ Pkg.toChars dependency))
+                      ,D.green (D.fromChars ("fmn install " ++ Pkg.toChars dependency))
                       ,"should","make","it","available!"
                       ]
               ]

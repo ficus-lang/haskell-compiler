@@ -46,6 +46,7 @@ import qualified System.Directory as Dir
 import qualified System.FilePath as FP
 import qualified System.IO as IO
 import qualified Firmiana.JsonMode as JsonMode
+import Firmiana.ReportTo (reportWhere)
 import qualified ThreadSafe.Writes as Writes
 import System.IO.Error (ioeGetErrorType, annotateIOError, modifyIOError)
 
@@ -210,7 +211,7 @@ readBytes decoder path =
                         , "| Corrupt File: " ++ path
                         , "| Error when expecting: " ++ t
                         , "|"
-                        , "| Please report this to https://github.com/elm/compiler/issues"
+                        , "| Please report this " ++ reportWhere ++ "."
                         , "| Trying to continue anyway."
                         , "+-------------------------------------------------------------------------------"
                         ]

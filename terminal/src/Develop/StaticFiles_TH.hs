@@ -60,7 +60,7 @@ runTaskUnsafe task =
               error
                 "\n--------------------------------------------------------\
                 \\nError in Develop.StaticFiles.Build.buildReactorFrontEnd\
-                \\nCompile with `elm make` directly to figure it out faster\
+                \\nCompile with `fmn make` directly to figure it out faster\
                 \\n--------------------------------------------------------\
                 \\n"
 
