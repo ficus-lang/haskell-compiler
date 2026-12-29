@@ -349,7 +349,7 @@ directPackages root =
 -- WEB-misc: the Elm Debugger is a JavaScript program; the generated C has no debug mode
 debugCProblem :: FilePath -> String
 debugCProblem cOut =
-  " DEBUG WITH C OUTPUT\n"
+  "@@ DEBUG WITH C OUTPUT\n"
   ++ "--debug adds the Elm Debugger, which exists only for JavaScript and HTML output (--output=NAME.js or NAME.html).\n"
   ++ "The C output (" ++ cOut ++ ") has no debug mode. Remove --debug, or build an executable, which --debug compiles\n"
   ++ "with -O0 -g:\n"
