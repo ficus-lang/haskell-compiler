@@ -5,12 +5,12 @@
       every Firmiana program of gourdon.json, bench/clbg/cases.json and bench/morphic/cases.json is built and
       run dry (run.py --dry) at a small size against a committed expected output, once per mode (and per
       thread count). Needs nothing under the workspace's bench/ref.
-  gate.py benchtime --elm B --work DIR --results DIR [--logs GATE_LOGS] [--script GATES_SH] [--dry]
+  gate.py benchtime --elm B --work DIR --results DIR [--logs GATE_LOGS] [--script GATES_SH] [--dry] [--rows a,b]
       time one set of benchtime.txt: build every program of the set, wait until the machine is quiet
       (quiet.sh, whose lines are printed), run.py, results in DIR/<job>/ (the job: the last part of
       GATE_LOGS). The set is that of --set, else of the job name benchtime-<set> (nq/submit.sh passes a
       step nothing else). Rows named ann-* (the set [js]) and compile-* ([compile]) are made by jsset.py and
-      compileset.py; `layouts=K` times a Firmiana or clbg C row over K code layouts (layouts.py). A machine that does not get quiet prints SKIPPED-noisy and exits 0.
+      compileset.py; --rows takes only those rows of the set (dry-set5.sh); `layouts=K` times a Firmiana or clbg C row over K code layouts (layouts.py). A machine that does not get quiet prints SKIPPED-noisy and exits 0.
       Needs bench/ref (C references, Morphic, Koka). Refuses to time inside a run with other gate steps.
 """
 import argparse, datetime, importlib.util, json, os, re, shutil, subprocess, sys, tempfile
@@ -260,6 +260,18 @@ def wait_quiet(logs):
     return p.returncode, last
 
 
+def only(rows, wanted):
+    """the lines of a set whose name, with or without @threads, is in the comma list `wanted`"""
+    if not wanted:
+        return rows
+    names = set(wanted.split(","))
+    res = [r for r in rows if r[0] in names or "%s@%s" % (r[0], r[1]) in names]
+    unknown = names - {r[0] for r in res} - {"%s@%s" % (r[0], r[1]) for r in res}
+    if unknown:
+        raise Broken("--rows: not in the set: %s" % ", ".join(sorted(unknown)))
+    return res
+
+
 def benchtime(a, out):
     if a.script:
         with open(a.script) as f:
@@ -271,7 +283,7 @@ def benchtime(a, out):
     job = os.path.basename(a.logs.rstrip("/")) if a.logs else ""
     wanted = a.set or (job[len("benchtime-"):] if job.startswith("benchtime-") else "")
     cases, morphic = [], []
-    rows = selection(wanted)
+    rows = only(selection(wanted), getattr(a, "rows", None))
     unbuilt = []
     made = made_cases([name for name, _, _ in rows], a.elm, out, unbuilt)
     for row, what in unbuilt:
@@ -335,6 +347,7 @@ def main():
     ap.add_argument("--logs")
     ap.add_argument("--script")
     ap.add_argument("--set")
+    ap.add_argument("--rows")
     ap.add_argument("--dry", action="store_true")
     a = ap.parse_args()
     a.elm = os.path.abspath(a.elm)

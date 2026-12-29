@@ -53,3 +53,4 @@ Newer upstream: primecount 9.1, primesieve 13.0.
   of jobs; peak of all C compilers together); `compile-self-gcc-onefile` is one file, gcc -O1.
   `compile-{spa,elmc}-{elm,haskell,selfhost}-{clean,touch}` (`corpusjs.py`): two corpus applications to JavaScript.
   `PINNED` is set at the merge. `submit-set5.sh COMMIT BIN` queues the sets gate8, clbg, morphic, js, compile.
+  `dry-set5.sh` runs the same five with `--dry` as one job, with the minutes of each set's builds and runs.
