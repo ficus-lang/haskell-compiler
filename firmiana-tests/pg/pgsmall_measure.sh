@@ -84,11 +84,17 @@ P=$S/base/stage/stage1
 say ""; say "== the C of SelfMain (native and normal WASM fmn)"
 say "integ/dec39: $($CAP timeout 120 sha256sum "$P/project/firmiana-e1.c" | cut -c1-64) $(stat -c %s "$P/project/firmiana-e1.c") bytes"
 say "feat/pg-small: $($CAP timeout 120 sha256sum "$A/project/firmiana-e1.c" | cut -c1-64) $(stat -c %s "$A/project/firmiana-e1.c") bytes"
+# INTEG-40: a variable NAME_LINE_COLUMN carries the line of its definition (v_calls_1070_75), which lines added above it move;
+# both sides are compared with that number replaced, and every other difference fails
+nolines() { sed -E 's/\b(v_[A-Za-z0-9_]*[A-Za-z0-9])_[0-9]+_([0-9]+)(__[0-9]+)?\b/\1_L_\2\3/g' "$1" > "$2"; }
 if $CAP timeout 300 cmp -s "$P/project/firmiana-e1.c" "$A/project/firmiana-e1.c"; then say "byte-identical"
+elif nolines "$P/project/firmiana-e1.c" "$S/base.nolines.c" && nolines "$A/project/firmiana-e1.c" "$S/after.nolines.c" \
+     && $CAP timeout 300 cmp -s "$S/base.nolines.c" "$S/after.nolines.c"; then say "identical but for line numbers in variable names"
 else
   failed=1; say "DIFFERENT (logs/cdiff.txt)"
-  $CAP timeout 600 diff "$P/project/firmiana-e1.c" "$A/project/firmiana-e1.c" | head -200 > "$LOGS/cdiff.txt"
+  $CAP timeout 600 diff "$S/base.nolines.c" "$S/after.nolines.c" | head -200 > "$LOGS/cdiff.txt"
 fi
+rm -f "$S/base.nolines.c" "$S/after.nolines.c"
 
 # the page's module: before, after, after without Known
 run wasm-before 10800 env STAGE1="$P" OUT="$S/wasm-before" STACK=4194304 sh "$S/base/tree/firmiana-tools/pg/build_wasm.sh" || done_
