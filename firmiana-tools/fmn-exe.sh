@@ -33,4 +33,4 @@ cat > "$w/elm.json" <<'JSON'
 }
 JSON
 (cd "$w" && "$elm" make src/Main.fmn --output="$out.c" $FIRMIANA_FLAGS) || exit 1
-${FIRMIANA_CC:-gcc} -std=c99 -O2 -ffp-contract=off -w -I "$here/targets/c" "$out.c" -o "$out" -lm
+${FIRMIANA_CC:-gcc} -std=c99 -O2 -ffp-contract=off -fno-strict-aliasing -w -I "$here/targets/c" "$out.c" -o "$out" -lm
