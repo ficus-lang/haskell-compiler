@@ -2,6 +2,8 @@ module Main exposing (main)
 
 -- H22-1: structures, every kind of pattern, calls, closures, partial and over-application, local functions, equality and
 -- order, Char, against the compiled program (firmiana-tests/cte/run.py).
+-- ENV FIRMIANA_CTE_STEPS=1000000
+-- sumLoop takes 550,008 steps, over the default budget of a value (CTE-COST), so this case raises it.
 
 
 type Shape
