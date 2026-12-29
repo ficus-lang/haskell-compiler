@@ -26,6 +26,7 @@ import qualified Elm.Package as Pkg
 import qualified Elm.Outline as Outline
 import qualified Elm.Version as V
 import qualified Firmiana.GitPackages as GitPackages
+import qualified Firmiana.KeepJson as KeepJson
 import qualified Reporting
 import qualified Reporting.Exit as Exit
 import qualified Reporting.Task as Task
@@ -119,7 +120,7 @@ removeFromApp root env@(Solver.Env cache _ connection registry) oldOutline pkg o
           case result of
             Solver.Ok solution ->
               let
-                versions = Map.map detailsVersion solution
+                versions = KeepJson.solution (Map.union direct indirect) (Map.map detailsVersion solution)
                 reachDirect = closure solution (Pkg.json : Map.keys keptDirect) Map.empty
                 reachTest = closure solution (Map.keys testDirect) Map.empty
                 newDirect = Map.intersection versions keptDirect

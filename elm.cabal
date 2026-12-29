@@ -546,6 +546,7 @@ executable fmn
         Firmiana.GitPolicy
         Firmiana.GitProblem
         Firmiana.ReportTo
+        Firmiana.KeepJson
         Firmiana.GitPackages
         Firmiana.JsonMode
         Firmiana.Mono.Overlay

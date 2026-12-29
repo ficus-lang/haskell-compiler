@@ -327,6 +327,36 @@ def lock(t):
         t.say(j["dependencies"]["direct"].get(name) == vsn and j.get("firmiana") == {}, what + ": elm.json", j)
         t.say(entry == {"version": vsn, "source": "git+https://github.com/" + name, "commit": at[vsn][0], "tree": at[vsn][1]}, what + ": firmiana.lock", entry)
         t.case(what + ": make --locked", ["make", "src/Main.elm", "--output=main.js", "--locked"], d, 0)
+    keeps_json(t, name, at)
+
+
+def keeps_json(t, name, at):
+    """INTEG-40: elm/json, direct or indirect before an `install`, stays so; else Elm refuses the elm.json it wrote itself"""
+    bare = g.MAIN.replace("import Matrix\n", "").replace("Matrix.size", "1")
+
+    def console(folder, main, firmiana):
+        j = json.loads(json.dumps(g.APP)); j["dependencies"] = {"direct": {"elm/core": "1.0.5"}, "indirect": {"elm/json": "1.1.3"}}
+        if firmiana: j["firmiana"] = {}
+        return t.write(folder, {"elm.json": json.dumps(j, indent=4), "src/Main.elm": main})
+
+    for folder, pkg, main in (("json-git", name, g.MAIN.replace("Matrix", "Probe").replace("Probe.size", "Probe.x")), ("json-url", "elm/url", bare)):
+        what = "elm/json indirect, install " + pkg
+        d = console(folder, main, True)
+        t.case(what, ["install", pkg], d, 0, ["Success!"])
+        deps = json.load(open(os.path.join(d, "elm.json")))["dependencies"]
+        t.say(deps["indirect"].get("elm/json") == "1.1.3" and pkg in deps["direct"], what + ": elm/json is still a dependency", deps)
+        if pkg == name:
+            file = os.path.join(d, "firmiana.lock")
+            entry = json.load(open(file))["packages"].get(name) if os.path.exists(file) else None
+            t.say(entry == {"version": "1.0.2", "source": "git+https://github.com/" + name, "commit": at["1.0.2"][0], "tree": at["1.0.2"][1]}, what + ": firmiana.lock", entry)
+        shutil.rmtree(os.path.join(d, "elm-stuff"), ignore_errors=True)
+        t.case(what + ": make without elm-stuff", ["make", "src/Main.elm", "--output=main.js"], d, 0)
+    # a package that needs elm/json: the dependencies Elm 0.19.3 writes
+    ours, elm = console("json-ours", bare, False), console("json-elm", bare, False)
+    t.case("elm/json indirect, install elm/browser", ["install", "elm/browser"], ours, 0, ["Success!"])
+    rc, text = t.run([os.path.join(e1smoke.W, "bin", "elm0193"), "install", "elm/browser"], elm)
+    x, y = [json.load(open(os.path.join(d, "elm.json"))) for d in (ours, elm)]
+    t.say(rc == 0 and "elm/browser" in y["dependencies"]["direct"] and x == y, "install elm/browser: the elm.json of Elm 0.19.3", "%d %s\n%s\n%s" % (rc, text, x, y))
 
 
 def mixed(t):

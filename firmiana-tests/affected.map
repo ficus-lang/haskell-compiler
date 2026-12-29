@@ -138,6 +138,7 @@ terminal/src/GuiCmd.hs firmiana-tests/guicmd/** : gui-cmd     # G1: fmn gui run 
 terminal/src/Publish.hs terminal/src/PublishGuard.hs terminal/src/PublishGit.hs firmiana-tests/t5/publishcmds.py : publishcmds     # PUB-0: publish, the parts that need no upload
 # REG-R1: git installs with firmiana.lock (docs/notes/REGISTRY.md); gitpkgcmds.py is also a part of e1smoke (step fixedpoint) and of winsmoke (step winself)
 builder/src/Firmiana/TreeHash.hs builder/src/Firmiana/GitSource.hs builder/src/Firmiana/Lock.hs builder/src/Firmiana/GitProblem.hs builder/src/Firmiana/GitPackages.hs builder/src/Firmiana/GitPolicy.hs terminal/src/GitCommands.hs terminal/src/Install.hs firmiana-tests/t5/gitpkgcmds.py : gitpkgcmds t5 fixedpoint winself
+builder/src/Firmiana/KeepJson.hs : fmnpkgcmds gitpkgcmds publishcmds t5 fixedpoint
 # WIN-D4c: ExecHost is a child process on Windows (firmiana-tools/t5/kernel/Terminal/ExecHost.fmn), Diff gives the registry lock back; wingui.py is a part of winsmoke
 terminal/src/ExecHost.hs terminal/src/Diff.hs : gui-cmd t5 winself
 # WIN-D4b1: repl in the self-hosted compiler: ReplInput (Haskeline.IO; plain twin), ReplEval (a child process), t5_repl.c; replcmds.py and the pseudo-terminal test are parts of e1smoke (step fixedpoint)

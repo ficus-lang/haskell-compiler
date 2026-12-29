@@ -12,6 +12,7 @@ module GitCommands
 
 
 import qualified Data.Map as Map
+import qualified System.IO as IO
 
 import qualified Deps.Registry as Registry
 import qualified Deps.Solver as Solver
@@ -141,11 +142,14 @@ firmianaInstall ask root pkg given update offline =
 -- | the lock gets the entry once the application has the version (the user may have said no)
 recordIfThere :: R.Root -> Pkg.Name -> V.Version -> Lock.Entry -> Task ()
 recordIfThere root pkg vsn entry =
-  do  outline <- Task.io (Outline.read root)
-      case outline of
+  do  read_ <- Task.io (Outline.read root)
+      case read_ of
         Right (Outline.App (Outline.AppOutline _ _ direct indirect testDirect testIndirect)) ->
           if Map.lookup pkg (Map.unions [ direct, indirect, testDirect, testIndirect ]) == Just vsn
             then Task.io (GitPackages.record root pkg entry)
             else return ()
-        _ ->
+        Right (Outline.Pkg _) ->
           return ()
+        Left problem ->
+          do  Task.io (IO.hPutStrLn IO.stderr "I did not write firmiana.lock: I cannot read elm.json back.")
+              Task.throw (Exit.InstallBadOutline problem)
