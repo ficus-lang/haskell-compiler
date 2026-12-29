@@ -30,6 +30,7 @@ import qualified Data.Set as Set
 import Firmiana.Mono.Cell (isCellKernel)
 import Firmiana.Mono.Class (Class(..))
 import Firmiana.Mono.Ir
+import Firmiana.Mono.StrAppend (isStrGrown)
 
 
 -- | an expression that prints nothing, does not crash and calls no unknown function (so it may be skipped when its value is not
@@ -68,9 +69,11 @@ isDebug k = "Debug." `List.isInfixOf` k
 
 
 -- | a kernel that calls none of its arguments and fails on no function value: its arguments may be any quiet expressions.
--- (`Basics.eq`, `Basics.neq` are not here: they crash on two different functions, as Elm does.)
+-- (`Basics.eq`, `Basics.neq` are not here: they crash on two different functions, as Elm does.) The forms of `++` and `String.join` that the
+-- Rc pass makes are such kernels too (Firmiana.Mono.Reenter asks after that pass).
 firstOrderKernel :: String -> Bool
 firstOrderKernel k =
+  isStrGrown k ||
   case List.stripPrefix "elm/core:" k of
     Just rest ->
       case break (== '.') (reverse rest) of
@@ -84,6 +87,7 @@ firstOrderKernel k =
                "String" -> n `notElem` ["map", "filter", "any", "all", "foldl", "foldr"]
                "Elm.JsArray" -> n `notElem` ["initialize", "foldl", "foldr", "map", "indexedMap"]
                "List" -> n == "cons"
+               "Utf8" -> True
                _ -> False
         _ -> False
     Nothing -> False

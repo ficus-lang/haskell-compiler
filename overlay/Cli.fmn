@@ -120,7 +120,7 @@ exit code =
     Task.mapError never (exitRaw code) |> Task.andThen halt
 
 
--- the rest of a process after `exit`: never reached on C (the scheduler stops), nor on node (process.exit)
+-- the rest of a process after `exit`: never reached on C (the scheduler stops), nor on node (runtime/fmn_exit.js)
 halt : () -> Task x a
 halt _ =
     Process.sleep 2147483647 |> Task.andThen halt

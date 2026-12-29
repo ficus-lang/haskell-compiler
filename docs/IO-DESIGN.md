@@ -169,6 +169,13 @@ before any stderr write, at exit and before a crash message. stderr unbuffered. 
 141. On node the twin writes with `fs.writeSync(1, ...)`, which is synchronous for files and pipes [U], and ends with
 `process.exitCode` plus teardown rather than `process.exit`, so no output is lost.
 
+**Amendment (28 Dec 2026, POST57-FIX): `Cli.exit` on node** (`runtime/fmn_exit.js`, a chunk that only a program that reaches `Cli.exit` gets).
+`process.exit` inside a step can hang on node 26 (nodejs/node 67596: it joins a V8 compile thread that waits for a garbage collection of the
+main thread), so it is called 10 ms later, when the event loop has done that collection (from `setImmediate` 3 of 470 runs still hung). The program still ends at `Cli.exit`: the scheduler's queue hands out no process any more, the process that called it
+waits for ever, and a value sent into a port reaches no `update`. EPIPE (141) in such a program ends the same way. JavaScript that is not
+the program's (a harness that called `init`) runs on to the end of its turn. A program that uses `Console` without `Cli.exit` keeps
+its JavaScript, so there EPIPE still calls `process.exit` inside the step.
+
 ---
 
 ## 4. The scheduler and blocking

@@ -12,6 +12,8 @@ Each case is cases/<id>/ with Main.fmn (or Main.elm) and a case.json (optional) 
              bin/elm0193 and run by elmrun.js under node must print the same stdout, and so must that program compiled to C by --elm.
   pipe       C --no-rc and node: stdout into a pipe whose reader closes it after the first line; the exit code must be "exit"
              (141: C by SIGPIPE, node by EPIPE), stderr empty.
+  last       (POST57-FIX) C --no-rc and node, 5 runs each: what the program prints before Cli.exit may vary, but its last line must be `last`, no
+             line may hold "never", stderr must be empty and the exit code "exit". "harness": node only, the file that starts the program.
   elm-same   a .elm module: the compiler's report must be the one of bin/elm0193 (from its first `-- ` line), byte for byte.
   elm-worker (IO-b, IO-D4 items 1 and 3) Main.elm, a port module worker: compiled by bin/elm0193 and by --elm to JavaScript, both run
              by elmrun.js under node (argv as flags, `port output` lines, other ports `<port>: <json>`, `port exit` ends with its
@@ -48,7 +50,7 @@ ELM0193 = os.path.join(ROOT, "bin", "elm0193")
 def setup(src, dst, sub=None, deps=()):
     os.makedirs(dst)
     s = os.path.join(src, sub) if sub else src
-    shutil.copytree(s, os.path.join(dst, "src"), ignore=shutil.ignore_patterns("case.json", "*.md", "expected.*", "elm"))
+    shutil.copytree(s, os.path.join(dst, "src"), ignore=shutil.ignore_patterns("case.json", "harness.js", "*.md", "expected.*", "elm"))
     json.dump(attach.elm_json(list(deps)), open(os.path.join(dst, "elm.json"), "w"))     # IO-d: "deps" of case.json
 
 
@@ -207,6 +209,21 @@ def one(cid, elm, verbose):
         rc, out = attach.run([elm, "make", main_file(d), "--output=x.js"], d, env, limit=300)
         if rc != 0: return ["js COMPILE-FAIL:\n%s" % out.strip()[-1500:]]
         node = ["node", os.path.join(d, "x.js")] + args
+        if kind == "last":
+            legs = [("node", node if "harness" not in spec else ["node", os.path.join(src, spec["harness"]), os.path.join(d, "x.js")])]
+            if "harness" not in spec:
+                exe, err = build_c(elm, d, env, "--no-rc", "xn")
+                if err: return [err]
+                legs.append(("c", [exe]))
+            for name, cmd in legs:
+                bad = []
+                for _ in range(5):
+                    r = run(cmd, d, renv0, stdin=sin)
+                    if r is None: bad.append("TIMEOUT"); continue
+                    o, e, code = r
+                    if code != want or no_dev(e) != "" or not ("\n" + o).endswith("\nlast\n") or "never" in o: bad.append("exit %d, stderr %r, stdout ends %r" % (code, e[-300:], o[-300:]))
+                res.append("%s last %s" % (name, "; ".join(bad) or "ok"))
+            return res
         if kind == "pipe":
             exe, err = build_c(elm, d, env, "--no-rc", "xn")
             if err: return [err]

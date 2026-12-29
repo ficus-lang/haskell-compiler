@@ -55,13 +55,14 @@ module Firmiana.Mono.Rc
 --   * Mutate     the deliberate faults that test Firmiana.Mono.RcCheck;
 --   * MutateConst a count taken from a variable that has none (the same purpose);
 --   * MutateDrop the owner of a lent view dropped before the call (the same purpose);
+--   * Owners     what holds each variable at a place, for the faults of MutateGrow and MutateSplit;
 --   * StrGrow    STR-4: the operands that `++` consumes; MutateGrow and MutateGrowOwn, its faults;
 --   * Walk       the walk that inserts the counts (one mutually recursive group);
 --   * Top        the pass over a program and its definitions;
 --   * TokenCall  REUSE-2 2f, after the pass: a reuse token goes to the callee that builds the node.
 
 
-import Firmiana.Mono.Rc.Mutate (rcMutate, rcMutateS6, rcMutateSplit, rcMutateView, rcMutateUnpack)
+import Firmiana.Mono.Rc.Mutate (rcMutate, rcMutateS6, rcMutateView, rcMutateUnpack)
 import Firmiana.Mono.Rc.MutateConst (rcMutateConst)
 import Firmiana.Mono.Rc.MutateDrop (rcMutateDrop)
 import Firmiana.Mono.Rc.MutateGrow (rcMutateGrow)
@@ -69,6 +70,7 @@ import Firmiana.Mono.Rc.MutateGrowOwn (rcMutateGrowOwn)
 import Firmiana.Mono.Rc.MutateIndex (rcMutateIndex)
 import Firmiana.Mono.Rc.MutateKeep (rcMutateKeep)
 import Firmiana.Mono.Rc.MutateLate (rcMutateLate)
+import Firmiana.Mono.Rc.MutateSplit (rcMutateSplit)
 import Firmiana.Mono.Rc.MutateTake (rcMutateTake)
 import Firmiana.Mono.Rc.MutateToken (rcMutateToken)
 import Firmiana.Mono.Rc.MutateTree (rcMutateTree)

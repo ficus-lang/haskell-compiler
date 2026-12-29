@@ -8,6 +8,7 @@ module Firmiana.Mono.StrAppend
   , strJoinKernel
   , strGrowKernel
   , strGrowLetters
+  , isStrGrown
   )
   where
 
@@ -21,6 +22,7 @@ module Firmiana.Mono.StrAppend
 -- Switches: `FIRMIANA_NO_STRGROW=1` (all of it off), `FIRMIANA_NO_STRGROW_PARAMS=1` (slices 3 and 4 off), `FIRMIANA_NO_STRGROW_PARTS=1` (slice 4 off).
 
 
+import Data.Maybe (isJust)
 import System.Environment (lookupEnv)
 import System.IO.Unsafe (unsafePerformIO)
 
@@ -78,3 +80,9 @@ strGrowLetters name =
     "firmiana:String.appendR" -> Just (False, True)
     "firmiana:String.appendLR" -> Just (True, True)
     _ -> Nothing
+
+
+-- | is this kernel one of the forms that the Rc pass makes (`++` or `String.join` that consumes)?
+isStrGrown :: String -> Bool
+isStrGrown name =
+  name == strJoinKernel || isJust (strGrowLetters name)

@@ -1,0 +1,41 @@
+module Main exposing (main)
+
+-- POST57-FIX: after Cli.exit nothing runs, though everything here is due when it is called: a process that prints in a loop, a timer, and a
+-- readLine whose line has come (main computes for a while before it exits). `last` is the last line of the output.
+
+import Cli
+import Console
+import Process
+import Task exposing (Task)
+
+
+loop : String -> Task x a
+loop text =
+    Process.sleep 1 |> Task.andThen (\_ -> Console.printLine text) |> Task.andThen (\_ -> loop text)
+
+
+busy : Int -> Int -> Int
+busy n acc =
+    if n <= 0 then
+        acc
+
+    else
+        busy (n - 1) (modBy 1000003 (acc * 31 + n))
+
+
+run : Task String Int
+run =
+    Process.spawn (loop "loop")
+        |> Task.andThen (\_ -> Process.spawn (Process.sleep 60 |> Task.andThen (\_ -> Console.printLine "timer: never")))
+        |> Task.andThen (\_ -> Process.spawn (Console.readLine |> Task.andThen (\_ -> Console.printLine "read: never")))
+        |> Task.andThen (\_ -> Process.sleep 40)
+        |> Task.andThen (\_ -> Console.printLine ("busy " ++ String.fromInt (busy 60000000 1)))
+        |> Task.andThen (\_ -> Console.printLine "last")
+        |> Task.andThen (\_ -> Cli.exit 0)
+        |> Task.andThen (\_ -> Console.printLine "after exit: never")
+        |> Task.map (\_ -> 9)
+
+
+main : Cli.Program
+main =
+    Cli.program identity run
