@@ -55,4 +55,4 @@ cannot-map-no-param	REJECT	CANNOT DERIVE	parameter
 cannot-several	REJECT	CANNOT DERIVE	
 non-enumeration	REJECT	DERIVE ON NON-ENUMERATION	Circle
 non-enumeration-record	REJECT	DERIVE ON NON-ENUMERATION	Shape
-json-not-direct	REJECT	MODULE NOT FOUND	elm install elm/json
+json-not-direct	REJECT	MODULE NOT FOUND	fmn install elm/json

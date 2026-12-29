@@ -40,6 +40,7 @@ import qualified Elm.Package as Pkg
 import qualified Elm.Version as V
 import qualified Firmiana.FsProblem as FsProblem
 import qualified Firmiana.JsonMode as JsonMode
+import Firmiana.ReportTo (reportWhere)
 import qualified Json.Encode as Encode
 import Reporting.Doc ((<+>))
 import qualified Reporting.Doc as D
@@ -458,7 +459,7 @@ putException e = do
         \ version that still triggers this message. Ideally in a single Main.elm and\
         \ elm.json file."
     , D.reflow $
-        "From there report it as README-TESTERS.md says, with your reduced example pasted\
+        "From there report it " ++ reportWhere ++ ", with your reduced example pasted\
         \ in directly. (Not a link to a repo or gist!) Do not worry about if someone else\
         \ saw something similar. More examples is better!"
     , D.reflow $

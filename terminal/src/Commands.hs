@@ -35,6 +35,7 @@ import qualified Develop
 import qualified Diff
 import qualified FirmianaTest
 import qualified GuiApp
+import Firmiana.ReportTo (reportWhere)
 import qualified GuiCmd
 import qualified Init
 import qualified InitFiles
@@ -74,7 +75,7 @@ intro =
 outro :: P.Doc
 outro =
   P.fillSep $ map P.text $ words $
-    "This is a private pre-release: report problems as README-TESTERS.md says. Firmiana is\
+    "This is a private pre-release: report problems " ++ reportWhere ++ ". Firmiana is\
     \ based on Elm 0.19.3, so the Elm guide and the Elm community are good places to learn."
 
 

@@ -45,4 +45,4 @@ wrapperModuleNames =
 wrapperNeedsJson :: String -> String
 wrapperNeedsJson name =
   "`" ++ name ++ "` is a Firmiana module of the GUI host's services. It uses elm/json, so it is there only when the \"dependencies\" of\
-  \ your elm.json list \"elm/json\" (`elm install elm/json`), and only for `.fmn` modules."
+  \ your elm.json list \"elm/json\" (`fmn install elm/json`), and only for `.fmn` modules."

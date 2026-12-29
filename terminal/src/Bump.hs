@@ -130,7 +130,7 @@ suggestVersion writer (Env root stuff cache manager _ outline@(Outline.PkgOutlin
           mag = D.fromChars $ M.toChars (Diff.toMagnitude changes)
         in
         "Based on your new API, this should be a" <+> D.green mag <+> "change (" <> old <> " => " <> new <> ")\n"
-        <> "Bail out of this command and run 'elm diff' for a full explanation.\n"
+        <> "Bail out of this command and run 'fmn diff' for a full explanation.\n"
         <> "\n"
         <> "Should I perform the update (" <> old <> " => " <> new <> ") in elm.json? [Y/n] "
 
