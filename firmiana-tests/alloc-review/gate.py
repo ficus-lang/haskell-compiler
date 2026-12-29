@@ -9,12 +9,14 @@ of the test)."""
 import argparse, os, resource, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import nocore
 p = argparse.ArgumentParser(); p.add_argument("--elm", required=True); p.add_argument("--elm-home", required=True); p.add_argument("--no-wasm", action="store_true"); p.add_argument("--runtime", default=os.path.join(HERE, "..", "..", "runtime"))
 a = p.parse_args(); a.elm = os.path.abspath(a.elm); ok = bad = 0
 tmp = tempfile.mkdtemp(prefix="allocsize-", dir=os.environ.get("CLAUDE_CODE_TMPDIR") or os.environ.get("TMPDIR"))
 WASI = os.path.join(os.environ.get("WASI_SDK_PATH", "/opt/wasi-sdk"), "bin", "clang"); WT = [os.environ.get("WASMTIME", "wasmtime"), "run"]
 def limit():
-    resource.setrlimit(resource.RLIMIT_AS, (300 << 20, 300 << 20)); resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    resource.setrlimit(resource.RLIMIT_AS, (300 << 20, 300 << 20)); nocore.limit()
 def sh(cmd, **k): return subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=50, **k)
 def check(name, good, why=""):
     global ok, bad

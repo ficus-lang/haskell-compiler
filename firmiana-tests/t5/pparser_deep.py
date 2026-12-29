@@ -2,6 +2,9 @@
 at n and 4n, a few more, the same with an error at the end (so the report is made as well), and the largest files of the corpus. The
 least stack is found by halving the interval: `ulimit -s` for the C program, built with -DFMN_NO_BIG_STACK; -K for the Haskell one."""
 import os, subprocess, sys
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import nocore
+nocore.limit()
 
 import pilots, pparser, presult
 
@@ -30,8 +33,8 @@ def source(made):
 def once(cwd, cmd, listed, what, limit, kb):
     """does the program end well with this stack"""
     env = dict(os.environ, T5_PARSE="%s %s" % (what, listed))
-    if limit == "ghc": env["GHCRTS"] = "-K%dk -kc2k -kb1k -ki1k" % kb; sh = "ulimit -c 0; exec \"$@\""
-    else: sh = "ulimit -c 0; ulimit -s %d; exec \"$@\"" % kb
+    if limit == "ghc": env["GHCRTS"] = "-K%dk -kc2k -kb1k -ki1k" % kb; sh = "exec \"$@\""
+    else: sh = "ulimit -s %d; exec \"$@\"" % kb
     r = subprocess.run(["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=8G", "-p", "MemorySwapMax=0", "--", "timeout", "300", "sh", "-c", sh, "sh"] + cmd, cwd=cwd, env=env, capture_output=True)
     return r.returncode == 0, r.stdout
 

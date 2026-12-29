@@ -5,7 +5,9 @@ node's node:wasi crashes on that (SIGSEGV, a GC inside a V8 fast API call; see f
 node_gc.c is plain C, so a failure here is the runner or node, not a Firmiana program. AL-1's note has the measurements.
 
   node_gc.py          exit 0 and "node: ok", or 1 and "node: FAIL ..."; needs WASI_SDK_PATH and node ($NODE)"""
-import os, resource, shutil, subprocess, sys, tempfile
+import os, shutil, subprocess, sys, tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import nocore
 HERE = os.path.dirname(os.path.abspath(__file__))
 RUNS = 3
 
@@ -22,7 +24,7 @@ def run(node_cmd):
         if p.returncode: return False, "build: " + p.stderr[-300:]
         for i in range(RUNS):
             p = subprocess.run(node_cmd(out), capture_output=True, text=True, timeout=120,
-                               preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_CORE, (0, 0)))
+                               preexec_fn=nocore.limit)
             if p.returncode or p.stdout.count("x\n") != 4000 or "\ndone " not in p.stdout:
                 return False, "run %d: exit %d, %d writes %s" % (i + 1, p.returncode, p.stdout.count("x\n"), p.stderr[-200:].strip())
         return True, "%d runs of node_gc.c" % RUNS

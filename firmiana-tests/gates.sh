@@ -2,6 +2,9 @@
 # The serial regression gates of the compiler session (STAGE4-FIX1.md section 7). BIN=elmficNN [S=scratch dir] firmiana-tests/gates.sh; takes about one hour (FIX2: step list unchanged, plus stringdiff).
 W=$(cd "$(dirname "$0")/../.." && pwd); R=${R:-$(cd "$(dirname "$0")/.." && pwd)}      # A3: the worktree this script is in (it was the main checkout)
 export FMN_STRICT_CHECKS=1     # CHECK-FALLBACK: a program that an internal checker refuses is an error, not built again without the pass
+# INTEG-40B: no core dumps of the programs that steps crash on purpose. RLIMIT_CORE=1 (one byte, so prlimit: ulimit counts blocks) is the value at
+# which Linux starts no core_pattern helper; with 0 systemd-coredump still logs each crash. Every step inherits it. KEEP_CORES=1 keeps the dumps.
+if [ -z "${KEEP_CORES:-}" ] && command -v prlimit > /dev/null; then prlimit --pid=$$ --core=1: 2> /dev/null || true; fi
 # Level 1: the steps that run from a plain clone, with their own counts (firmiana-tests/level1/steps.txt).
 if [ "${1:-}" = --level1 ]; then shift; exec bash $R/firmiana-tests/level1/level1.sh "$@"; fi
 # GATES-speed2: gates.sh --affected [BASE]: only the steps that the files changed since BASE (default: the merge base with ficus)
