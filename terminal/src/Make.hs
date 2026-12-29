@@ -12,6 +12,7 @@ module Make
   , docsFile
   , domRecoverParser
   , writeJsOverlays
+  , writePackageOverlays
   )
   where
 
@@ -33,7 +34,10 @@ import qualified AST.Prim.Module as Module
 import qualified Elm.ModuleName as ModuleName
 import qualified Build
 import qualified Elm.Details as Details
+import qualified Elm.Outline as Outline
+import qualified Elm.Package as Pkg
 import qualified Firmiana.CorePackages as CorePackages
+import qualified Firmiana.FmnPackage as FmnPackage
 import qualified Firmiana.DevBuild as DevBuild
 import qualified Firmiana.Flags as Flags
 import qualified GitCommands
@@ -320,10 +324,21 @@ resolveOutput stuff artifacts paths gui maybeOutput wasm windows =
         _ -> failWith [WebHtml.severalCliProblem paths]
 
 
+-- | the packages that the project's modules may import
+directPackages :: R.Root -> IO [String]
+directPackages root =
+  do  outline <- Outline.read root
+      return $
+        case outline of
+          Right (Outline.App (Outline.AppOutline _ _ direct _ _ _)) -> map Pkg.toChars (Map.keys direct)
+          Right (Outline.Pkg (Outline.PkgOutline _ _ _ _ _ direct _ _)) -> map Pkg.toChars (Map.keys direct)
+          Left _ -> []
+
+
 -- WEB-misc: the Elm Debugger is a JavaScript program; the generated C has no debug mode
 debugCProblem :: FilePath -> String
 debugCProblem cOut =
-  "@@ DEBUG WITH C OUTPUT\n"
+  " DEBUG WITH C OUTPUT\n"
   ++ "--debug adds the Elm Debugger, which exists only for JavaScript and HTML output (--output=NAME.js or NAME.html).\n"
   ++ "The C output (" ++ cOut ++ ") has no debug mode. Remove --debug, or build an executable, which --debug compiles\n"
   ++ "with -O0 -g:\n"
@@ -367,14 +382,16 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
         _              -> return ()
       -- Firmiana (FIX2): the overlay is written, and its directory made known (Flags.setExtraSrcDir), before the dependencies are built, so
       -- that a package that imports the core `Vector` finds it (Details.crawlModule)
+      -- (PKG-FMN) `make` without files builds the exposed modules of a package: one with .fmn modules needs the overlay too
+      needsOverlay <- if null paths then Task.io (FmnPackage.isProject root) else return True
       overlayPaths <-
-        case (paths, maybeOutput0) of
-          (_ : _, Just (Mono _)) -> Task.io (writeOverlay root)
-          (_ : _, Just (FmnC _)) -> Task.io (writeOverlay root)
-          (_ : _, Just (Exe _ _)) -> Task.io (writeOverlay root)
-          (_ : _, Just (Page _ _ _)) -> Task.io (writeOverlay root)
+        case (needsOverlay, maybeOutput0) of
+          (True, Just (Mono _)) -> Task.io (writeOverlay root)
+          (True, Just (FmnC _)) -> Task.io (writeOverlay root)
+          (True, Just (Exe _ _)) -> Task.io (writeOverlay root)
+          (True, Just (Page _ _ _)) -> Task.io (writeOverlay root)
           -- T1a-2, JS-a: a build to JavaScript gets the overlays that have JavaScript kernels (Firmiana.JsOverlay)
-          (_ : _, _) -> Task.io (writeJsOverlays root)
+          (True, _) -> Task.io (writeJsOverlays root)
           _ -> return []
       -- REG-R1: the git packages of firmiana.lock in the cache, checked, before the details (which are kept while elm.json is unchanged)
       Task.eio Exit.MakeGit (GitCommands.prepareMake root stuff offlineFlag lockedFlag)
@@ -972,8 +989,10 @@ writeJsOverlays root =
       Dir.createDirectoryIfMissing True dir
       hasJson <- Dir.doesFileExist (R.elm_json root)
       jsonText <- if hasJson then readFileStrict (R.elm_json root) else return ""
-      let fsText = FsOverlay.fileSystemSource ("\"elm/bytes\"" `List.isInfixOf` jsonText) ("\"elm/time\"" `List.isInfixOf` jsonText)
-      let conText = Stdin.consoleSource ("\"elm/bytes\"" `List.isInfixOf` jsonText)     -- IO-c
+      -- PKG-FMN: only a direct dependency can be imported in a build to JavaScript (one to C lets the overlay import indirect ones too)
+      direct <- directPackages root
+      let fsText = FsOverlay.fileSystemSource ("elm/bytes" `elem` direct) ("elm/time" `elem` direct)
+      let conText = Stdin.consoleSource ("elm/bytes" `elem` direct)     -- IO-c
       own <- hasOwnVector root jsonText     -- ITER-a
       writeFile (dir FP.</> IterOverlay.iterNoVectorFileName) IterOverlay.iterNoVectorSource
       let srcOf o = case JsO.joModule o of
@@ -995,6 +1014,13 @@ writeJsOverlays root =
           if same then return () else writeFile file (JsO.joSource o)
 
 
+-- | PKG-FMN: the same before the other commands that build a package (diff, bump), when it has .fmn modules
+writePackageOverlays :: R.Root -> IO ()
+writePackageOverlays root =
+  do  isFmn <- FmnPackage.isProject root
+      if isFmn then writeJsOverlays root >> return () else return ()
+
+
 -- | GUI-R3b: the wrappers of the GUI host's services (Firmiana.Mono.HostServices) use elm/json: written to the overlay directory when the
 -- manifest lists it, else removed
 writeWrapperFiles :: FilePath -> Bool -> IO ()
@@ -1009,10 +1035,11 @@ removeWrapperFiles dir =
   mapM_ (\(n, _) -> do { there <- Dir.doesFileExist (dir FP.</> n); if there then Dir.removeFile (dir FP.</> n) else return () }) HostServices.wrapperFiles
 
 
--- | does a source directory of elm.json hold a module named `Vector` (`Vector.elm` or `Vector.fmn`)?
+-- | does a source directory of elm.json hold a module named `Vector` (`Vector.elm` or `Vector.fmn`)? A package has `src` alone
 hasOwnVector :: R.Root -> String -> IO Bool
 hasOwnVector root jsonText =
-  do  let dirs = quoted (takeWhile (/= ']') (drop 1 (dropWhile (/= '[') (afterKey jsonText))))
+  do  let listed = quoted (takeWhile (/= ']') (drop 1 (dropWhile (/= '[') (afterKey jsonText))))
+      let dirs = if key `List.isInfixOf` jsonText then listed else ["src"]
       found <- mapM (\d -> mapM (\e -> Dir.doesFileExist (R.toAbsolutePath root (R.Relative (d FP.</> "Vector" FP.<.> e)))) ["elm", "fmn"]) dirs
       return (or (concat found))
   where

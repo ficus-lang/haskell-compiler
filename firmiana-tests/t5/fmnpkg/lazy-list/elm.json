@@ -1,0 +1,15 @@
+{
+    "type": "package",
+    "name": "firmiana-lang/lazy-list",
+    "summary": "Functions on the Firmiana lazy list LList",
+    "license": "BSD-3-Clause",
+    "version": "1.0.0",
+    "exposed-modules": [
+        "LList.Extra"
+    ],
+    "elm-version": "0.19.0 <= v < 0.20.0",
+    "dependencies": {
+        "elm/core": "1.0.0 <= v < 2.0.0"
+    },
+    "test-dependencies": {}
+}

@@ -21,6 +21,7 @@ import qualified Elm.Magnitude as M
 import qualified Elm.Outline as Outline
 import qualified Elm.Version as V
 import qualified Http
+import qualified Make
 import Reporting.Doc ((<+>))
 import qualified Reporting
 import qualified Reporting.Doc as D
@@ -137,7 +138,8 @@ suggestVersion writer (Env root stuff cache manager _ outline@(Outline.PkgOutlin
 
 generateDocs :: File.Writer R.PROJECT -> R.Root -> R.Stuff -> Outline.PkgOutline -> Task.Task Exit.Bump Docs.Documentation
 generateDocs writer root stuff (Outline.PkgOutline _ _ _ _ exposed _ _ _) =
-  do  details <-
+  do  Task.io (Make.writePackageOverlays root)     -- PKG-FMN
+      details <-
         Task.eio Exit.BumpBadDetails $
           Details.load writer Reporting.silent root stuff
 

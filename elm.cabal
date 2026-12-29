@@ -214,6 +214,7 @@ executable fmn
         Http
         Reporting
         Reporting.Exit
+        Reporting.Exit.FmnPackage
         Reporting.Exit.Help
         Reporting.Task
         Root
@@ -321,6 +322,7 @@ executable fmn
         Firmiana.RegistryFile
         Firmiana.IfaceMark
         Firmiana.ElmStrict
+        Firmiana.FmnPackage
         Firmiana.IterOverlay
         Firmiana.ParserCompat
         Firmiana.CorePackages

@@ -295,7 +295,8 @@ resolve files (Spot range label tipe target) =
 
 moduleFile :: Project -> FilePath -> ModuleName.Canonical -> IO (Maybe FilePath)
 moduleFile project own (ModuleName.Canonical pkg name) =
-  if pkg == pkgOf (_projectType project)
+  -- PKG-FMN: in a package too, a module of the overlay is one of `author/project`, and a local one
+  if pkg == pkgOf (_projectType project) || pkg == Pkg.dummyName
     then
       case Map.lookup name (_locals project) of
         Just (Details.Local path _ _ _ _ _) ->

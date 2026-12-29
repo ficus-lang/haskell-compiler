@@ -66,7 +66,7 @@ checkSources root cache =
                   do  provided <- exposedBy cache (Map.keys deps)
                       let own = map (moduleName . FP.makeRelative (R.src root)) files
                       -- a name of the package's own or of a dependency is not Firmiana's; with a dependency that is not in the
-                      -- cache that cannot be told (the build then fails on a Firmiana import: a package sees no overlay)
+                      -- cache that cannot be told (the build then fails on a Firmiana import: a package without a .fmn module sees no overlay)
                       let firmianaOnly = case provided of
                             Just names -> filter (`notElem` (own ++ names)) (map JsOverlay.joModule JsOverlay.jsOverlays)
                             Nothing -> []

@@ -60,6 +60,7 @@ import qualified Reporting.Annotation as A
 import qualified Reporting.Doc as D
 import qualified Reporting.Error.Import as Import
 import qualified Reporting.Error.Json as Json
+import qualified Reporting.Exit.FmnPackage as FmnPackage
 import qualified Reporting.Exit.Help as Help
 import qualified Reporting.Error as Error
 import qualified Reporting.Render.Code as Code
@@ -1337,6 +1338,7 @@ data DetailsBadDep
   | BD_BadBuild Pkg.Name V.Version (Map.Map Pkg.Name V.Version)
   | BD_CarriesC Pkg.Name V.Version   -- FFI-a2: a dependency with "firmiana"."c-ffi" (packages carrying C come in FFI-a3)
   | BD_Surrogate Pkg.Name V.Version Module.Name Report.Report   -- ERR-1: decision L9 in a module of a dependency
+  | BD_Fmn Pkg.Name V.Version FmnPackage.Problem   -- PKG-FMN: a dependency with .fmn modules
 
 
 toDetailsReport :: Details -> Help.Report
@@ -1442,6 +1444,9 @@ toDetailsReport details =
                     \ C sources and libraries for now."
                 ]
 
+            BD_Fmn pkg vsn problem ->
+              FmnPackage.toReport pkg vsn problem
+
             BD_Surrogate pkg vsn name (Report.Report title _ _ message) ->
               Help.docReport title Nothing
                 ( D.vcat
@@ -1484,6 +1489,7 @@ toBadDepRank badDep =
     BD_BadBuild _ _ _ -> 1
     BD_CarriesC _ _ -> 2
     BD_Surrogate _ _ _ _ -> 0
+    BD_Fmn _ _ _ -> 0
 
 
 

@@ -59,7 +59,9 @@ import qualified Elm.Interface as I
 import qualified Elm.Kernel as Kernel
 import qualified Elm.ModuleName as ModuleName
 import qualified Elm.Outline as Outline
+import qualified Firmiana.BackendMark as BackendMark
 import qualified Firmiana.CacheStamp as CacheStamp
+import qualified Firmiana.FmnPackage as FmnPackage
 import qualified Firmiana.IfaceMark as IfaceMark
 import qualified Firmiana.Manifest as Manifest
 import qualified Firmiana.ParserCompat as ParserCompat
@@ -80,6 +82,7 @@ import qualified Reporting.Error.Syntax as Syntax
 import qualified Reporting.Render.Code as Code
 import qualified Reporting.Report as Report
 import qualified Reporting.Exit as Exit
+import qualified Reporting.Exit.FmnPackage as FmnProblem
 import qualified Reporting.Task as Task
 import qualified Root as R
 
@@ -196,14 +199,18 @@ load writer style root stuff =
   do  newTime <- File.getTime (R.elm_json root)
       -- Firmiana: typed output (`--output=x.types`) recompiles packages from
       -- source, so the cached details are not used and the old dumps go.
+      -- PKG-FMN: nor does a build to JavaScript use the details that a build to C left: the objects of the packages beside them were
+      -- not elaborated for JavaScript (Firmiana.BackendMark), and packages that are only indirect count as direct in them (verifyApp).
       typedOutput <- Flags.getTypedOutput
+      cDetails <- if typedOutput then return False else BackendMark.jsStale stuff
       maybeDetails <-
         if typedOutput
           then
-            do  stale <- Dir.doesDirectoryExist (R.packageTypesDir stuff)
+            do  BackendMark.recordC stuff
+                stale <- Dir.doesDirectoryExist (R.packageTypesDir stuff)
                 if stale then Dir.removeDirectoryRecursive (R.packageTypesDir stuff) else return ()
                 return Nothing
-          else CacheStamp.readStamped dDetails (R.details stuff)
+          else if cDetails then return Nothing else CacheStamp.readStamped dDetails (R.details stuff)
       case maybeDetails of
         Nothing ->
           generate writer style root stuff newTime
@@ -526,42 +533,74 @@ build writer key cache typed depsMVar pkg (Solver.Details vsn _) f fs =
                       -- Firmiana (COMPAT-a C1): elm/parser 1.0.0's Parser.Advanced, public for the parser overlay (Firmiana.ParserCompat)
                       exposedDict <- ParserCompat.exposedFor keep pkg (Map.fromKeys (\_ -> ()) (Outline.flattenExposed exposed))
                       docsStatus <- if Maybe.isJust typed then return DocsNotNeeded else getDocsStatus cache pkg vsn
-                      mvar <- Cell.newEmpty
-                      mvars <- Fork.forkWithKey Module.toContext (crawlModule foreignDeps mvar pkg src docsStatus) exposedDict
-                      Cell.put mvar mvars
-                      mapM_ Fork.await mvars
-                      maybeStatuses <- traverse Fork.await =<< Cell.read mvar
-                      let surrogates = [ (name, report) | (name, Just (SSurrogate report)) <- Map.toAscList maybeStatuses ]
-                      case if null surrogates then sequence maybeStatuses else Nothing of
-                        Nothing ->
-                          do  Reporting.report key Reporting.DBroken
-                              return (Left (Just (badBuild surrogates pkg vsn f)))
+                      let finish results =
+                            let
+                              path = artifactsPath cache pkg vsn
+                              ifaces = gatherInterfaces exposedDict results
+                              objects = gatherObjects results
+                              artifacts = Artifacts ifaces objects
+                              fingerprints = Set.insert f fs
+                            in
+                            do  if Maybe.isJust typed
+                                  then return ()
+                                  else
+                                    do  writeDocs writer cache pkg vsn docsStatus results
+                                        CacheStamp.writeStamped writer path eArtifactCache (ArtifactCache fingerprints artifacts)
+                                Reporting.report key Reporting.DBuilt
+                                return (Right artifacts)
+                      -- PKG-FMN: a package with a .fmn module is compiled by Firmiana.FmnPackage; every other one as before
+                      hasFmn <- FmnPackage.hasFmn src
+                      if hasFmn then buildFmn (fmap (\stuff -> (writer, stuff)) typed) (R.packageRoot cache pkg vsn) pkg src directArtifacts exposedDict docsStatus >>= either (\problem -> Reporting.report key Reporting.DBroken >> return (Left (Just (Exit.BD_Fmn pkg vsn problem)))) finish else do
+                       mvar <- Cell.newEmpty
+                       mvars <- Fork.forkWithKey Module.toContext (crawlModule foreignDeps mvar pkg src docsStatus) exposedDict
+                       Cell.put mvar mvars
+                       mapM_ Fork.await mvars
+                       maybeStatuses <- traverse Fork.await =<< Cell.read mvar
+                       let surrogates = [ (name, report) | (name, Just (SSurrogate report)) <- Map.toAscList maybeStatuses ]
+                       case if null surrogates then sequence maybeStatuses else Nothing of
+                         Nothing ->
+                           do  Reporting.report key Reporting.DBroken
+                               return (Left (Just (badBuild surrogates pkg vsn f)))
 
-                        Just statuses ->
-                          do  rmvar <- Cell.newEmpty
-                              rmvars <- Fork.forkWithKey Module.toContext (compile (fmap (\stuff -> (writer, stuff)) typed) pkg rmvar) statuses
-                              Cell.put rmvar rmvars
-                              maybeResults <- traverse Fork.await rmvars
-                              case sequence maybeResults of
-                                Nothing ->
-                                  do  Reporting.report key Reporting.DBroken
-                                      return $ Left $ Just $ Exit.BD_BadBuild pkg vsn f
+                         Just statuses ->
+                           do  rmvar <- Cell.newEmpty
+                               rmvars <- Fork.forkWithKey Module.toContext (compile (fmap (\stuff -> (writer, stuff)) typed) pkg rmvar) statuses
+                               Cell.put rmvar rmvars
+                               maybeResults <- traverse Fork.await rmvars
+                               case sequence maybeResults of
+                                 Nothing ->
+                                   do  Reporting.report key Reporting.DBroken
+                                       return $ Left $ Just $ Exit.BD_BadBuild pkg vsn f
 
-                                Just results ->
-                                  let
-                                    path = artifactsPath cache pkg vsn
-                                    ifaces = gatherInterfaces exposedDict results
-                                    objects = gatherObjects results
-                                    artifacts = Artifacts ifaces objects
-                                    fingerprints = Set.insert f fs
-                                  in
-                                  do  if Maybe.isJust typed
-                                        then return ()
-                                        else
-                                          do  writeDocs writer cache pkg vsn docsStatus results
-                                              CacheStamp.writeStamped writer path eArtifactCache (ArtifactCache fingerprints artifacts)
-                                      Reporting.report key Reporting.DBuilt
-                                      return (Right artifacts)
+                                 Just results ->
+                                   finish results
+
+
+-- PKG-FMN: the modules of a package that has a .fmn module (Firmiana.FmnPackage), as the results of `compile`
+buildFmn :: Maybe (File.Writer R.PACKAGES, R.Stuff) -> R.Root -> Pkg.Name -> FilePath -> Map.Map Pkg.Name Artifacts -> Map.Map Module.Name () -> DocsStatus -> IO (Either FmnProblem.Problem (Map.Map Module.Name Result))
+buildFmn typed root pkg src directArtifacts exposed docsStatus =
+  do  keep <- Flags.getKeepModules
+      result <-
+        FmnPackage.build $
+          FmnPackage.Request
+            { FmnPackage._package = pkg
+            , FmnPackage._root = root
+            , FmnPackage._src = src
+            , FmnPackage._packages = Map.keys directArtifacts
+            , FmnPackage._foreigns =
+                Map.fromListWith (flip (++))
+                  [ (name, [(home, iface)]) | (home, Artifacts ifaces _) <- Map.toAscList directArtifacts, (name, I.Public iface) <- Map.toAscList ifaces ]
+            , FmnPackage._exposed = Map.keys exposed
+            , FmnPackage._docs = case docsStatus of { DocsNeeded -> True; DocsNotNeeded -> False }
+            , FmnPackage._toC = Maybe.isJust typed && keep
+            , FmnPackage._typed = fmap (\(writer, stuff) name -> TypesFile.write False writer (R.packageTypesFile stuff pkg name) name) typed
+            }
+      case result of
+        Left problem ->
+          return (Left problem)
+
+        Right built ->
+          Right <$> traverse (\(FmnPackage.Built iface objects docs) -> fmap (\forced -> RLocal forced objects docs) (forceInterface iface)) built
 
 
 
@@ -677,7 +716,7 @@ crawlModule foreignDeps mvar pkg src docsStatus name () =
 -- It is searched for only when the package has no module of that name and no dependency exposes one (the yield rule of Build.crawlModule
 -- holds here too). The module is compiled as part of the package but under the name of the application's dummy package, so that its
 -- types and definitions are those of the module `Vector` that the program itself imports (the ids of Firmiana.Mono.Overlay are
--- `author/project:Vector.*`): the types of the package and of the program agree. A build to JavaScript has no overlay directory.
+-- `author/project:Vector.*`): the types of the package and of the program agree. A package with a .fmn module does not come here (PKG-FMN: Firmiana.FmnPackage).
 crawlOverlay :: Map.Map Module.Name ForeignInterface -> Cell.Cell StatusDict -> Pkg.Name -> FilePath -> DocsStatus -> Module.Name -> IO (Maybe Status)
 crawlOverlay foreignDeps mvar pkg src docsStatus name =
   do  extra <- Flags.getExtraSrcDir

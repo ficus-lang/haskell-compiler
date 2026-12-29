@@ -190,6 +190,11 @@ def main():
                                work, dict(os.environ), os.path.join(work, "gitpkg.log"))
         say(rc == 0, "git packages: %s" % out.strip().split("\n")[-1])
         if rc: print(out[out.find("FAIL"):][:6000])
+        # PKG-FMN: packages with .fmn modules
+        rc, _, _, _, out = run([sys.executable, os.path.join(HERE, "fmnpkgcmds.py"), "--new", comps["new"], "--compiler", os.path.abspath(a.gen) if a.gen else comps["ref"], "--work", os.path.join(work, "fmnpkg")],
+                               work, dict(os.environ), os.path.join(work, "fmnpkg.log"))
+        say(rc == 0, "packages with .fmn modules: %s" % out.strip().split("\n")[-1])
+        if rc: print(out[out.find("FAIL"):][:6000])
 
     if "repl" in only:
         rc, _, _, _, out = run([sys.executable, os.path.join(HERE, "replcmds.py"), "--new", comps["new"], "--ref", os.path.abspath(a.gen) if a.gen else comps["ref"], "--work", os.path.join(work, "repl")],
