@@ -320,6 +320,7 @@ def benchtime(a, out):
     ran, failed = int(m.group(1)), int(m.group(2))
     with open(os.path.join(dest, "benchtime.json")) as f:
         noisy = sum(r["status"] == "noisy" for r in json.load(f)["programs"])
+    rowfail.add_to(os.path.join(dest, "benchtime.json"), unbuilt)
     print("benchtime: %d ok, %d failed, %d noisy%s, results in %s" %
           (ran - failed - noisy, failed + len(unbuilt), noisy, " (dry)" if a.dry else "", dest))
     return 1 if failed or unbuilt else 0

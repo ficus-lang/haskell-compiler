@@ -66,8 +66,11 @@ class Failing(unittest.TestCase):
             self.assertIn("benchtime: 3 ok, 1 failed", text)
             run = os.listdir(a.results)[0]
             with open(os.path.join(a.results, run, "benchtime.json")) as f:
-                names = [r["name"] for r in json.load(f)["programs"]]
-            self.assertEqual(names, ["compile-fake-haskell", "compile-fake-selfhost", "compile-fake-good"])
+                rows = json.load(f)["programs"]
+            self.assertEqual([r["name"] for r in rows],
+                             ["compile-fake-haskell", "compile-fake-selfhost", "compile-fake-good", "compile-fake-bad"])
+            self.assertEqual(rows[-1]["status"], "failed")
+            self.assertIn("this compiler always fails", rows[-1]["error"])
 
 
 if __name__ == "__main__":
