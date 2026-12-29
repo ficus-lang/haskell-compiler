@@ -16,6 +16,9 @@ A cases file is a JSON list of objects:
     metric               "kernel": time the program's kernel, not the process (kernel.py): the median,
                          min, max, spread and noisy status are of it, the wall time is recorded beside it
     label                a remark for the reader, shown after the name in the table
+    jobs                 processes the command runs side by side: the noise limit is that of as many threads
+    peak_file            a file the command writes its peak memory in MB to (all its processes together): the row's peak
+                         in place of the largest process (ccdivided.py)
     runs, timeout        this case's number of runs and seconds per run, instead of --runs and --timeout
     cpus [..]            pin the runs to these CPUs (a case with threads is pinned by threads.py)
     prepare [...]        a command run before every run, outside the timing (a fresh folder for a build)
@@ -143,6 +146,9 @@ def run_once(case, meas, outpath, timeout):
         env[kernel.PROFILE_VAR] = meas + ".prof"
         if os.path.exists(meas + ".prof"):
             os.remove(meas + ".prof")
+    peak_file = case.get("peak_file")
+    if peak_file and os.path.exists(peak_file):
+        os.remove(peak_file)
     stdin = open(case.get("stdin") or os.devnull, "rb")
     stdout = open(outpath, "wb")
     busy0, own0, child0 = busy_seconds(), own_seconds(), child_seconds()
@@ -169,6 +175,12 @@ def run_once(case, meas, outpath, timeout):
         lines = [l.strip() for l in f]
     rss = next(int(l.split(":", 1)[1]) for l in lines if l.startswith(RSS_KEY))
     cpu = next(int(l.split(":", 1)[1].strip().rstrip("%").replace("?", "0")) for l in lines if l.startswith(CPU_KEY))
+    if peak_file:
+        try:
+            with open(peak_file) as f:
+                rss = int(f.read()) * 1024
+        except (OSError, ValueError) as e:
+            raise Failed("no peak memory from the command: %s" % e)
     try:
         inner = kernel.read(meas + ".prof", err) if timed_kernel else None
     except ValueError as e:
@@ -215,7 +227,7 @@ def measure(case, a, meas):
             res[key] = case[key]
     add_reference(res, case, a.table, a.ref)
     samples, rss, cpu, times, first = [], [], [], [], None
-    limit = noise.limit_pct(a.noise, case.get("threads"))
+    limit = noise.limit_pct(a.noise, case.get("threads") or case.get("jobs"))
     if "threads" in case:
         res["threads"] = case["threads"]
     outpath = meas + ".out"
@@ -285,7 +297,7 @@ def measure(case, a, meas):
 def expand(cases, dirname, ref):
     """one run case per thread count, placeholders filled in"""
     known = {"name", "cmd", "expect", "expect_file", "stdin", "env", "lang", "threads", "pool_min", "metric", "label", "runs", "timeout",
-             "cpus", "prepare", "layouts", "exes"}
+             "cpus", "prepare", "layouts", "exes", "jobs", "peak_file"}
     out = []
     for case in cases:
         if set(case) - known:

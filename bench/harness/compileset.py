@@ -19,42 +19,51 @@ applications of the corpus to JavaScript, by elm0193, BIN and PINNED; corpusjs.p
 Mode dev: `--dev` C by each compiler (production is --output=x.c), then the C compiler that `fmn make` picks for a
 development build (terminal/src/DevMode.hs), with its flags. It has no row for an HTML product, which has no such build.
 
-The case self is compiled without -std=c99, as firmiana-tests/t5/e1build.py does: its C sources use POSIX calls that
--std=c99 hides. The other cases keep it.
+The compiler's own C is large enough that `fmn make --optimize` divides it (terminal/src/NativeSplit.hs). So for the case
+self the gcc and clang rows compile the parts side by side and link them (ccdivided.py), -std=c99 -O2 as `fmn make`, with its
+default number of jobs, which the label says; their peak memory is that of all C compilers together. The row
+compile-self-gcc-onefile is one file, gcc -O1, for comparison with older figures. TinyC and development builds are not
+divided, here as in `fmn make`. Its other C (the kernels and the pages' files, which only e1build.py knows) and its one-file
+rows are compiled without -std=c99, as firmiana-tests/t5/e1build.py does: the kernels use POSIX calls that -std=c99 hides.
+
+Peak memory of every other row is that of the largest process.
 
 A row whose untimed check fails is left out, with the rows that need its product; the list goes to DIR/failed.json
 (rowfail.py).
 
 Writes DIR/cases.json: {"compile-NAME": [case, ...]}. `compileset.py --fresh SPEC.json` is the untimed step before a run."""
-import argparse, filecmp, glob, json, os, shutil, subprocess, sys
+import argparse, filecmp, glob, json, os, shlex, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 WORK = os.path.dirname(REPO)
 sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
+import ccdivided
 import corpusjs
 import rowfail
 T5 = os.path.join(REPO, "firmiana-tests", "t5")
 
-# SET AT THE MERGE: the self-hosted twin of the BIN that is timed (bin/BUILDS.txt). The one named here need not exist yet.
-PINNED = os.path.join(WORK, "bin", "firmianaE1INTEG37")
+# SET AT THE MERGE: the self-hosted twin of the BIN that is timed (bin/BUILDS.txt).
+PINNED = os.path.join(WORK, "bin", "elmficINTEG39-self")
 HOME_SRC = os.path.join(WORK, "elm-home-difftest", "0.19.3")
 HOME_APPS = os.path.join(WORK, "elm-home-difftest-apps", "0.19.3")     # the packages of the corpus applications
 CC_STD = ["-std=c99"]     # a case with "std": [] is built without
 CC_FLAGS = ["-ffp-contract=off", "-fno-math-errno", "-w"]
 MODES = [  # name, arguments and environment of `fmn make`, C compiler, its optimization ({opt}: the case's gcc level)
-    {"name": "gcc", "firmiana": [], "env": {}, "cc": "gcc", "flags": ["{opt}", "-mpopcnt"]},
-    {"name": "clang", "firmiana": [], "env": {}, "cc": "/usr/bin/clang-23", "flags": ["-O2", "-mpopcnt"]},
+    {"name": "gcc", "firmiana": [], "env": {}, "cc": "gcc", "flags": ["{opt}", "-mpopcnt"], "divides": True},
+    {"name": "clang", "firmiana": [], "env": {}, "cc": "/usr/bin/clang-23", "flags": ["-O2", "-mpopcnt"], "divides": True},
     {"name": "tcc", "firmiana": [], "env": {}, "cc": "tcc", "flags": []},
     # cc None: as DevMode.compiler chooses; flags: devCcFlags of terminal/src/Native.hs (no -mpopcnt)
     {"name": "dev", "firmiana": ["--dev"], "env": {}, "cc": None, "flags": ["-O0"]},
 ]
-# opt: what `fmn make` uses (-O2); the compiler's own build recipe is -O1 (firmiana-tests/t5/e1build.py)
+# opt: what `fmn make` uses (-O2). divided: the modes that divide compile the parts of the C; one_file: (mode, level) of one
+# more row, that mode on the one file (-O1: e1build.py's recipe for one file, and the self figures before 28 Dec 2026)
 CASES = {
     "test1": {"opt": "-O2", "runs": 5, "timeout": 900},
     "dx0": {"opt": "-O2", "runs": 5, "timeout": 900},
-    "self": {"opt": "-O1", "std": [], "runs": 3, "timeout": 1800, "rts": ["+RTS", "-xn", "-A16m", "-M9g", "-RTS"]},
+    "self": {"opt": "-O2", "std": [], "divided": True, "one_file": ("gcc", "-O1"), "runs": 3, "timeout": 1800,
+             "rts": ["+RTS", "-xn", "-A16m", "-M9g", "-RTS"]},
     "spa": {"corpus": True, "runs": 5, "timeout": 900},
     "elmc": {"corpus": True, "runs": 5, "timeout": 900},
 }
@@ -235,6 +244,24 @@ def spec(out, row, project, home, extra={}):
     return run, [sys.executable, "-B", os.path.abspath(__file__), "--fresh", path]
 
 
+def variants(case, mode):
+    """the rows of one C compiler: [(row name part, divided, gcc level)]"""
+    divided = bool(case.get("divided") and mode.get("divides"))
+    res = [(mode["name"], divided, case["opt"])]
+    if case.get("one_file", ("",))[0] == mode["name"]:
+        res.append((mode["name"] + "-onefile", False, case["one_file"][1]))
+    return res
+
+
+def divided_command(prog, mode_flags, std, parts, link, most, peak):
+    """the command of a divided row: ccdivided.py on the parts, then the other C sources"""
+    head = [prog] + std + CC_FLAGS
+    tail = mode_flags + link["flags"]
+    return ([sys.executable, "-B", os.path.join(HERE, "ccdivided.py"), "--cc=" + shlex.join(head + tail),
+             "--own-cc=" + shlex.join([prog] + CC_FLAGS + tail), "--jobs=%d" % most, "--out=exe",
+             "--link=" + " ".join(link["libs"]), "--peak=" + peak] + parts + ["--own"] + link["sources"])
+
+
 def rows(out, compiler, name, a, fails):
     """the rows of one case; a row that fails goes to `fails`"""
     case = CASES[name]
@@ -242,7 +269,8 @@ def rows(out, compiler, name, a, fails):
         return corpusjs.rows(sys.modules[__name__], out, compiler, name, case, fails)
     res = []
     std = case.get("std", CC_STD)
-    how = "" if std else "; no -std (as e1build.py)"
+    one_how = "" if std else ", no -std"
+    most = ccdivided.jobs() if case.get("divided") else 0
     comps = [("haskell", compiler, case.get("rts", [])), ("selfhost", PINNED, [])]
     common = {"runs": case["runs"], "timeout": case["timeout"], "expect": "ok\n"}
     for part, project, home, main, product, link in PROGRAMS[name](out, compiler, a):
@@ -262,10 +290,17 @@ def rows(out, compiler, name, a, fails):
                 make = [exe, "make"] + main + ["--output=" + product] + fargs + rts
                 # one untimed build: it checks the case before the timing, and gives the C
                 got = os.path.join(out, row + "." + product.rsplit(".", 1)[1])
+                # a divided case: BIN's untimed build also writes the parts beside its C (the timed runs do not)
+                split = bool(case.get("divided") and who == "haskell" and not fargs and link is not None)
                 def build():
                     sh(prepare)
-                    sh(make, os.path.join(run, "project"), clean_env(env), case["timeout"])
+                    sh(make, os.path.join(run, "project"), clean_env(dict(env, **({"FIRMIANA_SPLIT_C": "1"} if split else {}))),
+                       case["timeout"])
                     shutil.copy(os.path.join(run, "project", product), got)
+                    if split:
+                        parts = os.path.join(out, row + ".parts")
+                        shutil.rmtree(parts, ignore_errors=True)
+                        shutil.copytree(os.path.join(run, "project", os.path.splitext(product)[0] + ".parts"), parts)
                 if not fails.check(row, build):
                     continue
                 written[who] = got
@@ -289,28 +324,38 @@ def rows(out, compiler, name, a, fails):
             for m in MODES:
                 if (m["firmiana"], m["env"]) != (fargs, fenv):
                     continue
-                row = "compile-%s-%s" % (part, m["name"])
-                flags = [w.replace("{opt}", case["opt"]) for w in m["flags"]]
-                run = os.path.join(out, "runs", row)
-                prepare = ["sh", "-c", 'rm -rf "$0" && mkdir -p "$0"', run]
-                made = {}
-                def build():
-                    prog = m["cc"] or dev_cc(written["haskell"], project, link)
-                    made["prog"] = prog
-                    made["cc"] = ([prog] + std + CC_FLAGS + flags + [written["haskell"]] + link["sources"] + link["flags"]
-                                  + ["-o", "exe"] + link["libs"])
-                    made["version"] = version(prog)
-                    sh(prepare)
-                    sh(made["cc"], run, clean_env({}), case["timeout"])
-                    if link["status"] is not None:     # the program built works
-                        sh(["./exe"], run, clean_env({}), 600, ok=(link["status"],))
-                if not fails.check(row, build):
-                    continue
-                res.append(dict(common, name=row, prepare=prepare, env={},
-                                label="C to executable; %s; %s%s; C of haskell, selfhost %s" %
-                                      (("dev build: " if m["cc"] is None else "") + made["version"],
-                                       " ".join(flags) or "no flags", how, same),
-                                cmd=["sh", "-c", SCRIPT, run, "exe"] + made["cc"]))
+                for tag_m, divided, level in variants(case, m):
+                    row = "compile-%s-%s" % (part, tag_m)
+                    flags = [w.replace("{opt}", level) for w in m["flags"]]
+                    run = os.path.join(out, "runs", row)
+                    prepare = ["sh", "-c", 'rm -rf "$0" && mkdir -p "$0"', run]
+                    peak = os.path.join(out, row + ".peak")
+                    made = {}
+                    def build():
+                        prog = m["cc"] or dev_cc(written["haskell"], project, link)
+                        if divided:
+                            parts = sorted(glob.glob(os.path.join(out, "compile-%s-haskell.parts" % part, "*.c")))
+                            if not parts:
+                                raise Failed("BIN wrote no parts of its C")
+                            made["cc"] = divided_command(prog, flags, CC_STD, parts, link, most, peak)
+                            made["how"] = "%d parts, %s, %d jobs, peak of all compilers together" % (
+                                len(parts), " ".join(flags), most)
+                        else:
+                            made["cc"] = ([prog] + std + CC_FLAGS + flags + [written["haskell"]] + link["sources"]
+                                          + link["flags"] + ["-o", "exe"] + link["libs"])
+                            made["how"] = ("one file, " if case.get("divided") else "") + (" ".join(flags) or "no flags") + one_how
+                        made["version"] = version(prog)
+                        sh(prepare)
+                        sh(made["cc"], run, clean_env({}), case["timeout"])
+                        if link["status"] is not None:     # the program built works
+                            sh(["./exe"], run, clean_env({}), 600, ok=(link["status"],))
+                    if not fails.check(row, build):
+                        continue
+                    res.append(dict(common, name=row, prepare=prepare, env={},
+                                    label="C to executable; %s; %s; C of haskell, selfhost %s" %
+                                          (("dev build: " if m["cc"] is None else "") + made["version"], made["how"], same),
+                                    cmd=["sh", "-c", SCRIPT, run, "exe"] + made["cc"],
+                                    **({"jobs": most, "peak_file": peak} if divided else {})))
     return res
 
 
