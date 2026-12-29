@@ -41,6 +41,7 @@ sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
 import ccdivided
 import corpusjs
+import fmnflags
 import rowfail
 T5 = os.path.join(REPO, "firmiana-tests", "t5")
 
@@ -48,14 +49,14 @@ T5 = os.path.join(REPO, "firmiana-tests", "t5")
 PINNED = os.path.join(WORK, "bin", "elmficINTEG39-self")
 HOME_SRC = os.path.join(WORK, "elm-home-difftest", "0.19.3")
 HOME_APPS = os.path.join(WORK, "elm-home-difftest-apps", "0.19.3")     # the packages of the corpus applications
-CC_STD = ["-std=c99"]     # a case with "std": [] is built without
-CC_FLAGS = ["-ffp-contract=off", "-fno-math-errno", "-w"]
+CC_STD = fmnflags.STD     # a case with "std": [] is built without
+CC_FLAGS = fmnflags.FP + ["-w"]     # then the mode's flags
 MODES = [  # name, arguments and environment of `fmn make`, C compiler, its optimization ({opt}: the case's gcc level)
-    {"name": "gcc", "firmiana": [], "env": {}, "cc": "gcc", "flags": ["{opt}", "-mpopcnt"], "divides": True},
-    {"name": "clang", "firmiana": [], "env": {}, "cc": "/usr/bin/clang-23", "flags": ["-O2", "-mpopcnt"], "divides": True},
-    {"name": "tcc", "firmiana": [], "env": {}, "cc": "tcc", "flags": []},
+    {"name": "gcc", "firmiana": [], "env": {}, "cc": "gcc", "flags": ["{opt}", fmnflags.NO_ALIAS, fmnflags.POPCNT], "divides": True},
+    {"name": "clang", "firmiana": [], "env": {}, "cc": "/usr/bin/clang-23", "flags": fmnflags.OPTIMIZED + [fmnflags.POPCNT], "divides": True},
+    {"name": "tcc", "firmiana": [], "env": {}, "cc": "tcc", "flags": fmnflags.OPTIMIZED},     # as `fmn make --cc=tcc`, which TinyC takes
     # cc None: as DevMode.compiler chooses; flags: devCcFlags of terminal/src/Native.hs (no -mpopcnt)
-    {"name": "dev", "firmiana": ["--dev"], "env": {}, "cc": None, "flags": ["-O0"]},
+    {"name": "dev", "firmiana": ["--dev"], "env": {}, "cc": None, "flags": fmnflags.DEV},
 ]
 # opt: what `fmn make` uses (-O2). divided: the modes that divide compile the parts of the C; one_file: (mode, level) of one
 # more row, that mode on the one file (-O1: e1build.py's recipe for one file, and the self figures before 28 Dec 2026)

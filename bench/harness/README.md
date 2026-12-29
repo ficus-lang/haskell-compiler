@@ -39,8 +39,12 @@ Newer upstream: primecount 9.1, primesieve 13.0.
     nq/submit.sh benchtime-js WORKTREE COMMIT benchtime        # also benchtime-compile, benchtime-layouts
     python3 -B bench/harness/gate.py benchtime --set js --elm BIN --work DIR --results DIR [--dry]
     python3 -B bench/harness/test_layouts.py
+    python3 -B bench/harness/test_fmnflags.py
 
 `--dry`: one run per row (per layout), outputs checked, no times, no wait for a quiet machine.
+
+Where the harness compiles Firmiana's C itself, the flags are those of `fmnflags.py`, as `fmn make --optimize` has them;
+`test_fmnflags.py` reads the compiler's sources and fails when they differ.
 
 - `layouts=K` on a line of `benchtime.txt` (a Firmiana program of the suites, or a clbg C reference): K code layouts,
   interleaved, at least 3 runs each; median and spread are over the layouts' median wall times. Other rows are one layout.

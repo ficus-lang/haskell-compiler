@@ -21,6 +21,7 @@ REPO = os.path.dirname(BENCH)
 WORK = os.path.dirname(REPO)
 sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
+import fmnflags
 import layouts
 import rowfail
 
@@ -101,7 +102,7 @@ def build(suite, prog, elm, out):
         if src is None:
             raise Broken("no source for the Gourdon program %s (gate.py)" % prog)
         capped([elm, "make", "src/%s.fmn" % src, "--output=%s.c" % exe], 900, os.path.join(BENCH, where))
-        capped(["gcc", "-std=c99", "-O2", "-mpopcnt", "-ffp-contract=off", exe + ".c", "-o", exe, "-lm", "-lpthread"], 900)
+        capped(["gcc"] + fmnflags.optimized("gcc") + [exe + ".c", "-o", exe, "-lm", "-lpthread"], 900)
     else:
         name = prog if suite == "clbg" else prog[:-len("-firmiana")]
         capped([elm, "make", "src/Main.fmn", "--optimize", "--output=" + exe], 900, os.path.join(BENCH, suite, name))
