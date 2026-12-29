@@ -1,5 +1,6 @@
 #!/bin/sh
 # PG-1: the self-hosted compiler of this tree as a WASI command for the online playground, with its package bundle (docs/notes/PG-1.md).
+# PG-SMALL: of it, `make` to JavaScript only (terminal/src/PageMain.hs; build_wasm.sh).
 #   S=/scratch FIRMIANA=/abs/compiler-of-this-commit sh firmiana-tools/pg/build.sh      from a clean worktree (stage 1 is built: ~7 min, 6.9 GB)
 #   S=/scratch STAGE1=/dir/of/a/stage1 sh firmiana-tools/pg/build.sh                 from a stage 1 already made (fixedpoint.py's WORK/stage1)
 # Optional: OUT (default $S/pg), STACK (linker stack size, default below: PG-1 section 3), WASM_OPT (binaryen's wasm-opt; default the

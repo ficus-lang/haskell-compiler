@@ -12,6 +12,17 @@ module Make
   , docsFile
   , domRecoverParser
   , writeJsOverlays
+  -- PG-SMALL: the parts of the JavaScript path that PageMain takes
+  , getStyle
+  , getMode
+  , DesiredMode(..)
+  , getExposed
+  , buildExposed
+  , buildPaths
+  , getMains
+  , getNoMains
+  , toBuilder
+  , generate
   )
   where
 

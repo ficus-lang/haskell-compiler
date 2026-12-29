@@ -180,6 +180,8 @@ executable fmn
         Run
         -- T5-E1: the main of the translated compiler (make and init); not called here
         SelfMain
+        -- PG-SMALL: the main of the online playground's WASM compiler; not called here
+        PageMain
         -- TEST-1: `fmn test`
         FirmianaTest
         FirmianaTest.Expect
