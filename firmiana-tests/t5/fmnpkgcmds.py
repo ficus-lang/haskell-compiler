@@ -18,10 +18,11 @@ import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lsp"))
+sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lsp")); sys.path.append(os.path.dirname(HERE))
 import e1smoke
 import gitpkgcmds as g
 import pkgcmds
+import runtime_cut                                      # firmiana-tests/
 import winnet
 
 CORE = {"elm/core": "1.0.0 <= v < 2.0.0"}
@@ -462,6 +463,13 @@ next list =
     t.say(json.load(open(os.path.join(d, "elm.json")))["version"] == "1.1.0", "elm.json has the version 1.1.0")
 
 
+def output_hash(f, who):
+    """of a built file without its version lines; of C also without the embedded runtime, while identity-expect.txt has a RUNTIME line"""
+    data = open(f, "rb").read()
+    if f.endswith(".c"): data = runtime_cut.cut(data.decode(errors="surrogateescape"), who).encode(errors="surrogateescape")
+    return hashlib.sha256(re.sub(rb"(?m)^.*(firmiana|fmn) [0-9a-f]{7,}.*$", b"", data)).hexdigest()
+
+
 def elm(t, ref):
     """an Elm package, as a dependency (two that build, one that does not) and as the project: as REF"""
     if not os.path.exists(ref): t.lines.append("     no %s: Elm packages are not compared" % ref); return
@@ -476,7 +484,7 @@ def elm(t, ref):
             a = t.app("app", {"Main.elm": g.MAIN.replace("Matrix.size", "%s.%s" % (module, value)).replace("Matrix", module)}, {dep: "1.0.0"})
             for args in (["--output=main.js"], ["--output=main.c"], ["--optimize", "--output=main.js"]):
                 out.append((dep, args, t.run([exe, "make", "src/Main.elm"] + args, a, env=env)))
-                f = os.path.join(a, args[-1][9:]); out.append(hashlib.sha256(re.sub(rb"(?m)^.*(firmiana|fmn) [0-9a-f]{7,}.*$", b"", open(f, "rb").read())).hexdigest() if os.path.exists(f) else None)
+                f = os.path.join(a, args[-1][9:]); out.append(output_hash(f, who) if os.path.exists(f) else None)
         p = t.write("package", good)
         for args in (["make"], ["make", "--docs=docs.json"], ["make", "src/Lib.elm", "--output=/dev/null"], ["make", "src/Lib.elm", "--output=lib.js"]): out.append((args, t.run([exe] + args, p, env=env)))
         out.append(sorted(os.path.relpath(os.path.join(r, f), p) for r, _, fs in os.walk(p) for f in fs)); out.append(open(os.path.join(p, "docs.json"), "rb").read())

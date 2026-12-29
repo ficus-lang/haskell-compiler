@@ -7,7 +7,7 @@
 - A .fmn module of a package is compiled in the mode of a .fmn module of an application. It may import the modules that only Firmiana
   has (`Vector`, `Lazy`, `LList`, `Iter`, `Utf8`, `Concurrent`, ... : the table of Firmiana.JsOverlay).
 - A .elm module beside it follows Elm 0.19.3: no Firmiana syntax, and an import of such a module is MODULE NOT FOUND.
-- A package without a .fmn module takes the old path in Elm.Details, unchanged. `fmnpkgcmds.py` compares 24 results with elmficPOST57.
+- A package without a .fmn module takes the old path in Elm.Details, unchanged. `fmnpkgcmds.py` compares 24 results with elmficPOST57 (of the C, without the embedded runtime: INTEG-40).
 - What the package sees depends on its own dependency list, not on the application: `FileSystem.readBytes` is there when the package
   lists elm/bytes. So one `artifacts-firmiana.dat` is right for every application.
 
@@ -56,4 +56,4 @@ lists: it is installed as Elm does it.
 
 ## Test
 
-`firmiana-tests/t5/fmnpkgcmds.py`, gate step `fmnpkgcmds` (76 checks); part gitpkg of `e1smoke.py` runs it with the self-hosted compiler.
+`firmiana-tests/t5/fmnpkgcmds.py`, gate step `fmnpkgcmds` (85 checks); part gitpkg of `e1smoke.py` runs it with the self-hosted compiler.
