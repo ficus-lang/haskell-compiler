@@ -242,7 +242,7 @@ class Part:
         self.remote = g.Remote(os.path.join(self.d, "remote"))
         self.env = dict(e1smoke.env_for(self.home), https_proxy="http://127.0.0.1:9", http_proxy="http://127.0.0.1:9", GIT_CONFIG_NOSYSTEM="1",
                         GIT_CONFIG_GLOBAL=g.git_config(self.d, self.remote.root))
-        self.bad = 0
+        self.bad = 0; self.lacks = set()     # cases this compiler cannot run: not compared with the other one
 
     def say(self, ok, text, detail=""):
         self.bad += not ok
@@ -416,7 +416,9 @@ def folder(t):
     types = {v["name"]: v["type"] for m in docs for v in m["values"]}
     t.say([m["name"] for m in docs] == ["LList.Extra"] and types.get("take") == "Basics.Int -> LList.LList a -> LList.LList a", "docs.json: LList.Extra, take", types)
     t.case("make FILE", ["make", "src/LList/Extra.fmn", "--output=/dev/null"], d, 0, ["Success!"])
-    t.case("publish is refused", ["publish"], d, 1, ["FIRMIANA PACKAGE", "It has a .fmn module"])
+    if t.k == "new" and "There is no publish command." in t.run([t.exe, "publish"], d)[1]:      # INTEG-40B: the self-hosted compiler has none
+        t.lacks.add("publish is refused"); t.lines.append("     publish is refused: this compiler has no publish command")
+    else: t.case("publish is refused", ["publish"], d, 1, ["FIRMIANA PACKAGE", "It has a .fmn module"])
     extra = os.path.join(d, "src", "LList", "Extra.fmn"); good = open(extra).read()
     open(extra, "w").write(good.replace("import Lazy exposing", "import Lzy exposing", 1))
     t.case("a wrong import", ["make"], d, 1, ["MODULE NOT FOUND", "src/LList/Extra.fmn", "import Lzy"])
@@ -544,7 +546,7 @@ def main():
     for r in parts:
         for n in parts:
             if r.name == n.name and (r.k, n.k) == ("ref", "new"):
-                for x, y in zip(r.results, n.results):
+                for x, y in zip(*[[v for v in p.results if v[0] not in r.lacks | n.lacks] for p in (r, n)]):
                     x, y = [(v[0], v[1], pkgcmds.known(v[2])) for v in (x, y)]
                     count += 1; bad += x != y
                     print("%s %s: both compilers equal: %s" % ("ok  " if x == y else "FAIL", r.name, x[0]) + ("" if x == y else "\n%s\n---\n%s" % (x, y)))
