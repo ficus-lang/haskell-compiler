@@ -14,7 +14,7 @@
  *   ready         0 (fmn_post's wake fd) or a live watch     dom_more  the parked decode's event id (in fmn_host_rx.c)
  * The unit is the program's reactor unit, then this file, then fmn_host_rx.c (HostReactor.unitText; firmiana-tests/hostrx the same). */
 
-static unsigned long fmn_rx_n_unknown;
+static __attribute__((unused)) unsigned long fmn_rx_n_unknown;
 
 static int fmn_rx_ids_port_in(int port) {
 #if defined(FMN_PORTS_API_H) && defined(FMN_SCHED_H)

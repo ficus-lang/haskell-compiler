@@ -18,7 +18,8 @@ last line: checkfallback: N ok, 0 failed"""
 import argparse, concurrent.futures as cf, json, os, re, shutil, subprocess, sys, tempfile, threading
 
 HERE = os.path.dirname(os.path.abspath(__file__)); TESTS = os.path.dirname(HERE); ROOT = os.path.dirname(TESTS)
-CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "--", "timeout", "-k", "5"]
+CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
+CAP = [CAPPED, "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "--", "timeout", "-k", "5"]
 CC = "tcc" if shutil.which("tcc") else "gcc"      # the quick one: outputs are compared, not times
 LINE = "Firmiana: an internal check refused an optimisation: "
 KINDS = ["", "r", "s", "p", "v", "u", "d", "n", "o", "q", "i", "k", "c", "l", "f", "w", "a", "b", "e", "j", "h", "g", "t"]

@@ -130,7 +130,7 @@ FMN_STATIC_ASSERT(sizeof(void *) <= sizeof(fmn_hdr), free_link_fits);       /* a
 
 #ifndef FMN_MT
 #ifdef FMN_COUNTING
-static size_t fmn_live_objects, fmn_total_allocs;
+static FMN_UNUSED size_t fmn_live_objects, fmn_total_allocs;
 #endif
 #ifdef FMN_STATS
 static size_t fmn_n_dup, fmn_n_drop, fmn_n_free_slow, fmn_n_reuse_hit, fmn_n_reuse_miss, fmn_peak_live;

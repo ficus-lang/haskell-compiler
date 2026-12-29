@@ -8,8 +8,8 @@
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd); R=$(cd "$HERE/../.." && pwd); W=$(dirname "$R"); P=$W/bench/ref/primes/bin
 HS=${HS:-$(dirname "$W")/arithmoiDevel/arithmoi}
-export CLAUDE_CODE_TMPDIR=/home/gordon/claude-tmp
-S=${S:-$(mktemp -d /home/gordon/claude-tmp/prime-alg.XXXXXX)}; mkdir -p "$S"
+export CLAUDE_CODE_TMPDIR="$HOME/claude-tmp"
+S=${S:-$(mktemp -d "$HOME/claude-tmp/prime-alg.XXXXXX")}; mkdir -p "$S"
 if [ -n "${DRY:-}" ]; then O=$S/results; ROUNDS=1
   G1=10000000000000; GN1=346065536839; G2=100000000000000; GN2=3204941750802
   C1=1000000000; CN1=50847534; C2=10000000000; CN2=455052511

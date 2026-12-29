@@ -33,7 +33,7 @@ FMN_WASM_IMPORT("http_start") void fmn_http_start(const char *req, size_t n, int
 typedef struct { fmn_ref proc; uint16_t gen; uint8_t live; } fmn_wh_slot;
 static fmn_wh_slot *fmn_wh;
 static size_t fmn_wh_len, fmn_wh_cap;
-static uint32_t fmn_wh_n_started, fmn_wh_n_completed, fmn_wh_n_cancelled, fmn_wh_n_ignored;
+static FMN_UNUSED uint32_t fmn_wh_n_started, fmn_wh_n_completed, fmn_wh_n_cancelled, fmn_wh_n_ignored;
 
 static int32_t fmn_wh_token(size_t i) { return (int32_t)(((uint32_t)fmn_wh[i].gen << 16) | (uint32_t)i); }
 

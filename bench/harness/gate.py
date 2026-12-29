@@ -30,7 +30,8 @@ CASE_FILES = {"gourdon": os.path.join(HERE, "gourdon.json"),
               "clbg": os.path.join(BENCH, "clbg", "cases.json"),
               "morphic": os.path.join(BENCH, "morphic", "cases.json")}
 TIME_ONLY = {"tasks": os.path.join(BENCH, "tasks", "cases.json")}     # BENCH-MT: timed (benchtime), no gate size
-CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout"]
+CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "firmiana-tests", "capped")
+CAP = [CAPPED, "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout"]
 # countsplit and countprimes at gate size, by mode option: (argument, output)
 GOURDON_SMALL = {None: ("1000000000", "50847534\n"), "-s": ("100000000", "5761455\n"), "-n": ("1000000", "15485863\n")}
 

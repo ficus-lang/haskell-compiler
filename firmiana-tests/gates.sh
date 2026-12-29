@@ -2,6 +2,8 @@
 # The serial regression gates of the compiler session (STAGE4-FIX1.md section 7). BIN=elmficNN [S=scratch dir] firmiana-tests/gates.sh; takes about one hour (FIX2: step list unchanged, plus stringdiff).
 W=$(cd "$(dirname "$0")/../.." && pwd); R=${R:-$(cd "$(dirname "$0")/.." && pwd)}      # A3: the worktree this script is in (it was the main checkout)
 export FMN_STRICT_CHECKS=1     # CHECK-FALLBACK: a program that an internal checker refuses is an error, not built again without the pass
+# Level 1: the steps that run from a plain clone, with their own counts (firmiana-tests/level1/steps.txt).
+if [ "${1:-}" = --level1 ]; then shift; exec bash $R/firmiana-tests/level1/level1.sh "$@"; fi
 # GATES-speed2: gates.sh --affected [BASE]: only the steps that the files changed since BASE (default: the merge base with ficus)
 # can affect, by firmiana-tests/affected.map; gates.sh --steps "a b": only those steps. Both run a subset of this script (as nq does).
 case ${1:-} in --affected|--steps)

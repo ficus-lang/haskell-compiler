@@ -80,7 +80,7 @@ typedef struct { fmn_hdr h; const fmn_code *code; fmn_ref a; fmn_ref b; fmn_ref 
 FMN_STATIC_ASSERT(offsetof(fmn_conc_op, r) == offsetof(fmn_conc_op, a) + 2 * sizeof(fmn_ref), conc_op_packed);
 
 static fmn_ref *fmn_conc_reg; static size_t fmn_conc_nreg, fmn_conc_capreg, fmn_conc_sweep_at = 64;
-static size_t fmn_conc_n_spawned, fmn_conc_n_sent, fmn_conc_n_dropped;
+static FMN_UNUSED size_t fmn_conc_n_spawned, fmn_conc_n_sent, fmn_conc_n_dropped;
 static int64_t fmn_conc_ids;
 static int fmn_conc_slot_ready;
 static int fmn_conc_ending;          /* in fmn_conc_teardown: nothing is woken (a wake outside a drain would run the process now) */

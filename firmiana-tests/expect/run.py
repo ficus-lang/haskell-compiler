@@ -11,7 +11,8 @@ usage: run.py --elm BIN --safe SAFE --elm-home DIR [--no-wasm]
 import argparse, json, os, re, shutil, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "timeout", "-k", "5", "600"]
+CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
+CAP = [CAPPED, "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "timeout", "-k", "5", "600"]
 SUITE_JSON = os.path.join(HERE, "..", "test1", "project", "elm.json")
 PACKAGE_JSON = {"type": "package", "name": "author/project", "summary": "s", "license": "BSD-3-Clause", "version": "1.0.0",
                 "exposed-modules": ["Lib"], "elm-version": "0.19.0 <= v < 0.20.0",

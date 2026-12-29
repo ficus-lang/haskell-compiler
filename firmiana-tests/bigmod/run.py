@@ -42,7 +42,8 @@ env = dict(os.environ, LC_ALL="C.UTF-8")
 if a.elm_home:
     env["ELM_HOME"] = os.path.abspath(a.elm_home)
     env.pop("FIRMIANA_HOME", None)
-cap = ["systemd-run", "--user", "--scope", "--quiet", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--"] if shutil.which("systemd-run") else []
+CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
+cap = [CAPPED, "--user", "--scope", "--quiet", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--"]
 bad = 0
 
 

@@ -2,6 +2,7 @@
 
 21 Dec 2026, design/reuse2 from c7768bc0, elmficINTEG27b, GCC 16.2 `-O2`. Every figure is a hand edit of generated C
 (`docs/notes/REUSE-2/`): outputs equal, no leak, clean under ASan and UBSan.
+The script `survey.sh` was removed on 28 Dec, because its compiler `elmficINTEG27b` is no longer kept; its output is in `survey.log`.
 
 ## 1. Rule
 

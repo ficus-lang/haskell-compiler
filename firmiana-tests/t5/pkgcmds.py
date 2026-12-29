@@ -20,7 +20,8 @@ import winnet
 
 ROOT = e1build.ROOT
 LIMIT = [900]      # seconds of a run; a case that must not wait sets it lower (WIN-D4c)
-CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout", "900"]
+CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
+CAP = [CAPPED, "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout", "900"]
 
 APP = {"type": "application", "source-directories": ["src"], "elm-version": "0.19.3", "dependencies": {"direct": {"elm/core": "1.0.5"}, "indirect": {"elm/json": "1.1.3"}},
        "test-dependencies": {"direct": {"elm/time": "1.0.0"}, "indirect": {"elm/random": "1.0.0"}}}

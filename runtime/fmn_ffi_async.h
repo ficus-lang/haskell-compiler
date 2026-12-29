@@ -59,8 +59,8 @@ typedef struct {
 static fmn_ffia_slot *fmn_ffia_tab;
 static size_t fmn_ffia_len, fmn_ffia_cap;
 static int32_t fmn_ffia_free_head = -1, fmn_ffia_free_tail = -1;
-static size_t fmn_ffia_live;                       /* the pending tokens: the loop goes on while there is one */
-static unsigned long fmn_ffia_n_started, fmn_ffia_n_at_once, fmn_ffia_n_completed, fmn_ffia_n_cancelled, fmn_ffia_n_ignored;
+static FMN_UNUSED size_t fmn_ffia_live;                       /* the pending tokens: the loop goes on while there is one */
+static FMN_UNUSED unsigned long fmn_ffia_n_started, fmn_ffia_n_at_once, fmn_ffia_n_completed, fmn_ffia_n_cancelled, fmn_ffia_n_ignored;
 static pthread_t fmn_ffia_loop_thread;
 static int fmn_ffia_have_loop;
 static uint32_t fmn_ffia_gen0 = 1;                 /* the first generation of a new slot; goes on over a teardown (fmn_ffia_teardown) */

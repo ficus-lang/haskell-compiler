@@ -13,7 +13,8 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, HERE)
 import splice
 RUNTIME = os.path.join(splice.REPO, "runtime")
-CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]
+CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
+CAP = [CAPPED, "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]
 TEXT, HINT = b"This program ran out of stack", b"--optimize"
 MESSAGE, CRASH, FINE = "message", "crash", "fine"
 STD = ["-std=c99", "-ffp-contract=off"]

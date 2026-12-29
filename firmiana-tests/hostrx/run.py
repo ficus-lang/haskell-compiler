@@ -30,7 +30,8 @@ RUNTIME = os.path.join(REPO, "runtime")
 DRIVER = os.path.join(HERE, "driver.c")
 CFLAGS = ["-std=c99", "-ffp-contract=off", "-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined",
           "-DFMN_STATS"]
-CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]
+CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
+CAP = [CAPPED, "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]
 APP_REFS = ["/a/b?x=1", "c/./d/../e", "../f#frag", "?only=q"]
 APP_START = "http://app.localhost/start/page?q=1#h"
 APP_LATER = ["http://app.localhost/a/c/e", "http://app.localhost/link/x"]

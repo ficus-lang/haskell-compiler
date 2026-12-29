@@ -1,6 +1,6 @@
 module Step exposing (Step(..), Next(..), loop)
 
-{-| Ficcus ITER-a (docs/ITER-DESIGN.md section 2): the two step types of loops and iterators, and the general tail loop.
+{-| Firmiana ITER-a (docs/ITER-DESIGN.md section 2): the two step types of loops and iterators, and the general tail loop.
 Importable from `.fmn` modules only; not in the prelude; a module `Step` of the project or of a package wins over this one.
 
 @docs Step, Next, loop

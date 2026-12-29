@@ -1,18 +1,16 @@
+**Summary:**
 
-**Quick Summary:** ???
-
-
-## SSCCE
+**Program** (the smallest one that shows the problem):
 
 ```elm
-
 ```
 
-- **Elm:** ???
-- **Browser:** ???
-- **Operating System:** ???
+**Commands run:**
 
+**Expected output** (if Elm 0.19.3 can run the program, what Elm prints):
 
-## Additional Details
+**Actual output:**
 
-???
+- Compiler commit (`git rev-parse --short HEAD`):
+- C compiler and version:
+- Operating system:

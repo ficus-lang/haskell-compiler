@@ -1,41 +1,34 @@
-# Contributing to Elm
+# Contributing to Firmiana
 
-Thanks helping with the development of Elm! This document describes the basic
-standards for opening pull requests and making the review process as smooth as
-possible.
+Firmiana is not released yet. Please open an issue before starting a large change.
 
+## Build
 
-## Expectations
+With GHC 9.10.3, cabal 3.16 and zlib, in the repository's folder:
 
-- Pull requests are reviewed in [batches](https://github.com/elm/expectations/blob/master/batching.md), so it can take some time to get a response.
-- Smaller pull requests are easier to review. To fix nine typos, nine specific issues will always go faster than one big one. Learn why [here](https://github.com/elm/expectations/blob/master/small-pull-requests.md).
-- Reviewers may not know as much as you about certain situations, so add links to supporting evidence for important claims, especially regarding standards for CSS, HTTP, URI, etc.
+```sh
+cabal -j1 build exe:fmn --ghc-options="+RTS -M6g -RTS"
+FMN=$(cabal list-bin exe:fmn)
+```
 
-Finally, please be patient with the core team. They are trying their best with limited resources!
+## Tests
 
+From a plain clone, in about an hour on 16 threads, with 8 GB of memory:
 
-## Style Guide
+```sh
+bash firmiana-tests/gates.sh --level1
+```
 
-  * Haskell &mdash; conform to [these guidelines][haskell]
-  * JavaScript &mdash; use [Google's JS style guide][js]
+This needs Linux on x86-64, gcc, clang with its sanitizer runtime (the package `compiler-rt` on Fedora), Python 3, node and npm. Some steps also need tcc, GMP's development files, or wasi-sdk with wasmtime; without them they are reported as skipped. `STEPS="examples known" bash firmiana-tests/gates.sh --level1` runs only those steps. The names are in `firmiana-tests/level1/steps.txt`.
 
-[haskell]: https://gist.github.com/evancz/0a1f3717c92fe71702be
-[js]: https://google.github.io/styleguide/javascriptguide.xml
+The first run downloads Elm 0.19.3 and the packages the tests use into `~/.cache/firmiana/level1`, and npm packages for the browser tests. Where there is a systemd user manager, test programs run under a memory limit; elsewhere they run without one.
 
+The maintainers run the full set of tests before a merge; much of it needs files that are not in this repository.
 
-## Branches
+## The rule for output
 
-[The master branch][master] is the home of the next release of the compiler
-so new features and improvements get merged there. Most pull requests
-should target this branch!
+A compiled program must print what Elm 0.19.3 prints for the same program, byte for byte. Compare the two outputs; do not judge by eye. A deliberate difference needs a recorded decision (see `firmiana-tests/elm-differs.txt`).
 
-[master]: http://github.com/elm-lang/elm/tree/master
+## Licence
 
-
-## Licensing
-
-Nothing extra to do for this. The default on GitHub described [here](https://docs.github.com/en/github/site-policy/github-terms-of-service#6-contributions-under-repository-license) is that:
-
-> Whenever you add Content to a repository containing notice of a license, you license that Content under the same terms, and you agree that you have the right to license that Content under those terms. If you have a separate agreement to license that Content under different terms, such as a contributor license agreement, that agreement will supersede.
-
-
+Contributions are under the licence of this repository, BSD-3-Clause ([LICENSE](../LICENSE)). By sending one you agree to that.

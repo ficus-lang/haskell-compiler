@@ -61,7 +61,7 @@ static void fmn_vdev_stop(void);
 #define FMN_VDE_REMOVE 2
 
 /* the counts of the native trace (FMN_DOM_TRACE=1): patches by kind, lazy hits and misses, keyed moves */
-static long fmn_vdb_kinds[10], fmn_vdb_lazy_hit, fmn_vdb_lazy_miss, fmn_vdb_moves;
+static FMN_UNUSED long fmn_vdb_kinds[10], fmn_vdb_lazy_hit, fmn_vdb_lazy_miss, fmn_vdb_moves;
 static void *fmn_vdb_xalloc(size_t n) { void *p = calloc(1, n != 0 ? n : 1); if (p == NULL) abort(); return p; }
 
 /* ---- the patch tree of one frame (malloc'd, freed after encoding); vnodes and strings are borrowed from x and y ---- */
@@ -705,7 +705,7 @@ static fmn_ref fmn_vdb_virtual(const uint8_t *bytes, const uint32_t *w, size_t *
 static fmn_ref fmn_browser_view(void);                    /* the generated C: view of the model slot (owned result) */
 static FMN_UNUSED int fmn_browser_kind_of(void);          /* DOM-d, the generated C: 0 sandbox or element, 1 document, 2 application */
 static fmn_ref fmn_browser_curr;                          /* the node drawn last (Elm's currNode) */
-static int fmn_browser_frames;
+static FMN_UNUSED int fmn_browser_frames;
 static int fmn_browser_sync;                              /* DOM-c: the next step is Elm's stepper with isSync (stopPropagation) */
 static fmn_ref fmn_browser_title_new, fmn_browser_title_last;   /* DOM-d: the title of the view being drawn, and the one set last */
 static FMN_UNUSED void (*fmn_browser_url_change_fn)(void);           /* DOM-d, an application: Elm's key() (onUrlChange of the location) */

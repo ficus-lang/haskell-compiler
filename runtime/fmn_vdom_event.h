@@ -28,7 +28,7 @@ static void fmn_browser_send(fmn_word w);                /* the generated C: sen
 typedef struct fmn_vdev_chain { int n; fmn_ref *f; char *cin, *cout; } fmn_vdev_chain;
 typedef struct fmn_vdev_slot { int kind; void *obj; uint32_t next; } fmn_vdev_slot;
 static fmn_vdev_slot *fmn_vdev_tab;                       /* slot i is id i + 1 */
-static uint32_t fmn_vdev_cap, fmn_vdev_len, fmn_vdev_free, fmn_vdev_live;    /* free: a list of free slots through next (id, 0 none) */
+static FMN_UNUSED uint32_t fmn_vdev_cap, fmn_vdev_len, fmn_vdev_free, fmn_vdev_live;    /* free: a list of free slots through next (id, 0 none) */
 
 static uint32_t fmn_vdev_new(int kind, void *obj) {
   uint32_t id;

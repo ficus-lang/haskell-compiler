@@ -89,7 +89,7 @@ static int64_t fmn_mt_busy_n;                    /* atomic: active workers + ite
 static size_t fmn_mt_n_spawned, fmn_mt_n_sent, fmn_mt_n_dropped;   /* atomic; folded into fmn_conc_n_* at the end */
 static pthread_mutex_t fmn_mt_left_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t fmn_mt_left_cv;
-static uint32_t fmn_mt_left_n;                   /* under fmn_mt_left_mu: the workers that have left (fmn_mt_stop.h) */
+static FMN_UNUSED uint32_t fmn_mt_left_n;        /* under fmn_mt_left_mu: the workers that have left (fmn_mt_stop.h) */
 
 /* MT-F2 (fmn_mt_shared.h) */
 #define FMN_MT_UNSTARTED 0xFFFFFFFFu     /* fmn_cproc.home of a process that no worker has taken yet */

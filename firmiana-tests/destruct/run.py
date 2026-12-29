@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """DESTRUCT-poly: destructuring lets whose names are polymorphic (Firmiana.Mono.Spec.DestructPoly, docs/DESTRUCT-POLY-NOTE.md), against Elm 0.19.3.
 
-cases/R*.elm: the programs of ficus-planning/reviews/R2c-soundness.md for its findings 1 to 3 (and the neighbours that already worked):
+cases/R*.elm: programs where a polymorphic name of a destructuring let got the wrong instance (and the neighbours that already worked):
 a name that a let pattern binds and that is used in a local function, on the right hand side of another destructuring let, or at two
 types with a local function on its right hand side. Before DESTRUCT-poly many gave wrong output, a segfault, C that gcc refuses or a
 rejection. cases/S*.elm, S*.fmn: more shapes.
@@ -10,7 +10,7 @@ Each case is one module with `main = .. text "done"` after Debug.log lines. expe
 node, then the line `done` of Firmiana's static view; for a .fmn file the JavaScript that this compiler makes. A case with Platform.worker
 has no line `done`. How often a right hand side prints: firmiana-tests/once.
 
-cases/M*, T*, W*: the programs of ficus-planning/reviews/DESTRUCT-soundness.md (findings 1 to 3).
+cases/M*, T*, W*: a local function on the right hand side took the pattern's variable; a Debug.todo used as a record; code after the let.
 
 Legs, each with Elm's output: --rc gcc -O2 (no warning of -Wall -Wextra -pedantic), --rc gcc ASan + UBSan with 0 live objects at the end,
 --no-rc gcc -O2, --no-rc clang ASan + UBSan (its memory is never freed: no leak check).
@@ -26,7 +26,8 @@ sys.path.insert(0, os.path.join(HERE, "..", "iter"))
 from run import RT, WARN, WS, Run      # noqa: E402
 sys.path.insert(0, HERE); import letgen      # noqa: E402
 
-CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout", "-k", "5", "120"]
+CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
+CAP = [CAPPED, "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout", "-k", "5", "120"]
 NOISE = ("FMN_STATS", "FMN_DROP_ALL", "Compiled in DEV mode")
 ELM_JSON = {"type": "application", "source-directories": ["src"], "elm-version": "0.19.3",
             "dependencies": {"direct": {"elm/core": "1.0.5", "elm/html": "1.0.1", "elm/json": "1.1.4"}, "indirect": {"elm/virtual-dom": "1.0.5"}},

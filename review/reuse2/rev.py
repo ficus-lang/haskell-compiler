@@ -4,13 +4,13 @@ under ASan+UBSan and under FMN_CHECK + FMN_DROP_ALL + FMN_STATS; the outputs mus
 (and to --expect FILE when given), no sanitizer report, 0 live objects.
 
   rev.py SRC.fmn [--mt] [--cc gcc,clang] [--only all,off] [--expect FILE] [--mutate nK] [--keep]
-Run it inside one systemd-run scope (MemoryMax). Scratch: $S (default /home/gordon/claude-tmp/reuse2rev)."""
+Run it inside one systemd-run scope (MemoryMax). Scratch: $S (default ~/claude-tmp/reuse2rev)."""
 import argparse, hashlib, os, re, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 R = os.path.abspath(os.path.join(HERE, "..", ".."))
 W = os.path.abspath(os.path.join(R, ".."))
-S = os.environ.get("S", "/home/gordon/claude-tmp/reuse2rev")
+S = os.environ.get("S") or os.path.expanduser("~/claude-tmp/reuse2rev")
 CONFIGS = {
     "all": {},
     "noD": {"FIRMIANA_NO_VOLATILE_LOADS": "1"},

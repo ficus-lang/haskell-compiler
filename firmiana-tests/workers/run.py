@@ -17,7 +17,8 @@ FEW = ["1", "8", "16r"]
 PROGRAMS = [("programs/%s" % p, "Main") for p in ("05-jsondec", "13-extrecords", "15-letpoly", "29-vectors")] + [("devbuild", "Main"), ("mtf2", None), ("reusetree", None)]
 MUTATIONS = ["1", "r1", "s1", "u1", "w1", "n1", "q1", "i1", "k1", "l1", "h1", "t1", "o1"]      # of devbuild, which has all of these
 REFUSED = [("dom/browser", "RefuseCli"), ("e2review/rejects", "X4BrowserEvents")]
-CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]
+CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
+CAP = [CAPPED, "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]
 
 
 def main():

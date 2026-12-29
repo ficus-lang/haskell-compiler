@@ -15,7 +15,8 @@ import argparse, os, re, shutil, subprocess, sys, tempfile
 import cffi
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "timeout", "-k", "5", "300"]
+CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
+CAP = [CAPPED, "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "timeout", "-k", "5", "300"]
 RUN = ["--seed", "42", "--fuzz", "25"]
 LOG = re.compile(r"^(int|range|list|float|choice): ")
 CRASH = ('module CrashTests exposing (suite)\n\nimport Test\n\n\nsuite =\n    Test.test "boom" <| \\_ -> Debug.todo "kaboom"\n')

@@ -19,7 +19,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import e1smoke
 
-CAP = [shutil.which("systemd-run"), "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", shutil.which("timeout"), "600"]
+CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
+CAP = [CAPPED, "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", shutil.which("timeout"), "600"]
 GIT = ["git", "-c", "user.name=test", "-c", "user.email=test@invalid", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false",
        "-c", "core.hooksPath=/dev/null", "-c", "init.defaultBranch=main", "-c", "core.autocrlf=false"]
 DATES = {"GIT_AUTHOR_DATE": "2026-12-01T12:00:00Z", "GIT_COMMITTER_DATE": "2026-12-01T12:00:00Z"}
@@ -428,7 +429,7 @@ def wine(say, captured, dos, wenv, exe, ref, mingw, work, short=False):
     cached trees, so the tree hashes are the same on Windows. git.exe is winstand.exe, which runs Linux git through GitStandin."""
     top = os.path.join(work, "gitpkg"); shutil.rmtree(top, ignore_errors=True); os.makedirs(top)
     gitbin, nogit = os.path.join(top, "gitbin"), os.path.join(top, "nogit"); os.makedirs(gitbin); os.makedirs(nogit)
-    for tool in ("systemd-run", "timeout"): os.symlink(shutil.which(tool), os.path.join(nogit, tool))     # winsmoke's captured finds them by PATH
+    for tool in filter(shutil.which, ("systemd-run", "timeout")): os.symlink(shutil.which(tool), os.path.join(nogit, tool))     # winsmoke's captured finds them by PATH
     p = subprocess.run([mingw, "-O1", "-w", "-municode", os.path.join(HERE, "winstand.c"), "-o", os.path.join(gitbin, "git.exe"), "-static", "-lws2_32"], capture_output=True, text=True)
     if p.returncode: say(False, "gitpkg: winstand.exe as git.exe", p.stderr); return
     configs = {k: os.path.join(top, "gitconfig-" + k) for k in ("win", "ref")}

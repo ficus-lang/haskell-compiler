@@ -7,7 +7,7 @@
 #   Elm and Firmiana get private copies of ELM_HOME.
 R=$(cd "$(dirname "$0")/../../.." && pwd); H=$(cd "$(dirname "$0")" && pwd)
 NEW=$(realpath "$1"); EH=$(realpath "$2"); W=$(realpath -m "$3"); OLD=$R/bin/elm0193
-CAP=(systemd-run --user --scope --quiet -p MemoryMax=4G -p MemorySwapMax=0 timeout -k 5 600)
+CAP=("$H/../capped" --user --scope --quiet -p MemoryMax=4G -p MemorySwapMax=0 timeout -k 5 600)
 wasmtime=$(command -v wasmtime || echo "$HOME/.wasmtime/bin/wasmtime")
 SAID="Firmiana: elm-explorations/linear-algebra 1.0.3 is replaced by the core package"
 mkdir -p "$W"; rm -rf "$W/home"; mkdir -p "$W/home"
