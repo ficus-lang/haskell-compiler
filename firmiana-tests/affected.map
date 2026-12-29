@@ -54,6 +54,7 @@ terminal/src/Playground.hs terminal/src/Playground/** : playground t5 t5serve
 # PG-6: the online playground (build scripts, page, package bundles): step pgpkgs builds the WASM compiler and every bundle
 firmiana-tools/pg/local/** : playground t5 t5serve pgpkgs
 firmiana-tools/pg/** firmiana-tests/pg/** : pgwasm pgpkgs
+terminal/src/PageMain.hs : t5 pgwasm pgpkgs     # PG-SMALL: the main of the page's compiler
 firmiana-tests/playground/help_check.py : help
 firmiana-tools/pg/page/test/pg_pkg_test.mjs : playground
 # the command list and its routing: the front end's set, help kept
