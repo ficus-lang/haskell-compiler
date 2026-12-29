@@ -28,8 +28,7 @@ ENV = {"TZ": "UTC"}
 T1A_NAMES = ["T1aOrder", "T1aMailbox", "T1aKill", "T1aFailed", "T1aDeadlock", "T1aMany", "T1aChannel", "T1aChanDrop", "T1aWithin", "T1aOwner"]
 C2_NAMES = sorted(os.path.basename(f)[:-4] for f in glob.glob(os.path.join(T1C2, "src", "*.fmn")))
 C3_NAMES = sorted(os.path.basename(f)[:-4] for f in glob.glob(os.path.join(HERE, "src", "*.fmn")))
-# the cases whose stdout order depends on how the threads interleave the domains (several domains log): compared as a multiset of lines
-INTERLEAVED = {"T1aDeadlock", "T1aKill", "T1aMailbox", "T1aOrder", "T1c2Lazy", "T1c2Move"}
+from interleaved import INTERLEAVED      # the cases compared as a multiset of lines
 WORKERS = [1, 2, 8]
 
 

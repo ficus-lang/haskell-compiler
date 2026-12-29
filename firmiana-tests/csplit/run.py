@@ -6,6 +6,8 @@ gets -O1), once as one file and once divided (FIRMIANA_SPLIT_LIMIT=0), and run: 
 stderr holds the counts of allocations, dups and drops: they differ when a file has its own copy of a counter or of the pool.
 Where they differ from run to run (processes), the exit status, the lines of stdout and the last number of live objects are compared.
 Then the symbols of the divided program are read: no variable that can be written may exist twice.
+A program that ends by a signal or with status 124, 134 or 139 fails, also when both builds end so (../crashes.py). The programs whose order
+of lines depends on threads (../t1c3/interleaved.py) are compared with FMN_WORKERS=0, and with worker threads by their sorted lines.
 
   python3 firmiana-tests/csplit/run.py --elm bin/elmficCS2 --elm-home H [--cc clang] [--san] [--plain] [--only DIR,..] [--part 0/4] [-j 2]
 """
@@ -13,6 +15,9 @@ import argparse, collections, glob, json, os, re, shutil, subprocess, sys, tempf
 import concurrent.futures as cf
 
 HERE = os.path.dirname(os.path.abspath(__file__)); TESTS = os.path.dirname(HERE)
+sys.path += [TESTS, os.path.join(TESTS, "t1c3")]
+from crashes import crashed
+from interleaved import INTERLEAVED
 # programs that run for long, or print times or addresses, or only refuse; their directory, or DIR/Name.fmn
 SKIP = {"csplit", "t5", "eco", "bench", "timing1", "elmmode", "site", "guide", "playground", "lsp", "dist", "jsondeep1m", "p1", "bigmod"}
 MT = "FMN_WORKERS"
@@ -74,16 +79,17 @@ def one(job):
     w = os.path.join(root, str(i))
     if ej: assembled(d, w, ej)
     else: shutil.copytree(d, w, ignore=shutil.ignore_patterns("elm-stuff", "firmiana-stuff", "node_modules"), symlinks=True)
-    name = "%s %s" % (os.path.relpath(d, TESTS), f)
+    rel = os.path.relpath(d, TESTS); name = "%s %s" % (rel, f)
     env = dict(os.environ, ELM_HOME=home, FIRMIANA_CC_JOBS="1", CC=os.path.join(root, "cc.sh")); env.pop("FIRMIANA_HOME", None)
     try:
         built = {}
         for kind, limit in (("one", "1000000000000"), ("many", "0")):
             built[kind] = sh([a.elm, "make", f, "--debug", "--output=prog-" + kind], w, dict(env, FIRMIANA_SPLIT_LIMIT=limit), 600)
         if built["one"][0] or built["many"][0]:
-            if built["one"][0] and built["many"][0]: return "refused", name, " ".join(re.findall(r"^-- ([A-Z][^-]*?) -", built["one"][1] + built["one"][2], re.M)[:2])
+            if built["one"][0] and built["many"][0] and not any(crashed(rel, built[k][0]) for k in built): return "refused", name, " ".join(re.findall(r"^-- ([A-Z][^-]*?) -", built["one"][1] + built["one"][2], re.M)[:2])
             k = "one" if built["one"][0] else "many"
-            return "FAIL", name, "only the build of %s fails: %s" % (k, (built[k][1] + built[k][2])[-1500:])
+            what = "both builds fail, one by a signal or status" if built["one"][0] and built["many"][0] else "only the build of %s fails" % k
+            return "FAIL", name, "%s: %s" % (what, (built[k][1] + built[k][2])[-1500:])
         parts = glob.glob(w + "/elm-stuff/firmiana-native/prog-many.parts/part*.c")
         left = glob.glob(w + "/elm-stuff/firmiana-native/prog-many.parts/*.o") + glob.glob(w + "/elm-stuff/firmiana-native/prog-many.parts/*.err")
         if left: return "FAIL", name, "left behind: %s" % left
@@ -94,18 +100,32 @@ def one(job):
             if m and ".rel.ro" not in l and not m.group(1).startswith("fmn_slit"): count[m.group(1)] += 1
         twice = sorted(n for n, k in count.items() if k > 1 and re.match(r"fmn_|cte|clo|g\d", n))
         if twice: return "FAIL", name, "in more than one file: " + ", ".join(twice[:8])
-        run = lambda kind: sh(["timeout", "30", "./prog-" + kind], w, dict(env, ASAN_OPTIONS="detect_leaks=1"), 40, "")
+        died = []
+
+        def run(kind, **more):
+            r = sh(["timeout", "30", "./prog-" + kind], w, dict(env, ASAN_OPTIONS="detect_leaks=1", **more), 40, "")
+            if crashed(rel, r[0]): died.append("%s: exit %d %r %r" % (kind, r[0], r[1][-300:], r[2][-300:]))
+            return r
+
+        def ended(result):
+            return ("FAIL", name, "ends by a signal or with status 124, 134 or 139\n  " + "\n  ".join(died[:2])) if died else result
         r1, rn = run("one"), run("many")
         same = lambda x, y: x[0] == y[0] and said(x[1], w) == said(y[1], w) and said(x[2], w).replace("prog-one", "P") == said(y[2], w).replace("prog-many", "P")
-        if same(r1, rn): return "same", name, len(parts)
+        if os.path.splitext(os.path.basename(f))[0] in INTERLEAVED:
+            a0, b0 = run("one", FMN_WORKERS="0"), run("many", FMN_WORKERS="0")
+            lines = lambda x: (x[0], sorted(said(x[1], w).split("\n")), re.findall(r"\blive\S* *[=:]? *\d+", x[2]))
+            for how, x, y, ok in (("without workers", a0, b0, same(a0, b0)), ("with workers, sorted lines", r1, rn, lines(r1) == lines(rn))):
+                if not ok: return ended(("FAIL", name, "%s:\n  one file: exit %d %r %r\n  N files:  exit %d %r %r" % (how, x[0], x[1][-300:], x[2][-300:], y[0], y[1][-300:], y[2][-300:])))
+            return ended(("same", name, len(parts)))
+        if same(r1, rn): return ended(("same", name, len(parts)))
         if not any(same(r1, run("many")) for _ in range(3)):
             if any(not same(r1, run("one")) for _ in range(4)):     # the program differs from itself: times, or processes, whose counts depend on their order
                 part = lambda x: (x[0], sorted(said(x[1], w).split("\n")), re.findall(r"\blive\S* *[=:]? *\d+", x[2]))
                 ones = [part(run("one")) for _ in range(6)] + [part(r1)]
-                if any(part(run("many")) in ones for _ in range(4)): return "output", name, ""
-                return "varies", name, ""
-            return "FAIL", name, "one file: exit %d %r %r\n  N files:  exit %d %r %r" % (r1[0], r1[1][-300:], r1[2][-300:], rn[0], rn[1][-300:], rn[2][-300:])
-        return "same", name, len(parts)
+                if any(part(run("many")) in ones for _ in range(4)): return ended(("output", name, ""))
+                return ended(("varies", name, ""))
+            return ended(("FAIL", name, "one file: exit %d %r %r\n  N files:  exit %d %r %r" % (r1[0], r1[1][-300:], r1[2][-300:], rn[0], rn[1][-300:], rn[2][-300:])))
+        return ended(("same", name, len(parts)))
     finally:
         shutil.rmtree(w, ignore_errors=True)
 
@@ -181,7 +201,8 @@ def beside(a, home, root):
     link = lambda c, files: sh([sys.executable, TESTS + "/t5/ccparts.py", "--cc=" + c, "--link=-lm -lpthread", "--out=prog", "--"] + files, w, env, 300)
     r = link(cc, parts) if parts else (1, "", "")
     one = sh(cc.split() + ["one.c", "-o", "prog1", "-lm", "-lpthread"], w, env, 300)
-    if r[0] or one[0] or sh(["./prog"], w, env, 40) != sh(["./prog1"], w, env, 40): bad.append("the programs differ: %s" % (r[1] + r[2])[-500:])
+    ran = [sh(["./" + p], w, env, 40) for p in ("prog", "prog1")] if not (r[0] or one[0]) else []
+    if not ran or ran[0] != ran[1] or crashed("fib", ran[0][0]): bad.append("the programs differ: %s" % (r[1] + r[2])[-500:])
     r = link(cc + " -include missing.h", parts)
     if r[0] != 1 or "ccparts: exit" not in r[1]: bad.append("a C compiler that fails: exit %d" % r[0])
     return "FAIL" if bad else "same", "the parts beside x.c", "; ".join(bad)
