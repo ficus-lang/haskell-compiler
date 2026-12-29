@@ -19,7 +19,7 @@ chapter is about **production builds** (those made with `--optimize`). To compil
 
 ```sh
 fmn make src/Main.fmn --output=main.c
-gcc -std=c99 -O2 -ffp-contract=off main.c -o main -lm
+gcc -std=c99 -O2 -fno-strict-aliasing -ffp-contract=off main.c -o main -lm
 ./main
 ```
 
@@ -28,6 +28,8 @@ that every program needs.
 
 - **Use `-ffp-contract=off`.** Without it a C compiler may fuse `a * b + c` into one instruction (FMA) on some processors, and
   a `Float` result then differs from Elm's in the last digit. Float printing equals JavaScript's `toString`.
+- **Use `-fno-strict-aliasing`**, as `fmn make --output=NAME` does. The program writes a new value into the memory of an old one of
+  another type when it can. gcc keeps the order of such accesses without the flag; clang does not promise it.
 - `-std=c99 -O2` is the tested setting. `-O3` and clang were measured and are no consistent gain (within 10 % either way,
   nbody under clang is 1.7 times slower). clang works; with sanitizers (tools that check a running program for mistakes) it
   needs `-fuse-ld=bfd`. `-lm` is needed (it adds the maths library); on a glibc (the Linux C library) older than 2.34 add
@@ -73,7 +75,7 @@ A leak (memory never freed), a use after free or an undefined operation stops th
 
 ```sh
 fmn make src/Main.fmn --no-rc --output=oracle.c
-gcc -std=c99 -O2 -ffp-contract=off oracle.c -o oracle -lm
+gcc -std=c99 -O2 -fno-strict-aliasing -ffp-contract=off oracle.c -o oracle -lm
 (ulimit -v 4000000; ./oracle)
 ```
 
@@ -135,7 +137,7 @@ answers of all versions agree):
 | sieve (1 MB) | 322.6 | **29.0** | 24.8 plain, 9.0 unrolled | 13.9 | 11.1 | 1.17 (3.2 against unrolled) | 2.1 |
 | hamvec (1000 reps) | 171.7 | **29.3** | 29.4 | 27.3 | 5.9 | 1.00 | 1.07 |
 
-(Firmiana: `--rc`, gcc -O2 -ffp-contract=off. Hand C: best of gcc and clang at -O2 and -O3. "Unrolled" is a loop written out
+(Firmiana: `--rc`, gcc -O2 -fno-strict-aliasing -ffp-contract=off. Hand C: best of gcc and clang at -O2 and -O3. "Unrolled" is a loop written out
 several steps at a time. The sieve has one byte per flag in C and Rust and 8 bytes in a `Vector Int`.)
 
 The `Vector` programs are 1.6 to 11 times faster than the `Array` programs and within 1.0 to 1.4 of hand-written C, except for

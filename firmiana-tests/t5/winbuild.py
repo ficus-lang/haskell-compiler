@@ -68,7 +68,7 @@ def main():
     # WIN-D4b3: the files of reactor's pages, as e1build.py left them (else written here)
     if not os.path.exists(os.path.join(work, "t5_assets.c")): e1build.assets.make(compiler, os.path.join(work, "t5_assets.c"), os.path.join(work, "assets"))
     files = kernels.sources() + [os.path.join(work, "t5_assets.c")] + [f for f in sorted(glob.glob(os.path.join(zlib, "*.c"))) if not os.path.basename(f).startswith("gz")]
-    step("win-clang", [a.mingw, a.level, "-w", "-ffp-contract=off", "-fno-math-errno", "firmiana.c"] + files + ["firmiana.res.o", "-I" + os.path.join(e1build.ROOT, "runtime"), "-I" + zlib,
+    step("win-clang", [a.mingw, a.level, "-w"] + e1build.ccflags.GENERATED_C + ["firmiana.c"] + files + ["firmiana.res.o", "-I" + os.path.join(e1build.ROOT, "runtime"), "-I" + zlib,
          "-o", "fmn.exe", "-lm", "-static"] + LIBS, dict(os.environ))
     exe = os.path.join(d, "fmn.exe")
     print("executable: %s (%d bytes)" % (exe, os.path.getsize(exe)))

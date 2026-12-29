@@ -7,7 +7,7 @@
   O2, O3   the test runner of firmiana-tests/test1/project, built by gcc at -O0, -O2 and -O3 WITHOUT the flag that `fmn make` passes: the same output
            and the same exit status (bench/notes/GCC-O2-TEST1.md: at -O2 it crashed)
   tysan    clang's TypeSanitizer (-O1 -g -fsanitize=type -DFMN_NO_POOL: the pool gives a cell to an object of another type without the
-           sanitizer seeing a free) over the runner and the programs of STEP: no report. clang is --clang, else /usr/bin/clang (the clang on the PATH
+           sanitizer seeing a free) over the runner and the programs of STEP: no report; and one of them without the marks: reports. clang is --clang, else /usr/bin/clang (the clang on the PATH
            may be another); its library libclang_rt.tysan is clang's own (compiler-rt), else that of a clang of the same major version in
            an llvm-mingw below firmiana-tools/win-host or tools of the workspace. Without one the line says that this part was SKIPPED
            (reports that come only from a cell used again in place are not counted: -DFMN_NO_REUSE; the comment of fmn_reuse, runtime/fmn_rt.h, has the
@@ -26,9 +26,11 @@ LIBS = ["-lm", "-lpthread"]
 CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "--"] if shutil.which("systemd-run") and os.environ.get("XDG_RUNTIME_DIR") else []
 # the programs of the step: closures, lists and Json.Decode's errors, Bytes, ports, tasks, views of strings
 STEP = ["examples/indirectjson", "examples/lists", "utf8/Utf8Test", "effects2/E2PortsIn", "effects3/E3Errors-host", "strgrow/Grow"]
+CONTROL = "examples/indirectjson"      # this one is also run without the marks: TypeSanitizer must see the fault then
 # reports that are no fault: (pattern of a report's line, the reason)
 KNOWN = []
 MORE = ["-DFMN_NO_REUSE"]
+MARK = "#  define FMN_ALIAS __attribute__((may_alias))\n"
 REPORT = re.compile(r"ERROR: TypeSanitizer: [^\n]*\n([^\n]*)\n((?:\s+#\d[^\n]*\n)*)")
 
 
@@ -77,6 +79,13 @@ def known(what, where):
     return next((why for pat, why in KNOWN if re.search(pat, what + " @ " + where)), None)
 
 
+def unmark(c):
+    """the C without the marks (FMN_ALIAS empty)"""
+    text = open(c, encoding="utf-8", errors="surrogateescape").read()
+    if text.count(MARK) != 1: raise RuntimeError("the definition of FMN_ALIAS is not in " + c)
+    open(c, "w", encoding="utf-8", errors="surrogateescape").write(text.replace(MARK, "#  define FMN_ALIAS\n"))
+
+
 def tysan_run(exe, cwd, runs, limit):
     """(the reports, how the runs ended)"""
     found, ends = [], []
@@ -91,7 +100,8 @@ def main():
     ap.add_argument("--elm", required=True); ap.add_argument("--elm-home", required=True)
     ap.add_argument("--clang", default="/usr/bin/clang"); ap.add_argument("-j", type=int, default=2)
     ap.add_argument("--audit", action="store_true"); ap.add_argument("--only"); ap.add_argument("--list", action="store_true")
-    ap.add_argument("--reuse", action="store_true"); ap.add_argument("--limit", type=int, default=60, help="seconds of one run")
+    ap.add_argument("--reuse", action="store_true"); ap.add_argument("--unmarked", action="store_true", help="the C without the marks: what they repair")
+    ap.add_argument("--limit", type=int, default=60, help="seconds of one run")
     ap.add_argument("--save", help="the reports of the audit as a JSON file")
     a = ap.parse_args()
     elm, home = os.path.abspath(a.elm), os.path.abspath(a.elm_home)
@@ -105,7 +115,7 @@ def main():
     if a.reuse: MORE.clear()
     lib, why = tysan_library(a.clang)
 
-    def one(p):
+    def one(p, strip=a.unmarked):
         """the program under TypeSanitizer: (its name, the reports or None, a text)"""
         d = os.path.join(tmp, p.name.replace("/", "."))
         try:
@@ -113,6 +123,7 @@ def main():
             else: shutil.copytree(p.project, d, ignore=shutil.ignore_patterns("elm-stuff"))
             m = sh([elm, "make", p.main, "--output=x.c", "--rc"], 300, cwd=d, env=dict(os.environ, ELM_HOME=home))
             if m.returncode: return p, None, "no C: " + (m.stdout + m.stderr).decode()[-300:]
+            if strip: unmark(os.path.join(d, "x.c"))
             inc = ["-I", RUNTIME, "-I", d]
             exe = os.path.join(d, "x.tysan"); objects = [exe + ".o"]
             bad = tysan_build(a.clang, lib, os.path.join(d, "x.c"), exe, [*p.defines, *inc])
@@ -173,6 +184,8 @@ def main():
                 say(isinstance(t, tuple) and not [r for r in t[0] if not known(*r)], "tysan the test1 runner", str(t)[:600])
                 if len(chosen) != len(STEP): say(False, "the programs of STEP are there", str([p.name for p in chosen]))
                 sanitize(chosen)
+                _, found, text = one(next(p for p in chosen if p.name == CONTROL), True)
+                say(bool(found), "control: %s without the marks has reports" % CONTROL, text)
         print("alias: %d ok, %d failed%s" % (counts["ok"], counts["failed"], "" if lib or a.audit else ", TypeSanitizer skipped"))
         return 1 if counts["failed"] else 0
     finally:
