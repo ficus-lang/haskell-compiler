@@ -27,6 +27,7 @@ import qualified System.Process as Proc
 import Terminal (Parser(..))
 
 import qualified CcFlags
+import qualified CcMessages
 import qualified Firmiana.DevBuild as DevBuild
 import qualified NativePopcnt
 import qualified NativeSplit
@@ -153,12 +154,13 @@ compile flag debug parts cFile exe objects linkFlags =
                  )
 
 
--- | FFI-a2: compile one shim of the "c-ffi" settings (`args` hold its flags, -c, the source, -o and the object). Left = the report
-compileUnit :: Maybe String -> FilePath -> [String] -> IO (Either String ())
-compileUnit flag exe args0 =
+-- | FFI-a2: compile one shim of the "c-ffi" settings (`args` hold its flags, -c, the source, -o and the object). Left = the report.
+-- FFI-CHECK: `messages`: the file for those of the C compiler, else they go to the terminal
+compileUnit :: Maybe String -> FilePath -> Maybe FilePath -> [String] -> IO (Either String ())
+compileUnit flag exe messages args0 =
   do  (prog, more, from) <- resolve flag
       let args = more ++ args0
-      result <- E.try (Proc.withCreateProcess (Proc.proc prog args) (\_ _ _ p -> Proc.waitForProcess p))
+      result <- E.try (CcMessages.run messages prog args)
       return $
         case result of
           Left e ->

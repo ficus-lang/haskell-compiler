@@ -142,7 +142,7 @@ int fx_t_check(double x, int *ok, uint32_t *err) { if (x < 0) { *err = 'N'; retu
 int fx_t_broken(int64_t x, int64_t *ok) { *ok = x; return 1; }                     /* fails although its error type is Never */
 int fx_t_nostr(int64_t x, fmn_str *ok) { (void)x; (void)ok; return 0; }            /* succeeds without setting its String */
 /* FFI-D7: a synchronous extern that sends to a port (the debug check ends the program); weak, so that programs without ports link */
-extern int fmn_port_send(const char *port, fmn_str v) __attribute__((weak));
+extern int fmn_port_send(const char *port, struct fmn_hdr *v) __attribute__((weak));     /* fmn_hv of fmn_ports_api.h, not fmn_str */
 int fx_t_reenter(int64_t x, int64_t *ok) {
   if (fmn_port_send) fmn_port_send("inn", NULL);
   *ok = x; return 0;

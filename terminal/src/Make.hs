@@ -121,6 +121,8 @@ import qualified Firmiana.Dist as Dist
 import qualified Native
 import qualified NativeFfi
 import qualified FfiProject
+import qualified ShimCheck
+import qualified Firmiana.Mono.ExternCheck as ExternCheck
 import qualified NativeHarden
 import qualified NativeChoice
 import qualified NativeSplit
@@ -483,6 +485,9 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                       Task.io (Timings.settle (length (concatMap Module.toChars (NE.toList rootNames))))
                       facts <- Task.io Facts.takeAll
                       mods <- Task.io Modules.takeAll
+                      -- FFI-CHECK: the user's externs, for the compile of the shims; settled here, so that they do not keep the modules
+                      let externs = ExternCheck.declared mods
+                      Task.io (Timings.settle (ExternCheck.size externs))
                       case Spec.specialize (map Module.toChars (NE.toList rootNames)) mods (Marks.computeWith (MonoMembers.exactRoots mods) facts) of
                         Nothing -> failWith ["no `main` in the project"]
                         Just (Left errs) -> failWith errs
@@ -808,10 +813,11 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                           Task.io (NativeHarden.note harden)
                                           let compileShim exe
                                                 | windows, Maybe.isJust nativeGui || not wasm = Win64.compileUnit ccFlag (FP.takeDirectory target) exe
-                                                | Maybe.isJust nativeGui = \args -> Native.compileUnit ccFlag exe (NativeHarden._compile harden ++ args)
+                                                | Maybe.isJust nativeGui = \messages args -> Native.compileUnit ccFlag exe messages (NativeHarden._compile harden ++ args)
                                                 | wasm = Wasm.compileUnit debug exe
                                                 | otherwise = Native.compileUnit ccFlag exe
-                                          linked <- Task.io (NativeFfi.prepare root target (fmap (compileShim . fst) maybeExe) debug)
+                                          linked <- Task.io (NativeFfi.prepare root target (fmap (compileShim . fst) maybeExe) debug
+                                                              (ShimCheck.locate root details (zip (map Module.toChars (NE.toList rootNames)) paths) (ExternCheck.reached (ctDigest cText) externs)))
                                           link <- either (\problem -> failWith [problem]) return linked
                                           case maybeExe of
                                             Nothing -> return ()

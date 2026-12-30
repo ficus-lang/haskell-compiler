@@ -16,6 +16,7 @@ module NativeFfi
 --   --debug), the include dirs, pkg-config's --cflags, "cflags", and last <bin>/../share/firmiana/include (FfiInclude: the
 --   header fmn_ffi.h of a released fmn). The generated C keeps the fixed recipe of
 --   Native.ccFlags. The link adds the objects, "ldflags", pkg-config's --libs and -l of "libraries", before -lm.
+-- * FFI-CHECK: each source is compiled with the prototypes that the externs of the program need (ShimCheck).
 -- * The shims use the same C compiler as the generated C (--cc, $CC, cc): tcc 0.9.28 cannot link objects made by gcc
 --   (".note.GNU-stack" section type conflict), so one compiler for every unit is the default that works everywhere.
 
@@ -34,6 +35,7 @@ import qualified CcFlags
 import qualified Firmiana.Manifest as Manifest
 import qualified FfiInclude
 import qualified FfiProject
+import qualified ShimCheck
 import qualified Json.Encode as JE
 import Json.Encode ((==>))
 import qualified Root as R
@@ -68,9 +70,10 @@ data PkgConf =
 
 
 -- | read the settings, write `<c>.ffi.json` and, for an executable (`Just compile`), compile the shims. Left = a report in
--- the "@@ TITLE" form of Exit.MakeFirmiana. `compile` runs the C compiler with the given arguments (Native).
-prepare :: R.Root -> FilePath -> Maybe ([String] -> IO (Either String ())) -> Bool -> IO (Either String Link)
-prepare own cFile maybeCompile debug =
+-- the "@@ TITLE" form of Exit.MakeFirmiana. `compile` runs the C compiler with the given arguments (Native.compileUnit).
+-- `locate`: the checks of the externs, for the project whose settings these are (ShimCheck.locate)
+prepare :: R.Root -> FilePath -> Maybe (Maybe FilePath -> [String] -> IO (Either String ())) -> Bool -> (R.Root -> IO ShimCheck.Checks) -> IO (Either String Link)
+prepare own cFile maybeCompile debug locate =
   FfiProject.inProject own $ \root ->     -- FFI-test: `fmn test` takes the settings of the project under test
   do  settings <- Manifest.readCFfi root
       case settings of
@@ -99,11 +102,11 @@ prepare own cFile maybeCompile debug =
                               writeFfiJson (ffiJsonPath cFile) cffi (zip (Manifest._sources cffi) hashes) pcs
                               case maybeCompile of
                                 Nothing -> return (Right noLink)
-                                Just compile -> compileShims root cFile compile debug cffi pcs
+                                Just compile -> locate root >>= compileShims root cFile compile debug cffi pcs
 
 
-compileShims :: R.Root -> FilePath -> ([String] -> IO (Either String ())) -> Bool -> Manifest.CFfi -> [PkgConf] -> IO (Either String Link)
-compileShims root cFile compile debug cffi pcs =
+compileShims :: R.Root -> FilePath -> (Maybe FilePath -> [String] -> IO (Either String ())) -> Bool -> Manifest.CFfi -> [PkgConf] -> ShimCheck.Checks -> IO (Either String Link)
+compileShims root cFile compile debug cffi pcs checks =
   do  kit <- FfiInclude.kitFlags
       let absP p = R.toAbsolutePath root (R.Relative p)
           objDir = FP.dropExtension cFile ++ "-ffi"
@@ -116,7 +119,8 @@ compileShims root cFile compile debug cffi pcs =
           objFor (k, src) = objDir FP.</> (show (k :: Int) ++ "-" ++ FP.takeBaseName src ++ ".o")
           units = zip [1 ..] (Manifest._sources cffi)
       Dir.createDirectoryIfMissing True objDir
-      results <- traverse (\u@(_, src) -> compile (shimFlags ++ ["-c", absP src, "-o", objFor u])) units
+      ShimCheck.write objDir checks
+      results <- traverse (\u@(_, src) -> ShimCheck.compile compile shimFlags checks (src, absP src) (objFor u)) units
       case sequence results of
         Left problem ->
           do  let failed = [ absP src | ((_, src), Left _) <- zip units results ]

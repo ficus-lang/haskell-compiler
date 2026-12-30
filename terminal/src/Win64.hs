@@ -30,6 +30,7 @@ import qualified System.Process as Proc
 
 import Terminal (Parser(..))
 
+import qualified CcMessages
 import qualified Native
 import qualified NativeHarden
 import qualified NativePopcnt
@@ -440,14 +441,14 @@ compileTo flag debug parts cFile exe objects linkFlags =
 
 
 -- | a shim of the "c-ffi" settings (NativeFfi), as Native.compileUnit
-compileUnit :: Maybe String -> FilePath -> FilePath -> [String] -> IO (Either String ())
-compileUnit flag scratch exe args0 =      -- scratch: the directory of the program's C, for the probe's files
+compileUnit :: Maybe String -> FilePath -> FilePath -> Maybe FilePath -> [String] -> IO (Either String ())
+compileUnit flag scratch exe messages args0 =      -- scratch: the directory of the program's C, for the probe's files
   do  resolved <- resolveFor flag (scratch : args0)
       case resolved of
         Left problem -> return (Left problem)
         Right cc ->
           do  h <- harden cc scratch
-              run cc (_more cc ++ NativeHarden._compile h ++ args0) "@@ C SHIM FAILED"
+              runTo messages cc (_more cc ++ NativeHarden._compile h ++ args0) "@@ C SHIM FAILED"
                 ("The C compiler failed on a C source of the \"c-ffi\" settings, so there is no executable " ++ exe ++ ".")
 
 
@@ -476,8 +477,14 @@ systemLibs = ["-lwinpthread", "-lws2_32"]
 
 
 run :: Cc -> [String] -> String -> String -> IO (Either String ())
-run cc args title why =
-  do  result <- E.try (Proc.withCreateProcess (Proc.proc (_prog cc) args) (\_ _ _ p -> Proc.waitForProcess p))
+run =
+  runTo Nothing
+
+
+-- | FFI-CHECK: `messages`: the file for those of the C compiler, else they go to the terminal
+runTo :: Maybe FilePath -> Cc -> [String] -> String -> String -> IO (Either String ())
+runTo messages cc args title why =
+  do  result <- E.try (CcMessages.run messages (_prog cc) args)
       return $
         case result of
           Right Exit.ExitSuccess -> Right ()

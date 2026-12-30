@@ -146,13 +146,18 @@ def main():
             shutil.rmtree(d, ignore_errors=True); shutil.copytree(os.path.join(ROOT, "firmiana-tests", "test1", "project"), d); os.makedirs(os.path.join(d, "src"), exist_ok=True)
             open(os.path.join(d, "src", "Echo.fmn"), "w").write(winnative.ECHO); open(os.path.join(d, "src", "Broken.fmn"), "w").write(winnative.BROKEN)
             winnative.shim_project(os.path.join(d, "shim"))
-        for name, args, stdin, code in (("run with a c-ffi shim", ["run", "src/Shim.fmn"], b"", 0), ("run", ["run", "src/Echo.fmn", "--", "one", "two words", "na\u00efve \u03bb", ""], b"a b\nlast", 42),
+            # FFI-CHECK: the same with a C function of another signature: the header, the units and the report of ShimCheck
+            winnative.shim_project(os.path.join(d, "shim wrong"))
+            c = os.path.join(d, "shim wrong", "c", "shim.c"); text = open(c).read()
+            assert "shim_scale(int64_t x)" in text; open(c, "w").write(text.replace("shim_scale(int64_t x)", "shim_scale(double x)"))
+        for name, args, stdin, code in (("run with a c-ffi shim", ["run", "src/Shim.fmn"], b"", 0), ("run with a shim wrong in its signature", ["run", "src/Shim.fmn"], b"", 1), ("run", ["run", "src/Echo.fmn", "--", "one", "two words", "na\u00efve \u03bb", ""], b"a b\nlast", 42),
                                         ("run of a program that does not compile", ["run", "src/Broken.fmn"], b"", 1),
                                         ("test", ["test", "--seed", "42", "--fuzz", "25"], b"", 2), ("test of no file", ["test", "nothing"], b"", 1)):
             got = {}
             for k, exe in pair.items():
-                p = subprocess.run(["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout", "900", exe] + args, cwd=os.path.join(dirs[k], "shim") if "shim" in name else dirs[k], env=env_for(rhomes[k]), input=stdin, capture_output=True)
+                p = subprocess.run(["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout", "900", exe] + args, cwd=os.path.join(dirs[k], "shim wrong" if "wrong" in name else "shim") if "shim" in name else dirs[k], env=env_for(rhomes[k]), input=stdin, capture_output=True)
                 got[k] = (p.returncode,) + tuple("\n".join(l.split("\r")[-1] for l in t.decode(errors="replace").replace(dirs[k], "DIR").split("\n") if not l.startswith("Duration:")) for t in (p.stdout, p.stderr))
+            if "wrong" in name: say(b"C SIGNATURE MISMATCH" in p.stderr, name + ": the title of the report")
             say(got["new"] == got["ref"] and got["ref"][0] == code, "%s: exit code %d, stdout and stderr equal" % (name, code))
             if got["new"] != got["ref"]: print("new", got["new"], "\nref", got["ref"])
 

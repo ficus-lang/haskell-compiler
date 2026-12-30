@@ -27,9 +27,9 @@ import qualified System.Directory as Dir
 import qualified Firmiana.Dist as Dist
 import qualified System.Exit as Exit
 import qualified System.FilePath as FP
-import qualified System.Process as Proc
 
 import qualified CcFlags
+import qualified CcMessages
 
 import Terminal (Parser(..))
 import qualified WasmReactor
@@ -250,18 +250,24 @@ compile domRecover debug small say moduleName cFile out objects extra =
 
 
 -- | FFI-a2 shims for the wasm target: `args0` (flags, -c, source, -o, object) after the target flags
-compileUnit :: Bool -> FilePath -> [String] -> IO (Either String ())
-compileUnit debug out args0 =
+compileUnit :: Bool -> FilePath -> Maybe FilePath -> [String] -> IO (Either String ())
+compileUnit debug out messages args0 =
   do  found <- findSdk
       case found of
         Left problem -> return (Left problem)
         Right (Sdk clang sysroot) ->
-          runClang clang (wasmFlags sysroot debug ++ args0) "@@ WASM SHIM FAILED" ("so there is no " ++ out ++ ".")
+          runClangTo messages clang (wasmFlags sysroot debug ++ args0) "@@ WASM SHIM FAILED" ("so there is no " ++ out ++ ".")
 
 
 runClang :: FilePath -> [String] -> String -> String -> IO (Either String ())
-runClang clang args title consequence =
-  do  result <- E.try (Proc.withCreateProcess (Proc.proc clang args) (\_ _ _ p -> Proc.waitForProcess p))
+runClang =
+  runClangTo Nothing
+
+
+-- | FFI-CHECK: `messages`: the file for those of clang, else they go to the terminal
+runClangTo :: Maybe FilePath -> FilePath -> [String] -> String -> String -> IO (Either String ())
+runClangTo messages clang args title consequence =
+  do  result <- E.try (CcMessages.run messages clang args)
       return $
         case result of
           Left e ->
