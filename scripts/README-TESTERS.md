@@ -160,7 +160,8 @@ and run `fmn make` (add `--output=NAME` for native). The gaps you hit are the fe
   Native C refuses both; use `FileSystem` there.
 - The `elm-explorations/markdown` package works for JavaScript output only.
 - `fmn version` prints the Firmiana version, commit and date (also the head of `fmn --help`). `fmn --version` prints
-  `0.19.3` on purpose: it equals Elm's, so tools that parse Elm's version keep working.
+  exactly `0.19.3` on standard output on purpose, so tools that parse Elm's version keep working; at a terminal a second
+  line, on standard error, names Firmiana.
 
 ## Known rejects
 

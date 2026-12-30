@@ -22,7 +22,7 @@ To follow along you need:
 - wasi-sdk 34.x, for **WebAssembly** (a compact program format that browsers and other tools can run). wasi-sdk is a set
   of tools that builds it from C.
 
-`fmn --version` prints exactly `0.19.3`, as Elm does, so tools that parse Elm's version keep working. `fmn version` prints the Firmiana version, for example `fmn 0.1.0-dev (1234abcd, 2026-12-07)` and `based on Elm 0.19.3`; include it in any report. The head of `fmn --help` shows it too.
+`fmn --version` prints exactly `0.19.3` on standard output, as Elm does, so tools that parse Elm's version keep working; at a terminal a second line, on standard error, names Firmiana. `fmn version` prints the Firmiana version, for example `fmn 0.1.0-dev (1234abcd, 2026-12-07)` and `based on Elm 0.19.3`; include it in any report. The head of `fmn --help` shows it too.
 The **package cache**, the folder where downloaded libraries are kept, is `~/.firmiana` (set `FIRMIANA_HOME` to move it); Elm's `~/.elm` is not touched. The first `init` or `make` needs the network to download packages.
 
 ## Start a project
