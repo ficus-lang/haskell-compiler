@@ -344,6 +344,7 @@ executable fmn
         Firmiana.Mono.HostApi
         Firmiana.Mono.HostServices
         Firmiana.Mono.GuiAllow
+        Firmiana.Mono.BoxArg
         Firmiana.Mono.CliProgram
         Firmiana.Mono.BrowserProgram
         Firmiana.Mono.StaticPage
@@ -473,6 +474,8 @@ executable fmn
         Firmiana.Mono.Once
         Firmiana.Mono.LiftFloat
         Firmiana.Mono.LiftPlace
+        Firmiana.Mono.InitSplit
+        Firmiana.Mono.Spill
         Firmiana.Mono.KnownAlt
         Firmiana.Mono.KnownCaps
         Firmiana.Mono.KnownFault
@@ -576,6 +579,7 @@ executable fmn
         Firmiana.Mono.CGen.StaticVector
         Firmiana.Mono.CGen.Compare
         Firmiana.Mono.CGen.JsonEq
+        Firmiana.Mono.CGen.LazyShape
         Firmiana.Mono.CGen.Pattern
         Firmiana.Mono.CGen.PatLoad
         Firmiana.Mono.CGen.Items

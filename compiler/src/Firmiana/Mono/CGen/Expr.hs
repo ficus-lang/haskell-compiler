@@ -26,6 +26,7 @@ import qualified Firmiana.Mono.FfiMap as FfiMap
 import qualified Firmiana.Mono.VecStore as VecStore
 import qualified Firmiana.Mono.VecView as VecView
 import qualified Firmiana.Mono.Utf8 as Utf8
+import Firmiana.Mono.CGen.LazyShape (lazyShape)
 import qualified Firmiana.Mono.CGen.ColdStore as ColdStore
 import qualified Firmiana.Mono.CGen.RecCopy as RecCopy
 import Firmiana.Mono.Effects (Direction(..), leafHome, portOf)
@@ -793,17 +794,18 @@ vdomCall info name key args
         do  fv <- atomsTo info [(f, CRef)]
             vs <- atomsTo info [ (x, abiClass (mRep x)) | x <- xs ]
             let ws = [ wordMk (mRep x) v | (x, v) <- zip xs vs ]
-            -- DOM-b: a record argument (boxed) gets code 's' and its box's size, so the diff compares it field by field (decision rev 294)
-            let isRec x = case mRep x of { CStruct _ -> True; _ -> False }
-                codes = concatMap (\x -> if isRec x then "s" else codeChar (mRep x)) xs
-                sizes = [ if isRec x then "sizeof(" ++ objType [mRep x] ++ ")" else "0" | x <- xs ]
-            return (if any isRec xs
+            -- DOM-b: a record argument (boxed) gets code 's' and its shape, so the diff compares it field by field (decision rev 294; CGen.LazyShape)
+            let shapes = [ case drop i (keyParts key) of { ByType t : _ -> lazyShape info t; _ -> Nothing } | (i, _) <- zip [0 ..] xs ]
+                codes = concat [ maybe (codeChar (mRep x)) (const "s") sh | (x, sh) <- zip xs shapes ]
+                sizes = [ maybe "NULL" show sh | sh <- shapes ]
+            return (if any (/= Nothing) shapes
                       then "fmn_vdom_lazy_s(" ++ concat fv ++ ", " ++ show n ++ ", \"" ++ codes ++ "\", (fmn_word[]){ "
-                             ++ List.intercalate ", " ws ++ " }, (uint32_t[]){ " ++ List.intercalate ", " sizes ++ " })"
+                             ++ List.intercalate ", " ws ++ " }, (const char *const[]){ " ++ List.intercalate ", " sizes ++ " })"
                       else "fmn_vdom_lazy(" ++ concat fv ++ ", " ++ show n ++ ", \"" ++ codes ++ "\", (fmn_word[]){ "
                              ++ List.intercalate ", " ws ++ " })")
   | otherwise = Nothing
   where
+    keyParts (Key ps) = ps
     codeAt i = case key of { Key ps | ByClass c : _ <- drop i ps -> "'" ++ codeChar c ++ "'"; _ -> "'p'" }
     codeChar c = case abiClass c of { CI64 -> "i"; CF64 -> "d"; CU32 -> "c"; CEnum -> "e"; CUnit -> "e"; _ -> "p" }
 
@@ -981,7 +983,7 @@ kernelCall info cls name key args =
         Key [ByClass c] ->
           do  needObj [c, CRef]
               vals <- atomsTo info [(l, CRef)]
-              return ("fmn_list_reverse(" ++ concat vals ++ ", sizeof(" ++ objType [c, CRef] ++ "), " ++ show (nptrOf [c, CRef]) ++ ")")
+              return ("fmn_list_reverse(" ++ concat vals ++ ", sizeof(" ++ objType [c, CRef] ++ "), " ++ show (headRefsOf [c, CRef]) ++ ")")
         _ -> failWith "internal: the key of List.reverse is not a class"
     ("firmiana:applyOwn", f : rest) -> closureCall ClosureRet.testedCall True info cls Nothing f rest
     -- LAZY-1a: the cells of Lazy (runtime/fmn_lazy.h): the value is a closure word, a struct boxed (as a Task's)

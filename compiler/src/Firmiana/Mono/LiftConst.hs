@@ -5,6 +5,7 @@ module Firmiana.Mono.LiftConst
   , liftRun
   , liftProgram
   , kernelAllowed
+  , mapChildren
   )
   where
 

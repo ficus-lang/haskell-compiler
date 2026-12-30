@@ -28,6 +28,7 @@ import qualified Firmiana.Mono.CGen.ClosureSlots as ClosureSlots
 import qualified Firmiana.Mono.CGen.ClosureTail as ClosureTail
 import qualified Firmiana.Mono.CGen.IfChain as IfChain
 import qualified Firmiana.Mono.CGen.RangeGuard as RangeGuard
+import qualified Firmiana.Mono.InitSplit as InitSplit
 import qualified Firmiana.Mono.MtMode as MtMode
 import qualified Firmiana.Mono.CGen.StrideGuard as StrideGuard
 import qualified Firmiana.Mono.CGen.VecOps as VecOps
@@ -46,9 +47,9 @@ genFunction info d =
       -- notes the message). `absorb` (CGen.Program) does not take it over from a part
       toOut <- gets (Set.member (mdClone d) . gOuts)
       let headText = if toOut then ClosureTail.outSignature info d else signature info d
-      modify' (\g -> g { gRetOut = toOut })
+      modify' (\g -> g { gRetOut = toOut, gColdAlloc = InitSplit.isPart d })
       -- GG-1 rule 1 (Firmiana.Mono.LeafInline): a leaf of a hot loop
-      emit ((if Set.member (mdClone d) (iHot info) then hotInline else if ClosureSlots.outOfLine info (mdClone d) then coldOut else if Set.member (mdClone d) (iMapped info) then plainInline else id) headText ++ " {")
+      emit ((if Set.member (mdClone d) (iHot info) then hotInline else if ClosureSlots.outOfLine info (mdClone d) || InitSplit.isPart d then coldOut else if Set.member (mdClone d) (iMapped info) then plainInline else id) headText ++ " {")
       when allocSitesOn (emit "  FMN_ENTER();")
       -- a loop has a range guard, a stride guard (PT-1) or none: the lines of its condition, the comment, and F
       let guard = case (Map.lookup (mdClone d) (iGuards info), Map.lookup (mdClone d) (iStrides info)) of
@@ -94,7 +95,7 @@ genFunction info d =
       -- PT-1: a helper without bounds tests is a part of a fast loop: -DFMN_CHECK tests its indices too
       modify' (\g -> g { gFast = isCopy })
       genBodyWith info d Nothing
-      modify' (\g -> g { gSelf = Nothing, gUniq = Set.empty, gDispatch = Nothing, gFast = False, gRetOut = False })
+      modify' (\g -> g { gSelf = Nothing, gUniq = Set.empty, gDispatch = Nothing, gFast = False, gRetOut = False, gColdAlloc = False })
       emit "}"
       emit ""
 
@@ -150,16 +151,18 @@ genBodyWith info d plan =
         else modify' (\g -> g { gOut = body ++ gOut g })
 
 
-genValue :: Info -> MDef -> CG ()
-genValue info d =
+-- | `alone`: not inlined into `fmn_init` (Firmiana.Mono.InitSplit)
+genValue :: Info -> Bool -> MDef -> CG ()
+genValue info alone d =
   do  modify' (\g -> g { gWhere = valueName d, gSite = siteName d })
       restart
       emit (cloneComment d)
-      emit ("static " ++ classType (mdResult d) ++ " " ++ valueName d ++ "(void) {")
+      emit ((if alone then coldOut else id) ("static " ++ classType (mdResult d) ++ " " ++ valueName d ++ "(void) {"))
       when allocSitesOn (emit "  FMN_ENTER();")
-      modify' (\g -> g { gSelf = Nothing, gSelfParams = [], gLooped = False })
+      modify' (\g -> g { gSelf = Nothing, gSelfParams = [], gLooped = False, gColdAlloc = alone })
       openFunction []
       indented (maybe (return ()) (genRet info) (mdBody d))
+      modify' (\g -> g { gColdAlloc = False })
       emit "}"
       emit ""
 

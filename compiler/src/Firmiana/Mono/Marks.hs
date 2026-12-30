@@ -35,6 +35,7 @@ import qualified AST.Selectors as Selectors
 import Firmiana.Mono.Facts
 import Firmiana.Mono.Kernel (vectorKernels)
 import Firmiana.Mono.Overlay (overlayId, vectorModuleId)
+import Firmiana.Mono.VDom (lazyArguments)
 
 
 data Mark = Equatable | Printed | Element
@@ -75,7 +76,7 @@ computeWith exactRoots modules =
 
     -- (COMPAT-a A) the flags of Browser.element are decoded by their exact type (Firmiana.Mono.Kernel.forcedExact): the mark reaches a
     -- value or function of the program that stands for it (`el = Browser.element`)
-    flagsRoots = [ ("author/project:FmnOverlayBrowser.element", 0) ]
+    flagsRoots = [ ("author/project:FmnOverlayBrowser.element", 0) ] ++ lazyArguments        -- COMPAT-FIX2: and the arguments of Html.Lazy
 
     fixpoint mark roots =
       let reached = go (Set.fromList roots) roots

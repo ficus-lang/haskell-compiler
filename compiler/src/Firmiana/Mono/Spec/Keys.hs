@@ -38,7 +38,7 @@ import Type.Readout
 import Firmiana.Mono.Spec.Base (typeSizeUpTo, typeSizeLimit, growthMessage, CKey(..), Src(..), S(..), SM, SEnv(..), report, freshId)
 import qualified Firmiana.Mono.Spec.ElmOrder as ElmOrder
 import Firmiana.Mono.Spec.Growth (limitMessage, keySize, Verdict(..), admit)
-import Firmiana.Mono.Spec.Types (patClass, classOfT, rowFieldsT, classOfM, boxed, mtypeOf, appClassOf)
+import Firmiana.Mono.Spec.Types (patClass, classOfT, rowFieldsT, rowTypesT, classOfM, boxed, mtypeOf, appClassOf)
 
 
 
@@ -216,6 +216,10 @@ keyFor se cid scheme subst isOuter =
               -- (RP5) a row that is a parameter of a custom type (`getX : T r -> Int`, `type T r = T { r | x : Int }`) is keyed by
               -- its layout when the use gives one, so that `r.x`, `{ r | x = .. }` and `{ x }` in the body find their slots
               _ | kind == "any", Set.member n viaUnion, not marked, Just fl <- rowFieldsT enums env t -> return (ByLayout fl)
+                -- COMPAT-FIX2, case 4: a marked row is keyed by the exact types of its fields
+                | kind == "row", marked, Right ms <- rowTypesT env t ->
+                    let m = TyRecord ms
+                    in if typeSizeUpTo typeSizeLimit m >= typeSizeLimit then report (growthMessage cid) >> return (ByType (TyRecord [])) else return (ByType m)
                 | kind == "row" ->
                     case rowFieldsT enums env t of
                       Just fl -> return (ByLayout fl)

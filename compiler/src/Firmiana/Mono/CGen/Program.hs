@@ -60,6 +60,7 @@ import Firmiana.Mono.Ir
 import Firmiana.Mono.Layout
 import Firmiana.Mono.Unbox (workerSuffix)
 import qualified Firmiana.Mono.Derived as Derived
+import qualified Firmiana.Mono.InitSplit as InitSplit
 import qualified Firmiana.Mono.StrideGuardCheck as StrideGuardCheck
 import qualified Firmiana.Mono.Sized as Sized
 import qualified Firmiana.Mono.CaseSwitch as CaseSwitch
@@ -133,7 +134,7 @@ generateFor native order rcMode program =
                , gHelpers = Map.empty, gPending = [], gProtos = [], gExtraObjs = Set.empty, gExtraStructs = Set.empty, gNullary = Set.empty
                , gRc = rcMode, gStrings = Map.empty, gVecDescs = Set.empty, gSite = "", gSiteTab = [], gSiteN = 0, gWhat = ""
                , gSwitch = False, gUniq = Set.empty, gDispatch = Nothing, gFast = False, gJumps = Map.empty, gMt = mt
-               , gNames = Map.empty, gLive = Set.empty, gBlock = Set.empty, gRets = Map.empty, gSlots = Map.empty, gOuts = Set.empty, gRetOut = False }
+               , gNames = Map.empty, gLive = Set.empty, gBlock = Set.empty, gRets = Map.empty, gSlots = Map.empty, gOuts = Set.empty, gRetOut = False, gColdAlloc = False }
         final <- program' info root clones structs objects g0
         extras <- Timings.timedIO "gen: literals" (\_ -> Workers.mapParts packedWhole (Pieces.pack Pieces.noWords) (if null (gErrors final) then sharedLines final else []))
         Timings.timedIO "gen: runtime files" (\_ -> let whole = assemble mt rcMode info root byId0 final extras in evaluate (either (const ()) (Timings.text . ctDigest) whole) >> return whole)
@@ -295,11 +296,11 @@ program' info root clones structs objects g0 =
       signs <- apart tabled "gen: prototypes" (map Sign funs)
       before <- step "gen: declarations" tabled (joined signs (map Sign funs) >> declaring values)
       parts <- apart before "gen: closures" (map Closure closures)
-      bodies <- apart before "gen: functions" (map Fun funs ++ map Val values)
+      bodies <- apart before "gen: functions" (map Fun funs ++ map (Val (InitSplit.apart values)) values)
       (staticChecks, done) <- Timings.timedIO "gen: static data" (\_ ->
         let (checks, after) = runState (closing statics closures (joined parts (map Closure closures))) before
         in evaluate (ready after) >> return (checks, after))
-      written <- step "gen: helpers" done (joined bodies (map Fun funs ++ map Val values) >> asking info root >> genHelpers info)
+      written <- step "gen: helpers" done (joined bodies (map Fun funs ++ map (Val (InitSplit.apart values)) values) >> asking info root >> genHelpers info)
       step "gen: entry" written (ending info root clones values staticChecks)
   where
     -- each step is evaluated when it ends (the rows of FIRMIANA_TIMINGS are inside that of the C generation)
@@ -354,7 +355,7 @@ data Unit
   = Sign MDef
   | Closure MDef
   | Fun MDef
-  | Val MDef
+  | Val Bool MDef
 
 
 part :: Info -> Unit -> CG ()
@@ -367,7 +368,7 @@ part info unit =
             else emit (signature info d ++ ";")
     Closure d -> genClosure info d >> settle
     Fun d -> genFunction info d >> settle
-    Val d -> genValue info d >> settle
+    Val alone d -> genValue info alone d >> settle
 
 
 -- | the generator with the tables of the program and nothing written or asked for

@@ -24,6 +24,7 @@ module Firmiana.Mono.CliProgram
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 
+import Firmiana.Mono.BoxArg (boxAt, mapChildren)
 import Firmiana.Mono.Free (patVars)
 import Firmiana.Mono.Ir
 
@@ -68,30 +69,24 @@ freeLocals e =
 
 -- replace the free occurrences of the given locals (binders shadow)
 substLocals :: Map.Map String MExpr -> MExpr -> MExpr
-substLocals sub e
+substLocals = substAt False
+
+
+-- `converts`: the generator boxes a struct in this place (Firmiana.Mono.BoxArg)
+substAt :: Bool -> Map.Map String MExpr -> MExpr -> MExpr
+substAt converts sub e
   | Map.null sub = e
   | otherwise =
       case mNode e of
-        MLocal n | Just a <- Map.lookup n sub -> a
+        MLocal n | Just a <- Map.lookup n sub -> if converts then a else boxAt (mRep e) a
         MLetVal n v b -> e { mNode = MLetVal n (substLocals sub v) (substLocals (Map.delete n sub) b) }
         MCase s bs -> e { mNode = MCase (substLocals sub s) [ (p, substLocals (foldr Map.delete sub (patVars p)) b) | (p, b) <- bs ] }
         MLam ps b -> e { mNode = MLam ps (substLocals (foldr (Map.delete . fst) sub ps) b) }
+        MCall h args -> e { mNode = MCall (substLocals sub h) (map part args) }
+        MUpdate r fs -> e { mNode = MUpdate (substLocals sub r) [ (n, part v) | (n, v) <- fs ] }
+        MRecord fs -> e { mNode = MRecord [ (n, part v) | (n, v) <- fs ] }
+        MTuple xs -> e { mNode = MTuple (map part xs) }
+        MList xs -> e { mNode = MList (map part xs) }
         _ -> mapChildren (substLocals sub) e
-
-
--- the node with `f` applied to its direct sub-expressions (the specializer's nodes only: this runs before every later pass)
-mapChildren :: (MExpr -> MExpr) -> MExpr -> MExpr
-mapChildren f x@(MExpr c node) =
-  case node of
-    MCall h args -> MExpr c (MCall (f h) (map f args))
-    MLam ps b -> MExpr c (MLam ps (f b))
-    MIf bs e -> MExpr c (MIf [ (f a, f b) | (a, b) <- bs ] (f e))
-    MLetVal n v b -> MExpr c (MLetVal n (f v) (f b))
-    MSeq a b -> MExpr c (MSeq (f a) (f b))
-    MCase s bs -> MExpr c (MCase (f s) [ (p, f b) | (p, b) <- bs ])
-    MAccess r n i -> MExpr c (MAccess (f r) n i)
-    MUpdate r fs -> MExpr c (MUpdate (f r) [ (n, f v) | (n, v) <- fs ])
-    MRecord fs -> MExpr c (MRecord [ (n, f v) | (n, v) <- fs ])
-    MTuple xs -> MExpr c (MTuple (map f xs))
-    MList xs -> MExpr c (MList (map f xs))
-    _ -> x
+  where
+    part = substAt True sub

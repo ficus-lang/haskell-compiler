@@ -837,3 +837,7 @@ condition or one line.
 - **A `lazy` node that becomes another element** (a `div`, then a `p`). Elm loses the new element when the node's keyed entry moves
   in the same update, and the old one stays. When the lazy node is the whole view (`view = lazy draw`), Elm's page shows the first
   such change and no later one.
+
+In C and WebAssembly, `Html.Lazy` also skips the view function where Elm calls it again: a record or tuple is a value there, so an
+argument that is a new record counts as the same when each of its fields is the same (the same number, text or object, records and
+tuples inside it field by field).

@@ -110,8 +110,9 @@ emitChain tyName d full base =
                                   return v
                   let new = [ "b" ++ show i ++ wordSel fc | (i, fc) <- zip [0 :: Int ..] (drop (length old) fNext) ]
                   ms <- sitePre ("closure rest " ++ mdName d)
-                  emit (tNext ++ " *o = (" ++ tNext ++ " *)fmn_alloc(sizeof(" ++ tNext ++ "), FMN_TAG_CLOSURE, " ++ show (nptrOf fNext) ++ ");")
+                  emit (tNext ++ " *o = (" ++ tNext ++ " *)fmn_alloc(sizeof(" ++ tNext ++ "), FMN_TAG_CLOSURE, " ++ show (headRefsOf fNext) ++ ");")
                   sitePost ms "o"
+                  mapM_ emit (spillStores fNext "o")
                   emit ("o->code = &" ++ codeK (k + 1) ++ ";")
                   forM_ (zip [0 :: Int ..] (old ++ new)) $ \(i, v) -> mapM_ emit (fieldStores fNext i "o" v)
                   emit "return fmn_w_p(&o->h);"

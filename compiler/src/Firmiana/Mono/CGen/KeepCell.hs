@@ -52,7 +52,8 @@ reuseKept t kept cs tag vals0 =
             mapM_ store [ x | x@(i, _) <- fieldsOf, i `notElem` kept ]
       emit "} else {"
       indented $
-        do  emit (o ++ " = (" ++ ty ++ " *)fmn_reuse(NULL, sizeof(" ++ ty ++ "), " ++ tag ++ ", " ++ show (nptrOf cs) ++ ");")
+        do  emit (o ++ " = (" ++ ty ++ " *)fmn_reuse(NULL, sizeof(" ++ ty ++ "), " ++ tag ++ ", " ++ show (headRefsOf cs) ++ ");")
+            mapM_ emit (spillStores cs o)
             mapM_ store fieldsOf
       emit "}"
       sitePost ms o

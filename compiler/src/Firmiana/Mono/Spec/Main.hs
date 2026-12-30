@@ -11,10 +11,12 @@ module Firmiana.Mono.Spec.Main
 
 import Control.Monad (when)
 import Control.Monad.State.Strict (evalState, execState, get, gets, modify', put)
+import Data.Maybe (isJust)
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Firmiana.Mono.BoxArg as BoxArg
 import qualified Firmiana.Mono.CliProgram as CliProgram
 import qualified Firmiana.Mono.BrowserProgram as Browser
 import qualified Firmiana.Mono.VDom as VDom
@@ -97,7 +99,7 @@ specialize roots modules marks =
         -- E1 step 2: the effect managers the program reaches are cloned after everything else (their clones get the last ids)
         -- E1 step 3: update and subscriptions likewise (workerPhase), before the managers their bodies can reach
         -- IO-a: `main = Cli.program f t` becomes the worker of `Cli.program` (Firmiana.Mono.CliProgram) before those phases
-        final0 = execState (requestRootKey mainId mainKey >>= \r0 -> drain >> printOnce >> unfoldWrapperMain r0 >>= \plan -> WorkerPick.pickMain r0 >> captureBrowser r0 >>= \cap -> unfoldCliMain r0 >> unfoldStaticMain staticView r0 >> workerPhase r0 >> printOnce >> substBrowser r0 cap >> substWrapper plan >> managerPhase r0 >> return r0) start
+        final0 = execState (requestRootKey mainId mainKey >>= \r0 -> drain >> printOnce >> unfoldWrapperMain r0 >>= \plan -> WorkerPick.pickMain r0 >> captureBrowser r0 >>= \cap -> unfoldCliMain r0 >> unfoldStaticMain staticView r0 >> workerPhase r0 >> printOnce >> substBrowser r0 cap >> substWrapper plan >> boxArguments >> managerPhase r0 >> return r0) start
         root = Map.lookup (CKey mainId Nothing mainKey) (sClones final0)
         -- SIZED: a literal out of range is an error also in a definition that `main` does not reach: when a sized type is in the
         -- program, the other definitions of the project are specialized too (their clones are dropped, only these reports are kept)
@@ -139,6 +141,15 @@ unfoldWrapperMain root =
 substWrapper :: Maybe WrapperMain.Plan -> SM ()
 substWrapper plan =
   modify' (\st -> st { sDone = WrapperMain.finish plan (sDone st) })
+
+
+-- | COMPAT-FIX2 (Firmiana.Mono.BoxArg): `identity`, when an argument put into a function of the program needs a box
+boxArguments :: SM ()
+boxArguments =
+  do  done <- gets sDone
+      when (isJust (BoxArg.withIdentity (CloneId 0) done)) $
+        do  new <- freshId
+            modify' (\st -> st { sDone = maybe (sDone st) id (BoxArg.withIdentity new (sDone st)) })
 
 
 -- | IO-a (docs/IO-DESIGN.md IO-D1): `main` applied to a function whose body is a Platform.worker gets that worker (Firmiana.Mono.CliProgram)
