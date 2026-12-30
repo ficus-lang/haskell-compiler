@@ -20,6 +20,7 @@ from e1p_identity import compile_c          # noqa: E402  (a fresh copy of the p
 import cnames                           # noqa: E402  (CS-7: names that count through the program, or do not)
 import oldnames                         # noqa: E402  (INTEG-37: a reference from before the rename)
 import identity_expect                  # noqa: E402
+import identity_rules                   # noqa: E402  (INTEG-40C: a refused program is never "identical")
 import runtime_cut                      # noqa: E402
 
 
@@ -62,7 +63,8 @@ def main():
             for (n, src, flags), new, old, err in ex.map(one, jobs):
                 tag = "%s %s" % (n, flags[0] if flags else "--no-rc")
                 if uses_iter(src): it += 1; print("iter %s: %s" % (tag, "same" if cnames.same(new, old) else "changed"))
-                elif new is None and old is None: same += 1; print("same %s (neither compiles)" % tag)
+                elif new is None and old is None and identity_rules.meant(n, err): same += 1; print("same %s (neither compiles: refused on purpose)" % tag)
+                elif new is None and old is None: bad += 1; print("DIFF %s: neither compiles: %s" % (tag, err[-300:]))
                 elif cnames.same(new, old): same += 1
                 elif new is not None and identity_expect.listed(n, flags[0] if flags else "--no-rc", expect):
                     nlisted += 1; print("listed %s (%s)" % (tag, identity_expect.listed(n, flags[0] if flags else "--no-rc", expect)))

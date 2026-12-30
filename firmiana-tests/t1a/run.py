@@ -46,6 +46,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--elm", required=True); ap.add_argument("--ref"); ap.add_argument("--elm-home", required=True)
     ap.add_argument("--only"); ap.add_argument("--no-identity", action="store_true")
+    ap.add_argument("--identity-only", action="store_true")
     a = ap.parse_args()
     names = [n for n in NAMES if not a.only or n in a.only.split(",")]
     stats = dict(l.split(" ", 1) for l in open(os.path.join(HERE, "expected", "stats.txt")).read().splitlines() if l.strip())
@@ -66,7 +67,7 @@ def main():
         r = run([exe], env=dict(os.environ, **ENV, **(extra or {})), timeout=600)
         return r.returncode, r.stdout.decode(), r.stderr.decode()
 
-    for n in names:
+    for n in [] if a.identity_only else names:
         want = open(os.path.join(HERE, "expected", n + ".out")).read()
         for flag in ("--rc", "--no-rc"):
             c = os.path.join(tmp, n + flag + ".c")
@@ -133,12 +134,12 @@ def main():
 
     # O6: Concurrent from .fmn modules only
     od = os.path.join(tmp, "o6"); shutil.copytree(os.path.join(HERE, "o6"), od, ignore=shutil.ignore_patterns("elm-stuff"))
-    for out_name in ("o6.c", "o6.js"):
+    for out_name in () if a.identity_only else ("o6.c", "o6.js"):
         p = run([os.path.abspath(a.elm), "make", "src/Main.elm", "--output=" + os.path.join(tmp, out_name)], cwd=od, env=dict(os.environ, ELM_HOME=a.elm_home))
         report(p.returncode != 0 and "MODULE NOT FOUND" in (p.stdout + p.stderr).decode(), "O6: a .elm importer of Concurrent is refused (%s)" % out_name,
                (p.stdout + p.stderr).decode()[-400:])
     os.rename(os.path.join(od, "src", "Main.elm"), os.path.join(od, "src", "Main.fmn"))
-    for out_name in ("o6.c", "o6.js"):
+    for out_name in () if a.identity_only else ("o6.c", "o6.js"):
         p = run([os.path.abspath(a.elm), "make", "src/Main.fmn", "--output=" + os.path.join(tmp, out_name)], cwd=od, env=dict(os.environ, ELM_HOME=a.elm_home))
         report(p.returncode == 0, "O6: the same module as .fmn compiles (%s)" % out_name, (p.stdout + p.stderr).decode()[-400:])
 
@@ -148,6 +149,7 @@ def main():
         import identity_expect      # GATES-identity: intended differences of the branch (firmiana-tests/identity-expect.txt)
         import runtime_cut
         import cnames               # CS-7: a reference whose names count through the program
+        import identity_rules       # INTEG-40C: a refused program is never "identical"
         import oldnames             # INTEG-37: a reference from before the rename
         expect = identity_expect.load()
         for d in IDENTITY_DIRS:
@@ -165,10 +167,12 @@ def main():
                         cwd, src, env = pd, "src/" + m, dict(os.environ, ELM_HOME=a.elm_home, FIRMIANA_NO_ERASE="1", FIRMIANA_NO_LIFT="1", FIRMIANA_NO_CTE="1", FIRMIANA_NO_STRIDEGUARD="1", FIRMIANA_BORROW_REUSE="0", FIRMIANA_NO_CLORET="1", FIRMIANA_NO_INLINEMATCH="1", FIRMIANA_NO_KNOWN_CAPS="1", FIRMIANA_NO_REUSE_TREES="1", FIRMIANA_NO_READORDER="1", FIRMIANA_NO_VOLATILE_LOADS="1", FIRMIANA_NO_REUSE_YIELD="1", FIRMIANA_NO_REUSE_CALLERS="1", FIRMIANA_NO_VOLATILE_ARMS="1", FIRMIANA_NO_REUSE_KEEP="1")
                         if b == a.ref and od != pd: cwd, src, env = od, oldnames.back(src), oldnames.old_env(env)
                         p = run([os.path.abspath(b), "make", src, "--output=" + o, flag], cwd=cwd, env=env)
-                        texts.append(runtime_cut.cut(open(o).read(), runtime_cut.label(b)) if p.returncode == 0 and os.path.exists(o) else "COMPILE FAILED " + (p.stdout + p.stderr).decode()[-200:])     # RT-inline: `* * RUNTIME`
+                        texts.append(runtime_cut.cut(open(o).read(), runtime_cut.label(b)) if p.returncode == 0 and os.path.exists(o) else "COMPILE FAILED " + (p.stdout + p.stderr).decode())     # RT-inline: `* * RUNTIME`
                     texts[0] = r1_names(texts[0]); texts[1] = oldnames.against(a.ref, texts[1])
                     if cnames.same(*texts) and not texts[0].startswith("COMPILE FAILED"): same += 1
-                    elif texts[0] == texts[1]: same += 1; print("note %s/%s %s: both refuse (same message)" % (d, m, flag))
+                    elif all(t.startswith("COMPILE FAILED") for t in texts):
+                        if identity_rules.meant("%s/%s" % (d, m), texts[1]): same += 1; print("note %s/%s %s: refused on purpose" % (d, m, flag))
+                        else: diff += 1; print("DIFF %s/%s %s: both refuse: %s" % (d, m, flag, texts[1][-200:]))
                     elif identity_expect.listed("%s/%s" % (d, m), flag, expect):
                         nlisted += 1; print("listed %s/%s %s (%s)" % (d, m, flag, identity_expect.listed("%s/%s" % (d, m), flag, expect)))
                     else: diff += 1; print("DIFF %s/%s %s" % (d, m, flag))

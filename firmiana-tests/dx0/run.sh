@@ -68,7 +68,7 @@ check "make --output=hello reports the executable" 'grep -q "> hello" "$S/native
 check "C kept at elm-stuff/firmiana-native/hello.c" '[ -s elm-stuff/firmiana-native/hello.c ]'
 check "hello prints" '[ "$(FMN_FLAGS="[\"a\"]" ./hello)" = "Hello from dx0! a" ]'
 (cd "$S/projref" && ref make src/Hello.fmn --output=r.c > /dev/null 2>&1 && gcc -std=c99 -O2 -ffp-contract=off -w r.c -o r -lm)
-idcheck "hello output equal to $RN .c + gcc" hello run 'FMN_FLAGS="[\"a\"]" ./hello > hello.out; under hello.out hello.back; [ "$(cat hello.back)" = "$(cd "$S/projref" && FMN_FLAGS="[\"a\"]" python3 "$TD/oldnames.py" env "$R" ./r)" ]'
+idcheck "hello output equal to $RN .c + gcc" hello run 'FMN_FLAGS="[\"a\"]" ./hello > hello.out; under hello.out hello.back; [ -s hello.back ] && [ "$(cat hello.back)" = "$(cd "$S/projref" && FMN_FLAGS="[\"a\"]" python3 "$TD/oldnames.py" env "$R" ./r)" ]'
 fmn make src/Hello.fmn --output=h.c > /dev/null 2>&1
 (cd "$S/projref" && ref make src/Hello.fmn --output=h.c > /dev/null 2>&1)
 # RT-inline: with `* * RUNTIME` in identity-expect.txt both C texts are compared with the embedded runtime text cut out (runtime_cut.py; unchanged copies when off)

@@ -15,6 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from e1p_identity import compile_c          # noqa: E402
 import identity_expect                  # noqa: E402
+import identity_rules                   # noqa: E402  (INTEG-40C: a refused program is never "identical")
 import runtime_cut                      # noqa: E402
 from iterb_identity import programs        # noqa: E402
 import cnames                           # noqa: E402  (CS-7: names that count through the program, or do not)
@@ -49,9 +50,10 @@ def main():
                 if k and not cnames.same(off, old) and off is not None and why: nlisted += 1; fused += 1; print("listed %s: %d chains (%s)" % (tag, k, why))     # INTEG-28: still a fused program: the count of fused programs (expected >=7) must not fall to 0 because RT-PERF2 4 lists their off C (List.reverse kernel)
                 elif k:
                     fused += 1
-                    if cnames.same(off, old): print("fused %s: %d chains; FIRMIANA_NO_LISTFUSE=1 identical" % (tag, k))
+                    if off is not None and cnames.same(off, old): print("fused %s: %d chains; FIRMIANA_NO_LISTFUSE=1 identical" % (tag, k))
                     else: bad += 1; print("DIFF %s: %d chains, FIRMIANA_NO_LISTFUSE=1 not identical" % (tag, k))
-                elif new is None and old is None: same += 1; print("same %s (neither compiles)" % tag)
+                elif new is None and old is None and identity_rules.meant(n, err): same += 1; print("same %s (neither compiles: refused on purpose)" % tag)
+                elif new is None and old is None: bad += 1; print("DIFF %s: neither compiles: %s" % (tag, err[-300:]))
                 elif cnames.same(new, old): same += 1
                 elif new is not None and why:
                     nlisted += 1; print("listed %s (%s)" % (tag, why))

@@ -227,6 +227,7 @@ firmiana-tests/lazyrc/** : rcfaults
 firmiana-tests/iter/** : iter k4 goldens     # k4/run.py imports iter/run.py
 firmiana-tests/iterfuse/** : iterfuse goldens     # ITER-b
 firmiana-tests/recabi/** : recabi goldens     # PERF-recabi
+firmiana-tests/identity_rules.py : t1a t1c2 iterbid itereid     # INTEG-40C
 firmiana-tests/iterb_identity.py : iterbid itereid
 firmiana-tests/listfuse/** : listfuse goldens     # ITER-e
 firmiana-tests/itere_identity.py : itereid

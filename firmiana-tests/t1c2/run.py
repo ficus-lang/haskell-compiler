@@ -42,6 +42,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--elm", required=True); ap.add_argument("--ref"); ap.add_argument("--elm-home", required=True)
     ap.add_argument("--only"); ap.add_argument("--no-identity", action="store_true"); ap.add_argument("--no-tsan", action="store_true")
+    ap.add_argument("--identity-only", action="store_true")
     a = ap.parse_args()
     elm = os.path.abspath(a.elm)
     names = [n for n in T1A_NAMES + OWN_NAMES if not a.only or n in a.only.split(",")]
@@ -83,7 +84,7 @@ def main():
         m = re.search(pat, err)
         return m.group(1) if m else None
 
-    for n in names:
+    for n in [] if a.identity_only else names:
         want = open(os.path.join(T1A, "expected", n + ".out")).read() if n in T1A_NAMES else None
         for flag in ("--rc", "--no-rc"):
             cs = {}
@@ -166,7 +167,7 @@ def main():
                        "--- js\n%s\n--- c\n%s\n%s" % (r.stdout.decode()[-600:], (cout or "")[-600:], r.stderr.decode()[-300:]))
 
     # the owner check finds what it is made to find
-    if "T1aMailbox" in names:
+    if "T1aMailbox" in names and not a.identity_only:
         c = os.path.join(tmp, "T1aMailbox--rc.MT.c"); exe = os.path.join(tmp, "selftest")
         ok, err = build(c, exe, ["-O1", "-g", "-DFMN_CHECK", "-DFMN_MT_OWN_SELFTEST"])
         fa = stat(execute(exe)[2], r"FMN_CHECK owner: checks \d+ faults (\d+)") if ok else None
@@ -178,6 +179,7 @@ def main():
         import identity_expect      # T1c-3: the intended differences of the branch (firmiana-tests/identity-expect.txt)
         import runtime_cut          # RT-inline: `* * RUNTIME` in identity-expect.txt
         import cnames               # CS-7: a reference whose names count through the program
+        import identity_rules       # INTEG-40C: a refused program is never "identical"
         import oldnames             # INTEG-37: a reference from before the rename
         old_dirs = {}
         def as_ref(b, cwd, src, env):
@@ -200,6 +202,7 @@ def main():
                 else: diff += 1; print("DIFF %s %s (ST text)" % (n, flag))
         for d in IDENTITY_DIRS:
             pd = os.path.join(tmp, "id-" + d); shutil.copytree(os.path.join(TESTS_DIR, d), pd, ignore=shutil.ignore_patterns("elm-stuff"))
+            identity_rules.give_elm_json(pd)
             for f in sorted(glob.glob(os.path.join(pd, "src", "*.fmn")) + glob.glob(os.path.join(pd, "src", "*.elm"))):
                 m = os.path.basename(f)
                 for flag in ("--rc", "--no-rc"):
@@ -210,9 +213,12 @@ def main():
                         env = dict(os.environ, ELM_HOME=a.elm_home, FIRMIANA_NO_ERASE="1", FIRMIANA_NO_LIFT="1", FIRMIANA_NO_CTE="1", FIRMIANA_NO_STRIDEGUARD="1", FIRMIANA_BORROW_REUSE="0", FIRMIANA_NO_CLORET="1", FIRMIANA_NO_INLINEMATCH="1", FIRMIANA_NO_KNOWN_CAPS="1", FIRMIANA_NO_REUSE_TREES="1", FIRMIANA_NO_READORDER="1", FIRMIANA_NO_VOLATILE_LOADS="1", FIRMIANA_NO_REUSE_YIELD="1", FIRMIANA_NO_REUSE_CALLERS="1", FIRMIANA_NO_VOLATILE_ARMS="1", FIRMIANA_NO_REUSE_KEEP="1"); env.pop("FIRMIANA_MT", None)     # ERASE-1 and LIFT-const change the C on purpose
                         cwd, src, env = as_ref(b, pd, "src/" + m, env) if b == a.ref else (pd, "src/" + m, env)
                         p = run([os.path.abspath(b), "make", src, "--output=" + o, flag], cwd=cwd, env=env)
-                        texts.append(runtime_cut.cut(open(o).read(), runtime_cut.label(b)) if p.returncode == 0 and os.path.exists(o) else "COMPILE FAILED " + (p.stdout + p.stderr).decode()[-200:])
+                        texts.append(runtime_cut.cut(open(o).read(), runtime_cut.label(b)) if p.returncode == 0 and os.path.exists(o) else "COMPILE FAILED " + (p.stdout + p.stderr).decode())
                     texts[1] = oldnames.against(a.ref, texts[1])
-                    if cnames.same(*texts): same += 1
+                    if all(t.startswith("COMPILE FAILED") for t in texts):
+                        if identity_rules.meant("%s/%s" % (d, m), texts[1]): same += 1; print("note %s/%s %s: refused on purpose" % (d, m, flag))
+                        else: diff += 1; print("DIFF %s/%s %s: both refuse: %s" % (d, m, flag, texts[1][-200:]))
+                    elif cnames.same(*texts): same += 1
                     elif not texts[0].startswith("COMPILE FAILED") and identity_expect.listed("%s/%s" % (d, m), flag, expect):
                         nlisted += 1; print("listed %s/%s %s (%s)" % (d, m, flag, identity_expect.listed("%s/%s" % (d, m), flag, expect)))
                     else: diff += 1; print("DIFF %s/%s %s" % (d, m, flag))
