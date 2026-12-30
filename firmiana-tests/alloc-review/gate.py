@@ -24,9 +24,9 @@ def check(name, good, why=""):
     else: bad += 1; print("FAIL %s: %s" % (name, " | ".join(why.strip().splitlines()[:4])[:400]))
 def cc(out, src, cmd):
     r = sh(cmd + ["-w", "-O2", "-I", a.runtime, os.path.join(HERE, src), "-o", os.path.join(tmp, out), "-lm"]); return r.returncode == 0, r.stderr
-def stops(r, out):      # the message, what was printed before it, and the abort (134: wasmtime's, for the trap)
-    return r.stdout == out and r.stderr.startswith("Firmiana: out of memory\n") and r.returncode in (-6, 134), "exit %d, stdout %r, stderr %r" % (r.returncode, r.stdout[:60], r.stderr[:200])
-WAYS = ["cells", "malloc", "huge", "push", "grow", "dstack", "vector", "regrow"]
+def stops(r, out):      # the message, what was printed before it, and exit code 1 (STOP-1: no abort, no trap)
+    return r.stdout == out and r.stderr == "Firmiana: out of memory\n" and r.returncode == 1, "exit %d, stdout %r, stderr %r" % (r.returncode, r.stdout[:60], r.stderr[:200])
+WAYS = ["cells", "malloc", "huge", "push", "scratch", "grow", "dstack", "vector", "regrow"]
 SIZES = [("split", 2**29 - 2), ("lines", 2**29 - 2), ("indexes", 2**28 - 1), ("encode", 1431655765)]     # wasm32: 8, 8, 16 and 3 bytes for each byte, the first length that wrapped
 builds = []     # name, source, command
 for n, f in (("st", []), ("mt", ["-DFMN_MT", "-pthread"]), ("st-plain", ["-DFMN_NO_BITMAP_POOL"]), ("mt-plain", ["-DFMN_MT", "-DFMN_NO_BITMAP_POOL", "-pthread"]), ("st-nopool", ["-DFMN_NO_POOL"])): builds.append((n, "oom.c", ["gcc", "-std=gnu99"] + f))

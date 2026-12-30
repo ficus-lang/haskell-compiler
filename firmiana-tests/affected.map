@@ -201,6 +201,7 @@ firmiana-tests/elmmode/** : elmmode
 firmiana-tests/dx0/** : dx0
 firmiana-tests/w64lit/** : w64lit     # W64-LIT
 firmiana-tests/crashes.py : csplit     # INTEG-40B
+firmiana-tests/stop/** : allocsize     # STOP-1
 firmiana-tests/nocore.py : allocsize stackmsg wasm t5 t1c4 t1c4r mtf1 mtf2     # INTEG-40B
 firmiana-tests/alloc-review/** : allocsize     # ALLOC-FIX; run.py and progs.py are run by hand
 firmiana-tests/sized/** : sized-fuzz

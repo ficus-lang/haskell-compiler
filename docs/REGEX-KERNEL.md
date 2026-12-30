@@ -51,8 +51,8 @@ so `[ab]*c` on a text of a million characters needs one record. Other loops use 
 **Resource limits.** One call of `exec` may take `FMN_RE_BUDGET` steps (default 400,000,000: an instruction, a backtrack, an iteration of a
 single character loop) and the stack `FMN_RE_MAX_STACK` entries (default 2^25, 24 bytes each: 768 MB). Exceeding either is **resource
 exhaustion**: the scratch memory is released, then the message `Firmiana: a regular expression exceeded its step budget` (or `backtracking stack`)
-is written and the program aborts, like a stack overflow. (Node would run on for minutes or hours: `(a*)*b` on 30 `a` takes 2^30 steps.)
-`fmn_re_exhausted_hook` replaces the abort in the tests. Both are `#define`s of the C text.
+is written and the program ends with exit code 1 (`fmn_stop`, STOP-1). (Node would run on for minutes or hours: `(a*)*b` on 30 `a` takes 2^30 steps.)
+`fmn_re_exhausted_hook` replaces that end in the tests. Both are `#define`s of the C text.
 
 **Elm API on the kernel.** `overlay/FmnOverlayRegex.elm` is compiled only into a project that lists `elm/regex` as a direct dependency (as
 Json and Bytes) and the specializer redirects `fromStringWith never contains find findAtMost replace replaceAtMost split splitAtMost` to it.
@@ -85,7 +85,7 @@ text is not a separator, and neither is an empty match where the current piece s
 
 ## 2. Points that L24 does not decide (choices made, to confirm)
 
-1. **The limits.** 400,000,000 steps and 2^25 stack entries per search, abort with a message (the planning chat asked for "a step budget treated
+1. **The limits.** 400,000,000 steps and 2^25 stack entries per search, then the end with a message (the planning chat asked for "a step budget treated
    as resource exhaustion"; the numbers are mine).
 2. **`split` of the empty text.** JavaScript gives `[]` when the pattern matches the empty text (`"".split(/(?:)/)`) and `[""]` otherwise; the
    overlay does the same (`Regex.split (rx "") ""` is `[]`, `Regex.split (rx ",") ""` is `[""]`, the case of R-docs). The literal matchAll rule
@@ -118,7 +118,7 @@ text is not a separator, and neither is an empty match where the current piece s
 | `split` with an empty match | RangeError or out of memory (#6, #18) | as JS `split` | R-split-empty-pattern, R-split-zero-width |
 | `.` and classes on astral text | match half a pair | match the character | R-index-astral |
 | `split` with capture groups | captures dropped | same | R-split-captures |
-| catastrophic backtracking | runs for hours | aborts at the budget | |
+| catastrophic backtracking | runs for hours | ends at the budget | |
 
 `firmiana-tests/regex/run_diff.py` shows exactly the cases where the two sides are the same (305 of 393 in the default run: everything without an
 empty match or capture) and checks the others against a model of the decided behaviour written with node's own `RegExp`.
@@ -151,7 +151,7 @@ kernel table, and the no-RC text of the 16 programs is identical).
 ## 5. Proposals for the shared files (not edited)
 
 - Decisions file: "DONE 12 Nov: Regex kernel (L24) on branch `feat/regex`, binary `elmficr<N>`: library suite 148 of 148, kernel tests, differential
-  tests" and the points of section 2 as DECIDED or OPEN. L24's step budget: 400,000,000 steps, stack 2^25 entries, abort.
+  tests" and the points of section 2 as DECIDED or OPEN. L24's step budget: 400,000,000 steps, stack 2^25 entries, then a message and exit code 1.
 - Checklist: tick the Regex kernel of H7.
 - STAGE4-PLAN 8.1: add the nine rows of section 1 (`kernel_sigs.py --markdown` prints the whole table).
 - COMPILER-HANDOFF: the library suite has no failing case left; `Regex` and `Caps` are reference classes (`Spec.classOfName`).
