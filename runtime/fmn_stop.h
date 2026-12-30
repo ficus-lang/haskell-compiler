@@ -39,10 +39,12 @@ static int fmn_stop_said;                                           /* atomic */
 #endif
 static void fmn_stop(const char *message) {
 #ifdef FMN_MT_EXIT_H                                                 /* workers: when the memory is used up, several come here; one message is enough */
+#ifndef __TINYC__          /* fmn_mt_base.h's replacements of the __atomic builtins for tcc come later in the text, and a tcc program runs on one thread */
   if (__atomic_exchange_n(&fmn_stop_said, 1, __ATOMIC_ACQ_REL)) {
     struct timespec d;                                              /* the first one ends the process; the limit is for one that cannot */
     d.tv_sec = 2; d.tv_nsec = 0; nanosleep(&d, NULL); _exit(1);
   }
+#endif
   fmn_mt_crash_flush();                                             /* the wait for stdout has a limit (T1c-4) */
 #else
   fflush(stdout);
