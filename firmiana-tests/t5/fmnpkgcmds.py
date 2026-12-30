@@ -261,6 +261,18 @@ class Part:
         self.results.append((name, rc, text))
         return rc == code
 
+    def answer(self, args, cwd, before):
+        """run ARGS; while it asks [Y/n] do BEFORE, then say yes"""
+        p = subprocess.Popen(g.CAP + args, cwd=cwd, env=self.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        seen = b""
+        while b"[Y/n]: " not in seen:
+            more = os.read(p.stdout.fileno(), 4096)
+            if not more: break
+            seen += more
+        before()
+        rest = p.communicate(b"y\n", timeout=600)[0]
+        return p.returncode, g.normal((seen + rest).decode(errors="replace"), self.d)
+
     def write(self, name, files):
         d = os.path.join(self.d, name); shutil.rmtree(d, ignore_errors=True)
         for p, b in files.items():
@@ -352,6 +364,18 @@ def keeps_json(t, name, at):
             t.say(entry == {"version": "1.0.2", "source": "git+https://github.com/" + name, "commit": at["1.0.2"][0], "tree": at["1.0.2"][1]}, what + ": firmiana.lock", entry)
         shutil.rmtree(os.path.join(d, "elm-stuff"), ignore_errors=True)
         t.case(what + ": make without elm-stuff", ["make", "src/Main.elm", "--output=main.js"], d, 0)
+        # REPL-BITS: `uninstall` (no command of its own: the playground's Remove) keeps elm/json where it was too
+        open(os.path.join(d, "src", "Main.elm"), "w").write(bare)
+        t.case(what + ", uninstall", ["__playground-compile", "4096", "__remove", pkg], d, 0, ["Success!"])
+        deps = json.load(open(os.path.join(d, "elm.json")))["dependencies"]
+        t.say(deps == {"direct": {"elm/core": "1.0.5"}, "indirect": {"elm/json": "1.1.3"}}, what + ", uninstall: elm/json is where it was", deps)
+    # REPL-BITS: recordIfThere cannot read elm.json back: a folder of "source-directories" goes while `install` asks
+    j = json.loads(json.dumps(g.APP)); j["source-directories"] = ["src", "extra"]; j["firmiana"] = {}
+    d = t.write("read-back", {"elm.json": json.dumps(j, indent=4), "src/Main.elm": bare, "extra/x": ""})
+    rc, text = t.answer([t.exe, "install", name], d, lambda: shutil.rmtree(os.path.join(d, "extra")))
+    words = " ".join(text.split())
+    t.say(rc == 1 and "I did not write firmiana.lock: I cannot read elm.json back." in words and not os.path.exists(os.path.join(d, "firmiana.lock")),
+          "install, elm.json cannot be read back: the message, a failing exit code, no firmiana.lock", "exit %d\n%s" % (rc, text))
     # a package that needs elm/json: the dependencies Elm 0.19.3 writes
     ours, elm = console("json-ours", bare, False), console("json-elm", bare, False)
     t.case("elm/json indirect, install elm/browser", ["install", "elm/browser"], ours, 0, ["Success!"])
