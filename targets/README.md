@@ -1,4 +1,4 @@
-# Ficcus target programs (5 Nov 2026)
+# Firmiana target programs (5 Nov 2026)
 
 Elm sources are in `elm/` (elm.json says 0.19.1 here; change it to 0.19.3 for your toolchain),
 C in `c/`. Build every C program with
@@ -25,6 +25,13 @@ C in `c/`. Build every C program with
 Sieve options: `-DBUFBYTES=262144L -DNUMLOOPS=1000` (256 KB: 295947 primes up to 4194306;
 512 KB: 564163 primes up to 8388610). In `Sieve.elm` change `bufBytes` to the same value.
 
+## Licence of the Fannkuch-redux program
+
+Fannkuch-redux (`elm/fannkuch`, `c/fannkuch.c` and its versions in `rust/`, `scaled/` and `vec/`) is a program of the Computer
+Language Benchmarks Game, under the Revised (3-clause) BSD licence of the Benchmarks Game, copyright Brent Fulgham and Isaac
+Gouy; the game's sources name their contributors (https://benchmarksgame-team.pages.debian.net/benchmarksgame/). The versions
+here are new code that follows the same algorithm.
+
 ## Allocator
 
 `ficrt.h` has a size class allocator (8 byte classes from 16 to 256 bytes, free lists, 1 MB slabs; larger objects use malloc). The class is a byte in the object header, so a free needs no size. Build with `-DFIC_NO_POOL` for plain malloc/free. Under AddressSanitizer the free objects are poisoned, so use after free is still caught. `c/poolbench.py` builds every program both ways, checks the outputs are the same and prints the timings. (`ficrt_heap.h`, used only by `hamming_heap.c`, is the older variant and has no pool.)
@@ -42,7 +49,7 @@ One command builds and checks every Elm/C pair (`suite.json` lists them):
 ./run_all.py --large               # the 10^8 sieves too (C: 5 and 9 s; Elm: 19 and 32 s)
 ./run_all.py --save-baseline       # remember this run in results/baseline.json
 ./run_all.py --compare results/baseline.json     # exit status 1 on any regression
-./run_all.py --ficcus-cmd "ficc {src} -o {out}"  # compile each test's .fic source (suite.json "fic" field) and check the generated C the same way
+../firmiana-tests/runall/run.sh path/to/fmn       # the same, and Firmiana compiles each test's .fmn source (the "fmn" fields of runall/suite.json), its C checked the same way
 ```
 
 A test passes when the C output equals the reference (Elm output with the `: ()` of Debug.log removed;
