@@ -11,6 +11,7 @@ module Firmiana.Mono.Spec.Types
   , classOfName
   , classOfT
   , rowFieldsT
+  , rowTypesT
   , classOfM
   , boxed
   , mtypeOf
@@ -177,13 +178,18 @@ rowFieldsT enums env t =
     TRecord fs Nothing -> Just (own fs)
     TRecord fs (Just ext) ->
       case strip ext of
-        TVar n _ _ | Just (ByLayout ls) <- Map.lookup n env -> Just (List.sortOn (\(k, _) -> (length k, k)) (own fs ++ ls))
+        TVar n _ _ | Just ls <- layoutOf n -> Just (List.sortOn (\(k, _) -> (length k, k)) (own fs ++ ls))
         TRecord fs2 e2 -> rowFieldsT enums env (TRecord (Map.union fs fs2) e2)
         _ -> Nothing
-    TVar n _ _ | Just (ByLayout ls) <- Map.lookup n env -> Just ls
+    TVar n _ _ | Just ls <- layoutOf n -> Just ls
     TAlias _ _ _ real -> rowFieldsT enums env real
     _ -> Nothing
   where
+    layoutOf n =
+      case Map.lookup n env of
+        Just (ByLayout ls) -> Just ls
+        Just (ByType (TyRecord ms)) -> Just [ (k, boxed (classOfM enums m)) | (k, m) <- ms ]       -- COMPAT-FIX2: a marked row
+        _ -> Nothing
     own fs = [ (N.toChars k, boxed (classOfT enums env v)) | (k, v) <- Map.toList fs ]
 
 
@@ -258,7 +264,7 @@ mtypeOf env t =
     TPair a b -> (\x y -> TyTuple [x, y]) <$> go a <*> go b
     TTriple a b c -> (\x y z -> TyTuple [x, y, z]) <$> go a <*> go b <*> go c
     TRecord fields Nothing -> TyRecord <$> mapM (\(k, v) -> (,) (N.toChars k) <$> go v) (Map.toList fields)
-    TRecord _ (Just _) -> Left "an extensible record in an exact type (a row is keyed by its layout, not by an exact type)"
+    TRecord _ (Just _) -> TyRecord <$> rowTypesT env t
     TVar n k _ ->
       case Map.lookup n env of
         Just (ByType m) -> Right m
@@ -270,6 +276,27 @@ mtypeOf env t =
     TError -> Left "type error node"
   where
     go = mtypeOf env
+
+
+-- | COMPAT-FIX2, case 4: the fields that a row or an extensible record stands for, with their exact types, in the order of `rowFieldsT`.
+-- A row variable that is marked (Firmiana.Mono.Marks) is keyed by them (`ByType (TyRecord ..)`, Spec.Keys), so that `==` on a record
+-- `{ r | id : String }` and on what holds one has its exact type. A row that nothing fixes stands for no field (RP6), as an empty layout does.
+rowTypesT :: Env -> TType -> Either String [(String, MType)]
+rowTypesT env t =
+  case t of
+    TRecord fs ext ->
+      do  own <- mapM (\(k, v) -> (,) (N.toChars k) <$> mtypeOf env v) (Map.toList fs)
+          more <- maybe (Right []) (rowTypesT env) ext
+          return (List.sortOn (\(k, _) -> (length k, k)) (own ++ [ (k, m) | (k, m) <- more, k `notElem` map fst own ]))
+    TVar n _ _ ->
+      case Map.lookup n env of
+        Just (ByType (TyRecord ms)) -> Right ms
+        Just (ByLayout []) -> Right []
+        Nothing -> Right []
+        Just _ -> Left "an extensible record in an exact type, whose row is keyed by its layout"
+    TAlias _ _ _ real -> rowTypesT env real
+    TRef _ -> Right []
+    _ -> Left "an extensible record of something that is no record"
 
 
 appClassOf :: Reps -> Env -> TType -> AppClass
