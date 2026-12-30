@@ -75,7 +75,7 @@ def run_c(a, dst, name, mod):
         print("FAIL %s.c: compiler exit %d\n%s" % (name, p.returncode, (p.stdout + p.stderr).decode()[-400:])); return 1
     # T1c-1: the runtime text of the program's mode (runtime/mt_select.py: the ST or MT branches of the FMN_MT groups)
     pre = "".join(mt_select.select(open(os.path.join(HERE, "..", "runtime", f), encoding="utf-8").read(), MT)
-                  for f in ("fmn_win.h", "fmn_win_out.h", "fmn_stack.h", "fmn_rt.h", *([] if MT else ["fmn_pool.h"]), "fmn_base.h", "fmn_string.h", "fmn_num.h", "fmn_format.h", "fmn_debug.h"))
+                  for f in ("fmn_win.h", "fmn_win_out.h", "fmn_stack.h", "fmn_stop.h", "fmn_rt.h", *([] if MT else ["fmn_pool.h"]), "fmn_base.h", "fmn_string.h", "fmn_num.h", "fmn_format.h", "fmn_debug.h"))
     if not open(os.path.join(dst, "x.c"), encoding="utf-8").read().removeprefix("#define FMN_RC 1\n").removeprefix("#define FMN_MT 1\n" if MT else "").startswith(pre):
         print("FAIL %s.c: the file does not start with the runtime/ files" % name); return 1
     want = open(os.path.join(HERE, "expected", name + ".out"), encoding="utf-8").read()

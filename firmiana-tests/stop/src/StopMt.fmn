@@ -1,0 +1,48 @@
+module StopMt exposing (main)
+
+-- STOP-1: a program that reaches a limit in several processes at about the same time, on workers
+
+import Concurrent
+import Platform
+import Regex
+import Task
+import Util
+
+
+grow : Int -> List Int -> List Int
+grow n list =
+    if n < 0 then
+        list
+
+    else
+        grow (n + 1) (n :: list)
+
+
+run : String -> Int -> Int
+run what k =
+    case what of
+        "memory" ->
+            List.length (grow k [])
+
+        "regex" ->
+            if Regex.contains (Maybe.withDefault Regex.never (Regex.fromString "(a*)*b")) (String.repeat (40 + k) "a" ++ "c") then
+                1
+
+            else
+                2
+
+        _ ->
+            k
+
+
+main : Program String Int Util.Msg
+main =
+    Platform.worker
+        { init =
+            \what ->
+                ( always 0 (Debug.log "limit" what)
+                , Util.spawnN 4 (\k -> Task.succeed k |> Task.map (run what)) |> Task.andThen Util.awaitAll |> Task.perform Util.Got
+                )
+        , update = \msg n -> ( always (n + 1) (Debug.log "msg" msg), Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

@@ -1,9 +1,8 @@
 """INTEG-40B: a program that ends by a signal, or with status 124 (time), 134 (abort) or 139 (segmentation fault), did not run to its end. A step
 that compares two builds must not call two equal crashes "the same"."""
 
-# the programs that end so on purpose: directory under firmiana-tests -> (the statuses allowed, the reason)
+# the programs that end so on purpose: directory under firmiana-tests -> (the statuses allowed, the reason). None since STOP-1: a limit gives exit code 1
 BY_DESIGN = {
-    "guide/d-regex-budget": ((-6, 134), "the example shows the abort of a regular expression that exceeds its step budget"),
 }
 
 

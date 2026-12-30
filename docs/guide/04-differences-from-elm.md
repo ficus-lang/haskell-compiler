@@ -504,7 +504,7 @@ surrogate** is half of such a character on its own.
 | L45 | `\p`, `\P` | identity escapes, as Elm |
 | L46 | case-insensitive matching of astral letters | by code point (Elm folds halves) |
 | L47 | `split` on empty text | `[""]` or `[]`; Elm: `[""]` or a RangeError (4.7) |
-| L48 | regex resource limits | a step budget, then abort (4.8) |
+| L48 | regex resource limits | a step budget, then a message and exit code 1 (4.8) |
 
 There is no L17 (the entry was removed: Elm's `Debug.toString` field order is already alphabetical).
 
@@ -608,8 +608,8 @@ value `True`); Elm prints `False` because it returns a number outside the bounds
 
 - **Regex step budget (L48).** A badly written pattern can take practically for ever. One regex search stops after
   400,000,000 steps, or when its backtracking stack (the list of places it may return to and try again) passes 2^25
-  entries (about 800 MB), with a message and an abort (the program is stopped at once). Elm has no limit and would run for a
-  very long time.
+  entries (about 800 MB). The program then ends with a message and exit code 1, as it does after `Debug.todo`. Elm has no
+  limit and would run for a very long time.
 
 <!-- guide: d-regex-budget/Main.fmn -->
 ```elm
@@ -624,8 +624,7 @@ value `True`); Elm prints `False` because it returns a number outside the bounds
 Firmiana: a regular expression exceeded its step budget
 ```
 
-  The program prints nothing else and exits with a failure (the C `abort`, status 134 in a shell). Rewrite the pattern
-  (`a*b` instead of `(a*)*b`) or shorten the text. `FMN_RE_BUDGET` and `FMN_RE_MAX_STACK` are fixed constants of the runtime,
+  The program prints nothing else. Rewrite the pattern (`a*b` instead of `(a*)*b`) or shorten the text. `FMN_RE_BUDGET` and `FMN_RE_MAX_STACK` are fixed constants of the runtime,
   not options.
 - **Stack.** The **stack** is the memory that holds the calls not yet finished. `main` runs on a thread with a 1 GB stack
   (address space only, not memory in use: `-DFMN_STACK_MB=n` changes it; `-DFMN_NO_BIG_STACK` runs on the process stack).
@@ -635,7 +634,8 @@ Firmiana: a regular expression exceeded its step budget
 - **JSON nesting** 1,000,000 levels (L41), **Regex** see above, **`Int`** 64 bit.
 - **Equality of functions** crashes at run time, as in Elm: "Trying to use `(==)` on functions.".
 - **Memory** is reference counted: the program counts how many places hold a value, and frees it when the last one goes
-  away. Cycles (values that point back to themselves) cannot be built (as in Elm); there is no collector.
+  away. Cycles (values that point back to themselves) cannot be built (as in Elm); there is no collector. When the system
+  gives the program no more memory, it ends with the message `Firmiana: out of memory` and exit code 1.
 - **elm/http** works in WASM pages (with XMLHttpRequest, as Elm); where a host has no XMLHttpRequest the page uses `fetch`,
   which cannot report upload progress, so `Http.track` gets no `Sending` events there. (`XMLHttpRequest` and `fetch` are the
   two ways a browser offers to make a request.) Native executables refuse elm/http for now.

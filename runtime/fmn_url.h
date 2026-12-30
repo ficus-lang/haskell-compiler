@@ -43,7 +43,7 @@ static fmn_ref fmn_url_decode(fmn_ref s) {
   int64_t n = FMN_STR(s)->len, i = 0, o = 0;
   char *buf = (char *)malloc((size_t)(n + 1));
   fmn_ref r;
-  if (buf == NULL) abort();
+  if (buf == NULL) fmn_oom();
   while (i < n) {
     int b, k, len;
     uint32_t cp, min;

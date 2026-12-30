@@ -1,4 +1,4 @@
-/* ALLOC-FIX: every way of the allocator to a full memory, and sizes that do not fit. Each must flush stdout, say "Firmiana: out of memory" and abort.
+/* ALLOC-FIX: every way of the allocator to a full memory, and sizes that do not fit. Each must flush stdout, say "Firmiana: out of memory" and end with exit code 1.
  * The argument names the way; the caller limits the memory (gate.py). */
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,6 +29,11 @@ int main(int argc, char **argv) {
     fmn_ref v = fmn_vector_new(1000, 8, NULL); void *volatile q;
     while ((q = malloc(65536)) != NULL) { }
     (void)fmn_vector_regrow(v, 100000);
+  }
+  if (!strcmp(m, "scratch")) {                           /* a buffer of the runtime, not an object (STOP-1: these called abort without a message) */
+    void *volatile q;
+    while ((q = malloc(65536)) != NULL) { }
+    (void)fmn_url_decode(text(1 << 20));
   }
   if (!strcmp(m, "grow")) { fmn_ref v = fmn_vector_new(300000, 8, NULL); for (i = 600000;; i *= 2) v = fmn_vector_regrow(v, i); }     /* mremap of a huge one */
   if (!strcmp(m, "dstack")) for (;;) fmn_dpush(text(0));

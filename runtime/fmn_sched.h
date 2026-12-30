@@ -129,7 +129,7 @@ static void fmn_rq_push(fmn_ref p) {
   if (fmn_rq_len == fmn_rq_cap) {
     size_t cap = fmn_rq_cap == 0 ? 64 : fmn_rq_cap * 2, i;
     fmn_ref *q = (fmn_ref *)malloc(cap * sizeof(fmn_ref));
-    if (q == NULL) abort();
+    if (q == NULL) fmn_oom();
     for (i = 0; i < fmn_rq_len; i++) q[i] = fmn_rq[(fmn_rq_head + i) % (fmn_rq_cap ? fmn_rq_cap : 1)];
     free(fmn_rq); fmn_rq = q; fmn_rq_cap = cap; fmn_rq_head = 0;
   }
@@ -350,7 +350,7 @@ static int fmn_nmgr;
 static FMN_UNUSED void fmn_mgr_def(const char *name, fmn_ref init, fmn_ref on_effects, fmn_ref on_self, const fmn_ref *cmd_maps,
                                    const fmn_ref *sub_maps, int has_cmd, int has_sub, int state_ref) {
   fmn_mgr *m;
-  if (fmn_nmgr == FMN_MAX_MGR) { fprintf(stderr, "too many effect managers\n"); abort(); }
+  if (fmn_nmgr == FMN_MAX_MGR) fmn_stop("Firmiana: too many effect managers\n");
   m = &fmn_mgrs[fmn_nmgr++];
   memset(m, 0, sizeof *m);
   m->name = name; m->kind = FMN_MGR_ELM; m->init = init; m->on_effects = on_effects; m->on_self = on_self;
@@ -478,7 +478,7 @@ static FMN_UNUSED void fmn_platform_enqueue(fmn_ref cmd, fmn_ref sub) {
     if (fmn_fxq_head > 0) { memmove(fmn_fxq, fmn_fxq + fmn_fxq_head, fmn_fxq_len * sizeof(fmn_ref)); fmn_fxq_head = 0; }
     if (fmn_fxq_len + 2 > fmn_fxq_cap) {
       q = (fmn_ref *)realloc(fmn_fxq, cap * sizeof(fmn_ref));
-      if (q == NULL) abort();
+      if (q == NULL) fmn_oom();
       fmn_fxq = q; fmn_fxq_cap = cap;
     }
   }
@@ -570,7 +570,7 @@ static void fmn_tm_add(fmn_proc *p, fmn_ref task, double ms, double period) {
   if (fmn_tm_len == fmn_tm_cap) {
     size_t cap = fmn_tm_cap == 0 ? 16 : fmn_tm_cap * 2;
     fmn_timer *t = (fmn_timer *)realloc(fmn_tm, cap * sizeof(fmn_timer));
-    if (t == NULL) abort();
+    if (t == NULL) fmn_oom();
     fmn_tm = t; fmn_tm_cap = cap;
   }
   FMN_RC_DUP(&p->h);
@@ -755,7 +755,7 @@ static fmn_clo fmn_port_self_clo = { { FMN_IMMORTAL, FMN_TAG_CLOSURE, 0, 0 }, &f
 
 static fmn_mgr *fmn_port_def(const char *name, int kind) {
   fmn_mgr *m;
-  if (fmn_nmgr == FMN_MAX_MGR) { fprintf(stderr, "too many effect managers\n"); abort(); }
+  if (fmn_nmgr == FMN_MAX_MGR) fmn_stop("Firmiana: too many effect managers\n");
   m = &fmn_mgrs[fmn_nmgr++];
   memset(m, 0, sizeof *m);
   m->name = name; m->kind = kind; m->on_self = &fmn_port_self_clo.h;

@@ -253,7 +253,7 @@ static fmn_ref fmn_us_case(fmn_ref s, int upper) {
   const unsigned char *d = (const unsigned char *)FMN_STR(s)->data, *end = d + FMN_STR(s)->len, *p = d;
   char *buf = (char *)malloc(fmn_size(FMN_STR(s)->len, 3u, 4u)), *o = buf;
   fmn_ref r;
-  if (buf == NULL) abort();
+  if (buf == NULL) fmn_oom();
   while (p < end) {
     const unsigned char *at = p;
     uint32_t c = fmn_us_get(&p);
@@ -295,7 +295,7 @@ static fmn_ref fmn_us_lower(fmn_ref s) { return fmn_us_case(s, 0); }
     if (i == n) { r->units = n; return &r->h; } \
   } \
   buf = (char *)malloc(fmn_size(n, 4u, 4u)); \
-  if (buf == NULL) abort(); \
+  if (buf == NULL) fmn_oom(); \
   o = buf; \
   if (r != NULL) {                                 /* ASCII text, the result at i is c and not ASCII */ \
     memcpy(buf, r->bytes, (size_t)i); o += i; \
@@ -357,7 +357,7 @@ static fmn_ref fmn_us_from_list(fmn_ref list) {
   fmn_ref r;
   for (p = list; p->tag != 0u; p = ((fmn_us_ccell *)p)->f1) total += 4;
   buf = (char *)malloc((size_t)total + 1u);
-  if (buf == NULL) abort();
+  if (buf == NULL) fmn_oom();
   o = buf;
   for (p = list; p->tag != 0u; p = ((fmn_us_ccell *)p)->f1) o += fmn_us_put(o, ((fmn_us_ccell *)p)->f0);
   r = fmn_str_new(buf, (int64_t)(o - buf));
@@ -534,7 +534,7 @@ static fmn_ref fmn_us_filter(fmn_ref f, fmn_ref s) {
   const unsigned char *p = (const unsigned char *)FMN_STR(s)->data, *end = p + FMN_STR(s)->len;
   char *buf = (char *)malloc((size_t)FMN_STR(s)->len + 1u), *o = buf;
   fmn_ref r;
-  if (buf == NULL) abort();
+  if (buf == NULL) fmn_oom();
   while (p < end) { uint32_t c = fmn_us_get(&p); if (fmn_ap1(f, 0u, fmn_w_c(c)).b) o += fmn_us_put(o, c); }
   r = fmn_str_new(buf, (int64_t)(o - buf));
   free(buf);
@@ -596,7 +596,7 @@ static int fmn_us_to_float(fmn_ref s, double *out) {
   }
   if (i != n) return 0;
   tmp = (char *)malloc((size_t)n + 1u);
-  if (tmp == NULL) abort();
+  if (tmp == NULL) fmn_oom();
   memcpy(tmp, d, (size_t)n); tmp[n] = 0;
   *out = strtod(tmp, &endp);
   free(tmp);

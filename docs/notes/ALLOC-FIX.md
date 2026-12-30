@@ -23,7 +23,7 @@ A static assertion in `fmn_mt_pool.h`. wasm32 without threads may still have the
 
 ## 3. A full memory says so
 
-`fmn_oom` (`fmn_rt.h`) flushes stdout, prints `Firmiana: out of memory` and aborts. It is called for slabs, `malloc`'d and huge blocks, `realloc` and
+`fmn_oom` (`fmn_rt.h`) flushes stdout, prints `Firmiana: out of memory` and ends with exit code 1 (since STOP-1; before, `abort`). It is called for slabs, `malloc`'d and huge blocks, `realloc` and
 `mremap` of vectors, the stacks of the drop, the crossing and the copy, and a vector whose size does not fit. It is out of line and only follows a system
 call. Instructions, old and new runtime:
 

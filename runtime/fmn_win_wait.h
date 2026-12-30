@@ -50,7 +50,7 @@ static void fmn_win_grow(size_t n) {
   fmn_win_pf_at = (size_t *)realloc(fmn_win_pf_at, cap * sizeof *fmn_win_pf_at);
   fmn_win_hs = (void **)realloc(fmn_win_hs, cap * sizeof *fmn_win_hs);
   fmn_win_regs = (void **)realloc(fmn_win_regs, cap * sizeof *fmn_win_regs);
-  if (fmn_win_pf == NULL || fmn_win_pf_at == NULL || fmn_win_hs == NULL || fmn_win_regs == NULL) abort();
+  if (fmn_win_pf == NULL || fmn_win_pf_at == NULL || fmn_win_hs == NULL || fmn_win_regs == NULL) fmn_oom();
   fmn_win_cap = cap;
 }
 
@@ -74,7 +74,7 @@ static void fmn_win_ref_add(uintptr_t s) {
   if (fmn_win_nref == fmn_win_cref) {
     fmn_win_cref = fmn_win_cref == 0 ? 4 : 2 * fmn_win_cref;
     fmn_win_ref = (fmn_win_refused *)realloc(fmn_win_ref, fmn_win_cref * sizeof *fmn_win_ref);
-    if (fmn_win_ref == NULL) abort();
+    if (fmn_win_ref == NULL) fmn_oom();
   }
   fmn_win_ref[fmn_win_nref].s = s;
   fmn_win_ref[fmn_win_nref].n = fmn_win_sock_name(s, fmn_win_ref[fmn_win_nref].name);

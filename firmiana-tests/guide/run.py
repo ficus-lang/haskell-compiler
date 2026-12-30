@@ -12,7 +12,7 @@ optional
   c/ and cffi.json   an example with C (cffi.py): it also runs in mode `exe`
   expect.stderr text the run writes on stderr that must appear (FMN_STATS / FMN_WARN_COPY examples)
   env.json      {"FMN_WARN_COPY": "1"}: environment of the run
-  exit          expected exit status of the program (default 0; -6 = abort)
+  exit          expected exit status of the program (default 0; negative: ended by that signal)
   cflags        extra C compiler flags (one line)
   vs-elm        `same` or `differs`: the example also runs as Elm 0.19.3 under node (Main.fmn as Main.elm; node needed); `differs` keeps
                 Elm's output in elm.out
@@ -158,7 +158,7 @@ def check(name, elm, modes, verbose):
             if not ok:
                 problems.append("[%s] build failed:\n%s" % (mode, text[-1500:])); continue
             rc, so, se = sh(text if isinstance(text, list) else [text], work, env, limit=60)
-            want = int((read(os.path.join(src, "exit")) or "0").strip())      # exit status of the program (-6: abort)
+            want = int((read(os.path.join(src, "exit")) or "0").strip())      # exit status of the program (negative: a signal)
             if rc != want: problems.append("[%s] exit status %d, expected %d\n%s" % (mode, rc, want, (so + se)[-800:]))
             if so != exp_out: problems.append("[%s] output differs:\n--- expected\n%s--- got\n%s" % (mode, exp_out, so))
             if exp_stderr is not None and mode == "rc":

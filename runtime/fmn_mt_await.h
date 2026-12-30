@@ -30,7 +30,7 @@ static int fmn_mt_waiter_push(fmn_cproc *c, fmn_ref p) {
   fmn_mt_waiter *n, *top = __atomic_load_n(&c->waiters, __ATOMIC_ACQUIRE);
   if (top == FMN_MT_CLOSED) return 0;
   n = (fmn_mt_waiter *)malloc(sizeof *n);
-  if (n == NULL) abort();
+  if (n == NULL) fmn_oom();
   n->p = p; n->from = fmn_mt_self;
   do {
     if (top == FMN_MT_CLOSED) { free(n); return 0; }

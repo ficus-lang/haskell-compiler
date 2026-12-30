@@ -89,7 +89,7 @@ static fmn_ref fmn_json_obj_build(fmn_ref *ks, fmn_ref *vs, int64_t n) {
   int64_t i, m = 0, nix = 0;
   if (n > 1) {
     fmn_json_kv *t = (fmn_json_kv *)malloc((size_t)n * sizeof(fmn_json_kv));
-    if (t == NULL) abort();
+    if (t == NULL) fmn_oom();
     for (i = 0; i < n; i++) { t[i].key = ks[i]; t[i].ix = i; }
     qsort(t, (size_t)n, sizeof(fmn_json_kv), fmn_json_kv_cmp);
     for (i = 0; i < n; ) {
@@ -118,7 +118,7 @@ static fmn_ref fmn_json_obj_build(fmn_ref *ks, fmn_ref *vs, int64_t n) {
   for (i = 0; i < n; i++) if (ks[i] != NULL && fmn_json_index_key(ks[i]) >= 0) nix++;
   if (nix > 0) {
     fmn_json_kv *t = (fmn_json_kv *)malloc((size_t)nix * sizeof(fmn_json_kv));
-    if (t == NULL) abort();
+    if (t == NULL) fmn_oom();
     for (i = 0; i < n; i++) if (ks[i] != NULL) { int64_t x = fmn_json_index_key(ks[i]); if (x >= 0) { t[m].key = ks[i]; t[m].ix = i; t[m].num = x; m++; } }
     qsort(t, (size_t)nix, sizeof(fmn_json_kv), fmn_json_kv_numcmp);
     for (m = 0; m < nix; m++) { fmn_ja_data(keys)[m].p = ks[t[m].ix]; fmn_ja_data(vals)[m].p = vs[t[m].ix]; ks[t[m].ix] = NULL; }
@@ -136,7 +136,7 @@ static fmn_ref fmn_json_object_from(fmn_ref klist, fmn_ref vlist) {
   for (p = klist; p->tag != 0u; p = ((fmn_us_cell *)p)->f1) n++;
   ks = (fmn_ref *)malloc((size_t)(n + 1) * sizeof(fmn_ref));
   vs = (fmn_ref *)malloc((size_t)(n + 1) * sizeof(fmn_ref));
-  if (ks == NULL || vs == NULL) abort();
+  if (ks == NULL || vs == NULL) fmn_oom();
   for (p = klist, q = vlist; p->tag != 0u && q->tag != 0u; p = ((fmn_us_cell *)p)->f1, q = ((fmn_us_cell *)q)->f1) {
     ks[i] = ((fmn_us_cell *)p)->f0; vs[i] = ((fmn_us_cell *)q)->f0;
     FMN_RC_DUP(ks[i]); FMN_RC_DUP(vs[i]);
@@ -389,7 +389,7 @@ static fmn_ref fmn_json_parse_number(fmn_json_in *in) {
     }
     if (fits && !(neg && v == 0)) return fmn_json_int(neg ? (int64_t)(0u - v) : (int64_t)v);
   }
-  if (n + 1 > sizeof small) { buf = (char *)malloc(n + 1); if (buf == NULL) abort(); }
+  if (n + 1 > sizeof small) { buf = (char *)malloc(n + 1); if (buf == NULL) fmn_oom(); }
   memcpy(buf, s, n); buf[n] = 0;
   r = fmn_json_float(strtod(buf, &stop));
   if (buf != small) free(buf);
@@ -429,8 +429,8 @@ static fmn_ref fmn_json_parse_compound(fmn_json_in *in, int object) {
     if (n == cap) {
       cap = cap == 0 ? 8 : cap * 2;
       vs = (fmn_ref *)realloc(vs, (size_t)cap * sizeof(fmn_ref));
-      if (vs == NULL) abort();
-      if (object) { ks = (fmn_ref *)realloc(ks, (size_t)cap * sizeof(fmn_ref)); if (ks == NULL) abort(); }
+      if (vs == NULL) fmn_oom();
+      if (object) { ks = (fmn_ref *)realloc(ks, (size_t)cap * sizeof(fmn_ref)); if (ks == NULL) fmn_oom(); }
     }
     if (object) ks[n] = k;
     vs[n++] = v;
@@ -591,7 +591,7 @@ static fmn_ref fmn_jd_run_seq(fmn_ref sub, fmn_ref arr, fmn_ref keys, fmn_word *
   fmn_word *xs = (fmn_word *)malloc((size_t)(n + 1) * sizeof(fmn_word));
   char ec = 'p';
   fmn_ref list;
-  if (xs == NULL) abort();
+  if (xs == NULL) fmn_oom();
   for (i = 0; i < n; i++) {
     fmn_ref err = fmn_jd_run(sub, fmn_json_at(arr, i), &xs[i], &ec);
     if (err != NULL) {
@@ -702,7 +702,7 @@ static fmn_ref fmn_jd_run(fmn_ref dec, fmn_ref val, fmn_word *out, char *code) {
     for (p = d->a; p->tag != 0u; p = ((fmn_us_cell *)p)->f1) {
       fmn_ref err = fmn_jd_run(((fmn_us_cell *)p)->f0, val, out, code);
       if (err == NULL) { fmn_json_drop_all(errs, n); free(errs); return NULL; }
-      if (n == cap) { cap = cap == 0 ? 4 : cap * 2; errs = (fmn_ref *)realloc(errs, (size_t)cap * sizeof(fmn_ref)); if (errs == NULL) abort(); }
+      if (n == cap) { cap = cap == 0 ? 4 : cap * 2; errs = (fmn_ref *)realloc(errs, (size_t)cap * sizeof(fmn_ref)); if (errs == NULL) fmn_oom(); }
       errs[n++] = err;
     }
     list = fmn_nil();

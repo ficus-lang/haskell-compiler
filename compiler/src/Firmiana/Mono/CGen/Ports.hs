@@ -208,7 +208,7 @@ portDecBody info t =
           emit "if (j->tag != FMN_TAG_VEC_REF) return 0;"
           emit "n = fmn_json_len(j);"
           emit "xs = (fmn_word *)malloc((size_t)(n + 1) * sizeof(fmn_word));"
-          emit "if (xs == NULL) abort();"
+          emit "if (xs == NULL) fmn_oom();"
           emit "for (i = 0; i < n; i++) {"
           indented $
             do  emit (classType ec ++ " ev;")

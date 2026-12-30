@@ -31,7 +31,7 @@ static int fmn_app_started;                         /* fmn_app_start has run (it
 
 static int fmn_port_fail_n(int code, const char *s, size_t n) {
   char *t = (char *)malloc(n + 1);
-  if (t == NULL) abort();
+  if (t == NULL) fmn_oom();
   if (n > 0) memcpy(t, s, n);
   t[n] = 0;
   free(fmn_port_err_text);
@@ -200,7 +200,7 @@ fmn_hv fmn_hv_finish(fmn_hv v) {
     if (!fmn_hv_all_set(b->keys)) { fmn_port_fail(FMN_E_INVALID, "fmn_hv_finish: a slot of the object was not set%s", NULL); FMN_RC_DROP(v); return NULL; }
     ks = (fmn_ref *)malloc((size_t)(n + 1) * sizeof(fmn_ref));
     vs = (fmn_ref *)malloc((size_t)(n + 1) * sizeof(fmn_ref));
-    if (ks == NULL || vs == NULL) abort();
+    if (ks == NULL || vs == NULL) fmn_oom();
     for (i = 0; i < n; i++) {
       ks[i] = fmn_ja_data(b->keys)[i].p; vs[i] = fmn_ja_data(b->vals)[i].p;
       FMN_RC_DUP(ks[i]); FMN_RC_DUP(vs[i]);
@@ -553,7 +553,7 @@ static FMN_UNUSED void fmn_port_array_build(fmn_word *xs, int64_t n, uint16_t et
   for (i = 0; i < rest; i++) fmn_ja_data(*tail)[i] = xs[leaves * 32 + i];
   if (leaves == 0) { *len = rest; *shift = 5; *tree = fmn_ja_new(0, FMN_TAG_VEC_REF); return; }
   nodes = (fmn_ref *)malloc((size_t)leaves * sizeof(fmn_ref));
-  if (nodes == NULL) abort();
+  if (nodes == NULL) fmn_oom();
   for (i = 0; i < leaves; i++) {
     fmn_ref a = fmn_ja_new(32, etag);
     for (j = 0; j < 32; j++) fmn_ja_data(a)[j] = xs[i * 32 + j];
@@ -595,7 +595,7 @@ static void fmn_port_array_walk(fmn_ref tree, fmn_word *out, int64_t *k) {
 static FMN_UNUSED fmn_word *fmn_port_array_words(fmn_ref tree, fmn_ref tail, int64_t len) {
   fmn_word *out = (fmn_word *)malloc((size_t)(len + 1) * sizeof(fmn_word));
   int64_t k = 0, i, m = fmn_ja_length(tail);
-  if (out == NULL) abort();
+  if (out == NULL) fmn_oom();
   fmn_port_array_walk(tree, out, &k);
   for (i = 0; i < m; i++) out[k++] = fmn_ja_data(tail)[i];
   return out;
@@ -734,14 +734,14 @@ int fmn_port_subscribe(const char *port, fmn_port_fn fn, void *env) {
   s = fmn_port_out_subs[i];
   if (s == NULL) {
     s = (fmn_port_subs *)calloc(1, sizeof(fmn_port_subs));
-    if (s == NULL) abort();
+    if (s == NULL) fmn_oom();
     s->refs = 1;
     fmn_port_out_subs[i] = s;
   }
   if (s->n == s->cap) {
     size_t cap = s->cap == 0 ? 4 : s->cap * 2;
     fmn_port_sub *it = (fmn_port_sub *)realloc(s->items, cap * sizeof(fmn_port_sub));
-    if (it == NULL) abort();
+    if (it == NULL) fmn_oom();
     s->items = it; s->cap = cap;
   }
   s->items[s->n].fn = fn; s->items[s->n].env = env; s->n++;
@@ -758,10 +758,10 @@ int fmn_port_unsubscribe(const char *port, fmn_port_fn fn, void *env) {
   s = fmn_port_out_subs[i];
   if (s == NULL) return FMN_OK;
   c = (fmn_port_subs *)calloc(1, sizeof(fmn_port_subs));    /* "copy subs into a new array in case unsubscribe is called within a callback" */
-  if (c == NULL) abort();
+  if (c == NULL) fmn_oom();
   c->refs = 1; c->cap = s->n == 0 ? 1 : s->n;
   c->items = (fmn_port_sub *)malloc(c->cap * sizeof(fmn_port_sub));
-  if (c->items == NULL) abort();
+  if (c->items == NULL) fmn_oom();
   for (k = 0; k < s->n; k++) {
     if (j == k && s->items[k].fn == fn && s->items[k].env == env) continue;   /* the first equal one only (indexOf, splice) */
     c->items[j++] = s->items[k];

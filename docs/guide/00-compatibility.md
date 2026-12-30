@@ -40,7 +40,7 @@ in the build too (chapter 4, 4.11).
 | L32: `Random.float hi lo` swaps the bounds | Elm returns values outside the range | none |
 | L37: `==` on decoders holding a constant list, tuple, record or `Maybe` is `False` | no package depends on it | do not compare decoders |
 | L44, L46, L47: Regex named groups, astral case folding, `split` on empty text | Elm gives wrong results or a RangeError | none |
-| L48: Regex step budget, then abort | no runaway backtracking | rewrite nested quantifiers (`(a*)*b` as `a*b`) |
+| L48: Regex step budget, then a message and exit code 1 | no runaway backtracking | rewrite nested quantifiers (`(a*)*b` as `a*b`) |
 | Type issue 2097: `number`, `comparable`, `appendable` as type parameter or alias names are rejected | Elm 0.19.3 crashes on them | rename the variable |
 
 Elm quirks that packages depend on are kept: NaN ordering (L3), 32 bit `Bitwise` (L6), Parser edge cases (L25), the `elm/random` stream (L31), JSON key order (L35).

@@ -22,6 +22,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef FMN_STOP_H                                                 /* the runtime tests: a program has its text before this file */
+#include "fmn_stop.h"
+#endif
 
 /* RT-PERF1 (part 4): a program built with -mpopcnt (`fmn make` passes it to gcc and clang on x86-64) may use the POPCNT instruction anywhere;
    a processor without it would stop with an illegal instruction. So the program asks the processor once, before main, and ends with one
@@ -185,25 +188,6 @@ FMN_STATIC_ASSERT(offsetof(fmn_pap, args) == 8 + 2 * sizeof(void *) + 8 && offse
 /* the static nullary objects that runtime C code needs: [] and Nothing-like tags 0 and 1 (generated code defines the others) */
 static fmn_hdr fmn_nul0 FMN_UNUSED = { FMN_IMMORTAL, 0u, 0, 0 };
 static fmn_hdr fmn_nul1 FMN_UNUSED = { FMN_IMMORTAL, 1u, 0, 0 };
-
-/* ALLOC-FIX: the end of a program whose memory is used up: every allocation of an object, of a slab and of the stacks of the drop and the
-   crossing comes here when the system gives nothing, and every size that does not fit (fmn_size). Out of line and cold: the callers test
-   the result of a system call, never on the path of a free cell. */
-#if defined(__GNUC__) && !defined(__TINYC__)
-static void fmn_oom(void) __attribute__((noinline, cold, noreturn, unused));
-#endif
-#ifndef FMN_MT
-static void fmn_oom(void) { fflush(stdout); fputs("Firmiana: out of memory\n", stderr); abort(); }
-#else
-static void fmn_oom(void) {
-#ifdef FMN_MT_EXIT_H                                                 /* T1c-4: a worker may come here: the wait for stdout has a limit */
-  fmn_mt_crash_flush();
-#else
-  fflush(stdout);
-#endif
-  fputs("Firmiana: out of memory\n", stderr); abort();
-}
-#endif
 
 /* ---- allocator: size classes with free lists (compile with -DFMN_NO_POOL for plain malloc) ----
    Objects up to 256 bytes come from per-size free lists (classes of 8 byte steps, 16..256),

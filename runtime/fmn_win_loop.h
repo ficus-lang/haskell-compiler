@@ -45,7 +45,7 @@ struct pollfd { uintptr_t fd; short events, revents; };
 
 static void *fmn_win_event(void) {                  /* a manual-reset event, not signalled */
   void *e = CreateEventA(NULL, 1, 0, NULL);
-  if (e == NULL) { fprintf(stderr, "Windows gave the program no event (error %lu)\n", GetLastError()); abort(); }
+  if (e == NULL) { char m[96]; snprintf(m, sizeof m, "Windows gave the program no event (error %lu)\n", GetLastError()); fmn_stop(m); }
   return e;
 }
 

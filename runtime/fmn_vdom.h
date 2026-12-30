@@ -361,7 +361,7 @@ static void fmn_vdom_om_put(fmn_vdom_om *m, fmn_ref key, fmn_ref val) {         
     m->cap = m->cap == 0 ? 8 : m->cap * 2;
     m->k = (fmn_ref *)realloc(m->k, (size_t)m->cap * sizeof(fmn_ref));
     m->v = (fmn_ref *)realloc(m->v, (size_t)m->cap * sizeof(fmn_ref));
-    if (m->k == NULL || m->v == NULL) abort();
+    if (m->k == NULL || m->v == NULL) fmn_oom();
   }
   at = m->n;
   if (ix >= 0) { at = 0; while (at < m->n && fmn_json_index_key(m->k[at]) >= 0 && fmn_json_index_key(m->k[at]) < ix) at++; }
@@ -554,7 +554,7 @@ typedef struct fmn_vdom_el {
   fmn_ref text, area;             /* the textContent property; a textarea's value property (owned, or NULL) */
 } fmn_vdom_el;
 
-static char *fmn_vdom_cdup(const char *p, int64_t n) { char *s = (char *)malloc((size_t)n + 1); if (s == NULL) abort(); memcpy(s, p, (size_t)n); s[n] = 0; return s; }
+static char *fmn_vdom_cdup(const char *p, int64_t n) { char *s = (char *)malloc((size_t)n + 1); if (s == NULL) fmn_oom(); memcpy(s, p, (size_t)n); s[n] = 0; return s; }
 static fmn_vdom_attr *fmn_vdom_attr_find(fmn_vdom_el *e, const char *qname) {
   int64_t i;
   for (i = 0; i < e->n; i++) if (strcmp(e->a[i].qname, qname) == 0) return &e->a[i];
@@ -562,7 +562,7 @@ static fmn_vdom_attr *fmn_vdom_attr_find(fmn_vdom_el *e, const char *qname) {
 }
 static fmn_vdom_attr *fmn_vdom_attr_add(fmn_vdom_el *e, fmn_ref ns, const char *qname, const char *local) {
   fmn_vdom_attr *a;
-  if (e->n == e->cap) { e->cap = e->cap == 0 ? 8 : e->cap * 2; e->a = (fmn_vdom_attr *)realloc(e->a, (size_t)e->cap * sizeof(fmn_vdom_attr)); if (e->a == NULL) abort(); }
+  if (e->n == e->cap) { e->cap = e->cap == 0 ? 8 : e->cap * 2; e->a = (fmn_vdom_attr *)realloc(e->a, (size_t)e->cap * sizeof(fmn_vdom_attr)); if (e->a == NULL) fmn_oom(); }
   a = &e->a[e->n++];
   a->ns = ns; a->qname = fmn_vdom_cdup(qname, (int64_t)strlen(qname)); a->local = fmn_vdom_cdup(local, (int64_t)strlen(local));
   fmn_sb_init(&a->value);

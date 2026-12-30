@@ -85,7 +85,7 @@ static fmn_ref fmn_file_from_desc(fmn_ref d) {
   if (fmn_file_len == fmn_file_cap) {
     size_t cap = fmn_file_cap == 0 ? 16 : fmn_file_cap * 2;
     fmn_ref *t = (fmn_ref *)realloc(fmn_file_tab, cap * sizeof(fmn_ref));
-    if (t == NULL) abort();
+    if (t == NULL) fmn_oom();
     fmn_file_tab = t; fmn_file_cap = cap;
   }
   FMN_RC_DUP(&f->h);                                       /* the table's count */

@@ -37,7 +37,7 @@ static void fmn_mt_own_set(const void *o, uint32_t d) {
     fmn_mt_own_e *old = fmn_mt_own_tab; size_t oc = fmn_mt_own_cap, i;
     fmn_mt_own_cap = oc == 0 ? 4096 : oc * 2;
     fmn_mt_own_tab = (fmn_mt_own_e *)calloc(fmn_mt_own_cap, sizeof(fmn_mt_own_e));
-    if (fmn_mt_own_tab == NULL) abort();
+    if (fmn_mt_own_tab == NULL) fmn_oom();
     fmn_mt_own_n = 0;
     for (i = 0; i < oc; i++) if (old[i].p != 0) fmn_mt_own_put(old[i].p, old[i].d);
     free(old);

@@ -2,25 +2,6 @@
 #include <math.h>
 #include <stdint.h>
 
-/* POST44-FIX: a crash of the program (Debug.todo, a forced lazy value, `==` on functions, a too deep Json value, a mailbox misuse) ends it with
-   live objects by design. Under AddressSanitizer the leak check at the end (LeakSanitizer asks this function) is left out after such a crash;
-   the crash text and the exit code are unchanged. Other builds: nothing. */
-#if defined(__SANITIZE_ADDRESS__)
-#  define FMN_ASAN_BUILD 1
-#elif defined(__has_feature)
-#  if __has_feature(address_sanitizer)
-#    define FMN_ASAN_BUILD 1
-#  endif
-#endif
-#ifdef FMN_ASAN_BUILD
-static volatile int fmn_crashing;
-int __lsan_is_turned_off(void);
-int __lsan_is_turned_off(void) { return fmn_crashing; }
-#  define FMN_CRASHING() (fmn_crashing = 1)
-#else
-#  define FMN_CRASHING() ((void)0)
-#endif
-
 #define FMN_UNREACHABLE() abort()         /* a case of Elm is exhaustive */
 
 #define FMN_SUB64(a, b) ((int64_t)((uint64_t)(a) - (uint64_t)(b)))

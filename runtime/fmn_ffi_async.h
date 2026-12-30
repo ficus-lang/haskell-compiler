@@ -86,9 +86,9 @@ static size_t fmn_ffia_alloc(void) {
   if (fmn_ffia_len == fmn_ffia_cap) {
     size_t cap = fmn_ffia_cap == 0 ? 16 : fmn_ffia_cap * 2;
     fmn_ffia_slot *t;
-    if (cap > (size_t)0x7FFF0000) {                /* FMN_FFIA_BASE + slot stays an int32_t */ fprintf(stderr, "fmn_ffi_async: too many extern tasks in flight\n"); abort(); }
+    if (cap > (size_t)0x7FFF0000) fmn_stop("Firmiana: too many extern tasks in flight\n");     /* FMN_FFIA_BASE + slot stays an int32_t */
     t = (fmn_ffia_slot *)realloc(fmn_ffia_tab, cap * sizeof *t);
-    if (t == NULL) abort();
+    if (t == NULL) fmn_oom();
     fmn_ffia_tab = t; fmn_ffia_cap = cap;
   }
   i = fmn_ffia_len++;

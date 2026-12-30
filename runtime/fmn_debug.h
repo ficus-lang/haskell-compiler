@@ -60,12 +60,12 @@ static void fmn_log_unit(fmn_ref tag) {
 /* ---- Debug.toString for every type: a growing buffer, filled by generated per type functions (CGen HShow) ---- */
 typedef struct fmn_sb { char *p; int64_t n, cap; } fmn_sb;
 
-static void fmn_sb_init(fmn_sb *b) { b->cap = 64; b->n = 0; b->p = (char *)malloc((size_t)b->cap); if (b->p == NULL) abort(); }
+static void fmn_sb_init(fmn_sb *b) { b->cap = 64; b->n = 0; b->p = (char *)malloc((size_t)b->cap); if (b->p == NULL) fmn_oom(); }
 static void fmn_sb_putn(fmn_sb *b, const char *s, int64_t k) {
   if (b->n + k > b->cap) {
     while (b->n + k > b->cap) b->cap *= 2;
     b->p = (char *)realloc(b->p, fmn_size(b->cap, 1, 0));
-    if (b->p == NULL) abort();
+    if (b->p == NULL) fmn_oom();
   }
   memcpy(b->p + b->n, s, (size_t)k);
   b->n += k;

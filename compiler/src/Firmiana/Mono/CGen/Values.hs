@@ -103,7 +103,7 @@ siteBlock tab =
   , "static void fmn_st_grow(void) {"
   , "  size_t ocap = fmn_st_cap, ncap = ocap == 0 ? ((size_t)1 << 20) : (fmn_st_live * 4 >= ocap ? ocap * 2 : ocap), i;"
   , "  fmn_se *o = fmn_st, *n = (fmn_se *)calloc(ncap, sizeof(fmn_se));"
-  , "  if (n == NULL) abort();"
+  , "  if (n == NULL) fmn_oom();"
   , "  fmn_st = n; fmn_st_cap = ncap; fmn_st_used = 0;"
   , "  for (i = 0; i < ocap; i++) if (o[i].p != NULL && o[i].p != (void *)1) {"
   , "    size_t j = fmn_st_h(o[i].p, ncap); while (n[j].p != NULL) j = (j + 1) & (ncap - 1);"

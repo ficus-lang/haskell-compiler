@@ -180,8 +180,8 @@ block for all nodes, instead of allocating each node; a `BinaryHeap` changed in 
 5. **Indexing into long non-ASCII strings** (text with characters other than plain English ones). ASCII text is O(1), the
    same short time at any position; other text uses a scan or an offset cache (positions worked out earlier; FIX2), so
    repeated random access into a very long non-ASCII string is slower than into ASCII.
-6. **A regex with catastrophic backtracking** (a pattern that tries the same text in ever more ways) aborts at the step budget
-   (chapter 4) instead of running for hours.
+6. **A regex with catastrophic backtracking** (a pattern that tries the same text in ever more ways) ends the program at the
+   step budget (chapter 4), with a message and exit code 1, instead of running for hours.
 7. **A `Vector` or `String` that grows inside a `Dict` through `Dict.update`.** This is slow, because every step copies the
    whole of it. For a vector:
 

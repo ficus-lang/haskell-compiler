@@ -62,7 +62,7 @@ static void fmn_vdev_stop(void);
 
 /* the counts of the native trace (FMN_DOM_TRACE=1): patches by kind, lazy hits and misses, keyed moves */
 static FMN_UNUSED long fmn_vdb_kinds[10], fmn_vdb_lazy_hit, fmn_vdb_lazy_miss, fmn_vdb_moves;
-static void *fmn_vdb_xalloc(size_t n) { void *p = calloc(1, n != 0 ? n : 1); if (p == NULL) abort(); return p; }
+static void *fmn_vdb_xalloc(size_t n) { void *p = calloc(1, n != 0 ? n : 1); if (p == NULL) fmn_oom(); return p; }
 
 /* ---- the patch tree of one frame (malloc'd, freed after encoding); vnodes and strings are borrowed from x and y ---- */
 typedef struct fmn_vdpatch fmn_vdpatch;
@@ -93,7 +93,7 @@ typedef struct fmn_vdframe {
 } fmn_vdframe;
 
 static void fmn_vdb_path_push(fmn_vdframe *f, int32_t i) {
-  if (f->plen == f->pcap) { f->pcap = f->pcap ? 2 * f->pcap : 32; f->path = (int32_t *)realloc(f->path, (size_t)f->pcap * sizeof(int32_t)); if (f->path == NULL) abort(); }
+  if (f->plen == f->pcap) { f->pcap = f->pcap ? 2 * f->pcap : 32; f->path = (int32_t *)realloc(f->path, (size_t)f->pcap * sizeof(int32_t)); if (f->path == NULL) fmn_oom(); }
   f->path[f->plen++] = i;
 }
 static int32_t *fmn_vdb_path_copy(fmn_vdframe *f, int *plen) {
@@ -107,19 +107,19 @@ static fmn_vdpatch *fmn_vdb_push(fmn_vdframe *f, fmn_vdplist *l, int type) {    
   p->type = type;
   p->tdepth = f->tdepth;
   p->path = fmn_vdb_path_copy(f, &p->plen);
-  if (l->n == l->cap) { l->cap = l->cap ? 2 * l->cap : 8; l->a = (fmn_vdpatch **)realloc(l->a, (size_t)l->cap * sizeof(fmn_vdpatch *)); if (l->a == NULL) abort(); }
+  if (l->n == l->cap) { l->cap = l->cap ? 2 * l->cap : 8; l->a = (fmn_vdpatch **)realloc(l->a, (size_t)l->cap * sizeof(fmn_vdpatch *)); if (l->a == NULL) fmn_oom(); }
   l->a[l->n++] = p;
   return p;
 }
 static fmn_vdentry *fmn_vdb_entry(fmn_vdframe *f, int tag, fmn_ref vnode) {
   fmn_vdentry *e = (fmn_vdentry *)fmn_vdb_xalloc(sizeof(fmn_vdentry));
   e->tag = tag; e->vnode = vnode; e->id = f->nentries;
-  if (f->nentries == f->centries) { f->centries = f->centries ? 2 * f->centries : 8; f->entries = (fmn_vdentry **)realloc(f->entries, (size_t)f->centries * sizeof(fmn_vdentry *)); if (f->entries == NULL) abort(); }
+  if (f->nentries == f->centries) { f->centries = f->centries ? 2 * f->centries : 8; f->entries = (fmn_vdentry **)realloc(f->entries, (size_t)f->centries * sizeof(fmn_vdentry *)); if (f->entries == NULL) fmn_oom(); }
   f->entries[f->nentries++] = e;
   return e;
 }
 static void fmn_vdb_ins(fmn_vdinsl *l, int has_index, int64_t index, fmn_vdentry *e) {
-  if (l->n == l->cap) { l->cap = l->cap ? 2 * l->cap : 8; l->a = (fmn_vdins *)realloc(l->a, (size_t)l->cap * sizeof(fmn_vdins)); if (l->a == NULL) abort(); }
+  if (l->n == l->cap) { l->cap = l->cap ? 2 * l->cap : 8; l->a = (fmn_vdins *)realloc(l->a, (size_t)l->cap * sizeof(fmn_vdins)); if (l->a == NULL) fmn_oom(); }
   l->a[l->n].index = index; l->a[l->n].has_index = has_index; l->a[l->n].entry = e; l->n++;
 }
 static void fmn_vdb_flist_free(fmn_vdflist *l) {
@@ -187,7 +187,7 @@ static fmn_vdfitem *fmn_vdb_fput(fmn_vdflist **lp, int kind, fmn_ref key) {     
   int at, i;
   if (*lp == NULL) *lp = fmn_vdb_flist(kind);
   l = *lp;
-  if (l->n == l->cap) { l->cap = l->cap ? 2 * l->cap : 8; l->a = (fmn_vdfitem *)realloc(l->a, (size_t)l->cap * sizeof(fmn_vdfitem)); if (l->a == NULL) abort(); }
+  if (l->n == l->cap) { l->cap = l->cap ? 2 * l->cap : 8; l->a = (fmn_vdfitem *)realloc(l->a, (size_t)l->cap * sizeof(fmn_vdfitem)); if (l->a == NULL) fmn_oom(); }
   at = l->n;
   if (ix >= 0) { at = 0; while (at < l->n && fmn_json_index_key(l->a[at].key) >= 0 && fmn_json_index_key(l->a[at].key) < ix) at++; }
   for (i = l->n; i > at; i--) l->a[i] = l->a[i - 1];
@@ -502,12 +502,12 @@ static void fmn_vdb_diff(fmn_vdframe *f, fmn_ref x, fmn_ref y, fmn_vdplist *patc
 /* ---- the buffer ---- */
 typedef struct fmn_vdbuf { uint32_t *w; size_t nw, cw; char *b; size_t nb, cb; } fmn_vdbuf;
 static void fmn_vdb_w(fmn_vdbuf *o, uint32_t v) {
-  if (o->nw == o->cw) { o->cw = o->cw ? 2 * o->cw : 256; o->w = (uint32_t *)realloc(o->w, o->cw * sizeof(uint32_t)); if (o->w == NULL) abort(); }
+  if (o->nw == o->cw) { o->cw = o->cw ? 2 * o->cw : 256; o->w = (uint32_t *)realloc(o->w, o->cw * sizeof(uint32_t)); if (o->w == NULL) fmn_oom(); }
   o->w[o->nw++] = v;
 }
 static void fmn_vdb_bytes(fmn_vdbuf *o, const char *p, size_t n) {
   fmn_vdb_w(o, (uint32_t)o->nb); fmn_vdb_w(o, (uint32_t)n);
-  if (o->nb + n > o->cb) { while (o->nb + n > o->cb) o->cb = o->cb ? 2 * o->cb : 1024; o->b = (char *)realloc(o->b, o->cb); if (o->b == NULL) abort(); }
+  if (o->nb + n > o->cb) { while (o->nb + n > o->cb) o->cb = o->cb ? 2 * o->cb : 1024; o->b = (char *)realloc(o->b, o->cb); if (o->b == NULL) fmn_oom(); }
   if (n) memcpy(o->b + o->nb, p, n);
   o->nb += n;
 }
@@ -733,7 +733,7 @@ static FMN_UNUSED fmn_ref fmn_browser_href(void) {
   if ((size_t)n <= sizeof b) return fmn_str_new(b, (int64_t)n);
   {
     char *h = (char *)malloc((size_t)n);
-    if (h == NULL) abort();
+    if (h == NULL) fmn_oom();
     n = fmn_host_nav_href(h, (size_t)n);
     s = fmn_str_new(h, (int64_t)(n < 0 ? 0 : n));
     free(h);
@@ -749,7 +749,7 @@ static char *fmn_browser_loc;                             /* natively: the page'
 static size_t fmn_browser_loc_n;
 static void fmn_browser_loc_set(const char *p, size_t n) {
   char *q = (char *)malloc(n + 1);
-  if (q == NULL) abort();
+  if (q == NULL) fmn_oom();
   memcpy(q, p, n); q[n] = 0;
   free(fmn_browser_loc); fmn_browser_loc = q; fmn_browser_loc_n = n;
 }

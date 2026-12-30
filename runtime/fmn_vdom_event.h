@@ -37,7 +37,7 @@ static uint32_t fmn_vdev_new(int kind, void *obj) {
     if (fmn_vdev_len == fmn_vdev_cap) {
       fmn_vdev_cap = fmn_vdev_cap ? 2 * fmn_vdev_cap : 256;
       fmn_vdev_tab = (fmn_vdev_slot *)realloc(fmn_vdev_tab, (size_t)fmn_vdev_cap * sizeof(fmn_vdev_slot));
-      if (fmn_vdev_tab == NULL) abort();
+      if (fmn_vdev_tab == NULL) fmn_oom();
     }
     id = ++fmn_vdev_len;
   }
@@ -181,7 +181,7 @@ static fmn_ref fmn_vdev_run_seq(fmn_ref sub, fmn_ref arr, fmn_ref keys, fmn_word
   fmn_word *xs = (fmn_word *)malloc((size_t)(n + 1) * sizeof(fmn_word));
   char ec = 'p';
   fmn_ref list;
-  if (xs == NULL) abort();
+  if (xs == NULL) fmn_oom();
   for (i = 0; i < n; i++) {
     fmn_ref err = fmn_vdev_run(sub, fmn_json_at(arr, i), &xs[i], &ec);
     if (err != NULL) {
@@ -272,7 +272,7 @@ static fmn_ref fmn_vdev_run(fmn_ref dec, fmn_ref val, fmn_word *out, char *code)
     for (p = d->a; p->tag != 0u; p = ((fmn_us_cell *)p)->f1) {
       fmn_ref err = fmn_vdev_run(((fmn_us_cell *)p)->f0, val, out, code);
       if (err == NULL) { fmn_json_drop_all(errs, n); free(errs); return NULL; }
-      if (n == cap) { cap = cap == 0 ? 4 : cap * 2; errs = (fmn_ref *)realloc(errs, (size_t)cap * sizeof(fmn_ref)); if (errs == NULL) abort(); }
+      if (n == cap) { cap = cap == 0 ? 4 : cap * 2; errs = (fmn_ref *)realloc(errs, (size_t)cap * sizeof(fmn_ref)); if (errs == NULL) fmn_oom(); }
       errs[n++] = err;
     }
     list = fmn_nil();
@@ -332,7 +332,7 @@ static FMN_UNUSED uint32_t fmn_vdev_wait_add(fmn_word msg, char code) {
   if (fmn_vdev_nwait == fmn_vdev_capwait) {
     fmn_vdev_capwait = fmn_vdev_capwait ? 2 * fmn_vdev_capwait : 8;
     fmn_vdev_waits = (fmn_vdev_wait *)realloc(fmn_vdev_waits, fmn_vdev_capwait * sizeof(fmn_vdev_wait));
-    if (fmn_vdev_waits == NULL) abort();
+    if (fmn_vdev_waits == NULL) fmn_oom();
   }
   fmn_vdev_next_ticket = fmn_vdev_next_ticket >= FMN_VDEV_TICKETS ? 1 : fmn_vdev_next_ticket + 1;
   fmn_vdev_waits[fmn_vdev_nwait].msg = msg;

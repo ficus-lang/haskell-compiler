@@ -54,7 +54,7 @@ static size_t fmn_rx_href_n;
 
 static void fmn_rx_href_set(const char *p, size_t n) {
   char *q = (char *)malloc(n + 1);
-  if (q == NULL) abort();
+  if (q == NULL) fmn_oom();
   memcpy(q, p, n); q[n] = 0;
   free(fmn_rx_href); fmn_rx_href = q; fmn_rx_href_n = n;
 }
@@ -89,7 +89,7 @@ static void fmn_rx_url_parse(const char *u, size_t n, fmn_rx_url *r) {
 static void fmn_rx_dots(fmn_sb *out, const char *p, size_t n) {
   char *in = (char *)malloc(n + 1), *o = (char *)malloc(n + 1);
   size_t a = 0, on = 0;
-  if (in == NULL || o == NULL) abort();
+  if (in == NULL || o == NULL) fmn_oom();
   memcpy(in, p, n);
   while (a < n) {
     size_t rest = n - a;
@@ -309,11 +309,11 @@ static void fmn_rx_sync_watches(void) {
     if (fmn_rx_nwid == fmn_rx_capwid) {
       size_t cap = fmn_rx_capwid == 0 ? 8 : 2 * fmn_rx_capwid;
       int32_t *t = (int32_t *)realloc(fmn_rx_wids, cap * sizeof *t);
-      if (t == NULL) abort();
+      if (t == NULL) fmn_oom();
       fmn_rx_wids = t; fmn_rx_capwid = cap;
 #ifdef _WIN32
       fmn_rx_whs = (fmn_rx_wh *)realloc(fmn_rx_whs, cap * sizeof *fmn_rx_whs);
-      if (fmn_rx_whs == NULL) abort();
+      if (fmn_rx_whs == NULL) fmn_oom();
 #endif
     }
     fmn_rx_wids[fmn_rx_nwid++] = id;
@@ -347,7 +347,7 @@ static void fmn_rx_vec_put(fmn_rx_vec **a, size_t *na, size_t *cap, fmn_ref v) {
   if (*na == *cap) {
     *cap = *cap != 0 ? 2 * *cap : 8;
     *a = (fmn_rx_vec *)realloc(*a, *cap * sizeof **a);
-    if (*a == NULL) abort();
+    if (*a == NULL) fmn_oom();
   }
   (*a)[*na].elem = (uint32_t)elem; (*a)[*na].len = (uint32_t)n; (*a)[*na].data = p;
   (*na)++;
@@ -838,7 +838,7 @@ double fmn_rx_send(int port, const char *json, size_t n, const fmn_rx_vec *att, 
   if (FMN_RX_HELD("fmn_rx_send")) return -2;
   if (natt != 0) {
     hs = (void **)calloc(natt, sizeof *hs);
-    if (hs == NULL) abort();
+    if (hs == NULL) fmn_oom();
     for (k = 0; k < natt; k++) {
       fmn_hv h = att[k].elem <= 9 ? fmn_wasm_vector_alloc((int)att[k].elem, (size_t)att[k].len) : NULL;
       if (h == NULL) {

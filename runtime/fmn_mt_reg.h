@@ -30,7 +30,7 @@ static void fmn_conc_reg_add(fmn_ref cp) {                          /* consumes 
   if (fmn_conc_nreg == fmn_conc_capreg) {
     size_t cap = fmn_conc_capreg == 0 ? 64 : fmn_conc_capreg * 2;
     fmn_ref *r = (fmn_ref *)realloc(fmn_conc_reg, cap * sizeof(fmn_ref));
-    if (r == NULL) abort();
+    if (r == NULL) fmn_oom();
     fmn_conc_reg = r; fmn_conc_capreg = cap;
   }
   ((fmn_cproc *)cp)->index = (uint32_t)fmn_conc_nreg;

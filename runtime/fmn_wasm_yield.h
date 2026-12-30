@@ -67,7 +67,7 @@ static void fmn_wasm_yield_defer(fmn_ref proc, fmn_ref mail) {
     if (fmn_wy_na == fmn_wy_capa) {
       size_t cap = fmn_wy_capa == 0 ? 16 : fmn_wy_capa * 2;
       fmn_wy_act *a = (fmn_wy_act *)realloc(fmn_wy_acts, cap * sizeof(fmn_wy_act));
-      if (a == NULL) abort();
+      if (a == NULL) fmn_oom();
       fmn_wy_acts = a; fmn_wy_capa = cap;
     }
     if (mail != NULL) FMN_RC_DUP(proc);

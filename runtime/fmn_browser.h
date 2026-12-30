@@ -65,9 +65,9 @@ static size_t fmn_bx_take(fmn_proc *p, int kind) {
     if (fmn_bx_len == fmn_bx_cap) {
       size_t cap = fmn_bx_cap == 0 ? 16 : fmn_bx_cap * 2;
       fmn_bx_slot *t;
-      if (cap > 65536) { fprintf(stderr, "fmn_browser: more than 65536 listeners and frame requests\n"); abort(); }
+      if (cap > 65536) fmn_stop("Firmiana: more than 65536 listeners and frame requests\n");
       t = (fmn_bx_slot *)realloc(fmn_bx, cap * sizeof(fmn_bx_slot));
-      if (t == NULL) abort();
+      if (t == NULL) fmn_oom();
       fmn_bx = t; fmn_bx_cap = cap;
     }
     fmn_bx[fmn_bx_len].gen = 1; fmn_bx[fmn_bx_len].live = 0; fmn_bx[fmn_bx_len].proc = NULL;
@@ -100,7 +100,7 @@ static FMN_UNUSED fmn_ref fmn_bx_on(fmn_ref node, fmn_ref name, fmn_ref f) {
   fmn_string *a = FMN_STR(node), *b = FMN_STR(name);
   fmn_ref s;
   char *t = (char *)malloc((size_t)(a->len + b->len) + 1);
-  if (t == NULL) abort();
+  if (t == NULL) fmn_oom();
   memcpy(t, a->data, (size_t)a->len); memcpy(t + a->len, b->data, (size_t)b->len);
   s = fmn_str_new(t, a->len + b->len);
   free(t);
@@ -113,7 +113,7 @@ static FMN_UNUSED fmn_ref fmn_bx_dom(fmn_ref op, fmn_ref req) {
   fmn_string *a = FMN_STR(op), *b = FMN_STR(req);
   fmn_ref s;
   char *t = (char *)malloc((size_t)(a->len + b->len) + 2);
-  if (t == NULL) abort();
+  if (t == NULL) fmn_oom();
   memcpy(t, a->data, (size_t)a->len); t[a->len] = '\t'; memcpy(t + a->len + 1, b->data, (size_t)b->len);
   s = fmn_str_new(t, a->len + b->len + 1);
   free(t);

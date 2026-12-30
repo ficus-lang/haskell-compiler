@@ -58,6 +58,7 @@ def cut(text, who="?", path=None):
     prog = prog.replace("int64_t len; int64_t cps; char data[", "int64_t len; int64_t units; char data[")     # STR-2: the member's name in the literals
     prog = VIEW_LITERAL.sub(r"\1char data[\2]; } \3 = \4", prog)      # STR-3: the literals' pointer to their own text
     prog = UNUSED_GLOBAL.sub("static ", prog)
+    prog = prog.replace("if (xs == NULL) fmn_oom();", "if (xs == NULL) abort();")     # STOP-1: the malloc check of an outgoing port's decoder (CGen.Ports)
     with _lock: _seen.setdefault(who, set()).add(hashlib.sha256(rt.encode("utf-8", "replace")).hexdigest()[:12])
     return "".join(keep) + PLACEHOLDER + prog
 

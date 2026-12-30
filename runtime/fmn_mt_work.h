@@ -114,7 +114,7 @@ enum { FMN_MT_WAITING, FMN_MT_STARTED, FMN_MT_CANCELLED };         /* fmn_proc.p
 
 static fmn_mt_item *fmn_mt_item_new(uint32_t kind) {
   fmn_mt_item *it = (fmn_mt_item *)calloc(1, sizeof *it);
-  if (it == NULL) abort();
+  if (it == NULL) fmn_oom();
   it->kind = kind; it->from = fmn_mt_self;
   return it;
 }
@@ -156,7 +156,7 @@ static void fmn_mt_loop_item(void *env) {
 static void fmn_mt_post_to(uint32_t t, fmn_mt_item *it) {
   fmn_mt_worker *w;
   it->next = NULL;
-  if (t == 0) { if (fmn_post(fmn_mt_loop_item, it) != 0) abort(); return; }
+  if (t == 0) { if (fmn_post(fmn_mt_loop_item, it) != 0) fmn_oom(); return; }
   w = &fmn_mt_ws[t - 1];
   __atomic_add_fetch(&fmn_mt_busy_n, 1, __ATOMIC_ACQ_REL);         /* before it can be seen: the count never misses an item */
   pthread_mutex_lock(&w->mu);
@@ -342,7 +342,7 @@ static void fmn_mt_threads_start_all(void) {
 #else
   size_t mb = 0;
 #endif
-  if (e != 0 && (e = fmn_mt_threads_start(0)) != 0) { errno = e; perror("FMN_WORKERS: pthread_create"); abort(); }
+  if (e != 0 && (e = fmn_mt_threads_start(0)) != 0) { char m[160]; snprintf(m, sizeof m, "FMN_WORKERS: the system gave the program no thread: %s\n", strerror(e)); fmn_stop(m); }
 #if !defined(FMN_NO_BIG_STACK) && !defined(FMN_STACK_DEFAULTED)
   if (mb != FMN_MT_STACK_MB) {
     fflush(stdout);
@@ -377,7 +377,7 @@ static void fmn_mt_workers_start(void) {
   if (n > (long)FMN_MT_MAXW) n = (long)FMN_MT_MAXW;
   if (n == 0) return;
   fmn_mt_ws = (fmn_mt_worker *)calloc((size_t)n, sizeof *fmn_mt_ws);
-  if (fmn_mt_ws == NULL) abort();
+  if (fmn_mt_ws == NULL) fmn_oom();
   fmn_mt_sh_init(n);
   fmn_mt_cond_init(&fmn_mt_left_cv);
   for (i = 0; i < (uint32_t)n; i++) { fmn_mt_cond_init(&fmn_mt_ws[i].cv); pthread_mutex_init(&fmn_mt_ws[i].mu, NULL); }
@@ -476,7 +476,7 @@ static void fmn_mt_proxy_start(fmn_mt_item *it) {
   if (fmn_mt_nproxy == fmn_mt_px_cap) {
     size_t cap = fmn_mt_px_cap == 0 ? 8 : fmn_mt_px_cap * 2;
     fmn_mt_proxy *t = (fmn_mt_proxy *)realloc(fmn_mt_px, cap * sizeof *t);
-    if (t == NULL) abort();
+    if (t == NULL) fmn_oom();
     fmn_mt_px = t; fmn_mt_px_cap = cap;
   }
   FMN_MT_DOM_PUSH(0u);

@@ -23,7 +23,7 @@ static void fmn_wasm_att_put(fmn_sb *b, fmn_wasm_atts *t, fmn_ref v) {
   if (t->n == t->cap) {
     t->cap = t->cap != 0 ? 2 * t->cap : 8;
     t->a = (uint32_t *)realloc(t->a, t->cap * 3 * sizeof(uint32_t));
-    if (t->a == NULL) abort();
+    if (t->a == NULL) fmn_oom();
   }
   t->a[3 * t->n] = (uint32_t)elem; t->a[3 * t->n + 1] = (uint32_t)(uintptr_t)p; t->a[3 * t->n + 2] = (uint32_t)n;
   snprintf(buf, sizeof buf, "\"\\udfff%lu\"", (unsigned long)t->n++);
