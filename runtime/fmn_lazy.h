@@ -77,7 +77,7 @@ static void fmn_lz_push(void ***a, size_t *n, size_t *cap, void *p) {
   if (*n == *cap) {
     size_t nc = *cap == 0 ? 256 : *cap * 2;
     void **na = (void **)realloc(*a, nc * sizeof(void *));
-    if (na == NULL) abort();
+    if (na == NULL) fmn_oom();
     *a = na; *cap = nc;
   }
   (*a)[(*n)++] = p;
@@ -88,7 +88,7 @@ static int fmn_lz_visit(void *p) {                /* 1 when p is new */
   if (fmn_lz_seen_n * 2 >= fmn_lz_seen_cap) {
     size_t oc = fmn_lz_seen_cap, nc = oc == 0 ? 1024 : oc * 2;
     void **old = fmn_lz_seen, **nt = (void **)calloc(nc, sizeof(void *));
-    if (nt == NULL) abort();
+    if (nt == NULL) fmn_oom();
     fmn_lz_seen = nt; fmn_lz_seen_cap = nc; fmn_lz_seen_n = 0;
     for (i = 0; i < oc; i++) if (old[i] != NULL) (void)fmn_lz_visit(old[i]);
     free(old);

@@ -217,7 +217,7 @@ static fmn_pv_frame *fmn_pv_push(fmn_pv_stack *s, fmn_ref c, int64_t n) {
   if (s->n == s->cap) {
     s->cap = s->cap == 0 ? 64 : s->cap * 2;
     s->f = (fmn_pv_frame *)realloc(s->f, s->cap * sizeof(fmn_pv_frame));
-    if (s->f == NULL) abort();
+    if (s->f == NULL) fmn_oom();
   }
   s->f[s->n].c = c; s->f[s->n].i = 0; s->f[s->n].n = n; s->f[s->n].out = NULL;
   return &s->f[s->n++];
@@ -406,7 +406,7 @@ static fmn_ref fmn_pv_parse_value(fmn_json_in *in) {
     case '{': case '[': {
       int object = *in->p == '{';
       in->p++;
-      if (n == cap) { cap = cap == 0 ? 16 : cap * 2; st = (fmn_pv_open *)realloc(st, cap * sizeof(fmn_pv_open)); if (st == NULL) abort(); }
+      if (n == cap) { cap = cap == 0 ? 16 : cap * 2; st = (fmn_pv_open *)realloc(st, cap * sizeof(fmn_pv_open)); if (st == NULL) fmn_oom(); }
       memset(&st[n], 0, sizeof(fmn_pv_open));
       st[n++].object = object;
       fmn_json_ws(in);
@@ -434,8 +434,8 @@ static fmn_ref fmn_pv_parse_value(fmn_json_in *in) {
       if (o->n == o->cap) {
         o->cap = o->cap == 0 ? 8 : o->cap * 2;
         o->vs = (fmn_ref *)realloc(o->vs, (size_t)o->cap * sizeof(fmn_ref));
-        if (o->vs == NULL) abort();
-        if (o->object) { o->ks = (fmn_ref *)realloc(o->ks, (size_t)o->cap * sizeof(fmn_ref)); if (o->ks == NULL) abort(); }
+        if (o->vs == NULL) fmn_oom();
+        if (o->object) { o->ks = (fmn_ref *)realloc(o->ks, (size_t)o->cap * sizeof(fmn_ref)); if (o->ks == NULL) fmn_oom(); }
       }
       if (o->object) { o->ks[o->n] = o->key; o->key = NULL; }
       o->vs[o->n++] = v;

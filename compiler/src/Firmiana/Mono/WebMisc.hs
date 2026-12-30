@@ -124,7 +124,7 @@ patchZone text =
       , "  if (n < 0) return fmn_str_new(\"\", 0);                    /* no name: Offset (overlay/FmnOverlayTime.elm) */"
       , "  if (n <= (int)sizeof buf) return fmn_str_new(buf, (int64_t)n);"
       , "  big = (char *)malloc((size_t)n);"
-      , "  if (big == NULL) abort();"
+      , "  if (big == NULL) fmn_oom();"
       , "  n = fmn_host_zone(&off, big, n);"
       , "  r = fmn_str_new(big, (int64_t)(n < 0 ? 0 : n));"
       , "  free(big);"

@@ -100,9 +100,9 @@ static void fmn_wasm_bind_async(void *pv, void *bv) {
     if (fmn_wh_len == fmn_wh_cap) {
       size_t cap = fmn_wh_cap == 0 ? 16 : fmn_wh_cap * 2;
       fmn_wh_slot *t;
-      if (cap > 65536) { fprintf(stderr, "fmn_wasm_host: more than 65536 host bindings in flight\n"); abort(); }
+      if (cap > 65536) fmn_stop("Firmiana: more than 65536 host bindings in flight\n");
       t = (fmn_wh_slot *)realloc(fmn_wh, cap * sizeof(fmn_wh_slot));
-      if (t == NULL) abort();
+      if (t == NULL) fmn_oom();
       fmn_wh = t; fmn_wh_cap = cap;
     }
     fmn_wh[fmn_wh_len].gen = 1; fmn_wh[fmn_wh_len].live = 0; fmn_wh[fmn_wh_len].proc = NULL;

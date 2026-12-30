@@ -58,7 +58,7 @@ static int fmn_post_fd[2] = { -1, -1 };
 
 static void fmn_post_init(void) {
   int i;
-  if (pipe(fmn_post_fd) != 0) { perror("fmn_post: pipe"); abort(); }
+  if (pipe(fmn_post_fd) != 0) { char m[160]; snprintf(m, sizeof m, "Firmiana: the system gave the program no pipe: %s\n", strerror(errno)); fmn_stop(m); }
   for (i = 0; i < 2; i++) {
     fcntl(fmn_post_fd[i], F_SETFL, fcntl(fmn_post_fd[i], F_GETFL) | O_NONBLOCK);
     fcntl(fmn_post_fd[i], F_SETFD, FD_CLOEXEC);
@@ -205,10 +205,10 @@ static FMN_UNUSED int fmn_loop_wait(double ms) {
     size_t cap = fmn_loop_nw + 1 < 8 ? 8 : (fmn_loop_nw + 1) * 2;
     struct pollfd *p = (struct pollfd *)realloc(fmn_loop_pf, cap * sizeof *p);
     int *q;
-    if (p == NULL) abort();
+    if (p == NULL) fmn_oom();
     fmn_loop_pf = p;
     q = (int *)realloc(fmn_loop_pf_id, cap * sizeof *q);
-    if (q == NULL) abort();
+    if (q == NULL) fmn_oom();
     fmn_loop_pf_id = q; fmn_loop_pf_cap = cap;
   }
 #ifdef _WIN32

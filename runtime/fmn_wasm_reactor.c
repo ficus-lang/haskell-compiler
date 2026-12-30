@@ -193,7 +193,7 @@ FMN_WASM_EXPORT("fmn_wasm_ports") const char *fmn_wasm_ports(void) {
   if (text != NULL) return text;
   for (i = 0; i < fmn_nmgr; i++) cap += strlen(fmn_mgrs[i].name) + 32 + (fmn_mgrs[i].kind == FMN_MGR_PORT_IN ? strlen(FMN_WASM_DESC(i)) : 0);
   text = (char *)malloc(cap);
-  if (text == NULL) abort();
+  if (text == NULL) fmn_oom();
   text[n++] = '[';
   for (i = 0; i < fmn_nmgr; i++) {
     int k = fmn_mgrs[i].kind;

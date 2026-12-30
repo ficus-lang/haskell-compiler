@@ -141,7 +141,7 @@ FMN_PS_INLINE void fmn_ps_sort_inl(void *basev, int64_t n, size_t es, fmn_ps_gt_
   if (n < 2) return;
   minrun = fmn_ps_minrun(n);
   scr = (unsigned char *)malloc((size_t)(n / 2 + 1) * es);
-  if (scr == NULL) abort();
+  if (scr == NULL) fmn_oom();
   b1 = 0;
   e1 = fmn_ps_extend(base, es, n, 0, minrun, gt, ctx, scr);
   while (e1 < n) {
@@ -181,7 +181,7 @@ static void NAME(T *a, int64_t n) { \
   int64_t i; int b; \
   if (n < 2) return; \
   dst = (U *)malloc((size_t)n * sizeof(U)); \
-  if (dst == NULL) abort(); \
+  if (dst == NULL) fmn_oom(); \
   t = dst; \
   memset(h, 0, sizeof h); \
   for (i = 0; i < n; i++) { U k = src[i] ^ (U)(FLIP); src[i] = k; for (b = 0; b < NB; b++) h[b][(k >> (8 * b)) & 255]++; } \
@@ -234,7 +234,7 @@ static void fmn_radix_pi(fmn_ps_pi *a, int64_t n) {
   int b;
   if (n < 2) return;
   dst = (fmn_ps_pi *)malloc((size_t)n * sizeof(fmn_ps_pi));
-  if (dst == NULL) abort();
+  if (dst == NULL) fmn_oom();
   t = dst;
   memset(h, 0, sizeof h);
   for (i = 0; i < n; i++) { uint64_t k = (uint64_t)src[i].k ^ 0x8000000000000000ull; src[i].k = (int64_t)k; for (b = 0; b < 8; b++) h[b][(k >> (8 * b)) & 255]++; }
@@ -325,14 +325,14 @@ static fmn_ref fmn_vsort_perm(fmn_ref keys, int mode, fmn_vcmp_fn cmp) {
   if (n < 2) { if (n == 1) out[0] = 0; return r; }
   if (mode == FMN_SORT_I64 || mode == FMN_SORT_U32) {
     fmn_ps_pi *p = (fmn_ps_pi *)malloc((size_t)n * sizeof(fmn_ps_pi));
-    if (p == NULL) abort();
+    if (p == NULL) fmn_oom();
     for (i = 0; i < n; i++) { p[i].k = mode == FMN_SORT_I64 ? ((const int64_t *)kd)[i] : (int64_t)((const uint32_t *)kd)[i]; p[i].i = i; }
     fmn_sort_pi_auto(p, n);
     for (i = 0; i < n; i++) out[i] = p[i].i;
     free(p);
   } else if (mode == FMN_SORT_F64) {
     fmn_ps_pd *p = (fmn_ps_pd *)malloc((size_t)n * sizeof(fmn_ps_pd));
-    if (p == NULL) abort();
+    if (p == NULL) fmn_oom();
     for (i = 0; i < n; i++) { p[i].k = ((const double *)kd)[i]; p[i].i = i; }
     fmn_ps_sort_pd(p, n);
     for (i = 0; i < n; i++) out[i] = p[i].i;

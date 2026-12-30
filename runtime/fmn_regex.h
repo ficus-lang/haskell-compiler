@@ -28,8 +28,7 @@
 static void (*fmn_re_exhausted_hook)(const char *) = NULL;
 static void fmn_re_exhausted(const char *what) {
   if (fmn_re_exhausted_hook != NULL) { fmn_re_exhausted_hook(what); return; }
-  fprintf(stderr, "Firmiana: a regular expression exceeded its %s\n", what);
-  abort();
+  { char m[96]; snprintf(m, sizeof m, "Firmiana: a regular expression exceeded its %s\n", what); fmn_stop(m); }
 }
 
 /* ---------------------------------------------------------------- program layout ----
@@ -163,7 +162,7 @@ static void fmn_re_tescape(fmn_re_cc *cc, int e) {
   if (neg) {                                       /* complement within 0..10FFFF */
     size_t i, n = cc->nt - from;
     uint32_t *old = (uint32_t *)malloc(n * sizeof(uint32_t)), next = 0;
-    if (old == NULL) abort();
+    if (old == NULL) fmn_oom();
     memcpy(old, cc->tmp + from, n * sizeof(uint32_t));
     cc->nt = from;
     for (i = 0; i < n; i += 2) { if (old[i] > next) fmn_re_tadd(cc, next, old[i] - 1u); next = old[i + 1] + 1u; }
@@ -441,7 +440,7 @@ static int fmn_re_count_groups(fmn_re_cc *cc, const unsigned char *p, const unsi
           cc->nmp = (const unsigned char **)fmn_re_grow((void *)cc->nmp, &cap, (size_t)cc->nnamed + 1, sizeof *cc->nmp);
           cc->ncapn = (int)cap;
           cc->nml = (int *)realloc(cc->nml, cap * sizeof(int)); cc->nmi = (int *)realloc(cc->nmi, cap * sizeof(int));
-          if (cc->nml == NULL || cc->nmi == NULL) abort();
+          if (cc->nml == NULL || cc->nmi == NULL) fmn_oom();
         }
         cc->nmp[cc->nnamed] = st; cc->nml[cc->nnamed] = (int)(q - st); cc->nmi[cc->nnamed] = n; cc->nnamed++;
       }
@@ -560,7 +559,7 @@ static void fmn_re_gen(fmn_re_cc *cc, int n, int back) {
       int *kids;
       for (k = FN(n).child; k >= 0; k = FN(k).next) cnt++;
       kids = (int *)malloc((size_t)(cnt + 1) * sizeof(int));
-      if (kids == NULL) abort();
+      if (kids == NULL) fmn_oom();
       i = 0;
       for (k = FN(n).child; k >= 0; k = FN(k).next) kids[i++] = k;
       while (i > 0) fmn_re_gen(cc, kids[--i], back);
@@ -571,7 +570,7 @@ static void fmn_re_gen(fmn_re_cc *cc, int n, int back) {
     size_t *js, njs = 0, i, nalt = 0;
     for (k = FN(n).child; k >= 0; k = FN(k).next) nalt++;
     js = (size_t *)malloc(nalt * sizeof(size_t));
-    if (js == NULL) abort();
+    if (js == NULL) fmn_oom();
     for (k = FN(n).child; k >= 0; k = FN(k).next) {
       if (FN(k).next >= 0) {
         size_t sp;
@@ -672,7 +671,7 @@ static int fmn_re_push(fmn_re_vm *vm, int kind, int32_t pc, int64_t pos, int64_t
     if (nc > FMN_RE_MAX_STACK) nc = FMN_RE_MAX_STACK;
     if (nc == vm->cap) { vm->status = 2; return 0; }
     q = (fmn_re_ent *)realloc(vm->st, nc * sizeof(fmn_re_ent));
-    if (q == NULL) { vm->status = 2; return 0; }
+    if (q == NULL) fmn_oom();
     vm->st = q; vm->cap = nc;
   }
   e = &vm->st[vm->sp++];
@@ -911,7 +910,7 @@ static fmn_ref fmn_re_exec(fmn_ref re, fmn_ref str, int64_t from, int64_t fromin
   vm.ncaps = (int)(2 * (groups + 1)); vm.nregs = prog[2];
   vm.caps = (int64_t *)malloc((size_t)vm.ncaps * sizeof(int64_t));
   vm.regs = (int64_t *)malloc((size_t)(vm.nregs > 0 ? vm.nregs : 1) * sizeof(int64_t));
-  if (vm.caps == NULL || vm.regs == NULL) abort();
+  if (vm.caps == NULL || vm.regs == NULL) fmn_oom();
   s = from;
   while (s <= len) {
     if (prog[5] >= 0) {                                /* the match must start with this byte */

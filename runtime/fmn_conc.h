@@ -138,7 +138,7 @@ static fmn_clo fmn_conc_on_self_clo;
 static void fmn_conc_slot(void) {
   fmn_mgr *g = &fmn_mgrs[FMN_CONC_MGR];
   if (fmn_conc_slot_ready) return;
-  if (fmn_nmgr > FMN_CONC_MGR) { fprintf(stderr, "Concurrent: too many effect managers\n"); abort(); }
+  if (fmn_nmgr > FMN_CONC_MGR) fmn_stop("Firmiana: too many effect managers\n");
   memset(g, 0, sizeof *g);
   g->name = NULL; g->kind = FMN_MGR_ELM; g->state_ref = 0; g->on_self = &fmn_conc_on_self_clo.h;
   g->init = FMN_NONE; g->on_effects = FMN_NONE; g->router = FMN_NONE; g->cmds = FMN_NONE; g->subs = FMN_NONE; g->port_subs = FMN_NONE;
@@ -279,7 +279,7 @@ static void fmn_conc_reg_add(fmn_ref cp) {                          /* consumes 
   if (fmn_conc_nreg == fmn_conc_capreg) {
     size_t cap = fmn_conc_capreg == 0 ? 64 : fmn_conc_capreg * 2;
     fmn_ref *r = (fmn_ref *)realloc(fmn_conc_reg, cap * sizeof(fmn_ref));
-    if (r == NULL) abort();
+    if (r == NULL) fmn_oom();
     fmn_conc_reg = r; fmn_conc_capreg = cap;
   }
   ((fmn_cproc *)cp)->index = (uint32_t)fmn_conc_nreg;
@@ -565,7 +565,7 @@ static fmn_word fmn_conc_advance_entry(fmn_ref self, fmn_word u) {
     if (fmn_conc_nheld == fmn_conc_capheld) {
       size_t cap = fmn_conc_capheld == 0 ? 8 : fmn_conc_capheld * 2;
       fmn_ref *q = (fmn_ref *)realloc(fmn_conc_held, cap * sizeof(fmn_ref));
-      if (q == NULL) abort();
+      if (q == NULL) fmn_oom();
       fmn_conc_held = q; fmn_conc_capheld = cap;
     }
     FMN_RC_DUP(&c->h); fmn_conc_held[fmn_conc_nheld++] = &c->h;

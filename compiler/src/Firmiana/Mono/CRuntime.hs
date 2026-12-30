@@ -60,6 +60,7 @@ prelude =
       [ "runtime/fmn_win.h"        -- WIN-1: Windows only, first (it defines fmn_run_main there); empty elsewhere
       , "runtime/fmn_win_out.h"    -- WIN-C: Windows only (a closed output pipe)
       , "runtime/fmn_stack.h"      -- STACK-MSG: the message of a program that runs out of stack
+      , "runtime/fmn_stop.h"       -- STOP-1: the end of a program that has reached a limit
       , "runtime/fmn_rt.h"
       , "runtime/fmn_pool.h"       -- AL-1: the pool with page bitmaps (single threaded programs only)
       , "runtime/fmn_base.h"
@@ -78,6 +79,7 @@ preludeMt =
       [ "runtime/fmn_win.h"        -- WIN-B: as in prelude
       , "runtime/fmn_win_out.h"
       , "runtime/fmn_stack.h"
+      , "runtime/fmn_stop.h"       -- STOP-1: the end of a program that has reached a limit
       , "runtime/fmn_rt.h"
       , "runtime/fmn_base.h"
       , "runtime/fmn_string.h"

@@ -30,7 +30,7 @@ static int fmn_re_first_set(const int32_t *code, int32_t nc, int ci, unsigned ch
   int32_t *stk = (int32_t *)malloc(((size_t)nc + 1) * sizeof(int32_t));
   int32_t sp = 0, pc, b;
   int ok = 1, high = 0;
-  if (seen == NULL || stk == NULL) abort();
+  if (seen == NULL || stk == NULL) fmn_oom();
   memset(tab, 0, 256);
 #define FMN_RE_FIRST_GO(t) do { int32_t t_ = (t); if (t_ < 0 || t_ >= nc) { ok = 0; } else if (!seen[t_]) { seen[t_] = 1; stk[sp++] = t_; } } while (0)
   FMN_RE_FIRST_GO(0);
