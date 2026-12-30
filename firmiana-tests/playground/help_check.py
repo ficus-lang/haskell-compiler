@@ -7,7 +7,7 @@ The commands are those that `fmn --help` lists (`fmn NAME --help` lines), so a c
 change here. For each: `fmn NAME --help` exits 0 and names the command; `fmn help NAME` prints the same and exits 0. Also: `fmn help`
 is `fmn --help` (exit 0), `fmn help nothing` exits 1 with Elm's hint, and `playground` and `help` itself are known. Prints ok/FAIL
 lines and `help: N checks, M failed`; exit 1 on a failure.
-REPL-BITS: `fmn --version` is `0.19.3` on stdout in every case (tools
+REPL-BITS: the overview names `fmn help COMMAND` beside the --help flag; `fmn --version` is `0.19.3` on stdout in every case (tools
 copy it into elm.json), and only when stdout and stderr are both a terminal one more line on stderr names Firmiana (pseudo-terminals;
 not under wine).
 """
@@ -39,6 +39,7 @@ def one(cmd, label, env):
     rc, overview, err = go("--help")
     check(label + ": --help exits 0", rc == 0, (rc, err))
     names = re.findall(r"^\s+\S+ (\S+)\s+--help$", overview, re.M)
+    check(label + ": --help names `fmn help COMMAND`", "and so does `fmn help COMMAND`." in overview and "Adding the --help flag" in overview, overview)
     check(label + ": --help lists commands, playground among them", len(names) >= 8 and "playground" in names, names)
     check(label + ": --help lists lsp (L5: the self-hosted compiler too)", "lsp" in names, names)
     rc2, out2, _ = go("help")
