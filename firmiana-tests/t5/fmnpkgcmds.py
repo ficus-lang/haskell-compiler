@@ -23,6 +23,7 @@ import e1smoke
 import gitpkgcmds as g
 import pkgcmds
 import runtime_cut                                      # firmiana-tests/
+from crashes import crashed                             # INTEG-40B: two equal crashes are not "the same"
 import winnet
 
 CORE = {"elm/core": "1.0.0 <= v < 2.0.0"}
@@ -492,6 +493,8 @@ def elm(t, ref):
         out.append(sorted(os.path.relpath(os.path.join(r, f), p) for r, _, fs in os.walk(p) for f in fs)); out.append(open(os.path.join(p, "docs.json"), "rb").read())
         got[who] = out
     odd = [(a, b) for a, b in zip(got["new"], got["ref"]) if a != b]
+    died = [(who, x[:-1]) for who in got for x in got[who] if isinstance(x, tuple) and isinstance(x[-1], tuple) and crashed("t5/fmnpkg", x[-1][0])]
+    odd = died + odd
     t.say(not odd and len(got["new"]) == len(got["ref"]) > 20, "Elm packages: %d results equal to %s" % (len(got["ref"]), os.path.basename(ref)), odd[:2])
 
 

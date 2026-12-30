@@ -9,6 +9,7 @@ with 0 live objects. The bounds say what "in place" means for the loop: an `Arra
 allocates nothing per update and copies nothing; a loop that keeps the old array copies every time. The bounds of `push` and of
 `Dict.insert` record what is NOT in place yet (see the S6 note): a later improvement lowers them here. Exit status 1 on any failure."""
 import argparse, os, re, shutil, subprocess, sys, tempfile
+from crashes import crashed      # INTEG-40B: two equal crashes are not "the same"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -1507,7 +1508,7 @@ def growth(elm, safe, home, only, work):
             if rc != 0 or not m or not k: ok = False; shown.append("exit %d %s" % (rc, se[-200:])); break
             g = [ int(x or 0) for x in m.groups() ]
             v = dict(n=n, allocs=g[0], live=g[1], peak=g[2], copied=g[8], vec_copy=g[11], stack=int(k.group(1)))
-            same = so == ref[1] and so.strip() not in ("", "?")
+            same = so == ref[1] and so.strip() not in ("", "?") and not crashed("fbip", ref[0])
             ok = ok and v["live"] == 0 and same and eval(bounds, {}, v)
             shown.append("%d/%d/%d/%d%s" % (v["allocs"], v["copied"], v["peak"], v["stack"], "" if same else " OUTPUT DIFFERS"))
         print("%-20s %-5s allocs/copied/peak/stack KB at n, 2n, 4n: %s   %s" % ("known-" + mode, "ok" if ok else "FAIL", "  ".join(shown), bounds))

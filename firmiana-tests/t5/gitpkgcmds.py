@@ -16,8 +16,9 @@ touched; the mirror is keyed by URL; symbolic links in a cached tree (not under 
 import argparse, hashlib, json, os, re, secrets, shutil, socketserver, struct, subprocess, sys, tempfile, threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
+sys.path.insert(0, HERE); sys.path.append(os.path.dirname(HERE))
 import e1smoke
+from crashes import crashed      # INTEG-40B: two equal crashes are not "the same"
 
 CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
 CAP = [CAPPED, "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", shutil.which("timeout"), "600"]
@@ -385,7 +386,7 @@ def plain(say, exe, ref, work, env_of):
         files = {os.path.relpath(os.path.join(r, f), d): open(os.path.join(r, f), "rb").read() for r, _, fs in os.walk(d) if "elm-stuff" not in r for f in fs}
         out[k] = (steps, files)
     for i, (args, *_rest) in enumerate(out["ref"][0]):
-        say(out["new"][0][i] == out["ref"][0][i], "plain project, %s: %s byte for byte as %s" % (os.path.basename(exe), " ".join(args), os.path.basename(ref)), "%r\n%r" % (out["new"][0][i], out["ref"][0][i]))
+        say(out["new"][0][i] == out["ref"][0][i] and not crashed("t5/gitpkg", out["ref"][0][i][1]), "plain project, %s: %s byte for byte as %s" % (os.path.basename(exe), " ".join(args), os.path.basename(ref)), "%r\n%r" % (out["new"][0][i], out["ref"][0][i]))
     say(out["new"][1] == out["ref"][1], "plain project, %s: the files" % os.path.basename(exe) + " (elm.json, main.js) byte for byte", "%s %s" % (sorted(out["new"][1]), sorted(out["ref"][1])))
 
 

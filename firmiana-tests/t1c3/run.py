@@ -29,6 +29,8 @@ T1A_NAMES = ["T1aOrder", "T1aMailbox", "T1aKill", "T1aFailed", "T1aDeadlock", "T
 C2_NAMES = sorted(os.path.basename(f)[:-4] for f in glob.glob(os.path.join(T1C2, "src", "*.fmn")))
 C3_NAMES = sorted(os.path.basename(f)[:-4] for f in glob.glob(os.path.join(HERE, "src", "*.fmn")))
 from interleaved import INTERLEAVED      # the cases compared as a multiset of lines
+sys.path.append(os.path.dirname(HERE))
+from crashes import crashed               # INTEG-40B: a reference that crashed is no reference
 WORKERS = [1, 2, 8]
 
 
@@ -125,7 +127,7 @@ def main():
         ref_code, ref, ref_err, _ = execute(exes["o2"], {"FMN_WORKERS": "0"})
         expf = os.path.join(T1A, "expected", n + ".out")
         if os.path.exists(expf):
-            report(ref == open(expf).read(), n + " FMN_WORKERS=0 (real time) = t1a expected", ref[-600:])
+            report(ref == open(expf).read() and not crashed("t1c3", ref_code), n + " FMN_WORKERS=0 (real time) = t1a expected", "exit %d\n%s" % (ref_code, ref[-600:]))
         else:
             report(ref_code in (0, 1) and ref != "", n + " FMN_WORKERS=0 reference", ref_err[-600:])
         for w in WORKERS:
