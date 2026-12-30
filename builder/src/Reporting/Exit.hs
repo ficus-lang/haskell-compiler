@@ -49,6 +49,7 @@ import qualified Elm.Constraint as C
 import qualified Elm.Magnitude as M
 import qualified Elm.Package as Pkg
 import qualified Elm.Version as V
+import Firmiana.ReportTo (reportWhere)
 import qualified File
 import qualified Firmiana.GitProblem as GitProblem
 import qualified Http
@@ -60,6 +61,7 @@ import qualified Reporting.Annotation as A
 import qualified Reporting.Doc as D
 import qualified Reporting.Error.Import as Import
 import qualified Reporting.Error.Json as Json
+import qualified Reporting.Exit.FmnPackage as FmnPackage
 import qualified Reporting.Exit.Help as Help
 import qualified Reporting.Error as Error
 import qualified Reporting.Render.Code as Code
@@ -108,8 +110,7 @@ initToReport exit =
             map (D.dullyellow . D.fromChars . Pkg.toChars) pkgs
         , D.reflow $
             "I could not find compatible versions though! This should not happen, so please\
-            \ ask around one of the community forums at https://elm-lang.org/community to learn\
-            \ what is going on!"
+            \ report it " ++ reportWhere ++ "!"
         ]
 
     InitNoOfflineSolution pkgs ->
@@ -120,8 +121,7 @@ initToReport exit =
         , D.reflow $
             "I could not find compatible versions though, but that may be because I could not\
             \ connect to https://package.elm-lang.org to get the latest list of packages. Are\
-            \ you able to connect to the internet? Please ask around one of the community\
-            \ forums at https://elm-lang.org/community for help!"
+            \ you able to connect to the internet?"
         ]
 
     InitSolverProblem solver ->
@@ -131,7 +131,7 @@ initToReport exit =
       Help.report "EXISTING PROJECT" Nothing
         "You already have an elm.json file, so there is nothing for me to initialize!"
         [ D.fillSep
-            ["Maybe",D.green (D.fromChars (D.makeLink "init")),"can","help"
+            ["Maybe",D.green "<https://firmiana-lang.org/guide/01-quickstart#start-a-project>","can","help"
             ,"you","figure","out","what","to","do","next?"
             ]
         ]
@@ -165,9 +165,9 @@ diffToReport diff =
     DiffNoOutline ->
       Help.report "DIFF WHAT?" Nothing
         "I cannot find an elm.json so I am not sure what you want me to diff.\
-        \ Normally you run `elm diff` from within a project!"
+        \ Normally you run `fmn diff` from within a project!"
         [ D.reflow $ "If you are just curious to see a diff, try running this command:"
-        , D.indent 4 $ D.green $ "elm diff elm/http 1.0.0 2.0.0"
+        , D.indent 4 $ D.green $ "fmn diff elm/http 1.0.0 2.0.0"
         ]
 
     DiffBadOutline outline ->
@@ -175,11 +175,11 @@ diffToReport diff =
 
     DiffApplication ->
       Help.report "CANNOT DIFF APPLICATIONS" (Just "elm.json")
-        "Your elm.json says this project is an application, but `elm diff` only works\
+        "Your elm.json says this project is an application, but `fmn diff` only works\
         \ with packages. That way there are previously published versions of the API to\
         \ diff against!"
         [ D.reflow $ "If you are just curious to see a diff, try running this command:"
-        , D.indent 4 $ D.dullyellow $ "elm diff elm/json 1.0.0 1.1.2"
+        , D.indent 4 $ D.dullyellow $ "fmn diff elm/json 1.0.0 1.1.2"
         ]
 
     DiffNoExposed ->
@@ -441,7 +441,7 @@ publishToReport publish =
             , "Try using the `bump` command:"
             ]
         )
-        [ D.dullyellow $ D.indent 4 "elm bump"
+        [ D.dullyellow $ D.indent 4 "fmn bump"
         , D.reflow $
             "It computes the version number based on API changes, ensuring\
             \ that no breaking changes end up in PATCH releases!"
@@ -460,12 +460,12 @@ publishToReport publish =
             ["Change","the","version","back","to"
             ,D.green (D.fromVersion latestVersion)
             ,"which","is","the","most","recently","published","version."
-            ,"From","there,","have","Elm","bump","the","version","by","running:"
+            ,"From","there,","have","Firmiana","bump","the","version","by","running:"
             ]
-        , D.indent 4 $ D.green "elm bump"
+        , D.indent 4 $ D.green "fmn bump"
         , D.reflow $
-            "If you want more insight on the API changes Elm detects, you\
-            \ can run `elm diff` at this point as well."
+            "If you want more insight on the API changes Firmiana detects, you\
+            \ can run `fmn diff` at this point as well."
         ]
 
     PublishBadBump old new magnitude realNew realMagnitude ->
@@ -480,7 +480,7 @@ publishToReport publish =
             ]
         )
         [ D.indent 4 $ D.fromChars $
-            "elm diff " ++ V.toChars old
+            "fmn diff " ++ V.toChars old
 
         , D.fillSep $
             ["This","command","says","this","is","a"
@@ -491,7 +491,7 @@ publishToReport publish =
             ,"are","publishing","what","you","want!"
             ]
         , D.reflow $
-            "Also, next time use `elm bump` and I'll figure all this out for you!"
+            "Also, next time use `fmn bump` and I'll figure all this out for you!"
         ]
 
     PublishNoSummary ->
@@ -776,7 +776,7 @@ installToReport exit =
     InstallNoOutline ->
       Help.report "NEW PROJECT?" Nothing
         "Are you trying to start a new project? Try this command instead:"
-        [ D.indent 4 $ D.green "elm init"
+        [ D.indent 4 $ D.green "fmn init"
         , D.reflow "It will help you get started!"
         ]
 
@@ -791,22 +791,22 @@ installToReport exit =
       Help.report "INSTALL WHAT?" Nothing
         "I am expecting commands like:"
         [ D.green $ D.indent 4 $ D.vcat $
-            [ "elm install elm/http"
-            , "elm install elm/json"
-            , "elm install elm/random"
+            [ "fmn install elm/http"
+            , "fmn install elm/json"
+            , "fmn install elm/random"
             ]
         , D.toFancyHint
             ["In","JavaScript","folks","run","`npm install`","to","start","projects."
             ,"\"Gotta","download","everything!\"","But","why","download","packages"
-            ,"again","and","again?","Instead,","Elm","caches","packages","in"
+            ,"again","and","again?","Instead,","Firmiana","caches","packages","in"
             ,D.dullyellow (D.fromChars elmHome)
             ,"so","each","one","is","downloaded","and","built","ONCE","on","your","machine."
-            ,"Elm","projects","check","that","cache","before","trying","the","internet."
+            ,"Firmiana","projects","check","that","cache","before","trying","the","internet."
             ,"This","reduces","build","times,","reduces","server","costs,","and","makes","it"
             ,"easier","to","work","offline.","As","a","result"
-            ,D.dullcyan "elm install","is","only","for","adding","dependencies","to","elm.json,"
-            ,"whereas",D.dullcyan "elm make","is","in","charge","of","gathering","dependencies"
-            ,"and","building","everything.","So","maybe","try",D.green "elm make","instead?"
+            ,D.dullcyan "fmn install","is","only","for","adding","dependencies","to","elm.json,"
+            ,"whereas",D.dullcyan "fmn make","is","in","charge","of","gathering","dependencies"
+            ,"and","building","everything.","So","maybe","try",D.green "fmn make","instead?"
             ]
         ]
 
@@ -1061,7 +1061,7 @@ toOutlineReport problem =
         [ D.reflow $
             "If you modified your elm.json by hand, try to change it back! And if you are\
             \ having trouble getting back to a working elm.json, it may be easier to delete it\
-            \ and use `elm init` to start fresh."
+            \ and use `fmn init` to start fresh."
         ]
 
     OutlineTwoManifests root ->
@@ -1085,7 +1085,7 @@ toOutlineReport problem =
         [ D.reflow $
             "If you modified your elm.json by hand, try to change it back! And if you are\
             \ having trouble getting back to a working elm.json, it may be easier to delete it\
-            \ and use `elm init` to start fresh."
+            \ and use `fmn init` to start fresh."
         ]
 
 
@@ -1239,10 +1239,10 @@ toOutlineProblemReport path source _ region problem =
                 ,D.green "under",D.green "20",D.green "bytes"
                 ,"so","it","renders","nicely","on","the","package","website!"
                 ]
-            , D.toSimpleNote
+            , D.toSimpleNote $
                 "I count the length in bytes, so using non-ASCII characters costs extra.\
-                \ Please report your case at https://github.com/elm/compiler/issues if this seems\
-                \ overly restrictive for your needs."
+                \ Please report your case " ++ reportWhere ++ " if this seems overly restrictive\
+                \ for your needs."
             ]
         )
 
@@ -1265,7 +1265,7 @@ toOutlineProblemReport path source _ region problem =
             , D.fillSep $
                 ["I","generally","recommend","finding","the","package","you","want","on"
                 ,"the","package","website,","and","installing","it","with","the"
-                ,D.green "elm install","command!"
+                ,D.green "fmn install","command!"
                 ]
             ]
         )
@@ -1298,10 +1298,10 @@ toOutlineProblemReport path source _ region problem =
                 ,D.green "under",D.green "80",D.green "bytes"
                 ,"so","it","renders","nicely","on","the","package","website!"
                 ]
-            , D.toSimpleNote
+            , D.toSimpleNote $
                 "I count the length in bytes, so using non-ASCII characters costs extra.\
-                \ Please report your case at https://github.com/elm/compiler/issues if this seems\
-                \ overly restrictive for your needs."
+                \ Please report your case " ++ reportWhere ++ " if this seems overly restrictive\
+                \ for your needs."
             ]
         )
 
@@ -1337,6 +1337,7 @@ data DetailsBadDep
   | BD_BadBuild Pkg.Name V.Version (Map.Map Pkg.Name V.Version)
   | BD_CarriesC Pkg.Name V.Version   -- FFI-a2: a dependency with "firmiana"."c-ffi" (packages carrying C come in FFI-a3)
   | BD_Surrogate Pkg.Name V.Version Module.Name Report.Report   -- ERR-1: decision L9 in a module of a dependency
+  | BD_Fmn Pkg.Name V.Version FmnPackage.Problem   -- PKG-FMN: a dependency with .fmn modules
 
 
 toDetailsReport :: Details -> Help.Report
@@ -1347,7 +1348,7 @@ toDetailsReport details =
         "The dependencies in your elm.json are not compatible."
         [ D.fillSep
             ["Did","you","change","them","by","hand?","Try","to","change","it","back!"
-            ,"It","is","much","more","reliable","to","add","dependencies","with",D.green "elm install" <> "."
+            ,"It","is","much","more","reliable","to","add","dependencies","with",D.green "fmn install" <> "."
             ]
         , D.reflow $
             "Please ask for help on the community forums if you try those paths and are still\
@@ -1364,7 +1365,7 @@ toDetailsReport details =
             \ get access to the registry!"
         , D.toFancyNote
             ["If","you","changed","your","dependencies","by","hand,","try","to","change","them","back!"
-            ,"It","is","much","more","reliable","to","add","dependencies","with",D.green "elm install" <> "."
+            ,"It","is","much","more","reliable","to","add","dependencies","with",D.green "fmn install" <> "."
             ]
         ]
 
@@ -1400,7 +1401,7 @@ toDetailsReport details =
         \ party tool) leaving them in an invalid state."
         [ D.fillSep
             ["Try","to","change","them","back","to","what","they","were","before!"
-            ,"It","is","much","more","reliable","to","add","dependencies","with",D.green "elm install" <> "."
+            ,"It","is","much","more","reliable","to","add","dependencies","with",D.green "fmn install" <> "."
             ]
         , D.reflow $
             "Please ask for help on the community forums if you try those paths and are still\
@@ -1424,8 +1425,7 @@ toDetailsReport details =
                 \ trying to build again. That will work if some cached files got corrupted\
                 \ somehow."
             , D.reflow $
-                "If that does not work, go to https://elm-lang.org/community and ask for\
-                \ help. This is a weird case!"
+                "If that does not work, report it " ++ reportWhere ++ ". This is a weird case!"
             ]
 
         d:_ ->
@@ -1441,6 +1441,9 @@ toDetailsReport details =
                     "Packages carrying C are not supported yet. Only the project itself can list\
                     \ C sources and libraries for now."
                 ]
+
+            BD_Fmn pkg vsn problem ->
+              FmnPackage.toReport pkg vsn problem
 
             BD_Surrogate pkg vsn name (Report.Report title _ _ message) ->
               Help.docReport title Nothing
@@ -1484,6 +1487,7 @@ toBadDepRank badDep =
     BD_BadBuild _ _ _ -> 1
     BD_CarriesC _ _ -> 2
     BD_Surrogate _ _ _ _ -> 0
+    BD_Fmn _ _ _ -> 0
 
 
 
@@ -1609,10 +1613,10 @@ toHttpErrorReport title err context =
         [ D.reflow $ "But my HTTP library is saying this is not a valid URL. It is saying:"
         , D.indent 4 $ D.fromChars reason
         , D.reflow $
-            "This may indicate that there is some problem in the compiler, so please open an\
-            \ issue at https://github.com/elm/compiler/issues listing your operating system, Elm\
-            \ version, the command you ran, the terminal output, and any additional information\
-            \ that might help others reproduce the error."
+            "This may indicate that there is some problem in the compiler, so please report it\
+            \ " ++ reportWhere ++ ", listing your operating system, Firmiana version, the\
+            \ command you ran, the terminal output, and any additional information that might\
+            \ help others reproduce the error."
         ]
 
     Http.BadHttp url httpExceptionContent ->
@@ -1629,9 +1633,9 @@ toHttpErrorReport title err context =
             , D.reflow $
                 "This may mean some online endpoint changed in an unexpected way, so if does not\
                 \ seem like something on your side is causing this (e.g. firewall) please report\
-                \ this to https://github.com/elm/compiler/issues with your operating system, Elm\
-                \ version, the command you ran, the terminal output, and any additional information\
-                \ that can help others reproduce the error!"
+                \ this " ++ reportWhere ++ ", with your operating system, Firmiana version,\
+                \ the command you ran, the terminal output, and any additional information that\
+                \ can help others reproduce the error!"
             ]
 
         HTTP.TooManyRedirects responses ->
@@ -1715,8 +1719,8 @@ makeToReport make =
 
     MakeNoOutline ->
       Help.report "NO elm.json FILE" Nothing
-        "It looks like you are starting a new Elm project. Very exciting! Try running:"
-        [ D.indent 4 $ D.green $ "elm init"
+        "It looks like you are starting a new Firmiana project. Very exciting! Try running:"
+        [ D.indent 4 $ D.green $ "fmn init"
         , D.reflow $
             "It will help you get set up. It is really simple!"
         ]
@@ -1741,8 +1745,8 @@ makeToReport make =
       Help.report "NO INPUT" Nothing
         "What should I make though? I need specific files like:"
         [ D.vcat
-            [ D.indent 4 $ D.green "elm make src/Main.elm"
-            , D.indent 4 $ D.green "elm make src/This.elm src/That.elm"
+            [ D.indent 4 $ D.green "fmn make src/Main.elm"
+            , D.indent 4 $ D.green "fmn make src/This.elm src/That.elm"
             ]
         , D.reflow $
             "I recommend reading through https://guide.elm-lang.org for guidance on what to\
@@ -1753,8 +1757,8 @@ makeToReport make =
       Help.report "NO INPUT" Nothing
         "What should I make though? I need specific files like:"
         [ D.vcat
-            [ D.indent 4 $ D.green "elm make src/Main.elm"
-            , D.indent 4 $ D.green "elm make src/This.elm src/That.elm"
+            [ D.indent 4 $ D.green "fmn make src/Main.elm"
+            , D.indent 4 $ D.green "fmn make src/This.elm src/That.elm"
             ]
         , D.reflow $
             "You can also entries to the \"exposed-modules\" list in your elm.json file, and\
@@ -2086,7 +2090,7 @@ toGenerateReport problem =
         , D.reflow
             "The C output compiles every use for its own types, so it calls the attached functions directly.\
             \ Compile with an output file that ends in `.c`:"
-        , D.indent 4 $ D.green "elm make src/Main.elm --output=main.c"
+        , D.indent 4 $ D.green "fmn make src/Main.fmn --output=main.c"
         ]
 
     GenerateCFfi externs ->
@@ -2106,7 +2110,7 @@ toGenerateReport problem =
         , D.reflow
             "The JavaScript output does not support derived attached functions yet. Compile with an output file\
             \ that ends in `.c`:"
-        , D.indent 4 $ D.green "elm make src/Main.elm --output=main.c"
+        , D.indent 4 $ D.green "fmn make src/Main.fmn --output=main.c"
         ]
 
     GenerateCannotOptimizeDebugValues m ms ->
@@ -2166,7 +2170,7 @@ reactorToReport problem =
     ReactorNoOutline ->
       Help.report "NEW PROJECT?" Nothing
         "Are you trying to start a new project? Try this command in the terminal:"
-        [ D.indent 4 $ D.green "elm init"
+        [ D.indent 4 $ D.green "fmn init"
         , D.reflow "It will help you get started!"
         ]
 

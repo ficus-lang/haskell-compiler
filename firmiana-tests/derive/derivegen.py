@@ -392,7 +392,7 @@ bad("cannot-several", "CANNOT DERIVE", "type Handler = Handler (Int -> Int) wher
 bad("non-enumeration", "DERIVE ON NON-ENUMERATION", "type Shape = Dot | Circle Float where derive minValue, succ", "Circle")
 bad("non-enumeration-record", "DERIVE ON NON-ENUMERATION", "type Shape = Shape { r : Float } where derive enumerate", "Shape")
 # the implicit import of Json.Encode points at `encode` in the derive line; Elm's own report is clear enough (A4a)
-bad("json-not-direct", "MODULE NOT FOUND", "type Color = Red | Blue where derive encode", "elm install elm/json")
+bad("json-not-direct", "MODULE NOT FOUND", "type Color = Red | Blue where derive encode", "fmn install elm/json")
 
 
 def write():

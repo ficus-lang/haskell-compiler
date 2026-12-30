@@ -20,15 +20,15 @@ TESTS_DIR = os.path.dirname(HERE)
 T1A = os.path.join(TESTS_DIR, "t1a")
 T1C2 = os.path.join(TESTS_DIR, "t1c2")
 RT = os.path.join(TESTS_DIR, "..", "..", "targets", "c")
-CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]
+CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
+CAP = [CAPPED, "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]
 SAN = ["-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-DFMN_NO_POOL"]
 TSAN = ["-O1", "-g", "-fsanitize=thread"]
 ENV = {"TZ": "UTC"}
 T1A_NAMES = ["T1aOrder", "T1aMailbox", "T1aKill", "T1aFailed", "T1aDeadlock", "T1aMany", "T1aChannel", "T1aChanDrop", "T1aWithin", "T1aOwner"]
 C2_NAMES = sorted(os.path.basename(f)[:-4] for f in glob.glob(os.path.join(T1C2, "src", "*.fmn")))
 C3_NAMES = sorted(os.path.basename(f)[:-4] for f in glob.glob(os.path.join(HERE, "src", "*.fmn")))
-# the cases whose stdout order depends on how the threads interleave the domains (several domains log): compared as a multiset of lines
-INTERLEAVED = {"T1aDeadlock", "T1aKill", "T1aMailbox", "T1aOrder", "T1c2Lazy", "T1c2Move"}
+from interleaved import INTERLEAVED      # the cases compared as a multiset of lines
 WORKERS = [1, 2, 8]
 
 

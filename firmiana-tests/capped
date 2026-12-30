@@ -1,0 +1,18 @@
+#!/bin/sh
+# capped --user --scope [-q] [-p NAME=VALUE]... [--] COMMAND...   (systemd-run's call form, for the tests)
+# With a systemd user manager: exactly that systemd-run call, so COMMAND has its memory cap.  Without one (macOS, a
+# container, a system without systemd) COMMAND runs with NO cap; the tests keep their own time limits.  Silent either way:
+# the tests compare what COMMAND writes.  FIRMIANA_NO_SCOPE=1 takes the second way.
+if [ -z "$FIRMIANA_NO_SCOPE" ] && [ -S "${XDG_RUNTIME_DIR:-/nonexistent}/systemd/private" ] && command -v systemd-run >/dev/null 2>&1; then
+  exec systemd-run "$@"
+fi
+while [ $# -gt 0 ]; do
+  case $1 in
+    --user|--scope|-q|--quiet) shift ;;
+    -p) shift 2 ;;
+    --) shift; break ;;
+    -*) echo "capped: unknown option $1" >&2; exit 2 ;;
+    *) break ;;
+  esac
+done
+exec "$@"

@@ -18,8 +18,9 @@ import attach, mkhome
 
 ROOT = attach.ROOT
 RT = os.path.join(ROOT, "targets", "c")
+CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
 # compiled programs run under a memory cap (systemd-run --user --scope, when there is one)
-CAP = ["systemd-run", "--user", "--scope", "--quiet", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"] if shutil.which("systemd-run") else []
+CAP = [CAPPED, "--user", "--scope", "--quiet", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]
 
 
 def setup(src, dst):

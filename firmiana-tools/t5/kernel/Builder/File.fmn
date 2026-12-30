@@ -168,7 +168,7 @@ readBytes decoder path =
                                  , "| Corrupt File: " ++ path
                                  , "| Error when expecting: " ++ t
                                  , "|"
-                                 , "| Please report this to https://github.com/elm/compiler/issues"
+                                 , "| Please report this as README-TESTERS.md says."
                                  , "| Trying to continue anyway."
                                  , "+-------------------------------------------------------------------------------"
                                  ]

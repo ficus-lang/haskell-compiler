@@ -10,7 +10,7 @@ module Iter exposing
     --}VECTOR
     )
 
-{-| Ficcus ITER-a (docs/ITER-DESIGN.md): iterators. An `Iter s a` is a recipe for a sequence: a first state, the number of
+{-| Firmiana ITER-a (docs/ITER-DESIGN.md): iterators. An `Iter s a` is a recipe for a sequence: a first state, the number of
 elements when it is known, and the step from a state to the next element. Nothing is computed or kept until a consumer
 (`foldl`, `toList`, ...) runs the steps; each traversal runs them again.
 

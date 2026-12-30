@@ -15,6 +15,8 @@ systemd-run (MemoryMax=10G, no swap) with a time limit; a run that passes the li
 
   python3 firmiana-tests/t1c3r/run.py --elm B --elm-home H [--runs 10] [--only a,b] [--fixed] [--no-tsan] [--no-asan] [--keep DIR]"""
 import argparse, os, re, shutil, signal, subprocess, sys, tempfile, time
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import nocore
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 NAME = "t1c3r"; AFTER = None             # firmiana-tests/t1c4/run.py: its own cases and checks in this loop
@@ -143,18 +145,13 @@ def late_headers(c):
     return ["no exit macro"] if not mark else sorted(inc(b) - inc(a))
 
 
-def no_core():
-    import resource
-    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))            # a crash is a result here, not a core file to keep
-
-
 def execute(exe, env, limit, feed=False):
     """one run under the cap: (code or None for a hang, stdout, stderr, seconds). feed: True a slow producer on stdin, "hold" an open
     stdin that stays silent, "stuck" no stdin and a stdout that nobody reads"""
     t0 = time.time()
     p = subprocess.Popen(CAP + [exe], stdin=subprocess.PIPE if feed and feed != "stuck" else subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                          bufsize=0,          # stdin unbuffered: nothing is left to flush into a closed pipe
-                         env=dict(os.environ, **ENV, **env), start_new_session=True, preexec_fn=no_core)
+                         env=dict(os.environ, **ENV, **env), start_new_session=True, preexec_fn=nocore.limit)
     if feed == "stuck":
         try: p.wait(timeout=limit)
         except subprocess.TimeoutExpired: return _kill(p, exe, t0)

@@ -10,6 +10,10 @@ module Firmiana.Mono.Eval.Charge
 -- worst case. `==`, compare and the sorts: the strings (bytes / 16) and the elements of the lists and vectors compared, and
 -- one for each tuple, record and constructor with fields, so that a value which shares its parts many times over is charged
 -- for every visit; the walk stops once it passes the budget of a value.
+--
+-- CTE-COST (docs/notes/CTE-COST.md): a kernel name is a long string with a shared prefix, so the evaluator looks at the arguments
+-- before it compares names: here and in `kernel` of Firmiana.Mono.Eval. Arguments that hold nothing to read cost nothing,
+-- whatever the kernel.
 
 
 import qualified Data.Map.Strict as Map
@@ -20,8 +24,19 @@ import Firmiana.Mono.Eval.Value
 -- | `cap`: the steps of a value (a charge above it is not counted further)
 readCost :: Int -> String -> [Value] -> Int
 readCost cap name args =
-  if name `elem` comparisons then weigh cap args 0 else sum (map argument args) `quot` 16 + search
+  if all nothingToRead args then 0
+  else if name `elem` comparisons then weigh cap args 0 else sum (map argument args) `quot` 16 + search
   where
+    nothingToRead a =
+      case a of
+        VInt _ -> True
+        VFloat _ -> True
+        VChar _ -> True
+        VBool _ -> True
+        VUnit -> True
+        VCtor _ _ [] -> True
+        VClo _ _ _ -> True
+        _ -> False
     argument a =
       case a of
         VStr s -> length s

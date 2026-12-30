@@ -18,10 +18,12 @@ extra-source-files:
 name: elm
 version: 0.19.3
 
-homepage: https://elm-lang.org
-author: Evan Czaplicki
-maintainer: info@elm-lang.org
-copyright: Copyright (c) 2011-present, Evan Czaplicki
+homepage: https://firmiana-lang.org
+author: Evan Czaplicki, William Gordon Goodsman (AKA GordonBGood)
+maintainer: https://github.com/firmiana-lang
+copyright:
+    Copyright 2026-present William Gordon Goodsman (AKA GordonBGood),
+    Copyright 2012-present Evan Czaplicki
 license: BSD-3-Clause
 license-file: LICENSE
 
@@ -181,6 +183,8 @@ executable fmn
         Run
         -- T5-E1: the main of the translated compiler (make and init); not called here
         SelfMain
+        -- PG-SMALL: the main of the online playground's WASM compiler; not called here
+        PageMain
         -- TEST-1: `fmn test`
         FirmianaTest
         FirmianaTest.Expect
@@ -214,6 +218,7 @@ executable fmn
         Http
         Reporting
         Reporting.Exit
+        Reporting.Exit.FmnPackage
         Reporting.Exit.Help
         Reporting.Task
         Root
@@ -321,6 +326,7 @@ executable fmn
         Firmiana.RegistryFile
         Firmiana.IfaceMark
         Firmiana.ElmStrict
+        Firmiana.FmnPackage
         Firmiana.IterOverlay
         Firmiana.ParserCompat
         Firmiana.CorePackages
@@ -539,6 +545,8 @@ executable fmn
         Firmiana.Lock
         Firmiana.GitPolicy
         Firmiana.GitProblem
+        Firmiana.ReportTo
+        Firmiana.KeepJson
         Firmiana.GitPackages
         Firmiana.JsonMode
         Firmiana.Mono.Overlay

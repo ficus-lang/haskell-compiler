@@ -44,15 +44,15 @@ question =
   D.stack
     [ D.fillSep
         ["Hello!"
-        ,"Elm","projects","always","start","with","an",D.green "elm.json","file."
+        ,"Firmiana","projects","always","start","with","an",D.green "elm.json","file."
         ,"I","can","create","them!"
         ]
     , D.reflow
-        "Now you may be wondering, what will be in this file? How do I add Elm files to\
+        "Now you may be wondering, what will be in this file? How do I add Firmiana files to\
         \ my project? How do I see it in the browser? How will my code grow? Do I need\
         \ more directories? What about tests? Etc."
     , D.fillSep
-        ["Check","out",D.cyan (D.fromChars (D.makeLink "init"))
+        ["Check","out",D.cyan "<https://firmiana-lang.org/guide/01-quickstart#start-a-project>"
         ,"for","all","the","answers!"
         ]
     , "Knowing all that, would you like me to create an elm.json file now? [Y/n]: "

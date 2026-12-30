@@ -6,8 +6,8 @@
 # the Firmiana page sieve before (countsplit -s) and with kept state (-k), and the same with the C kernels put in (kk).
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd); R=$(cd "$HERE/../.." && pwd); W=$(dirname "$R"); P=$W/bench/ref/primes/bin
-export CLAUDE_CODE_TMPDIR=/home/gordon/claude-tmp
-S=${S:-$(mktemp -d /home/gordon/claude-tmp/sieve-state.XXXXXX)}; mkdir -p "$S"
+export CLAUDE_CODE_TMPDIR="$HOME/claude-tmp"
+S=${S:-$(mktemp -d "$HOME/claude-tmp/sieve-state.XXXXXX")}; mkdir -p "$S"
 if [ -n "${DRY:-}" ]; then O=$S/results; ROUNDS=1
   C1=100000000; CN1=5761455; C2=1000000000; CN2=50847534
 else O=$W/results/sieve-state; ROUNDS=3

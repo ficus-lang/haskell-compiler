@@ -6,7 +6,7 @@
  * count was below zero (wrapped: a worker frees what others made) is no peak and is dropped (FMN_MT_PEAK_OK). */
 #define FMN_MT_PEAK_OK(x) ((x) < ((size_t)-1) / 2)
 #ifdef FMN_COUNTING                                      /* RT-PERF2 3: see fmn_rt.h */
-static FMN_TLS size_t fmn_live_objects, fmn_total_allocs;
+static FMN_TLS FMN_UNUSED size_t fmn_live_objects, fmn_total_allocs;
 #endif
 #ifdef FMN_STATS
 static FMN_TLS size_t fmn_n_dup, fmn_n_drop, fmn_n_free_slow, fmn_n_reuse_hit, fmn_n_reuse_miss, fmn_peak_live;

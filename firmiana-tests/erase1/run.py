@@ -23,7 +23,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); import gen  # noqa: E402
 WS = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 RUN3 = os.path.join(HERE, "..", "effects3", "ref", "run3.js")
-CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "--", "timeout", "300"]
+CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
+CAP = [CAPPED, "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "--", "timeout", "300"]
 BASE = ["-std=c99", "-ffp-contract=off", "-I", os.path.join(WS, "targets", "c")]
 SAN = ["-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-DFMN_NO_POOL", "-DFMN_CHECK", "-DFMN_STATS", "-w"]
 WARN = ["-O2", "-Wall", "-Wextra", "-pedantic", "-Wno-unused-function",

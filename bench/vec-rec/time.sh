@@ -8,7 +8,7 @@ K=${K:-24}; ONLY=${ONLY:-n-body units inner lisp calc unify parse_json}
 R=$(cd "$(dirname "$0")/../.." && pwd); W=$(dirname "$R")
 case ${BIN:=elmficVECREC} in /*) ;; *) BIN=$W/bin/$BIN;; esac
 case ${BASE:=elmficCS9} in /*) ;; *) BASE=$W/bin/$BASE;; esac
-OUT=${OUT:-/home/gordon/claude-tmp/vecrec-time}; IN=$W/bench/ref/morphic/src/samples/sample-input
+OUT=${OUT:-$HOME/claude-tmp/vecrec-time}; IN=$W/bench/ref/morphic/src/samples/sample-input
 CAP="systemd-run --user --scope -q -p MemoryMax=10G -p MemorySwapMax=0 -- timeout"
 die() { echo "FAIL time.sh: $*"; exit 1; }
 rm -rf "$OUT"; mkdir -p "$OUT/x" || exit 1

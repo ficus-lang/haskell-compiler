@@ -12,5 +12,5 @@ Package names always include the name of the author, so I am expecting to see
 dependencies like "mdgriffith/elm-ui" and "Microsoft/elm-json-tree-view".
 
 I generally recommend finding the package you want on the package website, and
-installing it with the elm install command!
+installing it with the fmn install command!
 

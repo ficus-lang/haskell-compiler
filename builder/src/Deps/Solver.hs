@@ -31,6 +31,7 @@ import qualified Elm.Constraint as C
 import qualified Elm.Package as Pkg
 import qualified Elm.Outline as Outline
 import qualified Elm.Version as V
+import qualified Firmiana.KeepJson as KeepJson
 import qualified File
 import qualified Firmiana.Flags as Flags
 import qualified Http
@@ -171,10 +172,13 @@ addToApp cache connection registry pkg outline@(Outline.AppOutline _ _ direct in
 
 
 toApp :: State -> Pkg.Name -> Outline.AppOutline -> Map.Map Pkg.Name V.Version -> Map.Map Pkg.Name V.Version -> AppSolution
-toApp (State _ _ _ constraints) pkg (Outline.AppOutline elm srcDirs direct _ testDirect _) old new =
+toApp (State _ _ _ constraints) pkg (Outline.AppOutline elm srcDirs direct indirect testDirect _) old solved =
   let
+    new = KeepJson.solution (Map.union direct indirect) solved
+    -- INTEG-40: an indirect elm/json stays indirect, needed or not
+    json = Map.intersection new (Map.intersection indirect (Map.singleton Pkg.json ()))
     d   = Map.intersection new (Map.insert pkg V.one direct)
-    i   = Map.difference (getTransitive constraints new (Map.toList d) Map.empty) d
+    i   = Map.difference (Map.union (getTransitive constraints new (Map.toList d) Map.empty) json) d
     td  = Map.intersection new (Map.delete pkg testDirect)
     ti  = Map.difference new (Map.unions [d,i,td])
   in

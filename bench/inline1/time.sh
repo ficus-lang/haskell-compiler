@@ -8,7 +8,7 @@ K=${K:-24}; ONLY=${ONLY:-reverse-complement map-table text_stats deriv pagesieve
 RULE=" calc calc-adapted parse_json parse_json-adapted unify "
 R=$(cd "$(dirname "$0")/../.." && pwd); W=$(dirname "$R")
 case ${BIN:=elmficINLINE1} in /*) ;; *) BIN=$W/bin/$BIN;; esac
-OUT=${OUT:-/home/gordon/claude-tmp/inline1-time}
+OUT=${OUT:-$HOME/claude-tmp/inline1-time}
 CAP="systemd-run --user --scope -q -p MemoryMax=10G -p MemorySwapMax=0 -- timeout"
 die() { echo "FAIL time.sh: $*"; exit 1; }
 rm -rf "$OUT"; mkdir -p "$OUT/x" || exit 1

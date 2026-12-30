@@ -18,7 +18,8 @@ WS = os.path.dirname(REPO)
 RT = os.path.join(WS, "targets", "c")
 DRIVE = os.path.join(REPO, "firmiana-tools", "dom", "drive.mjs")
 STATIC = ["CustomStyle", "CustomStyles", "TextContentProp", "Props", "Forms"]      # static Html mains (pkgfix/static)
-CAP = ["systemd-run", "--user", "--scope", "--quiet", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"] if shutil.which("systemd-run") else []
+CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
+CAP = [CAPPED, "--user", "--scope", "--quiet", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]
 SAN = ["-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-DFMN_NO_POOL", "-DFMN_STATS"]
 PROGRAMS = ["AtMost", "Unclosed", "NotNestable", "Comments", "Closed", "BadUtf8"]
 

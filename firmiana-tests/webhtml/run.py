@@ -37,8 +37,9 @@ INFLATE = ["BEBasic", "BEDecode", "BApp"]
 SIZES = ["BEBasic", "BDoc", "BApp"]
 
 
+CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
 # compiled test programs run with a memory cap (systemd-run --user --scope, when there is one), so a runaway cannot take the machine
-CAP = ["systemd-run", "--user", "--scope", "--quiet", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"] if shutil.which("systemd-run") else []
+CAP = [CAPPED, "--user", "--scope", "--quiet", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]
 
 
 def sh(cmd, cwd, env=None, timeout=600):

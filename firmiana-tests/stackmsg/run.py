@@ -11,9 +11,12 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True
 sys.path.insert(0, HERE)
-import splice
+sys.path.append(os.path.dirname(HERE))
+import nocore, splice
+nocore.limit()
 RUNTIME = os.path.join(splice.REPO, "runtime")
-CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]
+CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
+CAP = [CAPPED, "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]
 TEXT, HINT = b"This program ran out of stack", b"--optimize"
 MESSAGE, CRASH, FINE = "message", "crash", "fine"
 STD = ["-std=c99", "-ffp-contract=off"]
@@ -32,7 +35,7 @@ def sh(args, **kw):
     if r.returncode != 0: raise SystemExit("stackmsg: %s\n%s" % (" ".join(args), (r.stdout + r.stderr).decode(errors="replace")[-3000:]))
 
 
-def run(cmd, env=None, pre="ulimit -c 0; "):
+def run(cmd, env=None, pre=""):
     e = dict(os.environ, **(env or {}))
     r = subprocess.run(CAP + ["timeout", "120", "sh", "-c", pre + '"$@"; exit $?', "sh"] + cmd, env=e, capture_output=True)
     return r.returncode, r.stdout, r.stderr
@@ -55,7 +58,7 @@ def jobs(js):                                                 # two at a time
 def probes(work):
     P = os.path.join(HERE, "probe.c")
     js = []
-    def add(name, cc, modes, env=None, pre="ulimit -c 0; ", **kw):
+    def add(name, cc, modes, env=None, pre="", **kw):
         exe = os.path.join(work, "probe-" + name)
         sh(cc + ["-I", RUNTIME, P, "-o", exe, "-lm", "-lpthread"])
         for m, want in modes: js.append(("probe %s %s" % (name, m), ([exe] + m.split(), env, pre), want, dict(kw, hint=kw.get("hint", False) and want == MESSAGE)))
@@ -66,7 +69,7 @@ def probes(work):
     g = ["gcc", "-O2"] + STD
     add("dev", g + ["-DFMN_DEV"], [("deep", MESSAGE), ("null", CRASH)], hint=True)
     add("1mb", g + ["-DFMN_STACK_MB=1"], [("deep", MESSAGE), ("wide", MESSAGE), ("null", CRASH)])
-    add("first-thread", g + ["-DFMN_NO_BIG_STACK"], [("deep", MESSAGE), ("wide", MESSAGE), ("null", CRASH)], pre="ulimit -c 0; ulimit -s 8192; ")
+    add("first-thread", g + ["-DFMN_NO_BIG_STACK"], [("deep", MESSAGE), ("wide", MESSAGE), ("null", CRASH)], pre="ulimit -s 8192; ")
     add("off", g + ["-DFMN_NO_STACK_MSG", "-D_GNU_SOURCE"], [("deep", CRASH)])
     jobs(js)
     exe = os.path.join(work, "probe-asan")
@@ -129,7 +132,7 @@ def linux(a, work, env):
             js += [("%s %s mode %s" % (n, name, m), ([exe], {"SM_MODE": m, "FMN_WORKERS": "2"}), w, {}) for m, w in modes]
     if "gui" in a.part:
         rx = gui(a, work, env, "native", "gcc", "-lm -lpthread")
-        js += [("DeepRx %s" % " ".join("%s=%s" % kv for kv in e.items()), ([rx], e, "ulimit -c 0; ulimit -s 8192; "), w, {}) for e, w in RX]
+        js += [("DeepRx %s" % " ".join("%s=%s" % kv for kv in e.items()), ([rx], e, "ulimit -s 8192; "), w, {}) for e, w in RX]
     jobs(js)
 
 

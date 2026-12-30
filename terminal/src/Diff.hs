@@ -28,6 +28,7 @@ import qualified Elm.Outline as Outline
 import qualified Elm.Package as Pkg
 import qualified Elm.Version as V
 import qualified Http
+import qualified Make
 import qualified Reporting
 import Reporting.Doc ((<+>))
 import qualified Reporting.Doc as D
@@ -178,7 +179,8 @@ generateDocs (Env maybeRoot _ _ _) =
     Just root ->
       Task.eio id $ R.withRootLock root $ \writer stuff ->
       Task.run $
-      do  details <- Task.eio Exit.DiffBadDetails $ Details.load writer Reporting.silent root stuff
+      do  Task.io (Make.writePackageOverlays root)     -- PKG-FMN
+          details <- Task.eio Exit.DiffBadDetails $ Details.load writer Reporting.silent root stuff
           case Details._outline details of
             Details.ValidApp _ ->
               Task.throw $ Exit.DiffApplication

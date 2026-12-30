@@ -20,7 +20,8 @@ import argparse, json, os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 WS = os.path.dirname(REPO)
-CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "timeout", "-k", "5", "900"]
+CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "capped")
+CAP = [CAPPED, "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "timeout", "-k", "5", "900"]
 SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g"]
 BROKEN = ["KStale", "KLazyMove", "KLazyRoot"]
 CASES = {"KFuzz": (1, 300, 40), "KStale": (1, 1, 1), "KLazyMove": (1, 1, 1), "KLazyRoot": (1, 1, 1), "KProto": (1, 100, 20)}     # first seed, seeds, native ones

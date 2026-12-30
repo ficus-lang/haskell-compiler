@@ -1,6 +1,6 @@
 module LList exposing (LList(..), fromIter, toIter)
 
-{-| Ficcus ITER-f (docs/ITER-DESIGN.md section 5): the bridge between `Iter` (a recipe, run again by each traversal) and `Lazy`
+{-| Firmiana ITER-f (docs/ITER-DESIGN.md section 5): the bridge between `Iter` (a recipe, run again by each traversal) and `Lazy`
 (a value computed once and shared). An `LList a` is a lazy list: the head of a cell is a value, the rest is a `Lazy` cell, so the
 elements are computed on demand and kept, and any number of readers (or traversals) share them.
 

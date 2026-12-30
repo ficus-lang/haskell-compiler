@@ -78,7 +78,7 @@ publish =
             "Part of what makes Firmiana great is the packages ecosystem. The fact that\
             \ there is usually one option (usually very well done) makes it way\
             \ easier to pick packages and become productive. So having a million\
-            \ packages would be a failure in Elm. We do not need twenty of\
+            \ packages would be a failure in Firmiana. We do not need twenty of\
             \ everything, all coded in a single weekend."
         , reflow
             "So as community members gain wisdom through experience, we want\

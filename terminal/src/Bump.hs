@@ -21,6 +21,7 @@ import qualified Elm.Magnitude as M
 import qualified Elm.Outline as Outline
 import qualified Elm.Version as V
 import qualified Http
+import qualified Make
 import Reporting.Doc ((<+>))
 import qualified Reporting
 import qualified Reporting.Doc as D
@@ -130,14 +131,15 @@ suggestVersion writer (Env root stuff cache manager _ outline@(Outline.PkgOutlin
           mag = D.fromChars $ M.toChars (Diff.toMagnitude changes)
         in
         "Based on your new API, this should be a" <+> D.green mag <+> "change (" <> old <> " => " <> new <> ")\n"
-        <> "Bail out of this command and run 'elm diff' for a full explanation.\n"
+        <> "Bail out of this command and run 'fmn diff' for a full explanation.\n"
         <> "\n"
         <> "Should I perform the update (" <> old <> " => " <> new <> ") in elm.json? [Y/n] "
 
 
 generateDocs :: File.Writer R.PROJECT -> R.Root -> R.Stuff -> Outline.PkgOutline -> Task.Task Exit.Bump Docs.Documentation
 generateDocs writer root stuff (Outline.PkgOutline _ _ _ _ exposed _ _ _) =
-  do  details <-
+  do  Task.io (Make.writePackageOverlays root)     -- PKG-FMN
+      details <-
         Task.eio Exit.BumpBadDetails $
           Details.load writer Reporting.silent root stuff
 

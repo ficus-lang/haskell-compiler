@@ -35,6 +35,7 @@ import qualified Develop
 import qualified Diff
 import qualified FirmianaTest
 import qualified GuiApp
+import Firmiana.ReportTo (reportWhere)
 import qualified GuiCmd
 import qualified Init
 import qualified InitFiles
@@ -65,7 +66,7 @@ intro =
     , P.black (P.text Dist.firmianaVersionText)
     , ""
     , P.black "-------------------------------------------------------------------------------"
-    , P.black "I highly recommend working through <https://guide.elm-lang.org> to get started."
+    , P.black "I highly recommend working through <https://firmiana-lang.org/guide/01-quickstart> to get started."
     , P.black "It teaches many important concepts, including how to use `fmn` in the terminal."
     , P.black "-------------------------------------------------------------------------------"
     ]
@@ -74,7 +75,7 @@ intro =
 outro :: P.Doc
 outro =
   P.fillSep $ map P.text $ words $
-    "This is a private pre-release: report problems as README-TESTERS.md says. Firmiana is\
+    "This is a private pre-release: report problems " ++ reportWhere ++ ". Firmiana is\
     \ based on Elm 0.19.3, so the Elm guide and the Elm community are good places to learn."
 
 
@@ -95,7 +96,7 @@ init =
     example =
       reflow
         "It will ask permission to create an elm.json file, the one thing common\
-        \ to all Elm projects. It also provides a link explaining what to do from there.\
+        \ to all Firmiana projects. It also provides a link explaining what to do from there.\
         \ Firmiana: an application also gets src/Main.fmn, a small working program, and a .gitignore."
 
     initFlags =
@@ -385,9 +386,8 @@ repl =
 
     example =
       reflow
-        "Start working through <https://guide.elm-lang.org> to learn how to use this!\
-        \ It has a whole chapter that uses the REPL for everything, so that is probably\
-        \ the quickest way to get started."
+        "Type an expression to see its value and its type, or define something and use it\
+        \ on the next line. Type `:help` to see the commands."
 
     replFlags =
       flags Repl.Flags

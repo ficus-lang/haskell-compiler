@@ -41,6 +41,9 @@ firmiana-tests/longnames/** : longnames
 .gitignore **/.gitignore : -
 # T5-harness: the translator and its differential harness (the compiler's own modules take every step, this one included)
 # WIN-D4b2: the server's own test first; the kernel's other modules are below it too
+# PKG-FMN: packages with .fmn modules; fmnpkgcmds.py is also a part of e1smoke (step fixedpoint, part gitpkg)
+firmiana-tests/t5/fmnpkgcmds.py firmiana-tests/t5/fmnpkg/** : fmnpkgcmds fixedpoint
+builder/src/Firmiana/FmnPackage.hs builder/src/Reporting/Exit/FmnPackage.hs : fmnpkgcmds gitpkgcmds publishcmds t5 fixedpoint
 firmiana-tests/t5/serve.py firmiana-tests/t5/serve/** : t5serve
 # WIN-D4b3: reactor in both compilers: the rules (Develop.Rules), Snap (Develop.Serve; the twins are in firmiana-tools/t5/kernel), the index;
 # reactorcmds.py is a part of e1smoke (step fixedpoint), which also compares the Haskell reactor with Elm's
@@ -51,6 +54,7 @@ terminal/src/Playground.hs terminal/src/Playground/** : playground t5 t5serve
 # PG-6: the online playground (build scripts, page, package bundles): step pgpkgs builds the WASM compiler and every bundle
 firmiana-tools/pg/local/** : playground t5 t5serve pgpkgs
 firmiana-tools/pg/** firmiana-tests/pg/** : pgwasm pgpkgs
+terminal/src/PageMain.hs : t5 pgwasm pgpkgs     # PG-SMALL: the main of the page's compiler
 firmiana-tests/playground/help_check.py : help
 firmiana-tools/pg/page/test/pg_pkg_test.mjs : playground
 # the command list and its routing: the front end's set, help kept
@@ -134,6 +138,7 @@ terminal/src/GuiCmd.hs firmiana-tests/guicmd/** : gui-cmd     # G1: fmn gui run 
 terminal/src/Publish.hs terminal/src/PublishGuard.hs terminal/src/PublishGit.hs firmiana-tests/t5/publishcmds.py : publishcmds     # PUB-0: publish, the parts that need no upload
 # REG-R1: git installs with firmiana.lock (docs/notes/REGISTRY.md); gitpkgcmds.py is also a part of e1smoke (step fixedpoint) and of winsmoke (step winself)
 builder/src/Firmiana/TreeHash.hs builder/src/Firmiana/GitSource.hs builder/src/Firmiana/Lock.hs builder/src/Firmiana/GitProblem.hs builder/src/Firmiana/GitPackages.hs builder/src/Firmiana/GitPolicy.hs terminal/src/GitCommands.hs terminal/src/Install.hs firmiana-tests/t5/gitpkgcmds.py : gitpkgcmds t5 fixedpoint winself
+builder/src/Firmiana/KeepJson.hs : fmnpkgcmds gitpkgcmds publishcmds t5 fixedpoint
 # WIN-D4c: ExecHost is a child process on Windows (firmiana-tools/t5/kernel/Terminal/ExecHost.fmn), Diff gives the registry lock back; wingui.py is a part of winsmoke
 terminal/src/ExecHost.hs terminal/src/Diff.hs : gui-cmd t5 winself
 # WIN-D4b1: repl in the self-hosted compiler: ReplInput (Haskeline.IO; plain twin), ReplEval (a child process), t5_repl.c; replcmds.py and the pseudo-terminal test are parts of e1smoke (step fixedpoint)
@@ -195,6 +200,8 @@ firmiana-tests/corepkg-la/** : corepkg-la
 firmiana-tests/elmmode/** : elmmode
 firmiana-tests/dx0/** : dx0
 firmiana-tests/w64lit/** : w64lit     # W64-LIT
+firmiana-tests/crashes.py : csplit     # INTEG-40B
+firmiana-tests/nocore.py : allocsize stackmsg wasm t5 t1c4 t1c4r mtf1 mtf2     # INTEG-40B
 firmiana-tests/alloc-review/** : allocsize     # ALLOC-FIX; run.py and progs.py are run by hand
 firmiana-tests/sized/** : sized-fuzz
 firmiana-tests/g30/** : g30 attach attach-wasm     # G30: run.py, and gen_cases.py writes attach cases
@@ -267,6 +274,7 @@ firmiana-tests/effects_e3.py : effects-e3
 firmiana-tests/effects3/** : effects-e3 t1a e2review t1c2
 firmiana-tests/t1a/** : t1a t1c2 t1c3
 firmiana-tests/t1c2/** : t1c2 t1c3
+firmiana-tests/t1c3/interleaved.py : t1c3 csplit
 firmiana-tests/t1c3/** : t1c3
 firmiana-tests/t1c3r/run.py : t1c4 t1c4r mtf1 mtf2     # t1c4/run.py, t1c4r/run.py, mtf1/run.py and mtf2/run.py run their cases in this loop
 firmiana-tests/mtf1/** : mtf1 mtf2     # MT-F1; mtf2/run.py loads mtf1/run.py

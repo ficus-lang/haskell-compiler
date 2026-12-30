@@ -26,7 +26,8 @@ sys.path.insert(0, os.path.join(HERE, "..", "hostrx"))
 import ffi_cases
 import run as HR
 
-CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--"]
+CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
+CAP = [CAPPED, "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--"]
 ASAN = ["-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined"]
 FLAV = {"asan": ASAN + ["-DFMN_STATS"], "rel": ASAN, "tsan": ["-g", "-fsanitize=thread", "-DFMN_STATS"]}
 START0 = "start 0 null http://localhost/\nframe\ndom on\n"                      # GrIo: no flags

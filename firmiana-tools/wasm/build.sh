@@ -26,7 +26,7 @@ mkdir -p "$W/src" "$W/out"
 # Flags. -nodefaultlibs: clang's wasm32-wasi driver always links libclang_rt.builtins.a, which this toolchain lacks;
 # these programs reference no builtin (checked with a bare wasm-ld link), so libc and libm are given by hand.
 # --stack-first: clang 17 does not pass it; without it a stack overflow silently overwrites static data, with it it traps.
-CFLAGS="-std=c99 -O2 -ffp-contract=off -fno-math-errno"
+CFLAGS="-std=c99 -O2 -ffp-contract=off -fno-math-errno -fno-strict-aliasing"
 WFLAGS="--target=wasm32-wasi --sysroot=$SR -DFMN_NO_BIG_STACK -nodefaultlibs -Wl,--stack-first -Wl,-z,stack-size=$STACK"
 
 for spec in sieve:Sieve:sieve_plain nbody:NBody:nbody bintree:BinaryTrees:bintree; do

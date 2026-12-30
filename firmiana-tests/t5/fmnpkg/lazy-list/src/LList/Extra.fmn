@@ -1,0 +1,316 @@
+module LList.Extra exposing
+    ( empty, cons, fromList, iterate, repeat
+    , head, tail, get
+    , take, drop, takeWhile, dropWhile
+    , map, filter, zipWith, append
+    , foldl, toList
+    )
+
+{-| Functions on the lazy list `LList` of the Firmiana compiler:
+
+    type LList a
+        = Nil
+        | Cons a (Lazy (LList a))
+
+The first element of a list is computed when the list is made. Each further element is computed when the tail before it is
+first read, and only once: every reader of the list shares it. A function here reads no further than its result needs.
+
+A list may be infinite. Each function says whether it returns on an infinite list.
+
+
+# Make
+
+@docs empty, cons, fromList, iterate, repeat
+
+
+# Read
+
+@docs head, tail, get
+
+
+# Cut
+
+@docs take, drop, takeWhile, dropWhile
+
+
+# Transform and join
+
+@docs map, filter, zipWith, append
+
+
+# Consume
+
+@docs foldl, toList
+
+-}
+
+import LList exposing (LList(..))
+import Lazy exposing (lazyValue, makeLazy)
+
+
+{-| The list with no elements.
+-}
+empty : LList a
+empty =
+    Nil
+
+
+{-| Put an element in front of a list that is made only when it is read. The function runs at most once.
+
+`cons` does not call it, so a list may be defined in terms of itself.
+
+    ones =
+        cons 1 (\() -> ones)
+
+-}
+cons : a -> (() -> LList a) -> LList a
+cons x rest =
+    Cons x (makeLazy rest)
+
+
+{-| The elements of a `List`, in order. The result is finite.
+-}
+fromList : List a -> LList a
+fromList list =
+    case list of
+        [] ->
+            Nil
+
+        x :: rest ->
+            Cons x (makeLazy (\() -> fromList rest))
+
+
+{-| `x`, `f x`, `f (f x)` and so on. Returns at once; the list is infinite. `f` runs only when its element is read.
+
+    toList (take 4 (iterate (\n -> n * 2) 1)) == [ 1, 2, 4, 8 ]
+
+-}
+iterate : (a -> a) -> a -> LList a
+iterate f x =
+    Cons x (makeLazy (\() -> iterate f (f x)))
+
+
+{-| The same element without end. Returns at once; the list is infinite.
+-}
+repeat : a -> LList a
+repeat x =
+    Cons x (makeLazy (\() -> repeat x))
+
+
+{-| The first element, `Nothing` for the empty list. Returns at once, also on an infinite list.
+-}
+head : LList a -> Maybe a
+head list =
+    case list of
+        Nil ->
+            Nothing
+
+        Cons x _ ->
+            Just x
+
+
+{-| The list without its first element, `Nothing` for the empty list. Reads one element. Returns on an infinite list.
+-}
+tail : LList a -> Maybe (LList a)
+tail list =
+    case list of
+        Nil ->
+            Nothing
+
+        Cons _ rest ->
+            Just (lazyValue rest)
+
+
+{-| The element at position `n`, counted from 0. `Nothing` if `n` is negative or the list has no such element.
+Reads up to position `n`, so it returns on an infinite list.
+
+    get 2 (fromList [ 'a', 'b', 'c' ]) == Just 'c'
+
+-}
+get : Int -> LList a -> Maybe a
+get n list =
+    if n < 0 then
+        Nothing
+
+    else
+        case list of
+            Nil ->
+                Nothing
+
+            Cons x rest ->
+                if n == 0 then
+                    Just x
+
+                else
+                    get (n - 1) (lazyValue rest)
+
+
+{-| The first `n` elements, or all of them if there are fewer; empty if `n` is 0 or less. Returns at once, also on an
+infinite list, and the result is finite. Reading it never reads element `n + 1` of the source.
+-}
+take : Int -> LList a -> LList a
+take n list =
+    if n <= 0 then
+        Nil
+
+    else
+        case list of
+            Nil ->
+                Nil
+
+            Cons x rest ->
+                Cons x
+                    (makeLazy
+                        (\() ->
+                            if n == 1 then
+                                Nil
+
+                            else
+                                take (n - 1) (lazyValue rest)
+                        )
+                    )
+
+
+{-| The list without its first `n` elements; empty if there are not more than `n`; the list itself if `n` is 0 or less.
+Reads up to position `n` at once. Returns on an infinite list.
+-}
+drop : Int -> LList a -> LList a
+drop n list =
+    if n <= 0 then
+        list
+
+    else
+        case list of
+            Nil ->
+                Nil
+
+            Cons _ rest ->
+                drop (n - 1) (lazyValue rest)
+
+
+{-| The elements before the first one that fails the test. Returns at once, also on an infinite list. The result is
+infinite if no element of an infinite list fails.
+
+    toList (takeWhile (\n -> n < 4) (iterate (\n -> n + 1) 1)) == [ 1, 2, 3 ]
+
+-}
+takeWhile : (a -> Bool) -> LList a -> LList a
+takeWhile isGood list =
+    case list of
+        Nil ->
+            Nil
+
+        Cons x rest ->
+            if isGood x then
+                Cons x (makeLazy (\() -> takeWhile isGood (lazyValue rest)))
+
+            else
+                Nil
+
+
+{-| The list from the first element that fails the test. Reads up to that element at once. **Does not return** on an
+infinite list whose elements all pass.
+-}
+dropWhile : (a -> Bool) -> LList a -> LList a
+dropWhile isGood list =
+    case list of
+        Nil ->
+            Nil
+
+        Cons x rest ->
+            if isGood x then
+                dropWhile isGood (lazyValue rest)
+
+            else
+                list
+
+
+{-| Apply a function to each element, when the element is read. Returns at once, also on an infinite list.
+-}
+map : (a -> b) -> LList a -> LList b
+map f list =
+    case list of
+        Nil ->
+            Nil
+
+        Cons x rest ->
+            Cons (f x) (makeLazy (\() -> map f (lazyValue rest)))
+
+
+{-| The elements that pass the test. Reads up to the first one that passes at once, and up to the next one each time a
+tail of the result is read.
+
+Returns on an infinite list as long as another element passes. **Does not return** when it searches for one and no later
+element of an infinite list passes.
+-}
+filter : (a -> Bool) -> LList a -> LList a
+filter isGood list =
+    case list of
+        Nil ->
+            Nil
+
+        Cons x rest ->
+            if isGood x then
+                Cons x (makeLazy (\() -> filter isGood (lazyValue rest)))
+
+            else
+                filter isGood (lazyValue rest)
+
+
+{-| Combine two lists element by element, as long as both have one. Returns at once, also on infinite lists. The first
+list is read first: when it ends, the second is read no further.
+-}
+zipWith : (a -> b -> c) -> LList a -> LList b -> LList c
+zipWith f listA listB =
+    case ( listA, listB ) of
+        ( Cons x restA, Cons y restB ) ->
+            Cons (f x y)
+                (makeLazy
+                    (\() ->
+                        case lazyValue restA of
+                            Nil ->
+                                Nil
+
+                            nextA ->
+                                zipWith f nextA (lazyValue restB)
+                    )
+                )
+
+        _ ->
+            Nil
+
+
+{-| The elements of the first list, then those of the second. Returns at once, also on infinite lists. The second list
+is never reached if the first is infinite.
+-}
+append : LList a -> LList a -> LList a
+append first second =
+    case first of
+        Nil ->
+            second
+
+        Cons x rest ->
+            Cons x (makeLazy (\() -> append (lazyValue rest) second))
+
+
+{-| Reduce a finite list from the left, as `List.foldl` does. **Does not return** on an infinite list: cut a finite
+prefix with `take` or `takeWhile` first.
+
+    foldl (+) 0 (take 4 (iterate (\n -> n + 1) 1)) == 10
+
+-}
+foldl : (a -> b -> b) -> b -> LList a -> b
+foldl f state list =
+    case list of
+        Nil ->
+            state
+
+        Cons x rest ->
+            foldl f (f x state) (lazyValue rest)
+
+
+{-| All the elements as a `List`. **Does not return** on an infinite list: use `take` first.
+-}
+toList : LList a -> List a
+toList list =
+    List.reverse (foldl (::) [] list)

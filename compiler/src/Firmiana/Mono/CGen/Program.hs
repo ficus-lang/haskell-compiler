@@ -332,7 +332,7 @@ program' info root clones structs objects g0 =
           Set.size outs `seq` modify' (\g -> g { gOuts = outs })
 
     declaring values =
-      do  forM_ allValues (\d -> emit ("static " ++ classType (mdResult d) ++ " " ++ globalName d ++ ";"))
+      do  forM_ allValues (\d -> emit ("static FMN_UNUSED " ++ classType (mdResult d) ++ " " ++ globalName d ++ ";"))
           forM_ values (\d -> emit ("static " ++ classType (mdResult d) ++ " " ++ valueName d ++ "(void);"))
           emit ""
           settle

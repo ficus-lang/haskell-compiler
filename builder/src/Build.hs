@@ -55,6 +55,7 @@ import qualified Elm.ModuleName as ModuleName
 import qualified Elm.Package as Pkg
 import qualified Firmiana.ParserCompat as ParserCompat
 import qualified Firmiana.ElmStrict as ElmStrict
+import qualified Firmiana.FmnPackage as FmnPackage
 import qualified Firmiana.BackendMark as BackendMark
 import qualified Firmiana.CacheStamp as CacheStamp
 import qualified Firmiana.IfaceMark as IfaceMark
@@ -104,8 +105,11 @@ makeEnv key root stuff (Details.Details _ validOutline buildID locals foreigns _
           return $ Env key root stuff Parse.Application srcDirs buildID locals foreigns
 
     Details.ValidPkg pkg _ _ ->
-      do  srcDir <- toAbsoluteSrcDir root (R.Relative "src")
-          return $ Env key root stuff (Parse.Package pkg) [srcDir] buildID locals foreigns
+      do  srcDir@(AbsoluteSrcDir src) <- toAbsoluteSrcDir root (R.Relative "src")
+          -- PKG-FMN: a package with a .fmn module has the overlay as an application does; an Elm package never sees it
+          hasFmn <- FmnPackage.hasFmn src
+          extra <- if hasFmn then Flags.getExtraSrcDir else return Nothing
+          return $ Env key root stuff (Parse.Package pkg) (srcDir : maybe [] (\d -> [AbsoluteSrcDir d]) extra) buildID locals foreigns
 
 
 
@@ -350,12 +354,16 @@ sortOverlaySource foreigns path name source =
           return source
 
 
--- Firmiana: the overlay modules that may hold what only a kernel package may: Concurrent (T1a-2, an effect module,
--- Firmiana.Mono.Concurrent) and Bits (BITOPS, its `infix` declarations)
-isKernelOverlay :: FilePath -> Module.Name -> IO Bool
-isKernelOverlay path name =
+-- Firmiana: what a module is parsed as. The overlay modules that may hold what only a kernel package may are parsed as a module of a
+-- kernel package: Concurrent (T1a-2, an effect module, Firmiana.Mono.Concurrent) and Bits (BITOPS, its `infix` declarations); the
+-- others as a module of an application, in a package too (PKG-FMN)
+parsedAs :: FilePath -> Parse.ProjectType -> IO Parse.ProjectType
+parsedAs path projectType =
   do  inOverlay <- isOverlayPath path
-      return (inOverlay && Module.toChars name `elem` ["Concurrent", "Bits"])
+      return $
+        if not inOverlay then projectType
+        else if FP.takeFileName path `elem` ["Concurrent.elm", "Bits.elm"] then Parse.Package Pkg.kernel
+        else Parse.Application
 
 
 -- | Firmiana (COMPAT-FIX1): the files of one module name without the overlay's, when the project has one of that name
@@ -379,8 +387,7 @@ crawlFile env@(Env _ _ _ projectType _ buildID _ foreigns) mvar docsNeed expecte
       source <- sortOverlaySource foreigns path expectedName source0
       -- Firmiana T1a-2: the overlay's `Concurrent` is an effect module of the core library: parsed as a module of a kernel package;
       -- (BITOPS) the overlay's `Bits` too, for its `infix` declarations
-      kernelOverlay <- isKernelOverlay path expectedName
-      result <- parseFor path (if kernelOverlay then Parse.Package Pkg.kernel else projectType) source
+      result <- parseFor path projectType source
       case result of
         Left err ->
           return $ SBadSyntax path time source err
@@ -854,8 +861,9 @@ isFmnCode path =
 -- | Firmiana (fix/elm-strict): parse a module of the project: `extern` in a .fmn file, the Elm mode (Firmiana.ElmStrict) in a .elm
 -- module that is not one of the overlay
 parseFor :: FilePath -> Parse.ProjectType -> B.ByteString -> IO (Either Syntax.Error Src.Module)
-parseFor path projectType source =
+parseFor path givenType source =
   do  fmn <- isFmnCode path
+      projectType <- parsedAs path givenType
       -- EXPECT-1: a build of `fmn test` reads some pragmas that are not well formed as white space (Parse.Expect.repair)
       testing <- Environment.lookupEnv Expect.variable
       let written = if maybe False (not . null) testing then Expect.repair source else source
@@ -871,10 +879,10 @@ parseFor path projectType source =
 
 compile :: File.Writer R.PROJECT -> Env -> DocsNeed -> Details.Local -> B.ByteString -> Map.Map Module.Name I.Interface -> Src.Module -> IO Result
 compile writer (Env key _ stuff projectType _ buildID _ _) docsNeed (Details.Local path time deps main lastChange _) source ifaces modul =
-  let
-    pkg = projectTypeToPkg projectType
-  in
-  do  typedOutput <- Flags.getTypedOutput
+  do  inOverlay <- isOverlayPath path
+      -- PKG-FMN: in a package too, a module of the overlay is one of `author/project`, whose names the back ends know
+      let pkg = if inOverlay then Pkg.dummyName else projectTypeToPkg projectType
+      typedOutput <- Flags.getTypedOutput
       -- Firmiana (fix/elm-mode): Firmiana-only rules hold in a `.fmn` module; (E3c) one of a build to C (typed output) may have
       -- ports of the Firmiana payload types, (JS-b) a `.fmn` module of a build to JavaScript ports of `Word64`
       fmn <- isFmnCode path
@@ -1145,7 +1153,8 @@ withOverlayDir env@(Env key root stuff projectType srcDirs buildID locals foreig
     Parse.Application -> return env
     Parse.Package _ ->
       do  extra <- Flags.getExtraSrcDir
-          return $ Env key root stuff projectType (srcDirs ++ maybe [] (\d -> [AbsoluteSrcDir d]) extra) buildID locals foreigns
+          let known = [ d | AbsoluteSrcDir d <- srcDirs ]     -- PKG-FMN: makeEnv gave it to a package with .fmn modules
+          return $ Env key root stuff projectType (srcDirs ++ [ AbsoluteSrcDir d | Just d <- [extra], d `notElem` known ]) buildID locals foreigns
 
 
 finalizeReplArtifacts :: Env -> B.ByteString -> Src.Module -> DepsStatus -> ResultDict -> Map.Map Module.Name Result -> IO (Either Exit.Repl ReplArtifacts)

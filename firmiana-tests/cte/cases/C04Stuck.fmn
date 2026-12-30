@@ -2,6 +2,9 @@ module Main exposing (main)
 
 -- H22-1: values the evaluator leaves to the run time, each with its reason (firmiana-tests/cte/run.py checks the reason; the
 -- program still runs, and the other values are compared as usual).
+-- ENV FIRMIANA_CTE_STEPS=300000
+-- Over the default budget of a value (CTE-COST) so that each reason below is reached; at 1,000,000 the case passes the budget
+-- of the build.
 -- STUCK modZero division by zero
 -- STUCK divZero division by zero
 -- STUCK remZero division by zero

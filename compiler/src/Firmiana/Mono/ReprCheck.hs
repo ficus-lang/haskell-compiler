@@ -12,7 +12,7 @@ module Firmiana.Mono.ReprCheck
 -- Every `MLocal` carries the class of the use, every binder (parameter, let, pattern variable) the class of the binding; the
 -- two come from different types (the node of the use, the node of the pattern or definition) and the C generator trusts them.
 -- Where they differ the C reads a variable as something else: gcc refuses a struct for another, a reference for an Int is a
--- crash, and an Int for a Float is converted in silence (a wrong result): reviews/R2c-soundness.md, findings 1 to 3.
+-- crash, and an Int for a Float is converted in silence (a wrong result): the defects that DESTRUCT-poly fixed.
 --
 -- A lifted clone (a local function or lambda) sees the variables of the place that refers to it, so it is walked from there,
 -- with the variables in scope. One walk over every clone that main reaches: linear in the size of the program.

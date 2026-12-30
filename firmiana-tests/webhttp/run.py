@@ -27,7 +27,8 @@ import jsid_diff      # noqa: E402
 CASES = ["HGet", "HStatus", "HErrors", "HPost", "HBytes", "HTask", "HTrack", "HCancel"]
 FALLBACK = ["HGet", "HErrors", "HStatus"]
 YIELD = ["HGet", "HTrack", "HCancel"]
-CAP = ["systemd-run", "--user", "--scope", "--quiet", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"] if shutil.which("systemd-run") else []
+CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
+CAP = [CAPPED, "--user", "--scope", "--quiet", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]
 
 
 def sh(cmd, cwd, env=None, timeout=900):
