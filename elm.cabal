@@ -342,6 +342,7 @@ executable fmn
         Firmiana.Mono.HostApi
         Firmiana.Mono.HostServices
         Firmiana.Mono.GuiAllow
+        Firmiana.Mono.BoxArg
         Firmiana.Mono.CliProgram
         Firmiana.Mono.BrowserProgram
         Firmiana.Mono.StaticPage

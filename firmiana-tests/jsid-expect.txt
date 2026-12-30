@@ -31,6 +31,7 @@ compat/fileelement          *  COMPAT-3 setter guards
 compat/propbool             *  COMPAT-3 setter guards
 compat/emptyflags           *  COMPAT-3 setter guards
 compat/twomain              *  COMPAT-3 setter guards
+compat/polymemory           *  COMPAT-3 setter guards
 compat/visualization-pie    *  COMPAT-3 setter guards
 compat/visualization-bar    *  COMPAT-3 setter guards
 webfile/FMeta               *  COMPAT-3 setter guards
