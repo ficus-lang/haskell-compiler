@@ -3,7 +3,7 @@
 #
 # INTEG-39 (integ/dec39 on ab6883dbc, INTEG-38). Runtime text, cut out of the comparison by the line below: ALLOC-FIX (fmn_oom, sizes that wrapped
 # on wasm32), SMALL-2 (every comparison of two Floats hides an operand from gcc: FMN_F_HIDE, fmn_f_eq) and STR-4 (a string with room, fmn_rt.h).
-* * RUNTIME ALLOC-FIX: fmn_oom and wasm32 sizes; SMALL-2: the Float comparisons; STR-4: strings with room; INTEG-39: the copy that String.map drops; ALIAS-1: the mark FMN_ALIAS on struct types of the runtime, fmn_reuse; CONTRIB-A: FMN_UNUSED on write-only counters and on the globals' declarations (clang 23)
+* * RUNTIME ALLOC-FIX: fmn_oom and wasm32 sizes; SMALL-2: the Float comparisons; STR-4: strings with room; INTEG-39: the copy that String.map drops; ALIAS-1: the mark FMN_ALIAS on struct types of the runtime, fmn_reuse; CONTRIB-A: FMN_UNUSED on write-only counters and on the globals' declarations (clang 23); STOP-1: fmn_stop.h, failed allocations call fmn_oom
 #
 # INLINE-1: programs whose C differs from the build of integ/dec38, the compiler of ab6883dbc (rules on against off, the same compiler). ConstLet: a variable that names
 # a top level value is not counted. MapInline: `static inline` on a function that String.map calls directly. In iterbid and itereid the label
