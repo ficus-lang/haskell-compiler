@@ -1,0 +1,33 @@
+module Repl exposing (main)
+
+{-| REPL-BITS: the values that `fmn repl` must give for the same expressions (run.py, REPL_EXPRS). -}
+
+
+mix : Int -> Int -> Int
+mix a b =
+    (a &&& b) ||| (a <<< 4)
+
+
+values : List Int
+values =
+    [ 6 &&& 3
+    , 6 ||| 3
+    , 6 ^^^ 3
+    , 6 <<< 3
+    , 48 >>> 3
+    , 12884901900 &&& 12884901898
+    , 6000000000 ||| 5
+    , 6000000000 ^^^ 5000000001
+    , 5 <<< 40
+    , 6000000000000 >>> 8
+    , mix 6000000000 5000000001
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init = \_ -> ( List.foldl (\n _ -> Debug.log "v" n |> always ()) () values, Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

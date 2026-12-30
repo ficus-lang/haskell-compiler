@@ -16,17 +16,25 @@ Rejects (reject/): each mixing error of rev 899 (INFIX PROBLEM), the missing att
 level of `|||`, sizes that differ, and .elm modules (the operators are unknown to them, `import Bits` is not found).
 Shadowing (shadow/): a module `Bits` of the project wins: its names are there (local, on C, WASM, JavaScript) and the operators
 are not (clash).
+Repl (REPL-BITS): `fmn repl` has the operators without an import, as a .fmn module: the expressions of src/Repl.fmn, a definition
+that uses them and is called on a later line, and the same with `import Bits exposing (..)`, give the values of the compiled program
+(expected/Repl.out); elm/core's `Bitwise` stays on 32 bits. In a project and outside one.
 Programs run in a 4 GB cgroup, one at a time.
 
 usage: run.py --elm BIN --safe SAFE --elm-home DIR [--no-wasm] [--only a,b]
 """
-import argparse, json, os, shutil, subprocess, sys, tempfile
+import argparse, json, os, re, shutil, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 WS = os.path.abspath(os.path.join(REPO, ".."))
 RT = os.path.join(WS, "targets", "c")
-PROGRAMS = ["Ops", "Groups", "Members", "Where"]
+PROGRAMS = ["Ops", "Groups", "Members", "Where", "Repl"]
+REPL_EXPRS = ["6 &&& 3", "6 ||| 3", "6 ^^^ 3", "6 <<< 3", "48 >>> 3", "12884901900 &&& 12884901898", "6000000000 ||| 5",
+              "6000000000 ^^^ 5000000001", "5 <<< 40", "6000000000000 >>> 8"]
+REPL_DEF = ["mix a b = (a &&& b) ||| (a <<< 4)", "mix 6000000000 5000000001"]
+REPL_BITWISE = ["import Bitwise", "Bitwise.and 6 3", "Bitwise.or 6000000000 5", "Bitwise.shiftLeftBy 40 5"]
+BITWISE_WANT = [2, 1705032709, 1280]
 HELPERS = {"Where": ["Generic"]}
 REJECTS = [
     ("MixMulAnd.fmn", "You cannot mix (*) and (&&&) without parentheses"),
@@ -145,6 +153,24 @@ def shadow(a, t, env, tmp):
     reject(a, t, env, tmp, "Main.fmn", CLASH, [os.path.join(clash, "Main.fmn"), os.path.join(clash, "Bits.fmn")], "shadow clash")
 
 
+def repl(a, t, env, tmp):
+    want = [int(l.split()[1]) for l in open(os.path.join(HERE, "expected", "Repl.out"))]
+    plain = REPL_EXPRS + REPL_DEF
+    imported = ["import Bits exposing (..)"] + plain
+    for where in ("project", "bare"):
+        d = os.path.join(tmp, "repl-" + where)
+        if where == "project": project(d, [])
+        else: os.makedirs(d)
+        for name, lines, values in (("no import", plain + REPL_BITWISE, want + BITWISE_WANT), ("import Bits", imported, want)):
+            tag = "repl %s, %s" % (where, name)
+            r = subprocess.run(CAP + [a.elm, "repl", "--no-colors"], cwd=d, env=env, input="".join(l + "\n" for l in lines),
+                               capture_output=True, text=True)
+            got = [int(v) for v in re.findall(r"(-?\d+) : (?:number|Int)\b", r.stdout)]
+            if r.returncode or r.stderr or got != values:
+                t.fail("%s: exit %d, values %r, not %r: %s" % (tag, r.returncode, got, values, (r.stderr or r.stdout)[-600:]))
+            else: t.good(tag)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--elm", required=True); ap.add_argument("--safe", required=True); ap.add_argument("--elm-home", required=True)
@@ -161,6 +187,7 @@ def main():
     for fname, text in REJECTS:
         if not only or os.path.splitext(fname)[0] in only: reject(a, t, env, tmp, fname, text)
     if not only or "shadow" in only: shadow(a, t, env, tmp)
+    if not only or "Repl" in only: repl(a, t, env, tmp)
     shutil.rmtree(tmp, ignore_errors=True)
     print("bitops: %d ok, %d failures" % (t.ok, t.bad))
     sys.exit(1 if t.bad else 0)
