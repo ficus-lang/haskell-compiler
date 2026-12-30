@@ -253,6 +253,29 @@ static int fmn_vdb_tagger_chain(fmn_ref t, fmn_ref *fs, int max, fmn_ref *sub) {
   *sub = t;
   return n;
 }
+/* COMPAT-FIX2: two records in their boxes, field by field: *d is their shape (generated, Firmiana.Mono.CGen.LazyShape) after the `(`, and
+   after its `)` at the end if they are the same. The references of a box come first, then the scalars, each aligned to its size: only
+   the fields are compared, never the padding, and nothing behind a reference but a String and a record in a box of its own. */
+static int fmn_vdb_box_same(fmn_ref p, fmn_ref q, const char **d) {
+  size_t off = sizeof(fmn_hdr) + p->nptr * sizeof(fmn_ref);
+  int r = 0;
+  if (p == q) { int depth = 1; while (depth > 0) { char c = *(*d)++; depth += c == '(' ? 1 : c == ')' ? -1 : 0; } return 1; }
+  if (p->tag != FMN_TAG_BOX || q->tag != FMN_TAG_BOX || p->nptr != q->nptr) return 0;
+  for (;;) {
+    char c = *(*d)++;
+    if (c == ')') return 1;
+    if (c == 'p' || c == '(') {
+      fmn_ref x = ((fmn_ref *)(void *)(p + 1))[r], y = ((fmn_ref *)(void *)(q + 1))[r];
+      r++;
+      if (!(c == 'p' ? fmn_vdb_same(x, y) : fmn_vdb_box_same(x, y, d))) return 0;
+    } else {
+      size_t size = c == 'e' ? 1 : c == 'c' ? 4 : 8;
+      off = (off + size - 1) / size * size;
+      if (memcmp((char *)p + off, (char *)q + off, size) != 0) return 0;
+      off += size;
+    }
+  }
+}
 static int fmn_vdb_thunk_same(fmn_ref x, fmn_ref y) {
   fmn_vdom_thunk *a = FMN_VD_THUNK(x), *b = FMN_VD_THUNK(y);
   uint32_t i;
@@ -263,14 +286,8 @@ static int fmn_vdb_thunk_same(fmn_ref x, fmn_ref y) {
     if (a->codes[i] == 'p' || a->codes[i] == 's') {
       fmn_ref p = a->refs[r], q = b->refs[r];
       r++;
-      if (fmn_vdb_same(p, q)) continue;
-      if (a->codes[i] != 's' || p->tag != FMN_TAG_BOX || q->tag != FMN_TAG_BOX || p->nptr != q->nptr) return 0;
-      {                                                   /* a record: field by field (the box's size is in words[i]) */
-        int k;
-        size_t size = (size_t)a->words[i].i, refs = sizeof(fmn_hdr) + p->nptr * sizeof(fmn_ref);
-        for (k = 0; k < p->nptr; k++) if (!fmn_vdb_same(((fmn_ref *)(p + 1))[k], ((fmn_ref *)(q + 1))[k])) return 0;
-        if (size > refs && memcmp((char *)p + refs, (char *)q + refs, size - refs) != 0) return 0;
-      }
+      if (a->codes[i] == 's') { const char *d = (const char *)(intptr_t)a->words[i].i + 1; if (!fmn_vdb_box_same(p, q, &d)) return 0; }
+      else if (!fmn_vdb_same(p, q)) return 0;
     } else if (memcmp(&a->words[i], &b->words[i], sizeof(fmn_word)) != 0) return 0;
   }
   return 1;

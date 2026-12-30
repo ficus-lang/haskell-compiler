@@ -6,6 +6,7 @@ module Firmiana.Mono.VDom
   , vdomTypeNames
   , vdomCName
   , vdomCodes
+  , lazyArguments
   , staticViewId
   , onEventId
   , isStaticViewType
@@ -51,6 +52,11 @@ vdomKernels =
   where
     core n = "elm/core:VirtualDom." ++ n
     wrap n = "elm/virtual-dom:VirtualDom." ++ n
+
+
+-- | the variables of the types of lazy .. lazy8 that are the arguments' (`lazy : (a -> Node msg) -> a -> Node msg`)
+lazyArguments :: [(String, Int)]
+lazyArguments = [ ("elm/virtual-dom:VirtualDom." ++ lazyName n, i) | n <- [1 .. 8], i <- [0 .. n - 1] ]
 
 
 lazyName :: Int -> String

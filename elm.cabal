@@ -576,6 +576,7 @@ executable fmn
         Firmiana.Mono.CGen.StaticVector
         Firmiana.Mono.CGen.Compare
         Firmiana.Mono.CGen.JsonEq
+        Firmiana.Mono.CGen.LazyShape
         Firmiana.Mono.CGen.Pattern
         Firmiana.Mono.CGen.PatLoad
         Firmiana.Mono.CGen.Items

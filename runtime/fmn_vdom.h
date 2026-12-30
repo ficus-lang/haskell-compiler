@@ -485,10 +485,10 @@ static fmn_ref fmn_vdom_map(char cin, char cout, fmn_ref tagger, fmn_ref node) {
   return &t->h;
 }
 /* Html.Lazy: func borrowed, the n arguments consumed (codes[i] == 'p': a reference, stored among the packed references) */
-static fmn_ref fmn_vdom_lazy_s(fmn_ref func, int n, const char *codes, const fmn_word *args, const uint32_t *sizes);
+static fmn_ref fmn_vdom_lazy_s(fmn_ref func, int n, const char *codes, const fmn_word *args, const char *const *shapes);
 static fmn_ref fmn_vdom_lazy(fmn_ref func, int n, const char *codes, const fmn_word *args) { return fmn_vdom_lazy_s(func, n, codes, args, NULL); }
-/* DOM-b: code 's' is a record (a box) of sizes[i] bytes, a reference kept with its size in words[i] (the diff compares it field by field) */
-static fmn_ref fmn_vdom_lazy_s(fmn_ref func, int n, const char *codes, const fmn_word *args, const uint32_t *sizes) {
+/* DOM-b: code 's' is a record (a box), a reference kept with its shape in words[i] (the diff compares it field by field, fmn_vdb_box_same) */
+static fmn_ref fmn_vdom_lazy_s(fmn_ref func, int n, const char *codes, const fmn_word *args, const char *const *shapes) {
   fmn_vdom_thunk *t = (fmn_vdom_thunk *)fmn_alloc(sizeof(fmn_vdom_thunk), FMN_TAG_VD_THUNK, 2);
   int i, r = 0;
   FMN_RC_DUP(func);
@@ -497,7 +497,7 @@ static fmn_ref fmn_vdom_lazy_s(fmn_ref func, int n, const char *codes, const fmn
   for (i = 0; i < n; i++) {
     t->codes[i] = codes[i];
     t->words[i].i = 0;
-    if (codes[i] == 'p' || codes[i] == 's') { t->refs[r++] = args[i].p; if (codes[i] == 's') t->words[i].i = (int64_t)sizes[i]; } else t->words[i] = args[i];
+    if (codes[i] == 'p' || codes[i] == 's') { t->refs[r++] = args[i].p; if (codes[i] == 's') t->words[i].i = (int64_t)(intptr_t)shapes[i]; } else t->words[i] = args[i];
   }
   t->h.nptr = (uint8_t)(2 + r);
   return &t->h;
