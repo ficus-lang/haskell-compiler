@@ -560,3 +560,38 @@ compile-self-haskell runs=3 timeout=1800
 compile-self-selfhost runs=5 timeout=1800   # noisy in BENCH-SET5
 compile-self-gcc runs=5 timeout=1800   # noisy in BENCH-SET5
 compile-self-clang runs=5 timeout=1800   # noisy in BENCH-SET5
+[roc]    # 34 rows (BENCH-ROC): Roc beside Firmiana, every row at one thread, so that each pair is timed in one night; Roc cannot target x86-64-v2 (Firmiana's level): the -roc rows are x86-64 baseline, -roc-native the native CPU, -roc-nightly the nightly of 28 December at the baseline; job benchtime-roc
+morphic-rbtree-firmiana runs=10 layouts=24
+morphic-rbtree-roc runs=10
+morphic-rbtree-roc-native runs=10
+morphic-rbtree-roc-nightly runs=10
+morphic-rbtree-bi runs=10
+morphic-rbtree-koka runs=10
+morphic-deriv-firmiana runs=10 layouts=24
+morphic-deriv-roc runs=10
+morphic-deriv-roc-native runs=10
+morphic-deriv-roc-nightly runs=10
+morphic-deriv-bi runs=10
+morphic-deriv-koka runs=10
+morphic-parse_json-firmiana runs=10 layouts=24
+morphic-parse_json-roc runs=10
+morphic-parse_json-roc-native runs=10
+morphic-parse_json-roc-nightly runs=10
+morphic-parse_json-bi runs=10
+morphic-parse_json-adapted-firmiana runs=10 layouts=24
+morphic-parse_json-adapted-roc runs=10
+morphic-parse_json-adapted-roc-native runs=10
+morphic-parse_json-adapted-roc-nightly runs=10
+json-comb-firmiana runs=10 layouts=6
+json-comb-roc runs=10
+json-comb-roc-native runs=10
+json-comb-roc-nightly runs=10
+pagesieve-1e10-firmianahs@1 runs=10 layouts=6
+pagesieve-1e10-roc@1 runs=10
+pagesieve-1e10-roc-native@1 runs=10
+pagesieve-1e11-firmianahs@1 runs=5 layouts=6
+pagesieve-1e11-roc@1 runs=5
+pagesieve-1e11-roc-native@1 runs=5
+count-1e16-plan-firmiana@1 runs=10 layouts=24
+count-1e16-roc@1 runs=10
+count-1e16-roc-native@1 runs=10

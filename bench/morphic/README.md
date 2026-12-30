@@ -8,6 +8,13 @@ modes) and the Koka originals. Morphic is built by `bench/notes/rebuild/morphic-
     python3 bench/morphic/build.py --dir DIR          # inputs, Firmiana and Koka programs, outputs checked byte for byte
     python3 bench/harness/run.py --cases bench/morphic/cases.json --dir DIR [--dry]
 
+## Roc (BENCH-ROC)
+
+rbtree, deriv, parse_json, parse_json-adapted and json-comb (`../json-comb`) also have a Roc program (`NAME/roc/main.roc`,
+shared modules in `common/roc`). `build.py` builds each three ways with `roc-build.sh` (`-roc`: Roc 0.1.0, x86-64
+baseline; `-roc-native`; `-roc-nightly`) and skips a way whose compiler is not there; `roc.py` has the folders. The set
+`roc` of `../harness/benchtime.txt` times each beside its Firmiana row; job `benchtime-roc`.
+
 `build.py --golden` rewrites `*/expected.txt` from the Morphic borrow-inference output.
 
 ## Timing

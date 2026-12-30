@@ -27,6 +27,9 @@ import pick
 import rowfail
 import variant
 
+sys.path.insert(0, os.path.join(BENCH, "morphic"))
+import roc     # where the programs of a Morphic case and of json-comb live, and which case a row belongs to
+
 # rows that a script of their own builds: name prefix -> (script, seconds)
 MADE = {"ann-": ("jsset.py", 3600), "compile-": ("compileset.py", 7200)}
 CASE_FILES = {"gourdon": os.path.join(HERE, "gourdon.json"),
@@ -108,7 +111,8 @@ def build(suite, prog, elm, out):
         capped(["gcc"] + fmnflags.optimized("gcc") + [exe + ".c", "-o", exe, "-lm", "-lpthread"], 900)
     else:
         name = prog if suite == "clbg" else prog[:-len("-firmiana")]
-        capped([elm, "make", "src/Main.fmn", "--optimize", "--output=" + exe], 900, os.path.join(BENCH, suite, name))
+        where = roc.firmiana_dir(name) if suite == "morphic" else os.path.join(BENCH, suite, name)
+        capped([elm, "make", "src/Main.fmn", "--optimize", "--output=" + exe], 900, where)
 
 
 def made_cases(names, elm, out, failed):
@@ -136,7 +140,8 @@ def c_file(suite, prog, out):
     if suite not in ("clbg", "morphic"):
         raise Broken("%s: no layouts for the suite %s" % (prog, suite))
     name = prog if suite == "clbg" else prog[:-len("-firmiana")]
-    return os.path.join(BENCH, suite, name, "elm-stuff", "firmiana-native", prog + ".c")
+    where = roc.firmiana_dir(name) if suite == "morphic" else os.path.join(BENCH, suite, name)
+    return os.path.join(where, "elm-stuff", "firmiana-native", prog + ".c")
 
 
 def layout_exes(suite, case, k, out):
@@ -311,7 +316,7 @@ def benchtime(a, out):
             case["threads"] = [int(n)]
         if suite == "morphic":
             case["metric"] = "kernel"
-            morphic.append(name[len("morphic-"):].rsplit("-", 1)[0])
+            morphic.append(roc.program_of_row(name))
         elif suite == "tasks":
             build_task(program_of(case), a.elm, out)
         elif case["cmd"][0].startswith("{dir}/"):

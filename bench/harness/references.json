@@ -24,7 +24,10 @@
   "primes-roc-native": {"versions": {"Roc": "0.1.0", "LLVM": "22.1.8"}, "flags": "--opt=speed, the processor of the build machine"},
   "koka": {"versions": {"Koka": "3.2.9"}, "flags": "koka -O3 --cc=gcc --stack=256M, which gives gcc -O2 -march=haswell -mtune=native (AVX2); built in each timing run"},
   "haskell-tasks": {"versions": {"GHC": "9.10.3"}, "flags": "-O2 -threaded (built in each timing run)"},
-  "elm-js": {"versions": {"Elm": "0.19.3"}, "flags": "--optimize (built in each timing run)"}
+  "elm-js": {"versions": {"Elm": "0.19.3"}, "flags": "--optimize (built in each timing run)"},
+  "morphic-roc": {"versions": {"Roc": "0.1.0", "LLVM": "22.1.8"}, "flags": "--opt=speed --target=x64v1musl (baseline x86-64; Roc has no x86-64-v2 target); built in each timing run"},
+  "morphic-roc-native": {"versions": {"Roc": "0.1.0", "LLVM": "22.1.8"}, "flags": "--opt=speed, the processor of the build machine; built in each timing run"},
+  "morphic-roc-nightly": {"versions": {"Roc": "nightly-2026-12-28-23ebd0a", "LLVM": "22.1.8"}, "flags": "--opt=speed --target=x64v1musl (baseline x86-64); built in each timing run"}
  },
  "binaries": {
   "clbg/build/binary-trees": {"group": "clbg-c", "sha8": "1cbb68e4"},
@@ -122,6 +125,9 @@
  "per_run": [
   {"rows": "-koka$", "group": "koka", "tool": "bench/ref/koka/v3.2.9/bin/koka", "tool_sha8": "7c480b62"},
   {"rows": "^tasks-.*-haskell(@\\d+)?$", "group": "haskell-tasks"},
-  {"rows": "^ann-.*-elm-js$", "group": "elm-js", "tool": "bin/elm0193", "tool_sha8": "afb4cc36"}
+  {"rows": "^ann-.*-elm-js$", "group": "elm-js", "tool": "bin/elm0193", "tool_sha8": "afb4cc36"},
+  {"rows": "^(morphic-.*|json-comb)-roc$", "group": "morphic-roc", "tool": "../../RocStuff/roc-linux_x86_64-0.1.0/roc", "tool_sha8": "177c72b7"},
+  {"rows": "^(morphic-.*|json-comb)-roc-native$", "group": "morphic-roc-native", "tool": "../../RocStuff/roc-linux_x86_64-0.1.0/roc", "tool_sha8": "177c72b7"},
+  {"rows": "^(morphic-.*|json-comb)-roc-nightly$", "group": "morphic-roc-nightly", "tool": "../../RocStuff/roc_nightly-linux_x86_64-2026-12-28-23ebd0a/roc", "tool_sha8": "9288763f"}
  ]
 }
