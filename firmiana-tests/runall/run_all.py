@@ -1,1 +1,1 @@
-../../../targets/run_all.py
+../../targets/run_all.py

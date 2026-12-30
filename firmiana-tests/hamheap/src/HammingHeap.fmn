@@ -6,6 +6,7 @@
    was dropped and numbers are exact Ints. Two ways to count are given: a plain loop that
    carries the state (as in Hamming.elm) and a consumer of the lazy stream, which allocates
    a closure for every element.
+   The original is by the author of this project, who gives it here under the project's LICENSE.
 -}
 
 

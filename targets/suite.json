@@ -1,0 +1,248 @@
+{
+  "description": "Ficcus target programs: each test pairs an Elm program (the reference behaviour) with the hand written C that the Ficcus compiler should emit.",
+  "c_flags": [
+    "-std=c99",
+    "-pedantic",
+    "-Wall",
+    "-Wextra",
+    "-Wno-unused-function",
+    "-ffp-contract=off",
+    "-O2"
+  ],
+  "tests": [
+    {
+      "name": "fibonacci",
+      "elm": {
+        "dir": "fib",
+        "main": "src/Fibonacci.elm",
+        "js": "fib.js"
+      },
+      "c": {
+        "file": "fibonacci.c"
+      }
+    },
+    {
+      "name": "hamming",
+      "elm": {
+        "dir": "ham",
+        "main": "src/Hamming.elm",
+        "js": "ham.js"
+      },
+      "c": {
+        "file": "hamming.c"
+      }
+    },
+    {
+      "name": "hamming_heap_records",
+      "elm": {
+        "dir": "ham",
+        "main": "src/Hamming.elm",
+        "js": "ham.js"
+      },
+      "c": {
+        "file": "hamming_heap.c"
+      }
+    },
+    {
+      "name": "hamvec",
+      "elm": {
+        "dir": "hamvec",
+        "main": "src/HammingVec.elm",
+        "js": "hamvec.js"
+      },
+      "c": {
+        "file": "hamvec.c"
+      }
+    },
+    {
+      "name": "hamheap",
+      "elm": {
+        "dir": "hamheap",
+        "main": "src/HammingHeap.elm",
+        "js": "hamheap.js"
+      },
+      "c": {
+        "file": "hamheap.c"
+      }
+    },
+    {
+      "name": "sieve_user",
+      "elm": {
+        "dir": "sieve",
+        "main": "src/Sieve.elm",
+        "js": "sieve.js"
+      },
+      "c": {
+        "file": "primebench.c",
+        "flags": [
+          "-DNUMLOOPS=1000"
+        ],
+        "sub": [
+          [
+            "\\s*for \\d+ loops in \\d+ milliseconds[^.]*\\.?",
+            "."
+          ]
+        ]
+      }
+    },
+    {
+      "name": "sieve_plain",
+      "elm": {
+        "dir": "sieve",
+        "main": "src/Sieve.elm",
+        "js": "sieve.js"
+      },
+      "c": {
+        "file": "sieve_plain.c",
+        "flags": [
+          "-DNUMLOOPS=1000"
+        ],
+        "sub": [
+          [
+            "\\s*for \\d+ loops in \\d+ milliseconds[^.]*\\.?",
+            "."
+          ]
+        ]
+      }
+    },
+    {
+      "name": "sieve_plain_hoist",
+      "elm": {
+        "dir": "sieve",
+        "main": "src/Sieve.elm",
+        "js": "sieve.js"
+      },
+      "c": {
+        "file": "sieve_plain.c",
+        "flags": [
+          "-DNUMLOOPS=1000",
+          "-DHOIST"
+        ],
+        "sub": [
+          [
+            "\\s*for \\d+ loops in \\d+ milliseconds[^.]*\\.?",
+            "."
+          ]
+        ]
+      }
+    },
+    {
+      "name": "bintree",
+      "elm": {
+        "dir": "bintree",
+        "main": "src/BinaryTrees.elm",
+        "js": "bintree.js"
+      },
+      "c": {
+        "file": "bintree.c"
+      }
+    },
+    {
+      "name": "sievestream",
+      "elm": {
+        "dir": "sievestream",
+        "main": "src/SieveStream.elm",
+        "js": "prm.js"
+      },
+      "c": {
+        "file": "sievestream.c"
+      },
+      "large": {
+        "elm_sub": [
+          [
+            "cLIMIT = 1000000",
+            "cLIMIT = 100000000"
+          ]
+        ],
+        "c_args": [
+          "100000000"
+        ],
+        "elm_timeout": 600
+      }
+    },
+    {
+      "name": "sievepq",
+      "elm": {
+        "dir": "sievepq",
+        "main": "src/SievePQ.elm",
+        "js": "prmpq.js"
+      },
+      "c": {
+        "file": "sievepq.c"
+      },
+      "large": {
+        "elm_sub": [
+          [
+            "cLIMIT = 1000000",
+            "cLIMIT = 100000000"
+          ]
+        ],
+        "c_args": [
+          "100000000"
+        ],
+        "elm_timeout": 600
+      }
+    },
+    {
+      "name": "wordfreq",
+      "elm": {
+        "dir": "wordfreq",
+        "main": "src/WordFreq.elm",
+        "js": "wordfreq.js"
+      },
+      "c": {
+        "file": "wordfreq.c"
+      }
+    },
+    {
+      "name": "mandel",
+      "elm": {
+        "dir": "mandel",
+        "main": "src/Mandelbrot.elm",
+        "js": "mandel.js"
+      },
+      "c": {
+        "file": "mandel.c"
+      }
+    },
+    {
+      "name": "nbody",
+      "elm": {
+        "dir": "nbody",
+        "main": "src/NBody.elm",
+        "js": "nbody.js"
+      },
+      "c": {
+        "file": "nbody.c"
+      },
+      "san": {
+        "flags": [
+          "-DSTEPS=20000"
+        ],
+        "compare": false
+      }
+    },
+    {
+      "name": "fannkuch",
+      "elm": {
+        "dir": "fannkuch",
+        "main": "src/Fannkuch.elm",
+        "js": "fannkuch.js"
+      },
+      "c": {
+        "file": "fannkuch.c"
+      }
+    },
+    {
+      "name": "spectral",
+      "elm": {
+        "dir": "spectral",
+        "main": "src/Spectral.elm",
+        "js": "spectral.js"
+      },
+      "c": {
+        "file": "spectral.c"
+      }
+    }
+  ]
+}

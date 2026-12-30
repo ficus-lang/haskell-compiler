@@ -76,7 +76,7 @@ echo "elmficPGSMALL: $(git symbolic-ref --short -q HEAD || echo detached) $(git 
 run stage1-after 10800 env S="$S/after" FIRMIANA="$B" sh firmiana-tools/pg/stage1.sh || done_
 A=$S/after/stage1
 mkdir -p "$S/base/tree"
-for d in targets bin elm-home-difftest; do ln -s "$W/$d" "$S/base/$d"; done
+for d in bin elm-home-difftest; do ln -s "$W/$d" "$S/base/$d"; done
 git archive "$BASE" | tar -x -C "$S/base/tree"
 run stage1-base 10800 env S="$S/base/stage" FIRMIANA="$B" sh "$S/base/tree/firmiana-tools/pg/stage1.sh" || done_
 P=$S/base/stage/stage1

@@ -9,7 +9,7 @@ identical in both settings.
 import argparse, os, re, shutil, subprocess, sys, tempfile
 os.environ["FMN_STRICT_CHECKS"] = "1"      # CHECK-FALLBACK: a program that a checker refuses is an error
 HERE = os.path.dirname(os.path.abspath(__file__))
-RT = os.path.join(HERE, "..", "..", "targets", "c")
+RT = os.path.join(HERE, "..", "targets", "c")
 sys.path.insert(0, HERE); import safepath  # noqa: E402
 SAFE = safepath.safe()
 SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g", "-DFMN_NO_POOL", "-Wno-maybe-uninitialized"]

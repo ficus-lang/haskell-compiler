@@ -3,7 +3,7 @@
 # compiler, no warnings allowed (every test runs under `ulimit -s 256`). SAN=1 adds -fsanitize=address,undefined (leak detection on). Also checks that fmn_closure.h is what
 # gen_closure.py generates.
 here=$(cd "$(dirname "$0")" && pwd)
-rt=$here/../../targets/c
+rt=$here/../targets/c
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/fmn_test.XXXXXX")      # private scratch directory, removed when the script ends
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 143' TERM INT

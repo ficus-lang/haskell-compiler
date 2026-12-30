@@ -19,7 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TESTS_DIR = os.path.dirname(HERE)
 T1A = os.path.join(TESTS_DIR, "t1a")
 T1C2 = os.path.join(TESTS_DIR, "t1c2")
-RT = os.path.join(TESTS_DIR, "..", "..", "targets", "c")
+RT = os.path.join(TESTS_DIR, "..", "targets", "c")
 CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
 CAP = [CAPPED, "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]
 SAN = ["-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-DFMN_NO_POOL"]

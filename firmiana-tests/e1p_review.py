@@ -16,7 +16,7 @@ line checked against the expectation. TARGET rows print TARGET instead of FAIL a
   python3 firmiana-tests/e1p_review.py --elm bin/elmficNN --elm-home H [--strict] [--only E1pR1Name,..] [--goldens bin/elm0193]"""
 import argparse, os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
-RT = os.path.join(HERE, "..", "..", "targets", "c")
+RT = os.path.join(HERE, "..", "targets", "c")
 SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g", "-DFMN_NO_POOL", "-Wno-maybe-uninitialized"]
 # (program, copies: ("=", n) exact or ("<=", n) at most, target: True when it fails today and is a fix target)
 PROGRAMS = [("E1pR1Name", ("<=", 0), False), ("E1pR10Alias", ("=", 1960), False), ("E1pR11Capture", ("=", 1960), False),

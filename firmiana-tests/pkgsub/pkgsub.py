@@ -47,7 +47,7 @@ def build_c(d, a):
     r = sh([a.elm, "make", "src/Main.elm", "--output=main.c", "--rc"], cwd=d, env={"ELM_HOME": a.elm_home})
     if r.returncode != 0:
         return None, r.stdout[-2500:] + r.stderr[-2500:]
-    r2 = sh(["gcc", "-std=c99", "-O1", "-ffp-contract=off", "-w", "-I", ws + "/targets/c", d + "/main.c", "-o", d + "/main", "-lm"])
+    r2 = sh(["gcc", "-std=c99", "-O1", "-ffp-contract=off", "-w", "-I", here + "/../../targets/c", d + "/main.c", "-o", d + "/main", "-lm"])
     if r2.returncode != 0:
         return None, r2.stderr[-2500:]
     p = sh([safepath.safe(), d + "/main"], env={"SAFE_MEM": "3G", "SAFE_TIMEOUT": "300"})

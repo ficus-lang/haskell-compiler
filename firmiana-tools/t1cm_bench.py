@@ -15,7 +15,7 @@ import argparse, json, os, shutil, statistics, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
-RT = os.path.join(os.path.dirname(REPO), "targets", "c")
+RT = os.path.join(REPO, "targets", "c")
 CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]
 sys.path.insert(0, HERE)
 import list_chain_bench  # noqa: E402

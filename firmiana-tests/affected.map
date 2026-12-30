@@ -150,7 +150,9 @@ compiler/** builder/** terminal/** reactor/** worker/** core-packages/** : * -ec
 
 firmiana-tests/site/** : site
 
-# the acceptance suite of targets/
+# the acceptance suite of targets/; CONTRIB-B: its programs, hand written C and goldens are also what firmiana-tests/runall links to and the C
+# harnesses pass with -I
+targets/c/** targets/elm/** targets/golden/** targets/suite.json targets/run_all.py : suite wasm tcc devbuild compat jsc-identity a3b-identity e1p-identity rcgate-san runtime
 targets/** : suite
 
 # the runner and its helpers (GATES-speed): a smoke of the runner, plus the harnesses each helper changes

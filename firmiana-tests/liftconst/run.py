@@ -29,7 +29,7 @@ WS = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 RUN3 = os.path.join(HERE, "..", "effects3", "ref", "run3.js")
 CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
 CAP = [CAPPED, "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "--", "timeout", "300"]
-BASE = ["-std=c99", "-ffp-contract=off", "-I", os.path.join(WS, "targets", "c")]
+BASE = ["-std=c99", "-ffp-contract=off", "-I", os.path.join(HERE, "..", "..", "targets", "c")]
 SAN = ["-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-DFMN_NO_POOL", "-DFMN_CHECK", "-DFMN_STATS", "-w"]
 WARN = ["-O2", "-Wall", "-Wextra", "-pedantic", "-Wno-unused-function", "-Wno-unused-parameter", "-Wno-unused-variable"]
 PKGS = {"elm/bytes": "1.0.8", "elm/core": "1.0.5", "elm/json": "1.1.3", "elm/parser": "1.1.0", "elm/random": "1.0.0", "elm/time": "1.0.0", "elm/url": "1.0.0"}

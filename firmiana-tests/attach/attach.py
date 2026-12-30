@@ -20,19 +20,20 @@ import signal, argparse, concurrent.futures as cf, difflib, json, os, re, shutil
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 def _find_root():
-    # workspace root = the directory with targets/c and bin; works through the tests/attach symlink and from the repo
+    # workspace root = the directory with elm-home-difftest and bin; works through the tests/attach symlink and from the repo
     for base in (HERE, os.path.dirname(os.path.realpath(__file__))):
         d = base
         while d != os.path.dirname(d):
-            if os.path.isdir(os.path.join(d, "targets", "c")) and os.path.isdir(os.path.join(d, "bin")): return d
+            if os.path.isdir(os.path.join(d, "elm-home-difftest")) and os.path.isdir(os.path.join(d, "bin")): return d
             d = os.path.dirname(d)
     return os.path.abspath(os.path.join(HERE, "..", ".."))
 ROOT = _find_root()
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))      # the checkout: targets/
 sys.path.insert(0, os.path.join(HERE, "..")); import safepath  # noqa: E402
 SAFE = safepath.safe()
 CASES = os.path.join(HERE, "cases")
 TITLE_RE = re.compile(r"-- ([A-Z][A-Z0-9 '\-/]+?) -{10,}")
-RT = os.path.join(ROOT, "targets", "c")
+RT = os.path.join(REPO, "targets", "c")
 RC_SAN = False
 sys.path.insert(0, HERE)
 import mkhome

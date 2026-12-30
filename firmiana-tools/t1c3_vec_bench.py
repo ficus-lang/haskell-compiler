@@ -13,7 +13,7 @@ import argparse, difflib, json, os, re, shutil, statistics, subprocess, sys, tem
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
-RT = os.path.join(os.path.dirname(REPO), "targets", "c")
+RT = os.path.join(REPO, "targets", "c")
 CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]
 ELM_JSON = {"type": "application", "source-directories": ["src"], "elm-version": "0.19.3",
             "dependencies": {"direct": {"elm/core": "1.0.5"}, "indirect": {"elm/json": "1.1.3"}},

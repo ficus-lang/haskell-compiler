@@ -23,7 +23,7 @@ import argparse, filecmp, glob, json, os, re, shutil, statistics, subprocess, sy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-W = os.path.dirname(ROOT) if os.path.isdir(os.path.join(os.path.dirname(ROOT), "targets")) else ROOT
+W = os.path.dirname(ROOT) if os.path.isdir(os.path.join(os.path.dirname(ROOT), "bin")) else ROOT
 HOME_SRC = os.path.join(W, "elm-home-difftest", "0.19.3")
 
 HELLO = """port module Hello exposing (main)

@@ -15,7 +15,7 @@ import argparse, json, os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 WS = os.path.dirname(REPO)
-RT = os.path.join(WS, "targets", "c")
+RT = os.path.join(REPO, "targets", "c")
 DRIVE = os.path.join(REPO, "firmiana-tools", "dom", "drive.mjs")
 STATIC = ["CustomStyle", "CustomStyles", "TextContentProp", "Props", "Forms"]      # static Html mains (pkgfix/static)
 CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")

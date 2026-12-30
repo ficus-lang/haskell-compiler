@@ -79,7 +79,7 @@ def run_c(a, dst, name, mod):
     if not open(os.path.join(dst, "x.c"), encoding="utf-8").read().removeprefix("#define FMN_RC 1\n").removeprefix("#define FMN_MT 1\n" if MT else "").startswith(pre):
         print("FAIL %s.c: the file does not start with the runtime/ files" % name); return 1
     want = open(os.path.join(HERE, "expected", name + ".out"), encoding="utf-8").read()
-    rt = os.path.join(HERE, "..", "..", "targets", "c")
+    rt = os.path.join(HERE, "..", "targets", "c")
     bad = 0
     if name == "lit":       # the UTF-8 bytes of the literals in the generated C (octal escapes), for every length boundary
         c_text = open(os.path.join(dst, "x.c"), encoding="utf-8", errors="replace").read()

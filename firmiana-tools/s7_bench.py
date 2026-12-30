@@ -21,7 +21,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get("FIRMIANA_ROOT") or os.path.dirname(HERE)
 if not os.path.isdir(os.path.join(ROOT, "bin")): ROOT = os.path.dirname(ROOT)
 REPO = os.path.join(ROOT, "ficcus-haskell-compiler")
-TESTS_C = os.path.join(ROOT, "targets", "c")
+TARGETS = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "targets")
+TESTS_C = os.path.join(TARGETS, "c")
 
 STATS = re.compile(r"FMN_STATS: allocs (\d+) live (\d+) peak (\d+) dup (\d+) drop (\d+) free_slow (\d+) reuse_hit (\d+) reuse_miss (\d+)"
                    r"(?: inplace (\d+) copied (\d+) pap_steal (\d+))?")
@@ -80,7 +81,7 @@ def build_hand(a, cfg, t, out):
     n = t["name"]
     exe = os.path.join(out, n + "_hand")
     flags = [f for f in cfg["c_flags"] if f not in ("-pedantic", "-Wall", "-Wextra", "-Wno-unused-function")] + t["c"].get("flags", [])
-    rc, msg = sh([a.cc] + flags + ["-w", "-I", TESTS_C, os.path.join(ROOT, "targets", "c", t["c"]["file"]), "-o", exe, "-lm"])
+    rc, msg = sh([a.cc] + flags + ["-w", "-I", TESTS_C, os.path.join(TARGETS, "c", t["c"]["file"]), "-o", exe, "-lm"])
     return (exe, None) if rc == 0 else (None, "C build failed: " + msg[-200:])
 
 
@@ -95,10 +96,10 @@ def build_elm(a, t, mode, out, cache):
         src = os.path.join(REPO, "firmiana-tests", "jsid", e["dir"])
         if not os.path.isdir(src): cache[key] = (None, "no fixture in firmiana-tests/jsid"); return cache[key]
         shutil.copytree(src, work, ignore=shutil.ignore_patterns("elm-stuff"))
-        shutil.copy(os.path.join(ROOT, "targets", "elm", e["dir"], "runner.js"), work)
+        shutil.copy(os.path.join(TARGETS, "elm", e["dir"], "runner.js"), work)
         extra = ["--optimize"]
     else:
-        shutil.copytree(os.path.join(ROOT, "targets", "elm", e["dir"]), work, ignore=shutil.ignore_patterns("elm-stuff", "optimized", e["js"]))
+        shutil.copytree(os.path.join(TARGETS, "elm", e["dir"]), work, ignore=shutil.ignore_patterns("elm-stuff", "optimized", e["js"]))
         extra = []
     ej = os.path.join(work, "elm.json")
     txt = open(ej, encoding="utf-8").read()
@@ -155,7 +156,7 @@ def main():
     a = ap.parse_args()
     a.elm_home = os.path.abspath(a.elm_home); a.elm = os.path.abspath(a.elm); a.elm_ref = os.path.abspath(a.elm_ref)
     os.makedirs(a.out, exist_ok=True)
-    cfg = json.load(open(os.path.join(ROOT, "targets", "suite.json")))
+    cfg = json.load(open(os.path.join(TARGETS, "suite.json")))
     suite = json.load(open(os.path.join(REPO, "firmiana-tests", "runall", "suite.json")))["tests"]
     only = [x for x in a.only.split(",") if x]
     modes = [] if a.no_elm else [m for m in a.elm_modes.split(",") if m]

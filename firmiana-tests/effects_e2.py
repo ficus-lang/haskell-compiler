@@ -12,7 +12,7 @@ and a model copy target (FMN_STATS model line, G17).
   python3 firmiana-tests/effects_e2.py --goldens --ref bin/elm0193 --elm-home H [--only a,b]  writes expected/e2_*.out"""
 import argparse, os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
-RT = os.path.join(HERE, "..", "..", "targets", "c")
+RT = os.path.join(HERE, "..", "targets", "c")
 SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g", "-DFMN_NO_POOL", "-Wno-maybe-uninitialized"]
 
 # the clock of the tests with timers: the C program's FMN_TIME (a virtual clock, no waiting), and the zone on both sides

@@ -19,9 +19,9 @@ def _root():
     for base in (HERE, os.path.dirname(os.path.realpath(__file__))):
         d = base
         while d != os.path.dirname(d):
-            if os.path.isdir(os.path.join(d, "targets", "c")) and os.path.isdir(os.path.join(d, "bin")): return d
+            if os.path.isdir(os.path.join(d, "elm-home-difftest")) and os.path.isdir(os.path.join(d, "bin")): return d
             d = os.path.dirname(d)
-    sys.exit("workspace root (targets/c and bin) not found")
+    sys.exit("workspace root (elm-home-difftest and bin) not found")
 W = _root()
 ELM = None          # set by main
 S = None            # work directory
@@ -373,7 +373,7 @@ def run(seed, keep):
         if p.returncode != 0:
             msg = (p.stdout + p.stderr)
             return ("GEN " if mode == "--no-rc" else "") + fail("compile %s: %s" % (mode, msg[-1500:]))
-    cf = ["gcc", "-std=c99", "-O1", "-ffp-contract=off", "-w", "-I", W + "/targets/c"]
+    cf = ["gcc", "-std=c99", "-O1", "-ffp-contract=off", "-w", "-I", os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "targets", "c")]
     b = subprocess.run(cf + ["no-rc.c", "-o", "norc", "-lm"], cwd=w, capture_output=True, text=True)
     if b.returncode: return fail("cc norc: " + b.stderr[-800:])
     b = subprocess.run(cf + ["-DFMN_STATS", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g", "-DFMN_NO_POOL", "-DFMN_UNBOX_CHECK", "rc.c", "-o", "rcsan", "-lm"], cwd=w, capture_output=True, text=True)

@@ -6,6 +6,7 @@
    the loop count can be set with -DBUFBYTES=... and -DNUMLOOPS=..., CLOCKS_PER_SEC became
    CLOCKS_PER_SEC, the final getchar() was removed, and the offsets r1..r7 are computed as
    integers (the original formed pointers past the end of cmpsts, which is undefined in C).
+   The original is by the author of this project, who gives it here under the project's LICENSE.
      gcc -std=c99 -pedantic -Wall -Wextra -O2 -DBUFBYTES=262144L -DNUMLOOPS=1000 primebench.c -o primebench */
 #ifndef BUFBYTES
 #define BUFBYTES 1048576L

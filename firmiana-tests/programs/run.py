@@ -13,7 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 WS = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 sys.path.insert(0, os.path.join(HERE, "..")); import safepath  # noqa: E402
 SAFE = safepath.safe()
-RT = os.path.join(WS, "targets", "c")
+RT = os.path.join(HERE, "..", "..", "targets", "c")
 SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g", "-DFMN_NO_POOL"]
 
 def sh(cmd, cwd, env, timeout="60", mem="3G"):

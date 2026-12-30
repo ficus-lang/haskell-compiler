@@ -1432,7 +1432,7 @@ def check(a, only, work):
         open(os.path.join(d, "src", "Main.fmn"), "w").write(HEAD % (decls, expr))
         rc, so, se = sh([safe, elm, "make", "src/Main.fmn", "--output=x.c", "--rc"], cwd=d, env=dict(os.environ, ELM_HOME=a.elm_home, **ENV.get(name, {})))
         if rc != 0: print("FAIL %s: compile: %s" % (name, (so + se)[-400:])); bad += 1; continue
-        rc, so, se = sh(["gcc", "-std=c99", "-O2", "-ffp-contract=off", "-w", "-DFMN_STATS", "-I", os.path.join(ROOT, "targets", "c"), "x.c", "-o", "x", "-lm"], cwd=d)
+        rc, so, se = sh(["gcc", "-std=c99", "-O2", "-ffp-contract=off", "-w", "-DFMN_STATS", "-I", os.path.join(HERE, "..", "targets", "c"), "x.c", "-o", "x", "-lm"], cwd=d)
         if rc != 0: print("FAIL %s: C build: %s" % (name, se[-300:])); bad += 1; continue
         rc, so, se = sh([safe, "./x"], cwd=d)
         m = STATS.search(se)
@@ -1466,7 +1466,7 @@ def tasks(elm, safe, home, only, work):
         d = os.path.join(work, prefix + "x")
         shutil.rmtree(d, ignore_errors=True); shutil.copytree(os.path.join(HERE, "fbip", "task"), d)
         rc, so, se = sh([safe, elm, "make", "src/%s.fmn" % prog, "--output=x.c", "--rc"], cwd=d, env=dict(os.environ, ELM_HOME=home))
-        if rc == 0: rc, so, se = sh(["gcc", "-std=c99", "-O2", "-ffp-contract=off", "-w", "-DFMN_STATS", "-I", os.path.join(ROOT, "targets", "c"), "x.c", "-o", "x", "-lm", "-lpthread"], cwd=d)
+        if rc == 0: rc, so, se = sh(["gcc", "-std=c99", "-O2", "-ffp-contract=off", "-w", "-DFMN_STATS", "-I", os.path.join(HERE, "..", "targets", "c"), "x.c", "-o", "x", "-lm", "-lpthread"], cwd=d)
         if rc != 0: print("FAIL %s%s: build: %s" % (prefix, prog, (so + se)[-400:])); bad += 1; continue
         for mode, bounds in rows:
             ok, shown = True, []
@@ -1492,7 +1492,7 @@ def growth(elm, safe, home, only, work):
     exes = []
     for name, env in (("x", {}), ("ref", {"FIRMIANA_NO_KNOWN": "1"})):
         rc, so, se = sh([safe, elm, "make", "src/Main.fmn", "--output=%s.c" % name, "--rc"], cwd=d, env=dict(os.environ, ELM_HOME=home, **env))
-        if rc == 0: rc, so, se = sh(["gcc", "-std=c99", "-O2", "-ffp-contract=off", "-w", "-DFMN_STATS", "-I", os.path.join(ROOT, "targets", "c"), name + ".c", "-o", name, "-lm", "-lpthread"], cwd=d)
+        if rc == 0: rc, so, se = sh(["gcc", "-std=c99", "-O2", "-ffp-contract=off", "-w", "-DFMN_STATS", "-I", os.path.join(HERE, "..", "targets", "c"), name + ".c", "-o", name, "-lm", "-lpthread"], cwd=d)
         if rc != 0: print("FAIL known (%s): build: %s" % (name, (so + se)[-400:])); return 1
         exes.append("./" + name)
     rc, so, se = sh(["gcc", "-shared", "-fPIC", "-O1", os.path.join(HERE, "fbip", "stackprobe.c"), "-o", "probe.so", "-ldl"], cwd=d)

@@ -21,7 +21,7 @@ import argparse, glob, os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 TESTS_DIR = os.path.dirname(HERE)
 T1A = os.path.join(TESTS_DIR, "t1a")
-RT = os.path.join(TESTS_DIR, "..", "..", "targets", "c")
+RT = os.path.join(TESTS_DIR, "..", "targets", "c")
 CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]
 SAN = ["-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-DFMN_NO_POOL"]
 ENV = {"FMN_TIME": "1700000000000", "TZ": "UTC"}

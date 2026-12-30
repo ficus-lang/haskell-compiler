@@ -1,6 +1,6 @@
 import re,sys,subprocess,os
 S=os.path.dirname(os.path.abspath(__file__))
-W=os.path.dirname(os.path.dirname(S))   # the workspace: the parent of the repository (targets/c)
+W=os.path.dirname(os.path.dirname(S))   # the workspace: the parent of the repository
 names=sys.argv[1:]
 pat=re.compile(r'\(\((\w+) \*\)fmn_alloc\(sizeof\((\w+)\), FMN_TAG_BOX, (\d+)\)')
 for n in names:
@@ -32,7 +32,7 @@ for n in names:
     text=text[:j]+rep+text[j:]
     text=text.replace("int main(void) {","int main(void) { atexit(fmn_boxreport);",1)
     open(f"{S}/box/{n}.c","w").write(text)
-    r=subprocess.run(["gcc","-std=c99","-O2","-w","-DFMN_STATS","-ffp-contract=off","-I",f"{W}/targets/c",f"{S}/box/{n}.c","-o",f"{S}/box/{n}","-lm"],capture_output=True,text=True)
+    r=subprocess.run(["gcc","-std=c99","-O2","-w","-DFMN_STATS","-ffp-contract=off","-I",f"{os.path.dirname(S)}/targets/c",f"{S}/box/{n}.c","-o",f"{S}/box/{n}","-lm"],capture_output=True,text=True)
     if r.returncode: print(n,"BUILD FAIL",r.stderr[:300]); continue
     r=subprocess.run([f"{S}/box/{n}"],capture_output=True,text=True)
     tot=0; rows=[]

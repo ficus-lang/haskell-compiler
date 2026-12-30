@@ -3,7 +3,7 @@
 # Needs bin/elm0193 and node for the Elm twin (R2Text). Each step prints what it checks; read the output against the report.
 set -u
 B=$(realpath "$1"); EH=$(realpath "$2"); S=$(realpath "$3"); D=$(cd "$(dirname "$0")" && pwd)
-RT=$D/../../../targets/c; RUNTIME=$D/../../runtime; E=$D/../../../bin/elm0193
+RT=$D/../../targets/c; RUNTIME=$D/../../runtime; E=$D/../../../bin/elm0193
 SAN="-fsanitize=address,undefined -fno-sanitize-recover=undefined -g -DFMN_NO_POOL"
 mkdir -p "$S/ep/src"; cp "$D/elm.json" "$S/ep/"
 cd "$D"

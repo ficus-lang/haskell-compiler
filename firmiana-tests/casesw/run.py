@@ -12,7 +12,7 @@ import argparse, os, shutil, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
-RT = os.path.abspath(os.path.join(REPO, "..", "targets", "c"))
+RT = os.path.join(REPO, "targets", "c")
 sys.path.insert(0, HERE)
 import gen
 

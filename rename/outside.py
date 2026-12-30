@@ -40,14 +40,7 @@ def stops(ws, repos):
     for r in repos:
         changed = git(os.path.join(ws, r), "status", "--porcelain", "--untracked-files=no").strip()
         if changed: why.append("%s has uncommitted changes, commit them first:\n      %s" % (r, changed.replace("\n", "\n      ")))
-    if git(ws, "status", "--porcelain", "--untracked-files=no", "--", "targets/run_all.py").strip() and not run_all_done(ws):
-        why.append("targets/run_all.py has uncommitted changes, commit them first")
     return why
-
-
-def run_all_done(ws):
-    with open(os.path.join(ws, "targets", "run_all.py")) as f: s = f.read()
-    return all(new in s for _, new in RUN_ALL)
 
 
 def main():
@@ -88,19 +81,6 @@ def main():
         untracked = [l[3:] for l in git(os.path.join(ws, r), "status", "--porcelain").split("\n") if l.startswith("??")]
         if untracked: print("   untracked, not converted: " + " ".join(untracked))
 
-    # ---- 2. targets/run_all.py ----
-    path = os.path.join(ws, "targets", "run_all.py")
-    if run_all_done(ws):
-        print("== targets/run_all.py: done")
-    else:
-        with open(path) as f: s = f.read()
-        for old, new in RUN_ALL:
-            if old not in s: sys.exit("outside.sh: targets/run_all.py has no line: " + old)
-            s = s.replace(old, new)
-        if apply:
-            with open(path, "w") as f: f.write(s)
-        print("== targets/run_all.py: reads the source key \"fmn\" (and still \"fic\")%s" % ("" if apply else " [dry run]"))
-
     # ---- 3. untracked tool directories ----
     for d in TOOL_DIRS:
         src, dst = (os.path.join(ws, MAIN, t, d) for t in ("ficus-tools", "firmiana-tools"))
@@ -125,7 +105,7 @@ def main():
         return
     print("== applied. Now commit, in each repository that changed:")
     for r in todo: print("   git -C %s commit -m 'Rename Ficus to Firmiana'" % r)
-    print("   git commit -m 'Firmiana: targets/run_all.py, the tests/attach link' -- targets/run_all.py tests/attach")
+    print("   git commit -m 'Firmiana: the tests/attach link' -- tests/attach")
     print("== then build the GUI host again (build/ and dist/ hold the old names, and the guiapp gate packs with dist/):")
     print("   make -C gui-host clean && make -C gui-host && make -C gui-host B=dist dist/gui-host dist/gui-native/link.txt dist/gui-host-services.txt")
 

@@ -13,7 +13,7 @@ from sizedmodel import *
 def root():
     d = HERE
     while d != os.path.dirname(d):
-        if os.path.isdir(os.path.join(d, "targets", "c")) and os.path.isdir(os.path.join(d, "bin")): return d
+        if os.path.isdir(os.path.join(d, "elm-home-difftest")) and os.path.isdir(os.path.join(d, "bin")): return d
         d = os.path.dirname(d)
     sys.exit("workspace root not found")
 ROOT = root()
@@ -288,7 +288,7 @@ def run_seed(seed, elm, home, cc, keep):
         env = dict(os.environ, ELM_HOME=home)
         p = subprocess.run([elm, "make", "src/Main.fmn", "--output=x.c", "--no-rc"], cwd=work, env=env, capture_output=True, text=True)
         if p.returncode != 0: return seed, "compile failed: " + (p.stdout + p.stderr)[-600:], work
-        b = subprocess.run([cc, "-std=c99", "-w", "-ffp-contract=off", "-O1", "-I", os.path.join(ROOT, "targets", "c"), "x.c", "-o", "x", "-lm"], cwd=work, capture_output=True, text=True)
+        b = subprocess.run([cc, "-std=c99", "-w", "-ffp-contract=off", "-O1", "-I", os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "targets", "c"), "x.c", "-o", "x", "-lm"], cwd=work, capture_output=True, text=True)
         if b.returncode != 0: return seed, "cc failed: " + b.stderr[-600:], work
         r = subprocess.run(["./x"], cwd=work, capture_output=True, text=True, timeout=60)
         got = [l[4:-1] for l in r.stdout.splitlines()]

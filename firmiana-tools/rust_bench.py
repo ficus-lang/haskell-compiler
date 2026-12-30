@@ -19,7 +19,7 @@ import s7_bench as s7
 
 ROOT = s7.ROOT
 SRC = os.path.join(os.path.dirname(HERE), "targets", "rust")
-GOLDEN = os.path.join(ROOT, "targets", "golden")
+GOLDEN = os.path.join(s7.TARGETS, "golden")
 
 # name, rust file, golden file, name in s7_bench.json, timing args, divisor, variants (label -> cfg)
 PROGRAMS = [
@@ -237,9 +237,9 @@ def main():
             r[lab] = {"ms": None if ms is None else ms / div, "error": why}
             print("%-9s %-14s %9.2f ms" % (name, lab, ms / div if ms else -1), flush=True)
         if a.cbuilds:
-            cfg = json.load(open(os.path.join(ROOT, "targets", "suite.json")))
+            cfg = json.load(open(os.path.join(s7.TARGETS, "suite.json")))
             t = [x for x in cfg["tests"] if x["name"] == s7n][0]
-            r["cmat"] = c_matrix(a, name, os.path.join(ROOT, "targets", "c", t["c"]["file"]), hand_flags(cfg, t),
+            r["cmat"] = c_matrix(a, name, os.path.join(s7.TARGETS, "c", t["c"]["file"]), hand_flags(cfg, t),
                                  os.path.join(os.path.dirname(s7json), s7n + "_fmn.c"), cap, a.runs, div)
         r["firmiana"] = (rows7.get(s7n, {}).get("firmiana") or {}).get("ms")
         r["hand"] = (rows7.get(s7n, {}).get("hand") or {}).get("ms")

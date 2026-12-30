@@ -26,7 +26,7 @@ sys.path.insert(0, RUNALL)
 import run_all  # noqa: E402   (normalize_c, the output normalization of the suite)
 
 STATS = re.compile(r"FMN_STATS: allocs (\d+) live (\d+) peak (\d+) dup (\d+) drop (\d+)(?: free_slow \d+ reuse_hit (\d+) reuse_miss (\d+))?")
-FLAGS = ["-std=c99", "-ffp-contract=off", "-w", "-DFMN_STATS", "-I", os.path.join(ROOT, "targets", "c")]
+FLAGS = ["-std=c99", "-ffp-contract=off", "-w", "-DFMN_STATS", "-I", os.path.join(HERE, "..", "targets", "c")]
 
 
 def sh(cmd, env=None, timeout=900, capped=False):
@@ -65,7 +65,7 @@ def main():
         name = t["name"]
         if only and name not in only: continue
         fsrc = os.path.normpath(os.path.join(RUNALL, t["fmn"]))
-        want = open(os.path.join(ROOT, "targets", "golden", name + ".txt"), encoding="utf-8").read().split("\n")[:-1]
+        want = open(os.path.join(HERE, "..", "targets", "golden", name + ".txt"), encoding="utf-8").read().split("\n")[:-1]
         subs = t["c"].get("sub", [])
         res = {}
         status = "ok"

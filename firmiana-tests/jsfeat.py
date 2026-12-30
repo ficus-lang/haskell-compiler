@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.join(HERE, "attach"))
 sys.path.insert(0, HERE)
 import attach, mkhome, workerhome                                        # noqa: E402
 
-RT = os.path.join(attach.ROOT, "targets", "c")
+RT = os.path.join(attach.REPO, "targets", "c")
 CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "capped")
 CAP = [CAPPED, "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]
 RTS = ["+RTS", "-M6g", "-RTS"]

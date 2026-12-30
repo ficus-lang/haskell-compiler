@@ -1,0 +1,2 @@
+Found 7715 Hamming numbers to 9007199254740991 inclusive.
+Found 7715 Hamming numbers to 9007199254740991 inclusive (stream).

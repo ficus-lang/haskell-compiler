@@ -32,7 +32,7 @@ import argparse, json, os, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 WS = os.path.abspath(os.path.join(REPO, ".."))
-RT = os.path.join(WS, "targets", "c")
+RT = os.path.join(REPO, "targets", "c")
 CASES = [("Shared", 0), ("NeverForced", 0), ("Values", 0), ("SelfDirect", 1), ("SelfTwo", 1), ("GlobalCycle", 0), ("Holders", 0),
          ("Nested", 0), ("EqShow", 1), ("Bound", 0), ("Bridge", 0)]
 HEAP_CAP = {"Bound": 16}     # MB of node's old space

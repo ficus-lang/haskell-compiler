@@ -17,7 +17,7 @@ suite, effects, effects2 and e1p) equals the reference binary's, --rc and --no-r
 import argparse, collections, glob, os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 TESTS_DIR = os.path.dirname(HERE)
-RT = os.path.join(TESTS_DIR, "..", "..", "targets", "c")
+RT = os.path.join(TESTS_DIR, "..", "targets", "c")
 SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g", "-DFMN_NO_POOL"]
 ENV = {"FMN_TIME": "1700000000000", "TZ": "UTC"}
 NAMES = ["T1aOrder", "T1aMailbox", "T1aKill", "T1aFailed", "T1aDeadlock", "T1aMany", "T1aChannel", "T1aChanDrop", "T1aWithin", "T1aOwner"]
