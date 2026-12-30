@@ -156,6 +156,8 @@ executable fmn
         NativeChoice
         NativeSplit
         FfiInclude
+        ShimCheck
+        CcMessages
         FfiProject
         Wasm
         WasmReactor
@@ -501,6 +503,7 @@ executable fmn
         Firmiana.Mono.Utf8
         Firmiana.Mono.Extern
         Firmiana.Mono.ExternAsync
+        Firmiana.Mono.ExternCheck
         Firmiana.Mono.FfiBuilderCheck
         Firmiana.Mono.Loop
         Firmiana.Mono.FfiLoop

@@ -19,6 +19,9 @@
      Maybe a result                        int return: 0 = Just, with *o set through the out pointer T *o appended to the arguments;
                                            any other value = Nothing (*o is then not read; do not build a String or Vector for it)
 
+   FFI-CHECK: `fmn make` compiles each C source with these prototypes, so a function with another signature is an error (docs/guide,
+   7.8, has what is not checked).
+
    Maybe arguments, tuple arguments, nested tuples or Maybes, records, lists, custom types, functions, Json.Value and () are refused
    by the compiler.
 
@@ -55,8 +58,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
-typedef struct fmn_hdr *fmn_str;
-typedef struct fmn_hdr *fmn_ffi_vec;
+/* FFI-CHECK: three types, so that a shim that returns a String where a Vector is due does not compile */
+typedef struct fmn_ffi_string_result *fmn_str;
+typedef struct fmn_ffi_vector_result *fmn_ffi_vec;
 
 /* the element kinds (FFI-b): the same enum as runtime/fmn_ports_api.h, under one guard, so the two headers go in either order */
 #ifndef FMN_EL_DEFINED
@@ -69,7 +73,7 @@ enum fmn_el { FMN_EL_I8, FMN_EL_I16, FMN_EL_I32, FMN_EL_I64, FMN_EL_U8, FMN_EL_U
    result through the completion functions, which copy) */
 fmn_str fmn_ffi_string(const char *p, size_t n);
 fmn_ffi_vec fmn_ffi_vector_alloc(enum fmn_el elem, size_t n, void **data);
-typedef struct fmn_hdr *fmn_ffi_bytes_t;
+typedef struct fmn_ffi_bytes_result *fmn_ffi_bytes_t;
 fmn_ffi_bytes_t fmn_ffi_bytes(const uint8_t *p, size_t n);
 void fmn_ffi_crash(const char *msg);
 

@@ -3,7 +3,7 @@
 The compiler is copied into a kit, bin/fmn with share/firmiana/include/fmn_ffi.h, so no project has a copy of the header. The
 project folder has a space. It uses "include-dirs", a relative -I in "cflags", and (native only) a static library built here,
 named by "libraries" and a relative -L in "ldflags". Then: passing tests (also run from tests/), a failing test, a shim that
-does not compile, --target=wasm, and `extern task async` in a WASM test."""
+does not compile or has another signature, --target=wasm, and `extern task async` in a WASM test."""
 import json, os, shutil, subprocess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -101,6 +101,13 @@ def run(check, elm, safe, cap, tmp, env, wasm):
     write(os.path.join(d, "c", "shim.c"), SHIM_C + "int broken(\n")
     rc, out, err = firmiana(d)
     check("c-ffi: a shim that does not compile", rc == 1 and "C SHIM FAILED" in err and "Running" not in out, "%d %s" % (rc, err))
+
+    # FFI-CHECK: the declaration's path is that of the tested project, not of the generated one
+    d = project(tmp, "a project with another signature", False)
+    write(os.path.join(d, "c", "shim.c"), SHIM_C.replace("shim_twice(int64_t x)", "shim_twice(double x)"))
+    rc, out, err = firmiana(d)
+    check("c-ffi: a C function of another signature", rc == 1 and "C SIGNATURE MISMATCH" in err and "src/Shim.fmn:4:" in err
+          and "for src/Shim.fmn, line 4" in err and "Running" not in out, "%d %s" % (rc, err))
 
     if wasm:
         d = project(tmp, "an async project", False)

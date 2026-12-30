@@ -303,14 +303,43 @@ happen, `fmn_ffi_crash("message")` ends the program, as `Debug.todo` does. A cra
 - **Tests:** `fmn test` builds your shims too, also with `--target=wasm`.
 - `.elm` files cannot declare `extern`; C cannot call Firmiana functions.
 
-## 7.8 A wrong shim can break memory safety
+## 7.8 What is checked, and what is not
 
-**Nothing checks your C against the Firmiana type.** If `demo_add` takes `double` while the
-Firmiana type says `Int`, the program still builds, and prints garbage. Writing into an argument, keeping its pointer, writing past
-a vector or freeing a result can corrupt the program far from the shim. Compare your signatures with the compiler's:
+**The signatures are checked.** `fmn` gives the C compiler, after each C source of the project file, the signatures that your
+`extern` declarations need. If a function has another one, there is no program. Suppose `demo_add` takes `double`, and the
+Firmiana type says `Int`:
 
-```sh
-fmn make src/Main.fmn --output=x.c && grep "fmn_ffi_ extern" x.c
+```
+-- C SIGNATURE MISMATCH --------------------------------------------------------
+
+The C source c/shim.c has a function whose signature is not the one that its `extern` declaration
+needs. The C compiler says:
+
+    src/Main.fmn:9:9: error: conflicting types for ‘demo_add’; have ‘int64_t(int64_t,  int64_t)’
+    ...
+    c/shim.c:3:9: note: previous definition of ‘demo_add’ with type ‘int64_t(double,  int64_t)’
+    ...
+
+The declaration needs this C function:
+
+    int64_t demo_add(int64_t, int64_t)
+        for src/Main.fmn, line 9
 ```
 
-This lists plain externs only (the `fmn_io_` ones are Firmiana's own). For tasks, follow 7.5 and `fmn_ffi.h`.
+(The messages are shortened here; their words are those of your C compiler.) This holds for `extern`, `extern task` and
+`extern task async`, in every kind of build that compiles your C sources, `fmn test` included. The types must be the ones of 7.3 and 7.5:
+
+- `const` counts: `char *p` for a `String` argument is an error, because C must not write to it.
+- `int` for an `Int`, or `long long` where `int64_t` is a `long`, is an error too. Write `int64_t`.
+- In a C++ source the functions must be `extern "C"`. clang also refuses one that is `noexcept`: leave that word out.
+
+**Not checked:**
+
+- an `extern` that your program does not reach from `main`;
+- a function that is in none of your C sources and comes from `"libraries"`, `"ldflags"` or `"pkg-config"`. If its C type is not
+  exactly that of 7.3, write a shim that calls it;
+- a program that you write with `--output=NAME.c` and compile yourself.
+
+**A fault in the C itself can still damage the program.** Writing into an argument through a cast, keeping its pointer, writing past
+the end of a vector, using a bad pointer or freeing a result can corrupt the program far from the shim, and an endless loop in C
+stops the whole program. Firmiana cannot see any of this. Test your shims, and build with `--debug` when something is wrong (7.6).
