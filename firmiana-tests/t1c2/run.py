@@ -12,6 +12,8 @@ text. Every case (the ten of firmiana-tests/t1a and the cases of src/ here) is c
   - seeds 1..10 (FMN_SCHED_SEED) on the O2 builds: MT = ST for every seed (the same scheduler, so the same order);
   - the owner check's own test (-DFMN_MT_OWN_SELFTEST: deliveries left in the sender's domain) must find faults in T1aMailbox;
   - the cases of src/ here: the JavaScript reference (node, effects2/ref/run.js) = the C output;
+  - the cases of WIDE_NAMES (INTEG-41): the MT builds again with two worker threads (FMN_WORKERS=2, no FMN_TIME, which forces none):
+    output = ST's, live 0, owner faults 0, ThreadSanitizer 0 reports (all the other runs have one thread);
   - identity (T1-D12): the ST C (FIRMIANA_MT=0) of every case, and the C of the programs without spawn (effects3, e2review, lazy1), equal
     the reference binary's, --rc and --no-rc.
 Compiled programs run under the memory cap (systemd-run, MemoryMax=4G).
@@ -28,6 +30,7 @@ ENV = {"FMN_TIME": "1700000000000", "TZ": "UTC"}
 T1A_NAMES = ["T1aOrder", "T1aMailbox", "T1aKill", "T1aFailed", "T1aDeadlock", "T1aMany", "T1aChannel", "T1aChanDrop", "T1aWithin", "T1aOwner"]
 OWN_NAMES = sorted(os.path.basename(f)[:-4] for f in glob.glob(os.path.join(HERE, "src", "*.fmn")))
 CRASH = {"T1aOwner": (1, "Concurrent.receive: the mailbox belongs to another process")}
+WIDE_NAMES = ["T1c2Wide"]      # INTEG-41: objects of more than 255 references cross to another thread and back
 RUNJS = os.path.join(TESTS_DIR, "effects2", "ref", "run.js")
 IDENTITY_DIRS = ["effects3", "e2review", "lazy1"]
 SEEDS = range(1, 11)
@@ -76,8 +79,11 @@ def main():
         totals["builds"] += 1
         return b.returncode == 0, b.stderr.decode()[-300:]
 
-    def execute(exe, extra=None):
-        r = run(CAP + [exe], env=dict(os.environ, **ENV, **(extra or {})), timeout=900)
+    def execute(exe, extra=None, workers=None):
+        env = dict(os.environ, **ENV, **(extra or {}))
+        if workers is not None:      # FMN_TIME (the virtual clock) runs every domain on one thread
+            del env["FMN_TIME"]; env["FMN_WORKERS"] = str(workers)
+        r = run(CAP + [exe], env=env, timeout=900)
         return r.returncode, r.stdout.decode(), r.stderr.decode()
 
     def stat(err, pat):
@@ -155,6 +161,30 @@ def main():
                     totals["tsan"] += reports
                     report(code == 0 and reports == 0 and (want is None or out == want), "%s --rc MT ThreadSanitizer: 0 reports" % n,
                            "exit %d, %d reports\n%s" % (code, reports, err[-1500:]))
+            if n in WIDE_NAMES:
+                st_exe = os.path.join(tmp, "%s%sO2.ST" % (n, flag))
+                want_out = execute(st_exe)[1] if os.path.exists(st_exe) else None
+                tags = ["O2", "san", "check", "dropall"] if flag == "--rc" else ["O2"]
+                runs = [(t, os.path.join(tmp, "%s%s%s.MT" % (n, flag, t))) for t in tags]
+                if flag == "--rc" and not a.no_tsan: runs.append(("tsan", os.path.join(tmp, n + ".tsan")))
+                for tag, exe in runs:
+                    if want_out is None or not os.path.exists(exe): report(False, "%s %s %s, 2 workers: built" % (n, flag, tag)); continue
+                    code, out, err = execute(exe, {"TSAN_OPTIONS": "halt_on_error=0 exitcode=66"}, workers=2)
+                    ok = code == 0 and out == want_out
+                    if flag == "--rc": ok = ok and stat(err, r"FMN_STATS: allocs \d+ live (\d+)") == "0"
+                    if tag == "check":
+                        ch, fa = stat(err, r"FMN_CHECK owner: checks (\d+)"), stat(err, r"FMN_CHECK owner: checks \d+ faults (\d+)")
+                        ok = ok and fa == "0"
+                        if ch: totals["checks"] += int(ch)
+                        if fa: totals["faults"] += int(fa)
+                    if tag == "dropall": ok = ok and re.search(r"FMN_DROP_ALL: \d+ objects checked, 0 bad, 0 live after the free", err) is not None
+                    if tag == "san": ok = ok and "runtime error" not in err and "ERROR: AddressSanitizer" not in err
+                    if tag == "tsan":
+                        totals["tsan"] += err.count("WARNING: ThreadSanitizer")
+                        ok = ok and "WARNING: ThreadSanitizer" not in err
+                    report(ok, "%s %s %s, 2 workers: output = ST%s%s" % (n, flag, tag, ", live 0" if flag == "--rc" else "",
+                           ", owner faults 0" if tag == "check" else ", 0 TSan reports" if tag == "tsan" else ""),
+                           "exit %d\n--- out\n%s\n--- stderr\n%s" % (code, out[-500:], err[-1500:]))
         if n in OWN_NAMES:
             js = os.path.join(tmp, n + ".js")
             p = run([elm, "make", "src/%s.fmn" % n, "--output=" + js], cwd=proj, env=dict(os.environ, ELM_HOME=a.elm_home))

@@ -1,0 +1,1794 @@
+module T1c2Wide exposing (main)
+
+-- INTEG-41: an object of more than 255 references (Firmiana.Mono.Spill, COMPAT-FIX2) crosses to another thread and back. A record of
+-- 300 Strings and a constructor of 300 arguments are each sent to an echo process, once while the sender keeps the value (shared) and
+-- once while it does not (moved). The echo changes one String and sends the value back. Made by a generator; t1c2/run.py also runs it
+-- with two worker threads.
+
+import Concurrent exposing (Address, Exit(..), Mailbox)
+import Task exposing (Task)
+
+type alias Wide =
+    { f000 : String
+    , f001 : String
+    , f002 : String
+    , f003 : String
+    , f004 : String
+    , f005 : String
+    , f006 : String
+    , f007 : String
+    , f008 : String
+    , f009 : String
+    , f010 : String
+    , f011 : String
+    , f012 : String
+    , f013 : String
+    , f014 : String
+    , f015 : String
+    , f016 : String
+    , f017 : String
+    , f018 : String
+    , f019 : String
+    , f020 : String
+    , f021 : String
+    , f022 : String
+    , f023 : String
+    , f024 : String
+    , f025 : String
+    , f026 : String
+    , f027 : String
+    , f028 : String
+    , f029 : String
+    , f030 : String
+    , f031 : String
+    , f032 : String
+    , f033 : String
+    , f034 : String
+    , f035 : String
+    , f036 : String
+    , f037 : String
+    , f038 : String
+    , f039 : String
+    , f040 : String
+    , f041 : String
+    , f042 : String
+    , f043 : String
+    , f044 : String
+    , f045 : String
+    , f046 : String
+    , f047 : String
+    , f048 : String
+    , f049 : String
+    , f050 : String
+    , f051 : String
+    , f052 : String
+    , f053 : String
+    , f054 : String
+    , f055 : String
+    , f056 : String
+    , f057 : String
+    , f058 : String
+    , f059 : String
+    , f060 : String
+    , f061 : String
+    , f062 : String
+    , f063 : String
+    , f064 : String
+    , f065 : String
+    , f066 : String
+    , f067 : String
+    , f068 : String
+    , f069 : String
+    , f070 : String
+    , f071 : String
+    , f072 : String
+    , f073 : String
+    , f074 : String
+    , f075 : String
+    , f076 : String
+    , f077 : String
+    , f078 : String
+    , f079 : String
+    , f080 : String
+    , f081 : String
+    , f082 : String
+    , f083 : String
+    , f084 : String
+    , f085 : String
+    , f086 : String
+    , f087 : String
+    , f088 : String
+    , f089 : String
+    , f090 : String
+    , f091 : String
+    , f092 : String
+    , f093 : String
+    , f094 : String
+    , f095 : String
+    , f096 : String
+    , f097 : String
+    , f098 : String
+    , f099 : String
+    , f100 : String
+    , f101 : String
+    , f102 : String
+    , f103 : String
+    , f104 : String
+    , f105 : String
+    , f106 : String
+    , f107 : String
+    , f108 : String
+    , f109 : String
+    , f110 : String
+    , f111 : String
+    , f112 : String
+    , f113 : String
+    , f114 : String
+    , f115 : String
+    , f116 : String
+    , f117 : String
+    , f118 : String
+    , f119 : String
+    , f120 : String
+    , f121 : String
+    , f122 : String
+    , f123 : String
+    , f124 : String
+    , f125 : String
+    , f126 : String
+    , f127 : String
+    , f128 : String
+    , f129 : String
+    , f130 : String
+    , f131 : String
+    , f132 : String
+    , f133 : String
+    , f134 : String
+    , f135 : String
+    , f136 : String
+    , f137 : String
+    , f138 : String
+    , f139 : String
+    , f140 : String
+    , f141 : String
+    , f142 : String
+    , f143 : String
+    , f144 : String
+    , f145 : String
+    , f146 : String
+    , f147 : String
+    , f148 : String
+    , f149 : String
+    , f150 : String
+    , f151 : String
+    , f152 : String
+    , f153 : String
+    , f154 : String
+    , f155 : String
+    , f156 : String
+    , f157 : String
+    , f158 : String
+    , f159 : String
+    , f160 : String
+    , f161 : String
+    , f162 : String
+    , f163 : String
+    , f164 : String
+    , f165 : String
+    , f166 : String
+    , f167 : String
+    , f168 : String
+    , f169 : String
+    , f170 : String
+    , f171 : String
+    , f172 : String
+    , f173 : String
+    , f174 : String
+    , f175 : String
+    , f176 : String
+    , f177 : String
+    , f178 : String
+    , f179 : String
+    , f180 : String
+    , f181 : String
+    , f182 : String
+    , f183 : String
+    , f184 : String
+    , f185 : String
+    , f186 : String
+    , f187 : String
+    , f188 : String
+    , f189 : String
+    , f190 : String
+    , f191 : String
+    , f192 : String
+    , f193 : String
+    , f194 : String
+    , f195 : String
+    , f196 : String
+    , f197 : String
+    , f198 : String
+    , f199 : String
+    , f200 : String
+    , f201 : String
+    , f202 : String
+    , f203 : String
+    , f204 : String
+    , f205 : String
+    , f206 : String
+    , f207 : String
+    , f208 : String
+    , f209 : String
+    , f210 : String
+    , f211 : String
+    , f212 : String
+    , f213 : String
+    , f214 : String
+    , f215 : String
+    , f216 : String
+    , f217 : String
+    , f218 : String
+    , f219 : String
+    , f220 : String
+    , f221 : String
+    , f222 : String
+    , f223 : String
+    , f224 : String
+    , f225 : String
+    , f226 : String
+    , f227 : String
+    , f228 : String
+    , f229 : String
+    , f230 : String
+    , f231 : String
+    , f232 : String
+    , f233 : String
+    , f234 : String
+    , f235 : String
+    , f236 : String
+    , f237 : String
+    , f238 : String
+    , f239 : String
+    , f240 : String
+    , f241 : String
+    , f242 : String
+    , f243 : String
+    , f244 : String
+    , f245 : String
+    , f246 : String
+    , f247 : String
+    , f248 : String
+    , f249 : String
+    , f250 : String
+    , f251 : String
+    , f252 : String
+    , f253 : String
+    , f254 : String
+    , f255 : String
+    , f256 : String
+    , f257 : String
+    , f258 : String
+    , f259 : String
+    , f260 : String
+    , f261 : String
+    , f262 : String
+    , f263 : String
+    , f264 : String
+    , f265 : String
+    , f266 : String
+    , f267 : String
+    , f268 : String
+    , f269 : String
+    , f270 : String
+    , f271 : String
+    , f272 : String
+    , f273 : String
+    , f274 : String
+    , f275 : String
+    , f276 : String
+    , f277 : String
+    , f278 : String
+    , f279 : String
+    , f280 : String
+    , f281 : String
+    , f282 : String
+    , f283 : String
+    , f284 : String
+    , f285 : String
+    , f286 : String
+    , f287 : String
+    , f288 : String
+    , f289 : String
+    , f290 : String
+    , f291 : String
+    , f292 : String
+    , f293 : String
+    , f294 : String
+    , f295 : String
+    , f296 : String
+    , f297 : String
+    , f298 : String
+    , f299 : String
+    }
+
+type Big
+    = Big
+        String String String String String String String String String String
+        String String String String String String String String String String
+        String String String String String String String String String String
+        String String String String String String String String String String
+        String String String String String String String String String String
+        String String String String String String String String String String
+        String String String String String String String String String String
+        String String String String String String String String String String
+        String String String String String String String String String String
+        String String String String String String String String String String
+        String String String String String String String String String String
+        String String String String String String String String String String
+        String String String String String String String String String String
+        String String String String String String String String String String
+        String String String String String String String String String String
+        String String String String String String String String String String
+        String String String String String String String String String String
+        String String String String String String String String String String
+        String String String String String String String String String String
+        String String String String String String String String String String
+        String String String String String String String String String String
+        String String String String String String String String String String
+        String String String String String String String String String String
+        String String String String String String String String String String
+        String String String String String String String String String String
+        String String String String String String String String String String
+        String String String String String String String String String String
+        String String String String String String String String String String
+        String String String String String String String String String String
+        String String String String String String String String String String
+
+str : Int -> Int -> String
+str n i =
+    String.fromInt (n + i)
+
+makeWide : Int -> Wide
+makeWide n =
+    { f000 = str n 0
+    , f001 = str n 1
+    , f002 = str n 2
+    , f003 = str n 3
+    , f004 = str n 4
+    , f005 = str n 5
+    , f006 = str n 6
+    , f007 = str n 7
+    , f008 = str n 8
+    , f009 = str n 9
+    , f010 = str n 10
+    , f011 = str n 11
+    , f012 = str n 12
+    , f013 = str n 13
+    , f014 = str n 14
+    , f015 = str n 15
+    , f016 = str n 16
+    , f017 = str n 17
+    , f018 = str n 18
+    , f019 = str n 19
+    , f020 = str n 20
+    , f021 = str n 21
+    , f022 = str n 22
+    , f023 = str n 23
+    , f024 = str n 24
+    , f025 = str n 25
+    , f026 = str n 26
+    , f027 = str n 27
+    , f028 = str n 28
+    , f029 = str n 29
+    , f030 = str n 30
+    , f031 = str n 31
+    , f032 = str n 32
+    , f033 = str n 33
+    , f034 = str n 34
+    , f035 = str n 35
+    , f036 = str n 36
+    , f037 = str n 37
+    , f038 = str n 38
+    , f039 = str n 39
+    , f040 = str n 40
+    , f041 = str n 41
+    , f042 = str n 42
+    , f043 = str n 43
+    , f044 = str n 44
+    , f045 = str n 45
+    , f046 = str n 46
+    , f047 = str n 47
+    , f048 = str n 48
+    , f049 = str n 49
+    , f050 = str n 50
+    , f051 = str n 51
+    , f052 = str n 52
+    , f053 = str n 53
+    , f054 = str n 54
+    , f055 = str n 55
+    , f056 = str n 56
+    , f057 = str n 57
+    , f058 = str n 58
+    , f059 = str n 59
+    , f060 = str n 60
+    , f061 = str n 61
+    , f062 = str n 62
+    , f063 = str n 63
+    , f064 = str n 64
+    , f065 = str n 65
+    , f066 = str n 66
+    , f067 = str n 67
+    , f068 = str n 68
+    , f069 = str n 69
+    , f070 = str n 70
+    , f071 = str n 71
+    , f072 = str n 72
+    , f073 = str n 73
+    , f074 = str n 74
+    , f075 = str n 75
+    , f076 = str n 76
+    , f077 = str n 77
+    , f078 = str n 78
+    , f079 = str n 79
+    , f080 = str n 80
+    , f081 = str n 81
+    , f082 = str n 82
+    , f083 = str n 83
+    , f084 = str n 84
+    , f085 = str n 85
+    , f086 = str n 86
+    , f087 = str n 87
+    , f088 = str n 88
+    , f089 = str n 89
+    , f090 = str n 90
+    , f091 = str n 91
+    , f092 = str n 92
+    , f093 = str n 93
+    , f094 = str n 94
+    , f095 = str n 95
+    , f096 = str n 96
+    , f097 = str n 97
+    , f098 = str n 98
+    , f099 = str n 99
+    , f100 = str n 100
+    , f101 = str n 101
+    , f102 = str n 102
+    , f103 = str n 103
+    , f104 = str n 104
+    , f105 = str n 105
+    , f106 = str n 106
+    , f107 = str n 107
+    , f108 = str n 108
+    , f109 = str n 109
+    , f110 = str n 110
+    , f111 = str n 111
+    , f112 = str n 112
+    , f113 = str n 113
+    , f114 = str n 114
+    , f115 = str n 115
+    , f116 = str n 116
+    , f117 = str n 117
+    , f118 = str n 118
+    , f119 = str n 119
+    , f120 = str n 120
+    , f121 = str n 121
+    , f122 = str n 122
+    , f123 = str n 123
+    , f124 = str n 124
+    , f125 = str n 125
+    , f126 = str n 126
+    , f127 = str n 127
+    , f128 = str n 128
+    , f129 = str n 129
+    , f130 = str n 130
+    , f131 = str n 131
+    , f132 = str n 132
+    , f133 = str n 133
+    , f134 = str n 134
+    , f135 = str n 135
+    , f136 = str n 136
+    , f137 = str n 137
+    , f138 = str n 138
+    , f139 = str n 139
+    , f140 = str n 140
+    , f141 = str n 141
+    , f142 = str n 142
+    , f143 = str n 143
+    , f144 = str n 144
+    , f145 = str n 145
+    , f146 = str n 146
+    , f147 = str n 147
+    , f148 = str n 148
+    , f149 = str n 149
+    , f150 = str n 150
+    , f151 = str n 151
+    , f152 = str n 152
+    , f153 = str n 153
+    , f154 = str n 154
+    , f155 = str n 155
+    , f156 = str n 156
+    , f157 = str n 157
+    , f158 = str n 158
+    , f159 = str n 159
+    , f160 = str n 160
+    , f161 = str n 161
+    , f162 = str n 162
+    , f163 = str n 163
+    , f164 = str n 164
+    , f165 = str n 165
+    , f166 = str n 166
+    , f167 = str n 167
+    , f168 = str n 168
+    , f169 = str n 169
+    , f170 = str n 170
+    , f171 = str n 171
+    , f172 = str n 172
+    , f173 = str n 173
+    , f174 = str n 174
+    , f175 = str n 175
+    , f176 = str n 176
+    , f177 = str n 177
+    , f178 = str n 178
+    , f179 = str n 179
+    , f180 = str n 180
+    , f181 = str n 181
+    , f182 = str n 182
+    , f183 = str n 183
+    , f184 = str n 184
+    , f185 = str n 185
+    , f186 = str n 186
+    , f187 = str n 187
+    , f188 = str n 188
+    , f189 = str n 189
+    , f190 = str n 190
+    , f191 = str n 191
+    , f192 = str n 192
+    , f193 = str n 193
+    , f194 = str n 194
+    , f195 = str n 195
+    , f196 = str n 196
+    , f197 = str n 197
+    , f198 = str n 198
+    , f199 = str n 199
+    , f200 = str n 200
+    , f201 = str n 201
+    , f202 = str n 202
+    , f203 = str n 203
+    , f204 = str n 204
+    , f205 = str n 205
+    , f206 = str n 206
+    , f207 = str n 207
+    , f208 = str n 208
+    , f209 = str n 209
+    , f210 = str n 210
+    , f211 = str n 211
+    , f212 = str n 212
+    , f213 = str n 213
+    , f214 = str n 214
+    , f215 = str n 215
+    , f216 = str n 216
+    , f217 = str n 217
+    , f218 = str n 218
+    , f219 = str n 219
+    , f220 = str n 220
+    , f221 = str n 221
+    , f222 = str n 222
+    , f223 = str n 223
+    , f224 = str n 224
+    , f225 = str n 225
+    , f226 = str n 226
+    , f227 = str n 227
+    , f228 = str n 228
+    , f229 = str n 229
+    , f230 = str n 230
+    , f231 = str n 231
+    , f232 = str n 232
+    , f233 = str n 233
+    , f234 = str n 234
+    , f235 = str n 235
+    , f236 = str n 236
+    , f237 = str n 237
+    , f238 = str n 238
+    , f239 = str n 239
+    , f240 = str n 240
+    , f241 = str n 241
+    , f242 = str n 242
+    , f243 = str n 243
+    , f244 = str n 244
+    , f245 = str n 245
+    , f246 = str n 246
+    , f247 = str n 247
+    , f248 = str n 248
+    , f249 = str n 249
+    , f250 = str n 250
+    , f251 = str n 251
+    , f252 = str n 252
+    , f253 = str n 253
+    , f254 = str n 254
+    , f255 = str n 255
+    , f256 = str n 256
+    , f257 = str n 257
+    , f258 = str n 258
+    , f259 = str n 259
+    , f260 = str n 260
+    , f261 = str n 261
+    , f262 = str n 262
+    , f263 = str n 263
+    , f264 = str n 264
+    , f265 = str n 265
+    , f266 = str n 266
+    , f267 = str n 267
+    , f268 = str n 268
+    , f269 = str n 269
+    , f270 = str n 270
+    , f271 = str n 271
+    , f272 = str n 272
+    , f273 = str n 273
+    , f274 = str n 274
+    , f275 = str n 275
+    , f276 = str n 276
+    , f277 = str n 277
+    , f278 = str n 278
+    , f279 = str n 279
+    , f280 = str n 280
+    , f281 = str n 281
+    , f282 = str n 282
+    , f283 = str n 283
+    , f284 = str n 284
+    , f285 = str n 285
+    , f286 = str n 286
+    , f287 = str n 287
+    , f288 = str n 288
+    , f289 = str n 289
+    , f290 = str n 290
+    , f291 = str n 291
+    , f292 = str n 292
+    , f293 = str n 293
+    , f294 = str n 294
+    , f295 = str n 295
+    , f296 = str n 296
+    , f297 = str n 297
+    , f298 = str n 298
+    , f299 = str n 299
+    }
+
+makeBig : Int -> Big
+makeBig n =
+    Big
+        (str n 0)
+        (str n 1)
+        (str n 2)
+        (str n 3)
+        (str n 4)
+        (str n 5)
+        (str n 6)
+        (str n 7)
+        (str n 8)
+        (str n 9)
+        (str n 10)
+        (str n 11)
+        (str n 12)
+        (str n 13)
+        (str n 14)
+        (str n 15)
+        (str n 16)
+        (str n 17)
+        (str n 18)
+        (str n 19)
+        (str n 20)
+        (str n 21)
+        (str n 22)
+        (str n 23)
+        (str n 24)
+        (str n 25)
+        (str n 26)
+        (str n 27)
+        (str n 28)
+        (str n 29)
+        (str n 30)
+        (str n 31)
+        (str n 32)
+        (str n 33)
+        (str n 34)
+        (str n 35)
+        (str n 36)
+        (str n 37)
+        (str n 38)
+        (str n 39)
+        (str n 40)
+        (str n 41)
+        (str n 42)
+        (str n 43)
+        (str n 44)
+        (str n 45)
+        (str n 46)
+        (str n 47)
+        (str n 48)
+        (str n 49)
+        (str n 50)
+        (str n 51)
+        (str n 52)
+        (str n 53)
+        (str n 54)
+        (str n 55)
+        (str n 56)
+        (str n 57)
+        (str n 58)
+        (str n 59)
+        (str n 60)
+        (str n 61)
+        (str n 62)
+        (str n 63)
+        (str n 64)
+        (str n 65)
+        (str n 66)
+        (str n 67)
+        (str n 68)
+        (str n 69)
+        (str n 70)
+        (str n 71)
+        (str n 72)
+        (str n 73)
+        (str n 74)
+        (str n 75)
+        (str n 76)
+        (str n 77)
+        (str n 78)
+        (str n 79)
+        (str n 80)
+        (str n 81)
+        (str n 82)
+        (str n 83)
+        (str n 84)
+        (str n 85)
+        (str n 86)
+        (str n 87)
+        (str n 88)
+        (str n 89)
+        (str n 90)
+        (str n 91)
+        (str n 92)
+        (str n 93)
+        (str n 94)
+        (str n 95)
+        (str n 96)
+        (str n 97)
+        (str n 98)
+        (str n 99)
+        (str n 100)
+        (str n 101)
+        (str n 102)
+        (str n 103)
+        (str n 104)
+        (str n 105)
+        (str n 106)
+        (str n 107)
+        (str n 108)
+        (str n 109)
+        (str n 110)
+        (str n 111)
+        (str n 112)
+        (str n 113)
+        (str n 114)
+        (str n 115)
+        (str n 116)
+        (str n 117)
+        (str n 118)
+        (str n 119)
+        (str n 120)
+        (str n 121)
+        (str n 122)
+        (str n 123)
+        (str n 124)
+        (str n 125)
+        (str n 126)
+        (str n 127)
+        (str n 128)
+        (str n 129)
+        (str n 130)
+        (str n 131)
+        (str n 132)
+        (str n 133)
+        (str n 134)
+        (str n 135)
+        (str n 136)
+        (str n 137)
+        (str n 138)
+        (str n 139)
+        (str n 140)
+        (str n 141)
+        (str n 142)
+        (str n 143)
+        (str n 144)
+        (str n 145)
+        (str n 146)
+        (str n 147)
+        (str n 148)
+        (str n 149)
+        (str n 150)
+        (str n 151)
+        (str n 152)
+        (str n 153)
+        (str n 154)
+        (str n 155)
+        (str n 156)
+        (str n 157)
+        (str n 158)
+        (str n 159)
+        (str n 160)
+        (str n 161)
+        (str n 162)
+        (str n 163)
+        (str n 164)
+        (str n 165)
+        (str n 166)
+        (str n 167)
+        (str n 168)
+        (str n 169)
+        (str n 170)
+        (str n 171)
+        (str n 172)
+        (str n 173)
+        (str n 174)
+        (str n 175)
+        (str n 176)
+        (str n 177)
+        (str n 178)
+        (str n 179)
+        (str n 180)
+        (str n 181)
+        (str n 182)
+        (str n 183)
+        (str n 184)
+        (str n 185)
+        (str n 186)
+        (str n 187)
+        (str n 188)
+        (str n 189)
+        (str n 190)
+        (str n 191)
+        (str n 192)
+        (str n 193)
+        (str n 194)
+        (str n 195)
+        (str n 196)
+        (str n 197)
+        (str n 198)
+        (str n 199)
+        (str n 200)
+        (str n 201)
+        (str n 202)
+        (str n 203)
+        (str n 204)
+        (str n 205)
+        (str n 206)
+        (str n 207)
+        (str n 208)
+        (str n 209)
+        (str n 210)
+        (str n 211)
+        (str n 212)
+        (str n 213)
+        (str n 214)
+        (str n 215)
+        (str n 216)
+        (str n 217)
+        (str n 218)
+        (str n 219)
+        (str n 220)
+        (str n 221)
+        (str n 222)
+        (str n 223)
+        (str n 224)
+        (str n 225)
+        (str n 226)
+        (str n 227)
+        (str n 228)
+        (str n 229)
+        (str n 230)
+        (str n 231)
+        (str n 232)
+        (str n 233)
+        (str n 234)
+        (str n 235)
+        (str n 236)
+        (str n 237)
+        (str n 238)
+        (str n 239)
+        (str n 240)
+        (str n 241)
+        (str n 242)
+        (str n 243)
+        (str n 244)
+        (str n 245)
+        (str n 246)
+        (str n 247)
+        (str n 248)
+        (str n 249)
+        (str n 250)
+        (str n 251)
+        (str n 252)
+        (str n 253)
+        (str n 254)
+        (str n 255)
+        (str n 256)
+        (str n 257)
+        (str n 258)
+        (str n 259)
+        (str n 260)
+        (str n 261)
+        (str n 262)
+        (str n 263)
+        (str n 264)
+        (str n 265)
+        (str n 266)
+        (str n 267)
+        (str n 268)
+        (str n 269)
+        (str n 270)
+        (str n 271)
+        (str n 272)
+        (str n 273)
+        (str n 274)
+        (str n 275)
+        (str n 276)
+        (str n 277)
+        (str n 278)
+        (str n 279)
+        (str n 280)
+        (str n 281)
+        (str n 282)
+        (str n 283)
+        (str n 284)
+        (str n 285)
+        (str n 286)
+        (str n 287)
+        (str n 288)
+        (str n 289)
+        (str n 290)
+        (str n 291)
+        (str n 292)
+        (str n 293)
+        (str n 294)
+        (str n 295)
+        (str n 296)
+        (str n 297)
+        (str n 298)
+        (str n 299)
+
+wideText : Wide -> String
+wideText r =
+    String.join ","
+        [ r.f000
+        , r.f001
+        , r.f002
+        , r.f003
+        , r.f004
+        , r.f005
+        , r.f006
+        , r.f007
+        , r.f008
+        , r.f009
+        , r.f010
+        , r.f011
+        , r.f012
+        , r.f013
+        , r.f014
+        , r.f015
+        , r.f016
+        , r.f017
+        , r.f018
+        , r.f019
+        , r.f020
+        , r.f021
+        , r.f022
+        , r.f023
+        , r.f024
+        , r.f025
+        , r.f026
+        , r.f027
+        , r.f028
+        , r.f029
+        , r.f030
+        , r.f031
+        , r.f032
+        , r.f033
+        , r.f034
+        , r.f035
+        , r.f036
+        , r.f037
+        , r.f038
+        , r.f039
+        , r.f040
+        , r.f041
+        , r.f042
+        , r.f043
+        , r.f044
+        , r.f045
+        , r.f046
+        , r.f047
+        , r.f048
+        , r.f049
+        , r.f050
+        , r.f051
+        , r.f052
+        , r.f053
+        , r.f054
+        , r.f055
+        , r.f056
+        , r.f057
+        , r.f058
+        , r.f059
+        , r.f060
+        , r.f061
+        , r.f062
+        , r.f063
+        , r.f064
+        , r.f065
+        , r.f066
+        , r.f067
+        , r.f068
+        , r.f069
+        , r.f070
+        , r.f071
+        , r.f072
+        , r.f073
+        , r.f074
+        , r.f075
+        , r.f076
+        , r.f077
+        , r.f078
+        , r.f079
+        , r.f080
+        , r.f081
+        , r.f082
+        , r.f083
+        , r.f084
+        , r.f085
+        , r.f086
+        , r.f087
+        , r.f088
+        , r.f089
+        , r.f090
+        , r.f091
+        , r.f092
+        , r.f093
+        , r.f094
+        , r.f095
+        , r.f096
+        , r.f097
+        , r.f098
+        , r.f099
+        , r.f100
+        , r.f101
+        , r.f102
+        , r.f103
+        , r.f104
+        , r.f105
+        , r.f106
+        , r.f107
+        , r.f108
+        , r.f109
+        , r.f110
+        , r.f111
+        , r.f112
+        , r.f113
+        , r.f114
+        , r.f115
+        , r.f116
+        , r.f117
+        , r.f118
+        , r.f119
+        , r.f120
+        , r.f121
+        , r.f122
+        , r.f123
+        , r.f124
+        , r.f125
+        , r.f126
+        , r.f127
+        , r.f128
+        , r.f129
+        , r.f130
+        , r.f131
+        , r.f132
+        , r.f133
+        , r.f134
+        , r.f135
+        , r.f136
+        , r.f137
+        , r.f138
+        , r.f139
+        , r.f140
+        , r.f141
+        , r.f142
+        , r.f143
+        , r.f144
+        , r.f145
+        , r.f146
+        , r.f147
+        , r.f148
+        , r.f149
+        , r.f150
+        , r.f151
+        , r.f152
+        , r.f153
+        , r.f154
+        , r.f155
+        , r.f156
+        , r.f157
+        , r.f158
+        , r.f159
+        , r.f160
+        , r.f161
+        , r.f162
+        , r.f163
+        , r.f164
+        , r.f165
+        , r.f166
+        , r.f167
+        , r.f168
+        , r.f169
+        , r.f170
+        , r.f171
+        , r.f172
+        , r.f173
+        , r.f174
+        , r.f175
+        , r.f176
+        , r.f177
+        , r.f178
+        , r.f179
+        , r.f180
+        , r.f181
+        , r.f182
+        , r.f183
+        , r.f184
+        , r.f185
+        , r.f186
+        , r.f187
+        , r.f188
+        , r.f189
+        , r.f190
+        , r.f191
+        , r.f192
+        , r.f193
+        , r.f194
+        , r.f195
+        , r.f196
+        , r.f197
+        , r.f198
+        , r.f199
+        , r.f200
+        , r.f201
+        , r.f202
+        , r.f203
+        , r.f204
+        , r.f205
+        , r.f206
+        , r.f207
+        , r.f208
+        , r.f209
+        , r.f210
+        , r.f211
+        , r.f212
+        , r.f213
+        , r.f214
+        , r.f215
+        , r.f216
+        , r.f217
+        , r.f218
+        , r.f219
+        , r.f220
+        , r.f221
+        , r.f222
+        , r.f223
+        , r.f224
+        , r.f225
+        , r.f226
+        , r.f227
+        , r.f228
+        , r.f229
+        , r.f230
+        , r.f231
+        , r.f232
+        , r.f233
+        , r.f234
+        , r.f235
+        , r.f236
+        , r.f237
+        , r.f238
+        , r.f239
+        , r.f240
+        , r.f241
+        , r.f242
+        , r.f243
+        , r.f244
+        , r.f245
+        , r.f246
+        , r.f247
+        , r.f248
+        , r.f249
+        , r.f250
+        , r.f251
+        , r.f252
+        , r.f253
+        , r.f254
+        , r.f255
+        , r.f256
+        , r.f257
+        , r.f258
+        , r.f259
+        , r.f260
+        , r.f261
+        , r.f262
+        , r.f263
+        , r.f264
+        , r.f265
+        , r.f266
+        , r.f267
+        , r.f268
+        , r.f269
+        , r.f270
+        , r.f271
+        , r.f272
+        , r.f273
+        , r.f274
+        , r.f275
+        , r.f276
+        , r.f277
+        , r.f278
+        , r.f279
+        , r.f280
+        , r.f281
+        , r.f282
+        , r.f283
+        , r.f284
+        , r.f285
+        , r.f286
+        , r.f287
+        , r.f288
+        , r.f289
+        , r.f290
+        , r.f291
+        , r.f292
+        , r.f293
+        , r.f294
+        , r.f295
+        , r.f296
+        , r.f297
+        , r.f298
+        , r.f299
+        ]
+
+bigText : Big -> String
+bigText b =
+    case b of
+        Big
+            a000 a001 a002 a003 a004 a005 a006 a007 a008 a009
+            a010 a011 a012 a013 a014 a015 a016 a017 a018 a019
+            a020 a021 a022 a023 a024 a025 a026 a027 a028 a029
+            a030 a031 a032 a033 a034 a035 a036 a037 a038 a039
+            a040 a041 a042 a043 a044 a045 a046 a047 a048 a049
+            a050 a051 a052 a053 a054 a055 a056 a057 a058 a059
+            a060 a061 a062 a063 a064 a065 a066 a067 a068 a069
+            a070 a071 a072 a073 a074 a075 a076 a077 a078 a079
+            a080 a081 a082 a083 a084 a085 a086 a087 a088 a089
+            a090 a091 a092 a093 a094 a095 a096 a097 a098 a099
+            a100 a101 a102 a103 a104 a105 a106 a107 a108 a109
+            a110 a111 a112 a113 a114 a115 a116 a117 a118 a119
+            a120 a121 a122 a123 a124 a125 a126 a127 a128 a129
+            a130 a131 a132 a133 a134 a135 a136 a137 a138 a139
+            a140 a141 a142 a143 a144 a145 a146 a147 a148 a149
+            a150 a151 a152 a153 a154 a155 a156 a157 a158 a159
+            a160 a161 a162 a163 a164 a165 a166 a167 a168 a169
+            a170 a171 a172 a173 a174 a175 a176 a177 a178 a179
+            a180 a181 a182 a183 a184 a185 a186 a187 a188 a189
+            a190 a191 a192 a193 a194 a195 a196 a197 a198 a199
+            a200 a201 a202 a203 a204 a205 a206 a207 a208 a209
+            a210 a211 a212 a213 a214 a215 a216 a217 a218 a219
+            a220 a221 a222 a223 a224 a225 a226 a227 a228 a229
+            a230 a231 a232 a233 a234 a235 a236 a237 a238 a239
+            a240 a241 a242 a243 a244 a245 a246 a247 a248 a249
+            a250 a251 a252 a253 a254 a255 a256 a257 a258 a259
+            a260 a261 a262 a263 a264 a265 a266 a267 a268 a269
+            a270 a271 a272 a273 a274 a275 a276 a277 a278 a279
+            a280 a281 a282 a283 a284 a285 a286 a287 a288 a289
+            a290 a291 a292 a293 a294 a295 a296 a297 a298 a299
+            ->
+                String.join ","
+                    [ a000
+                    , a001
+                    , a002
+                    , a003
+                    , a004
+                    , a005
+                    , a006
+                    , a007
+                    , a008
+                    , a009
+                    , a010
+                    , a011
+                    , a012
+                    , a013
+                    , a014
+                    , a015
+                    , a016
+                    , a017
+                    , a018
+                    , a019
+                    , a020
+                    , a021
+                    , a022
+                    , a023
+                    , a024
+                    , a025
+                    , a026
+                    , a027
+                    , a028
+                    , a029
+                    , a030
+                    , a031
+                    , a032
+                    , a033
+                    , a034
+                    , a035
+                    , a036
+                    , a037
+                    , a038
+                    , a039
+                    , a040
+                    , a041
+                    , a042
+                    , a043
+                    , a044
+                    , a045
+                    , a046
+                    , a047
+                    , a048
+                    , a049
+                    , a050
+                    , a051
+                    , a052
+                    , a053
+                    , a054
+                    , a055
+                    , a056
+                    , a057
+                    , a058
+                    , a059
+                    , a060
+                    , a061
+                    , a062
+                    , a063
+                    , a064
+                    , a065
+                    , a066
+                    , a067
+                    , a068
+                    , a069
+                    , a070
+                    , a071
+                    , a072
+                    , a073
+                    , a074
+                    , a075
+                    , a076
+                    , a077
+                    , a078
+                    , a079
+                    , a080
+                    , a081
+                    , a082
+                    , a083
+                    , a084
+                    , a085
+                    , a086
+                    , a087
+                    , a088
+                    , a089
+                    , a090
+                    , a091
+                    , a092
+                    , a093
+                    , a094
+                    , a095
+                    , a096
+                    , a097
+                    , a098
+                    , a099
+                    , a100
+                    , a101
+                    , a102
+                    , a103
+                    , a104
+                    , a105
+                    , a106
+                    , a107
+                    , a108
+                    , a109
+                    , a110
+                    , a111
+                    , a112
+                    , a113
+                    , a114
+                    , a115
+                    , a116
+                    , a117
+                    , a118
+                    , a119
+                    , a120
+                    , a121
+                    , a122
+                    , a123
+                    , a124
+                    , a125
+                    , a126
+                    , a127
+                    , a128
+                    , a129
+                    , a130
+                    , a131
+                    , a132
+                    , a133
+                    , a134
+                    , a135
+                    , a136
+                    , a137
+                    , a138
+                    , a139
+                    , a140
+                    , a141
+                    , a142
+                    , a143
+                    , a144
+                    , a145
+                    , a146
+                    , a147
+                    , a148
+                    , a149
+                    , a150
+                    , a151
+                    , a152
+                    , a153
+                    , a154
+                    , a155
+                    , a156
+                    , a157
+                    , a158
+                    , a159
+                    , a160
+                    , a161
+                    , a162
+                    , a163
+                    , a164
+                    , a165
+                    , a166
+                    , a167
+                    , a168
+                    , a169
+                    , a170
+                    , a171
+                    , a172
+                    , a173
+                    , a174
+                    , a175
+                    , a176
+                    , a177
+                    , a178
+                    , a179
+                    , a180
+                    , a181
+                    , a182
+                    , a183
+                    , a184
+                    , a185
+                    , a186
+                    , a187
+                    , a188
+                    , a189
+                    , a190
+                    , a191
+                    , a192
+                    , a193
+                    , a194
+                    , a195
+                    , a196
+                    , a197
+                    , a198
+                    , a199
+                    , a200
+                    , a201
+                    , a202
+                    , a203
+                    , a204
+                    , a205
+                    , a206
+                    , a207
+                    , a208
+                    , a209
+                    , a210
+                    , a211
+                    , a212
+                    , a213
+                    , a214
+                    , a215
+                    , a216
+                    , a217
+                    , a218
+                    , a219
+                    , a220
+                    , a221
+                    , a222
+                    , a223
+                    , a224
+                    , a225
+                    , a226
+                    , a227
+                    , a228
+                    , a229
+                    , a230
+                    , a231
+                    , a232
+                    , a233
+                    , a234
+                    , a235
+                    , a236
+                    , a237
+                    , a238
+                    , a239
+                    , a240
+                    , a241
+                    , a242
+                    , a243
+                    , a244
+                    , a245
+                    , a246
+                    , a247
+                    , a248
+                    , a249
+                    , a250
+                    , a251
+                    , a252
+                    , a253
+                    , a254
+                    , a255
+                    , a256
+                    , a257
+                    , a258
+                    , a259
+                    , a260
+                    , a261
+                    , a262
+                    , a263
+                    , a264
+                    , a265
+                    , a266
+                    , a267
+                    , a268
+                    , a269
+                    , a270
+                    , a271
+                    , a272
+                    , a273
+                    , a274
+                    , a275
+                    , a276
+                    , a277
+                    , a278
+                    , a279
+                    , a280
+                    , a281
+                    , a282
+                    , a283
+                    , a284
+                    , a285
+                    , a286
+                    , a287
+                    , a288
+                    , a289
+                    , a290
+                    , a291
+                    , a292
+                    , a293
+                    , a294
+                    , a295
+                    , a296
+                    , a297
+                    , a298
+                    , a299
+                    ]
+
+markBig : Big -> Big
+markBig b =
+    case b of
+        Big
+            a000 a001 a002 a003 a004 a005 a006 a007 a008 a009
+            a010 a011 a012 a013 a014 a015 a016 a017 a018 a019
+            a020 a021 a022 a023 a024 a025 a026 a027 a028 a029
+            a030 a031 a032 a033 a034 a035 a036 a037 a038 a039
+            a040 a041 a042 a043 a044 a045 a046 a047 a048 a049
+            a050 a051 a052 a053 a054 a055 a056 a057 a058 a059
+            a060 a061 a062 a063 a064 a065 a066 a067 a068 a069
+            a070 a071 a072 a073 a074 a075 a076 a077 a078 a079
+            a080 a081 a082 a083 a084 a085 a086 a087 a088 a089
+            a090 a091 a092 a093 a094 a095 a096 a097 a098 a099
+            a100 a101 a102 a103 a104 a105 a106 a107 a108 a109
+            a110 a111 a112 a113 a114 a115 a116 a117 a118 a119
+            a120 a121 a122 a123 a124 a125 a126 a127 a128 a129
+            a130 a131 a132 a133 a134 a135 a136 a137 a138 a139
+            a140 a141 a142 a143 a144 a145 a146 a147 a148 a149
+            a150 a151 a152 a153 a154 a155 a156 a157 a158 a159
+            a160 a161 a162 a163 a164 a165 a166 a167 a168 a169
+            a170 a171 a172 a173 a174 a175 a176 a177 a178 a179
+            a180 a181 a182 a183 a184 a185 a186 a187 a188 a189
+            a190 a191 a192 a193 a194 a195 a196 a197 a198 a199
+            a200 a201 a202 a203 a204 a205 a206 a207 a208 a209
+            a210 a211 a212 a213 a214 a215 a216 a217 a218 a219
+            a220 a221 a222 a223 a224 a225 a226 a227 a228 a229
+            a230 a231 a232 a233 a234 a235 a236 a237 a238 a239
+            a240 a241 a242 a243 a244 a245 a246 a247 a248 a249
+            a250 a251 a252 a253 a254 a255 a256 a257 a258 a259
+            a260 a261 a262 a263 a264 a265 a266 a267 a268 a269
+            a270 a271 a272 a273 a274 a275 a276 a277 a278 a279
+            a280 a281 a282 a283 a284 a285 a286 a287 a288 a289
+            a290 a291 a292 a293 a294 a295 a296 a297 a298 a299
+            ->
+                Big
+                    a000 a001 a002 a003 a004 a005 a006 a007 a008 a009
+                    a010 a011 a012 a013 a014 a015 a016 a017 a018 a019
+                    a020 a021 a022 a023 a024 a025 a026 a027 a028 a029
+                    a030 a031 a032 a033 a034 a035 a036 a037 a038 a039
+                    a040 a041 a042 a043 a044 a045 a046 a047 a048 a049
+                    a050 a051 a052 a053 a054 a055 a056 a057 a058 a059
+                    a060 a061 a062 a063 a064 a065 a066 a067 a068 a069
+                    a070 a071 a072 a073 a074 a075 a076 a077 a078 a079
+                    a080 a081 a082 a083 a084 a085 a086 a087 a088 a089
+                    a090 a091 a092 a093 a094 a095 a096 a097 a098 a099
+                    a100 a101 a102 a103 a104 a105 a106 a107 a108 a109
+                    a110 a111 a112 a113 a114 a115 a116 a117 a118 a119
+                    a120 a121 a122 a123 a124 a125 a126 a127 a128 a129
+                    a130 a131 a132 a133 a134 a135 a136 a137 a138 a139
+                    a140 a141 a142 a143 a144 a145 a146 a147 a148 a149
+                    (a150 ++ "!")
+                    a151 a152 a153 a154 a155 a156 a157 a158 a159 a160
+                    a161 a162 a163 a164 a165 a166 a167 a168 a169 a170
+                    a171 a172 a173 a174 a175 a176 a177 a178 a179 a180
+                    a181 a182 a183 a184 a185 a186 a187 a188 a189 a190
+                    a191 a192 a193 a194 a195 a196 a197 a198 a199 a200
+                    a201 a202 a203 a204 a205 a206 a207 a208 a209 a210
+                    a211 a212 a213 a214 a215 a216 a217 a218 a219 a220
+                    a221 a222 a223 a224 a225 a226 a227 a228 a229 a230
+                    a231 a232 a233 a234 a235 a236 a237 a238 a239 a240
+                    a241 a242 a243 a244 a245 a246 a247 a248 a249 a250
+                    a251 a252 a253 a254 a255 a256 a257 a258 a259 a260
+                    a261 a262 a263 a264 a265 a266 a267 a268 a269 a270
+                    a271 a272 a273 a274 a275 a276 a277 a278 a279 a280
+                    a281 a282 a283 a284 a285 a286 a287 a288 a289 a290
+                    a291 a292 a293 a294 a295 a296 a297 a298 a299
+
+-- what the echo must give back, made from the number alone
+expected : Int -> Bool -> String
+expected n marked =
+    List.range 0 299
+        |> List.map
+            (\i ->
+                if marked && i == 150 then
+                    str n i ++ "!"
+
+                else
+                    str n i
+            )
+        |> String.join ","
+
+
+yes : Bool -> String
+yes b =
+    if b then
+        "ok"
+
+    else
+        "WRONG"
+
+
+type Parcel a
+    = Parcel a (Address a)
+
+
+-- receives a value and sends it back changed
+echo : (a -> a) -> Mailbox (Parcel a) -> Task Never ()
+echo change box =
+    Concurrent.receive box
+        |> Task.andThen (\(Parcel v back) -> Concurrent.send back (change v))
+
+
+-- a process that sends the value made from n to a child and reports on what comes back
+moved : (Int -> a) -> (a -> a) -> (a -> String) -> Int -> Mailbox a -> Task Never String
+moved make change text n mine =
+    Concurrent.spawnWith (echo change)
+        |> Task.andThen (\child -> Concurrent.send (Concurrent.address child) (Parcel (make n) (Concurrent.self mine)))
+        |> Task.andThen (\_ -> Concurrent.receive mine)
+        |> Task.map (\back -> yes (text back == expected n True))
+
+
+kept : (Int -> a) -> (a -> a) -> (a -> String) -> Int -> Mailbox a -> Task Never String
+kept make change text n mine =
+    let
+        value =
+            make n
+    in
+    Concurrent.spawnWith (echo change)
+        |> Task.andThen (\child -> Concurrent.send (Concurrent.address child) (Parcel value (Concurrent.self mine)))
+        |> Task.andThen (\_ -> Concurrent.receive mine)
+        |> Task.map (\back -> yes (text back == expected n True) ++ ", the sender's " ++ yes (text value == expected n False))
+
+
+-- an Int known at run time only (values of closed expressions would be globals, shared from the first spawn)
+later : Int -> Task Never Int
+later n =
+    Concurrent.spawn (Task.succeed n)
+        |> Task.andThen Concurrent.await
+        |> Task.map
+            (\e ->
+                case e of
+                    Done k ->
+                        k
+
+                    _ ->
+                        0
+            )
+
+
+run : String -> Int -> (Int -> Mailbox a -> Task Never String) -> Task Never String
+run name n body =
+    later n
+        |> Task.andThen (\k -> Concurrent.spawnWith (body k))
+        |> Task.andThen Concurrent.await
+        |> Task.map
+            (\e ->
+                case e of
+                    Done s ->
+                        name ++ " " ++ s
+
+                    Failed _ ->
+                        name ++ " failed"
+
+                    Killed ->
+                        name ++ " killed"
+            )
+
+
+markWide : Wide -> Wide
+markWide r =
+    { r | f150 = r.f150 ++ "!" }
+
+
+all : Task Never String
+all =
+    Task.sequence
+        [ run "record moved" 1000 (moved makeWide markWide wideText)
+        , run "record kept" 2000 (kept makeWide markWide wideText)
+        , run "constructor moved" 3000 (moved makeBig markBig bigText)
+        , run "constructor kept" 4000 (kept makeBig markBig bigText)
+        ]
+        |> Task.map (String.join "; ")
+
+
+type Msg
+    = Got String
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update msg n =
+    case Debug.log "update" msg of
+        Got _ ->
+            ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform Got all )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }
