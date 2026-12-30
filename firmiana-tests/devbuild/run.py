@@ -31,7 +31,7 @@ N = 5000
 # the passes that a development build leaves out (Firmiana.DevBuild), each by its own switch: with all of them set, the production C is the
 # development C
 OFF = """KNOWN K4 LISTFUSE ITERFUSE RECABI LIFT CTE HOIST STRIDEGUARD RANGEGUARD VECLOOP QUERYBOUND UDIV UNROLL LEAFINLINE VECOPS MAPINLINE REUSE_CALL
-REUSE_YIELD COLD_STORE VOLATILE_LOADS VOLATILE_ARMS POPCNT REUSE_TREES REUSE_ARMS REUSE_KEEP REUSE_CALLERS BORROW_PATH""".split()
+REUSE_YIELD COLD_STORE RECCOPY VOLATILE_LOADS VOLATILE_ARMS POPCNT REUSE_TREES REUSE_ARMS REUSE_KEEP REUSE_CALLERS BORROW_PATH""".split()
 
 # KB of stack at 4N = 20,000 steps, about 1.3 times what was measured (25 Dec 2026). tcc makes no tail calls: mutual recursion, continuations
 # and recursion that is not a loop take stack for every step. Every other mode must stay under STACK_MAX, whatever N is.
