@@ -34,7 +34,8 @@ jdEqable info = go Set.empty
     go seen t
       | Map.member ("eq", t) (iMembers info) = True
       | TyCon tid _ <- t, Set.member ("eq", tid) (iOwn info) = False          -- a written `eq` whose clone is not requested
-      | Just (_, f) <- Erase.erasedField (iUnions info) t = go seen f
+      -- COMPAT-FIX2, case 7: a type that is held as its one field may hold itself (`type R = R (List R)`), so it is noted as seen too
+      | Just (_, f) <- Erase.erasedField (iUnions info) t = Set.member t seen || go (Set.insert t seen) f
       | isStringT t = True
       | otherwise =
           case clsOf info t of
