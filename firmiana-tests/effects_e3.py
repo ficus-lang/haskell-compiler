@@ -19,7 +19,7 @@ have live 0, and FMN_DROP_ALL 0 bad, 0 live after the free.
 import argparse, json, os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 E3 = os.path.join(HERE, "effects3")
-RT = os.path.join(HERE, "..", "..", "targets", "c")
+RT = os.path.join(HERE, "..", "targets", "c")
 RUNTIME = os.path.join(HERE, "..", "runtime")
 SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g", "-DFMN_NO_POOL", "-Wno-maybe-uninitialized"]
 S = os.path.join(E3, "scripts")

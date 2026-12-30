@@ -1,0 +1,7 @@
+build/
+results/run-*.json
+results/latest.json
+results/report.md
+elm/*/elm-stuff/
+elm/*/*.js
+!elm/*/runner.js

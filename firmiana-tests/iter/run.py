@@ -25,7 +25,7 @@ import argparse, json, os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 WS = os.path.abspath(os.path.join(REPO, ".."))
-RT = os.path.join(WS, "targets", "c")
+RT = os.path.join(REPO, "targets", "c")
 PROGRAMS = ["Basic", "Sugar", "Numeric", "Members", "Selectors", "Steps"]
 # ITER-d: JavaScript refuses selectors and `where` lines
 C_ONLY = ["Selectors"]

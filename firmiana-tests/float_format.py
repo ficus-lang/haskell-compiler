@@ -69,7 +69,7 @@ def main():
     a = ap.parse_args()
     work = tempfile.mkdtemp()
     h = os.path.join(work, "h.c"); open(h, "w").write(HARNESS % os.path.abspath(a.c))
-    rt = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "targets", "c")
+    rt = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "targets", "c")
     exe = os.path.join(work, "h")
     b = subprocess.run([a.cc, "-std=c99", "-O2", "-ffp-contract=off", "-Wno-unused-function", "-I", rt, h, "-o", exe, "-lm"], capture_output=True, text=True)
     if b.returncode: print(b.stderr); return 1

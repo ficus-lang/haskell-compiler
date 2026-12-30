@@ -1,0 +1,89 @@
+# CONTRIB C6: builds fmn on Linux x86-64 and runs the Level 1 tests (firmiana-tests/level1/). Started by hand and on pull requests.
+# It reads no secret, so it runs the same for a pull request from a fork.
+name: linux
+
+on:
+  workflow_dispatch:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  level1:
+    runs-on: ubuntu-24.04
+    # Level 1 takes about an hour on 16 threads; these runners have 4
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - uses: haskell-actions/setup@v2
+        id: hs
+        with:
+          ghc-version: '9.10.3'
+          cabal-version: '3.16'
+          cabal-update: false
+      - name: Packages
+        run: |
+          set -eu
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc clang libclang-rt-dev tcc libgmp-dev pkg-config zlib1g-dev
+          # the address and thread sanitizers of these compilers can fail with 32 bits of address randomisation
+          sudo sysctl -w vm.mmap_rnd_bits=28
+      - name: wasi-sdk and wasmtime
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -sSfL -O https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/wasi-sdk-34.0-x86_64-linux.tar.gz
+          curl -sSfL -O https://github.com/bytecodealliance/wasmtime/releases/download/v29.0.1/wasmtime-v29.0.1-x86_64-linux.tar.xz
+          sha256sum -c <<'SUMS'
+          b761e3a0721dbae9c09a0059e5fdb2bf917d1b4a8a7b430fb3b5aafb0984b2c4  wasi-sdk-34.0-x86_64-linux.tar.gz
+          579ec7086f34ff6bbc53483ae00f660be1570f3ef10af0880a4ba9867067a77c  wasmtime-v29.0.1-x86_64-linux.tar.xz
+          SUMS
+          tar -xf wasi-sdk-34.0-x86_64-linux.tar.gz
+          tar -xf wasmtime-v29.0.1-x86_64-linux.tar.xz
+          echo "WASI_SDK_PATH=$RUNNER_TEMP/wasi-sdk-34.0-x86_64-linux" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/wasmtime-v29.0.1-x86_64-linux" >> "$GITHUB_PATH"
+      - name: Versions
+        run: |
+          mkdir -p "$RUNNER_TEMP/logs"
+          { uname -rm; nproc; free -h; gcc --version; clang --version; tcc -v; python3 --version; node --version;
+            ghc --version; cabal --version; wasmtime --version; "$WASI_SDK_PATH/bin/clang" --version; } 2>&1 | tee "$RUNNER_TEMP/logs/versions.txt"
+      - name: Cache the cabal store
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.hs.outputs.cabal-store }}
+          key: linux-x64-ghc9.10.3-${{ hashFiles('cabal.project.freeze', 'elm.cabal') }}
+          restore-keys: linux-x64-ghc9.10.3-
+      - name: Build the dependencies
+        run: |
+          set -o pipefail
+          cabal update "hackage.haskell.org,$(sed -n 's/^index-state: hackage.haskell.org //p' cabal.project.freeze)"
+          cabal build -j2 --only-dependencies exe:fmn 2>&1 | tee "$RUNNER_TEMP/logs/build-deps.txt"
+      - name: Save the cabal store
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ steps.hs.outputs.cabal-store }}
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: Build fmn
+        run: |
+          set -o pipefail
+          cabal build -j2 exe:fmn 2>&1 | tee "$RUNNER_TEMP/logs/build-firmiana.txt"
+          echo "FMN=$(cabal list-bin exe:fmn)" >> "$GITHUB_ENV"
+      - name: Cache the package home of the tests
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/firmiana/level1
+          key: level1-home-${{ hashFiles('firmiana-tests/level1/packages.txt', 'firmiana-tests/level1/home.py') }}
+      - name: Level 1
+        run: LEVEL1_LOG="$RUNNER_TEMP/logs/level1.log" bash firmiana-tests/gates.sh --level1 "$FMN"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: logs
+          path: ${{ runner.temp }}/logs/
+          retention-days: 7

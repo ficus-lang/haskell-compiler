@@ -40,7 +40,7 @@ def main():
     home = os.path.join(S, "home")
     if not os.path.isdir(home):
         os.makedirs(home); subprocess.run(["cp", "-r", "--reflink=auto", os.path.join(W, "elm-home-difftest", "0.19.3"), home], check=True)
-    rt = os.path.join(W, "targets", "c")
+    rt = os.path.join(R, "targets", "c")
     bad = 0; outs = {}; stats = {}
     for name in a.only.split(","):
         env = dict(os.environ, ELM_HOME=home, **CONFIGS[name])

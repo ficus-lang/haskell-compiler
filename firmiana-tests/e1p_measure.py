@@ -18,7 +18,7 @@ live 0, no sanitizer report. With --targets the H programs also fail above their
 --goldens ELM: (re)make the goldens with Elm 0.19.3 under node first."""
 import argparse, os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
-RT = os.path.join(HERE, "..", "..", "targets", "c")
+RT = os.path.join(HERE, "..", "targets", "c")
 SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g", "-DFMN_NO_POOL", "-Wno-maybe-uninitialized"]
 N = 1000
 # (program, model copies at elmficG70a, target model copies after E1p, target reuse misses after E1p or None)

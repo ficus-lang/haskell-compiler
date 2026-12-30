@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "attach"))
 import attach, mkhome
 
 ROOT = attach.ROOT
-RT = os.path.join(ROOT, "targets", "c")
+RT = os.path.join(attach.REPO, "targets", "c")
 
 
 def setup(src, dst):

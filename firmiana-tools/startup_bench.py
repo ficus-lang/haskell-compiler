@@ -13,7 +13,7 @@ import argparse, json, os, shutil, statistics, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 ROOT = os.path.dirname(REPO)
-RT = os.path.join(ROOT, "targets", "c")
+RT = os.path.join(REPO, "targets", "c")
 HN = os.path.join(REPO, "targets", "hamnth")
 SAFE = os.path.join(HERE, "safe")
 

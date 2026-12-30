@@ -47,7 +47,7 @@ def suite_mode(a):
             src = os.path.normpath(os.path.join(ROOT, "ficcus-haskell-compiler", "firmiana-tests", "runall", t["fmn"]))
             c = os.path.join(a.out, "%s_%s.c" % (n, st))
             subprocess.run([ficc, src, "-o", c], check=True, env=env, capture_output=True)
-            flags = ["-std=c99", "-O2", "-ffp-contract=off", "-w", "-I", os.path.join(ROOT, "targets", "c")]
+            flags = ["-std=c99", "-O2", "-ffp-contract=off", "-w", "-I", os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "targets", "c")]
             exe_s, exe_t = os.path.join(a.out, "%s_%s_stats" % (n, st)), os.path.join(a.out, "%s_%s_time" % (n, st))
             subprocess.run([a.cc] + flags + ["-DFMN_STATS", c, "-o", exe_s, "-lm"], check=True)
             subprocess.run([a.cc] + flags + [c, "-o", exe_t, "-lm"], check=True)

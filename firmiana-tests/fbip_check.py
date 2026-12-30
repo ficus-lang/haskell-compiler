@@ -9,6 +9,7 @@ with 0 live objects. The bounds say what "in place" means for the loop: an `Arra
 allocates nothing per update and copies nothing; a loop that keeps the old array copies every time. The bounds of `push` and of
 `Dict.insert` record what is NOT in place yet (see the S6 note): a later improvement lowers them here. Exit status 1 on any failure."""
 import argparse, os, re, shutil, subprocess, sys, tempfile
+from crashes import crashed      # INTEG-40B: two equal crashes are not "the same"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -1432,7 +1433,7 @@ def check(a, only, work):
         open(os.path.join(d, "src", "Main.fmn"), "w").write(HEAD % (decls, expr))
         rc, so, se = sh([safe, elm, "make", "src/Main.fmn", "--output=x.c", "--rc"], cwd=d, env=dict(os.environ, ELM_HOME=a.elm_home, **ENV.get(name, {})))
         if rc != 0: print("FAIL %s: compile: %s" % (name, (so + se)[-400:])); bad += 1; continue
-        rc, so, se = sh(["gcc", "-std=c99", "-O2", "-ffp-contract=off", "-w", "-DFMN_STATS", "-I", os.path.join(ROOT, "targets", "c"), "x.c", "-o", "x", "-lm"], cwd=d)
+        rc, so, se = sh(["gcc", "-std=c99", "-O2", "-ffp-contract=off", "-w", "-DFMN_STATS", "-I", os.path.join(HERE, "..", "targets", "c"), "x.c", "-o", "x", "-lm"], cwd=d)
         if rc != 0: print("FAIL %s: C build: %s" % (name, se[-300:])); bad += 1; continue
         rc, so, se = sh([safe, "./x"], cwd=d)
         m = STATS.search(se)
@@ -1466,7 +1467,7 @@ def tasks(elm, safe, home, only, work):
         d = os.path.join(work, prefix + "x")
         shutil.rmtree(d, ignore_errors=True); shutil.copytree(os.path.join(HERE, "fbip", "task"), d)
         rc, so, se = sh([safe, elm, "make", "src/%s.fmn" % prog, "--output=x.c", "--rc"], cwd=d, env=dict(os.environ, ELM_HOME=home))
-        if rc == 0: rc, so, se = sh(["gcc", "-std=c99", "-O2", "-ffp-contract=off", "-w", "-DFMN_STATS", "-I", os.path.join(ROOT, "targets", "c"), "x.c", "-o", "x", "-lm", "-lpthread"], cwd=d)
+        if rc == 0: rc, so, se = sh(["gcc", "-std=c99", "-O2", "-ffp-contract=off", "-w", "-DFMN_STATS", "-I", os.path.join(HERE, "..", "targets", "c"), "x.c", "-o", "x", "-lm", "-lpthread"], cwd=d)
         if rc != 0: print("FAIL %s%s: build: %s" % (prefix, prog, (so + se)[-400:])); bad += 1; continue
         for mode, bounds in rows:
             ok, shown = True, []
@@ -1492,7 +1493,7 @@ def growth(elm, safe, home, only, work):
     exes = []
     for name, env in (("x", {}), ("ref", {"FIRMIANA_NO_KNOWN": "1"})):
         rc, so, se = sh([safe, elm, "make", "src/Main.fmn", "--output=%s.c" % name, "--rc"], cwd=d, env=dict(os.environ, ELM_HOME=home, **env))
-        if rc == 0: rc, so, se = sh(["gcc", "-std=c99", "-O2", "-ffp-contract=off", "-w", "-DFMN_STATS", "-I", os.path.join(ROOT, "targets", "c"), name + ".c", "-o", name, "-lm", "-lpthread"], cwd=d)
+        if rc == 0: rc, so, se = sh(["gcc", "-std=c99", "-O2", "-ffp-contract=off", "-w", "-DFMN_STATS", "-I", os.path.join(HERE, "..", "targets", "c"), name + ".c", "-o", name, "-lm", "-lpthread"], cwd=d)
         if rc != 0: print("FAIL known (%s): build: %s" % (name, (so + se)[-400:])); return 1
         exes.append("./" + name)
     rc, so, se = sh(["gcc", "-shared", "-fPIC", "-O1", os.path.join(HERE, "fbip", "stackprobe.c"), "-o", "probe.so", "-ldl"], cwd=d)
@@ -1507,7 +1508,7 @@ def growth(elm, safe, home, only, work):
             if rc != 0 or not m or not k: ok = False; shown.append("exit %d %s" % (rc, se[-200:])); break
             g = [ int(x or 0) for x in m.groups() ]
             v = dict(n=n, allocs=g[0], live=g[1], peak=g[2], copied=g[8], vec_copy=g[11], stack=int(k.group(1)))
-            same = so == ref[1] and so.strip() not in ("", "?")
+            same = so == ref[1] and so.strip() not in ("", "?") and not crashed("fbip", ref[0])
             ok = ok and v["live"] == 0 and same and eval(bounds, {}, v)
             shown.append("%d/%d/%d/%d%s" % (v["allocs"], v["copied"], v["peak"], v["stack"], "" if same else " OUTPUT DIFFERS"))
         print("%-20s %-5s allocs/copied/peak/stack KB at n, 2n, 4n: %s   %s" % ("known-" + mode, "ok" if ok else "FAIL", "  ".join(shown), bounds))

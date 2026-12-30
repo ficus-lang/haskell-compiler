@@ -20,7 +20,8 @@ SR=$WASI_SYSROOT
 STACK=${STACK:-67108864}
 CLANG=${CLANG:-clang}
 GCC=${GCC:-gcc}
-G=$TOP/targets/golden
+TG=$(cd -P "$HERE" && pwd -P)/../../targets
+G=$TG/golden
 mkdir -p "$W/src" "$W/out"
 
 # Flags. -nodefaultlibs: clang's wasm32-wasi driver always links libclang_rt.builtins.a, which this toolchain lacks;
@@ -32,7 +33,7 @@ WFLAGS="--target=wasm32-wasi --sysroot=$SR -DFMN_NO_BIG_STACK -nodefaultlibs -Wl
 for spec in sieve:Sieve:sieve_plain nbody:NBody:nbody bintree:BinaryTrees:bintree; do
   p=${spec%%:*}; rest=${spec#*:}; m=${rest%%:*}; gold=$G/${rest#*:}.txt
   rm -rf "$W/src/$p"; mkdir -p "$W/src/$p"
-  cp -r "$TOP/targets/elm/$p/elm.json" "$TOP/targets/elm/$p/src" "$TOP/targets/elm/$p/runner.js" "$W/src/$p/"
+  cp -r "$TG/elm/$p/elm.json" "$TG/elm/$p/src" "$TG/elm/$p/runner.js" "$W/src/$p/"
   sed -i 's/"0\.19\.1"/"0.19.3"/' "$W/src/$p/elm.json"
   ( cd "$W/src/$p" && "$FIRMIANA" make "src/$m.elm" --output="$W/out/$p.c" --rc >"$W/out/$p.gen.log" 2>&1 \
                    && "$FIRMIANA" make "src/$m.elm" --output="$p.js" >>"$W/out/$p.gen.log" 2>&1 )

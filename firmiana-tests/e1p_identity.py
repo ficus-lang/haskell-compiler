@@ -12,7 +12,7 @@
      split, keep every other function's text; CGen's temporaries are renumbered per function first), and the static number of
      `fmn_dup(` + `fmn_drop(` per changed function is reported (it should not grow; the report lists any that does).
 Programs: the 16 of firmiana-tests/runall/suite.json; with --more also firmiana-tests/{e1p,effects,effects2}/src/*.fmn.
-  python3 firmiana-tests/e1p_identity.py --elm bin/elmficNN --ref REF --elm-home H [--more] [--verbose]
+  python3 firmiana-tests/e1p_identity.py --elm bin/elmficNN [--ref REF] --elm-home H [--more] [--verbose]
 Each compile runs in a fresh copy of the program's project (no elm-stuff shared between compiles). Exit 1 on a violation."""
 import argparse, glob, json, os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -88,10 +88,11 @@ def counts(t):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--elm", required=True); ap.add_argument("--ref", required=True); ap.add_argument("--elm-home", required=True)
+    ap.add_argument("--elm", required=True); ap.add_argument("--ref"); ap.add_argument("--elm-home", required=True)
     ap.add_argument("--more", action="store_true"); ap.add_argument("--verbose", action="store_true")
     a = ap.parse_args()
-    elm, ref = os.path.abspath(a.elm), os.path.abspath(a.ref)
+    elm, ref = os.path.abspath(a.elm), os.path.abspath(a.ref) if a.ref else None
+    if not ref: print("e1p_identity: no --ref: part 1 (the comparison with the reference binary) is skipped")
     OFF = {"FIRMIANA_NO_LEAFSPLIT": "1"}
     expect = identity_expect.load()
     tmp = tempfile.mkdtemp(dir=os.environ.get("CLAUDE_CODE_TMPDIR"))
@@ -104,6 +105,7 @@ def main():
                                   ("split --no-rc", {}, ["--no-rc"])):
             new, err = compile_c(elm, a.elm_home, src, flags, env, tmp)
             part1 = label.startswith("nosplit")
+            if part1 and not ref: continue
             if part1: old, err2 = compile_c(ref, a.elm_home, src, flags, OFF, tmp); old = r1_names(old); new = oldnames.against(ref, new)
             else: old, err2 = compile_c(elm, a.elm_home, src, flags, OFF, tmp)      # 2: against itself, split off
             if new is None or old is None:

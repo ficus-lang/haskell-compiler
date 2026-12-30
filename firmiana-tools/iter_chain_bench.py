@@ -10,7 +10,7 @@ comparison). Writes DIR/iter_chain_bench.json."""
 import argparse, json, os, re, statistics, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-RT = os.path.join(os.path.dirname(os.path.dirname(HERE)), "targets", "c")
+RT = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "targets", "c")
 CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]
 
 ELM_JSON = {"type": "application", "source-directories": ["src"], "elm-version": "0.19.3",

@@ -14,7 +14,7 @@ are printed; with --targets a program with a target also fails when it copies mo
   python3 firmiana-tests/e1_review.py --elm bin/elmficNN --elm-home H [--targets]        exit 1 on any failure"""
 import argparse, os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
-RT = os.path.join(HERE, "..", "..", "targets", "c")
+RT = os.path.join(HERE, "..", "targets", "c")
 SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g", "-DFMN_NO_POOL", "-Wno-maybe-uninitialized"]
 # (program, steps, model copies at ce4bdbf9, target after fix 1 or None)
 PROGRAMS = [("R1Partial", 1000, 1960, 5), ("R2Alias", 30, 30, None), ("R3History", 40, 6, None), ("R4Lambda", 20, 0, 0),

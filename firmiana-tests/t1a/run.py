@@ -16,8 +16,10 @@ suite, effects, effects2 and e1p) equals the reference binary's, --rc and --no-r
   python3 firmiana-tests/t1a/run.py --elm B --ref bin/elmficP1b --elm-home H [--only a,b] [--no-identity]"""
 import argparse, collections, glob, os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.append(os.path.dirname(HERE))
+from crashes import crashed      # firmiana-tests/crashes.py
 TESTS_DIR = os.path.dirname(HERE)
-RT = os.path.join(TESTS_DIR, "..", "..", "targets", "c")
+RT = os.path.join(TESTS_DIR, "..", "targets", "c")
 SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g", "-DFMN_NO_POOL"]
 ENV = {"FMN_TIME": "1700000000000", "TZ": "UTC"}
 NAMES = ["T1aOrder", "T1aMailbox", "T1aKill", "T1aFailed", "T1aDeadlock", "T1aMany", "T1aChannel", "T1aChanDrop", "T1aWithin", "T1aOwner"]
@@ -160,16 +162,19 @@ def main():
             for f in sorted(glob.glob(os.path.join(pd, "src", "*.fmn"))):
                 m = os.path.basename(f)
                 for flag in ("--rc", "--no-rc"):
-                    texts = []
+                    texts, codes = [], []
                     for b in (a.ref, a.elm):
                         o = os.path.join(tmp, "id.c")
                         if os.path.exists(o): os.remove(o)
                         cwd, src, env = pd, "src/" + m, dict(os.environ, ELM_HOME=a.elm_home, FIRMIANA_NO_ERASE="1", FIRMIANA_NO_LIFT="1", FIRMIANA_NO_CTE="1", FIRMIANA_NO_STRIDEGUARD="1", FIRMIANA_BORROW_REUSE="0", FIRMIANA_NO_CLORET="1", FIRMIANA_NO_INLINEMATCH="1", FIRMIANA_NO_KNOWN_CAPS="1", FIRMIANA_NO_REUSE_TREES="1", FIRMIANA_NO_READORDER="1", FIRMIANA_NO_VOLATILE_LOADS="1", FIRMIANA_NO_REUSE_YIELD="1", FIRMIANA_NO_REUSE_CALLERS="1", FIRMIANA_NO_VOLATILE_ARMS="1", FIRMIANA_NO_REUSE_KEEP="1")
                         if b == a.ref and od != pd: cwd, src, env = od, oldnames.back(src), oldnames.old_env(env)
                         p = run([os.path.abspath(b), "make", src, "--output=" + o, flag], cwd=cwd, env=env)
+                        codes.append(p.returncode)
                         texts.append(runtime_cut.cut(open(o).read(), runtime_cut.label(b)) if p.returncode == 0 and os.path.exists(o) else "COMPILE FAILED " + (p.stdout + p.stderr).decode())     # RT-inline: `* * RUNTIME`
                     texts[0] = r1_names(texts[0]); texts[1] = oldnames.against(a.ref, texts[1])
-                    if cnames.same(*texts) and not texts[0].startswith("COMPILE FAILED"): same += 1
+                    if any(crashed("t1a", c) for c in codes):      # INTEG-40B: two equal crashes are not "both refuse"
+                        diff += 1; print("DIFF %s/%s %s: a compiler crashed (exit %s: reference, under test)" % (d, m, flag, codes))
+                    elif cnames.same(*texts) and not texts[0].startswith("COMPILE FAILED"): same += 1
                     elif all(t.startswith("COMPILE FAILED") for t in texts):
                         if identity_rules.meant("%s/%s" % (d, m), texts[1]): same += 1; print("note %s/%s %s: refused on purpose" % (d, m, flag))
                         else: diff += 1; print("DIFF %s/%s %s: both refuse: %s" % (d, m, flag, texts[1][-200:]))

@@ -13,7 +13,7 @@ import argparse, difflib, json, os, re, shutil, statistics, subprocess, sys, tim
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
-RT = os.path.join(os.path.dirname(REPO), "targets", "c")
+RT = os.path.join(REPO, "targets", "c")
 sys.path.insert(0, HERE)
 import t1c1_bench  # noqa: E402
 CAP = t1c1_bench.CAP

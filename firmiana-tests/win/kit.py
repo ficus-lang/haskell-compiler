@@ -18,7 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 TESTS = os.path.join(ROOT, "firmiana-tests")
 RUNALL = os.path.join(TESTS, "runall")
-TARGETS_C = os.path.join(os.path.dirname(ROOT), "targets", "c")
+TARGETS_C = os.path.join(ROOT, "targets", "c")
 sys.dont_write_bytecode = True
 sys.path[:0] = [HERE, RUNALL, os.path.join(TESTS, "io"), os.path.join(TESTS, "attach")]
 import run_all  # noqa: E402

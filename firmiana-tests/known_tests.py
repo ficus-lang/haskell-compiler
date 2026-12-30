@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 os.environ["FMN_STRICT_CHECKS"] = "1"      # CHECK-FALLBACK: a program that a checker refuses is an error
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-RT = os.path.join(HERE, "..", "..", "targets", "c")
+RT = os.path.join(HERE, "..", "targets", "c")
 sys.path.insert(0, HERE); import safepath  # noqa: E402
 SAFE = safepath.safe()
 SETTINGS = [("on+check", {"FIRMIANA_KNOWN_CHECK": "1"}), ("off", {"FIRMIANA_NO_KNOWN": "1"}),

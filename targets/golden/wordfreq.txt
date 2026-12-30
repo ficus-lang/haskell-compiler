@@ -1,0 +1,15 @@
+text length: 1473997
+words: 200000
+distinct: 3750
+  1. kékaka 2933
+  2. kékaké 1165
+  3. kékakü 948
+  4. kékakö 775
+  5. kékasa 658
+  6. kékasé 584
+  7. kékasü 564
+  8. kékama 527
+  9. kékamü 478
+  10. kékasö 468
+checksum: 134965386
+least frequent: mésaké 20, kékémökü 20, sématé 23

@@ -19,7 +19,7 @@ import strunits
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
-RT = os.path.join(ROOT, "targets", "c")
+RT = os.path.join(HERE, "..", "targets", "c")
 
 ALPHABETS = {
     "ascii": list("abc  ab"),

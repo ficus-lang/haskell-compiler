@@ -14,7 +14,7 @@ def main():
     mod = os.path.splitext(os.path.basename(a.src))[0]
     work = os.path.join(rev.S, "m_" + mod); shutil.rmtree(work, ignore_errors=True); os.makedirs(os.path.join(work, "src"))
     shutil.copy(a.src, os.path.join(work, "src")); open(os.path.join(work, "elm.json"), "w").write(rev.ELM_JSON)
-    home = os.path.join(rev.S, "home"); rt = os.path.join(rev.W, "targets", "c")
+    home = os.path.join(rev.S, "home"); rt = os.path.join(rev.R, "targets", "c")
     outs = {}; bad = 0; dropall = []
     for name in a.only.split(","):
         env = dict(os.environ, ELM_HOME=home, **rev.CONFIGS[name]); env.pop("FIRMIANA_HOME", None)

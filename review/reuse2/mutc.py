@@ -21,7 +21,7 @@ def main():
     lines = open(c).read().split("\n")
     sites = [i for i, l in enumerate(lines) if re.match(r"^\s*if \(v_\w+->rc == 1\) \{$", l) and (not a.inner_only or "v__ct" in l)]
     if a.fn: sites = [i for i in sites if re.search(a.fn, next((lines[j] for j in range(i, 0, -1) if lines[j].startswith("/* c")), ""))]
-    rt = os.path.join(rev.W, "targets", "c")
+    rt = os.path.join(rev.R, "targets", "c")
     flags = ["gcc", "-std=c99", "-ffp-contract=off", "-w", "-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-DFMN_NO_POOL", "-I", rt]
 
     def run(text, tag):

@@ -15,7 +15,7 @@ import argparse, json, os, shutil, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
-RT = os.path.abspath(os.path.join(REPO, "..", "targets", "c"))
+RT = os.path.join(REPO, "targets", "c")
 CASES = ["ExpectEqual", "KernelLog"]
 # KernelLog: no published package writes Elm.Kernel.Debug.log, so a private copy of ELM_HOME has Test.Internal.toString log
 # its value with the kernel first (Elm and Firmiana build the same patched package)

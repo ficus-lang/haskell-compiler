@@ -8,7 +8,7 @@ import argparse, json, os, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
-RT = os.path.join(REPO, "..", "targets", "c")
+RT = os.path.join(REPO, "targets", "c")
 ELM_JSON = {"type": "application", "source-directories": ["src"], "elm-version": "0.19.3",
             "dependencies": {"direct": {"elm/core": "1.0.5"}, "indirect": {"elm/json": "1.1.3"}},
             "test-dependencies": {"direct": {}, "indirect": {}}}

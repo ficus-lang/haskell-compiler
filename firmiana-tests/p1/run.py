@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "attach"))
 import attach, mkhome
 
 ROOT = attach.ROOT
-RT = os.path.join(ROOT, "targets", "c")
+RT = os.path.join(attach.REPO, "targets", "c")
 CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
 # compiled programs run under a memory cap (systemd-run --user --scope, when there is one)
 CAP = [CAPPED, "--user", "--scope", "--quiet", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]

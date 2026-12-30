@@ -11,7 +11,7 @@ import argparse, json, os, re, shutil, statistics, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
-RT = os.path.join(os.path.dirname(REPO), "targets", "c")
+RT = os.path.join(REPO, "targets", "c")
 T = os.path.join(REPO, "targets")
 VARIANTS = [("a direct", "hamnth", "HamNth"), ("b CIS", "hamnthstream", "HamNthStream"),
             ("c list", "hamnthstream", "HamNthStreamList"), ("d Iter", "hamnthstream", "HamNthIter")]

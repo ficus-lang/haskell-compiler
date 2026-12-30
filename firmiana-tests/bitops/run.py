@@ -25,7 +25,7 @@ import argparse, json, os, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 WS = os.path.abspath(os.path.join(REPO, ".."))
-RT = os.path.join(WS, "targets", "c")
+RT = os.path.join(REPO, "targets", "c")
 PROGRAMS = ["Ops", "Groups", "Members", "Where"]
 HELPERS = {"Where": ["Generic"]}
 REJECTS = [

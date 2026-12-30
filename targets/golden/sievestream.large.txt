@@ -1,0 +1,1 @@
+Found 5761455 Hamming numbers to 100000000 inclusive.

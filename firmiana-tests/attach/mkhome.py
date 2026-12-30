@@ -9,11 +9,11 @@ import os, shutil, struct, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 def _find_root():
-    # workspace root = the directory with targets/c and bin; works through the tests/attach symlink and from the repo
+    # workspace root = the directory with elm-home-difftest and bin; works through the tests/attach symlink and from the repo
     for base in (HERE, os.path.dirname(os.path.realpath(__file__))):
         d = base
         while d != os.path.dirname(d):
-            if os.path.isdir(os.path.join(d, "targets", "c")) and os.path.isdir(os.path.join(d, "bin")): return d
+            if os.path.isdir(os.path.join(d, "elm-home-difftest")) and os.path.isdir(os.path.join(d, "bin")): return d
             d = os.path.dirname(d)
     return os.path.abspath(os.path.join(HERE, "..", ".."))
 ROOT = _find_root()

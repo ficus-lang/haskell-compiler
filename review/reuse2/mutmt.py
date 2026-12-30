@@ -10,7 +10,7 @@ sites = [i for i, l in enumerate(lines) if re.match(r"^\s*if \(FMN_RC_READ\(v_\w
 seen = 0; own = 0; own_seen = 0
 for i in sites:
     m = list(lines); m[i] = re.sub(r"if \(.*\) \{", "if (1) {", m[i]); open(os.path.join(d, "mm.c"), "w").write("\n".join(m))
-    subprocess.run(["gcc", "-std=c99", "-ffp-contract=off", "-w", "-O1", "-g", "-fsanitize=address,undefined", "-DFMN_NO_POOL", "-DFMN_STATS", "-I", W + "/targets/c", os.path.join(d, "mm.c"), "-o", os.path.join(d, "mm"), "-lm", "-pthread"], capture_output=True)
+    subprocess.run(["gcc", "-std=c99", "-ffp-contract=off", "-w", "-O1", "-g", "-fsanitize=address,undefined", "-DFMN_NO_POOL", "-DFMN_STATS", "-I", os.path.dirname(os.path.abspath(__file__)) + "/../../targets/c", os.path.join(d, "mm.c"), "-o", os.path.join(d, "mm"), "-lm", "-pthread"], capture_output=True)
     hit = False; why = ""
     for w in ("4", "4", "0"):
         try: r = subprocess.run([os.path.join(d, "mm")], capture_output=True, timeout=120, env=dict(os.environ, FMN_WORKERS=w, ASAN_OPTIONS="detect_leaks=1"))

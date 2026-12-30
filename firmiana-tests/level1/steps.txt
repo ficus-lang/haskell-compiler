@@ -3,15 +3,17 @@
 # "needs: X" after the expected text: level1.sh skips the step, and says so, when X is missing.
 # "without wasi-sdk: ..." is the expected text on a machine without wasi-sdk and wasmtime.
 # Left out (the maintainers run them before a merge):
-#   need targets/, corpus/ or the website, which are not in this repository: devbuild tcc jsc-identity wasm compat deadlock
-#     lazy1 elmmode listamb lsp gitpkgcmds site
-#   downloads its packages on every run: jsid
+#   need packages or applications of corpus/, an older compiler or the website, which are not in this repository:
+#     jsc-identity (bin/elmficR1 and corpus/apps; its fixtures half is the step jsid) deadlock lazy1 elmmode listamb lsp
+#     gitpkgcmds site
 #   long review and fuzz steps: rcfaults rcfaults-big readorderrev clorev e1review e1p e1pr e2review sized-fuzz
-#   every other step of 100 s or more, except attach examples known ffi io t1c4
+#   every other step of 100 s or more, except attach examples known ffi io t1c4: compat is one of them (7 min, and
+#     Level 1 has about one hour)
 #   for time, their area being covered: guir5 jsc-resolve jsvec-bench compat2 bench
 step runtime;  # (expected: 0 lines other than ok and skip (T1c-1: skip = no TSan runtime for that compiler)
 step attach;  # (expected: >=413 cases, 0 differ (159 + 37 G70 + 56 G71 + 15 A3b + 18 A5a + 22 A5b + 15 A5f + 18 A5c + 23 A4b + 15 A4bf + 17 A4c + 4 JS-d1 + 2 JS-d2 + 3 JS-d3 + 1 JS-c1 + 1 JS-c2 + 7 G30; JS-c2: 183 RUN js+c, 1 RUN c+js, 83 RUN c, those listed in jsc/attach_js.py; vector-js-ops and three package-*vector* cases run on JS; JS-c2: vector-js-kinds new, a3b-eq-vector now js+c)
 step derive;  # (expected: >=57 cases, 0 differ; A4c: c-enum-use, c-tostring-use run)
+step devbuild;  # (expected: 0 failed)
 step p1;  # (expected: p1: >=22 cases, 0 failed; RP5 added rp5-access, -update, -nested, -pattern; RP6 added rp6-unapplied, -update, -extension, -higher-order, -let)
 step ffi;  # (expected: ffi: >=108 cases, 0 failed (3 FFI-inc inc-*: fmn_ffi.h from the kit without a copy (make, run, --debug, WASM, win64, .gui), a copy beside the shim or in include-dirs wins, no header: the report says where fmn looked; 2 STR-3: suffix views as arguments of pure externs and of extern tasks; 2 T1c-3: a host entry called on a worker; R2 #9: an elm-same case without a `-- ` line in either output runs once more, both raw outputs appended to ffi-raw.log; 1 R2 #4: a host thread calls fmn_ffi_string, the debug check ends the program; 4 FFI-hold: fmn_ffi_no_hold under FMN_TIME, from the start call and from the host thread, without FMN_TIME, and the stall control; 1 IO-c: FMN_TIME holds the clock for a host thread completion; 13 FFI-e2: extern task async, host threads, kill and cancel, teardown, double completion, TSan legs when a compiler links -fsanitize=thread; 2 IO-d: Bytes arguments and results of pure externs and extern tasks; 32 FFI-a1 incl. review cases + 14 FFI-a2 man-* + 12 FFI-e1 + 22 FFI-b: header order (fmn_ffi.h, fmn_ports_api.h either first), Vector arguments and results of every fixed width kind, 1 MB Word8 staging, tuple and Maybe results, misuse crashes, refusals, JS refusal); FFI-b: with WASI_SDK_PATH every run case is also built with --target=wasm (shim through c-ffi) and run under wasmtime, --no-rc and --rc)  needs: tcc gmp
 step io;  # (expected: io: >=78 cases, 0 failed; GUI-R3a: 3 r3a-* cases: Firmiana.Host.call without a GUI host, a project module Firmiana.Host, a .elm import; FIX-dist: iod-readfile, a plain FileSystem read on every leg; IO-h: 23 ioh-* cases: Cli.interact, Cli.interactLines, Console.prompt, the guide chapter 6 programs, a closed output pipe, the WASM refusal; IO-c: 24 ioc-* cases: a killed reader's posted line put back, a killed read ends a worker on node, readLine, readChunk, readAll, readAllBytes over files, pipes in pieces, /dev/null, empty and closed stdin, \r\n, no final newline, invalid UTF-8, 200000 lines, kill during a read, Concurrent ticks while main waits, queued readers, exit with a read pending, a .fmn worker, FMN_TIME timeout and ready input, tcc builds, the .elm `port input` line filter under elm0193 + elmrun.js against C, the WASM refusal; IO-b: 8 iob-* cases: arguments, programName, getEnv, environment, non-UTF-8 argv, isTerminal piped and on a pseudo terminal, Clock.monotonic, argv as flags of a .fmn worker, .elm workers with argv flags and `port exit` under elm0193 + elmrun.js against C; IO-d: 10 iod-* cases (fsrun.py): FileSystem and Io.Error on C --no-rc, --rc ASan+UBSan live 0, node and wasmtime --dir (2 cases without the WASM leg: names that are not UTF-8, mtime before 1970), every Kind (ENOENT, EACCES as non-root, EEXIST, ENOTDIR, EISDIR, ENOTEMPTY, EINVAL), invalid UTF-8 offsets, Bytes round trip, empty files, file tree equal)  needs: tcc
@@ -21,6 +23,7 @@ step fix2207;  # (expected: fix2207: >=13 cases, fail=0)
 step pools;  # (expected: pools: >=1685 cases, 0 failed)
 step longnames;  # (expected: longnames: >=43 checks, 0 failed; 37 without WASI_SDK_PATH)  without wasi-sdk: longnames: >=35 checks, 0 failed
 step attach-wasm;  needs: wasm
+step wasm;  # (expected: wasm: >=16 programs, >=16 same, 0 known, all same or known)  needs: wasm
 step webhtml;  # (expected: webhtml: >=38 cases, 0 failed)  needs: wasm
 step wasmsize;  needs: wasm
 step guiapp;  # (expected: guiapp: >=78 checks (GUI-R3c: "allow" and the wrappers' elm/json rule), 0 failed; 48 with SKIP without that host; run.py --run adds 2: the app under headless weston)  needs: wasm
@@ -37,6 +40,7 @@ step tyext;  # (expected: tyext: >=36 checks, 0 failed)
 step jsvec-ports;  # (expected: jsvec-ports: >=141 cases, 0 failed)
 step jsfeat;  # (expected: >=118 ok, 0 failures)
 step goldens;  # (expected: goldens: >=85 cases, >=78 equal to Elm, 0 unlisted, 0 stale)
+step jsid;  # (expected: JS identity: >=24 identical, 0 different, 4 listed)
 step examples;  # (expected: >=326 ok (STR-1: + runtime test_ustring_units, gcc and clang) (NUMLET: + numlet (4 lines); 304 + runtime test_sched gcc and clang; R2b-fix: + rcalias, rcroots; ERR-1: + rejects surrogate-in-dependency, markdown-refused; SPEC-64: + grow4, grow5 (6 lines); T1c-m: + runtime test_mt gcc and clang; T1c-1: + runtime FMN_MT groups, test_conc gcc and clang, test_conc_tsan gcc)
 step fbip;  # (expected: >=91 ok, 0 failures (VEC-TASK: + 20 rows task-*, taskmt-*; AL-3: + 5 al3-nql, the pool of bench/morphic/nql)
 step readorder;  # (expected: readorder: >=25 ok, 0 failures)
@@ -47,6 +51,7 @@ step strgrow;  # (expected: strgrow: >=89 ok, 0 failures)
 step casesw;  # (expected: casesw: >=66 ok, 0 failures)  needs: wasm
 step closure-n;  # (expected: closure-n: >=18 ok, 0 failures; 12 without WASI_SDK_PATH)  without wasi-sdk: closure-n: >=20 ok, 0 failures
 step dbg1;  # (expected: dbg1: >=12 ok, 0 failures; 8 without WASI_SDK_PATH); KernelLog: Elm.Kernel.Debug.log in a patched copy of the package  without wasi-sdk: dbg1: >=8 ok, 0 failures
+step tcc;  # (expected: tcc: >=32 builds, >=30 run, 0 failed)  needs: tcc
 step test1;  # (expected: test1: >=16 ok, 0 failures; 9 without WASI_SDK_PATH)  without wasi-sdk: test1: >=9 ok, 0 failures
 step expect;  # (expected: expect: >=37 ok, 0 failures; 31 without WASI_SDK_PATH)  without wasi-sdk: expect: >=39 ok, 0 failures
 step bitops;  # (expected: bitops: >=47 ok, 0 failures; fewer without WASI_SDK_PATH)  without wasi-sdk: bitops: >=38 ok, 0 failures

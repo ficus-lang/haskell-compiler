@@ -16,7 +16,7 @@ Each counted program is built with gcc -O2 and under ASan + UBSan (no pool).
   python3 firmiana-tests/effects_e1.py --elm bin/elmficNN --elm-home H        exit 1 on any failure"""
 import argparse, os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
-RT = os.path.join(HERE, "..", "..", "targets", "c")
+RT = os.path.join(HERE, "..", "targets", "c")
 SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g", "-DFMN_NO_POOL", "-Wno-maybe-uninitialized"]
 N = 100000
 # (program, golden, switches, expected model copies: 0 or ">0")

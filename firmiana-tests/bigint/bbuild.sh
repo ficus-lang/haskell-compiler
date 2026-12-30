@@ -22,4 +22,4 @@ case $mode in
   stats) f="$opt -DFMN_STATS";;
   san) f="-O1 -DFMN_STATS -fsanitize=address,undefined -fno-sanitize-recover=undefined -g -DFMN_NO_POOL"; [ "$cc" = clang ] && f="$f -fuse-ld=bfd";;
 esac
-$cc -std=c99 $f -ffp-contract=off -w -I "$ws/targets/c" "$out.c" -o "$out" -lm
+$cc -std=c99 $f -ffp-contract=off -w -I "$here/../../targets/c" "$out.c" -o "$out" -lm

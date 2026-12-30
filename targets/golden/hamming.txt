@@ -1,0 +1,1 @@
+Found 7715 Hamming numbers to 9007199254740991 inclusive.

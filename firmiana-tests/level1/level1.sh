@@ -30,9 +30,9 @@ WASM=1; [ -d "${WASI_SDK_PATH:-/nonexistent}" ] && command -v "${WASMTIME:-wasmt
 H=${LEVEL1_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/firmiana/level1}
 python3 "$L/home.py" "$H" || exit 2
 H=$(cd "$H" && pwd)
-# gates.sh and the harnesses look for bin/, elm-home-difftest/ and targets/c/ beside the checkout: a private folder that has
-# them, with the checkout in it as a link.  targets/c stays empty: it only marks the folder (no step of the list reads it).
-mkdir -p "$T/ws/bin" "$T/ws/targets/c"
+# gates.sh and the harnesses look for bin/ and elm-home-difftest/ beside the checkout: a private folder that has
+# them, with the checkout in it as a link.
+mkdir -p "$T/ws/bin"
 ln -s "$R" "$T/ws/repo"
 ln -s "$FMN" "$T/ws/bin/fmn"
 ln -s "$H/bin/elm0193" "$T/ws/bin/elm0193"

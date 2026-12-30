@@ -19,7 +19,7 @@ import argparse, json, os, re, resource, shutil, statistics, subprocess, sys, ti
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 ROOT = os.path.dirname(REPO)
-RT = os.path.join(ROOT, "targets", "c")
+RT = os.path.join(REPO, "targets", "c")
 P1 = os.path.join(REPO, "targets", "p1")
 RS = os.path.join(REPO, "targets", "rust")
 SAFE = os.path.join(HERE, "safe")

@@ -14,7 +14,7 @@ now (node), and only zones whose IANA name node gives unchanged (C returns the I
 import argparse, os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 TESTS_DIR = os.path.dirname(HERE)
-RT = os.path.join(TESTS_DIR, "..", "..", "targets", "c")
+RT = os.path.join(TESTS_DIR, "..", "targets", "c")
 RUNJS = os.path.join(TESTS_DIR, "effects2", "ref", "run.js")
 SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g", "-DFMN_NO_POOL", "-Wno-maybe-uninitialized"]
 T = {"FMN_TIME": "1700000000000"}

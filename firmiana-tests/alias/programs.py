@@ -9,7 +9,7 @@ import collections, glob, importlib.util, json, os, random, shutil, subprocess, 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TESTS = os.path.dirname(HERE)
 ROOT = os.path.dirname(TESTS)
-WORK = os.path.dirname(ROOT)          # the workspace: targets/elm, elm-home-difftest
+WORK = os.path.dirname(ROOT)          # the workspace: elm-home-difftest
 Program = collections.namedtuple("Program", "name project main runs sources defines")
 ONCE = [([], {}, b"")]
 
@@ -27,12 +27,12 @@ def has_main(path):
 
 def target(d, name):
     """the Elm project of a target program, with the version of this compiler (its elm.json says 0.19.1)"""
-    shutil.copytree(os.path.join(WORK, "targets", "elm", name), d, dirs_exist_ok=True, ignore=shutil.ignore_patterns("elm-stuff", "*.js"))
+    shutil.copytree(os.path.join(ROOT, "targets", "elm", name), d, dirs_exist_ok=True, ignore=shutil.ignore_patterns("elm-stuff", "*.js"))
     f = os.path.join(d, "elm.json"); j = json.load(open(f)); j["elm-version"] = "0.19.3"; json.dump(j, open(f, "w"))
 
 
 def targets():
-    suite = json.load(open(os.path.join(WORK, "targets", "suite.json")))
+    suite = json.load(open(os.path.join(ROOT, "targets", "suite.json")))
     return [Program("targets/" + t["name"], lambda d, n=t["elm"]["dir"]: target(d, n), t["elm"]["main"], ONCE, [], []) for t in suite["tests"]]
 
 

@@ -16,7 +16,7 @@ import argparse, os, re, shutil, subprocess, sys, tempfile
 import e2review_browser
 HERE = os.path.dirname(os.path.abspath(__file__))
 D = os.path.join(HERE, "e2review")
-RT = os.path.join(HERE, "..", "..", "targets", "c")
+RT = os.path.join(HERE, "..", "targets", "c")
 RUNJS = os.path.join(HERE, "effects2", "ref", "run.js")
 SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g", "-DFMN_NO_POOL", "-Wno-maybe-uninitialized"]
 T = {"FMN_TIME": "1700000000000", "TZ": "UTC"}

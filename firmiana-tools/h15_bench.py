@@ -13,7 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from p1_bench import timed, patch_tags, counters, cap, sh, quiet  # noqa: E402
 
 REPO = os.path.dirname(HERE); ROOT = os.path.dirname(REPO)
-RT = os.path.join(ROOT, "targets", "c"); HN = os.path.join(REPO, "targets", "hamnth"); HS = os.path.join(REPO, "targets", "hamnthstream")
+RT = os.path.join(REPO, "targets", "c"); HN = os.path.join(REPO, "targets", "hamnth"); HS = os.path.join(REPO, "targets", "hamnthstream")
 SAFE = os.path.join(HERE, "safe")
 
 

@@ -53,7 +53,7 @@ KNOWN.update(jsc2.KNOWN)
 def root():
     d = HERE
     while d != os.path.dirname(d):
-        if os.path.isdir(os.path.join(d, "targets", "c")) and os.path.isdir(os.path.join(d, "bin")): return d
+        if os.path.isdir(os.path.join(d, "elm-home-difftest")) and os.path.isdir(os.path.join(d, "bin")): return d
         d = os.path.dirname(d)
     sys.exit("workspace root not found")
 

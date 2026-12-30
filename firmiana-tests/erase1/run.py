@@ -25,7 +25,7 @@ WS = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 RUN3 = os.path.join(HERE, "..", "effects3", "ref", "run3.js")
 CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
 CAP = [CAPPED, "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "--", "timeout", "300"]
-BASE = ["-std=c99", "-ffp-contract=off", "-I", os.path.join(WS, "targets", "c")]
+BASE = ["-std=c99", "-ffp-contract=off", "-I", os.path.join(HERE, "..", "..", "targets", "c")]
 SAN = ["-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-DFMN_NO_POOL", "-DFMN_CHECK", "-DFMN_STATS", "-w"]
 WARN = ["-O2", "-Wall", "-Wextra", "-pedantic", "-Wno-unused-function",
         "-Wno-unused-parameter", "-Wno-unused-variable"]      # the code for `()` has these two, with and without erasing

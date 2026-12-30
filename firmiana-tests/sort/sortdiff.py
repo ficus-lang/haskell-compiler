@@ -32,7 +32,7 @@ for mode in a.modes.split(","):
     flags = ["--rc"] if mode.startswith("rc") else []
     r = subprocess.run([elm, "make", "src/Main.fmn", "--output=x.c"] + flags, cwd=w + "/c", env=env, capture_output=True, text=True)
     if r.returncode: print("FAIL compile", mode, r.stdout[-600:], r.stderr[-600:]); bad += 1; continue
-    cc = ["gcc", "-std=c99", "-O1", "-ffp-contract=off", "-w", "-I", os.path.join(W, "targets", "c"), "x.c", "-o", "x", "-lm"]
+    cc = ["gcc", "-std=c99", "-O1", "-ffp-contract=off", "-w", "-I", os.path.join(R, "targets", "c"), "x.c", "-o", "x", "-lm"]
     if mode.endswith("san"): cc[1:1] = ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g", "-DFMN_NO_POOL"]
     if flags: cc[1:1] = ["-DFMN_STATS"]
     r = subprocess.run(cc, cwd=w + "/c", capture_output=True, text=True)

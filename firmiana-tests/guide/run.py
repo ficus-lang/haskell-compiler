@@ -35,9 +35,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 def find_root():
     d = HERE
     while d != os.path.dirname(d):
-        if os.path.isdir(os.path.join(d, "bin")) and os.path.isdir(os.path.join(d, "targets", "c")): return d
+        if os.path.isdir(os.path.join(d, "bin")) and os.path.isdir(os.path.join(d, "elm-home-difftest")): return d
         d = os.path.dirname(d)
-    sys.exit("workspace root (with bin/ and targets/c) not found")
+    sys.exit("workspace root (with bin/ and elm-home-difftest/) not found")
 
 
 ROOT = find_root()
@@ -100,7 +100,7 @@ def build(name, elm, mode, work):
     if mode in ("rc", "san"): flags.append("-DFMN_STATS")
     if mode == "san": flags += ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-g", "-DFMN_NO_POOL"]
     exe = os.path.join(work, "x")
-    rc, so, se = sh([cc] + flags + extra + ["-I", os.path.join(ROOT, "targets", "c"), out_c, "-o", exe, "-lm"], work)
+    rc, so, se = sh([cc] + flags + extra + ["-I", os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "targets", "c"), out_c, "-o", exe, "-lm"], work)
     if rc != 0: return False, "C COMPILER FAILED\n" + so + se
     return True, exe
 

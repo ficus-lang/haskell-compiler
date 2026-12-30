@@ -9,7 +9,7 @@ object's text). All must print the same.
 """
 import argparse, json, os, re, subprocess, sys
 
-RT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "targets", "c")
+RT = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "targets", "c")
 CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]
 ap = argparse.ArgumentParser()
 ap.add_argument("--elm", required=True); ap.add_argument("--elm-home", required=True); ap.add_argument("--out", required=True)

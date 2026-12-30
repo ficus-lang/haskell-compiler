@@ -26,8 +26,8 @@ import argparse, datetime, hashlib, json, math, os, platform, re, shutil, statis
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))          # the compiler worktree
-WORK_ROOT = os.path.dirname(REPO)                      # the workspace: bin/, targets/, elm-home-difftest/
-TARGETS = os.path.join(WORK_ROOT, "targets")
+WORK_ROOT = os.path.dirname(REPO)                      # the workspace: bin/, elm-home-difftest/
+TARGETS = os.path.join(REPO, "targets")
 RUN_WASI = os.path.join(REPO, "firmiana-tools", "wasm", "run_wasi.mjs")
 
 NATIVE_FLAGS = ["-std=c99", "-O2", "-ffp-contract=off"]

@@ -28,4 +28,4 @@ if [ -n "$FIRMIANA_SAN" ]; then
   san="-fsanitize=address,undefined -fno-sanitize-recover=undefined -g -DFMN_NO_POOL"
   if [ "$cc" = clang ]; then san="$san -fuse-ld=bfd"; fi
 fi
-$cc -std=c99 -O1 -ffp-contract=off -w -DFMN_STATS $san -I "$here/targets/c" "$out.c" -o "$out" -lm
+$cc -std=c99 -O1 -ffp-contract=off -w -DFMN_STATS $san -I "$(cd -P "$(dirname "$0")" && pwd -P)/../targets/c" "$out.c" -o "$out" -lm

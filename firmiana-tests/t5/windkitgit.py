@@ -33,7 +33,7 @@ D. Manual https install (5 minutes; needs Git for Windows as in E, and access to
  (answer y). Then make it a Firmiana project: open its elm.json in Notepad
     notepad elm.json
  and add the line   "firmiana": {{}},   right after the first {{  (the line before "type"), then save it. Then:
-    C:\\firmiana-kit4\\firmiana-win-kit-WIN-GIT-{commit}\\bin\\fmn.exe install firmiana-lang/ficus-git-install-test 1.0.0
+    C:\\firmiana-kit4\\firmiana-win-kit-WIN-GIT-{commit}\\bin\\fmn.exe install ficus-lang/ficus-git-install-test 1.0.0
  (answer y). It should end with "Success!". Copy C:\\firmiana-https-test\\firmiana.lock into the kit's folder beside results.txt, as
  https-firmiana.lock, and send it back with results.txt (and the exact text of the command when it did not say "Success!").
  (Use your own folder names if the kit is elsewhere. FIRMIANA_HOME is not needed here: the packages go to your own package home.)
