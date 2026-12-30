@@ -30,3 +30,14 @@
 - tcc names the line of the declaration, not that of the C function, and stops at the first error.
 - clang wants `noexcept` in both declarations of a C++ function; a `noexcept` shim is refused by it.
 - The types must be the same ones for the C compiler: `long long` for `int64_t` is an error on Linux.
+
+## Results (29 and 30 Dec 2026)
+
+- Faults in our own shims: one. `firmiana-tests/ffi/fixture/fixture.c` declared `fmn_port_send` with an fmn_str; its argument is the
+  fmn_hv of fmn_ports_api.h (every call passed NULL). All other shims pass unchanged, also the 13 C kernels of the self-hosted compiler
+  against its 101 externs (checked by hand: e1build.py compiles them itself, so they are not checked there).
+- The self-hosted compiler: no new rule or kernel; the four modules translate with nothing left out. `e1smoke.py --only run` has a wrong
+  shim: report and messages equal those of the Haskell build.
+- Tests: firmiana-tests/ffi/check.py (six cases, 17 wrong signatures with cc and with tcc), firmiana-tests/test1/cffi.py (`fmn test`).
+- Gates with bin/elmficFFICHK: ffi 114, guide 84 examples, io 86, dx0 36, err7 7, test1 17, hostrx 75, t1c4r 222 runs, e1p-identity, a3b-identity: 0 failed.
+  The C of 57 FFI programs equals that of bin/elmficINTEG40 byte for byte.

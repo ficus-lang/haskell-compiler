@@ -157,6 +157,8 @@ def main():
             for k, exe in pair.items():
                 p = subprocess.run(["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout", "900", exe] + args, cwd=os.path.join(dirs[k], "shim wrong" if "wrong" in name else "shim") if "shim" in name else dirs[k], env=env_for(rhomes[k]), input=stdin, capture_output=True)
                 got[k] = (p.returncode,) + tuple("\n".join(l.split("\r")[-1] for l in t.decode(errors="replace").replace(dirs[k], "DIR").split("\n") if not l.startswith("Duration:")) for t in (p.stdout, p.stderr))
+            # the folder of `fmn run` has the process number in its name, and the C compiler prints it
+            got = {k: v[:1] + tuple(re.sub(r"firmiana-run\d+", "firmiana-runN", s) for s in v[1:]) for k, v in got.items()}
             if "wrong" in name: say(b"C SIGNATURE MISMATCH" in p.stderr, name + ": the title of the report")
             say(got["new"] == got["ref"] and got["ref"][0] == code, "%s: exit code %d, stdout and stderr equal" % (name, code))
             if got["new"] != got["ref"]: print("new", got["new"], "\nref", got["ref"])
