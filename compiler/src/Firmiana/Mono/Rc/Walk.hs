@@ -25,7 +25,7 @@ import Firmiana.Mono.LeafSplit (Plan(..), planSplit, dealiasOnly, rewriteSplit)
 import Firmiana.Mono.Reuse
 
 import Firmiana.Mono.Rc.ConstLet (constLet)
-import Firmiana.Mono.Rc.Base (Env, Live, RS(..), RM, Ctx(..), failRc, fresh, fvOf, fvNames, consumedAfter, closureValue, Use(..), useOf, staticValue, staticFn, isView, isAtom, aliasLetOn, stealOn, lateOn, specOn, reuseOn, leafRange)
+import Firmiana.Mono.Rc.Base (Env, Live, RS(..), RM, Ctx(..), failRc, fresh, fvOf, fvNames, neededAfter, consumedAfter, closureValue, Use(..), useOf, staticValue, staticFn, isView, isAtom, aliasLetOn, stealOn, lateOn, specOn, reuseOn, leafRange)
 import Firmiana.Mono.Rc.LateArms (lateArms, settle)
 import Firmiana.Mono.Rc.Reuse (lateOk, renameLocal, takeCall)
 import Firmiana.Mono.Rc.StrGrow (growCall)
@@ -150,14 +150,14 @@ rcNode ctx env live e =
           do  b' <- rc ctx { cViews = Map.delete n (cViews ctx) } (Map.delete n env) live b
               return (node (MLetVal n v b'))
     MLetVal n v b ->
-      do  let liveV = Set.union live (Set.delete n (fvNames ctx b))
+      do  let liveV = Set.union live (Set.delete n (neededAfter ctx b))
           v' <- rc ctx env liveV v
           let env1 = consumedAfter env liveV
           let env2 = if refClass (mRep v) then Map.insert n (mRep v) env1 else env1
           b' <- rc ctx env2 live b
           return (node (MLetVal n v' b'))
     MSeq a b ->
-      do  let liveA = Set.union live (fvNames ctx b)
+      do  let liveA = Set.union live (neededAfter ctx b)
           a' <- rc ctx env liveA a
           let env1 = consumedAfter env liveA
           if refClass (mRep a)
@@ -341,7 +341,7 @@ rcIf ctx env0 live cls branches final =
   where
     go env [] = do { f <- rc ctx env live final; return ([], f) }
     go env ((c, b) : rest) =
-      do  let afterC = Set.unions (fvNames ctx b : fvNames ctx final : [ Set.union (fvNames ctx c') (fvNames ctx b') | (c', b') <- rest ])
+      do  let afterC = Set.unions (neededAfter ctx b : neededAfter ctx final : [ Set.union (neededAfter ctx c') (neededAfter ctx b') | (c', b') <- rest ])
           let liveC = Set.union live afterC
           c' <- rc ctx env liveC c
           let env' = consumedAfter env liveC
@@ -378,7 +378,7 @@ rcCase ctx env live cls s bs =
     _ | Just s' <- takeCall ctx env live s (concat [ map fst (patBinders p) | (p, _) <- bs ]) (map snd bs) -> rcCase ctx env live cls s' bs
     _ ->
       do  t <- fresh
-          let liveS = Set.union live (Set.unions [ Set.difference (fvNames ctx b) (Set.fromList (map fst (patBinders p))) | (p, b) <- bs ])
+          let liveS = Set.union live (Set.unions [ Set.difference (neededAfter ctx b) (Set.fromList (map fst (patBinders p))) | (p, b) <- bs ])
           s' <- rc ctx env liveS s
           let env1 = consumedAfter env liveS
           let env2 = if refClass (mRep s) then Map.insert t (mRep s) env1 else env1

@@ -10,6 +10,7 @@ module Firmiana.Mono.Rc.Base
   , fresh
   , fvOf
   , fvNames
+  , neededAfter
   , consumedAfter
   , closureValue
   , Use(..)
@@ -102,6 +103,16 @@ fvNames :: Ctx -> MExpr -> Set.Set String
 fvNames ctx e =
   let names = Map.keysSet (fvOf ctx e)
   in Set.union names (Set.fromList [ r | n <- Set.toList names, not (Set.member n (cDeferred ctx)), Just r <- [Map.lookup n (cViews ctx)] ])
+
+
+-- | what has to stay alive for an expression that is evaluated later: `fvNames`, and the late scrutinee behind every deferred pattern
+-- variable that it names. What is evaluated before it may look at such a scrutinee through a view of a view (`case t of Large array ->`
+-- with `Array.get i array` inlined: its tail is a view of `array`, which is one of `t`), and would take its last use; its drop is
+-- specialized at the start of `e` instead, where the deferred variables get their counts (COMPAT-FIX2, case 5)
+neededAfter :: Ctx -> MExpr -> Set.Set String
+neededAfter ctx e =
+  Set.union (fvNames ctx e)
+            (Set.fromList [ r | n <- Map.keys (fvOf ctx e), Set.member n (cDeferred ctx), Just r <- [Map.lookup n (cViews ctx)], Map.member r (cLate ctx) ])
 
 
 -- | the owned variables that are still owned after something that needed `live`

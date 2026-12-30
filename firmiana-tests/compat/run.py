@@ -45,11 +45,11 @@ CASES = {"parser100": ("worker", "src"), "dotsrc": ("worker", "."), "workerinit"
          # type, matched in a lambda; an accessor in a list of columns, keyed by an extensible record; an array read and set through a
          # match; Html.Lazy with records and tuples; a decoder's constant of a recursive type with one field
          "widerecord": ("static", "src"), "widecon": ("static", "src"), "widespill": ("static", "src"), "biginit": ("static", "src"),
-         "polymemory": ("browser", "src"), "rowkey": ("static", "src")}
+         "polymemory": ("browser", "src"), "rowkey": ("static", "src"), "viewarray": ("static", "src")}
 
 # COMPAT-FIX2: these are built with FMN_STRICT_CHECKS=1 (an internal check that fails is an error, not a build without the pass), gcc
 # and the compiler have SECONDS each, and the C program runs again with FMN_DROP_ALL under the address sanitizer
-STRICT = {"widerecord", "widecon", "widespill", "biginit", "polymemory", "rowkey"}
+STRICT = {"widerecord", "widecon", "widespill", "biginit", "polymemory", "rowkey", "viewarray"}
 SECONDS = 90
 
 # programs that build to the WASM page and natively: (kind, project directory below programs/NAME, entry), or
