@@ -89,6 +89,10 @@ FMN = [
     ("import Vector", "import Vector\nv = Vector.fromList [1,2,3]\nVector.length v\nVector.toList v\n", ["3 : Int", "[1,2,3] : List number"]),
     ("extern is a name", "extern \"a\" = 1\nextern \"a\"\n", ["UNSAFE PATTERN", "I cannot find a `extern` variable"]),
     ("extern with an argument", "extern a = a\nextern 5\n", ["5 : number"]),
+    # REPL-BITS: the bitwise operators without an import and with it (the values: firmiana-tests/bitops/run.py)
+    ("bit operators", "6 &&& 3\n6 ||| 3\n6 ^^^ 3\n5 <<< 40\n6000000000000 >>> 8\nmix a b = (a &&& b) ||| (a <<< 4)\nmix 6000000000 5000000001\n",
+     ["2 : ", "7 : ", "5 : ", "5497558138880 : ", "23437500000 : "]),
+    ("bit operators with the import", "import Bits exposing (..)\n6 &&& 3\n5 <<< 40\n", ["2 : ", "5497558138880 : "]),
 ]
 
 # plain Elm: the same result and the same prompts as Elm 0.19.3
@@ -107,6 +111,7 @@ ELM = [
     ("extern, partial pattern", "extern \"a\" = 1\nextern \"a\"\n"),
     ("name error", "foo\n1\n"),
     ("type error", "1 + \"a\"\n"),
+    ("Bitwise", "import Bitwise\nBitwise.and 6 3\nBitwise.or 6000000000 5\nBitwise.shiftLeftBy 40 5\nBitwise.complement 0\n"),
 ]
 
 

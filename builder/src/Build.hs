@@ -1118,7 +1118,8 @@ fromRepl writer root stuff details source =
   do  env0 <- makeEnv Reporting.ignorer root stuff details
       -- REPL-FMN: makeEnv adds the overlay directory to an application only; the repl's own project is a package
       env@(Env _ _ _ projectType _ _ _ _) <- withOverlayDir env0
-      result <- Parse.fromByteStringRepl projectType source
+      -- (BITOPS, REPL-BITS) the repl reads its session as a .fmn module for the bitwise operators: the soft imports that parseFor adds
+      result <- fmap (PreludeBits.addSoftImport source) <$> Parse.fromByteStringRepl projectType source
       case result of
         Left syntaxError ->
           return $ Left $ Exit.ReplBadInput root source $ Error.BadSyntax syntaxError

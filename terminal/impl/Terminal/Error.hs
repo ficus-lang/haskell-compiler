@@ -138,7 +138,10 @@ exitWithOverview intro outro commands =
         , P.indent 4 $ stack $ Maybe.mapMaybe (toSummary exeName) commands
         , "There are a bunch of other commands as well though. Here is a full list:"
         , P.indent 4 $ P.dullcyan $ toCommandList exeName commands
-        , "Adding the --help flag gives a bunch of additional details about each one."
+        , P.vcat
+            [ "Adding the --help flag gives a bunch of additional details about each one,"
+            , P.text ("and so does `" ++ exeName ++ " help COMMAND`.")
+            ]
         , outro
         ]
 

@@ -146,9 +146,9 @@ full =
 
 directories :: IO ()
 directories =
-  do  forM_ ["deep", "deep/a/b/../c/./d/", "./deep/e", "deep//f", "hi.txt/g", "locked/h/i", "deep/a", "/", ".", "λ/μ"] $ \path ->
+  do  forM_ ["deep", "deep/a/b/../c/./d/", "./deep/e", "deep//f", "hi.txt/g", "locked/h/i", "deep/a", "/", ".", "λ/μ", "dangling", "loop", "dangling/p"] $ \path ->
         attempt ("create " ++ path) done (Dir.createDirectoryIfMissing True path)
-      forM_ ["deep", "other/x", "other"] $ \path ->
+      forM_ ["deep", "other/x", "other", "dangling", "loop", "hi.txt"] $ \path ->
         attempt ("create one " ++ path) done (Dir.createDirectoryIfMissing False path)
       forM_ ["deep", "deep/a", "deep/a/c", "λ"] $ \path -> attempt ("list " ++ path) (show . List.sort) (Dir.listDirectory path)
       writeFile "deep/a/file" "x"

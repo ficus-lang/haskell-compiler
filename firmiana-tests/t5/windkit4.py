@@ -62,6 +62,7 @@ B. By hand: the repl at a console (10 minutes). Open "Command Prompt" (Win+R, cm
   8. loop 0, wait 3 seconds (nothing comes: it runs for ever), Ctrl+C -> <cancelled> and a new  >
   9. loop                            -> <function> : number -> number   (the session is still there)
  10. Ctrl+Z, then Enter              -> back at the Command Prompt; then  echo %ERRORLEVEL%  -> 0
+     (in PowerShell, as Windows Terminal opens it, type instead:  echo $LASTEXITCODE  -> 0)
  11. Again  bin\\fmn.exe repl  and Ctrl+C at the empty prompt -> a new  >  (it goes on); Ctrl+Break -> it ends.
  12. Once more in Windows Terminal (Windows 11: right-click the Start button, Terminal), steps 1, 3, 5, 8, 10.
  Write down every line where something else came, with the exact text (a photo of the window is fine).

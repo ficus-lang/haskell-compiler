@@ -571,7 +571,10 @@ createOne path whenMissing =
                 whenMissing error
 
             else if error.kind == T5.IO.AlreadyExists || error.kind == T5.IO.PermissionDenied then
-                T5.IO.chain (doesDirectoryExist path)
+                -- as System.Directory: a path whose kind cannot be read counts as there when mkdir said "already exists" (cache4 on
+                -- Windows: icacls /deny (W) takes SYNCHRONIZE too); the write that follows says why it fails
+                T5.IO.chain
+                    (orElse (error.kind == T5.IO.AlreadyExists) (T5.IO.map (\kind -> kind == directoryKind) (kindAt True path)))
                     (\there ->
                         if there then
                             T5.IO.ok ()
