@@ -25,6 +25,7 @@ import fmnflags
 import layouts
 import pick
 import rowfail
+import variant
 
 # rows that a script of their own builds: name prefix -> (script, seconds)
 MADE = {"ann-": ("jsset.py", 3600), "compile-": ("compileset.py", 7200)}
@@ -298,6 +299,10 @@ def benchtime(a, out):
         if name in made:     # the file's runs and timeout hold, else the generator's
             cases += [dict(c, **opts) for c in made[name]]
             continue
+        if name in variant.ROWS:
+            cases.append(variant.case(name, by_name, opts, a.elm, out, BENCH, lambda c, d: capped(c, 900, d)))
+            morphic.append(variant.ROWS[name][0][len("morphic-"):-len("-firmiana")])     # its input and expected output
+            continue
         if name not in by_name:
             raise Broken("benchtime.txt: no case %s" % name)
         suite, case = by_name[name]
@@ -316,7 +321,7 @@ def benchtime(a, out):
         capped([sys.executable, "-B", os.path.join(BENCH, "morphic", "build.py"), "--dir", out, "--only",
                 ",".join(dict.fromkeys(morphic)), "--compiler", a.elm, "--ref", os.path.join(WORK, "bench", "ref")], 3600)
     for case in cases:
-        if "layouts" in case:
+        if "layouts" in case and "exes" not in case:
             case["exes"] = layout_exes(by_name[case["name"]][0], case, case["layouts"], out)
     print("benchtime: set %s, %d cases, all programs built" % (wanted, len(cases)), flush=True)
     if not a.dry:

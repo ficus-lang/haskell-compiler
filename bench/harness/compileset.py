@@ -28,6 +28,8 @@ rows are compiled without -std=c99, as firmiana-tests/t5/e1build.py does: the ke
 
 Peak memory of every other row is that of the largest process.
 
+Every row that runs a compiler runs it without a network, its untimed builds too (nonet.py); C compiler rows do not.
+
 A row whose untimed check fails is left out, with the rows that need its product; the list goes to DIR/failed.json
 (rowfail.py).
 
@@ -42,6 +44,7 @@ sys.dont_write_bytecode = True
 import ccdivided
 import corpusjs
 import fmnflags
+import nonet
 import rowfail
 T5 = os.path.join(REPO, "firmiana-tests", "t5")
 
@@ -287,7 +290,8 @@ def rows(out, compiler, name, a, fails):
             for who, exe, rts in comps:
                 row = "compile-%s-%s%s" % (part, who, tag)
                 run, prepare = spec(out, row, project, home)
-                env = dict(fenv, ELM_HOME=os.path.join(run, "home"), **({"FIRMIANA_SELFHOST": "1"} if name == "self" else {}))
+                env = dict(fenv, ELM_HOME=os.path.join(run, "home"), **nonet.ENV,
+                           **({"FIRMIANA_SELFHOST": "1"} if name == "self" else {}))
                 make = [exe, "make"] + main + ["--output=" + product] + fargs + rts
                 # one untimed build: it checks the case before the timing, and gives the C
                 got = os.path.join(out, row + "." + product.rsplit(".", 1)[1])
@@ -295,7 +299,7 @@ def rows(out, compiler, name, a, fails):
                 split = bool(case.get("divided") and who == "haskell" and not fargs and link is not None)
                 def build():
                     sh(prepare)
-                    sh(make, os.path.join(run, "project"), clean_env(dict(env, **({"FIRMIANA_SPLIT_C": "1"} if split else {}))),
+                    sh(nonet.PREFIX + make, os.path.join(run, "project"), clean_env(dict(env, **({"FIRMIANA_SPLIT_C": "1"} if split else {}))),
                        case["timeout"])
                     shutil.copy(os.path.join(run, "project", product), got)
                     if split:
@@ -306,10 +310,11 @@ def rows(out, compiler, name, a, fails):
                     continue
                 written[who] = got
                 res.append(dict(common, name=row, prepare=prepare, env=env,
-                                label="%sto %s; %s, sha8 %s%s" % ("dev (--dev) " if "--dev" in fargs else "",
+                                label="%sto %s; %s, sha8 %s%s; %s" % ("dev (--dev) " if "--dev" in fargs else "",
                                                               product.rsplit(".", 1)[1].upper(), os.path.basename(exe),
-                                                              sha8(os.path.realpath(exe)), " " + " ".join(rts) if rts else ""),
-                                cmd=["sh", "-c", SCRIPT, os.path.join(run, "project"), product] + make))
+                                                              sha8(os.path.realpath(exe)), " " + " ".join(rts) if rts else "",
+                                                              nonet.LABEL),
+                                cmd=["sh", "-c", nonet.SCRIPT, os.path.join(run, "project"), product] + make))
             if link is None:
                 continue
             if "haskell" not in written:
@@ -373,6 +378,10 @@ def main():
         return 0
     out = os.path.abspath(a.dir)
     os.makedirs(out, exist_ok=True)
+    bad = nonet.problem()
+    if bad:
+        print("compileset: FAILED %s" % bad)
+        return 1
     names = a.only.split(",") if a.only else ["compile-" + n for n in CASES]
     unknown = [g for g in names if g[len("compile-"):] not in CASES]
     if unknown:
