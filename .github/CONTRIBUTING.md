@@ -23,6 +23,8 @@ This needs Linux on x86-64, gcc, clang with its sanitizer runtime (the package `
 
 The first run downloads Elm 0.19.3 and the packages the tests use into `~/.cache/firmiana/level1`, and npm packages for the browser tests. Where there is a systemd user manager, test programs run under a memory limit; elsewhere they run without one.
 
+On GitHub the workflow `.github/workflows/linux.yml` builds the compiler and runs these tests on a pull request.
+
 Some tests crash programs on purpose, so `gates.sh` turns core dumps off for every step; `KEEP_CORES=1` keeps them.
 
 The maintainers run the full set of tests before a merge; much of it needs files that are not in this repository.
