@@ -309,12 +309,13 @@ manifestFile project =
       return (if fmn && not elm then "firmiana.json" else "elm.json")
 
 
--- | The project file for the page: {path, source, size, mtime}, or null.
+-- | The project file for the page: {path, source, size, mtime}, or null. Size and time first, then the text, as in every answer that holds
+-- both: a write by another program between the two then leaves the page with an old size and time, and its next poll reads the file again.
 configWithSource :: Project -> IO B.Builder
 configWithSource project =
   do  name <- manifestFile project
-      found <- readTarget project (Rules.ProjectFile name)
       info <- Host.fileInfo (_dir project </> name)
+      found <- readTarget project (Rules.ProjectFile name)
       return $ case (found, info) of
         (Just source, Just (size, time)) ->
           Rules.object [ ("path", Rules.jsonString name), ("source", Rules.jsonBytes source), ("size", B.intDec size), ("mtime", B.intDec time) ]
@@ -432,26 +433,27 @@ save project t source base =
         Nothing -> return (Rules.jsonError 403 "elm.json has no source directory inside the playground's folder")
         Just file ->
           do  linked <- throughLinks project file
+              info <- Host.fileInfo file                       -- before the text (configWithSource)
               current <- readFile_ project file
               exists <- Dir.doesFileExist file
               if linked then return (Rules.jsonError 403 "a symbolic link is on the way to this file")
-              else if current == Just source then saved file   -- PG-3b: already there (the page's closing save, then its sync)
+              else if current == Just source then return (saved info)   -- PG-3b: already there (the page's closing save, then its sync)
               else if current /= base || (base == Nothing && exists) then
                 return (Rules.conflict "the file on disk is not the text that the page last had")
               else
-                do  result <- E.try (writeAtomically file source)
+                do  result <- E.try (writeStamped file source)
                     case result of
                       Left e -> return (Rules.jsonError 500 ("could not write: " ++ show (e :: E.IOException)))
-                      Right () ->
+                      Right written ->
                         do  snapshot project t source
-                            saved file
+                            return (saved written)
 
 
-saved :: FilePath -> IO Serve.Response
-saved file =
-  do  info <- Host.fileInfo file
-      return $ Rules.json 200 $ Rules.object $
-        ("ok", "true") : maybe [] (\(size, time) -> [ ("size", B.intDec size), ("mtime", B.intDec time) ]) info
+-- | The answer to a save, with the size and time of the text saved.
+saved :: Maybe (Int, Int) -> Serve.Response
+saved info =
+  Rules.json 200 $ Rules.object $
+    ("ok", "true") : maybe [] (\(size, time) -> [ ("size", B.intDec size), ("mtime", B.intDec time) ]) info
 
 
 delete :: Project -> Rules.Target -> BS.ByteString -> IO Serve.Response
@@ -473,10 +475,20 @@ delete project t base =
 -- | Into a file next to it, then renamed over it: a reader sees the old text or the new one, never half.
 writeAtomically :: FilePath -> BS.ByteString -> IO ()
 writeAtomically path bytes =
+  do  _ <- writeStamped path bytes
+      return ()
+
+
+-- | writeAtomically, giving the size and time of the new file. They are asked before the rename, which keeps both: asked after it, they
+-- could be those of a text that another program has written meanwhile, and the page would take that text for its own.
+writeStamped :: FilePath -> BS.ByteString -> IO (Maybe (Int, Int))
+writeStamped path bytes =
   do  Dir.createDirectoryIfMissing True (FP.takeDirectory path)
       let temporary = FP.takeDirectory path </> ("." ++ FP.takeFileName path ++ ".playground-tmp")
       BS.writeFile temporary bytes
+      info <- Host.fileInfo temporary
       Dir.renameFile temporary path
+      return info
 
 
 snapshot :: Project -> Rules.Target -> BS.ByteString -> IO ()

@@ -336,6 +336,31 @@ def files(s, folder, work):
     st, d, raw = s.api("project", {})
     check("project: the modules with their text", st == 200 and d["dir"] == folder and [m["path"] for m in d["modules"]] == ["Main.elm"]
           and d["modules"][0]["source"].endswith("-- edited\n"), raw[:300])
+    # INTEG-41: an answer's size and time are those of its text. The project file's two are only compared with the file at rest: that they
+    # are asked before the text is read needs a write between the two, which a test cannot place without chance.
+    config = os.stat(os.path.join(folder, "elm.json"))
+    check("project: the project file's size and time", d["config"]["size"] == config.st_size and d["config"]["mtime"] == config.st_mtime_ns, raw[:300])
+    race = os.path.join(src, "Race.elm")
+    text = "module Race exposing (..)\n"
+    st, d, raw = s.api("save", {"path": "Race.elm", "source": text})
+    now = os.stat(race)
+    check("save: the size and time of the file written", st == 200 and d["size"] == now.st_size and d["mtime"] == now.st_mtime_ns, (raw, now))
+    st, d, raw = s.api("save", {"path": "Race.elm", "source": text})
+    check("save: and of a text that is there already", st == 200 and d["size"] == now.st_size and d["mtime"] == now.st_mtime_ns, (raw, now))
+    # A write that follows the rename at once. The server writes a snapshot there, named one past the newest: after a snapshot of 17 nines
+    # that is a name of 18 digits, which the listing leaves out, so a link of that name can stand in the history and lead to the module.
+    # The other files make the listing take longer than a file system's time step.
+    race_hist = os.path.join(folder, ".playground-history", "Race.elm")
+    shutil.rmtree(race_hist)
+    os.makedirs(race_hist)
+    for i in range(20000): open(os.path.join(race_hist, "other%d" % i), "w").close()
+    open(os.path.join(race_hist, "9" * 17 + ".snap"), "w").close()
+    os.symlink(race, os.path.join(race_hist, "1" + "0" * 17 + ".snap"))
+    st, d, raw = s.api("save", {"path": "Race.elm", "source": text + "-- 2\n", "base": text})
+    now = os.stat(race)
+    check("save: not the time of a write that follows the rename", st == 200 and d["size"] == now.st_size and d["mtime"] < now.st_mtime_ns,
+          (raw, now.st_mtime_ns))
+    os.remove(race); shutil.rmtree(race_hist)
     # TOOL-POSTRENAME: a .fmn module is saved, listed, compiled (as an import and as the main module) and deleted
     util = "module Util exposing (word)\n\n\nword =\n    \"from fmn\"\n"
     main = "module Main exposing (main)\n\nimport Html exposing (text)\nimport Util\n\n\nmain =\n    text Util.word\n"
