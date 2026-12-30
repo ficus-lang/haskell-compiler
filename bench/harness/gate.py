@@ -10,7 +10,7 @@
       (quiet.sh, whose lines are printed), run.py, results in DIR/<job>/ (the job: the last part of
       GATE_LOGS). The set is that of --set, else of the job name benchtime-<set> (nq/submit.sh passes a
       step nothing else). Rows named ann-* (the set [js]) and compile-* ([compile]) are made by jsset.py and
-      compileset.py; --rows takes only those rows of the set (dry-set5.sh); `layouts=K` times a Firmiana or clbg C row over K code layouts (layouts.py). A machine that does not get quiet prints SKIPPED-noisy and exits 0.
+      compileset.py, a whole group or one case of it (pick.py); --rows takes only those rows of the set (dry-set5.sh); `layouts=K` times a Firmiana or clbg C row over K code layouts (layouts.py). A machine that does not get quiet prints SKIPPED-noisy and exits 0.
       Needs bench/ref (C references, Morphic, Koka). Refuses to time inside a run with other gate steps.
 """
 import argparse, datetime, importlib.util, json, os, re, shutil, subprocess, sys, tempfile
@@ -23,6 +23,7 @@ sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
 import fmnflags
 import layouts
+import pick
 import rowfail
 
 # rows that a script of their own builds: name prefix -> (script, seconds)
@@ -111,7 +112,7 @@ def build(suite, prog, elm, out):
 
 def made_cases(names, elm, out, failed):
     """{row name of benchtime.txt: [cases]} of the rows that jsset.py and compileset.py build; the rows that a script
-    left out are added to `failed` (rowfail.py)"""
+    left out are added to `failed` (rowfail.py). A name is a group or one case of it (pick.py)."""
     res = {}
     for prefix, (script, limit) in MADE.items():
         wanted = [n for n in names if n.startswith(prefix)]
@@ -119,10 +120,11 @@ def made_cases(names, elm, out, failed):
             continue
         work = os.path.join(out, script[:-3])
         capped([sys.executable, "-B", os.path.join(HERE, script), "--dir", work, "--compiler", elm, "--only",
-                ",".join(wanted)], limit)
+                ",".join(dict.fromkeys(pick.group(n) for n in wanted))], limit)
         with open(os.path.join(work, "cases.json")) as f:
-            res.update(json.load(f))
-        failed += rowfail.read(work)
+            lines, bad = pick.lines(wanted, json.load(f), rowfail.read(work))
+        res.update(lines)
+        failed += bad
     return res
 
 

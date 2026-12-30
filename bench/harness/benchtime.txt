@@ -521,3 +521,36 @@ compile-self runs=3 timeout=1800   # about 100 s to C each compiler; gcc -O1 one
 [layouts]    # 2 rows, about 1 min (the form of a row over 6 code layouts; layouts.py)
 clbg-spectral-norm-firmiana@1 runs=10 layouts=6   # 1.37 s
 clbg-spectral-norm-c@1 runs=10 layouts=6   # 0.8 s
+
+[redo]    # 31 rows, about 40 min timed (BENCH-SET5-REDO): the wrong and the noisy rows of BENCH-SET5, and the Gourdon rows at 1 thread that it did not time again; job benchtime-redo, results in benchtime-redo/
+clbg-binary-trees-firmiana@1 runs=10 layouts=24   # 2.1 s
+clbg-binary-trees-firmiana@8 runs=10 layouts=24   # 0.52 s
+clbg-binary-trees-c@1 runs=10 layouts=24   # 1.9 s; BENCH-SET5 timed our program here
+clbg-binary-trees-c@8 runs=10 layouts=24   # 0.5 s
+clbg-binary-trees-rust@1 runs=10   # 1.45 s
+clbg-binary-trees-rust@8 runs=10   # 0.35 s
+clbg-reverse-complement-firmiana@1 runs=10   # 4 s
+clbg-reverse-complement-firmiana@8 runs=10   # 4 s
+clbg-reverse-complement-c@1 runs=10   # 0.59 s
+clbg-reverse-complement-c@8 runs=10   # 0.51 s
+clbg-reverse-complement-rust-safe@1 runs=10   # 0.96 s
+clbg-reverse-complement-rust-safe@8 runs=10   # 0.74 s
+morphic-rbtree-firmiana runs=10 layouts=24   # 0.45 s
+morphic-rbtree-koka runs=10   # 0.37 s
+count-1e16-plan-firmiana@1 runs=10 layouts=24   # 3.6 s
+count-1e16-rust-safe@1 runs=10   # 3.6 s
+count-1e17-plan-firmiana@1 runs=10 layouts=6   # 15 s; 6 layouts, as the page sieve 1e11 at 1 thread
+count-1e17-rust-safe@1 runs=10   # 15 s
+ann-nbody-elm-js runs=10   # 3 s
+ann-nbody-firmiana-js runs=10   # 3 s
+ann-nbody-firmiana-wasm runs=10   # 0.5 s
+compile-test1-selfhost runs=5
+compile-dx0-hello-selfhost runs=10   # noisy in BENCH-SET5
+compile-dx0-hello-gcc runs=10   # noisy in BENCH-SET5
+compile-elmc-elm-clean runs=5
+compile-elmc-haskell-clean runs=5
+compile-elmc-selfhost-clean runs=10   # noisy in BENCH-SET5
+compile-self-haskell runs=3 timeout=1800
+compile-self-selfhost runs=5 timeout=1800   # noisy in BENCH-SET5
+compile-self-gcc runs=5 timeout=1800   # noisy in BENCH-SET5
+compile-self-clang runs=5 timeout=1800   # noisy in BENCH-SET5
