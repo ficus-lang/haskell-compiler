@@ -99,6 +99,7 @@ import qualified Firmiana.Mono.ReprCheck as ReprCheck
 import qualified Firmiana.Mono.Cte as Cte
 import qualified Firmiana.Mono.Erase as Erase
 import qualified Firmiana.Mono.Hoist as Hoist
+import qualified Firmiana.Mono.InitSplit as InitSplit
 import qualified Firmiana.Mono.LiftConst as LiftConst
 import qualified Firmiana.Mono.HoistCheck as HoistCheck
 import qualified Firmiana.Mono.RangeGuard as RangeGuard
@@ -657,8 +658,10 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                             _ -> return ()
                           -- LIFT-const: closed constant expressions of function bodies become top level values (Firmiana.Mono.LiftConst; FIRMIANA_NO_LIFT=1 off),
                           -- after Unbox and before Twin and Rc; with --no-rc on the specializer's output
-                          let liftedRc = fmap (LiftConst.liftRun . Unbox.urProgram) unboxed
-                          let liftedNoRc = if rcMode then Left () else Right (LiftConst.liftRun program)
+                          -- COMPAT-FIX2: then the initialisers that are too large for one C function are divided (Firmiana.Mono.InitSplit)
+                          let liftInits prog = let (lp, report) = LiftConst.liftRun prog in (InitSplit.splitInits lp, report)
+                          let liftedRc = fmap (liftInits . Unbox.urProgram) unboxed
+                          let liftedNoRc = if rcMode then Left () else Right (liftInits program)
                           Task.io (Timings.pass "lift constants" (if rcMode then either (const ()) (Timings.program . fst) liftedRc else either id (Timings.program . fst) liftedNoRc))
                           liftStatsOn <- Task.io (System.Environment.lookupEnv "FIRMIANA_LIFT_STATS")
                           case liftStatsOn of

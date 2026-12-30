@@ -297,7 +297,9 @@ allocObj' = allocObjAt Nothing
 
 -- an object built in the cell of a reuse token (a fresh one when the token is empty)
 allocObjAt :: Maybe String -> [Class] -> String -> [String] -> CG String
-allocObjAt = allocObjWith "fmn_alloc"
+allocObjAt token cs tag vals =
+  do  coldly <- gets gColdAlloc
+      allocObjWith (if coldly then "fmn_alloc_cold" else "fmn_alloc") token cs tag vals
 
 
 -- | R2c-small 6: the cell of a long list literal (see `genExpr`): the allocation is the call of a function that is not inlined
