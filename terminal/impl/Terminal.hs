@@ -21,7 +21,8 @@ import qualified System.Exit as Exit
 import qualified System.FilePath as FP
 import System.FilePath ((</>))
 import GHC.IO.Encoding (setLocaleEncoding, utf8)
-import System.IO (hPutStr, hPutStrLn, stdout)
+import System.IO (hPutStr, hPutStrLn, stderr, stdout)
+import GHC.IO.Handle (hIsTerminalDevice)
 import qualified Text.PrettyPrint.ANSI.Leijen as P
 import qualified Text.Read as Read
 
@@ -85,6 +86,12 @@ app intro outro commands argStrings =
 
         ["--version"] ->
           do  hPutStrLn stdout Dist.versionText
+              -- REPL-BITS: a person at a terminal also learns which compiler this is; what tools read (stdout) is as before
+              outTerminal <- hIsTerminalDevice stdout
+              errTerminal <- hIsTerminalDevice stderr
+              if outTerminal && errTerminal
+                then hPutStrLn stderr ("This is Firmiana " ++ Dist.firmianaVersion ++ "; see \"fmn version\".")
+                else return ()
               Exit.exitSuccess
 
         -- PG-3: `help` is `--help`, and `help COMMAND` is `COMMAND --help`

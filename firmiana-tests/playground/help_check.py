@@ -7,14 +7,19 @@ The commands are those that `fmn --help` lists (`fmn NAME --help` lines), so a c
 change here. For each: `fmn NAME --help` exits 0 and names the command; `fmn help NAME` prints the same and exits 0. Also: `fmn help`
 is `fmn --help` (exit 0), `fmn help nothing` exits 1 with Elm's hint, and `playground` and `help` itself are known. Prints ok/FAIL
 lines and `help: N checks, M failed`; exit 1 on a failure.
+REPL-BITS: `fmn --version` is `0.19.3` on stdout in every case (tools
+copy it into elm.json), and only when stdout and stderr are both a terminal one more line on stderr names Firmiana (pseudo-terminals;
+not under wine).
 """
-import argparse, os, re, subprocess, sys
+import argparse, os, re, select, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 W = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
 CAP = [CAPPED, "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout", "120"]
 checks = failed = 0
+VERSION = re.search(r'^firmianaVersion = "([^"]*)"', open(os.path.join(HERE, "..", "..", "compiler", "src", "Firmiana", "Dist.hs")).read(), re.M).group(1)
+NOTICE = 'This is Firmiana %s; see "fmn version".' % VERSION
 
 
 def check(name, ok, detail=""):
@@ -48,6 +53,34 @@ def one(cmd, label, env):
     return names
 
 
+def version(cmd, label, env, out_tty, err_tty):
+    """(exit code, stdout through the pipe, stderr through the pipe, what the pseudo-terminal got)"""
+    master, slave = os.openpty()
+    p = subprocess.Popen(CAP + cmd + ["--version"], env=env, stdin=subprocess.DEVNULL,
+                         stdout=slave if out_tty else subprocess.PIPE, stderr=slave if err_tty else subprocess.PIPE)
+    os.close(slave)
+    out, err = p.communicate(timeout=150)
+    seen = b""
+    while select.select([master], [], [], 10)[0]:
+        try: more = os.read(master, 4096)
+        except OSError: break      # the last writer has gone
+        if not more: break
+        seen += more
+    os.close(master)
+    return p.returncode, out or b"", err or b"", seen.replace(b"\r\n", b"\n")
+
+
+def versions(cmd, label, env):
+    line, notice = b"0.19.3\n", NOTICE.encode() + b"\n"
+    for what, out_tty, err_tty, want in (
+            ("pipes: stdout 0.19.3, stderr empty", False, False, (0, line, b"", b"")),
+            ("a terminal: both lines", True, True, (0, b"", b"", line + notice)),
+            ("stdout piped, stderr a terminal: no extra line", False, True, (0, line, b"", b"")),
+            ("stdout a terminal, stderr piped: no extra line", True, False, (0, b"", b"", line))):
+        got = version(cmd, label, env, out_tty, err_tty)
+        check("%s: --version, %s" % (label, what), got == want, got)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--firmiana", action="append", required=True)
@@ -57,6 +90,7 @@ def main():
     for b in a.firmiana:
         exe = os.path.abspath(b if os.sep in b else os.path.join(W, "bin", b))
         one(["wine", exe] if a.wine else [exe], os.path.basename(exe), env)
+        if not a.wine: versions([exe], os.path.basename(exe), env)
     print("help: %d checks, %d failed" % (checks, failed))
     sys.exit(1 if failed else 0)
 
