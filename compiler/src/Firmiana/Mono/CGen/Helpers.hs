@@ -817,8 +817,9 @@ genHelper info k name =
           indented $
             do  emit (objType fcs ++ " *c = (" ++ objType fcs ++ " *)xs;")
                 ms <- sitePre "list cell (append helper)"
-                emit (objType fcs ++ " *n = (" ++ objType fcs ++ " *)fmn_alloc(sizeof(" ++ objType fcs ++ "), 1u, " ++ show (nptrOf fcs) ++ ");")
+                emit (objType fcs ++ " *n = (" ++ objType fcs ++ " *)fmn_alloc(sizeof(" ++ objType fcs ++ "), 1u, " ++ show (headRefsOf fcs) ++ ");")
                 sitePost ms "n"
+                mapM_ emit (spillStores fcs "n")
                 mapM_ emit (fieldStores fcs 0 "n" (fl fcs 0 "c"))
                 rcMode <- gets gRc
                 when (rcMode && c == CRef) (emit ("fmn_dup(" ++ fl fcs 0 "c" ++ ");"))

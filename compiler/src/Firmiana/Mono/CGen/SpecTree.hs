@@ -84,7 +84,11 @@ treeCode root inner =
     kidsOf sp = [ k | k <- inner, spVar k `elem` [ v | (v, _, _) <- spTakes sp ] ]
     -- the variables that take a count from the cell or from a cell below it (not the names of the cells themselves)
     below sp = concat [ case [ k | k <- inner, spVar k == v ] of { k : _ -> below k; [] -> [(v, c)] } | (v, c, _) <- spTakes sp ]
-    nodeCode mtOn toks sp@(Sp s fcs bs _) =
+    nodeCode mtOn toks sp@(Sp s fcs bs _)
+      | isWide fcs =       -- as in `specCode`
+          do  forM_ (below sp) (\(v, c) -> local v >>= dupVars' c)
+              local s >>= \x -> emit ("fmn_drop(" ++ x ++ ");")
+      | otherwise =
       do  x <- local s
           let cell = "((" ++ objType fcs ++ " *)(" ++ x ++ "))"
               moved = [ i | (_, _, i) <- bs ]

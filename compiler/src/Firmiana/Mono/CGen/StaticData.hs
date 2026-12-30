@@ -48,7 +48,8 @@ import Firmiana.DevBuild (production)
 import Firmiana.Mono.Class
 import Firmiana.Mono.Cte (isVerifyCopy, verifySuffix)
 import Firmiana.Mono.Ir
-import Firmiana.Mono.Layout (classType, classTag, nptrOf, objType, objectDefWith)
+import Firmiana.Mono.Layout (classType, classTag, nptrOf, headRefsOf, objType, objectDefWith)
+import qualified Firmiana.Mono.Spill as Spill
 
 import Firmiana.Mono.CGen.Base (CG, Info(..), emit, isFunction, needObj)
 import Firmiana.Mono.CGen.CText (constText, globalName, staticLiteral)
@@ -386,12 +387,13 @@ object info em (Obj kind tag fs) =
           scalars = [ l | l@(k, _, _, _) <- ls, k /= CRef ]
           floaty = any (\(_, _, _, f) -> f) ls
           fcs = map fst fs
-          nptr = nptrOf fcs
+          nptr = headRefsOf fcs
+          total = nptrOf fcs
           (ty, extra, codeTxt) = shapeOf kind
-          inits = codeTxt ++ [ t | (_, t, _, _) <- refs ] ++ [ t | (_, t, _, _) <- scalars ]
+          inits = codeTxt ++ refInits (Spill.members total) [ t | (_, t, _, _) <- refs ] ++ [ t | (_, t, _, _) <- scalars ]
           body = "{ { FMN_IMMORTAL, " ++ tag ++ ", " ++ show nptr ++ ", 0 }" ++ concatMap (", " ++) inits ++ " }"
           key = ty ++ " " ++ body
-          members = [ ("r" ++ show i, k) | (i, (_, _, k, _)) <- zip [0 :: Int ..] refs ] ++ [ ("s" ++ show i, k) | (i, (_, _, k, _)) <- zip [0 :: Int ..] scalars ]
+          members = [ (path, k) | (path, (_, _, k, _)) <- zip (Spill.paths total) refs ] ++ [ ("s" ++ show i, k) | (i, (_, _, k, _)) <- zip [0 :: Int ..] scalars ]
       case (floaty, Map.lookup key (emShared em1)) of
         (False, Just name) -> return (em1, "(&" ++ name ++ ".h)", CkObj name, False)
         _ ->
@@ -404,6 +406,19 @@ object info em (Obj kind tag fs) =
                             , emObjs = Emitted name ty tagCheck nptr members : emObjs em1
                             , emTypes = Set.insert ty (emTypes em1) }
               return (em2, "(&" ++ name ++ ".h)", CkObj name, floaty)
+
+
+-- | the initialisers of the reference members; a spill cell of a wide object (Firmiana.Mono.Spill) is a compound literal, which has
+-- static storage outside a function
+refInits :: [Spill.Ref] -> [String] -> [String]
+refInits members ts =
+  case members of
+    [] -> []
+    Spill.Direct _ : rest -> take 1 ts ++ refInits rest (drop 1 ts)
+    Spill.Spill _ size : rest ->
+      let cell = "(void *)&(struct { fmn_hdr h; fmn_ref r[" ++ show size ++ "]; }){ { FMN_IMMORTAL, FMN_TAG_BOX, " ++ show size ++ ", 0 }, { "
+                 ++ List.intercalate ", " (take size ts) ++ " } }"
+      in cell : refInits rest (drop size ts)
 
 
 -- | an object's C type, the members before its fields, and their initialisers. Total in the kind (the translator takes no case

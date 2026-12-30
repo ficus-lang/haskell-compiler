@@ -207,7 +207,12 @@ unpackDrops s c bs =
 -- fields are dropped) and becomes the reuse token, or is freed when there is no token; a shared cell is dup'd into the variables and
 -- loses one count
 specCode :: String -> [Class] -> [(String, Class, Int)] -> Maybe String -> CG ()
-specCode s fcs bs mt =
+specCode s fcs bs mt
+  | isWide fcs =       -- Firmiana.Mono.Spill: no reference is taken out of a wide cell (nor is it a token: it is too big)
+      do  x <- local s
+          forM_ bs (\(v, c, _) -> local v >>= dupVars' c)
+          emit ("fmn_drop(" ++ x ++ ");")
+  | otherwise =
   do  x <- local s
       let cell = "((" ++ objType fcs ++ " *)(" ++ x ++ "))"
       let moved = [ i | (_, _, i) <- bs ]
@@ -307,13 +312,14 @@ allocObjWith allocFn token cs tag vals =
   do  o <- fresh "o"
       vals' <- forM (zip cs vals) (\(c, v) -> case c of { CStruct _ -> variable c v; _ -> return v })
       let size = "sizeof(" ++ objType cs ++ ")"
-      let call = maybe (allocFn ++ "(" ++ size ++ ", " ++ tag ++ ", " ++ show (nptrOf cs) ++ ")")
-                       (\t -> "fmn_reuse(" ++ t ++ ", " ++ size ++ ", " ++ tag ++ ", " ++ show (nptrOf cs) ++ ")") token
+      let call = maybe (allocFn ++ "(" ++ size ++ ", " ++ tag ++ ", " ++ show (headRefsOf cs) ++ ")")
+                       (\t -> "fmn_reuse(" ++ t ++ ", " ++ size ++ ", " ++ tag ++ ", " ++ show (headRefsOf cs) ++ ")") token
       what <- gets gWhat
       modify' (\g -> g { gWhat = "" })
       ms <- sitePre (if null what then "other object, tag " ++ tag ++ maybe "" (const " (reuse)") token else what)
       emit (objType cs ++ " *" ++ o ++ " = (" ++ objType cs ++ " *)" ++ call ++ ";")
       sitePost ms o
+      mapM_ emit (spillStores cs o)
       forM_ (zip [0 :: Int ..] vals') (\(i, v) -> mapM_ emit (fieldStores cs i o v))
       return ("(&" ++ o ++ "->h)")
 

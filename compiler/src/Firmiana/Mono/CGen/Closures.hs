@@ -164,7 +164,7 @@ genClosure info d =
       -- taken out of the object (their counts pass to the twin, which owns them), the object is freed (its shell only), the twin runs
       ownEntry <-
         case mdTwin target >>= \t -> Map.lookup t (iClones info) of
-          Just twin | rcMode, not (null layout), length ps <= maxArity ->
+          Just twin | rcMode, not (null layout), length ps <= maxArity, not (isWide [ fc | (_, _, fc) <- layout ]) ->
             do  emit ("static " ++ retType ++ typed (stubName d ++ "_own") ++ "(fmn_ref self" ++ params ++ outParam ++ ") {")
                 indented $
                   do  emit (capType layout ++ " *s = (" ++ capType layout ++ " *)self;")
@@ -219,8 +219,9 @@ closureValue info d =
           let t = capType layout
           let fcs = [ fc | (_, _, fc) <- layout ]
           ms <- sitePre ("closure " ++ mdName d)
-          emit (t ++ " *" ++ o ++ " = (" ++ t ++ " *)fmn_alloc(sizeof(" ++ t ++ "), FMN_TAG_CLOSURE, " ++ show (nptrOf fcs) ++ ");")
+          emit (t ++ " *" ++ o ++ " = (" ++ t ++ " *)fmn_alloc(sizeof(" ++ t ++ "), FMN_TAG_CLOSURE, " ++ show (headRefsOf fcs) ++ ");")
           sitePost ms o
+          mapM_ emit (spillStores fcs o)
           emit (o ++ "->code = &" ++ codeName d ++ ";")
           forM_ (zip [0 :: Int ..] layout) $ \(i, (n, _, _)) ->
             local n >>= \x -> mapM_ emit (fieldStores fcs i o x)

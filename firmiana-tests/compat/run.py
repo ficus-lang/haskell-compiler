@@ -40,7 +40,16 @@ CASES = {"parser100": ("worker", "src"), "dotsrc": ("worker", "."), "workerinit"
          # a property whose value is not a string (elm/virtual-dom 1.0.2), flags {}, a root module named as an overlay module, a
          # root outside the source directories, a Program value besides main's
          "filesandbox": ("browser", "src", "Main", "gui"), "fileelement": ("browser", "src", "Main", "gui"), "propbool": ("static", "src"),
-         "emptyflags": ("browser", "src"), "clockroot": ("static", "src", "Clock"), "outsideroot": ("static", ".", "Demo"), "twomain": ("browser", "src")}
+         "emptyflags": ("browser", "src"), "clockroot": ("static", "src", "Clock"), "outsideroot": ("static", ".", "Demo"), "twomain": ("browser", "src"),
+         # COMPAT-FIX2: more than 255 references in one heap object; large constants; a record as the argument of a polymorphic custom
+         # type, matched in a lambda; an accessor in a list of columns, keyed by an extensible record; an array read and set through a
+         # match; Html.Lazy with records and tuples; a decoder's constant of a recursive type with one field
+         "widerecord": ("static", "src"), "widecon": ("static", "src"), "widespill": ("static", "src")}
+
+# COMPAT-FIX2: these are built with FMN_STRICT_CHECKS=1 (an internal check that fails is an error, not a build without the pass), gcc
+# and the compiler have SECONDS each, and the C program runs again with FMN_DROP_ALL under the address sanitizer
+STRICT = {"widerecord", "widecon", "widespill"}
+SECONDS = 90
 
 # programs that build to the WASM page and natively: (kind, project directory below programs/NAME, entry), or
 # (kind, project directory, entry, programs/ directory, script file or None) when several share a directory or the script differs
@@ -58,12 +67,17 @@ DENY = {"parser100": "Parser.Advanced"}
 
 
 def sh(cmd, cwd, env=None, timeout=600):
-    p = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, timeout=timeout)
+    try: p = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired: return 124, "", "stopped after %d s: %s" % (timeout, " ".join(cmd[:4]))
     return p.returncode, p.stdout, p.stderr
 
 
 def copy(src, dst, fmn):
     shutil.copytree(src, dst, ignore=shutil.ignore_patterns("elm-stuff", "node_modules", "out", "log", "log_*", "script.json"), symlinks=True)
+    gen = os.path.join(dst, "gen.py")           # COMPAT-FIX2: a case whose src/Main.elm is generated
+    if os.path.exists(gen):
+        os.makedirs(os.path.join(dst, "src"), exist_ok=True)
+        subprocess.run([sys.executable, "-B", "gen.py"], cwd=dst, check=True)
     if fmn:
         for base, _, files in os.walk(dst):
             for f in files:
@@ -116,6 +130,8 @@ def gui_firmiana(elm, work):
 def case(name, kind, tree, sub, entry, script, elm, home, work, native="exe"):
     w = os.path.join(work, name)
     env = dict(os.environ, ELM_HOME=home, FIRMIANA_HOME=home)
+    limit = 600
+    if name in STRICT: env["FMN_STRICT_CHECKS"] = "1"; limit = SECONDS
     de, dj, df = (os.path.join(w, k) for k in ("elm", "js", "fmn"))
     copy(tree, de, False); copy(tree, dj, False); copy(tree, df, True)
     de, dj, df = (os.path.normpath(os.path.join(d, sub)) for d in (de, dj, df))
@@ -133,7 +149,7 @@ def case(name, kind, tree, sub, entry, script, elm, home, work, native="exe"):
         theirs, ours = os.path.join(de, "index.html"), os.path.join(dj, "index.html")
         if open(theirs, "rb").read() != open(ours, "rb").read() and not jsid_diff.reason("compat/" + name, "dev", theirs, ours):
             bad.append("js: not Elm's index.html, and not a difference listed in jsid-expect.txt")
-    rc, out, err = sh([elm, "make", entry + ".fmn"], df, env)
+    rc, out, err = sh([elm, "make", entry + ".fmn"], df, env, limit)
     if rc != 0: bad.append("page: make failed: " + (out + err)[-1500:])
     else:
         rc, got, err = drive("index.html", script, df)
@@ -142,7 +158,7 @@ def case(name, kind, tree, sub, entry, script, elm, home, work, native="exe"):
         rc, out, err = sh([gui_firmiana(elm, work), "make", entry + ".fmn", "--output=out/prog.gui"], df, env)
     else:
         rc, out, err = sh([elm, "make", entry + ".fmn", "--output=out/prog.c"], df, env)
-        if rc == 0: rc, out, err = sh(["gcc", "-std=c99", "-ffp-contract=off", "-O2", "out/prog.c", "-o", "out/prog", "-lm"], df, env)
+        if rc == 0: rc, out, err = sh(["gcc", "-std=c99", "-ffp-contract=off", "-O2", "out/prog.c", "-o", "out/prog", "-lm"], df, env, limit)
     if rc != 0: bad.append("native: make failed: " + (out + err)[-1500:])
     elif kind != "browser":
         rc, out, err = sh(CAP + [os.path.join(df, "out", "prog")], df, timeout=60)
@@ -153,6 +169,7 @@ def case(name, kind, tree, sub, entry, script, elm, home, work, native="exe"):
             body = snap[json.JSONDecoder().raw_decode(snap)[1]:]
             got, want = out.strip(), re.sub(r" \[[^\n]*\]$", "", body).strip()
         if rc != 0 or got != want: bad.append("native: exit %d\n--- fmn\n%r\n--- elm\n%r" % (rc, got, want))
+        if name in STRICT: bad += sanitized(df, env, want)
     if name in DENY:
         p = os.path.join(df, entry + ".fmn")
         text = open(p).read()
@@ -160,6 +177,15 @@ def case(name, kind, tree, sub, entry, script, elm, home, work, native="exe"):
         rc, out, err = sh([elm, "make", entry + ".fmn", "--output=out/deny.c"], df, env)
         if rc == 0 or "MODULE NOT FOUND" not in out + err: bad.append("deny: import %s was not refused: %s" % (DENY[name], (out + err)[-600:]))
     return bad
+
+
+def sanitized(df, env, want):
+    """the program with the address sanitizer and FMN_DROP_ALL: the same output, no object left at the end"""
+    rc, out, err = sh(["gcc", "-std=c99", "-ffp-contract=off", "-O1", "-fsanitize=address,undefined", "-DFMN_DROP_ALL", "out/prog.c", "-o", "out/san", "-lm"], df, env, 300)
+    if rc != 0: return ["sanitizer: gcc failed: " + (out + err)[-600:]]
+    rc, out, err = sh(CAP + [os.path.join(df, "out", "san")], df, dict(env, ASAN_OPTIONS="detect_leaks=1"), timeout=120)
+    if rc != 0 or out.strip() != want or " 0 bad, 0 live" not in err: return ["sanitizer: exit %d\n%r\n%s" % (rc, out[:600], err[-1200:])]
+    return []
 
 
 def main():

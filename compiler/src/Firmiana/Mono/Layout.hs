@@ -4,6 +4,9 @@ module Firmiana.Mono.Layout
   , classTag
   , leavesOf
   , nptrOf
+  , headRefsOf
+  , isWide
+  , spillStores
   , objType
   , objectDef
   , objectDefWith
@@ -31,6 +34,7 @@ module Firmiana.Mono.Layout
 import qualified Data.List as List
 
 import Firmiana.Mono.Class (Class(..))
+import qualified Firmiana.Mono.Spill as Spill
 
 
 classType :: Class -> String
@@ -70,19 +74,37 @@ nptrOf :: [Class] -> Int
 nptrOf cs = length [ () | CRef <- concatMap leavesOf cs ]
 
 
--- the member names of the leaves of each field
+-- the reference words of the object itself, the `nptr` of its header: at most 255 (Firmiana.Mono.Spill)
+headRefsOf :: [Class] -> Int
+headRefsOf = Spill.headRefs . nptrOf
+
+
+-- the object has more references than its header can count: some are in spill cells
+isWide :: [Class] -> Bool
+isWide = Spill.isWide . nptrOf
+
+
+-- the statements that allocate the spill cells of the new object `o` (none for an object of at most 255 references); they stand
+-- before the stores of its fields
+spillStores :: [Class] -> String -> [String]
+spillStores cs o =
+  [ at ++ " = fmn_alloc_cold(sizeof(*" ++ at ++ "), FMN_TAG_BOX, " ++ show size ++ ");"
+  | (x, size) <- Spill.spills (nptrOf cs), let at = o ++ "->" ++ x ]
+
+
+-- the member names of the leaves of each field (a path through a spill cell for some references of a wide object)
 leafNames :: [Class] -> [[String]]
-leafNames cs = go 0 0 cs
+leafNames cs = go (Spill.paths (nptrOf cs)) 0 cs
   where
-    go :: Int -> Int -> [Class] -> [[String]]
+    go :: [String] -> Int -> [Class] -> [[String]]
     go _ _ [] = []
-    go nr ns (c : rest) =
-      let (names, nr', ns') = foldl step ([], nr, ns) (leavesOf c)
-      in reverse names : go nr' ns' rest
-    step (acc, nr, ns) leaf =
-      case leaf of
-        CRef -> (("r" ++ show nr) : acc, nr + 1, ns)
-        _ -> (("s" ++ show ns) : acc, nr, ns + 1)
+    go refs ns (c : rest) =
+      let (names, refs', ns') = foldl step ([], refs, ns) (leavesOf c)
+      in reverse names : go refs' ns' rest
+    step (acc, refs, ns) leaf =
+      case (leaf, refs) of
+        (CRef, r : more) -> (r : acc, more, ns)
+        _ -> (("s" ++ show ns) : acc, refs, ns + 1)
 
 
 objType :: [Class] -> String
@@ -98,10 +120,15 @@ objectDef cs = objectDefWith "" (objType cs) cs
 objectDefWith :: String -> String -> [Class] -> String
 objectDefWith extra name cs =
   "typedef struct { fmn_hdr h; " ++ extra
-  ++ concat [ classType c ++ " " ++ n ++ "; " | (c, n) <- members, c == CRef ]
+  ++ concatMap ref (Spill.members (nptrOf cs))
   ++ concat [ classType c ++ " " ++ n ++ "; " | (c, n) <- members, c /= CRef ]
   ++ "} " ++ name ++ ";"
-  where members = zip (concatMap leavesOf cs) (concat (leafNames cs))
+  where
+    members = zip (concatMap leavesOf cs) (concat (leafNames cs))
+    ref m =
+      case m of
+        Spill.Direct i -> classType CRef ++ " r" ++ show i ++ "; "
+        Spill.Spill k size -> "struct { fmn_hdr h; fmn_ref r[" ++ show size ++ "]; } *x" ++ show k ++ "; "
 
 
 -- the value of field i of the object `p` (an expression of a pointer type to the object's struct); a struct field is

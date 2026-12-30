@@ -471,6 +471,7 @@ executable fmn
         Firmiana.Mono.Once
         Firmiana.Mono.LiftFloat
         Firmiana.Mono.LiftPlace
+        Firmiana.Mono.Spill
         Firmiana.Mono.KnownAlt
         Firmiana.Mono.KnownCaps
         Firmiana.Mono.KnownFault

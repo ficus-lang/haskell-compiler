@@ -981,7 +981,7 @@ kernelCall info cls name key args =
         Key [ByClass c] ->
           do  needObj [c, CRef]
               vals <- atomsTo info [(l, CRef)]
-              return ("fmn_list_reverse(" ++ concat vals ++ ", sizeof(" ++ objType [c, CRef] ++ "), " ++ show (nptrOf [c, CRef]) ++ ")")
+              return ("fmn_list_reverse(" ++ concat vals ++ ", sizeof(" ++ objType [c, CRef] ++ "), " ++ show (headRefsOf [c, CRef]) ++ ")")
         _ -> failWith "internal: the key of List.reverse is not a class"
     ("firmiana:applyOwn", f : rest) -> closureCall ClosureRet.testedCall True info cls Nothing f rest
     -- LAZY-1a: the cells of Lazy (runtime/fmn_lazy.h): the value is a closure word, a struct boxed (as a Task's)
