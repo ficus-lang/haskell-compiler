@@ -47,6 +47,9 @@ clean runs only; every run is in the JSON ("samples"). /proc/stat counts in tick
 than NOISE_TICKS ticks is never noisy: below 0.4 s the check is coarser than 5%. A program with no
 clean run has status "noisy" and no median; that does not change the exit status.
 
+--warmup: before the first program, untimed CPU work until its speed is steady (warmup.py); its chunk times go to
+environment.warmup of the JSON. gate.py asks for it: its sets start on a machine that was just waited idle.
+
 --no-load-check: the caller has waited for a quiet machine (gate.py, quiet.sh); the noise check of each
 run stays.
 
@@ -59,15 +62,19 @@ JSON, cpu_ms of each run in "samples".
 --dry: no load check, one run per program, NO times recorded (RSS and the output check only).
 
 Wall time is taken around /usr/bin/time, so it includes that process's start (under 1 ms).
-Exit status: 0 all ok, 1 a program failed, 2 usage, 3 load too high.
+Every row has bin_sha8 in the JSON, the sha8 of each binary it times (binguard.py). Two rows of different programs that
+run the same compiled bytes stop the run before anything is timed.
+Exit status: 0 all ok, 1 a program failed, 2 usage or such a pair of rows, 3 load too high.
 """
 import argparse, datetime, filecmp, hashlib, json, os, platform, resource, shutil, signal, statistics, subprocess, sys, tempfile, time
 
+import binguard
 import kernel
 import layouts
 import noise
 import references
 import threads
+import warmup
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORK_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))   # the workspace: bin/
@@ -226,6 +233,8 @@ def measure(case, a, meas):
         if key in case:
             res[key] = case[key]
     add_reference(res, case, a.table, a.ref)
+    if "bin_sha8" in case:
+        res["bin_sha8"] = case["bin_sha8"]
     samples, rss, cpu, times, first = [], [], [], [], None
     limit = noise.limit_pct(a.noise, case.get("threads") or case.get("jobs"))
     if "threads" in case:
@@ -372,6 +381,7 @@ def main():
     ap.add_argument("--timeout", type=float, default=600, help="seconds, per run")
     ap.add_argument("--dry", action="store_true")
     ap.add_argument("--no-load-check", action="store_true")
+    ap.add_argument("--warmup", action="store_true", help="untimed CPU work before the first run, until steady (warmup.py)")
     ap.add_argument("--firmiana", default=os.path.join(WORK_ROOT, "bin", "elmficHead"), help="recorded, not run")
     ap.add_argument("--json", help="write the measurements here")
     ap.add_argument("--md", help="write the table here (default: stdout)")
@@ -393,6 +403,11 @@ def main():
         cases = [c for c in cases if any(w in c["name"] for w in a.only.split(","))]
         if not cases:
             ap.error("--only matches no case")
+    same = binguard.check(cases)     # before anything is timed: a row never runs another program's binary
+    if same:
+        for text in same:
+            print("FAIL " + text)
+        return 2
 
     a.table = references.load()
     load = os.getloadavg()[0]
@@ -406,6 +421,9 @@ def main():
         doc = {"dry": a.dry, "environment": environment(a.firmiana, any(os.path.basename(c["cmd"][0]) == "node" for c in cases),
                                                 any("clang" in c["cmd"][1:] for c in cases)),
                "programs": []}
+        if a.warmup and not a.dry:
+            doc["environment"]["warmup"] = warmup.warm()
+            print(warmup.line(doc["environment"]["warmup"]), flush=True)
         for c in cases:
             doc["programs"].append(measure(c, a, meas))
             write_results(a, doc)

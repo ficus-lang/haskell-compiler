@@ -139,7 +139,9 @@ def c_file(suite, prog, out):
 def layout_exes(suite, case, k, out):
     """the k binaries of a Firmiana case, or of a C reference of clbg"""
     prog = os.path.basename(case["cmd"][0])
-    stem = os.path.join(out, "layouts-" + prog)
+    # suite and language: the C reference and our program are both called binary-trees (BENCH-SET5 timed ours for C)
+    lang = "firmiana" if is_firmiana(suite, case) else case.get("lang")
+    stem = os.path.join(out, "layouts-%s-%s-%s" % (suite, lang, prog))
     if os.path.exists("%s.%d" % (stem, k - 1)):
         return ["%s.%d" % (stem, i) for i in range(k)]
     run = lambda cmd: capped(cmd, 900)
@@ -322,10 +324,10 @@ def benchtime(a, out):
             return 0
     dest = os.path.join(a.results, job or "manual-" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S"))
     os.makedirs(dest, exist_ok=True)
-    rc, text = harness(cases, out, ["--firmiana", a.elm, "--no-load-check", "--json", os.path.join(dest, "benchtime.json"),
+    rc, text = harness(cases, out, ["--firmiana", a.elm, "--no-load-check", "--warmup", "--json", os.path.join(dest, "benchtime.json"),
                                     "--md", os.path.join(dest, "benchtime.md")] + (["--dry"] if a.dry else []), 10800)
     for line in text.splitlines():
-        if line.startswith("FAIL"):
+        if line.startswith(("FAIL", "warm-up:")):
             print(line)
     m = re.search(r"^bench: (\d+) programs, (\d+) failed", text, re.M)
     if not m:
