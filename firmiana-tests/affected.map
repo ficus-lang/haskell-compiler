@@ -157,7 +157,7 @@ targets/** : suite
 nq/** firmiana-tests/gates.sh firmiana-tests/gatelock.sh firmiana-tests/gateverdict.py firmiana-tests/gateverdict_test.sh firmiana-tests/gatesr4a_test.py firmiana-tests/gatesr4b_test.py firmiana-tests/gatesr4c_test.py firmiana-tests/affected.py firmiana-tests/affected.map : @runner
 firmiana-tests/gatecache.py firmiana-tests/gatecache.sh : @runner attach attach-wasm examples ex-dropall ex-rcsan
 firmiana-tests/workerhome.py : @runner attach attach-wasm jsc jsc-resolve sized-fuzz typed
-firmiana-tests/idref.py firmiana-tests/identity_expect.py firmiana-tests/identity-expect.txt : a3b-identity e1p-identity t1a dx0 t1c2 iterbid itereid
+firmiana-tests/idref.py firmiana-tests/identity_expect.py firmiana-tests/identity-expect.txt firmiana-tests/runtime_cut.py : a3b-identity e1p-identity t1a dx0 t1c2 iterbid itereid
 firmiana-tests/safepath.* firmiana-tools/safe/** : @safe
 firmiana-tools/wasm/** : wasm attach-wasm wasm-bench wasm-ports wasmyield
 firmiana-tools/wasmprof/** : -
