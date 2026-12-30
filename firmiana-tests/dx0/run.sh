@@ -21,11 +21,13 @@ case "$(clang -dumpmachine 2>/dev/null)" in *wasm32*) echo "FAIL clang targets w
 check() { n=$((n+1)); if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; bad=$((bad+1)); fi; }
 # GATES-identity: a check against REF; a difference listed in firmiana-tests/identity-expect.txt (PROGRAM MODE) passes, saying so
 # INTEG-37: a REF from before the rename reads the old names (oldnames.py): its projects are converted, the new output is read back
-OLD=; python3 "$TD/oldnames.py" is-old "$R" && OLD=1
+# CONTRIB-B: without the reference binary the comparisons with it are skipped, and said so; the other checks run
+HAVE_REF=1; [ -x "$R" ] || { HAVE_REF=; echo "dx0: no reference binary $RN: the comparisons with it are skipped"; }
+OLD=; [ -z "$HAVE_REF" ] || { python3 "$TD/oldnames.py" is-old "$R" && OLD=1; }
 [ -z "$OLD" ] || { RN="$RN (before the rename)"; echo "dx0: $RN: it gets the programs under their old names; the new output is compared with names mapped back"; }
-ref() { python3 "$TD/oldnames.py" make "$R" "$@"; }
+ref() { [ -z "$HAVE_REF" ] || python3 "$TD/oldnames.py" make "$R" "$@"; }
 under() { python3 "$TD/oldnames.py" back "$R" "$1" "$2"; }     # under IN OUT: IN as REF would write it
-idcheck() { n=$((n+1)); if eval "$4"; then echo "ok   $1"; elif why=$(python3 "$TD/identity_expect.py" has "$2" "$3"); then echo "ok   $1 (listed: $why)"
+idcheck() { [ -n "$HAVE_REF" ] || return 0; n=$((n+1)); if eval "$4"; then echo "ok   $1"; elif why=$(python3 "$TD/identity_expect.py" has "$2" "$3"); then echo "ok   $1 (listed: $why)"
   else echo "FAIL $1"; bad=$((bad+1)); fi; }
 
 # 1. init: Elm's elm.json, src/Main.fmn, .gitignore
@@ -67,7 +69,7 @@ check "make --output=hello exit 0, executable" '[ -x hello ]'
 check "make --output=hello reports the executable" 'grep -q "> hello" "$S/native.txt"'
 check "C kept at elm-stuff/firmiana-native/hello.c" '[ -s elm-stuff/firmiana-native/hello.c ]'
 check "hello prints" '[ "$(FMN_FLAGS="[\"a\"]" ./hello)" = "Hello from dx0! a" ]'
-(cd "$S/projref" && ref make src/Hello.fmn --output=r.c > /dev/null 2>&1 && gcc -std=c99 -O2 -ffp-contract=off -w r.c -o r -lm)
+[ -z "$HAVE_REF" ] || (cd "$S/projref" && ref make src/Hello.fmn --output=r.c > /dev/null 2>&1 && gcc -std=c99 -O2 -ffp-contract=off -w r.c -o r -lm)
 idcheck "hello output equal to $RN .c + gcc" hello run 'FMN_FLAGS="[\"a\"]" ./hello > hello.out; under hello.out hello.back; [ "$(cat hello.back)" = "$(cd "$S/projref" && FMN_FLAGS="[\"a\"]" python3 "$TD/oldnames.py" env "$R" ./r)" ]'
 fmn make src/Hello.fmn --output=h.c > /dev/null 2>&1
 (cd "$S/projref" && ref make src/Hello.fmn --output=h.c > /dev/null 2>&1)
