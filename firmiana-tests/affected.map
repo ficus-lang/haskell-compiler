@@ -165,6 +165,7 @@ firmiana-tests/mainbranch.py : @runner a3b-identity e1p-identity t1a dx0 t1c2 it
 firmiana-tests/safepath.* firmiana-tools/safe/** : @safe
 firmiana-tools/wasm/** : wasm attach-wasm wasm-bench wasm-ports wasmyield
 firmiana-tools/wasmprof/** : -
+firmiana-tests/bench/** : -     # the announcement's benchmark (ann.py): run by hand
 firmiana-tools/t5a4/pools/** : pools     # POOLS: its first case
 firmiana-tools/t5a4/** : -     # T5-A4: compare.py is run by hand
 
