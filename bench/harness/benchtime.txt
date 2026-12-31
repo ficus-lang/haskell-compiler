@@ -595,3 +595,434 @@ pagesieve-1e11-roc-native@1 runs=5
 count-1e16-plan-firmiana@1 runs=10 layouts=24
 count-1e16-roc@1 runs=10
 count-1e16-roc-native@1 runs=10
+
+# The sets of the code freeze (BENCH-PAGE4): every row of the sets above exactly once, with the strongest settings any
+# set has for it; final-compile rows shorter than 5 s have 10 runs. Made by finalsets.py (--lines; --minutes: the
+# minutes and the nights). test_finalsets.py fails when a set above changes and these do not.
+
+[final-clbg]    # 96 rows, about 37 min timed
+clbg-binary-trees-rust@1 runs=10
+clbg-binary-trees-firmiana@1 runs=10 layouts=24
+clbg-binary-trees-c@1 runs=10 layouts=24
+clbg-binary-trees-haskell@1 runs=10
+clbg-binary-trees-rust@8 runs=10
+clbg-binary-trees-firmiana@8 runs=10 layouts=24
+clbg-binary-trees-c@8 runs=10 layouts=24
+clbg-binary-trees-haskell@8 runs=10
+clbg-fannkuch-redux-rust-safe@1 runs=5
+clbg-fannkuch-redux-rust@1 runs=5
+clbg-fannkuch-redux-firmiana@1 runs=5
+clbg-fannkuch-redux-c@1 runs=10
+clbg-fannkuch-redux-haskell@1 runs=5
+clbg-fannkuch-redux-rust-safe@8 runs=10
+clbg-fannkuch-redux-rust@8 runs=10
+clbg-fannkuch-redux-firmiana@8 runs=10
+clbg-fannkuch-redux-c@8 runs=10
+clbg-fannkuch-redux-haskell@8 runs=10
+clbg-n-body-rust-safe@1 runs=10
+clbg-n-body-rust@1 runs=10
+clbg-n-body-firmiana@1 runs=10
+clbg-n-body-c@1 runs=10
+clbg-n-body-haskell@1 runs=10
+clbg-n-body-rust-safe@8 runs=10
+clbg-n-body-rust@8 runs=10
+clbg-n-body-firmiana@8 runs=10
+clbg-n-body-c@8 runs=10
+clbg-n-body-haskell@8 runs=10
+clbg-spectral-norm-rust-safe@1 runs=10
+clbg-spectral-norm-rust@1 runs=10
+clbg-spectral-norm-firmiana@1 runs=10 layouts=6
+clbg-spectral-norm-c@1 runs=10 layouts=6
+clbg-spectral-norm-haskell@1 runs=10
+clbg-spectral-norm-rust-safe@8 runs=10
+clbg-spectral-norm-rust@8 runs=10
+clbg-spectral-norm-firmiana@8 runs=10
+clbg-spectral-norm-c@8 runs=10
+clbg-spectral-norm-haskell@8 runs=10
+clbg-mandelbrot-rust@1 runs=10
+clbg-mandelbrot-firmiana@1 runs=10
+clbg-mandelbrot-1px-firmiana@1 runs=5
+clbg-mandelbrot-c@1 runs=10
+clbg-mandelbrot-haskell@1 runs=10
+clbg-mandelbrot-rust@8 runs=10
+clbg-mandelbrot-firmiana@8 runs=10
+clbg-mandelbrot-1px-firmiana@8 runs=10
+clbg-mandelbrot-c@8 runs=10
+clbg-mandelbrot-haskell@8 runs=10
+clbg-fasta-rust-safe@1 runs=10
+clbg-fasta-rust@1 runs=10
+clbg-fasta-firmiana@1 runs=10
+clbg-fasta-c@1 runs=10
+clbg-fasta-haskell@1 runs=10
+clbg-fasta-rust-safe@8 runs=10
+clbg-fasta-rust@8 runs=10
+clbg-fasta-firmiana@8 runs=10
+clbg-fasta-c@8 runs=10
+clbg-fasta-haskell@8 runs=10
+clbg-k-nucleotide-rust@1 runs=10
+clbg-k-nucleotide-firmiana@1 runs=10
+clbg-k-nucleotide-c@1 runs=10
+clbg-k-nucleotide-haskell@1 runs=5
+clbg-k-nucleotide-rust@8 runs=10
+clbg-k-nucleotide-firmiana@8 runs=10
+clbg-k-nucleotide-c@8 runs=10
+clbg-k-nucleotide-haskell@8 runs=10
+clbg-reverse-complement-rust-safe@1 runs=10
+clbg-reverse-complement-rust@1 runs=10
+clbg-reverse-complement-firmiana@1 runs=10
+clbg-reverse-complement-c@1 runs=10
+clbg-reverse-complement-haskell@1 runs=10
+clbg-reverse-complement-rust-safe@8 runs=10
+clbg-reverse-complement-rust@8 runs=10
+clbg-reverse-complement-firmiana@8 runs=10
+clbg-reverse-complement-c@8 runs=10
+clbg-reverse-complement-haskell@8 runs=10
+clbg-regex-redux-rust-safe@1 runs=10
+clbg-regex-redux-rust@1 runs=10
+clbg-regex-redux-firmiana@1 runs=5
+clbg-regex-redux-c@1 runs=10
+clbg-regex-redux-haskell@1 runs=10
+clbg-regex-redux-rust-safe@8 runs=10
+clbg-regex-redux-rust@8 runs=10
+clbg-regex-redux-firmiana@8 runs=5
+clbg-regex-redux-c@8 runs=10
+clbg-regex-redux-haskell@8 runs=10
+clbg-pidigits-rust@1 runs=10
+clbg-pidigits-firmiana@1 runs=10
+clbg-pidigits-gmp-firmiana@1 runs=10
+clbg-pidigits-c@1 runs=10
+clbg-pidigits-haskell@1 runs=10
+clbg-pidigits-rust@8 runs=10
+clbg-pidigits-firmiana@8 runs=10
+clbg-pidigits-gmp-firmiana@8 runs=10
+clbg-pidigits-c@8 runs=10
+clbg-pidigits-haskell@8 runs=10
+
+[final-morphic]    # 63 rows, about 17 min timed
+morphic-cfold-bi runs=10
+morphic-cfold-firmiana runs=10 layouts=24
+morphic-cfold-perceus runs=10
+morphic-cfold-koka runs=10
+morphic-deriv-bi runs=10
+morphic-deriv-firmiana runs=10 layouts=24
+morphic-deriv-perceus runs=10
+morphic-deriv-koka runs=10
+morphic-deriv-roc runs=10
+morphic-deriv-roc-native runs=10
+morphic-deriv-roc-nightly runs=10
+morphic-rbtree-bi runs=10
+morphic-rbtree-firmiana runs=10 layouts=24
+morphic-rbtree-perceus runs=10
+morphic-rbtree-koka runs=10
+morphic-rbtree-roc runs=10
+morphic-rbtree-roc-native runs=10
+morphic-rbtree-roc-nightly runs=10
+morphic-rbtree_ck-bi runs=10
+morphic-rbtree_ck-firmiana runs=10 layouts=24
+morphic-rbtree_ck-perceus runs=10
+morphic-rbtree_ck-koka runs=10
+morphic-nqueens_functional-bi runs=10
+morphic-nqueens_functional-firmiana runs=10
+morphic-nql-firmiana runs=10
+morphic-nqueens_functional-perceus runs=10
+morphic-nqueens_functional-koka runs=10
+morphic-nqueens_iterative-bi runs=10
+morphic-nqueens_iterative-firmiana runs=10
+morphic-nqueens_iterative-perceus runs=10
+morphic-primes_sieve-bi runs=10
+morphic-primes_sieve-firmiana runs=10
+morphic-primes_sieve-perceus runs=10
+morphic-text_stats-bi runs=10
+morphic-text_stats-firmiana runs=10
+morphic-text_stats-perceus runs=10
+morphic-calc-bi runs=10
+morphic-calc-firmiana runs=10
+morphic-calc-adapted-firmiana runs=10
+morphic-calc-perceus runs=10
+morphic-parse_json-bi runs=10
+morphic-parse_json-firmiana runs=10 layouts=24
+morphic-parse_json-adapted-firmiana runs=10 layouts=24
+morphic-parse_json-perceus runs=10
+morphic-parse_json-roc runs=10
+morphic-parse_json-adapted-roc runs=10
+morphic-parse_json-roc-native runs=10
+morphic-parse_json-adapted-roc-native runs=10
+morphic-parse_json-roc-nightly runs=10
+morphic-parse_json-adapted-roc-nightly runs=10
+morphic-words_trie-bi runs=10
+morphic-words_trie-firmiana runs=10
+morphic-words_trie-perceus runs=10
+morphic-unify-bi runs=10
+morphic-unify-firmiana runs=10
+morphic-unify-perceus runs=10
+morphic-lisp-bi runs=10
+morphic-lisp-firmiana runs=10
+morphic-lisp-perceus runs=10
+json-comb-firmiana runs=10 layouts=6
+json-comb-roc runs=10
+json-comb-roc-native runs=10
+json-comb-roc-nightly runs=10
+
+[final-primes]    # 166 rows, about 101 min timed
+gourdon-count-1e9 runs=10
+gourdon-nth-1e6 runs=10
+gourdon-sieve-1e8 runs=10
+count-1e16-rust-safe@1 runs=10
+count-1e16-rust@1 runs=10
+count-1e16-firmiana@1 runs=10
+count-1e16-plan-firmiana@1 runs=10 layouts=24
+count-1e16-roc@1 runs=10
+count-1e16-roc-native@1 runs=10
+count-1e16-haskell-llvm-v2@1 runs=10
+count-1e16-haskell-llvm@1 runs=10
+count-1e16-haskell-ncg@1 runs=10
+count-1e16-primecount-fedora-8.6@1 runs=10
+count-1e16-primecount-master@1 runs=10
+count-1e16-primecount-master-avx2@1 runs=10
+count-1e16-primecount-master-avx2-nodiv@1 runs=10
+count-1e16-primecount-master-sse42@1 runs=10
+count-1e16-primecount-master-sse42-nodiv@1 runs=10
+count-1e16-primecount-v9.1@1 runs=10
+count-1e16-primecount-v9.1-avx2@1 runs=10
+count-1e16-primecount-v9.1-avx2-nodiv@1 runs=10
+count-1e16-primecount-v9.1-sse42@1 runs=10
+count-1e16-primecount-v9.1-sse42-nodiv@1 runs=10
+count-1e16-rust-safe@8 runs=10
+count-1e16-rust@8 runs=10
+count-1e16-firmiana@8 runs=10
+count-1e16-plan-firmiana@8 runs=10 layouts=24
+count-1e16-haskell-llvm-v2@8 runs=10
+count-1e16-haskell-llvm@8 runs=10
+count-1e16-haskell-ncg@8 runs=10
+count-1e16-primecount-fedora-8.6@8 runs=10
+count-1e16-primecount-master@8 runs=10
+count-1e16-primecount-master-avx2@8 runs=10
+count-1e16-primecount-master-avx2-nodiv@8 runs=10
+count-1e16-primecount-master-sse42@8 runs=10
+count-1e16-primecount-master-sse42-nodiv@8 runs=10
+count-1e16-primecount-v9.1@8 runs=10
+count-1e16-primecount-v9.1-avx2@8 runs=10
+count-1e16-primecount-v9.1-avx2-nodiv@8 runs=10
+count-1e16-primecount-v9.1-sse42@8 runs=10
+count-1e16-primecount-v9.1-sse42-nodiv@8 runs=10
+count-1e17-rust-safe@1 runs=10
+count-1e17-rust@1 runs=5
+count-1e17-firmiana@1 runs=10
+count-1e17-plan-firmiana@1 runs=10 layouts=6
+count-1e17-roc@1 runs=5
+count-1e17-roc-native@1 runs=5
+count-1e17-haskell-llvm-v2@1 runs=5
+count-1e17-haskell-llvm@1 runs=5
+count-1e17-haskell-ncg@1 runs=5
+count-1e17-primecount-fedora-8.6@1 runs=10
+count-1e17-primecount-master@1 runs=10
+count-1e17-primecount-master-avx2@1 runs=10
+count-1e17-primecount-master-avx2-nodiv@1 runs=5
+count-1e17-primecount-master-sse42@1 runs=10
+count-1e17-primecount-master-sse42-nodiv@1 runs=5
+count-1e17-primecount-v9.1@1 runs=10
+count-1e17-primecount-v9.1-avx2@1 runs=10
+count-1e17-primecount-v9.1-avx2-nodiv@1 runs=5
+count-1e17-primecount-v9.1-sse42@1 runs=5
+count-1e17-primecount-v9.1-sse42-nodiv@1 runs=5
+count-1e17-firmiana@2 runs=5
+count-1e17-primecount-master@2 runs=10
+count-1e17-primecount-v9.1@2 runs=10
+count-1e17-firmiana@4 runs=5
+count-1e17-primecount-master@4 runs=10
+count-1e17-primecount-v9.1@4 runs=10
+count-1e17-rust-safe@8 runs=10
+count-1e17-rust@8 runs=10
+count-1e17-firmiana@8 runs=10
+count-1e17-plan-firmiana@8 runs=10 layouts=24
+count-1e17-haskell-llvm-v2@8 runs=10
+count-1e17-haskell-llvm@8 runs=10
+count-1e17-haskell-ncg@8 runs=10
+count-1e17-primecount-fedora-8.6@8 runs=10
+count-1e17-primecount-master@8 runs=10
+count-1e17-primecount-master-avx2@8 runs=10
+count-1e17-primecount-master-avx2-nodiv@8 runs=10
+count-1e17-primecount-master-sse42@8 runs=10
+count-1e17-primecount-master-sse42-nodiv@8 runs=10
+count-1e17-primecount-v9.1@8 runs=10
+count-1e17-primecount-v9.1-avx2@8 runs=10
+count-1e17-primecount-v9.1-avx2-nodiv@8 runs=10
+count-1e17-primecount-v9.1-sse42@8 runs=10
+count-1e17-primecount-v9.1-sse42-nodiv@8 runs=10
+count-1e17-firmiana@12 runs=10
+count-1e17-primecount-master@12 runs=10
+count-1e17-primecount-v9.1@12 runs=10
+count-1e17-firmiana@16 runs=10
+count-1e17-primecount-master@16 runs=10
+count-1e17-primecount-v9.1@16 runs=10
+pagesieve-1e9-rust-safe@1 runs=10
+pagesieve-1e9-rust@1 runs=10
+pagesieve-1e9-firmianahs@1 runs=10
+pagesieve-1e9-firmiana@1 runs=10
+pagesieve-1e9-roc@1 runs=10
+pagesieve-1e9-roc-native@1 runs=10
+pagesieve-1e9-haskell-llvm@1 runs=10
+pagesieve-1e9-haskell-ncg@1 runs=10
+pagesieve-1e9-primesieve-v13.0@1 runs=10
+pagesieve-1e9-rust-safe@8 runs=10
+pagesieve-1e9-rust@8 runs=10
+pagesieve-1e9-firmianahs@8 runs=10
+pagesieve-1e9-firmiana@8 runs=10
+pagesieve-1e9-haskell-llvm@8 runs=10
+pagesieve-1e9-haskell-ncg@8 runs=10
+pagesieve-1e9-primesieve-v13.0@8 runs=10
+pagesieve-1e9-firmianahs@16 runs=10
+pagesieve-1e9-haskell-llvm@16 runs=10
+pagesieve-1e9-haskell-ncg@16 runs=10
+pagesieve-1e9-primesieve-v13.0@16 runs=10
+pagesieve-1e10-rust-safe@1 runs=10
+pagesieve-1e10-rust-safe-nowait@1 runs=10
+pagesieve-1e10-rust@1 runs=10
+pagesieve-1e10-firmianahs@1 runs=10 layouts=24
+pagesieve-1e10-firmiana@1 runs=10
+pagesieve-1e10-roc@1 runs=10
+pagesieve-1e10-roc-native@1 runs=10
+pagesieve-1e10-haskell-llvm-v2@1 runs=10
+pagesieve-1e10-haskell-llvm@1 runs=10
+pagesieve-1e10-haskell-ncg@1 runs=10
+pagesieve-1e10-primesieve-v13.0@1 runs=10
+pagesieve-1e10-rust-safe@8 runs=10
+pagesieve-1e10-rust-safe-nowait@8 runs=10
+pagesieve-1e10-rust@8 runs=10
+pagesieve-1e10-firmianahs@8 runs=10 layouts=24
+pagesieve-1e10-firmiana@8 runs=10
+pagesieve-1e10-haskell-llvm-v2@8 runs=10
+pagesieve-1e10-haskell-llvm@8 runs=10
+pagesieve-1e10-haskell-ncg@8 runs=10
+pagesieve-1e10-primesieve-v13.0@8 runs=10
+pagesieve-1e10-firmianahs@16 runs=10
+pagesieve-1e10-haskell-llvm@16 runs=10
+pagesieve-1e10-haskell-ncg@16 runs=10
+pagesieve-1e10-primesieve-v13.0@16 runs=10
+pagesieve-1e11-rust-safe@1 runs=10
+pagesieve-1e11-rust-safe-nowait@1 runs=10
+pagesieve-1e11-rust@1 runs=5
+pagesieve-1e11-firmianahs@1 runs=10 layouts=6
+pagesieve-1e11-firmiana@1 runs=10
+pagesieve-1e11-roc@1 runs=5
+pagesieve-1e11-roc-native@1 runs=5
+pagesieve-1e11-haskell-llvm-v2@1 runs=5
+pagesieve-1e11-haskell-llvm@1 runs=5
+pagesieve-1e11-haskell-ncg@1 runs=5
+pagesieve-1e11-primesieve-v13.0@1 runs=10
+pagesieve-1e11-firmiana@2 runs=5
+pagesieve-1e11-primesieve-v13.0@2 runs=10
+pagesieve-1e11-firmiana@4 runs=5
+pagesieve-1e11-primesieve-v13.0@4 runs=10
+pagesieve-1e11-rust-safe@8 runs=10
+pagesieve-1e11-rust-safe-nowait@8 runs=10
+pagesieve-1e11-rust@8 runs=10
+pagesieve-1e11-firmianahs@8 runs=10 layouts=24
+pagesieve-1e11-firmiana@8 runs=10
+pagesieve-1e11-haskell-llvm-v2@8 runs=10
+pagesieve-1e11-haskell-llvm@8 runs=10
+pagesieve-1e11-haskell-ncg@8 runs=10
+pagesieve-1e11-primesieve-v13.0@8 runs=10
+pagesieve-1e11-firmiana@12 runs=10
+pagesieve-1e11-primesieve-v13.0@12 runs=10
+pagesieve-1e11-firmianahs@16 runs=10
+pagesieve-1e11-firmiana@16 runs=10
+pagesieve-1e11-haskell-llvm@16 runs=10
+pagesieve-1e11-haskell-ncg@16 runs=10
+pagesieve-1e11-primesieve-v13.0@16 runs=10
+
+[final-primes-4e18]    # 28 rows, about 144 min timed
+count-4e18-firmiana@1 runs=3 timeout=1500
+count-4e18-primecount-master@1 runs=3 timeout=1500
+count-4e18-primecount-master-avx2@1 runs=3 timeout=1500
+count-4e18-primecount-master-avx2-nodiv@1 runs=3 timeout=1500
+count-4e18-primecount-master-sse42@1 runs=3 timeout=1500
+count-4e18-primecount-master-sse42-nodiv@1 runs=3 timeout=1500
+count-4e18-primecount-v9.1@1 runs=3 timeout=1500
+count-4e18-primecount-v9.1-avx2@1 runs=3 timeout=1500
+count-4e18-primecount-v9.1-avx2-nodiv@1 runs=3 timeout=1500
+count-4e18-primecount-v9.1-sse42@1 runs=3 timeout=1500
+count-4e18-primecount-v9.1-sse42-nodiv@1 runs=3 timeout=1500
+count-4e18-rust-safe@8 runs=5
+count-4e18-rust@8 runs=5
+count-4e18-firmiana@8 runs=3
+count-4e18-haskell-llvm-v2@8 runs=5
+count-4e18-haskell-llvm@8 runs=5
+count-4e18-haskell-ncg@8 runs=5
+count-4e18-primecount-fedora-8.6@8 runs=5
+count-4e18-primecount-master@8 runs=5
+count-4e18-primecount-master-avx2@8 runs=5
+count-4e18-primecount-master-avx2-nodiv@8 runs=5
+count-4e18-primecount-master-sse42@8 runs=5
+count-4e18-primecount-master-sse42-nodiv@8 runs=5
+count-4e18-primecount-v9.1@8 runs=5
+count-4e18-primecount-v9.1-avx2@8 runs=5
+count-4e18-primecount-v9.1-avx2-nodiv@8 runs=5
+count-4e18-primecount-v9.1-sse42@8 runs=5
+count-4e18-primecount-v9.1-sse42-nodiv@8 runs=5
+
+[final-js]    # 52 rows, about 3 min timed
+ann-fibonacci runs=10
+ann-hamming runs=10
+ann-hamvec runs=10
+ann-hamheap runs=10
+ann-sieve runs=10
+ann-bintree runs=10
+ann-sievestream runs=10
+ann-sievepq runs=10
+ann-wordfreq runs=10
+ann-mandel runs=10
+ann-nbody runs=10
+ann-fannkuch runs=10
+ann-spectral runs=10
+
+[final-compile]    # 39 rows, about 37 min timed
+compile-test1-haskell runs=10
+compile-test1-selfhost runs=10
+compile-test1-gcc runs=5
+compile-test1-clang runs=10
+compile-test1-tcc runs=10
+compile-test1-haskell-dev runs=10
+compile-test1-selfhost-dev runs=10
+compile-test1-dev runs=10
+compile-dx0-counter-html-haskell runs=10
+compile-dx0-counter-html-selfhost runs=10
+compile-dx0-hello-haskell runs=10
+compile-dx0-hello-selfhost runs=10
+compile-dx0-hello-gcc runs=10
+compile-dx0-hello-clang runs=10
+compile-dx0-hello-tcc runs=10
+compile-dx0-hello-haskell-dev runs=10
+compile-dx0-hello-selfhost-dev runs=10
+compile-dx0-hello-dev runs=10
+compile-self-haskell runs=3 timeout=1800
+compile-self-selfhost runs=5 timeout=1800
+compile-self-gcc runs=5 timeout=1800
+compile-self-gcc-onefile runs=3 timeout=1800
+compile-self-clang runs=5 timeout=1800
+compile-self-tcc runs=10 timeout=1800
+compile-self-haskell-dev runs=3 timeout=1800
+compile-self-selfhost-dev runs=3 timeout=1800
+compile-self-dev runs=3 timeout=1800
+compile-spa-elm-clean runs=10
+compile-spa-haskell-clean runs=10
+compile-spa-selfhost-clean runs=10
+compile-spa-elm-touch runs=10
+compile-spa-haskell-touch runs=10
+compile-spa-selfhost-touch runs=10
+compile-elmc-elm-clean runs=10
+compile-elmc-haskell-clean runs=10
+compile-elmc-selfhost-clean runs=10
+compile-elmc-elm-touch runs=10
+compile-elmc-haskell-touch runs=10
+compile-elmc-selfhost-touch runs=10
+
+[final-tasks]    # 8 rows, about 4 min timed
+tasks-pingpong-firmiana@1 runs=10 timeout=120
+tasks-pingpong-haskell@1 runs=10 timeout=120
+tasks-pingpong-firmiana@8 runs=5 timeout=120
+tasks-pingpong-haskell@8 runs=5 timeout=120
+tasks-spawn-firmiana@1 runs=10 timeout=120
+tasks-spawn-haskell@1 runs=10 timeout=120
+tasks-spawn-firmiana@8 runs=5 timeout=120
+tasks-spawn-haskell@8 runs=10 timeout=120
