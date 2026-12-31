@@ -26,11 +26,12 @@ fi
 shift
 cg=/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)
 used() { awk '$1 == "anon" || $1 == "shmem" { s += $2 } END { printf "%d", s / 1048576 }' "$cg/memory.stat"; }
-# the names of the descendants of this shell whose cgroup is another one
+# the names, each with its cgroup, of the descendants of this shell whose cgroup is another one. A process that is just ending
+# has no readable cgroup (ps prints `-`): it is not counted
 outside() {
   ps -eo pid=,ppid=,cgroup:400=,comm= | awk -v root=$$ -v cg="${cg#/sys/fs/cgroup}" '
     { parent[$1] = $2; group[$1] = $3; name[$1] = $4 }
-    END { for (p in parent) { q = parent[p]; while (q > 1 && q != root) q = parent[q]; if (q == root && index(group[p], cg) == 0) print name[p] } }'
+    END { for (p in parent) { q = parent[p]; while (q > 1 && q != root) q = parent[q]; if (q == root && group[p] ~ /^[0-9]+:/ && index(group[p], cg) == 0) print name[p] "(" group[p] ")" } }'
 }
 M=$(mktemp "${TMPDIR:-/tmp}/small-anon.XXXXXX") || exit 2
 : > "$M.out"

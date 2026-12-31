@@ -15,7 +15,7 @@ A machine with 8 GB of memory is enough. On 8 cores the compiler builds in about
 
 ## Tests
 
-From a plain clone, on a machine with 8 GB of memory, in about an hour on 8 cores with 16 threads and **[time on 8 threads: not yet measured]** on 8 cores:
+From a plain clone, on a machine with 8 GB of memory, in about an hour on 8 cores:
 
 ```sh
 bash firmiana-tests/gates.sh --level1
