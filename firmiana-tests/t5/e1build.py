@@ -105,8 +105,8 @@ def main():
     env = dict(os.environ, FIRMIANA_SELFHOST="1")
     env.pop("FIRMIANA_HOME", None)
     env["FIRMIANA_SPLIT_C"] = "0" if a.one_file else "1"
-    # T5-E2: the C step runs with +RTS -xn -A16m -M8g (non-moving old generation, no copy of the live heap: 7.6 GB; -M6g is a heap overflow)
-    # REUSE-2 2a: -M9g (the step peaked at 7,871 MB with PT-1, of 8 GB)
+    # T5-E2: the C step runs with +RTS -xn (non-moving old generation, no copy of the live heap) -A16m
+    # OWN-MEM: -M5g. The step peaks at 2.9 GB since CS-3 and CS-5 (docs/notes/CS-3.md), so a growth back towards the old 8 GB fails early
     # T5-E2: t5 embeds the values of the build (Firmiana.BuildInfo) from these two variables, as TH reads them; unset they were "unknown"
     def git(*args):
         return subprocess.run(["git"] + list(args), cwd=ROOT, capture_output=True, text=True).stdout.strip()
@@ -128,7 +128,7 @@ def main():
         kernels.project(d, [out, lib])
     if "c" in run:
         env["ELM_HOME"] = os.path.join(work, "home-bytes") if os.path.isdir(os.path.join(work, "home-bytes")) else kernels.home(work)
-        step("c", [compiler, "make", "src/Terminal/SelfMain.fmn", "--output=firmiana-e1.c", "+RTS", "-xn", "-A16m", "-M9g", "-RTS"], d, env, 7200)
+        step("c", [compiler, "make", "src/Terminal/SelfMain.fmn", "--output=firmiana-e1.c", "+RTS", "-xn", "-A16m", "-M5g", "-RTS"], d, env, 7200)
         c = os.path.join(d, "firmiana-e1.c")
         size = os.path.getsize(c); lines = sum(1 for _ in open(c, "rb"))
         results["c_file"] = {"bytes": size, "lines": lines}
