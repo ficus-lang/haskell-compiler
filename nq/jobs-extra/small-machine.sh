@@ -1,5 +1,5 @@
 #!/bin/sh
-# small-machine.sh COMMAND...   OWN-MEM: COMMAND as on a machine with 8 GB of memory and 8 threads: one memory limit of 6.5 GiB for
+# small-machine.sh COMMAND...   OWN-MEM: COMMAND as on a machine with 8 GB of memory and 8 cores: one memory limit of 6.5 GiB for
 # everything together (an 8 GB machine shows about 7.5; 1 is for the system and an editor), no swap, CPUs 0-7.
 # The tests start their programs with `systemd-run --user --scope`, and such a scope lies OUTSIDE this one: a `systemd-run` first
 # on PATH runs those commands in this scope instead (firmiana-tests/capped), and FIRMIANA_NO_SCOPE=1 says the same to capped.

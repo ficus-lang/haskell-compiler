@@ -11,11 +11,11 @@ cabal -j1 build exe:fmn --ghc-options="+RTS -M5g -RTS"
 FMN=$(cabal list-bin exe:fmn)
 ```
 
-A machine with 8 GB of memory is enough. On 8 threads the compiler builds in about 4 minutes, using at most 4.7 GiB of memory. The first build also compiles the libraries it depends on, which takes about 7 minutes more and 1.1 GiB.
+A machine with 8 GB of memory is enough. On 8 cores the compiler builds in about 4 minutes, using at most 4.7 GiB of memory. The first build also compiles the libraries it depends on, which takes about 7 minutes more and 1.1 GiB.
 
 ## Tests
 
-From a plain clone, on a machine with 8 GB of memory, in about an hour on 16 threads and **[time on 8 threads: not yet measured]** on 8:
+From a plain clone, on a machine with 8 GB of memory, in about an hour on 8 cores with 16 threads and **[time on 8 threads: not yet measured]** on 8 cores:
 
 ```sh
 bash firmiana-tests/gates.sh --level1
