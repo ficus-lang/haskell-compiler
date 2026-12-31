@@ -70,17 +70,19 @@ def verdicts(tmp, old):
     check("wasm: SKIP, run by hand", verdict(tmp, R, "wasm", "wasm: SKIP (WASI_SDK_PATH is not set)", "--allow-skip"), "pass")
 
 
-def jobcheck(tmp):
+def jobcheck(tmp, main):
+    """main: the name of the only integration branch of the scratch repository (mainbranch.py)"""
+    tmp = os.path.join(tmp, "with-" + main); os.makedirs(tmp)
     wt, nq = os.path.join(tmp, "wt"), os.path.join(tmp, "nq")
     os.makedirs(os.path.join(wt, "firmiana-tests")); os.makedirs(os.path.join(wt, "nq")); os.makedirs(os.path.join(wt, "compiler")); os.makedirs(os.path.join(nq, "done"))
-    shutil.copy(os.path.join(R, "firmiana-tests", "affected.py"), os.path.join(wt, "firmiana-tests"))
+    for f in ("affected.py", "mainbranch.py"): shutil.copy(os.path.join(R, "firmiana-tests", f), os.path.join(wt, "firmiana-tests"))
     def write(f, t): open(os.path.join(wt, f), "w").write(t)
     write("firmiana-tests/gates.sh", "step alpha; true\nstep beta; true\nstep summary\n")
     write("firmiana-tests/affected.map", "compiler/** : alpha\ndocs* : -\nnq/** firmiana-tests/** : beta\n")
     def git(*a): return sh(wt, "git", "-c", "user.name=t", "-c", "user.email=t@t", *a).stdout.strip()
     def commit(f, t):
         write(f, t); git("add", "-A"); git("commit", "-qm", f); return git("rev-parse", "HEAD")
-    git("init", "-q", "-b", "ficus"); commit("compiler/a.hs", "1")
+    git("init", "-q", "-b", main); commit("compiler/a.hs", "1")
     def run(label, want, name="x-affected", steps="build alpha summary", at="HEAD", message="", **kw):
         a = [sys.executable, os.path.join(R, "nq", "jobcheck.py"), "--nq", nq, "--wt", wt, "--commit", git("rev-parse", at), "--name", name, "--steps", steps]
         for k, v in kw.items(): a += ["--" + k.replace("_", "-"), v]
@@ -97,7 +99,7 @@ def jobcheck(tmp):
     os.remove(os.path.join(wt, "nq", "post-exclude.txt"))
 
     git("checkout", "-q", "-b", "feat"); head = commit("compiler/b.hs", "1"); doc = commit("docs.md", "note")
-    git("checkout", "-q", "-b", "integ", "ficus"); git("merge", "-q", "--no-ff", "-m", "Merge feat", "feat")
+    git("checkout", "-q", "-b", "integ", main); git("merge", "-q", "--no-ff", "-m", "Merge feat", "feat")
     run("merged branch without a job", "refused", message="has no finished affected job")
     run("merged branch, reason given", "accepted", merge_reason="run in the post job", message="reason given")
     def job(result, steps, c):
@@ -120,11 +122,30 @@ def jobcheck(tmp):
     open(exe, "w").write("#!/bin/sh\necho 0.19.3\n"); run("BIN prints no commit", "refused", **r)
 
 
+def mainbranches(tmp):
+    """OWN-MEM, mainbranch.py: repositories with only `firmiana`, only origin/firmiana (beside an old `ficus`), only `ficus`, neither"""
+    sys.path.insert(0, os.path.join(R, "firmiana-tests")); import mainbranch, affected
+    def repo(name, first):
+        d = os.path.join(tmp, "branch-" + name); os.makedirs(d)
+        sh(d, "git", "init", "-q", "-b", first)
+        sh(d, "git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "c")
+        return d
+    for name, first, others, want in [("new", "firmiana", [], "firmiana"), ("old", "ficus", [], "ficus"), ("neither", "work", [], "firmiana"),
+                                      ("remote", "ficus", ["refs/remotes/origin/firmiana"], "origin/firmiana")]:
+        d = repo(name, first)
+        for r in others: sh(d, "git", "update-ref", r, "HEAD")
+        check("mainbranch: " + name, mainbranch.branch(d), want)
+        if name != "neither":
+            os.environ.pop("AFFECTED_BRANCH", None)
+            check("affected.py's merge base: " + name, affected.changed(d, None, "HEAD")[0], sh(d, "git", "rev-parse", "HEAD").stdout.strip())
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--old")
     a = ap.parse_args()
     with tempfile.TemporaryDirectory(prefix="gatesr4a.", dir=os.environ.get("CLAUDE_CODE_TMPDIR")) as tmp:
-        verdicts(tmp, a.old); jobcheck(tmp)
+        verdicts(tmp, a.old); mainbranches(tmp)
+        for main in ("firmiana", "ficus"): jobcheck(tmp, main)
     # the repository's own post list: every step of gates.sh
     sys.path.insert(0, os.path.join(R, "nq")); import jobcheck as jc
     check("post-steps.txt covers gates.sh", str(jc.post_job(R, "firmiana-post-0", open(os.path.join(R, "nq", "post-steps.txt")).read().split())), "[]")

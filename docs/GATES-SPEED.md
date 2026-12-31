@@ -186,18 +186,18 @@ under a parent holding the old lock the step locks are skipped. `firmiana-tests/
 ## 8. GATES-speed2: identity against the merge base, affected steps, job replacement
 
 **Identity reference** (`firmiana-tests/idref.py`, `identity_expect.py`, `identity-expect.txt`). a3b-identity, t1a (identity part)
-and dx0 (HTML, hello output, `--output=x.c`) compare against a build of the merge base of HEAD with ficus, not a fixed binary.
+and dx0 (HTML, hello output, `--output=x.c`) compare against a build of the merge base of HEAD with firmiana, not a fixed binary.
 idref.py builds it once per merge base in a private worktree `results/gatecache/refs/src` (detached, checked out at each base,
 so builds are incremental; the first one seeds its dist-newstyle with a reflink copy) and keeps the binary at
 `results/gatecache/refs/<commit>/fmn`; gates.sh resolves it once, before the first step, under the exclusive lock (only when an
 identity step is in the run). No merge base or a failed build: each step keeps its fixed reference (ID_REF, elmficR0,
 elmficR1; A3B_REF, T1A_REF, DX0_REF still override) and prints `idref: fixed reference NAME used (...)`.
 A branch lists its intended differences in `firmiana-tests/identity-expect.txt` (`PROGRAM MODE REASON`, shell patterns): listed
-differences print as `listed ...` and do not count. The file should be emptied on ficus after a merge (two branches' lists
+differences print as `listed ...` and do not count. The file should be emptied on firmiana after a merge (two branches' lists
 would otherwise accumulate).
 
 **Affected steps** (`firmiana-tests/affected.map`, `affected.py`). `gates.sh --affected [BASE]` runs only the steps that the files
-changed since BASE (default the merge base with ficus; uncommitted and untracked files included) can affect; `gates.sh --steps
+changed since BASE (default the merge base with firmiana; uncommitted and untracked files included) can affect; `gates.sh --steps
 "a b"` runs the steps named; both run a subset script of gates.sh (as nq does). The map: `PATTERN... : STEP...`, first match
 wins, `@group`s, `*` all, `-name` removes; an unmapped file gives every step; a change under runtime/ or to the runner always
 includes effects-e2/e3; step names gates.sh lacks are ignored. `nq/submit.sh ... affected` expands to the list at submit time.
@@ -260,7 +260,7 @@ other (w4b-sync: 264 min wall for 106 min of steps). Scripts and the map only; n
   them. runtime/ and runner changes still always take effects-e2 and effects-e3.
 - `gates.sh` outside nq/run.sh refuses more than 5 steps or any heavy step (`GATES_HEAVY` list) unless `FIRMIANA_GATES_FORCE=1`,
   with one line naming nq/submit.sh. The guard line contains the word `flock`, so nq's `gates_subset` drops it: nq runs are not refused.
-- `affected.py selftest`: old map (`ficus`) against this one, for the diff of each merged branch; minutes = sum of the medians of
+- `affected.py selftest`: old map (`firmiana`) against this one, for the diff of each merged branch; minutes = sum of the medians of
   the `STEP name status Ns` lines of the nq summaries (steps without a summary count 0, so the totals are a lower bound).
 
 | branch | diff | old steps | old min | new steps | new min | dropped |

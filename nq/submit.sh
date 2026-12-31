@@ -1,7 +1,7 @@
 #!/bin/sh
 # Night queue: submit one job.  [BIN=elmficX|/abs/path] [MINFREE_GB=8] [MERGE_REASON=..] nq/submit.sh NAME WORKTREE COMMIT STEP...
 # STEP: build | a step name of WORKTREE/firmiana-tests/gates.sh | run:FILE (sh FILE in the worktree) | affected (GATES-speed2: the
-# steps that the files COMMIT changed since its merge base with ficus can affect, by firmiana-tests/affected.map). See docs/NQ.md.
+# steps that the files COMMIT changed since its merge base with firmiana can affect, by firmiana-tests/affected.map). See docs/NQ.md.
 # A pending job of the same branch (same worktree when detached) is replaced by this one, whatever its name, and moved to replaced/.
 set -eu
 NQ=${NQ_DIR:-$(cd "$(dirname "$0")" && pwd)}

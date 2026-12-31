@@ -9,7 +9,7 @@ finished jobs, `nq/done/NAME.summary`, `nq/logs/NAME.log`, `nq/bin/NAME-elm` (bi
 same branch (of the same worktree when HEAD is detached), whatever its name, is replaced: it is moved to `nq/replaced/` and
 submit says so (GATES-speed2; it would go stale or test an older commit). A STEP is
 
-- `affected` (GATES-speed2): the gate steps that the files COMMIT changed since its merge base with ficus can affect, by
+- `affected` (GATES-speed2): the gate steps that the files COMMIT changed since its merge base with firmiana can affect, by
   `firmiana-tests/affected.map` (path pattern -> steps; an unmapped file gives every step); submit prints the list it chose and
   writes those steps into the job (none and no other step: nothing is queued). `gates.sh --affected [BASE]` does the same
   for a run by hand;
@@ -25,7 +25,7 @@ submit says so (GATES-speed2; it would go stale or test an older commit). A STEP
 
 **Refusals (GATES-R4a, `nq/jobcheck.py`).** (1) A post job (NAME starts with `firmiana-post`) whose list lacks a step of the
 worktree's gates.sh, unless `nq/post-exclude.txt` names the step with a reason. (2) A job whose commit merges branches that
-ficus does not hold, unless each merged head has a finished job (pass or fail) that ran the steps `affected.py` gives for it
+firmiana does not hold, unless each merged head has a finished job (pass or fail) that ran the steps `affected.py` gives for it
 (commits after that job may only change files that affect no step), or `MERGE_REASON` says why; it goes into the summary.
 (3) `BIN` without a build step: the commit that `BIN version` prints must have the same compiler sources as COMMIT.
 

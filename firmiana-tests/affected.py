@@ -4,17 +4,19 @@
   affected.py steps [--repo R] [--base BASE] [--rev REV] [--files F...]
         the steps, in gates.sh order, on one line (empty: none); on stderr, one line on how they were chosen.
         Files: git diff --name-only BASE REV (REV given), else BASE against the working tree plus untracked files;
-        BASE: the merge base of REV (or HEAD) with ficus (AFFECTED_BRANCH to change it). --files: these paths instead.
+        BASE: the merge base of REV (or HEAD) with firmiana (mainbranch.py; AFFECTED_BRANCH to change it). --files: these paths instead.
   affected.py script --gates GATES --steps "a b" --w W --r R
         the text of gates.sh with only those steps, W and R fixed (as nq/run.sh's gates_subset; gates.sh --affected runs it)
   affected.py explain [--files F...]     each file and the map line it takes (or "unmapped")
   affected.py selftest [--done DIR] [--old-map REV] [LABEL=BASE...REV ...]
-        GATES-speed3: for each branch diff, the steps of the old map (git show REV:firmiana-tests/affected.map, default ficus) and of
+        GATES-speed3: for each branch diff, the steps of the old map (git show REV:firmiana-tests/affected.map, default firmiana) and of
         this one, with the minutes summed from the medians of the STEP lines of DIR/*.summary (default: nq/done of the main checkout)
 """
 import argparse, os, re, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import mainbranch                                   # noqa: E402
 STEP = re.compile(r"^step ([a-z0-9-]+)(;| |$)")
 MANUAL = ("benchtime",)    # BENCH-T: timing, submitted alone: no file (nor '*') chooses it
 
@@ -74,7 +76,7 @@ def git(repo, *args):
 
 
 def changed(repo, base, rev):
-    branch = os.environ.get("AFFECTED_BRANCH", "ficus")
+    branch = os.environ.get("AFFECTED_BRANCH") or mainbranch.branch(repo)
     if not base: base = git(repo, "merge-base", rev or "HEAD", branch).strip()
     if rev: files = git(repo, "diff", "--name-only", base, rev).split()
     else:
@@ -113,7 +115,7 @@ def subset_script(gates, steps, w, r):
     return "".join(out)
 
 
-SELF_DEFAULT = ["feat/case-sw=0049db43^1...0049db43^2", "feat/io-c=ficus...feat/io-c", "feat/dom-c=f7e5b436^1...f7e5b436^2",
+SELF_DEFAULT = ["feat/case-sw=0049db43^1...0049db43^2", "feat/io-c=firmiana...feat/io-c", "feat/dom-c=f7e5b436^1...f7e5b436^2",
                 "feat/wasm-w4=a82043c6^1...a82043c6^2", "feat/ffi-e2=01cebf61^1...01cebf61^2"]
 
 
@@ -141,6 +143,7 @@ def selftest(a):
     for spec in (a.specs or SELF_DEFAULT):
         label, rng = spec.split("=", 1)
         base, rev = rng.split("...")
+        if base == mainbranch.NAMES[0]: base = mainbranch.branch(repo)
         files = git(repo, "diff", "--name-only", git(repo, "merge-base", base, rev).strip(), rev).split()
         old, _ = choose(files, oldmap, gates); new, _ = choose(files, a.map, gates)
         tot[0] += mins(old); tot[1] += mins(new)
@@ -157,9 +160,10 @@ def main():
     ap.add_argument("--repo", default=os.path.dirname(HERE)); ap.add_argument("--base"); ap.add_argument("--rev")
     ap.add_argument("--files", nargs="*"); ap.add_argument("--map", default=os.path.join(HERE, "affected.map"))
     ap.add_argument("--gates", default=os.path.join(HERE, "gates.sh")); ap.add_argument("--steps", default="")
-    ap.add_argument("--w"); ap.add_argument("--r"); ap.add_argument("--done"); ap.add_argument("--old-map", default="ficus")
+    ap.add_argument("--w"); ap.add_argument("--r"); ap.add_argument("--done"); ap.add_argument("--old-map")
     ap.add_argument("specs", nargs="*")
     a = ap.parse_args()
+    a.old_map = a.old_map or mainbranch.branch(a.repo)
     if a.cmd == "selftest": return selftest(a)
     if a.cmd == "script":
         if not (a.w and a.r): ap.error("script needs --w and --r")

@@ -7,7 +7,7 @@ export FMN_STRICT_CHECKS=1     # CHECK-FALLBACK: a program that an internal chec
 if [ -z "${KEEP_CORES:-}" ] && command -v prlimit > /dev/null; then prlimit --pid=$$ --core=1: 2> /dev/null || true; fi
 # Level 1: the steps that run from a plain clone, with their own counts (firmiana-tests/level1/steps.txt).
 if [ "${1:-}" = --level1 ]; then shift; exec bash $R/firmiana-tests/level1/level1.sh "$@"; fi
-# GATES-speed2: gates.sh --affected [BASE]: only the steps that the files changed since BASE (default: the merge base with ficus)
+# GATES-speed2: gates.sh --affected [BASE]: only the steps that the files changed since BASE (default: the merge base with firmiana)
 # can affect, by firmiana-tests/affected.map; gates.sh --steps "a b": only those steps. Both run a subset of this script (as nq does).
 case ${1:-} in --affected|--steps)
   if [ "$1" = --affected ]; then GSTEPS=$(python3 $R/firmiana-tests/affected.py steps --repo $R ${2:+--base $2}) || exit 2; else GSTEPS=${2:-}; fi
@@ -68,7 +68,7 @@ gl_details() {
   done
 }
 step() { gl_details; gl_step "$1"; echo "=== $1 $(date +%T)"; }
-# GATES-identity: the reference of a3b-identity, e1p-identity part 1, t1a, t1c2, dx0, iterbid and itereid is the build of the merge base with ficus (firmiana-tests/idref.py, cached
+# GATES-identity: the reference of a3b-identity, e1p-identity part 1, t1a, t1c2, dx0, iterbid and itereid is the build of the merge base with firmiana (firmiana-tests/idref.py, cached
 # by commit under results/gatecache/refs/; built once, before the first step, under the exclusive lock); a branch lists its intended
 # differences in firmiana-tests/identity-expect.txt. Without that build each step uses its fixed reference (ID_REF, ...) and says so.
 IDREF=; IDREF_NOTE=

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""idref.py -- the reference binary of the identity steps: a build of the merge base of the branch with ficus (GATES-identity).
+"""idref.py -- the reference binary of the identity steps: a build of the merge base of the branch with firmiana (GATES-identity).
 
   idref.py ref [--repo R] [--base COMMIT] [--no-build]       prints the reference's path, or nothing when there is none
   idref.py list                                              the cached references
 
 a3b-identity, t1a (identity part) and dx0 (HTML and .c of REF) compare the branch's output with the output of the compiler the
-branch started from, so a difference is one the branch made: the merge base of HEAD with ficus (IDREF_BRANCH to change it),
+branch started from, so a difference is one the branch made: the merge base of HEAD with firmiana (mainbranch.py;
+IDREF_BRANCH to change it),
 built once per merge base and kept under <workspace>/results/gatecache/refs/<commit>/ (IDREF_DIR to change it).
 The build: one private git worktree refs/src (detached; checked out at each merge base, so a later build is incremental), the
 same cabal command as nq's build step, under refs/.build.lock (one build at a time; a second caller waits and then finds it).
@@ -20,6 +21,7 @@ import argparse, fcntl, os, shutil, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import mainbranch                                   # noqa: E402
 import oldnames                                     # noqa: E402
 
 
@@ -92,7 +94,7 @@ def before_rename(repo, base):
 
 
 def ref(repo, base=None, no_build=False):
-    branch = os.environ.get("IDREF_BRANCH", "ficus")
+    branch = os.environ.get("IDREF_BRANCH") or mainbranch.branch(repo)
     try:
         base = git(repo, "rev-parse", "--verify", (base or git(repo, "merge-base", "HEAD", branch)) + "^{commit}")
         p = before_rename(repo, base)
