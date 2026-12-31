@@ -32,7 +32,7 @@ step webfile;  # (expected: webfile: >=16 cases, 0 failed)  needs: wasm
 step gui-cmd;  # (expected: gui-cmd: >=32 checks, 0 failed)
 step publishcmds;  # (expected: publishcmds: >=34 checks, 0 failed)
 step w64lit;  # (expected: w64lit: 10 ok, 0 failures)
-step allocsize;  # (expected: allocsize: 110 ok, 0 failures)  without wasi-sdk: allocsize: 41 ok, 0 failures
+step allocsize;  # (expected: allocsize: 118 ok, stop: >=27 ok, 0 failures (stop: 29 with Wine and llvm-mingw))  without wasi-sdk: allocsize: 46 ok, stop: >=23 ok, 0 failures
 step g30;  # (expected: g30: >=10 kinds, 0 failed)
 step corepkg-la;  # (expected: corepkg-la: >=6 results, 0 failed)  needs: wasm
 step floatcmp;  # (expected: floatcmp: 20 modules, 60 checks, 0 failed)
@@ -72,7 +72,7 @@ step workers;  # (expected: workers: 129 checks, 0 failed)
 step effects-e2;  # (expected: effects_e2: all ok)
 step t1c4;  # (expected: t1c4: >=209 runs, 0 failed)
 step effects-e1;  # (expected: effects_e1: all ok)
-step err7;  # (expected: >=7 cases, 0 differ)
+step err7;  # (expected: >=8 cases, 0 differ)
 step bigmod;  # (expected: bigmod: >=5 checks, 0 failed)
 step stackmsg;  # (expected: stackmsg: >=94 checks, 0 failed)
 step playground;  # (expected: playground: >=136 checks, 0 failed, playground-packages: >=53 checks, 0 failed, picker: >=70 checks, 0 failed)
