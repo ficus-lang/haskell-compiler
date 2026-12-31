@@ -26,6 +26,8 @@ import argparse, datetime, hashlib, json, math, os, platform, re, shutil, statis
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))          # the compiler worktree
+sys.path.insert(0, os.path.dirname(HERE))
+import mainbranch                                      # noqa: E402
 WORK_ROOT = os.path.dirname(REPO)                      # the workspace: bin/, elm-home-difftest/
 TARGETS = os.path.join(REPO, "targets")
 RUN_WASI = os.path.join(REPO, "firmiana-tools", "wasm", "run_wasi.mjs")
@@ -295,7 +297,7 @@ class Bench:
             "elm": first_line([self.a.elm, "--version"]),
             "firmiana_binary": os.path.basename(self.a.firmiana),
             "firmiana_sha256": hashlib.sha256(open(firmiana, "rb").read()).hexdigest()[:16],
-            "firmiana_commit": first_line(["git", "-C", REPO, "merge-base", "HEAD", "origin/ficus"]),
+            "firmiana_commit": first_line(["git", "-C", REPO, "merge-base", "HEAD", mainbranch.branch(REPO)]),
             "node": first_line(["node", "--version"]),
             "gcc": first_line(["gcc", "--version"]),
             "wasm_clang": first_line([os.path.join(sdk, "bin", "clang"), "--version"]),

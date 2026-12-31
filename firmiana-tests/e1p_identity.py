@@ -2,7 +2,7 @@
 """E1p identity (docs/E1P-DESIGN.md section 4, step 5 of the slice): the C text may change only where a leaf split happens.
 
   1. FIRMIANA_NO_LEAFSPLIT=1: the --rc and --no-rc C text of every program is byte identical to the reference binary's (--ref; gates.sh:
-     the build of the merge base with ficus, idref.py, else elmficG70a), which also compiles with FIRMIANA_NO_LEAFSPLIT=1 (a reference
+     the build of the merge base with firmiana, idref.py, else elmficG70a), which also compiles with FIRMIANA_NO_LEAFSPLIT=1 (a reference
      from before E1p ignores it). A difference listed in firmiana-tests/identity-expect.txt (PROGRAM --rc|--no-rc REASON) is printed
      as "listed" and not counted.
   Parts 2 and 3 compare the binary under test with itself run with FIRMIANA_NO_LEAFSPLIT=1 (split off, the same flag), not with --ref:

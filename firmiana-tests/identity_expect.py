@@ -7,7 +7,7 @@ Lines "PROGRAM MODE REASON..." ('#' starts a comment). PROGRAM and MODE are shel
   dx0           PROGRAM = counter (HTML), hello (.c and its output)          MODE = html | c | run
   iterbid, itereid  PROGRAM = dir/Name (effects2/E2Order) or a suite name        MODE = --rc | --no-rc
   t1c2          PROGRAM = the case name (ST text) or dir/File.fmn             MODE = --rc | --no-rc
-A difference that is listed is printed as "listed ..." and does not fail the step; one that is not listed does. On ficus (after
+A difference that is listed is printed as "listed ..." and does not fail the step; one that is not listed does. On firmiana (after
 a merge) the file is emptied: the next branch starts from no intended difference.
 A PROGRAM without any letter or digit (`*`, `*/*`) is refused: it would list every difference, also the ones nobody looked at
 (INTEG-9: the two `*` lines of WIN-1 hid a wrong string literal). load() then ends the program with an error, so the step fails.

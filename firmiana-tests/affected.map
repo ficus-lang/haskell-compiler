@@ -161,9 +161,11 @@ nq/** firmiana-tests/gates.sh firmiana-tests/gatelock.sh firmiana-tests/gateverd
 firmiana-tests/gatecache.py firmiana-tests/gatecache.sh : @runner attach attach-wasm examples ex-dropall ex-rcsan
 firmiana-tests/workerhome.py : @runner attach attach-wasm jsc jsc-resolve sized-fuzz typed
 firmiana-tests/idref.py firmiana-tests/identity_expect.py firmiana-tests/identity-expect.txt firmiana-tests/runtime_cut.py : a3b-identity e1p-identity t1a dx0 t1c2 iterbid itereid
+firmiana-tests/mainbranch.py : @runner a3b-identity e1p-identity t1a dx0 t1c2 iterbid itereid     # OWN-MEM: affected.py, idref.py, nq/jobcheck.py
 firmiana-tests/safepath.* firmiana-tools/safe/** : @safe
 firmiana-tools/wasm/** : wasm attach-wasm wasm-bench wasm-ports wasmyield
 firmiana-tools/wasmprof/** : -
+firmiana-tests/bench/** : -     # the announcement's benchmark (ann.py): run by hand
 firmiana-tools/t5a4/pools/** : pools     # POOLS: its first case
 firmiana-tools/t5a4/** : -     # T5-A4: compare.py is run by hand
 
