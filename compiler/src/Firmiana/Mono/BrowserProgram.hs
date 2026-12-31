@@ -35,6 +35,7 @@ module Firmiana.Mono.BrowserProgram
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 
+import qualified Firmiana.Mono.BrowserTable as BrowserTable
 import Firmiana.Mono.CliProgram (freeLocals, mapChildren, substLocals)
 import Firmiana.Mono.Ir
 
@@ -167,7 +168,7 @@ wrapperErrors done root =
             ++ "    main =\n        Browser.element { init = init, view = view, update = update, subscriptions = subscriptions }\n\n"
             ++ "where the record may also be a top-level value." ]
   where
-    used = List.nub [ u | d <- Map.elems done, u <- ["sandbox", "element", "document", "application"], mdName d == "author/project:FmnOverlayBrowser." ++ u ]
+    used = List.nub [ u | d <- Map.elems done, u <- BrowserTable.programNames, mdName d == BrowserTable.programOverlayId u ]
     via =
       case Map.lookup root done >>= mdBody of
         Just (MExpr _ (MCall (MExpr _ (MGlobal p)) _)) | Just pd <- Map.lookup p done, not ("author/project:FmnOverlayBrowser." `List.isPrefixOf` mdName pd) ->

@@ -32,6 +32,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 
 import qualified AST.Selectors as Selectors
+import qualified Firmiana.Mono.BrowserTable as BrowserTable
 import Firmiana.Mono.Facts
 import Firmiana.Mono.Kernel (vectorKernels)
 import Firmiana.Mono.Overlay (overlayId, vectorModuleId)
@@ -74,9 +75,9 @@ computeWith exactRoots modules =
     -- only for the overlay's module Vector (it has the marker definition), not for a module of that name of the project or of a package
     elementRoots = [ (vectorModuleId ++ n, 0) | Set.member (vectorModuleId ++ "fmnVectorOverlay") known, (n, _, _) <- vectorKernels ]
 
-    -- (COMPAT-a A) the flags of Browser.element are decoded by their exact type (Firmiana.Mono.Kernel.forcedExact): the mark reaches a
+    -- (COMPAT-a A, FLAGS-DOC) the flags of Browser.element, document and application are decoded by their exact type (Firmiana.Mono.Kernel.forcedExact): the mark reaches a
     -- value or function of the program that stands for it (`el = Browser.element`)
-    flagsRoots = [ ("author/project:FmnOverlayBrowser.element", 0) ] ++ lazyArguments        -- COMPAT-FIX2: and the arguments of Html.Lazy
+    flagsRoots = BrowserTable.flagsVariables ++ lazyArguments        -- COMPAT-FIX2: and the arguments of Html.Lazy
 
     fixpoint mark roots =
       let reached = go (Set.fromList roots) roots

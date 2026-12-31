@@ -36,6 +36,7 @@ module Firmiana.Mono.Overlay
 import Data.Char (toUpper)
 import qualified Data.List as List
 
+import qualified Firmiana.Mono.BrowserTable as BrowserTable
 import Firmiana.Mono.Embed (embedFiles)
 
 
@@ -78,16 +79,13 @@ overlayId cid =
         "elm/time:Time.getZoneName" -> Just "author/project:FmnOverlayTime.getZoneName"
         -- WEB-misc: a binding of the C run time (Firmiana.Mono.WebMisc)
         "elm/bytes:Bytes.getHostEndianness" -> Just "author/project:FmnOverlayBytes.getHostEndianness"
-        -- DOM-b: the browser programs (overlay/FmnOverlayBrowser.elm, Firmiana.Mono.BrowserProgram)
-        "elm/browser:Browser.sandbox" -> Just "author/project:FmnOverlayBrowser.sandbox"
-        "elm/browser:Browser.element" -> Just "author/project:FmnOverlayBrowser.element"
+        -- DOM-b, DOM-d: the browser programs (overlay/FmnOverlayBrowser.elm, Firmiana.Mono.BrowserProgram; the list: Firmiana.Mono.BrowserTable)
+        _ | Just program <- BrowserTable.overlayProgram cid -> Just program
         "elm/virtual-dom:VirtualDom.on" -> Just "author/project:FmnOverlayBrowser.on"     -- DOM-c: the events of browser programs
-        -- DOM-d: Browser.document, Browser.application, Browser.Navigation (Firmiana.Mono.BrowserFx)
+        -- DOM-d: Browser.Dom, Browser.Navigation (Firmiana.Mono.BrowserFx)
         _ | Just n <- List.stripPrefix "elm/browser:Browser.Dom." cid
           , n `elem` ["focus", "blur", "getViewport", "getViewportOf", "setViewport", "setViewportOf", "getElement"] ->
               Just ("author/project:FmnOverlayBrowser." ++ n)
-        "elm/browser:Browser.document" -> Just "author/project:FmnOverlayBrowser.document"
-        "elm/browser:Browser.application" -> Just "author/project:FmnOverlayBrowser.application"
         _ | Just n <- List.stripPrefix "elm/browser:Browser.Navigation." cid
           , n `elem` ["pushUrl", "replaceUrl", "back", "forward", "load", "reload", "reloadAndSkipCache"] ->
               Just ("author/project:FmnOverlayBrowser." ++ n)

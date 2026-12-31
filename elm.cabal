@@ -347,6 +347,7 @@ executable fmn
         Firmiana.Mono.BoxArg
         Firmiana.Mono.CliProgram
         Firmiana.Mono.BrowserProgram
+        Firmiana.Mono.BrowserTable
         Firmiana.Mono.StaticPage
         Firmiana.Mono.WrapperMain
         Firmiana.Mono.BrowserFx

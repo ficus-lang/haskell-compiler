@@ -765,8 +765,9 @@ choosing it), as in
   Move the `case` into the program's functions (`init`, `view`, `update`), or into the record that `main` gives to one
   `Browser.sandbox`. JavaScript output (`--output=x.js` or `x.html` without `--target=wasm`) builds such a program as Elm does.
 - **Flags of type `Json.Value` must be given (WebAssembly pages).** **Flags** are the values a page hands the program when
-  it starts it. A browser program whose flags are `Json.Value` (also `Maybe Json.Value`) does not start when the page gives
-  no flags: Elm passes JavaScript's `undefined` into the value, which a Firmiana `Json.Value` cannot hold. For
+  it starts it. A browser program (`Browser.element`, `Browser.document` or `Browser.application`) whose flags are
+  `Json.Value` (also `Maybe Json.Value`) does not start when the page gives no flags: Elm passes JavaScript's `undefined`
+  into the value, which a Firmiana `Json.Value` cannot hold. For
   `main : Program Json.Decode.Value () ()` started without flags, Elm 0.19.3's page shows the view (`started`, and with
   `Maybe Json.Value` the flags are `Just undefined`); the Firmiana page throws from its `init`:
 

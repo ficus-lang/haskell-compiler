@@ -700,14 +700,15 @@ specWorker se region fregion f args =
           -- (Firmiana.Mono.PortDesc), which the C generator decodes with the port decoder of that type; () flags keep the key unchanged
           flagsPart <-
             case fmap strip (nodeType se (Recorder.exprKey region call)) of
-              -- DOM-b: inside the overlay's Browser.element the flags are a variable of its scheme: its type comes from the key
+              -- DOM-b: inside the overlay's Browser.element (document, application) the flags are a variable of its scheme: its type comes from the key
               Just (TCon _ _ [flagsT@(TVar _ _ _), _, _]) | browser ->
                 case mtypeOf (seEnv se) flagsT of
                   Right TyUnit -> return []
                   Right t | Just _ <- PortDesc.portDesc t -> return [PortDesc.flagsKeyPart t]
                   Right _ -> do report ("main is a browser program whose flags type is not one the C generator can decode at " ++ regionText region)
                                 return []
-                  Left _ -> return []
+                  Left why -> unknownFlags why
+              Nothing | browser -> unknownFlags "the call has no recorded type"
               Just (TCon _ _ [flagsT, _, _]) | not (unitFlags flagsT) ->
                 case mtypeOf (seEnv se) flagsT of
                   Right t | Just _ <- PortDesc.portDesc t -> return [PortDesc.flagsKeyPart t]
@@ -737,6 +738,11 @@ specWorker se region fregion f args =
           maybe (return ()) (const (WorkerPick.endWorker initId)) stepperFields
           return (MExpr cls (MCall (MExpr CRef (MKernel "elm/core:Platform.worker" key)) [MExpr CRef (MGlobal initId)]))
     _ -> unsupported "Platform.worker without a literal record with an `init` field" region
+  where
+    -- FLAGS-DOC: never dropped in silence: `init` would run with a zero word for its flags
+    unknownFlags why =
+      do  report ("internal: the flags type of a browser program is not known exactly (" ++ why ++ ") at " ++ regionText region)
+          return []
 
 
 -- | flags the worker can run without: `()`, or a free variable (no value is ever decoded)

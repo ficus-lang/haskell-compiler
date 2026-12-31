@@ -15,6 +15,7 @@ module Firmiana.Mono.Kernel
 import qualified Data.Map.Strict as Map
 
 import qualified AST.Extern as Extern
+import qualified Firmiana.Mono.BrowserTable as BrowserTable
 import qualified Firmiana.Mono.ExternTask as ExternTask
 import Firmiana.Mono.Class (AppClass(..), Key(..), KeyPart(..))
 import Firmiana.Mono.Derived (hashKernelId)
@@ -186,8 +187,8 @@ forcedExact cid ix =
   (cid, ix) `elem` [("elm/core:Debug.log", 0), ("elm/core:Debug.toString", 0)]
   -- R2c-small 5: the constant of a decoder is compared by the `==` of its exact type
   || (cid, ix) `elem` [("elm/json:Json.Decode.succeed", 0), ("elm/json:Json.Decode.null", 0)]
-  -- DOM-b: the flags of Browser.element (overlay/FmnOverlayBrowser.elm), decoded by the port decoder of their exact type
-  || (cid, ix) == ("author/project:FmnOverlayBrowser.element", 0)
+  -- DOM-b, FLAGS-DOC: the flags of Browser.element, document and application, decoded by the port decoder of their exact type
+  || (cid, ix) `elem` BrowserTable.flagsVariables
   -- COMPAT-FIX2: the arguments of Html.Lazy, compared field by field when they are records (Firmiana.Mono.CGen.LazyShape)
   || (cid, ix) `elem` lazyArguments
   || (ix == 0 && cid `elem` [ vectorKernelId n | (n, _, _) <- vectorKernels ])
