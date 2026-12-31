@@ -3,6 +3,8 @@
 # everything together (an 8 GB machine shows about 7.5; 1 is for the system and an editor), no swap, CPUs 0-7.
 # The tests start their programs with `systemd-run --user --scope`, and such a scope lies OUTSIDE this one: a `systemd-run` first
 # on PATH runs those commands in this scope instead (firmiana-tests/capped), and FIRMIANA_NO_SCOPE=1 says the same to capped.
+# A program can also move itself into a scope of its own by the session bus (Chrome, in the playground's page tests, does): the
+# bus address is one that does not exist.
 # At the end one line: exit status, wall time, memory.peak of the scope (it includes the page cache, so it can be near the limit
 # without any need; the proof is that the run passes under the limit), the largest anonymous + shared memory seen (one sample a
 # second), the number of processes the kernel killed for memory, and the programs seen outside the limit (a test that starts them
@@ -18,7 +20,7 @@ if [ "${1:-}" != --inside ]; then
   chmod +x "$D/systemd-run"
   # OOMPolicy=continue: only the process over the limit dies, and the test that started it reports it
   systemd-run --user --scope -q -p MemoryMax=${SMALL_MAX:-6656M} -p MemorySwapMax=0 -p OOMPolicy=continue -- \
-    taskset -c "${SMALL_CPUS:-0-7}" env FIRMIANA_NO_SCOPE=1 PATH="$D:$PATH" sh "$0" --inside "$@"
+    taskset -c "${SMALL_CPUS:-0-7}" env FIRMIANA_NO_SCOPE=1 DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent PATH="$D:$PATH" sh "$0" --inside "$@"
   exit $?
 fi
 shift
