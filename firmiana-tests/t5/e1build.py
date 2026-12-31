@@ -106,7 +106,7 @@ def main():
     env.pop("FIRMIANA_HOME", None)
     env["FIRMIANA_SPLIT_C"] = "0" if a.one_file else "1"
     # T5-E2: the C step runs with +RTS -xn (non-moving old generation, no copy of the live heap) -A16m
-    # OWN-MEM: -M5g. The step peaks at 2.9 GB since CS-3 and CS-5 (docs/notes/CS-3.md), so a growth back towards the old 8 GB fails early
+    # OWN-MEM: -M5g. The step peaks at about 2.3 GB since CS-3 and CS-5 (docs/notes/CS-3.md), so a growth back towards the old 8 GB fails early
     # T5-E2: t5 embeds the values of the build (Firmiana.BuildInfo) from these two variables, as TH reads them; unset they were "unknown"
     def git(*args):
         return subprocess.run(["git"] + list(args), cwd=ROOT, capture_output=True, text=True).stdout.strip()
