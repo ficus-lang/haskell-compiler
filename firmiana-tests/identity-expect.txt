@@ -1,10 +1,5 @@
 # The intended identity differences of this branch against the build of its merge base (GATES-identity; see
 # identity_expect.py for the format). One line per difference: PROGRAM MODE REASON. Empty after a merge.
 #
-# INTEG-41 (integ/dec41 on c3fd9dea0). Runtime text, cut out of the comparison by the line below. FFI-CHECK: fmn_ffi.h; STOP-1: fmn_stop.h, the
-# failed allocations; COMPAT-FIX2: Html.Lazy (fmn_vdom.h, fmn_vdom_diff.h).
-* * RUNTIME FFI-CHECK: fmn_str, fmn_ffi_vec and fmn_ffi_bytes_t are pointers to three structs (fmn_ffi.h); STOP-1: fmn_stop.h, failed allocations call fmn_oom; COMPAT-FIX2: Html.Lazy compares records by their shape (fmn_vdom.h, fmn_vdom_diff.h)
 #
-# INTEG-41: the new case firmiana-tests/t1c2/src/T1c2Wide.fmn (objects of more than 255 references).
-T1c2Wide --rc COMPAT-FIX2: spill cells; the merge base has none and writes another object layout
-T1c2Wide --no-rc COMPAT-FIX2: spill cells; the merge base has none and writes another object layout
+# INTEG-42 (integ/dec42 on 83f1238c4): none.
