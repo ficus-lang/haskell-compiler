@@ -67,7 +67,7 @@ LOG=${LEVEL1_LOG:-${TMPDIR:-/tmp}/level1.log}
 t0=$(date +%s)
 BIN="$T/ws/bin/fmn" bash "$T/gates-subset.sh" 2>&1 | tee "$LOG"
 # one leg of a step left out because a tool or folder is missing: named in the summary, the rest of the step is judged
-PART='^(SKIP .*\(WASI_SDK_PATH is not set\)|SKIP comparison with gui-host pack: |stackmsg: SKIP Windows )'
+PART='^(SKIP .*\(WASI_SDK_PATH is not set\)|SKIP comparison with gui-host pack: |stackmsg: SKIP Windows |stop: SKIP Windows )'
 PARTS=$(PART="$PART" awk '/^=== /{ s = $2 } $0 ~ ENVIRON["PART"] { sub(/^[a-z0-9-]+: /, ""); print "level1: partly skipped " s ": " $0 }' "$LOG")
 sed -E "s/$PART/(left out) &/" "$LOG" > "$T/judged.log"
 V=$(python3 "$R/firmiana-tests/gateverdict.py" --log "$T/judged.log" --steps "$STEPS" --gates "$T/counts.txt" --expected "$L/exempt.txt" \

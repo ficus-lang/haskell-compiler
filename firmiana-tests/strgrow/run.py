@@ -23,7 +23,7 @@ SAN = ["-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undef
 CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "capped")
 CAP = [CAPPED, "--user", "--scope", "-q", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "--"]
 SDK = os.environ.get("WASI_SDK_PATH") or "/opt/wasi-sdk"
-MINGW = os.environ.get("LLVM_MINGW") or next((p for p in [os.path.join(HERE, "..", "..", "..", "tools", "llvm-mingw-20261202")] if os.path.isdir(p)), "")
+MINGW = os.environ.get("LLVM_MINGW") or next((os.path.realpath(p) for p in [os.path.join(HERE, "..", "..", "..", "tools", "llvm-mingw-20261202")] if os.path.isdir(p)), "")     # realpath: Level 1 reaches the checkout through a link
 LINEAR = ["append", "prepend", "both", "rec", "rec2", "double", "viewR", "viewL", "keep", "readEnd", "index",
           "foldApp", "foldPre", "foldR", "foldIf", "foldName", "concatF", "concatLast", "joinF", "joinMid",       # this line: slice 3 (Firmiana.Mono.BorrowGrow); the next ones: slice 4, foldTuple and Pairs.fmn
           "foldTuple", "tupCase", "tupLet", "tupIf", "tupName", "tupEta", "tupParts", "tupMap", "tupMix", "tupConcat", "tupJoin", "tupTwo",
