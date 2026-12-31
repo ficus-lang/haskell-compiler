@@ -12,6 +12,8 @@ firmiana-tests/compat/run.py judges a case:
   page    the WebAssembly page (`make --output=w.html --target=wasm` of the same .elm files) gives Elm's trace under one
           scripted input (SCRIPT), driven by firmiana-tools/dom/drive.mjs;
   native  a worker or a static view builds and prints Elm's console lines or DOM; a browser program is built as .gui only.
+A program whose flags are not () is given a sample value made from Elm's flags decoder (flags.py), the same one everywhere;
+a Browser.application gets a URL (it cannot start on about:blank).
 A program that (as Elm's output shows) reaches ports, elm/http or kernel code of a package other than elm/* and linear-algebra
 has no page or native result. Compiled programs and pages run without network (unshare -n) under a memory cap.
 One line of JSON per program is appended to OUT/results.jsonl; --resume skips the programs that have one.
@@ -29,6 +31,7 @@ sys.path.insert(0, os.path.join(REPO, "firmiana-tests"))
 import jsid_diff      # noqa: E402
 sys.path.insert(0, HERE)
 import compare        # noqa: E402
+import flags          # noqa: E402
 
 KEY = lambda key: {"class": "KeyboardEvent", "init": {"key": key}}
 CLICKS = ["button", "button:nth-of-type(2)", "input[type=checkbox]", "input[type=radio]"]
@@ -59,7 +62,7 @@ class Run:
         tmp = os.path.join(state, "tmp" + part)
         os.makedirs(tmp, exist_ok=True)
         self.env = dict(os.environ, ELM_HOME=home, FIRMIANA_HOME=home, TMPDIR=tmp)
-        for name in ("FIRMIANA_DOM_RECOVER", "FIRMIANA_HOME_SEED", "FMN_TIME"): self.env.pop(name, None)
+        for name in ("FIRMIANA_DOM_RECOVER", "FIRMIANA_HOME_SEED", "FMN_TIME", "FMN_FLAGS", "FMN_FLAGS_FILE"): self.env.pop(name, None)
         self.tamper = None                                       # selftest.py: (target, "before" or "after", project, out)
 
     def sh(self, cmd, cwd, secs, isolated=False, mem="10G"):
@@ -70,7 +73,8 @@ class Run:
         dec = lambda b: b.decode("utf-8", errors="replace")
         return (None if p.returncode == 124 else p.returncode), dec(p.stdout), dec(p.stderr)
 
-    def drive(self, html, out):
+    def drive(self, html, out, given=None):
+        if given is not None: html = flags.give(html, given)
         rc, got, err = self.sh(["node", "--max-old-space-size=2048", DRIVE, "page", html, "-", os.path.join(out, "script.json")],
                                out, 120, isolated=True, mem="4G")
         return rc, compare.trace(got) if rc == 0 else got, err
@@ -149,6 +153,16 @@ def measure(run, prog, tree, out, r):
     r["kind"], r["feats"] = features(html)
     feats = r["feats"]
     offline = [x for x in feats if x == "ports" or x == "http" or x.startswith("kernel:")]
+    script = SCRIPT
+    if r["kind"] == "browser":
+        r["browser"] = flags.browser_kinds(html)
+        if "application" in r["browser"]:                        # Browser.application cannot start on about:blank
+            script = dict(SCRIPT, url="http://localhost/")
+            with open(os.path.join(out, "script.json"), "w") as f: json.dump(script, f)
+    candidates, chosen = [], [None]                              # the flags: samples to try, and the one that Elm's page took
+    if r["kind"] in ("browser", "worker") and not offline:
+        candidates, why = flags.samples(run, ehtml, out)
+        if candidates is None: r["flags_err"], candidates = why, []
 
     tamper = run.tamper or (lambda *_: None)
 
@@ -158,9 +172,16 @@ def measure(run, prog, tree, out, r):
     trace = None
 
     def elm_trace():
-        rc, got, err = run.drive(ehtml, out)
-        if rc != 0: r["elm_trace_err"] = "exit %s: %s" % (rc, err[-400:]); return None
-        return got
+        for given in ([chosen[0]] if chosen[0] is not None else candidates or [None]):
+            rc, got, err = run.drive(ehtml, out, given)
+            if rc == 0:
+                chosen[0] = given
+                r.pop("elm_trace_err", None)
+                if given is not None: r["flags"] = given
+                return got
+            r["elm_trace_err"] = "exit %s: %s" % (rc, err[-400:])
+            if given is not None: r["flags_refused"] = given
+        return None
 
     if rc != 0 or not os.path.exists(fjs):
         r["js"], r["js_msg"] = "build-fail", title(e or o)
@@ -174,7 +195,7 @@ def measure(run, prog, tree, out, r):
         if not offline:
             trace = elm_trace()
             if trace is not None:
-                rc, got, err = run.drive(fjs, out)
+                rc, got, err = run.drive(fjs, out, chosen[0])
                 r["jstrace"] = "same" if rc == 0 and got == trace else "differs"
     if offline:
         r["page"] = r["native"] = "n/a"
@@ -194,7 +215,7 @@ def measure(run, prog, tree, out, r):
     elif trace is None:
         r["page"] = "built, Elm's page does not run in jsdom"
     else:
-        rc, got, err = run.drive(whtml, out)
+        rc, got, err = run.drive(whtml, out, chosen[0])
         if rc == 0 and got == trace: r["page"] = "same"
         else:
             again = elm_trace()
@@ -217,13 +238,14 @@ def measure(run, prog, tree, out, r):
     elif trace is None:
         r["native"] = "built, nothing to compare with"
     else:
-        rc, o, e = run.sh([exe], out, 30, isolated=True, mem="4G")
+        setting = [] if chosen[0] is None else ["FMN_FLAGS=" + chosen[0]]
+        rc, o, e = run.sh(["env"] + setting + [exe], out, 30, isolated=True, mem="4G")
         if kind == "worker":
             got, want = (e + o).splitlines(), console(trace)
             if rc is not None and got != want:        # timers: both again on one virtual clock, Elm's run long enough to end
-                with open(os.path.join(out, "script.json"), "w") as f: json.dump(dict(SCRIPT, until=600000), f)
+                with open(os.path.join(out, "script.json"), "w") as f: json.dump(dict(script, until=600000), f)
                 long = elm_trace()
-                rc, o, e = run.sh(["env", "FMN_TIME=1700000000000", exe], out, 30, isolated=True, mem="4G")
+                rc, o, e = run.sh(["env", "FMN_TIME=1700000000000"] + setting + [exe], out, 30, isolated=True, mem="4G")
                 if long is not None: got, want = (e + o).splitlines(), console(long)
         else:
             snap = json.loads(trace)["snaps"][-1][1]          # "[title, url] body [controls]"; the body may hold blank lines

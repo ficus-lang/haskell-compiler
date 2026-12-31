@@ -108,6 +108,17 @@ def main(out):
            ". The setter guards (`Firmiana.JsDomPatch`) are **not in the guide's table 4.11**, which says that everything else is "
            "byte for byte Elm's."]
 
+    # flags
+    given = [r for r in built if "flags" in r]
+    md += ["", "## Flags given", "",
+           "%d programs have flags other than () and were started with a sample made from Elm's flags decoder, the same one for "
+           "Elm's page and every one of Firmiana's. Their verdicts: %s." % (len(given), "; ".join(
+               "%s: %s" % (n, ", ".join("%s %d" % x for x in collections.Counter(v[t][r["id"]] for r in given).most_common()))
+               for t, n in TARGETS))]
+    refused = [r["id"] for r in built if "flags" not in r and ("flags_refused" in r or "flags_err" in r)]
+    if refused: md += ["", "No sample that Elm's page starts with: " + ", ".join("`%s`" % i for i in refused) + "."]
+    md += [""] + table([["`%s`" % r["id"], "`%s`" % r["flags"].replace("|", "\\|")] for r in given], ["program", "flags"])
+
     # causes
     def cause_rows(cats):
         rows = []
@@ -146,8 +157,8 @@ def main(out):
            "JavaScript: Firmiana builds %d of the %d; %d files are byte for byte what Elm writes." %
            (same_js + intended, len(built), same_js),
            "The other %d differ only by deliberate fixes of Elm crashes and kernel bugs." % intended,
-           "WebAssembly: %d programs start with no JavaScript from their host (no ports, third-party code, elm/http or flags passed in)."
-           % page_run,
+           "WebAssembly: %d programs run with no JavaScript of their own (no ports, third-party code or elm/http); those with flags "
+           "were given one sample value." % page_run,
            "%d of those %d draw the same pages as Elm's build; %d of them changed the page after its first drawing." %
            (count("page", "same"), page_run, moved),
            "Native: %d console and static programs print exactly what Elm's build shows; %d do not build or differ." %
@@ -162,7 +173,9 @@ def main(out):
            "- One generic input script; a program that needs other input is only compared as far as it gets.",
            "- `--optimize`, `--debug`, Windows and macOS.",
            "- Pages that use elm/http are not run (no network), though the WASM page supports it.",
-           "- The %d programs whose Elm page needs JavaScript from its host (flags, mostly) were built and not compared." % host]
+           "- The %d programs whose Elm page needs JavaScript from its host were built and not compared." % host,
+           "- Flags: one sample value per program, the same for Elm and Firmiana; `.gui` apps are not run, so theirs are not "
+           "checked."]
     with open(os.path.join(out, "summary.md"), "w") as f: f.write("\n".join(md) + "\n")
     print("summary.md:", len(all_), "of", len(programs), "unexplained:", len(programs_of("unexplained")),
           "js not same/intended:", js_bad)

@@ -6,23 +6,22 @@ Elm's side (none left once a worker's clock is virtual); d documented difference
 `when` says which results a cause explains: a pattern on the build message, or program names for a fault seen at run time.
 FINDINGS is results/compat-measure2/findings, or December's results/compat-measure/findings.
 COMPAT-measure2 (2026-12-31): the entries of December's bugs that COMPAT-FIX1 and COMPAT-FIX2 repaired are gone (none of their
-programs fails any more), and lazyrecord with them."""
+programs fails any more), and lazyrecord with them. Flags are now given to the pages, so December's entry for a Json.Value
+without flags is gone. The flags that Browser.document and Browser.application lost on C and WebAssembly have no entry: the job
+runs only a compiler that has their repair (marker.py)."""
 
 import re
 
 A = [  # (key, category, phase, size, case, one line, pattern on the message, program names)
-    ("emptyflags", "a", "C back end, flags of type {}", "S", "EmptyRecordFlagsBlank.elm",
-     "`Browser.document` with flags of type {} draws nothing and says nothing, and `Browser.application` traps",
-     None, ["elm-with-ui/examples/helloworld"]),
     ("nanidentity", "e", "value model: an unboxed value has no identity", "M", "NanIdentity.elm",
      "`x == x` is False when x holds a NaN, where Elm's same object is True (harrysarson/elm-hacky-unique relies on it)",
      None, ["elm-page/examples/Emitter", "elm-page/examples/Page/src/01_minimal"]),
     ("wrappercase", "e", "monomorphisation, the wrapper around main", "M", "CaseMain.elm",
      "a `case` that chooses between Browser programs on the way to main is refused (elm-examples-helper)",
      r"no `if` or `case`", []),
-    ("flags", "d", "docs/E3A-NOTES.md, deviation 7 (not in the user guide)", None, "ValueFlags.elm",
-     "flags of type Json.Value that the page does not give: Firmiana stops, Elm passes `undefined` on",
-     r"does not pass JavaScript", []),
+    ("int64", "d", "guide 4.2", None, None,
+     "an Int product above 2^53 is exact where Elm rounds (a generator copied from elm/random, NoRedInk/elm-random-pcg-extended)",
+     None, ["elm-uuid/examples/Main"]),
     ("intpow", "d", "guide 4.3, L4", None, None, "Int ^ negative is truncated (elm-visualization's tickStep does 10 ^ -1)",
      None, ["elm-visualization/examples/PolarPlot", "elm-visualization/examples/Scatterplot"]),
     ("surrogate", "d", "guide 4.4, L9", None, None, "a surrogate literal in a dependency is a compile error (hecrj/html-parser)",

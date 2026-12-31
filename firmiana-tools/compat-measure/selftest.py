@@ -3,6 +3,7 @@
 then with a false result made by hand, which each time must be reported as a difference:
   page    the WebAssembly page is built from a source with a changed text;
   native  the native program is built from a source that prints one changed line;
+  flags   the WebAssembly page is built from a source that ignores its flags;
   js      one statement of the program's own code in Firmiana's JavaScript is changed (outside the listed patches), in a way
           the page does not show: the file comparison alone must find it.
 
@@ -42,6 +43,24 @@ main =
         { init = \\_ -> ( Debug.log "line" "first", Cmd.none ) |> (\\_ -> ( Debug.log "line" "second" |> always (), Cmd.none ))
         , update = \\_ m -> ( m, Cmd.none )
         , subscriptions = \\_ -> Sub.none
+        }
+"""
+
+
+# a page that shows its flags
+FLAGS = """module Main exposing (main)
+
+import Browser
+import Html
+
+
+main : Program Int Int ()
+main =
+    Browser.element
+        { init = \\given -> ( given, Cmd.none )
+        , update = \\_ m -> ( m, Cmd.none )
+        , subscriptions = \\_ -> Sub.none
+        , view = \\m -> Html.text ("got " ++ String.fromInt m)
         }
 """
 
@@ -96,6 +115,9 @@ def main():
            page=["differs"], native=["same"])
     expect("native: changed line", one("native", WORKER, source_tamper("native", '"second"', '"secand"')),
            native=["differs"], page=["same"])
+    expect("flags as they are", one("flags", FLAGS, None), flags=["3"], jstrace=["same"], page=["same"])
+    expect("page: flags ignored", one("noflags", FLAGS, source_tamper("page", "( given, Cmd.none )", "( 0, Cmd.none )")),
+           flags=["3"], page=["differs"])
     expect("js: changed statement", one("js", VIEW, js_tamper), js=["other"], jstrace=["same"])
     shutil.rmtree(top, ignore_errors=True)
     for name, r in bad: print(name, json.dumps(r)[:1500])
