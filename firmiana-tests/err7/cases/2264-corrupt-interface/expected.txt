@@ -1,0 +1,22 @@
+exit 1
+valid JSON
+{"type":"error","path":null,"title":"CORRUPT CACHE","message":["It looks like some of the information cached in elm-stuff/ has been corrupted.\n\nTry deleting your elm-stuff/ directory to get unstuck.\n\n",{"bold":false,"underline":true,"color":null,"string":"Note"},": This almost certainly means that a 3rd party tool (or editor plugin) is\ncausing problems your the elm-stuff/ directory. Try disabling 3rd party tools\none by one until you figure out which it is!"]}
+exit 1
++-------------------------------------------------------------------------------
+| Corrupt File: <tmp>/elm-stuff/0.19.3-firmiana/Foo.elmi
+| Error when expecting: more bytes
+|
+| Trying to continue anyway.
++-------------------------------------------------------------------------------
+
+-- CORRUPT CACHE ---------------------------------------------------------------
+
+It looks like some of the information cached in elm-stuff/ has been corrupted.
+
+Try deleting your elm-stuff/ directory to get unstuck.
+
+Note: This almost certainly means that a 3rd party tool (or editor plugin) is
+causing problems your the elm-stuff/ directory. Try disabling 3rd party tools
+one by one until you figure out which it is!
+
+no m.js

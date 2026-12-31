@@ -1009,9 +1009,43 @@ finalizeExposed writer root docsGoal exposed results =
       return $ Left $ Exit.BuildProjectProblem (Exit.BP_MissingExposed (NE.List p ps))
 
     [] ->
+      if damagedCache results [] then
+        return $ Left $ Exit.BuildProjectProblem Exit.BP_CannotLoadDependencies
+      else
       case Map.foldr addErrors [] results of
         []   -> Right <$> _goalFinish docsGoal writer results
         e:es -> return $ Left $ Exit.BuildBadModules root e es
+
+
+-- Firmiana (INTEG-42): a module was left out because a cached interface could not be read, and no module has an error that
+-- says why: elm-stuff/ is damaged. Without this test (as Elm 0.19.3) an application ends in an internal error or drops a
+-- root without a word, and a package is reported as built. Beside real errors, blocked modules are normal.
+damagedCache :: Map.Map Module.Name Result -> [RootResult] -> Bool
+damagedCache results roots =
+  (any resultBlocked (Map.elems results) || any rootBlocked roots)
+  && null (Map.foldr addErrors [] results)
+  && not (any rootFailed roots)
+
+
+resultBlocked :: Result -> Bool
+resultBlocked result =
+  case result of
+    RBlocked -> True
+    _        -> False
+
+
+rootBlocked :: RootResult -> Bool
+rootBlocked root =
+  case root of
+    ROutsideBlocked -> True
+    _               -> False
+
+
+rootFailed :: RootResult -> Bool
+rootFailed root =
+  case root of
+    ROutsideErr _ -> True
+    _             -> False
 
 
 addErrors :: Result -> [Error.Module] -> [Error.Module]
@@ -1464,6 +1498,9 @@ data Root
 
 toArtifacts :: Env -> Dependencies -> Map.Map Module.Name Result -> NE.List RootResult -> Either Exit.BuildProblem Artifacts
 toArtifacts (Env _ root _ projectType _ _ _ _) foreigns results rootResults =
+  if damagedCache results (NE.toList rootResults) then
+    Left (Exit.BuildProjectProblem Exit.BP_CannotLoadDependencies)     -- Firmiana (INTEG-42)
+  else
   case gatherProblemsOrMains results rootResults of
     Left (NE.List e es) ->
       Left (Exit.BuildBadModules root e es)

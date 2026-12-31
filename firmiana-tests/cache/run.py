@@ -8,6 +8,9 @@ writes artifacts-firmiana.dat only; a damaged or short cache file ends in a rebu
 elm/compiler issue 2367). A primed name, x', is rejected as by Elm 0.19.3, in .elm and .fmn, with Elm's report; f'a'
 stays a call.
 
+INTEG-42: a damaged interface file that blocks a module ends in the CORRUPT CACHE report and exit status 1; a native build
+repairs it.
+
 CACHE-4: d.dat and artifacts-firmiana.dat start with the build's stamp. Files of another build (the stamp rewritten: older,
 newer, none, damaged; their content and that of the other cache files replaced by garbage, so that decoding any would show)
 are compiled again without a message and the stamp is written; a build killed at several times, files another build keeps
@@ -190,6 +193,113 @@ def damage(r):
             code, text = r.make(r.firmiana)
             check("damage: %s cut to %d bytes: no hang, no crash" % (name, size),
                   bool(found) and code in (0, 1), "found %d, exit %s\n%s" % (len(found), code, text))
+
+
+# INTEG-42: a damaged interface file ---------------------------------------------------------------------------------
+
+PROGRAM = """
+main : Program () () ()
+main =
+    Platform.worker { init = \\_ -> ( (), Cmd.none ), update = \\_ m -> ( m, Cmd.none ), subscriptions = \\_ -> Sub.none }
+"""
+FOO = "module Foo exposing (x)\n\n\nx : Int\nx =\n    1\n"
+MID = "module Mid exposing (y)\n\nimport Foo\n\n\ny : Int\ny =\n    Foo.x\n"
+MAIN = "module %s exposing (main)\n\nimport %s\n\n\nz : Int\nz =\n    %s\n\n" + PROGRAM
+ALONE = "module Main exposing (main)\n\n" + PROGRAM
+PACKAGE = ('{"type":"package","name":"author/project","summary":"s","license":"BSD-3-Clause","version":"1.0.0",'
+           '"exposed-modules":["A"],"elm-version":"0.19.0 <= v < 0.20.0",'
+           '"dependencies":{"elm/core":"1.0.0 <= v < 2.0.0"},"test-dependencies":{}}')
+EXPOSED = "module A exposing (y)\n\n{-| A\n\n@docs y\n\n-}\n\nimport B\n\n\n{-| y -}\ny : Int\ny =\n    B.x\n"
+
+
+def blocked(r):
+    """a module whose interface file is damaged and that is not compiled again blocks its importers: the CORRUPT CACHE
+    report and exit status 1 (before: an internal error, a root missing without a word, or "Success!" for a package)"""
+    r.reset()
+    proj = os.path.join(r.work, "blocked")
+    env = dict(os.environ, ELM_HOME=r.home, FIRMIANA_HOME=r.home)
+
+    def new(files):
+        shutil.rmtree(proj, ignore_errors=True)
+        for name, text in files.items():
+            os.makedirs(os.path.dirname(os.path.join(proj, name)), exist_ok=True)
+            with open(os.path.join(proj, name), "w") as f:
+                f.write(text)
+        if "elm.json" not in files:
+            shutil.copy(os.path.join(HERE, "elm.json"), proj)
+
+    def make(*args):
+        try:
+            p = timed("make", [r.firmiana, "make"] + list(args), cwd=proj, env=env, stdout=subprocess.PIPE,
+                      stderr=subprocess.STDOUT)
+        except subprocess.TimeoutExpired:
+            return None, "time out after %d s" % TIMEOUT
+        return p.returncode, p.stdout.decode("utf-8", "replace")
+
+    def empty(name):
+        found = glob.glob(os.path.join(proj, "elm-stuff", "**", name), recursive=True)
+        for p in found:
+            os.truncate(p, 0)
+        return len(found) == 1
+
+    def edit(name):
+        with open(os.path.join(proj, name), "a") as f:
+            f.write("\n")
+
+    def case(name, files, args, damaged, edited=None, output=None):
+        new(files)
+        first = make(*[a for a in args if not a.startswith("--docs")])
+        ok = first[0] == 0 and empty(damaged)
+        check("blocked, %s: first build" % name, ok, first[1])
+        if edited:
+            edit(edited)
+        for i in (1, 2):
+            if output and os.path.exists(os.path.join(proj, output)):
+                os.remove(os.path.join(proj, output))
+            code, text = make(*args)
+            left = output and os.path.exists(os.path.join(proj, output))
+            check("blocked, %s: build %d reports CORRUPT CACHE, exit 1" % (name, i),
+                  code == 1 and "-- CORRUPT CACHE" in text and "Success" not in text and "compiler bug" not in text and not left,
+                  "exit %s%s\n%s" % (code, ", %s written" % output if left else "", text))
+
+    foo = {"src/Foo.elm": FOO}
+    app = dict(foo, **{"src/Main.elm": MAIN % ("Main", "Foo", "Foo.x")})
+    case("a root", app, ["src/Main.elm", "--output=out.js"], "Foo.elmi", edited="src/Main.elm", output="out.js")
+    middle = dict(foo, **{"src/Mid.elm": MID, "src/Main.elm": MAIN % ("Main", "Mid", "Mid.y")})
+    case("a module in the middle", middle, ["src/Main.elm", "--output=out.js"], "Foo.elmi", edited="src/Mid.elm",
+         output="out.js")
+    outside = dict(foo, **{"ext/Main.elm": MAIN % ("Main", "Foo", "Foo.x")})
+    case("a root outside the source directories", outside, ["ext/Main.elm", "--output=out.js"], "Foo.elmi",
+         output="out.js")
+    two = dict(foo, **{"src/Main.elm": ALONE, "ext/Other.elm": MAIN % ("Other", "Foo", "Foo.x")})
+    case("the second of two roots", two, ["src/Main.elm", "ext/Other.elm", "--output=out.js"], "Foo.elmi", output="out.js")
+    package = {"elm.json": PACKAGE, "src/A.elm": EXPOSED, "src/B.elm": "module B exposing (x)\n\n\nx : Int\nx =\n    1\n"}
+    case("a package", package, [], "B.elmi", edited="src/A.elm")
+    case("a package's docs", package, ["--docs=docs.json"], "B.elmi", output="docs.json")
+
+    # beside an error of its own, a blocked module is left to that error's report
+    new(dict(middle, **{"src/Bad.elm": "module Bad exposing (b)\n\n\nb : Int\nb =\n    2\n",
+                        "src/Main.elm": MAIN % ("Main", "Bad\nimport Mid", "Mid.y + Bad.b")}))
+    first = make("src/Main.elm", "--output=out.js")
+    damaged = empty("Foo.elmi")
+    edit("src/Mid.elm")
+    with open(os.path.join(proj, "src", "Bad.elm"), "a") as f:
+        f.write("\n\nc : Int\nc =\n    \"c\"\n")
+    code, text = make("src/Main.elm", "--output=out.js")
+    check("blocked, beside a type error: the type error alone", first[0] == 0 and damaged and code == 1
+          and "-- TYPE MISMATCH" in text and "CORRUPT CACHE" not in text, "exit %s\n%s" % (code, text))
+
+    # a build to C compiles every module again: it repairs the file and succeeds
+    new(app)
+    first = make("src/Main.elm", "--output=prog")
+    damaged = empty("Foo.elmi")
+    edit("src/Main.elm")
+    if first[0] == 0:
+        os.remove(os.path.join(proj, "prog"))
+    code, text = make("src/Main.elm", "--output=prog")
+    check("blocked: a native build recovers", first[0] == 0 and damaged and code == 0
+          and os.path.exists(os.path.join(proj, "prog")) and "CORRUPT CACHE" not in text,
+          "exit %s\n%s\n%s" % (code, first[1], text))
 
 
 # CACHE-4 ------------------------------------------------------------------------------------------------------------
@@ -621,6 +731,7 @@ def main():
         order(r, "elm first", ["elm", "firmiana"])
         order(r, "alternating", ["firmiana", "elm", "firmiana", "elm", "firmiana"])
         damage(r)
+        blocked(r)
         stamps(r, os.path.abspath(args.old) if args.old else None)
         primes(r)
     finally:
