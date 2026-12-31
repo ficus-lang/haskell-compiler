@@ -77,6 +77,8 @@ const dom = new JSDOM(mode === "page" ? fs.readFileSync(file, "utf8") : '<!DOCTY
                       { runScripts: "outside-only", virtualConsole, ...(script.url ? { url: script.url } : {}) });
 const w = dom.window;
 install(w);
+// COMPAT-sort: "blobUrls": true gives the window the URL.createObjectURL that jsdom lacks (File.Download)
+if (script.blobUrls) { w.URL.createObjectURL = () => "blob:drive"; w.URL.revokeObjectURL = () => {}; }
 // R2 #3: "blurOnRemove": true emulates Chrome, which blurs the focused element synchronously when a DOM change removes it (jsdom does
 // not): removeChild and replaceChild first call blur() on the focused element inside the node that goes (blur and focusout run there)
 if (script.blurOnRemove) {
