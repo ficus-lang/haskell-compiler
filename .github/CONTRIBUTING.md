@@ -7,13 +7,15 @@ Firmiana is not released yet. Please open an issue before starting a large chang
 With GHC 9.10.3, cabal 3.16 and zlib, in the repository's folder:
 
 ```sh
-cabal -j1 build exe:fmn --ghc-options="+RTS -M6g -RTS"
+cabal -j1 build exe:fmn --ghc-options="+RTS -M5g -RTS"
 FMN=$(cabal list-bin exe:fmn)
 ```
 
+A machine with 8 GB of memory is enough. On 8 threads the compiler builds in about 4 minutes, using at most 4.7 GiB of memory. The first build also compiles the libraries it depends on, which takes about 7 minutes more and 1.1 GiB.
+
 ## Tests
 
-From a plain clone, in about an hour on 16 threads, with 8 GB of memory:
+From a plain clone, on a machine with 8 GB of memory, in about an hour on 16 threads and **[time on 8 threads: not yet measured]** on 8:
 
 ```sh
 bash firmiana-tests/gates.sh --level1
