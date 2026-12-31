@@ -511,13 +511,87 @@ ann-nbody runs=10
 ann-fannkuch runs=10
 ann-spectral runs=10
 
-[compile]    # 38 rows, about 45 min timed (estimate), and about 30 min untimed before it (HIE files, translation, one check build of each row); compileset.py: the compiler itself, time to C apart from the C compiler, cold builds; dev rows: --dev C and its C compiler; spa, elmc: two corpus apps to JavaScript by elm0193, BIN and PINNED, clean and after touching one module
+[compile]    # 39 rows, about 45 min timed (estimate), and about 30 min untimed before it (HIE files, translation, one check build of each row); compileset.py: the compiler itself, time to C apart from the C compiler, cold builds; dev rows: --dev C and its C compiler; spa, elmc: two corpus apps to JavaScript by elm0193, BIN and PINNED, clean and after touching one module
 compile-test1 runs=5
 compile-dx0 runs=5
 compile-spa runs=5
 compile-elmc runs=5
-compile-self runs=3 timeout=1800   # about 100 s to C each compiler; gcc -O1 160 s, clang 220 s (SELF-PROF)
+compile-self runs=3 timeout=1800   # about 100 s to C each compiler; gcc -O1 one file 160 s, clang one file 220 s (SELF-PROF); gcc and clang -O2 in parts not yet timed
 
 [layouts]    # 2 rows, about 1 min (the form of a row over 6 code layouts; layouts.py)
 clbg-spectral-norm-firmiana@1 runs=10 layouts=6   # 1.37 s
 clbg-spectral-norm-c@1 runs=10 layouts=6   # 0.8 s
+
+[redo]    # 37 rows, about 42 min timed (BENCH-SET5-REDO, -NONET): the wrong and the noisy rows of BENCH-SET5, the Gourdon rows at 1 thread that it did not time again, the cold compile rows again without a network (nonet.py), and rbtree without reuse across calls (variant.py); job benchtime-redo, results in benchtime-redo/
+clbg-binary-trees-firmiana@1 runs=10 layouts=24   # 2.1 s
+clbg-binary-trees-firmiana@8 runs=10 layouts=24   # 0.52 s
+clbg-binary-trees-c@1 runs=10 layouts=24   # 1.9 s; BENCH-SET5 timed our program here
+clbg-binary-trees-c@8 runs=10 layouts=24   # 0.5 s
+clbg-binary-trees-rust@1 runs=10   # 1.45 s
+clbg-binary-trees-rust@8 runs=10   # 0.35 s
+clbg-reverse-complement-firmiana@1 runs=10   # 4 s
+clbg-reverse-complement-firmiana@8 runs=10   # 4 s
+clbg-reverse-complement-c@1 runs=10   # 0.59 s
+clbg-reverse-complement-c@8 runs=10   # 0.51 s
+clbg-reverse-complement-rust-safe@1 runs=10   # 0.96 s
+clbg-reverse-complement-rust-safe@8 runs=10   # 0.74 s
+morphic-rbtree-firmiana runs=10 layouts=24   # 0.45 s
+morphic-rbtree-koka runs=10   # 0.37 s
+morphic-rbtree-noreusecall-firmiana runs=10 layouts=24   # 0.45 s; FIRMIANA_NO_REUSE_CALL=1
+count-1e16-plan-firmiana@1 runs=10 layouts=24   # 3.6 s
+count-1e16-rust-safe@1 runs=10   # 3.6 s
+count-1e17-plan-firmiana@1 runs=10 layouts=6   # 15 s; 6 layouts, as the page sieve 1e11 at 1 thread
+count-1e17-rust-safe@1 runs=10   # 15 s
+ann-nbody-elm-js runs=10   # 3 s
+ann-nbody-firmiana-js runs=10   # 3 s
+ann-nbody-firmiana-wasm runs=10   # 0.5 s
+compile-test1-haskell runs=5
+compile-test1-selfhost runs=5
+compile-dx0-hello-haskell runs=10
+compile-dx0-hello-selfhost runs=10   # noisy in BENCH-SET5
+compile-dx0-hello-gcc runs=10   # noisy in BENCH-SET5
+compile-spa-elm-clean runs=5
+compile-spa-haskell-clean runs=5
+compile-spa-selfhost-clean runs=5
+compile-elmc-elm-clean runs=5
+compile-elmc-haskell-clean runs=5
+compile-elmc-selfhost-clean runs=10   # noisy in BENCH-SET5
+compile-self-haskell runs=3 timeout=1800
+compile-self-selfhost runs=5 timeout=1800   # noisy in BENCH-SET5
+compile-self-gcc runs=5 timeout=1800   # noisy in BENCH-SET5
+compile-self-clang runs=5 timeout=1800   # noisy in BENCH-SET5
+[roc]    # 34 rows (BENCH-ROC): Roc beside Firmiana, every row at one thread, so that each pair is timed in one night; Roc cannot target x86-64-v2 (Firmiana's level): the -roc rows are x86-64 baseline, -roc-native the native CPU, -roc-nightly the nightly of 28 December at the baseline; job benchtime-roc
+morphic-rbtree-firmiana runs=10 layouts=24
+morphic-rbtree-roc runs=10
+morphic-rbtree-roc-native runs=10
+morphic-rbtree-roc-nightly runs=10
+morphic-rbtree-bi runs=10
+morphic-rbtree-koka runs=10
+morphic-deriv-firmiana runs=10 layouts=24
+morphic-deriv-roc runs=10
+morphic-deriv-roc-native runs=10
+morphic-deriv-roc-nightly runs=10
+morphic-deriv-bi runs=10
+morphic-deriv-koka runs=10
+morphic-parse_json-firmiana runs=10 layouts=24
+morphic-parse_json-roc runs=10
+morphic-parse_json-roc-native runs=10
+morphic-parse_json-roc-nightly runs=10
+morphic-parse_json-bi runs=10
+morphic-parse_json-adapted-firmiana runs=10 layouts=24
+morphic-parse_json-adapted-roc runs=10
+morphic-parse_json-adapted-roc-native runs=10
+morphic-parse_json-adapted-roc-nightly runs=10
+json-comb-firmiana runs=10 layouts=6
+json-comb-roc runs=10
+json-comb-roc-native runs=10
+json-comb-roc-nightly runs=10
+pagesieve-1e10-firmianahs@1 runs=10 layouts=6
+pagesieve-1e10-roc@1 runs=10
+pagesieve-1e10-roc-native@1 runs=10
+pagesieve-1e11-firmianahs@1 runs=5 layouts=6
+pagesieve-1e11-roc@1 runs=5
+pagesieve-1e11-roc-native@1 runs=5
+count-1e16-plan-firmiana@1 runs=10 layouts=24
+count-1e16-roc@1 runs=10
+count-1e16-roc-native@1 runs=10

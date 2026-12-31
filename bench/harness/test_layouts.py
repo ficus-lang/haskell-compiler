@@ -50,9 +50,9 @@ class Layouts(unittest.TestCase):
             exes = layouts.firmiana_layouts(src, "p", 3, os.path.join(tmp, "p"), run)
             cases, out, md = (os.path.join(tmp, n) for n in ("c.json", "r.json", "r.md"))
             with open(cases, "w") as f:
-                json.dump([{"name": "p", "cmd": ["p"], "exes": exes, "expect": "2\n", "runs": 4},
+                json.dump([{"name": "p", "cmd": [exes[0]], "exes": exes, "expect": "2\n", "runs": 4},
                            {"name": "q", "cmd": [exes[0]], "runs": 2, "prepare": ["true"]},
-                           {"name": "k", "cmd": ["k"], "exes": exes, "expect": "2\n", "metric": "kernel", "runs": 3}], f)
+                           {"name": "k", "cmd": [exes[0]], "exes": exes, "expect": "2\n", "metric": "kernel", "runs": 3}], f)
             subprocess.run([sys.executable, "-B", os.path.join(HERE, "run.py"), "--cases", cases, "--no-load-check",
                             "--json", out, "--md", md], check=True, capture_output=True)
             with open(out) as f:

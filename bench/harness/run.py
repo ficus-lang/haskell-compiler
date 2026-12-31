@@ -16,6 +16,9 @@ A cases file is a JSON list of objects:
     metric               "kernel": time the program's kernel, not the process (kernel.py): the median,
                          min, max, spread and noisy status are of it, the wall time is recorded beside it
     label                a remark for the reader, shown after the name in the table
+    jobs                 processes the command runs side by side: the noise limit is that of as many threads
+    peak_file            a file the command writes its peak memory in MB to (all its processes together): the row's peak
+                         in place of the largest process (ccdivided.py)
     runs, timeout        this case's number of runs and seconds per run, instead of --runs and --timeout
     cpus [..]            pin the runs to these CPUs (a case with threads is pinned by threads.py)
     prepare [...]        a command run before every run, outside the timing (a fresh folder for a build)
@@ -27,6 +30,10 @@ stdout goes to a file in TMPDIR, which is compared after the run and removed.
 Each program is run --runs times. Recorded per program: median, min and max wall time (ms), spread
 ((max - min) / median), peak RSS (/usr/bin/time -v), 1 minute load before and after. Every run must
 exit 0 and print the same output (and the expected one, when given).
+
+A row of a reference program gets "reference": versions, flags and sha8 from references.json; a binary (or the tool of a
+program built in each run) whose sha8 differs gives the row "note": "reference changed". The environment has the version
+text and commit of --firmiana, and the clang of the rows (the one on PATH too, "clang_path", when a row uses it).
 
 The load is checked once, before the first program: above --max-load (0.5) nothing is timed and the
 exit status is 3. Later programs see the load of the earlier ones, so read their "load before" with
@@ -40,6 +47,9 @@ clean runs only; every run is in the JSON ("samples"). /proc/stat counts in tick
 than NOISE_TICKS ticks is never noisy: below 0.4 s the check is coarser than 5%. A program with no
 clean run has status "noisy" and no median; that does not change the exit status.
 
+--warmup: before the first program, untimed CPU work until its speed is steady (warmup.py); its chunk times go to
+environment.warmup of the JSON. gate.py asks for it: its sets start on a machine that was just waited idle.
+
 --no-load-check: the caller has waited for a quiet machine (gate.py, quiet.sh); the noise check of each
 run stays.
 
@@ -52,20 +62,26 @@ JSON, cpu_ms of each run in "samples".
 --dry: no load check, one run per program, NO times recorded (RSS and the output check only).
 
 Wall time is taken around /usr/bin/time, so it includes that process's start (under 1 ms).
-Exit status: 0 all ok, 1 a program failed, 2 usage, 3 load too high.
+Every row has bin_sha8 in the JSON, the sha8 of each binary it times (binguard.py). Two rows of different programs that
+run the same compiled bytes stop the run before anything is timed.
+Exit status: 0 all ok, 1 a program failed, 2 usage or such a pair of rows, 3 load too high.
 """
 import argparse, datetime, filecmp, hashlib, json, os, platform, resource, shutil, signal, statistics, subprocess, sys, tempfile, time
 
+import binguard
 import kernel
 import layouts
 import noise
+import references
 import threads
+import warmup
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORK_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))   # the workspace: bin/
 GNU_TIME = "/usr/bin/time"
 RSS_KEY = "Maximum resident set size (kbytes):"
 CPU_KEY = "Percent of CPU this job got:"
+CLANG = "/usr/bin/clang-23"     # the clang of the rows (compileset.py)
 TICK = 1.0 / os.sysconf("SC_CLK_TCK")
 NOISE_TICKS = noise.NOISE_TICKS
 
@@ -94,14 +110,17 @@ def sha8(path):
         return hashlib.sha256(f.read()).hexdigest()[:8]
 
 
-def environment(firmiana, node=False):
+def environment(firmiana, node=False, path_clang=False):
+    """path_clang: a row (a development build) uses the clang that is on PATH; it is recorded beside CLANG"""
     return {
         "date": datetime.datetime.now().isoformat(timespec="seconds"),
         "cpu": cpu_model(), "logical_cpus": os.cpu_count(), "kernel": platform.release(),
-        "gcc": version(["gcc", "--version"]), "clang": version(["clang", "--version"]),
+        "gcc": version(["gcc", "--version"]), "clang": version([CLANG, "--version"]),
+        **({"clang_path": version(["clang", "--version"])} if path_clang else {}),
         "tcc": version(["tcc", "-v"]),
         **({"node": version(["node", "--version"])} if node else {}),
-        "firmiana": {"path": os.path.realpath(firmiana), "sha8": sha8(firmiana)},
+        "firmiana": {"path": os.path.realpath(firmiana), "sha8": sha8(firmiana),
+                     **references.compiler(firmiana, WORK_ROOT)},
     }
 
 
@@ -134,6 +153,9 @@ def run_once(case, meas, outpath, timeout):
         env[kernel.PROFILE_VAR] = meas + ".prof"
         if os.path.exists(meas + ".prof"):
             os.remove(meas + ".prof")
+    peak_file = case.get("peak_file")
+    if peak_file and os.path.exists(peak_file):
+        os.remove(peak_file)
     stdin = open(case.get("stdin") or os.devnull, "rb")
     stdout = open(outpath, "wb")
     busy0, own0, child0 = busy_seconds(), own_seconds(), child_seconds()
@@ -160,6 +182,12 @@ def run_once(case, meas, outpath, timeout):
         lines = [l.strip() for l in f]
     rss = next(int(l.split(":", 1)[1]) for l in lines if l.startswith(RSS_KEY))
     cpu = next(int(l.split(":", 1)[1].strip().rstrip("%").replace("?", "0")) for l in lines if l.startswith(CPU_KEY))
+    if peak_file:
+        try:
+            with open(peak_file) as f:
+                rss = int(f.read()) * 1024
+        except (OSError, ValueError) as e:
+            raise Failed("no peak memory from the command: %s" % e)
     try:
         inner = kernel.read(meas + ".prof", err) if timed_kernel else None
     except ValueError as e:
@@ -190,13 +218,25 @@ def check_output(case, outpath):
     return file_hash(outpath)
 
 
+def add_reference(res, case, table, ref):
+    """the reference build of a row (references.json) into the row"""
+    entry = references.lookup(table, case["name"], case["cmd"][0], ref, WORK_ROOT)
+    if entry:
+        res["reference"] = entry
+        if entry.get("changed"):
+            res["note"] = references.CHANGED
+
+
 def measure(case, a, meas):
     res = {"name": case["name"], "cmd": case["cmd"], "status": "ok", "runs": 0}
     for key in ("metric", "label"):
         if key in case:
             res[key] = case[key]
+    add_reference(res, case, a.table, a.ref)
+    if "bin_sha8" in case:
+        res["bin_sha8"] = case["bin_sha8"]
     samples, rss, cpu, times, first = [], [], [], [], None
-    limit = noise.limit_pct(a.noise, case.get("threads"))
+    limit = noise.limit_pct(a.noise, case.get("threads") or case.get("jobs"))
     if "threads" in case:
         res["threads"] = case["threads"]
     outpath = meas + ".out"
@@ -266,7 +306,7 @@ def measure(case, a, meas):
 def expand(cases, dirname, ref):
     """one run case per thread count, placeholders filled in"""
     known = {"name", "cmd", "expect", "expect_file", "stdin", "env", "lang", "threads", "pool_min", "metric", "label", "runs", "timeout",
-             "cpus", "prepare", "layouts", "exes"}
+             "cpus", "prepare", "layouts", "exes", "jobs", "peak_file"}
     out = []
     for case in cases:
         if set(case) - known:
@@ -341,6 +381,7 @@ def main():
     ap.add_argument("--timeout", type=float, default=600, help="seconds, per run")
     ap.add_argument("--dry", action="store_true")
     ap.add_argument("--no-load-check", action="store_true")
+    ap.add_argument("--warmup", action="store_true", help="untimed CPU work before the first run, until steady (warmup.py)")
     ap.add_argument("--firmiana", default=os.path.join(WORK_ROOT, "bin", "elmficHead"), help="recorded, not run")
     ap.add_argument("--json", help="write the measurements here")
     ap.add_argument("--md", help="write the table here (default: stdout)")
@@ -362,7 +403,13 @@ def main():
         cases = [c for c in cases if any(w in c["name"] for w in a.only.split(","))]
         if not cases:
             ap.error("--only matches no case")
+    same = binguard.check(cases)     # before anything is timed: a row never runs another program's binary
+    if same:
+        for text in same:
+            print("FAIL " + text)
+        return 2
 
+    a.table = references.load()
     load = os.getloadavg()[0]
     if not (a.dry or a.no_load_check) and load > a.max_load:
         print("bench: load %.2f is above %.2f, nothing timed (--dry checks without timing)" % (load, a.max_load),
@@ -371,8 +418,12 @@ def main():
 
     with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR") or os.environ.get("CLAUDE_CODE_TMPDIR")) as tmp:
         meas = os.path.join(tmp, "time.txt")
-        doc = {"dry": a.dry, "environment": environment(a.firmiana, any(os.path.basename(c["cmd"][0]) == "node" for c in cases)),
+        doc = {"dry": a.dry, "environment": environment(a.firmiana, any(os.path.basename(c["cmd"][0]) == "node" for c in cases),
+                                                any("clang" in c["cmd"][1:] for c in cases)),
                "programs": []}
+        if a.warmup and not a.dry:
+            doc["environment"]["warmup"] = warmup.warm()
+            print(warmup.line(doc["environment"]["warmup"]), flush=True)
         for c in cases:
             doc["programs"].append(measure(c, a, meas))
             write_results(a, doc)

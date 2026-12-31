@@ -5,8 +5,10 @@ one module.
 The corpus is not changed: every run works on a copy, whose elm.json says elm-version 0.19.3 (the apps say 0.19.1,
 which the compilers refuse). clean: no elm-stuff, and a package home without compiled artifacts, so the packages are
 compiled too. touch: before the timed build, untimed, a full build by the same compiler and then a new modification
-time on one module."""
+time on one module. No build has a network (nonet.py)."""
 import json, os, re, shutil
+
+import nonet
 
 APPS = {  # case: (corpus folder, entry, module that is touched)
     "spa": ("elm-spa-example-master", "src/Main.elm", "src/Route.elm"),
@@ -39,15 +41,15 @@ def rows(cs, out, compiler, name, case, fails):
         for kind in ("clean", "touch"):
             row = "compile-%s-%s-%s" % (name, who, kind)
             run = os.path.join(out, "runs", row)
-            env = {"ELM_HOME": os.path.join(run, "home")}
+            env = dict(nonet.ENV, ELM_HOME=os.path.join(run, "home"))
             make = [exe, "make", entry, "--output=out.js"]
-            extra = {"build": make, "env": env, "touch": touched} if kind == "touch" else {}
+            extra = {"build": nonet.PREFIX + make, "env": env, "touch": touched} if kind == "touch" else {}
             run, prepare = cs.spec(out, row, proj, home, extra)
             product = os.path.join(out, row + ".js")
             built = []
             def build():
                 cs.sh(prepare, limit=case["timeout"])
-                said = cs.sh(make, os.path.join(run, "project"), cs.clean_env(env), case["timeout"])
+                said = cs.sh(nonet.PREFIX + make, os.path.join(run, "project"), cs.clean_env(env), case["timeout"])
                 m = BUILT.search(said)
                 if not m:
                     raise cs.Failed("no count of compiled modules in: %s" % said[-300:])
@@ -69,7 +71,7 @@ def rows(cs, out, compiler, name, case, fails):
             res.append({"name": row, "runs": case["runs"], "timeout": case["timeout"], "expect": "ok\n",
                         "prepare": prepare, "env": env,
                         "label": "to JavaScript, no --optimize; %s; modules compiled: %s; %s, sha8 %s; %s, entry %s, elm-version set to "
-                                 "0.19.3 in the copy; JS %s" % (what, built[0], os.path.basename(exe),
-                                                              cs.sha8(os.path.realpath(exe)), folder, entry, same),
-                        "cmd": ["sh", "-c", cs.SCRIPT, os.path.join(run, "project"), "out.js"] + make})
+                                 "0.19.3 in the copy; JS %s; %s" % (what, built[0], os.path.basename(exe),
+                                                              cs.sha8(os.path.realpath(exe)), folder, entry, same, nonet.LABEL),
+                        "cmd": ["sh", "-c", nonet.SCRIPT, os.path.join(run, "project"), "out.js"] + make})
     return res

@@ -5,12 +5,12 @@
       every Firmiana program of gourdon.json, bench/clbg/cases.json and bench/morphic/cases.json is built and
       run dry (run.py --dry) at a small size against a committed expected output, once per mode (and per
       thread count). Needs nothing under the workspace's bench/ref.
-  gate.py benchtime --elm B --work DIR --results DIR [--logs GATE_LOGS] [--script GATES_SH] [--dry]
+  gate.py benchtime --elm B --work DIR --results DIR [--logs GATE_LOGS] [--script GATES_SH] [--dry] [--rows a,b]
       time one set of benchtime.txt: build every program of the set, wait until the machine is quiet
       (quiet.sh, whose lines are printed), run.py, results in DIR/<job>/ (the job: the last part of
       GATE_LOGS). The set is that of --set, else of the job name benchtime-<set> (nq/submit.sh passes a
       step nothing else). Rows named ann-* (the set [js]) and compile-* ([compile]) are made by jsset.py and
-      compileset.py; `layouts=K` times a Firmiana or clbg C row over K code layouts (layouts.py). A machine that does not get quiet prints SKIPPED-noisy and exits 0.
+      compileset.py, a whole group or one case of it (pick.py); --rows takes only those rows of the set (dry-set5.sh); `layouts=K` times a Firmiana or clbg C row over K code layouts (layouts.py). A machine that does not get quiet prints SKIPPED-noisy and exits 0.
       Needs bench/ref (C references, Morphic, Koka). Refuses to time inside a run with other gate steps.
 """
 import argparse, datetime, importlib.util, json, os, re, shutil, subprocess, sys, tempfile
@@ -21,8 +21,14 @@ REPO = os.path.dirname(BENCH)
 WORK = os.path.dirname(REPO)
 sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
+import fmnflags
 import layouts
+import pick
 import rowfail
+import variant
+
+sys.path.insert(0, os.path.join(BENCH, "morphic"))
+import roc     # where the programs of a Morphic case and of json-comb live, and which case a row belongs to
 
 # rows that a script of their own builds: name prefix -> (script, seconds)
 MADE = {"ann-": ("jsset.py", 3600), "compile-": ("compileset.py", 7200)}
@@ -102,15 +108,16 @@ def build(suite, prog, elm, out):
         if src is None:
             raise Broken("no source for the Gourdon program %s (gate.py)" % prog)
         capped([elm, "make", "src/%s.fmn" % src, "--output=%s.c" % exe], 900, os.path.join(BENCH, where))
-        capped(["gcc", "-std=c99", "-O2", "-mpopcnt", "-ffp-contract=off", exe + ".c", "-o", exe, "-lm", "-lpthread"], 900)
+        capped(["gcc"] + fmnflags.optimized("gcc") + [exe + ".c", "-o", exe, "-lm", "-lpthread"], 900)
     else:
         name = prog if suite == "clbg" else prog[:-len("-firmiana")]
-        capped([elm, "make", "src/Main.fmn", "--optimize", "--output=" + exe], 900, os.path.join(BENCH, suite, name))
+        where = roc.firmiana_dir(name) if suite == "morphic" else os.path.join(BENCH, suite, name)
+        capped([elm, "make", "src/Main.fmn", "--optimize", "--output=" + exe], 900, where)
 
 
 def made_cases(names, elm, out, failed):
     """{row name of benchtime.txt: [cases]} of the rows that jsset.py and compileset.py build; the rows that a script
-    left out are added to `failed` (rowfail.py)"""
+    left out are added to `failed` (rowfail.py). A name is a group or one case of it (pick.py)."""
     res = {}
     for prefix, (script, limit) in MADE.items():
         wanted = [n for n in names if n.startswith(prefix)]
@@ -118,10 +125,11 @@ def made_cases(names, elm, out, failed):
             continue
         work = os.path.join(out, script[:-3])
         capped([sys.executable, "-B", os.path.join(HERE, script), "--dir", work, "--compiler", elm, "--only",
-                ",".join(wanted)], limit)
+                ",".join(dict.fromkeys(pick.group(n) for n in wanted))], limit)
         with open(os.path.join(work, "cases.json")) as f:
-            res.update(json.load(f))
-        failed += rowfail.read(work)
+            lines, bad = pick.lines(wanted, json.load(f), rowfail.read(work))
+        res.update(lines)
+        failed += bad
     return res
 
 
@@ -132,13 +140,16 @@ def c_file(suite, prog, out):
     if suite not in ("clbg", "morphic"):
         raise Broken("%s: no layouts for the suite %s" % (prog, suite))
     name = prog if suite == "clbg" else prog[:-len("-firmiana")]
-    return os.path.join(BENCH, suite, name, "elm-stuff", "firmiana-native", prog + ".c")
+    where = roc.firmiana_dir(name) if suite == "morphic" else os.path.join(BENCH, suite, name)
+    return os.path.join(where, "elm-stuff", "firmiana-native", prog + ".c")
 
 
 def layout_exes(suite, case, k, out):
     """the k binaries of a Firmiana case, or of a C reference of clbg"""
     prog = os.path.basename(case["cmd"][0])
-    stem = os.path.join(out, "layouts-" + prog)
+    # suite and language: the C reference and our program are both called binary-trees (BENCH-SET5 timed ours for C)
+    lang = "firmiana" if is_firmiana(suite, case) else case.get("lang")
+    stem = os.path.join(out, "layouts-%s-%s-%s" % (suite, lang, prog))
     if os.path.exists("%s.%d" % (stem, k - 1)):
         return ["%s.%d" % (stem, i) for i in range(k)]
     run = lambda cmd: capped(cmd, 900)
@@ -261,6 +272,18 @@ def wait_quiet(logs):
     return p.returncode, last
 
 
+def only(rows, wanted):
+    """the lines of a set whose name, with or without @threads, is in the comma list `wanted`"""
+    if not wanted:
+        return rows
+    names = set(wanted.split(","))
+    res = [r for r in rows if r[0] in names or "%s@%s" % (r[0], r[1]) in names]
+    unknown = names - {r[0] for r in res} - {"%s@%s" % (r[0], r[1]) for r in res}
+    if unknown:
+        raise Broken("--rows: not in the set: %s" % ", ".join(sorted(unknown)))
+    return res
+
+
 def benchtime(a, out):
     if a.script:
         with open(a.script) as f:
@@ -272,7 +295,7 @@ def benchtime(a, out):
     job = os.path.basename(a.logs.rstrip("/")) if a.logs else ""
     wanted = a.set or (job[len("benchtime-"):] if job.startswith("benchtime-") else "")
     cases, morphic = [], []
-    rows = selection(wanted)
+    rows = only(selection(wanted), getattr(a, "rows", None))
     unbuilt = []
     made = made_cases([name for name, _, _ in rows], a.elm, out, unbuilt)
     for row, what in unbuilt:
@@ -280,6 +303,10 @@ def benchtime(a, out):
     for name, n, opts in rows:
         if name in made:     # the file's runs and timeout hold, else the generator's
             cases += [dict(c, **opts) for c in made[name]]
+            continue
+        if name in variant.ROWS:
+            cases.append(variant.case(name, by_name, opts, a.elm, out, BENCH, lambda c, d: capped(c, 900, d)))
+            morphic.append(variant.ROWS[name][0][len("morphic-"):-len("-firmiana")])     # its input and expected output
             continue
         if name not in by_name:
             raise Broken("benchtime.txt: no case %s" % name)
@@ -289,7 +316,7 @@ def benchtime(a, out):
             case["threads"] = [int(n)]
         if suite == "morphic":
             case["metric"] = "kernel"
-            morphic.append(name[len("morphic-"):].rsplit("-", 1)[0])
+            morphic.append(roc.program_of_row(name))
         elif suite == "tasks":
             build_task(program_of(case), a.elm, out)
         elif case["cmd"][0].startswith("{dir}/"):
@@ -299,7 +326,7 @@ def benchtime(a, out):
         capped([sys.executable, "-B", os.path.join(BENCH, "morphic", "build.py"), "--dir", out, "--only",
                 ",".join(dict.fromkeys(morphic)), "--compiler", a.elm, "--ref", os.path.join(WORK, "bench", "ref")], 3600)
     for case in cases:
-        if "layouts" in case:
+        if "layouts" in case and "exes" not in case:
             case["exes"] = layout_exes(by_name[case["name"]][0], case, case["layouts"], out)
     print("benchtime: set %s, %d cases, all programs built" % (wanted, len(cases)), flush=True)
     if not a.dry:
@@ -309,10 +336,10 @@ def benchtime(a, out):
             return 0
     dest = os.path.join(a.results, job or "manual-" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S"))
     os.makedirs(dest, exist_ok=True)
-    rc, text = harness(cases, out, ["--firmiana", a.elm, "--no-load-check", "--json", os.path.join(dest, "benchtime.json"),
+    rc, text = harness(cases, out, ["--firmiana", a.elm, "--no-load-check", "--warmup", "--json", os.path.join(dest, "benchtime.json"),
                                     "--md", os.path.join(dest, "benchtime.md")] + (["--dry"] if a.dry else []), 10800)
     for line in text.splitlines():
-        if line.startswith("FAIL"):
+        if line.startswith(("FAIL", "warm-up:")):
             print(line)
     m = re.search(r"^bench: (\d+) programs, (\d+) failed", text, re.M)
     if not m:
@@ -321,6 +348,7 @@ def benchtime(a, out):
     ran, failed = int(m.group(1)), int(m.group(2))
     with open(os.path.join(dest, "benchtime.json")) as f:
         noisy = sum(r["status"] == "noisy" for r in json.load(f)["programs"])
+    rowfail.add_to(os.path.join(dest, "benchtime.json"), unbuilt)
     print("benchtime: %d ok, %d failed, %d noisy%s, results in %s" %
           (ran - failed - noisy, failed + len(unbuilt), noisy, " (dry)" if a.dry else "", dest))
     return 1 if failed or unbuilt else 0
@@ -335,6 +363,7 @@ def main():
     ap.add_argument("--logs")
     ap.add_argument("--script")
     ap.add_argument("--set")
+    ap.add_argument("--rows")
     ap.add_argument("--dry", action="store_true")
     a = ap.parse_args()
     a.elm = os.path.abspath(a.elm)

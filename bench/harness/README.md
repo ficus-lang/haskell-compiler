@@ -39,8 +39,12 @@ Newer upstream: primecount 9.1, primesieve 13.0.
     nq/submit.sh benchtime-js WORKTREE COMMIT benchtime        # also benchtime-compile, benchtime-layouts
     python3 -B bench/harness/gate.py benchtime --set js --elm BIN --work DIR --results DIR [--dry]
     python3 -B bench/harness/test_layouts.py
+    python3 -B bench/harness/test_fmnflags.py
 
 `--dry`: one run per row (per layout), outputs checked, no times, no wait for a quiet machine.
+
+Where the harness compiles Firmiana's C itself, the flags are those of `fmnflags.py`, as `fmn make --optimize` has them;
+`test_fmnflags.py` reads the compiler's sources and fails when they differ.
 
 - `layouts=K` on a line of `benchtime.txt` (a Firmiana program of the suites, or a clbg C reference): K code layouts,
   interleaved, at least 3 runs each; median and spread are over the layouts' median wall times. Other rows are one layout.
@@ -49,5 +53,8 @@ Newer upstream: primecount 9.1, primesieve 13.0.
 - `[compile]` (`compileset.py`): `compile-CASE-{haskell,selfhost}` is the time to C by BIN and by the pinned
   `PINNED`; `compile-CASE-{gcc,clang,tcc}` that C to an executable. Peak RSS is the largest process. `MODES` and `CASES`
   at the top are the data: a new mode is one line. Mode `dev`: `--dev` C, then the C compiler of a development build.
+  `compile-self-{gcc,clang}` compile the divided C as `fmn make --optimize` does (`ccdivided.py`: parts, -O2, its number
+  of jobs; peak of all C compilers together); `compile-self-gcc-onefile` is one file, gcc -O1.
   `compile-{spa,elmc}-{elm,haskell,selfhost}-{clean,touch}` (`corpusjs.py`): two corpus applications to JavaScript.
   `PINNED` is set at the merge. `submit-set5.sh COMMIT BIN` queues the sets gate8, clbg, morphic, js, compile.
+  `dry-set5.sh` runs the same five with `--dry` as one job, with the minutes of each set's builds and runs.

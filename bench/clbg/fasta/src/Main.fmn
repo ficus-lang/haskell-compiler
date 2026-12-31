@@ -1,7 +1,8 @@
 module Main exposing (main)
 
 {-| Benchmarks Game fasta. The tables of the random part are built with `Float32` sums, as the
-reference C does with `float`.
+reference C does with `float`. The random lines are built as bytes, one batch at a time, and made
+into a text with `Utf8.decode` to be written.
 -}
 
 import Bench
@@ -9,7 +10,9 @@ import Cli
 import Console
 import Float32 exposing (Float32)
 import Task exposing (Task)
+import Utf8
 import Vector exposing (Vector)
+import Word8 exposing (Word8)
 
 
 alu : String
@@ -48,14 +51,24 @@ batch =
     1024
 
 
+byte : Char -> Word8
+byte c =
+    Word8.fromInt (Char.toCode c)
+
+
+newline : Word8
+newline =
+    byte '\n'
+
+
 single : Float -> Float
 single x =
     Float32.toFloat (Float32.fromFloat x)
 
 
-{-| The character for every value of the generator.
+{-| The byte for every value of the generator.
 -}
-table : Int -> Float -> Char -> List ( Char, Float ) -> Vector Char -> Vector Char
+table : Int -> Float -> Char -> List ( Char, Float ) -> Vector Word8 -> Vector Word8
 table i sum symbol rest out =
     if i >= modulus then
         out
@@ -63,16 +76,16 @@ table i sum symbol rest out =
     else if single (toFloat i / toFloat modulus) >= sum then
         case rest of
             ( symbol2, p ) :: more ->
-                table (i + 1) (single (sum + single p)) symbol2 more (Vector.push symbol2 out)
+                table (i + 1) (single (sum + single p)) symbol2 more (Vector.push (byte symbol2) out)
 
             [] ->
-                table (i + 1) sum symbol rest (Vector.push symbol out)
+                table (i + 1) sum symbol rest (Vector.push (byte symbol) out)
 
     else
-        table (i + 1) sum symbol rest (Vector.push symbol out)
+        table (i + 1) sum symbol rest (Vector.push (byte symbol) out)
 
 
-tableOf : List ( Char, Float ) -> Vector Char
+tableOf : List ( Char, Float ) -> Vector Word8
 tableOf symbols =
     case symbols of
         ( c, p ) :: rest ->
@@ -89,34 +102,44 @@ next seed =
 
 
 
-{-| The character for a value of the generator.
+{-| The byte for a value of the generator.
 -}
-symbolAt : Int -> Vector Char -> Char
+symbolAt : Int -> Vector Word8 -> Word8
 symbolAt s symbols =
     case Vector.get s symbols of
         Just c ->
             c
 
         Nothing ->
-            '?'
+            byte '?'
 
 
-{-| `n` random characters in lines, put before `acc`, so the last one comes first; `column` is the place in the line.
+{-| `n` random characters in lines, added to `out`; `column` is the place in the line.
 -}
-chars : Vector Char -> Int -> Int -> Int -> List Char -> ( Int, List Char )
-chars symbols n column seed acc =
+chars : Vector Word8 -> Int -> Int -> Int -> Vector Word8 -> ( Int, Vector Word8 )
+chars symbols n column seed out =
     if n == 0 then
-        ( seed, '\n' :: acc )
+        ( seed, Vector.push newline out )
 
     else if column == width then
-        chars symbols n 0 seed ('\n' :: acc)
+        chars symbols n 0 seed (Vector.push newline out)
 
     else
         let
             s =
                 next seed
         in
-        chars symbols (n - 1) (column + 1) s (symbolAt s symbols :: acc)
+        chars symbols (n - 1) (column + 1) s (Vector.push (symbolAt s symbols) out)
+
+
+write : Vector Word8 -> Task x ()
+write bytes =
+    case Utf8.decode bytes of
+        Ok text ->
+            Console.print text
+
+        Err _ ->
+            Console.eprintLine "fasta: not UTF-8"
 
 
 unlines : List String -> String
@@ -124,17 +147,17 @@ unlines lines =
     String.join "\n" lines ++ "\n"
 
 
-random : Vector Char -> Int -> Int -> Task x Int
+random : Vector Word8 -> Int -> Int -> Task x Int
 random symbols n seed =
     if n <= 0 then
         Task.succeed seed
 
     else
         let
-            ( seed2, letters ) =
-                chars symbols (min n (batch * width)) 0 seed []
+            ( seed2, lines ) =
+                chars symbols (min n (batch * width)) 0 seed (Vector.withCapacity (batch * (width + 1)))
         in
-        Console.print (String.reverse (String.fromList letters))
+        write lines
             |> Task.andThen (\_ -> random symbols (n - batch * width) seed2)
 
 

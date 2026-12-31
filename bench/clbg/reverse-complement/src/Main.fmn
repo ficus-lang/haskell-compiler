@@ -1,7 +1,7 @@
 module Main exposing (main)
 
-{-| Benchmarks Game reverse-complement: stdin is read by lines, one sequence at a time is kept as
-complemented, reversed lines, the last one first, so that joined they are the answer.
+{-| Benchmarks Game reverse-complement: stdin is read by lines. The bases of one sequence at a time
+are kept complemented, as bytes, in the order they come; they are written from the last to the first.
 -}
 
 import Bench
@@ -9,7 +9,9 @@ import Cli
 import Console
 import Io
 import Task exposing (Task)
+import Utf8
 import Vector exposing (Vector)
+import Word8 exposing (Word8)
 
 
 width : Int
@@ -74,56 +76,90 @@ complement c =
             other
 
 
-{-| `complement` of the ASCII characters by code.
+{-| The complement of every byte; the input is ASCII, other bytes stay as they are.
 -}
-complements : Vector Char
+complements : Vector Word8
 complements =
-    Vector.initialize 128 (\code -> complement (Char.fromCode code))
+    Vector.initialize 256
+        (\code ->
+            if code < 128 then
+                Word8.fromInt (Char.toCode (complement (Char.fromCode code)))
+
+            else
+                Word8.fromInt code
+        )
 
 
-lookUp : Char -> Char
-lookUp c =
-    case Vector.get (Char.toCode c) complements of
-        Just d ->
-            d
+newline : Word8
+newline =
+    Word8.fromInt (Char.toCode '\n')
+
+
+byteAt : Int -> Vector Word8 -> Word8
+byteAt i bytes =
+    case Vector.get i bytes of
+        Just b ->
+            b
 
         Nothing ->
-            c
+            newline
 
 
-reverseComplement : String -> String
-reverseComplement line =
-    String.reverse (String.map lookUp line)
-
-
-{-| Up to `count` lines from position `start`.
+{-| `bases` with the complements of the bytes of `line` from position `i` added.
 -}
-linesFrom : Int -> Int -> String -> List String -> ( Int, List String )
-linesFrom count start text acc =
-    if count == 0 || start >= String.length text then
-        ( start, List.reverse acc )
+keep : Vector Word8 -> Int -> Vector Word8 -> Vector Word8
+keep line i bases =
+    if i >= Vector.length line then
+        bases
 
     else
-        linesFrom (count - 1) (start + width) text (String.slice start (start + width) text :: acc)
+        keep line (i + 1) (Vector.push (byteAt (Word8.toInt (byteAt i line)) complements) bases)
 
 
-write : Int -> String -> Task x ()
-write start text =
-    if start >= String.length text then
+{-| The bases before position `end`, down to `low`, added to `out` from the last to the first.
+-}
+backwards : Vector Word8 -> Int -> Int -> Vector Word8 -> Vector Word8
+backwards bases end low out =
+    if end <= low then
+        out
+
+    else
+        backwards bases (end - 1) low (Vector.push (byteAt (end - 1) bases) out)
+
+
+{-| Up to `count` lines of the answer, from the bases before `end`.
+-}
+linesBefore : Int -> Int -> Vector Word8 -> Vector Word8 -> ( Int, Vector Word8 )
+linesBefore count end bases out =
+    if count == 0 || end <= 0 then
+        ( end, out )
+
+    else
+        linesBefore (count - 1) (end - width) bases (Vector.push newline (backwards bases end (max 0 (end - width)) out))
+
+
+write : Int -> Vector Word8 -> Task String ()
+write end bases =
+    if end <= 0 then
         Task.succeed ()
 
     else
         let
             ( next, lines ) =
-                linesFrom batch start text []
+                linesBefore batch end bases (Vector.withCapacity (batch * (width + 1)))
         in
-        Console.print (String.join "\n" lines ++ "\n") |> Task.andThen (\_ -> write next text)
+        case Utf8.decode lines of
+            Ok text ->
+                Console.print text |> Task.andThen (\_ -> write next bases)
+
+            Err _ ->
+                Task.fail "the input is not ASCII"
 
 
 {-| The header of the sequence in hand is already written.
 -}
-sequence : List String -> Task String ()
-sequence held =
+sequence : Vector Word8 -> Task String ()
+sequence bases =
     Console.readLine
         |> Task.mapError Io.errorToString
         |> Task.andThen
@@ -131,18 +167,18 @@ sequence held =
                 case line of
                     Just text ->
                         if String.startsWith ">" text then
-                            write 0 (String.concat held)
+                            write (Vector.length bases) bases
                                 |> Task.andThen (\_ -> Console.printLine text)
-                                |> Task.andThen (\_ -> sequence [])
+                                |> Task.andThen (\_ -> sequence Vector.empty)
 
                         else
-                            sequence (reverseComplement text :: held)
+                            sequence (keep (Utf8.encode text) 0 bases)
 
                     Nothing ->
-                        write 0 (String.concat held)
+                        write (Vector.length bases) bases
             )
 
 
 main : Cli.Program
 main =
-    Bench.program (sequence [])
+    Bench.program (sequence Vector.empty)

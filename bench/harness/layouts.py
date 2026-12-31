@@ -10,10 +10,13 @@ Two sources: the Firmiana programs of the benchmark suites (the C of `fmn make`,
 the Benchmarks Game (their line of bench/ref/clbg/build-ref.sh). Everything else has one binary, so one layout.
 Tests: python3 -B bench/harness/test_layouts.py
 """
-import math, os, random, re, shlex, statistics, subprocess
+import math, os, random, re, shlex, statistics, subprocess, sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fmnflags
 
 RUNS_MIN = 3
-FIRMIANA_FLAGS = ["-std=c99", "-ffp-contract=off", "-fno-math-errno", "-O2", "-mpopcnt", "-w"]     # those of fmn make (terminal/src/Native.hs)
+FIRMIANA_FLAGS = fmnflags.optimized("gcc") + ["-w"]     # those of fmn make; clang takes the same
 FIRMIANA_LIBS = ["-pthread", "-lm"]
 START = re.compile(r"^(\t\.text\n)", re.M)
 END = re.compile(r"^(\t\.size\t[\w.$]+, *\.(?:Lfunc_end\d+)?-[\w.$]+\n)", re.M)     # the end of a function, gcc and clang

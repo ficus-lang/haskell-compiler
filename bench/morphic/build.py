@@ -3,7 +3,8 @@
 
 Prepare DIR for `bench/harness/run.py --cases bench/morphic/cases.json --dir DIR`: the stdin of each
 case (the paper's inputs and repetition counts, bench/ref/morphic `crates/benchmark/src/main.rs`), its
-expected output, the Firmiana ports and the Koka programs; then run every program once and compare its
+expected output, the Firmiana ports, the Koka programs and the Roc programs (roc.py, BENCH-ROC; also of the case
+json-comb in bench/json-comb); then run every program once and compare its
 output byte for byte with the Morphic borrow-inference output. No timing. Morphic itself is built by
 bench/ref/morphic-build/build-programs.sh, Koka 3.2.9 is in bench/ref/koka/.
 
@@ -14,6 +15,9 @@ import argparse, json, os, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORK = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
+sys.path.insert(0, HERE)
+sys.dont_write_bytecode = True
+import roc
 CAP = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=0", "--", "timeout"]
 
 # name: (repetitions, stdin after the repetition line, Firmiana port, Koka program, Koka size argument)
@@ -34,7 +38,9 @@ CASES = {
     "words_trie": (10, None, True, False, None),
     "unify": (1, None, True, False, None),
     "lisp": (30, None, True, False, None),
+    "json-comb": (1, None, True, False, None),     # the document of firmiana-tools/gen_json.py (roc.py)
 }
+NO_MORPHIC = {"json-comb"}
 UPSTREAM_EXPECTED = {"primes_sieve": "primes_10000.txt", "calc": "calc_values.txt", "words_trie": "udhr_query_counts.txt",
                      "unify": "unify_solutions.txt"}
 # the input files of a case: each but the first two is followed by one more newline, which ends its block
@@ -64,11 +70,16 @@ def main():
     samples = os.path.join(a.ref, "morphic", "src", "samples")
     koka = os.path.join(a.ref, "koka", "v3.2.9", "bin", "koka")
     bad = []
+    names = a.only.split(",") if a.only else list(CASES)
+    roc_programs, roc_bad = roc.build(names, out)
+    bad += roc_bad
 
-    for name in (a.only.split(",") if a.only else CASES):
+    for name in names:
         reps, extra, has_firmiana, has_koka, size = CASES[name]
         base = VARIANT_OF.get(name, name)
-        if extra is None:
+        if name == "json-comb":
+            extra = roc.json_comb_document(os.path.dirname(os.path.dirname(HERE)))
+        elif extra is None:
             extra = b""
             for part in INPUT_FILES[base]:
                 with open(os.path.join(samples, "sample-input", part), "rb") as f:
@@ -79,13 +90,13 @@ def main():
         with open(stdin_path, "wb") as f:
             f.write(b"%d\n" % reps + extra)
 
-        programs = {}
-        for mode in MORPHIC_MODES:
+        programs = dict(roc_programs.get(name, {}))
+        for mode in [] if name in NO_MORPHIC else MORPHIC_MODES:
             programs["morphic-" + mode] = [os.path.join(a.ref, "morphic-build", "bin", base + "-" + mode)]
         if has_firmiana:
             exe = os.path.join(out, name + "-firmiana")
             make = run([a.compiler, "make", "src/Main.fmn", "--optimize", "--output=" + exe],
-                       cwd=os.path.join(HERE, name))
+                       cwd=roc.firmiana_dir(name))
             if make.returncode:
                 bad.append(name + " fmn build")
                 sys.stdout.buffer.write(make.stderr[-4000:])
@@ -103,7 +114,7 @@ def main():
                 os.chmod(exe, 0o755)
                 programs["koka"] = [exe, str(reps), size]
 
-        expected_path = os.path.join(HERE, name, "expected.txt")
+        expected_path = os.path.join(roc.case_dir(name), "expected.txt")
         outputs = {}
         for label, cmd in programs.items():
             got = os.path.join(out, "%s.%s.out" % (name, label))
