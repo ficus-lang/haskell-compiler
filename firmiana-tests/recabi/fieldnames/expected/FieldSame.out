@@ -1,0 +1,33 @@
+full: { ab = 10, é = 1 }
+full fields: (1,10)
+partial: { ab = 20, é = 2 }
+partial map: [{ ab = 1, é = 2 },{ ab = 2, é = 2 },{ ab = 3, é = 2 }]
+value: [{ ab = 10, é = 1 },{ ab = 20, é = 2 },{ ab = 30, é = 3 }]
+value fields: [(1,10),(2,20),(3,30)]
+apply: { ab = 7, é = 1 }
+pipe: { ab = 1, é = 5 }
+literal: { ab = 10, é = 1 }
+literal order: { ab = 1, é = 2, abc = 4, abcd = 6, a中 = 3, 𝑥 = 5 }
+update: { ab = 10, é = 77 }
+update both: { ab = 78, é = 1 }
+accessor: [1,1,2]
+accessor ab: [10,10,3]
+pattern: 110
+lambda pattern: [9,9]
+let pattern: [1,2]
+many: { z = 7, ab = 6, é = 9, ö = 1, λ = 4, abc = 2, abcd = 8, añb = 10, a中 = 3, 𝑥 = 5 }
+many fields: [("ö",1),("abc",2),("a中",3),("λ",4),("𝑥",5),("ab",6),("z",7),("abcd",8),("é",9),("añb",10)]
+many partial: [[("ö",1),("abc",2),("a中",3),("λ",4),("𝑥",5),("ab",6),("z",7),("abcd",8),("é",9),("añb",1)],[("ö",1),("abc",2),("a中",3),("λ",4),("𝑥",5),("ab",6),("z",7),("abcd",8),("é",9),("añb",11)]]
+many pattern: [5,8,3,9,7]
+many update: [("ö",1),("abc",2),("a中",-2),("λ",4),("𝑥",0),("ab",-1),("z",7),("abcd",8),("é",-3),("añb",10)]
+nested: { λ = 5, abcd = { ab = 4, é = 3 }, été = { ab = 2, é = 1 } }
+nested fields: [1,2,3,4,5]
+nested update: { λ = 5, abcd = { ab = 4, é = 3 }, été = { ab = 99, é = 1 } }
+custom: [Shape { ab = 10, é = 1 } 1,Named { no = 2, ñ = 1 }]
+custom fields: [[1,10,1],[2,1],[2,4,5]]
+tuple: ({ ab = 10, é = 1 },{ ab = 2, é = 2 })
+maybe: Just { ab = 9, é = 1 }
+equal: (True,True,False)
+equal many: (True,False,True)
+dict: [((1,2),{ ab = 2, é = 1 }),((1,10),{ ab = 10, é = 1 }),((2,1),{ ab = 1, é = 2 })]
+toString: "{ ab = 10, é = 1 }Just { ab = 3, é = 2 }"

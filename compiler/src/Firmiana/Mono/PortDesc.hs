@@ -31,6 +31,7 @@ import qualified Data.Char as Char
 import qualified Data.List as List
 
 import Firmiana.Mono.Class (Key(..), KeyPart(..), MType(..))
+import Firmiana.Mono.FieldOrder (sortFields)
 import qualified Firmiana.Mono.PortFmn as PortFmn
 
 
@@ -56,7 +57,7 @@ portDesc t =
           return ("r" ++ show (length fs) ++ ":" ++ concat ds)
     _ -> Nothing
   where
-    decodeOrder fs = reverse (List.sortOn (\(n, _) -> (length (utf8 n), utf8 n)) fs)
+    decodeOrder fs = reverse (sortFields fs)
 
 
 -- | the type as Elm writes it (unqualified names)
@@ -93,7 +94,7 @@ jsonShape t =
     _ | Just e <- PortFmn.vectorElem t ->
           "[" ++ jsonShape e ++ ", ...]" ++ maybe "" (\k -> " or a raw vector (" ++ k ++ ")") (PortFmn.rawElem e)
     TyTuple xs -> "[" ++ List.intercalate ", " (map jsonShape xs) ++ "]"
-    TyRecord fs -> "{" ++ List.intercalate ", " [ show' f ++ ": " ++ jsonShape x | (f, x) <- List.sortOn (\(n, _) -> (length (utf8 n), utf8 n)) fs ] ++ "}"
+    TyRecord fs -> "{" ++ List.intercalate ", " [ show' f ++ ": " ++ jsonShape x | (f, x) <- sortFields fs ] ++ "}"
     _ -> "?"
   where
     show' f = "\"" ++ f ++ "\""
@@ -129,10 +130,6 @@ cString s = "\"" ++ concatMap byte (concatMap encode s) ++ "\""
       | otherwise = '\\' : octal b
     octal b = [Char.intToDigit (b `div` 64), Char.intToDigit ((b `div` 8) `mod` 8), Char.intToDigit (b `mod` 8)]
     encode = utf8Char
-
-
-utf8 :: String -> [Int]
-utf8 = concatMap utf8Char
 
 
 utf8Char :: Char -> [Int]

@@ -17,6 +17,7 @@ import Control.Monad.State.Strict (gets)
 import qualified Data.List as List
 import qualified Firmiana.Mono.VecStore as VecStore
 import Firmiana.Mono.Class
+import Firmiana.Mono.FieldOrder (sortFieldsBy)
 import Firmiana.Mono.Layout
 import qualified Firmiana.Mono.PortFmn as PortFmn
 
@@ -131,7 +132,7 @@ portEncBody info t =
     -- builds the object: {"name":..,"pair":..,"tags":..,"score":..}
     TyRecord fs ->
       do  let n = show (length fs)
-              elmOrder = List.sortOn (\(_, (name, _)) -> (length name, name)) (zip [0 :: Int ..] fs)
+              elmOrder = sortFieldsBy (fst . snd) (zip [0 :: Int ..] fs)
           emit ("fmn_ref k = fmn_ja_new(" ++ n ++ ", FMN_TAG_VEC_REF), v = fmn_ja_new(" ++ n ++ ", FMN_TAG_VEC_REF);")
           forM_ (zip [0 :: Int ..] elmOrder) $ \(slot, (i, (name, ty))) ->
             do  key <- staticLiteral name

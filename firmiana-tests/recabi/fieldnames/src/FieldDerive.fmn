@@ -1,0 +1,46 @@
+module FieldDerive exposing (main)
+
+-- FIX-FIELDS: derived `compare` and `hash` over a record with field names that are not ASCII. `compare` goes through the fields in
+-- alphabetical order (by code point: ab, z, zz, é, 𝑥), which is not the order of the struct (z, ab, zz, é, 𝑥).
+
+
+type Cell
+    = Cell { é : Int, ab : Int, z : Int, zz : Int, 𝑥 : Int } where derive compare, hash
+
+
+cell : Int -> Int -> Int -> Int -> Int -> Cell
+cell é ab z zz 𝑥 =
+    Cell { é = é, ab = ab, z = z, zz = zz, 𝑥 = 𝑥 }
+
+
+checks : Int -> List Order
+checks n =
+    [ Cell.compare (cell n 2 0 0 0) (cell 2 n 0 0 0)
+    , Cell.compare (cell 2 n 9 9 9) (cell n 2 0 0 0)
+    , Cell.compare (cell n 2 1 2 9) (cell 2 2 2 n 0)
+    , Cell.compare (cell n 2 0 2 9) (cell 2 2 0 n 0)
+    , Cell.compare (cell n 2 0 0 9) (cell 2 2 0 0 0)
+    , Cell.compare (cell n 2 0 0 9) (cell n 2 0 0 0)
+    , Cell.compare (cell n 2 3 4 5) (cell 1 2 3 4 5)
+    ]
+
+
+main : Program () () ()
+main =
+    Platform.worker
+        { init =
+            \_ ->
+                let
+                    n =
+                        List.length [ () ]
+
+                    _ =
+                        Debug.log "compare" (checks n)
+
+                    _ =
+                        Debug.log "hash" ( Cell.hash (cell n 2 3 4 5) == Cell.hash (cell 1 2 3 4 5), Cell.hash (cell n 2 3 4 5) == Cell.hash (cell 2 1 3 4 5) )
+                in
+                ( (), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

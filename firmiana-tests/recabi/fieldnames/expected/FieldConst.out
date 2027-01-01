@@ -1,0 +1,9 @@
+one: ({ ab = 10, é = 1 },{ ab = 10, é = 1 })
+one fields: (1,10)
+one equal: (True,True,True)
+table: [{ ab = 10, é = 1 },{ ab = 20, é = 2 },{ ab = 30, é = 3 },{ ab = 40, é = 4 },{ ab = 50, é = 5 }]
+table equal: True
+computed: { ab = 150, é = 15 }
+deep: { ab = 7, λ = "λλλ", abcd = { ab = 150, é = 15 }, a中 = [1,2,3,4] }
+deep equal: (True,{ ab = 7, λ = "λλλ", abcd = { ab = 150, é = 15 }, a中 = [1,2,3,4] })
+total: 15154

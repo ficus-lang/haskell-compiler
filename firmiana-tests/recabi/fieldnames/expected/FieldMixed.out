@@ -1,0 +1,15 @@
+refs: { ab = "1", é = [1,2,3] }
+refs fields: ("1",[1,2,3])
+refs update: { ab = "1", é = [9] }
+words: { zz = "w", é = 1 }
+words map2: [{ zz = "one", é = 1 },{ zz = "two", é = 2 }]
+words accessor: (["one","two"],[1])
+mixed: { ab = 1, ö = 'ö', λ = 1.5, abc = ["a","b"], abcd = Dict.fromList [("e",2),("é",1)], a中 = "中", 𝑥 = True }
+mixed fields: (1.5,(1,"中",["a","b"]),(True,Dict.fromList [("e",2),("é",1)],'ö'))
+mixed fold: { ab = 7, ö = 'ö', λ = 0.1875, abc = ["3","2","1","a","b"], abcd = Dict.fromList [("e",2),("é",1)], a中 = "中", 𝑥 = True }
+mixed equal: (True,False)
+deep: { fn = Just { zz = "fn", é = 1 }, ok = [{ ab = "1", é = [1,2,3] },{ ab = "x", é = [] }], ß = { zz = "deep", é = 1 }, f中 = <function> }
+deep call: (6,"deep",Just 1)
+tree: (Node { lr = 1, ł = Leaf { zz = "left", é = 1 }, rł = Node { lr = 7, ł = Leaf { zz = "six", é = 6 }, rł = Leaf { zz = "", é = 5 } } },41)
+loop: { zz = "123456789101112.", é = 79 }
+sorted: [{ zz = "a", é = 1 },{ zz = "b", é = 2 },{ zz = "c", é = 3 }]

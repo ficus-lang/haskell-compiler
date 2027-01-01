@@ -1,0 +1,2 @@
+answer: { ab = 11, ö = "onetwo", 𝑥 = { ab = [1,2], é = 4, λ = 0.75, a中 = "back" } }
+fields: ("onetwo",11,(4,0.75,[1,2]))

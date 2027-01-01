@@ -1,0 +1,69 @@
+module FieldWorker exposing (main)
+
+-- FIX-FIELDS: records with field names that are not ASCII sent to a process (a worker thread in a native program), and back from it.
+
+import Concurrent exposing (Exit(..), Mailbox)
+import Task exposing (Task)
+
+
+type alias Job =
+    { é : Int, ab : List Int, a中 : String, λ : Float }
+
+
+type alias Answer =
+    { ö : String, ab : Int, 𝑥 : Job }
+
+
+work : Mailbox Job -> Task Never Answer
+work box =
+    Concurrent.receive box
+        |> Task.andThen
+            (\first ->
+                Concurrent.receive box
+                    |> Task.map (\{ é, ab, a中, λ } -> Answer (first.a中 ++ a中) (é + first.é + List.sum ab) (Job (List.length first.ab) ab "back" (λ + first.λ)))
+            )
+
+
+run : Int -> Task Never Answer
+run n =
+    Concurrent.spawnWith work
+        |> Task.andThen
+            (\pid ->
+                Concurrent.send (Concurrent.address pid) (Job n (List.range n 4) "one" 0.5)
+                    |> Task.andThen (\_ -> Concurrent.send (Concurrent.address pid) { λ = 0.25, a中 = "two", ab = [ n, 2 ], é = 7 })
+                    |> Task.andThen (\_ -> Concurrent.await pid)
+            )
+        |> Task.map
+            (\exit ->
+                case exit of
+                    Done a ->
+                        a
+
+                    _ ->
+                        Answer "no" 0 (Job 0 [] "" 0)
+            )
+
+
+type Msg
+    = Got Answer
+
+
+update : Msg -> Int -> ( Int, Cmd Msg )
+update (Got a) n =
+    let
+        _ =
+            Debug.log "answer" a
+
+        _ =
+            Debug.log "fields" ( a.ö, a.ab, ( a.𝑥.é, a.𝑥.λ, a.𝑥.ab ) )
+    in
+    ( n + 1, Cmd.none )
+
+
+main : Program () Int Msg
+main =
+    Platform.worker
+        { init = \_ -> ( 1, Task.perform Got (run 1) )
+        , update = update
+        , subscriptions = \_ -> Sub.none
+        }

@@ -31,7 +31,6 @@ module Firmiana.Mono.Spec.Types
 
 
 import Control.Monad.State.Strict (gets)
-import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Firmiana.Mono.VDom as VDom
 import qualified AST.Canonical as Can
@@ -41,6 +40,7 @@ import qualified AST.WellKnown as WK
 import Firmiana.Mono.Class
 import Firmiana.Mono.Effects (effectClassOf)
 import Firmiana.Mono.Erase (Reps, TypeRep(..))
+import Firmiana.Mono.FieldOrder (sortFields)
 import qualified Firmiana.Mono.Sized as Sized
 import qualified Reporting.Annotation as A
 import Type.Dump (Ctx(..), moduleChars, regionText)
@@ -169,8 +169,8 @@ classOfT enums env t =
     go = classOfT enums env
 
 
--- all the fields of a record type with their (boxed) classes, in the order of N.Name (shorter names first, then by
--- characters; Elm's Map of fields) that is the order of the struct. An extensible record `{ a | x : Float }` is
+-- all the fields of a record type with their (boxed) classes, in the order of N.Name (Firmiana.Mono.FieldOrder:
+-- Elm's Map of fields) that is the order of the struct. An extensible record `{ a | x : Float }` is
 -- completed from the layout that its row variable has in the key (ByLayout: the fields the variable stands for)
 rowFieldsT :: Reps -> Env -> TType -> Maybe [(String, Class)]
 rowFieldsT enums env t =
@@ -178,7 +178,7 @@ rowFieldsT enums env t =
     TRecord fs Nothing -> Just (own fs)
     TRecord fs (Just ext) ->
       case strip ext of
-        TVar n _ _ | Just ls <- layoutOf n -> Just (List.sortOn (\(k, _) -> (length k, k)) (own fs ++ ls))
+        TVar n _ _ | Just ls <- layoutOf n -> Just (sortFields (own fs ++ ls))
         TRecord fs2 e2 -> rowFieldsT enums env (TRecord (Map.union fs fs2) e2)
         _ -> Nothing
     TVar n _ _ | Just ls <- layoutOf n -> Just ls
@@ -287,7 +287,7 @@ rowTypesT env t =
     TRecord fs ext ->
       do  own <- mapM (\(k, v) -> (,) (N.toChars k) <$> mtypeOf env v) (Map.toList fs)
           more <- maybe (Right []) (rowTypesT env) ext
-          return (List.sortOn (\(k, _) -> (length k, k)) (own ++ [ (k, m) | (k, m) <- more, k `notElem` map fst own ]))
+          return (sortFields (own ++ [ (k, m) | (k, m) <- more, k `notElem` map fst own ]))
     TVar n _ _ ->
       case Map.lookup n env of
         Just (ByType (TyRecord ms)) -> Right ms
