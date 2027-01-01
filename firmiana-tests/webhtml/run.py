@@ -12,6 +12,8 @@ console lines after every frame and event):
   - elmwasm: the .elm entry itself, `make src/X.elm --output=index.html --target=wasm` (separate files): the WASM page;
   - elmwasm-embedded: `make src/X.elm --target=wasm` (no --output): the embedded WASM page;
   - inflate (WEB-size2): the embedded page run without DecompressionStream, so that its own inflater unpacks the .wasm.
+  - debug-* (INTEG-43): --debug with --target=wasm, the JavaScript page with --output=NAME.html and the WebAssembly page without, each with its
+    notice on stderr; no notice with --report=json or without --target.
 Also (WEB-size2): unpack.mjs, runtime/fmn_wasm_unpack.js against node's zlib; the shim of a page without elm/http has no fmnHttp part.
 Plus: without a wasi-sdk the default is Elm's JavaScript page and a one-line notice (equal trace); an .elm entry keeps Elm's page byte
 for byte; `--output=X.wasm` alone implies --target=wasm; a Cli.program (by main's type) without --output gives the executable
@@ -182,6 +184,20 @@ def other_cases(elm, home, work):
     cli("wasm", ["src/Hello.fmn", "--target=wasm"], expect="Hello.wasm", run=bool(shutil.which("wasmtime")))
     cli("nosdk", ["src/Hello.fmn"], extra_env={"WASI_SDK_PATH": os.path.join(work, "no-sdk")})
     cli("debug", ["src/Hello.fmn", "--debug"])
+    cli("debugwasm", ["src/Hello.fmn", "--debug", "--target=wasm"], expect="Hello.wasm", run=bool(shutil.which("wasmtime")))     # INTEG-43: no notice
+    # INTEG-43: --debug with --target=wasm says on stderr which page it gives; nothing with --report=json, nor without --target
+    script, page = "--debug gives the JavaScript page with the debugger, not WebAssembly.", "this page is WebAssembly, which has no debugger."
+    for tag, args, html, want in (("script", ["--output=d.html", "--target=wasm"], "d.html", script), ("page", ["--target=wasm"], "index.html", page),
+                                  ("script-json", ["--output=d.html", "--target=wasm", "--report=json"], "d.html", None),
+                                  ("page-json", ["--target=wasm", "--report=json"], "index.html", None),
+                                  ("no-target", ["--output=d.html"], "d.html", None), ("no-target-json", ["--output=d.html", "--report=json"], "d.html", None)):
+        d = project(os.path.join(work, "debug-" + tag), "elm", False)
+        rc, out, err = sh([elm, "make", "src/BEBasic.elm", "--debug"] + args, d, env)
+        path = os.path.join(d, html)
+        text = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
+        ok = (rc == 0 and "Notice:" not in out and (err.count("Notice:") == 1 and want in err if want else err == "")
+              and ("fmnWasmText" in text, "_Debugger" in text) == (html == "index.html", html == "d.html"))
+        res.append((ok, "%s debug-%s: make --debug %s%s" % ("ok  " if ok else "FAIL", tag, " ".join(args), "" if ok else ": exit %d %s" % (rc, (out + err)[-500:]))))
     cli("several", ["src/Hello.fmn", "src/Hello2.fmn"], error="SEVERAL EXECUTABLES")
     cli("dirclash", ["src/Hello.fmn"], mkdir="Hello", error="OUTPUT IS A DIRECTORY")
     # WEB-size2: the page's unpacking of its .wasm against node's zlib, both routes

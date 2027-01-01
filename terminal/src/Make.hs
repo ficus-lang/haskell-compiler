@@ -288,7 +288,8 @@ runFor paths flags1@(Flags debug optimize maybeOutput1 report _ _ _ ccFlag targe
       case again of
         Left refused -> return (Just refused)
         Right (Just exe) -> runOnce paths flags1 { _output = Just (Exe exe True) }
-        Right Nothing -> mapM_ (\line -> hFlush stdout >> hPutStrLn stderr line) notice >> return Nothing     -- SMALL-1: a pipe: "Success!" stays first
+        Right Nothing -> mapM_ (\line -> hFlush stdout >> hPutStrLn stderr line) (Maybe.maybeToList notice ++ debugNotice) >> return Nothing     -- SMALL-1: a pipe: "Success!" stays first
+          where debugNotice = [ WebHtml.debugScriptNotice | debug, target1 == Just Wasm.TargetWasm, Maybe.isNothing report, Just (Html _) <- [maybeOutput1] ]     -- INTEG-43
 
 
 -- | WEB-html: `--output=NAME.html --target=wasm` is a page over the reactor, except with --debug (rev 273: JS with Elm's Debugger,
@@ -304,6 +305,7 @@ pageOutput paths debug maybeOutput target =
           choice <- WebHtml.defaultOutput paths debug wasmFlag (Maybe.isNothing <$> Wasm.precheck)
           case choice of
             WebHtml.DefaultJs notice -> return (Nothing, target, notice)
+            -- INTEG-43: with --debug only for --target=wasm; the notice is printed beside the page (runLocked): a Cli.program gets none
             WebHtml.DefaultPage -> return (Just (Page "index.html" True (wasmFlag == Just True)), Just Wasm.TargetWasm, Nothing)
     _ -> return (maybeOutput, target, Nothing)
 
@@ -851,6 +853,7 @@ runLocked root paths style gui (Flags debug optimize maybeOutput0 _ maybeDocs rc
                                                                        Nothing -> return html
                                                                        Just (plan, json) -> Task.io (GuiApp.pack plan html json) >> return (GuiApp._out plan)
                                                           Task.io (Reporting.reportGenerate style rootNames written)
+                                                          Task.io (if debug then Reporting.note style WebHtml.debugPageNotice else return ())     -- INTEG-43
                                                           Task.io (maybe (return ()) (noteWindowsName style . fst) guiApp)
                                                     Right () | shown -> Task.io (Reporting.reportGenerate style rootNames exe)
                                                     Right () -> return ()

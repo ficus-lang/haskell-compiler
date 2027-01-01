@@ -139,7 +139,7 @@ refusals hasDef done root =
   case viewOf done root of
     Nothing -> []
     Just _ ->
-      [ "A browser program (main is Browser.sandbox or Browser.element) uses " ++ List.intercalate ", " [ "`" ++ n ++ "`" | n <- names ]
+      [ "A browser program (main is " ++ kind ++ ") uses " ++ List.intercalate ", " [ "`" ++ n ++ "`" | n <- names ]
         ++ ":\na page has no command line, environment, process exit, file system or standard input. `" ++ m
         ++ "` is for command line programs (Cli.program); in a page use ports, or elm/file and elm/http."
       | (m, marker) <- [("Cli", "fmnCliBuiltin"), ("FileSystem", "fmnFileSystemBuiltin")]
@@ -149,6 +149,16 @@ refusals hasDef done root =
                                         , mdName d /= "author/project:" ++ m ++ "." ++ marker ])
       , not (null names)
       ]
+  where
+    -- INTEG-43: the one that the program uses, else all of them
+    kind = case usedPrograms done of { [u] -> "Browser." ++ u; _ -> orList (map ("Browser." ++) BrowserTable.programNames) }
+    orList xs = List.intercalate ", " (init xs) ++ " or " ++ last xs
+
+
+-- | the functions of elm/browser that the program uses (names of BrowserTable.programNames)
+usedPrograms :: Map.Map CloneId MDef -> [String]
+usedPrograms done =
+  List.nub [ u | d <- Map.elems done, u <- BrowserTable.programNames, mdName d == BrowserTable.programOverlayId u ]
 
 
 -- | DOM-c: main must reach its browser program by calls and `let`s alone (Firmiana.Mono.CliProgram, Firmiana.Mono.WrapperMain). One that
@@ -168,7 +178,7 @@ wrapperErrors done root =
             ++ "    main =\n        Browser.element { init = init, view = view, update = update, subscriptions = subscriptions }\n\n"
             ++ "where the record may also be a top-level value." ]
   where
-    used = List.nub [ u | d <- Map.elems done, u <- BrowserTable.programNames, mdName d == BrowserTable.programOverlayId u ]
+    used = usedPrograms done
     via =
       case Map.lookup root done >>= mdBody of
         Just (MExpr _ (MCall (MExpr _ (MGlobal p)) _)) | Just pd <- Map.lookup p done, not ("author/project:FmnOverlayBrowser." `List.isPrefixOf` mdName pd) ->

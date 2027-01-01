@@ -214,7 +214,8 @@ def run_browser_case(name, elm, home, work, wasm, verbose):
 
 # DOM-b: modules refused in a browser program (Firmiana.Mono.BrowserProgram.refusals); DOM-c: main through a function of its own
 # (wrapperErrors). The texts the report must contain.
-REFUSALS = {"RefuseCli": ["uses `Cli.arguments`", "browser program"],
+REFUSALS = {"RefuseCli": ["A browser program (main is Browser.element) uses `Cli.arguments`"],
+            "RefuseCliDoc": ["A browser program (main is Browser.document) uses `Cli.arguments`"],     # INTEG-43: the kind that the program uses
             "RefuseWrap": ["reaches `Browser.element` through `RefuseWrap.app`", "Browser.element { init = init", "no `if` or `case`"],
             "RefuseWorkerEvents": ["uses Browser.Events or Browser.Navigation, which need a page"]}     # DOM-d
 

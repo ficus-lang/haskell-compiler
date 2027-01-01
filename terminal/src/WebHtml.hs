@@ -10,6 +10,8 @@ module WebHtml
   , cliExe
   , severalCliProblem
   , cliPageProblem
+  , debugScriptNotice
+  , debugPageNotice
   )
   where
 
@@ -121,6 +123,13 @@ cliPageProblem html =
   ++ "main is a Cli.program, which runs from a command line, not in a page (" ++ html ++ "). Build an executable instead:\n"
   ++ "\n"
   ++ "    fmn make src/Main.fmn --output=main          (or --output=main.wasm)"
+
+
+-- | INTEG-43: --debug with --target=wasm gives one of the two, and says which. With --output=NAME.html the page is JavaScript (Make.pageOutput);
+-- without --output it is the WebAssembly page (defaultOutput), compiled with -O0 -g and without Elm's Debugger.
+debugScriptNotice, debugPageNotice :: String
+debugScriptNotice = "Notice: --debug gives the JavaScript page with the debugger, not WebAssembly."
+debugPageNotice = "Notice: this page is WebAssembly, which has no debugger. For the JavaScript page with the debugger, leave out --target=wasm."
 
 
 -- | the reactor (NAME.mjs, with NAME.wasm beside it) of the page `html`: beside it for the separate form; for the embedded form in
