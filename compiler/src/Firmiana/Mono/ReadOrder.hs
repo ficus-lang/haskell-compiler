@@ -46,7 +46,7 @@ import System.IO.Unsafe (unsafePerformIO)
 
 import Firmiana.Mono.Borrow (OwnCtx, viewRoot)
 import Firmiana.Mono.Class
-import Firmiana.Mono.Free (patBinders)
+import Firmiana.Mono.Free (freeVars, patBinders)
 import Firmiana.Mono.Ir
 import Firmiana.Mono.NestRead (letReadOn, letReads, nestReadOn, nested, operandReads, plainRead, withoutAliases, worth)
 import Firmiana.Mono.ReadOrderBase
@@ -72,7 +72,7 @@ readOrderStats program =
 readOrder :: Maybe CloneId -> Map.Map CloneId [(String, Class)] -> OwnCtx -> [MDef] -> Map.Map CloneId MDef
 readOrder root caps own clones =
   Map.fromList
-    [ (mdClone d, d { mdBody = Just b' })
+    [ (mdClone d, d { mdBody = Just (keepCaptured caps (mdClone d) b') })
     | d <- clones, Just (mdClone d) /= root, Just b <- [mdBody d], worth fx b
     , let (b', n) = runState (order fx (ownedAtEntry d) [] (if nested fx b then withoutAliases fx b else b)) 0, n > 0 || (fxLets fx && drops b) ]
   where
@@ -89,6 +89,17 @@ readOrder root caps own clones =
     ownedAtEntry d =
       Map.fromList ([ (n, Nothing) | ((n, _), o) <- zip (mdParams d) (paramOwns d), o == Owned ]
                     ++ (if mdCapsOwned d then [ (n, Nothing) | (n, _) <- Map.findWithDefault [] (mdClone d) caps ] else []))
+
+
+-- | FIX-PVSCOPE: a captured variable of a lifted function whose last use went with an evaluation for nothing (`MSeq r b` is `b`: the update
+-- `{ r | .. }` of every field, Firmiana.Mono.NestRead) gets one in front of the body. The function must capture what it captured: the counts
+-- at its closures are inserted for these variables, and its twin may still pass the variable on. Firmiana.Mono.ReadOrderCheck checks it
+keepCaptured :: Map.Map CloneId [(String, Class)] -> CloneId -> MExpr -> MExpr
+keepCaptured caps clone b =
+  case Map.findWithDefault [] clone caps of
+    [] -> b
+    held -> let used = freeVars caps b
+            in foldr (\(n, c) e -> MExpr (mRep e) (MSeq (MExpr c (MLocal n)) e)) b [ x | x@(n, _) <- held, Map.notMember n used ]
 
 
 -- THE WALK
