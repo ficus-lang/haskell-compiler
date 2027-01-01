@@ -18,7 +18,7 @@ RUNJS = os.path.join(HERE, "..", "..", "effects3", "ref", "run3.js")
 PROGRAMS = ["FieldSame", "FieldMixed", "FieldRows", "FieldConst", "FieldPorts", "FieldOthers", "FieldWorker", "FieldDerive"]
 BY_HAND = ["FieldWorker", "FieldDerive"]
 C_ONLY = ["FieldDerive"]      # JavaScript refuses a `derive` line
-MODULES = {"FieldOthers": "Été"}      # a directory of modules the program imports
+MODULES = {"FieldOthers": ("Nandu.elm", "Été/Ñandú.elm")}      # a module the program imports: its file here (git quotes other names) and there
 FLAGS = {"FieldPorts": {"𝑥": True, "abcd": None, "ab": 4, "a中": [{"ab": 2, "é": 1}, {"é": 3, "ab": 4}], "ö": "flags"}}
 # flags with several wrong fields: refused for the one that Elm's decoder tries first
 BAD_FLAGS = {"FieldPorts": {"𝑥": 1, "abcd": None, "ab": "no", "a中": 3, "ö": 2}}
@@ -37,7 +37,9 @@ def expected(name, suffix=".out"):
 
 def setup(d, name):
     project(d, [source(name)], ELM_JSON)
-    if name in MODULES: shutil.copytree(os.path.join(HERE, "src", MODULES[name]), os.path.join(d, "src", MODULES[name]))
+    if name in MODULES:
+        here, there = MODULES[name]; to = os.path.join(d, "src", there)
+        os.makedirs(os.path.dirname(to)); shutil.copy(os.path.join(HERE, "src", here), to)
 
 
 def environment(env, name, bad=False):
