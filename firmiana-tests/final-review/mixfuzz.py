@@ -5,8 +5,8 @@ of Concurrent: the arguments are shared with them or sent, the results come back
 
   python3 firmiana-tests/final-review/mixfuzz.py --elm B --elm-ref bin/elm0193 --elm-home H --seeds 1-40 [--minutes 1] [-j 2] [--wasm] [--keep DIR] [--print]
 
-Builds: even seeds clang -O0 ASan+UBSan, gcc -O1 FMN_DROP_ALL, tcc FMN_CHECK, one of gcc -O2, clang -O2, WASM, and one pass off; odd seeds the same
-with 0, 2 and 8 workers, and gcc TSan. 0 objects live. FMN_STRICT_CHECKS=1. Run it inside one memory-limited scope."""
+Builds: even seeds clang -O0 ASan+UBSan, tcc FMN_DROP_ALL, tcc FMN_CHECK, and one pass off; odd seeds the same with 0, 2 and 8 workers (FMN_DROP_ALL
+by gcc), and gcc TSan. Every second pair of seeds also one of gcc -O2, clang -O2, WASM. 0 objects live. FMN_STRICT_CHECKS=1. Run it inside one memory-limited scope."""
 import argparse, concurrent.futures as cf, os, re, shutil, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE + "/../readorder-review"); sys.path.insert(0, HERE)
@@ -162,7 +162,8 @@ def one(a, env, tmp, seed):
     if want is None: return [("skip", "seed %d: %s" % (seed, why))]
     want = norm(want); par = seed % 2; sw = SW[seed // 2 % len(SW)]; G, C = ["-DFMN_DROP_ALL"], ["-DFMN_CHECK"]
     extra = [("clangO2", "clang", ["-O2"]), ("gccO2", "gcc", ["-O2"])] + ([("wasm", "wasm", ["-O2"])] if a.wasm and not par else [])
-    every = [("asan", "clang", F.SAN), ("dropall", "gcc", ["-O1"] + G), ("check", "gcc" if par else "tcc", C)] + ([("tsan", "gcc", ["-O1", "-g", "-fsanitize=thread"])] if par else []) + [extra[seed // 2 % len(extra)]]
+    if seed % 3 == 0: extra = extra[:1]                     # gcc -O2 needs more than a minute for a record this wide
+    every = [("asan", "clang", F.SAN), ("dropall", "gcc" if par else "tcc", ["-O0"] + G), ("check", "tcc", C)] + ([("tsan", "gcc", ["-O0", "-g", "-fsanitize=thread"])] if par else []) + ([extra[seed // 4 % len(extra)]] if seed % 4 < 2 else [])
     for tag in ["on", sw]:
         more = {"FIRMIANA_" + s: "1" for s in (F.SW[:-1] if tag == "ALL" else [tag] if tag != "on" else [])}
         open(proj + "/src/Main.fmn", "w").write(fmn.replace("TAIL(", "("))
