@@ -60,7 +60,7 @@ step utf8;  # (expected: utf8: >=21 ok, 0 failures)  without wasi-sdk: utf8: >=1
 step vecops;  # (expected: vecops: >=8 ok, 0 failures)
 step iter;  # (expected: iter: >=92 ok, 0 failures; fewer without WASI_SDK_PATH; RANGE-2: + Steps and the step rejects; ITER-f: the five programs also as --target=wasm, with and without --rc, under wasmtime); ITER-de: the JS refusal text of Selectors; ITER-d: `List.fromIter` and the other qualified members (Members, C and JS), bare `toIter`/`fromIter`, `where` lines and a custom type's members (Selectors, C), the ambiguity text; ITER-b: with FIRMIANA_KNOWN_CHECK=1 (Known's scope check)  without wasi-sdk: iter: >=80 ok, 0 failures
 step listfuse;  # (expected: listfuse: >=33 ok, 0 failures)
-step recabi;  # (expected: recabi: >=16 ok, 0 failures)
+step recabi;  # (expected: recabi: >=72 ok, 0 failures; 64 without WASI_SDK_PATH)  without wasi-sdk: recabi: >=64 ok, 0 failures
 step hoist1;  # (expected: hoist1: >=17 cases, 0 failed, >=26 faults rejected (sanitizers))
 step iterhoist;  # (expected: hoist1: >=4 cases, 0 failed, >=14 faults rejected (sanitizers))
 step inlineq;  # (expected: inlineq: >=54 ok, 0 failures)  without wasi-sdk: inlineq: >=52 ok, 0 failures

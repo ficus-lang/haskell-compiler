@@ -341,11 +341,11 @@ managerTable info =
       forM_ (zip [0 :: Int ..] (iMgrs info)) $ \(i, sl) ->
         case sl of
           SElm me -> elmManager i me
-          SPort True name _ -> emit ("fmn_port_out_def(" ++ show name ++ ");")
+          SPort True name _ -> emit ("fmn_port_out_def(" ++ PortDesc.cString name ++ ");")
           SPort False name t ->
             do  dec <- helper (HPortDecW t)
                 -- E3a: the description of the payload type, for Elm's error text of a refused value (runtime/fmn_ports.h fmn_pd_explain)
-                emit ("fmn_port_in_def(" ++ show name ++ ", " ++ dec ++ ", " ++ (if abiClass (clsOf info t) == CRef then "1" else "0") ++ ", "
+                emit ("fmn_port_in_def(" ++ PortDesc.cString name ++ ", " ++ dec ++ ", " ++ (if abiClass (clsOf info t) == CRef then "1" else "0") ++ ", "
                       ++ PortDesc.cString (maybe "v" id (PortDesc.portDesc t)) ++ ");")
   where
     elmManager i me =
@@ -365,5 +365,5 @@ managerTable info =
           sm <- arr ("fmn_msm" ++ n) (meSubMaps me) (mpSub (iPairs info))
           let stateRef = case mdParams (meOnEffects me) of { [] -> False; ps -> abiClass (snd (last ps)) == CRef }
               b x = if x then "1" else "0"
-          emit ("fmn_mgr_def(" ++ show (meHome me) ++ ", fmn_mi" ++ n ++ ", " ++ eff ++ ", " ++ slf ++ ", " ++ cm ++ ", " ++ sm ++ ", "
+          emit ("fmn_mgr_def(" ++ PortDesc.cString (meHome me) ++ ", fmn_mi" ++ n ++ ", " ++ eff ++ ", " ++ slf ++ ", " ++ cm ++ ", " ++ sm ++ ", "
                 ++ b (meHasCmd me) ++ ", " ++ b (meHasSub me) ++ ", " ++ b stateRef ++ ");")

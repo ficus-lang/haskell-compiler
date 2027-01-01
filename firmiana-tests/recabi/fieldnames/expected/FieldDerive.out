@@ -1,2 +1,1 @@
-compare: [GT,LT,LT,GT,LT,GT,EQ]
-hash: (True,False)
+compare, hash: ([GT,LT,LT,GT,LT,GT,EQ],True,False)
