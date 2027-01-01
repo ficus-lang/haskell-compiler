@@ -1,0 +1,53 @@
+module StopExit exposing (main)
+
+-- REV-6, question 4 (runtime/fmn_stop.h, fmn_mt_stop.h): the end of the process while workers run. Twelve processes keep what they build, each
+-- in steps of some tens of milliseconds, until the memory is used up (stop.py limits the address space); the main process leaves with
+-- code 7 after 120 ms. stop.py looks at the exit code, the number of messages and the time of many runs.
+
+import Cli
+import Concurrent
+import Io
+import Process
+import Task exposing (Task)
+
+
+fill : Int -> List Int -> List Int
+fill n acc =
+    if n <= 0 then
+        acc
+
+    else
+        fill (n - 1) (n :: acc)
+
+
+spin : Int -> Int -> Int
+spin n a =
+    if n <= 0 then
+        a
+
+    else
+        spin (n - 1) (modBy 1000003 (a * 31 + n))
+
+
+hog : Int -> List (List Int) -> Task Never Int
+hog k kept =
+    Task.succeed () |> Task.andThen (\_ -> hog (k + 1 + modBy 2 (spin 12000000 k)) (fill (300000 + 1000 * k) [] :: kept))
+
+
+all : Int -> Task Never ()
+all n =
+    if n <= 0 then
+        Task.succeed ()
+
+    else
+        Concurrent.spawn (hog n []) |> Task.andThen (\_ -> all (n - 1))
+
+
+main : Cli.Program
+main =
+    Cli.program Io.errorToString
+        (all 12
+            |> Task.mapError never
+            |> Task.andThen (\_ -> Process.sleep 120)
+            |> Task.andThen (\_ -> Cli.exit 7)
+        )
