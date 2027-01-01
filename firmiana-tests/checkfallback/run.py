@@ -25,7 +25,9 @@ LINE = "Firmiana: an internal check refused an optimisation: "
 KINDS = ["", "r", "s", "p", "v", "u", "d", "n", "o", "q", "i", "k", "c", "l", "f", "w", "a", "b", "e", "j", "h", "g", "t"]
 SAYS = {"h": "hoist check:", "g": "range guard check:", "t": "stride guard check:"}      # every other kind: "rc check:"
 # the gate: each kind of fault in one program that has it ("K": FIRMIANA_KNOWN_MUTATE, "": a count)
-PROGRAMS = {"fib": ["K", ""], "rcroots": ["v", "u"], "borrowpath": ["d"], "reusetree": ["r", "n", "k", "c", "l", "f"], "readorder": ["o", "q"], "slots": ["w", "i"], "takeset": ["a", "s", "K"], "strgrow": ["b", "e"], "constlet": ["j"],
+# "T": FIRMIANA_TAIL_MUTATE=TwinName .., a twin that captures something else than its function (Firmiana.Mono.CGen.TwinCaptures)
+TWINS = ["TwinName", "TwinClass", "TwinLoss"]
+PROGRAMS = {"fib": ["K", ""], "clo": ["T"], "rcroots": ["v", "u"], "borrowpath": ["d"], "reusetree": ["r", "n", "k", "c", "l", "f"], "readorder": ["o", "q"], "slots": ["w", "i"], "takeset": ["a", "s", "K"], "strgrow": ["b", "e"], "constlet": ["j"],
             "e1p/H1Helper": ["p"], "hoist1/cases/A1Fill": ["h"], "rangeguard/cases/G2Grid": ["g"], "strideguard/cases/A2Faults": ["t"]}
 ALL = """fib lists acc clo dict letnum str2 inl clos vecself recfn known14 known15 known16 rcroots rcalias lazyrc borrowpath reusetree readorder slots
 takeset strgrow constlet nestupd readorder-review/Another e1p/H1Helper e1p/H2HelperFull e1p/H3CallerLive e1p/H4TwoLevel e1p/H5Nested e1p/H6DictUpd e1p/H7Closure""".split()
@@ -33,7 +35,7 @@ LOOPS = ["%s/cases/%s" % x for x in (("hoist1", "A1Fill"), ("hoist1", "A3Swap"),
 # keep: (program, fault, the group that must be named; None: refused to the end)
 KEPT = [("hoist1/cases/A1Fill", "h0", "hoist"), ("rangeguard/cases/G2Grid", "g0", "rangeguard"), ("strideguard/cases/A2Faults", "t0", "strideguard"),
         ("reusetree", "k0", "reuse"), ("reusetree", "c0", "keep"), ("reusetree", "f0", "tokencall"), ("takeset", "a0", "take"), ("readorder", "o0", "readorder"), ("slots", "w0", "unbox"),
-        ("reusetree", "n0", "reuse"), ("reusetree", "l0", "reuse"), ("e1p/H1Helper", "p0", "leafsplit"), ("strgrow", "b0", "strgrow"), ("strgrow", "e0", "strgrow"), ("constlet", "j0", "constlet"), ("fib", "0", None)]
+        ("reusetree", "n0", "reuse"), ("reusetree", "l0", "reuse"), ("e1p/H1Helper", "p0", "leafsplit"), ("strgrow", "b0", "strgrow"), ("strgrow", "e0", "strgrow"), ("constlet", "j0", "constlet"), ("clo", "TwinName", "steal"), ("fib", "0", None)]
 ELM_JSON = {"type": "application", "source-directories": ["src"], "elm-version": "0.19.3", "dependencies": {"direct": {"elm/core": "1.0.5"}, "indirect": {"elm/json": "1.1.3"}},
             "test-dependencies": {"direct": {}, "indirect": {}}}
 
@@ -139,11 +141,13 @@ def faults_of(t, name):
         if rc or LINE in e: t.check("%s: an ordinary build" % name, "exit %d: %s" % (rc, (o + e)[-800:])); return {}
         used = {}
         plants = [("FIRMIANA_KNOWN_MUTATE", "", None)] + [("FIRMIANA_RC_MUTATE", k, SAYS.get(k, "rc check:")) for k in KINDS]
+        plants += [("FIRMIANA_TAIL_MUTATE", "T", "internal: twin captures: ")] if wanted else []
         for variable, kind, says in plants:
             if wanted and ("K" if says is None else kind) not in wanted: continue
             n = tried = 0
-            while t.a.each == 0 or tried < t.a.each:
-                value = "1" if says is None else "%s%d" % (kind, n)
+            while t.a.each == 0 or tried < t.a.each or kind == "T":
+                if kind == "T" and n == len(TWINS): break
+                value = "1" if says is None else TWINS[n] if kind == "T" else "%s%d" % (kind, n)
                 rc, o, e, c = p.c(FMN_STRICT_CHECKS="1", **{variable: value})
                 if "FIRMIANA_RC_MUTATE: there is no" in o + e: break
                 label = "%s %s=%s" % (name, variable[9:], value)
@@ -153,6 +157,7 @@ def faults_of(t, name):
                     if says is None:       # Known goes on by itself: its later parts (ListFuse, K4) stay on
                         key, wrong = named(t, result[2]); wrong = wrong or (None if result[0] == 0 and key == "known" and result[3] == p.c(FIRMIANA_NO_KNOWN="1")[3] else "Known: exit %d, %s, or another C than without it" % (result[0], key))
                     else: wrong, key = fell_back(t, p, result)
+                    if kind == "T" and not wrong and key != "steal": wrong = "it names %s, not steal" % key
                     used[key] = used.get(key, 0) + 1
                 t.check(label, wrong, quiet=True)
                 tried += 1; n += t.a.step if kind == "" and says else 1
@@ -176,7 +181,7 @@ def keep(t, pool):
         name, fault, want = case
         p = Program(t, name, "keep-%s-" % fault)
         try:
-            result = p.c(FIRMIANA_RC_MUTATE=fault, FMN_KEEP_FAULTS="1")
+            result = p.c(FMN_KEEP_FAULTS="1", **{"FIRMIANA_TAIL_MUTATE" if fault in TWINS else "FIRMIANA_RC_MUTATE": fault})
             if want is None:
                 rc, _, e, c = result
                 wrong = None if rc == 1 and "rc check:" in e and LINE not in e and c is None else "exit %d: %s" % (rc, e[-600:])

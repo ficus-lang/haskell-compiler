@@ -83,6 +83,7 @@ import qualified Firmiana.Mono.CGen.StableName as StableName
 import qualified Firmiana.Mono.CGen.ClosureRet as ClosureRet
 import qualified Firmiana.Mono.CGen.ClosureSlots as ClosureSlots
 import qualified Firmiana.Mono.CGen.ClosureTail as ClosureTail
+import qualified Firmiana.Mono.CGen.TwinCaptures as TwinCaptures
 import Firmiana.Mono.CGen.Entry (workerInit, stepperSection, stepperMain, appStart, hostMain, outPorts, inPorts, hasPorts, workerFlags)
 
 
@@ -111,7 +112,7 @@ generateFor native order rcMode program =
       -- CS-9: one after another, each in its row of FIRMIANA_TIMINGS (the self-hosted compiler evaluates a `let` where it stands)
       do
         let clones = mpClones program
-        caps <- made "gen: captures" Map.size (\_ -> captures clones)
+        caps <- made "gen: captures" Map.size (\_ -> TwinCaptures.planted clones (captures clones))
         structs <- made "gen: layouts" length (\_ -> structsOf clones)
         objects <- made "gen: layouts" length (\_ -> allObjects structs clones)
         byId0 <- made "gen: managers" Map.size (\_ -> Map.fromList [ (mdClone d, d) | d <- clones ])

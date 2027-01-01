@@ -112,7 +112,8 @@ suspects msgs =
   filter (\group -> _key group `elem` concatMap keys msgs) (generator : passes)
   where
     keys msg =
-      concat [ ks | (text, ks) <- signs, text `List.isInfixOf` msg ]
+      let found = concat [ ks | (text, ks) <- signs, text `List.isInfixOf` msg ] in
+      if "steal" `elem` found then [ "steal" ] else found     -- a fault of the twins, which the C generator only finds
 
     signs =
       [ ("stride guard check: ", [ "strideguard" ])
@@ -126,6 +127,7 @@ suspects msgs =
       , (": read order: ", [ "readorder" ])
       , ("rc check: slots: ", [ "unbox" ])
       , ("closed check: ", [ "known" ])
+      , ("internal: twin captures", [ "steal" ])
       , (generatorSign, [ "cgen" ])
       ]
 

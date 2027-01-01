@@ -32,6 +32,7 @@ import Firmiana.Mono.CGen.KnownFn (closureArgs)
 import qualified Firmiana.Mono.CGen.ClosureRet as ClosureRet
 import qualified Firmiana.Mono.CGen.ClosureSlots as ClosureSlots
 import qualified Firmiana.Mono.CGen.ClosureTail as ClosureTail
+import qualified Firmiana.Mono.CGen.TwinCaptures as TwinCaptures
 
 
 
@@ -165,7 +166,8 @@ genClosure info d =
       ownEntry <-
         case mdTwin target >>= \t -> Map.lookup t (iClones info) of
           Just twin | rcMode, not (null layout), length ps <= maxArity, not (isWide [ fc | (_, _, fc) <- layout ]) ->
-            do  emit ("static " ++ retType ++ typed (stubName d ++ "_own") ++ "(fmn_ref self" ++ params ++ outParam ++ ") {")
+            do  mapM_ failWith (TwinCaptures.differences (iCaptured info) d target twin)     -- this entry passes the captures of d by position
+                emit ("static " ++ retType ++ typed (stubName d ++ "_own") ++ "(fmn_ref self" ++ params ++ outParam ++ ") {")
                 indented $
                   do  emit (capType layout ++ " *s = (" ++ capType layout ++ " *)self;")
                       capVals <- forM caps $ \(n, cc) ->
