@@ -2,4 +2,4 @@
 # identity_expect.py for the format). One line per difference: PROGRAM MODE REASON. Empty after a merge.
 #
 #
-# INTEG-43 (integ/jan43 on f72284c7e): none.
+# INTEG-44 (integ/jan44 on f72284c7e): none. The change of runtime/fmn_vdom_diff.h is only in the C of browser programs; no identity step has one.
