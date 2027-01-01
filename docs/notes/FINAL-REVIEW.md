@@ -1,6 +1,7 @@
 # REV-5: final soundness review before the freeze
 
-integ/jan43 07e3d0da7, `bin/elmficINTEG43`, 1 January 2027. Review only, nothing repaired. Programs: `firmiana-tests/final-review/` (`run.py`, `mixfuzz.py`).
+integ/jan43 07e3d0da7, `bin/elmficINTEG43`, 1 January 2027; the two commits after it (4efd44e8b: Char literals in JavaScript) were read and are
+right. Review only, nothing repaired. Programs: `firmiana-tests/final-review/` (`run.py`, `mixfuzz.py`).
 
 ## Verdict
 
