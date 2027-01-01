@@ -18,13 +18,12 @@ a refused program. Findings 2 and 3 can wait.
    `Eval.hs:168`; `CGen/Ports.hs:134` (order of JSON keys) was only read.
 2. **Low, new (0778d316e).** `fmn_vdb_box_same` (`runtime/fmn_vdom_diff.h:252`) walks the box of the new argument with the shape of the old one. A
    polymorphic view is one clone for all records in a box, so `lazy view { inner = { x, y, z } }` and then `lazy view { inner = { x } }` with
-   `view : a -> Html msg` reads past the smaller box (ASan, `findings/LazyShape.elm`, called from a C driver, not in a browser). Such a view cannot look
+   `view : a -> Html msg` reads past the smaller box (ASan, `findings/LazyShape.elm`, from a C driver). Such a view cannot look
    inside, so the page stays right. Repair: compare the two shapes first.
 3. **Low, old (9 November).** `==` on a record of 4000 parts or more is refused, as is `Vector.fromList` of such records (`findings/BigType.elm`: three
    aliases of 16 fields). Every use of an alias counts again; the message wrongly says that the type "grows without end". Places: `Spec/Keys.hs:222, 232`.
-   A custom type around the record avoids it.
 
-Also seen: gcc -O2 needs 84 s for a small random program with a record of more than 250 strings (clang 7 s).
+Also seen: gcc -O2 needs 84 s for a small program with such a wide record (clang 7 s).
 
 ## Answers
 
@@ -39,19 +38,20 @@ Also seen: gcc -O2 needs 84 s for a small random program with a record of more t
 
 **2. What no checker sees.** The order of record fields (finding 1); twin against original; the table of kernel signatures; the drops that `ClosureTail`
 writes after `fmn_out`; the C of the runtime. A difference only gcc sees is still possible (a twin with another *number* of captures): I found no way to make
-one, and the fallback would not catch it. Another *order* or name would be silent.
+one, and the fallback would not catch it. Another name would be silent.
 
 **3. Runtime.** Only finding 2. Wide objects: header sizes calculated for 256, 508 to 510, 763 and 764 references, and run with 250 to 300. Memory limits
 of 20 MB to 1 GB with 0 to 16 workers and wide objects: 56 runs, each the right output or a message and exit 1, no hang. The FFI has no callbacks
-into Firmiana; `fmn_stop` in the runtime's own event callbacks: only read. Without `-fno-strict-aliasing`: gcc -O3 and -flto, clang -O3 and -flto right in all runs (Wide without clang -flto); this is no proof.
+into Firmiana; `fmn_stop` in the runtime's own event callbacks: only read. Without `-fno-strict-aliasing`: gcc -O3 and -flto, clang -O3 and -flto right in all runs (Wide without clang -flto); no proof.
 
 **4. Together.** `Mix.fmn` (a record of 270 strings with vectors and closures, shared with 10 processes and sent to 5, updated, taken from and read in the
-same functions): 6 builds, 0 to 16 workers, TSan, right. `mixfuzz.py`: @@FUZZ@@
+same functions): 6 builds, 0 to 16 workers, TSan, right. `mixfuzz.py`: 421 random programs of these shapes (a third with a record of 250 to 300 strings, half with
+workers and TSan), 4427 runs: one failed, seed 318, which is finding 3.
 
 ## Runs
 
 Fixed: Captured, Mix, Nan, Order, Results, Rows, Views, Wide; strict checks; ASan + UBSan, FMN_DROP_ALL, FMN_CHECK, gcc, clang, WebAssembly (not Mix),
-`--no-rc`: all right, 0 objects live. About 20 small ones besides.
+`--no-rc`: all right, 0 objects live.
 
 Not checked: threads on Windows and macOS, the browser for finding 2, Utf8 beyond its own gate, which I only read.
 
