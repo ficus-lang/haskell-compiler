@@ -29,7 +29,9 @@ that every program needs.
 - **Use `-ffp-contract=off`.** Without it a C compiler may fuse `a * b + c` into one instruction (FMA) on some processors, and
   a `Float` result then differs from Elm's in the last digit. Float printing equals JavaScript's `toString`.
 - **Use `-fno-strict-aliasing`**, as `fmn make --output=NAME` does. The program writes a new value into the memory of an old one of
-  another type when it can. gcc keeps the order of such accesses without the flag; clang does not promise it.
+  another type when it can. gcc keeps the order of such accesses without the flag; clang does not promise it. Without the flag
+  gcc does not promise a right program either when a record or constructor has more than 255 references (fields that point to
+  other data: strings, lists, records in a box).
 - `-std=c99 -O2` is the tested setting. `-O3` and clang were measured and are no consistent gain (within 10 % either way,
   nbody under clang is 1.7 times slower). clang works; with sanitizers (tools that check a running program for mistakes) it
   needs `-fuse-ld=bfd`. `-lm` is needed (it adds the maths library); on a glibc (the Linux C library) older than 2.34 add

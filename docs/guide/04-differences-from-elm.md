@@ -704,6 +704,11 @@ same nan list: False
   though `NaN /= NaN`; with two instances the lists are two objects, so the comparison runs and gives `False`. This is a
   silent difference in the result, with no error. Both differences come from the same cause; a value that is not
   polymorphic, or that is used at one type, behaves as in Elm.
+- **`Debug.log` in the arguments of a record alias constructor (C and WebAssembly).** With
+  `type alias Person = { name : String, age : Int }`, the arguments of `Person (log 1) (log 2)` print in the order of the
+  record's fields, shorter names first and then alphabetically (here the age, then the name), where Elm prints from left to
+  right. The value is the same, and JavaScript output is not affected. All other expressions (literals, updates, calls,
+  tuples, lists, custom types) print in Elm's order.
 - **`==` on a record or a custom type value that holds NaN (C and WebAssembly).**
 
 <!-- guide: x-nan-identity/Main.fmn -->
