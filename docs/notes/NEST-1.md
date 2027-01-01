@@ -64,3 +64,19 @@ With the borrow inference this is over 200 lines. The borrow rule should come fi
 1. `ReadOrderCheck.normal` weakens the comparison: is it an identity? (REV-2: yes.)
 2. `NestRead.move`: a path out of a branch where its name is another variable; only `ReadOrderCheck.place` would notice.
 3. References read early get a count that a branch may not need: a cost, never a wrong value.
+
+## FIX-PVSCOPE (31 December 2026): a lifted function keeps its captured variables
+
+`{ r | .. }` with every field is `MSeq r { .. }`, and since slice 2 (8b5e06b0b) the evaluation of `r` for nothing goes. When `r` is a
+captured variable of a lifted function and this was its only use, the function captured it no more, but the counts were inserted with the
+captures of before. RcCheck refused the program (titan/elm-naive-ui: "consumed but is not in scope", "1 count(s) left"; with no other
+captured variable "a static closure without a count"). With a captured record that holds no reference the checks passed and the C did not
+compile: the twin of the calling closure (Firmiana.Mono.Twin) still passes the variable to a version of the function (KnownCaps), its
+original does not capture it, and `entryN_own` calls the twin with the captures of the original.
+
+Now `ReadOrder.keepCaptured` puts an evaluation of such a variable in front of the body (`(void)r;` in C, and in a twin the drop), and
+ReadOrderCheck refuses a changed clone that uses a captured variable no more. Inserting the counts with the new captures is not enough:
+the original and its twin would still differ. Cost: the closure holds the record that it does not need, as before slice 2.
+
+Could a program run wrongly? No. RcCheck and the C generator both find the captures in the final bodies, so a count inserted for a stale
+capture is seen, and a difference between a function and its twin is a wrong number of arguments in C. Test: nestupd, Captured.elm.

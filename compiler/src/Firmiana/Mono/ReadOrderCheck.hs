@@ -50,10 +50,14 @@ readOrderCheck caps before changed =
       case (fmap mdBody old, mdBody new) of
         (Just (Just b), Just b') ->
           if any isMoved (bound b) then Left "the program already has a variable with the name of a moved read"
+          else if not (null (lost new b')) then Left ("the captured variable " ++ concat (take 1 (lost new b')) ++ " is used no more")
           else
             do  back <- putBack byId caps [] b'
                 if same (normal caps b) (normal caps back) then Right () else Left "with the reads put back it is not the program that was given"
         _ -> Left "a clone that was not there, or had no body"
+    -- FIX-PVSCOPE: a lifted function keeps every captured variable. The counts are inserted with `caps`, and its twin (Firmiana.Mono.Twin),
+    -- which may hand the variable to another function, must capture what it captures: the closure object is laid out once for both
+    lost d b = let used = freeVars caps b in [ n | (n, _) <- Map.findWithDefault [] (mdClone d) caps, Map.notMember n used ]
 
 
 isMoved :: String -> Bool
