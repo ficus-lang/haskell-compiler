@@ -1,0 +1,137 @@
+module Out exposing (main)
+
+-- REV-6, question 2 (CGen.ClosureTail.entryBody): a typed entry drops the arguments that its function borrows AFTER the result is in the
+-- caller's place. Here the result (over 16 bytes) holds the argument itself, a field of a record argument, a suffix view of a string
+-- argument (over 256 bytes: runtime/fmn_strview.h) and a slice of a vector argument; the arguments are temporaries, so the entry's drop is
+-- their last count. One call inside the other, a tail call of a function value from such a function, closures that nobody else holds
+-- (the twin's entry) and closures held twice. REFERENCE: OFF
+
+import Vector exposing (Vector)
+
+
+type alias Big =
+    { a : String, b : String, c : Vector Int, d : Int, e : String }
+
+
+type alias Arg =
+    { s : String, v : Vector Int }
+
+
+type alias F =
+    String -> Arg -> Big
+
+
+long : Int -> String
+long k =
+    String.repeat 40 ("abcdefg" ++ String.fromInt k)
+
+
+arg : Int -> Arg
+arg k =
+    { s = long (k + 100), v = Vector.fromList [ k, k + 1, k + 2, k + 3, k + 4 ] }
+
+
+whole : F
+whole s r =
+    { a = s, b = r.s, c = r.v, d = String.length s, e = String.dropLeft 3 s }
+
+
+views : F
+views s r =
+    { a = String.dropLeft 5 s, b = String.right 300 r.s, c = Vector.slice 1 4 r.v, d = Vector.length r.v, e = String.trimLeft s }
+
+
+-- a closure with captured values; `p` is over 256 bytes
+held : Int -> F
+held k =
+    let
+        p =
+            long (k + 7)
+
+        w =
+            Vector.fromList [ k, k ]
+    in
+    \s r -> { a = String.dropLeft 2 p, b = String.dropLeft 9 s, c = Vector.push (Vector.length r.v) w, d = k, e = r.s }
+
+
+pick : Int -> F
+pick k =
+    case modBy 4 k of
+        0 ->
+            whole
+
+        1 ->
+            views
+
+        2 ->
+            held k
+
+        _ ->
+            \s r -> views (String.dropLeft 1 s) { r | v = Vector.push k r.v }
+
+
+-- the function value in tail position: a jump with the caller's place
+last : F -> String -> Arg -> Big
+last f s r =
+    f s r
+
+
+-- one inside the other: the second gets parts of the first result, and the first result dies in the call
+two : F -> F -> Int -> Big
+two f g k =
+    let
+        x =
+            f (long k) (arg k)
+    in
+    g x.e { s = x.b, v = x.c }
+
+
+-- continuation passing: every step ends in a call of a function value
+chain : Int -> F -> String -> Arg -> Big
+chain n f s r =
+    if n <= 0 then
+        f s r
+
+    else
+        chain (n - 1) (\s2 r2 -> let x = f s2 r2 in { x | a = String.dropLeft 1 x.e, d = x.d + n, c = Vector.push n x.c }) (String.dropLeft 1 s) r
+
+
+short : Big -> ( ( Int, String, String ), ( Int, String ), ( List Int, Int, ( Int, String ) ) )
+short x =
+    ( ( String.length x.a, String.left 9 x.a, String.right 4 x.a ), ( String.length x.b, String.right 6 x.b ), ( Vector.toList x.c, x.d, ( String.length x.e, String.left 5 x.e ) ) )
+
+
+run : Int -> ()
+run one =
+    let
+        ks =
+            List.range one (one + 11)
+
+        _ =
+            Debug.log "plain" (List.map (\k -> short (pick k (long k) (arg k))) ks)
+
+        _ =
+            Debug.log "last" (List.map (\k -> short (last (pick k) (long k) (arg k))) ks)
+
+        _ =
+            Debug.log "two" (List.map (\k -> short (two (pick k) (pick (k + one)) k)) ks)
+
+        fs =
+            List.map pick ks
+
+        _ =
+            Debug.log "twice" (List.map2 (\f k -> ( short (f (long k) (arg k)), short (last f (long (k + 1)) (arg k)) )) fs ks)
+
+        _ =
+            Debug.log "chain" (List.map (\k -> short (chain (k + 2) (pick k) (long k) (arg k))) ks)
+    in
+    ()
+
+
+main : Program () Int Int
+main =
+    Platform.worker
+        { init = \_ -> ( String.length (Debug.toString (run 1)), Cmd.none )
+        , update = \_ m -> ( m, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }

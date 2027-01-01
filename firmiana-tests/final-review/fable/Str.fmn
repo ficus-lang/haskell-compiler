@@ -1,0 +1,147 @@
+module Str exposing (main)
+
+-- REV-6, question 5: strings between threads. A text that grew in place (runtime/fmn_strgrow.h: it has room), suffix views of it
+-- (fmn_strview.h) and the position cache of String.slice (fmn_mt_ustring.h: one more count) cross to other processes: moved when nobody
+-- else holds them, marked as shared when the sender, a view or the sender's cache still does. Both sides then append, prepend, slice
+-- and cut at the same time. REFERENCE: OFF (Concurrent)
+
+import Concurrent exposing (Exit(..), Mailbox)
+import Task exposing (Task)
+
+
+type alias Msg =
+    { whole : String, rest : String, view : String, own : String, cached : String, k : Int }
+
+
+each : (a -> Task Never b) -> List a -> List b -> Task Never (List b)
+each f xs acc =
+    case xs of
+        [] ->
+            Task.succeed (List.reverse acc)
+
+        x :: rest ->
+            f x |> Task.andThen (\y -> each f rest (y :: acc))
+
+
+grow : Int -> String -> String
+grow n s =
+    if n <= 0 then
+        s
+
+    else
+        grow (n - 1) (s ++ String.fromInt n ++ ",é")
+
+
+front : Int -> String -> String
+front n s =
+    if n <= 0 then
+        s
+
+    else
+        front (n - 1) (String.fromInt n ++ "€" ++ s)
+
+
+code : String -> Int
+code s =
+    String.foldl (\c a -> modBy 1000003 (a * 31 + Char.toCode c)) 7 s
+
+
+eat : Int -> String -> Int -> Int
+eat n s acc =
+    if n <= 0 then
+        acc + String.length s
+
+    else
+        case String.uncons s of
+            Just ( c, rest ) ->
+                eat (n - 1) rest (modBy 1000003 (acc * 3 + Char.toCode c))
+
+            Nothing ->
+                acc
+
+
+msg : Int -> String -> Msg
+msg i t =
+    let
+        u =
+            grow 70 ("c𝄞" ++ String.fromInt i)
+
+        n =
+            String.length (String.slice 30 (40 + i) u)
+    in
+    { whole = t, rest = String.dropLeft (30 * i) t, view = String.dropLeft 300 (grow 90 ("v" ++ String.fromInt i)), own = grow 80 ("o" ++ String.fromInt i), cached = u, k = i + n }
+
+
+work : Msg -> ( Int, String )
+work m =
+    let
+        a =
+            grow 30 (m.view ++ "|")
+
+        b =
+            front 25 (grow 30 m.own)
+
+        c =
+            String.slice 40 60 m.whole ++ String.slice 400 (420 + m.k) m.whole ++ String.slice 100 130 m.cached
+
+        d =
+            grow 10 (m.whole ++ "#")
+
+        e =
+            eat 280 m.rest 0 + eat 5 (String.dropLeft 200 m.cached) 0
+
+        f =
+            front 20 (m.cached ++ String.right 280 m.rest)
+    in
+    ( modBy 1000003 (code a + code b + code d + code f + e + m.k), String.left 9 c ++ String.right 9 a ++ String.right 7 b ++ String.left 7 f ++ String.fromInt (String.length d) )
+
+
+server : Mailbox Msg -> Int -> List ( Int, String ) -> Task Never ( Int, String )
+server box n got =
+    if n == 0 then
+        Task.succeed ( modBy 1000003 (List.sum (List.map Tuple.first got)), String.concat (List.map Tuple.second got) )
+
+    else
+        Concurrent.receive box |> Task.andThen (\m -> server box (n - 1) (work m :: got))
+
+
+value : Exit Never ( Int, String ) -> ( Int, String )
+value e =
+    case e of
+        Done x ->
+            x
+
+        _ ->
+            ( -1, "" )
+
+
+all : Task Never ( List ( Int, String ), ( Int, Int, String ) )
+all =
+    let
+        t =
+            grow 150 "päß€𝄞:"
+
+        n0 =
+            String.length (String.slice 50 70 t)
+    in
+    each (\_ -> Concurrent.spawnWith (\box -> server box 6 [])) (List.range 1 5) []
+        |> Task.andThen
+            (\ss ->
+                each
+                    (\i ->
+                        each (\p -> Concurrent.send (Concurrent.address p) (msg i t)) ss []
+                            |> Task.map (\_ -> code (grow i (t ++ "+")) + String.length (String.slice (10 * i) (900 + i) t) + eat 50 (String.dropLeft (7 * i) t) 0)
+                    )
+                    (List.range 1 6)
+                    []
+                    |> Task.andThen (\mine -> each Concurrent.await ss [] |> Task.map (\ys -> ( List.map value ys, ( n0, modBy 1000003 (List.sum mine), String.right 12 (front 3 (grow 3 t)) ) )))
+            )
+
+
+main : Program () Int ( List ( Int, String ), ( Int, Int, String ) )
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform identity all )
+        , update = \m n -> let _ = Debug.log "got" m in ( n + 1, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
