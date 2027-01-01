@@ -11,7 +11,7 @@
 set -u
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 WORK=$(dirname "$REPO")
-BIN=${BIN:-elmficINTEG42}
+BIN=${BIN:-elmficINTEG43}
 case $BIN in /*) ;; *) BIN=$WORK/bin/$BIN;; esac
 OUT=${OUT:-$WORK/bench/results/set5-dry}
 GATE_PY=${GATE_PY:-$REPO/bench/harness/gate.py}
