@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""COMPAT-2: seven open items of the compiler issue list (docs/compiler-issues/ISSUES-OTHER.md of the workspace). Each case is
+"""COMPAT-2: eight open items of the compiler issue list (docs/compiler-issues/ISSUES-OTHER.md of the workspace). Each case is
 compared with Elm 0.19.3: the result is Elm's, or the documented fix, and then Elm's own wrong result is checked too, so that
 the list of differences stays true.
 
@@ -13,6 +13,8 @@ package   #2256: `main` in a package: a report, and no output file (Elm: an inte
 script    #2039: `</script>` and `<!--` in a string do not end the script of a JavaScript page (Firmiana.ScriptEscape).
 programs  #2357: several programs in one JavaScript file: each has its own ports (Firmiana.Ports).
 links     #2149: a link with target="_self" goes to onUrlRequest (Firmiana.JsLinkPatch, runtime/fmn_wasm_shim.js).
+chars     #2366: a Char literal that is half of a surrogate pair is written as \\uXXXX (Generate.JavaScript.CharLiteral), where Elm
+          writes three bytes that are not UTF-8; the rest of the file, and every other Char literal, is Elm's byte for byte.
 
 The WASM legs need WASI_SDK_PATH and wasmtime; without them they are reported as SKIP.
 
@@ -276,7 +278,35 @@ def links(x):
         x.equal(tag, got, want)
 
 
-ALL = [closures, ports, debug, package, script, programs, links]
+CHARS_JS = """
+const app = Object.values(require(process.argv[2]).Elm)[0].init();
+app.ports.out.subscribe((s) => console.log(s));
+app.ports.go.send(null);
+"""
+
+
+def chars(x):
+    d = x.dir("chars", src("Surrogates.elm", "CharLiterals.elm"))
+    open(os.path.join(d, "chars.js"), "w").write(CHARS_JS)
+    right = ["56320 NaN 57343 55295 57344", "low low high other other", "ab"]
+    for flags in ([], ["--optimize"]):
+        mode, texts = "".join(" " + f for f in flags), []
+        for compiler, who in ((x.a.ref, "Elm 0.19.3 (documented difference)"), (x.a.elm, "Firmiana")):
+            tag = "chars: surrogates, %s%s" % (who, mode)
+            if not x.built(tag, compiler, d, "src/Surrogates.elm", "--output=s.js", *flags): return
+            texts.append(open(os.path.join(d, "s.js"), "rb").read())
+            r = x.run(d, ["node", "chars.js", "./s.js"])
+            got = [l for l in r.stdout.splitlines() if not l.startswith(NOISE)]
+            if compiler == x.a.elm: x.equal(tag, got if not r.returncode else r.stderr[-900:], right)
+            else: x.true(tag + ": reads U+FFFD", not r.returncode and got[:1] == ["65533 65533 65533 55295 57344"], got or r.stderr[-900:])
+        escaped, n = re.subn(rb"\xed[\xa0-\xbf][\x80-\xbf]", lambda m: b"\\u%04x" % ord(m.group().decode("utf-8", "surrogatepass")), texts[0])
+        x.true("chars: the surrogates are the only difference from Elm's file%s" % mode, n == 7 and escaped == texts[1], "%d surrogates" % n)
+        x.same_bytes("chars: U+2028, U+2029 and the other characters are Elm's%s" % mode, d, ["src/CharLiterals.elm"], "c.js", *flags)
+        r = x.run(d, ["node", "chars.js", "./new-c.js"])
+        x.equal("chars: they are read as written%s" % mode, [l for l in r.stdout.splitlines() if not l.startswith(NOISE)], ["1 2 3 4 5 6 7 8" + " 9" * 9])
+
+
+ALL = [closures, ports, debug, package, script, programs, links, chars]
 
 
 def main():

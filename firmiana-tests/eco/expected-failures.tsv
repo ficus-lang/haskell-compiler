@@ -79,7 +79,6 @@ js	elm/CompilerIssue1985ImportOrderTypeAmbiguityTest	Elm 0.19.3 fails it too: co
 js	elm/CompilerIssue2182ExtensibleFunctionAliasCrashTest	no decision: Firmiana accepts the program, as Elm 0.19.4 does; Elm 0.19.3 rejects it	elm/compiler#2182
 js	elm/CompilerIssue2185PhantomWrapperLetAnnotationTest	Elm 0.19.3 fails it too: compile failed (exit 1):	elm/compiler#2185
 js	elm/CompilerIssue2200ConstrainedExtensibleErrorCrashTest	Elm 0.19.3 fails it too: Unexpected pattern (CHECK-NOT): HasCallStack	elm/compiler#2200
-js	elm/CompilerIssue2366LoneSurrogateCharLiteralTest	Elm 0.19.3 fails it too: wrong or missing output	elm/compiler#2366
 js	elm/CoreIssue1141UnusedPortCallBreaksSubscriptionTest	Elm 0.19.3 fails it too: wrong or missing output	elm/core#1141
 js	elm/CoreIssue988NanContainerSelfEqualityTest	Elm 0.19.3 fails it too: wrong or missing output	elm/core#988
 js	elm/File	Elm 0.19.3 fails it too: compile failed (exit 1):	elm/compiler#2135
