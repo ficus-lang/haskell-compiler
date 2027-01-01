@@ -1,6 +1,6 @@
 module Wide exposing (main)
 
--- COMPAT-FIX2 1: objects of more than 255 references (Firmiana.Mono.Spill), made by firmiana-tests/final-review/wide.py
+-- COMPAT-FIX2 1: objects of more than 255 references (Firmiana.Mono.Spill) (the long lists were written by a script)
 
 
 type alias W =
