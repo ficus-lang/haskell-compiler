@@ -41,8 +41,8 @@ writes after `fmn_out`; the C of the runtime. A difference only gcc sees is stil
 one, and the fallback would not catch it. Another *order* or name would be silent.
 
 **3. Runtime.** Only finding 2. Wide objects: header sizes calculated for 256, 508 to 510, 763 and 764 references, and run with 250 to 300. Memory limits
-of 20 MB to 1 GB with 0 to 16 workers and wide objects: 56 runs, each the right output or a message and exit 1, no hang. `fmn_stop` inside a C callback:
-only read. Without `-fno-strict-aliasing`: gcc -O3 and -flto, clang -O3 and -flto right in all runs (Wide without clang -flto); this is no proof.
+of 20 MB to 1 GB with 0 to 16 workers and wide objects: 56 runs, each the right output or a message and exit 1, no hang. The FFI has no callbacks
+into Firmiana; `fmn_stop` in the runtime's own event callbacks: only read. Without `-fno-strict-aliasing`: gcc -O3 and -flto, clang -O3 and -flto right in all runs (Wide without clang -flto); this is no proof.
 
 **4. Together.** `Mix.fmn` (a record of 270 strings with vectors and closures, shared with 10 processes and sent to 5, updated, taken from and read in the
 same functions): 6 builds, 0 to 16 workers, TSan, right. `mixfuzz.py`: @@FUZZ@@
