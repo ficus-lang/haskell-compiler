@@ -1,0 +1,12 @@
+full: { aa = 2, ab = "ab", é = 1, ö = "ö", abcd = "abcd", a中 = 3 }
+read: ("ab1","AB1","s1")
+bump: ({ aa = 2, ab = "ab", é = 2, ö = "ö", abcd = "abcd", a中 = 3 },{ aa = 2, ab = "AB", é = 2, ö = "Ö", abcd = "ABCD", a中 = 3 },{ ab = "s", é = 2 })
+bump fields: ("Ö",3,"ABCD")
+rename: ({ aa = 2, ab = "ab!", é = 2, ö = "ö", abcd = "abcd", a中 = 3 },{ aa = 2, ab = "AB!", é = 2, ö = "Ö", abcd = "ABCD", a中 = 3 },{ ab = "s!", é = 2 })
+pattern: ((1,"ab"),(1,"AB"),(1,"s"))
+twice: [{ aa = 2, ab = "AB", é = 1, ö = "Ö", abcd = "ABCD", a中 = 3 },{ aa = 2, ab = "AB", é = 2, ö = "Ö", abcd = "ABCD", a中 = 3 },{ aa = 2, ab = "AB", é = 3, ö = "Ö", abcd = "ABCD", a中 = 3 }]
+same: (False,True,False)
+holder: ((1,"k"),(1,"k"))
+held: Holder { ab = 2.5, kk = "k", zz = [1], é = "e", λ = 1 }
+held equal: True
+accessor: (2,["ö","Ö"])

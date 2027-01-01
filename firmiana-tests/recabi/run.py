@@ -8,14 +8,17 @@ same program over Array). Legs of every program: --rc with gcc and clang -O2 -Wa
 outputs equal expected/NAME.out.
 Must unbox: the Known counters (FIRMIANA_KNOWN_STATS) show recabi-params; RecVector: built again with `size` doubled, the FMN_STATS
 allocation count is the same (no allocation per element); RecFold: at least MIN_SAVED * size fewer allocations than with FIRMIANA_NO_RECABI=1.
+FIX-FIELDS: also the records whose field names are not ASCII (fieldnames.py, programs Field*), with WebAssembly and JavaScript legs.
 
-usage: run.py --elm BIN --safe SAFE --elm-home DIR [--ref ELM0193] [--golden] [--only a,b]
+usage: run.py --elm BIN --safe SAFE --elm-home DIR [--ref ELM0193] [--golden] [--only a,b] [--no-wasm]
 """
 import argparse, os, re, shutil, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "iter"))
+sys.path.append(HERE)      # fieldnames.py, also when goldens.py loads this file
 from run import CAP, RT, SAN, WARN, WS, Run, node, output, project      # noqa: E402
+import fieldnames      # noqa: E402
 
 PROGRAMS = ["RecFold", "RecVector"]
 NO_GROWTH = ["RecVector"]      # the data is one vector: no allocation per element at all
@@ -120,7 +123,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--elm", required=True); ap.add_argument("--safe", required=True); ap.add_argument("--elm-home", required=True)
     ap.add_argument("--ref", default=os.path.join(WS, "bin", "elm0193"))
-    ap.add_argument("--golden", action="store_true"); ap.add_argument("--only")
+    ap.add_argument("--golden", action="store_true"); ap.add_argument("--only"); ap.add_argument("--no-wasm", action="store_true")
     a = ap.parse_args()
     a.elm, a.safe = os.path.abspath(a.elm), os.path.abspath(a.safe)
     env = dict(os.environ, ELM_HOME=os.path.abspath(a.elm_home))
@@ -131,6 +134,9 @@ def main():
             if only and name not in only: continue
             if a.golden: golden(a, t, env, tmp, name)
             else: program(a, t, env, tmp, name)
+        for name in fieldnames.PROGRAMS:
+            if only and name not in only: continue
+            (fieldnames.golden if a.golden else fieldnames.program)(a, t, env, tmp, name)
     print("recabi: %d ok, %d failures" % (t.ok, t.bad))
     return 1 if t.bad else 0
 

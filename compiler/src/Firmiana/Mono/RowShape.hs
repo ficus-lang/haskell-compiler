@@ -6,8 +6,7 @@
 -- can be named `#row`. Putting in the arguments of the exact type fills the slot: a closed record row adds its fields (the
 -- result is in Elm's `Name` order, the same `MType` as the record's own type); any other row is dropped.
 module Firmiana.Mono.RowShape
-  ( nameOrder
-  , rowSlot
+  ( rowSlot
   , substShape
   , rowParams
   )
@@ -18,9 +17,8 @@ import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 
-import qualified AST.Prim.Name as N
-import qualified String as S
 import Firmiana.Mono.Class (MType(..))
+import Firmiana.Mono.FieldOrder (sortFields)
 import Firmiana.Mono.Ir (UnionShape(..))
 
 
@@ -40,17 +38,11 @@ substShape args ty =
       let (rows, own) = List.partition ((== rowSlot) . fst) fs
           own' = [ (f, go x) | (f, x) <- own ]
           extra = concat [ rs | (_, r) <- rows, TyRecord rs <- [go r] ]
-      in if null rows then TyRecord own' else TyRecord (List.sortOn (nameOrder . fst) (own' ++ extra))
+      in if null rows then TyRecord own' else TyRecord (sortFields (own' ++ extra))
     TyTuple xs -> TyTuple (map go xs)
     TyUnit -> TyUnit
   where
     go = substShape args
-
-
--- the order of a record's fields: Elm's `Name` order (Map.toList of the canonical fields), which is also the struct layout
--- and the order `Debug.toString` prints (shorter names first)
-nameOrder :: String -> N.Name
-nameOrder = N.fromString . S.fromChars
 
 
 -- | (RP5) the type parameters of a custom type that are rows: the parameter is the row of an extensible record field

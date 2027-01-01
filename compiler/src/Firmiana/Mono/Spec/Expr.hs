@@ -39,6 +39,7 @@ import Firmiana.Mono.Class
 import Firmiana.Mono.Ir
 import Firmiana.Mono.Effects (noStepper)
 import qualified Firmiana.Mono.Erase as Erase
+import Firmiana.Mono.FieldOrder (sortFields)
 import qualified Firmiana.Mono.Once as Once
 import qualified Firmiana.Mono.Sized as Sized
 import qualified Reporting.Annotation as A
@@ -560,7 +561,7 @@ specCall' se region resNode fregion f args =
           do  cls <- exprClass se region resNode
               hcls <- exprClass se fregion f
               return (MExpr cls (MCall (MExpr hcls (MLocal n)) args'))
-        RRec names -> known (length names) (\as -> MRecord (List.sortOn (\(n, _) -> (length n, n)) (zip names as))) args'
+        RRec names -> known (length names) (\as -> MRecord (sortFields (zip names as))) args'
         RNone -> return unitLit
         _ -> unsupported "a call of this kind of name" region
   where
@@ -616,7 +617,7 @@ specRef se region e =
         RErased -> partialApp se region e 1 erasedNode []     -- ERASE-1: `C` as a function is `\x -> x`
         RLit l -> return (MExpr cls (MLit l))
         RRec [] -> return (MExpr cls (MRecord []))
-        RRec names -> partialApp se region e (length names) (\as -> MRecord (List.sortOn (\(n, _) -> (length n, n)) (zip names as))) []
+        RRec names -> partialApp se region e (length names) (\as -> MRecord (sortFields (zip names as))) []
         RNone -> return unitLit
 
 

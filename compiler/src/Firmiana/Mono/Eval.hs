@@ -44,6 +44,7 @@ import Firmiana.Mono.Eval.Kernels (KCtx(..), applyKernel, kernelTable)
 import qualified Firmiana.Mono.Eval.Real as Real
 import Firmiana.Mono.Eval.State
 import Firmiana.Mono.Eval.Value
+import Firmiana.Mono.FieldOrder (sortFields)
 import Firmiana.Mono.Ir
 
 
@@ -165,7 +166,7 @@ evalT cx env e =
         MRecord fs ->
           do  vs <- mapM (\(k, fe) -> (\v -> (k, v)) <$> evalE cx env fe) fs
               cells (limit cx) 1
-              done (VRecord (List.sortOn (\(k, _) -> (length k, k)) vs))
+              done (VRecord (sortFields vs))
         MTuple xs ->
           do  vs <- evalAll cx env xs
               cells (limit cx) 1

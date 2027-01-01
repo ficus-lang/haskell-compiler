@@ -20,7 +20,7 @@ module Firmiana.Mono.Eval.Value
 --     the runtime's FMN_ADD64 does, and the translated compiler (T5) maps it to Firmiana's Int, so no Integer is needed.
 --   * Bool is its own value (the specializer writes it as the literal 0 or 1 at class enum, and matches it with a literal
 --     pattern); a custom type with nullary constructors only is a `VCtor` without arguments, matched by its tag.
---   * a record is its fields by name, in Mono's order of the fields: by length, then alphabetically (Spec's RRec, the C
+--   * a record is its fields by name, in Mono's order of the fields (Firmiana.Mono.FieldOrder; Spec's RRec, the C
 --     layout and Debug.toString); a tuple is its components.
 --   * a closure is the lifted clone with the environment it was made in (the specializer's lifted lambdas and partial
 --     applications read their free variables from the enclosing clone) and the arguments given so far.
@@ -47,7 +47,7 @@ data Value
   | VStr String
   | VCtor String Int [Value]           -- constructor name (as Mono writes it), tag, arguments
   | VTuple [Value]
-  | VRecord [(String, Value)]          -- by field name, shorter names first, then alphabetically (Mono's order)
+  | VRecord [(String, Value)]          -- by field name, in the order of Firmiana.Mono.FieldOrder
   | VList [Value]
   | VVec Key Int (Map.Map Int Value)   -- the element key, the length, the elements by index
   | VClo CloneId Env [Value]           -- the clone, the environment of its creation, the arguments given so far

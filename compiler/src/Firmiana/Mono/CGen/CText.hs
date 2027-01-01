@@ -32,7 +32,7 @@ module Firmiana.Mono.CGen.CText
 
 import Control.Monad.State.Strict (gets, modify')
 import Data.Bits (complement, shiftL, shiftR, xor, (.&.), (.|.))
-import Data.Char (isAlphaNum, ord)
+import Data.Char (ord)
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import Firmiana.Mono.Class
@@ -41,6 +41,7 @@ import Firmiana.Mono.Layout
 import Firmiana.Mono.Print (keyTextIx)
 
 import Firmiana.Mono.CGen.Base (G(..), CG, Info(..), isFunction, localName)
+import Firmiana.Mono.CGen.CName (clonePart)
 import qualified Firmiana.Mono.CGen.LiteralGuard as LiteralGuard
 import qualified Firmiana.Mono.CGen.StableName as StableName
 
@@ -115,7 +116,7 @@ constOf info fuel e
 sanitize :: String -> String
 sanitize s =
   let base = reverse (takeWhile (\c -> c /= '.' && c /= ':') (reverse (takeWhile (/= '@') s)))
-  in map (\c -> if isAlphaNum c then c else '_') (if null base then "x" else base)
+  in clonePart (if null base then "x" else base)
 
 
 functionName :: MDef -> String

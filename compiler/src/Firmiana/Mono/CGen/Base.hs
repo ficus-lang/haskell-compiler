@@ -36,12 +36,12 @@ module Firmiana.Mono.CGen.Base
 
 
 import Control.Monad.State.Strict (State, gets, modify')
-import Data.Char (isAlphaNum)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import Firmiana.Mono.VecStore (Store(..), narrowC)
 import Firmiana.Mono.ManagerTable (Slot(..), MapPairs(..))
 import Firmiana.Mono.Class
+import Firmiana.Mono.CGen.CName (localPart)
 import qualified Firmiana.Mono.CGen.Pieces as Pieces
 import qualified Firmiana.Mono.CGen.StableName as StableName
 import qualified Firmiana.Mono.Erase as Erase
@@ -166,7 +166,7 @@ indented act =
 
 -- | the C name of a variable when nothing is in its way (parameters have it always)
 localName :: String -> String
-localName n = "v_" ++ map (\c -> if isAlphaNum c || c == '_' then c else '_') n
+localName = localPart
 
 
 -- | the start of a C function with these parameters

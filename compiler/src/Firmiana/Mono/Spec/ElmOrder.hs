@@ -9,7 +9,7 @@ module Firmiana.Mono.Spec.ElmOrder
 --
 -- Generate.JavaScript walks from `main` depth first and puts a definition after everything it refers to, also what it refers to inside
 -- a function. The references of a definition are a `Set Opt.Global`, visited in ascending order: by the name, then the module, then the
--- package, each in the order of Elm's `Name` (RowShape.nameOrder: shorter names first, then by bytes). (Spec.Keys
+-- package, each in the order of Elm's `Name` (FieldOrder.nameOrder: shorter names first, then by bytes). (Spec.Keys
 -- `ordered` is the same walk, but takes the references as they stand in the body.) Only a `Debug.log` makes the order visible,
 -- so only a program in which two values can print at the start takes this order; every other one keeps its own, and its C text.
 --
@@ -26,7 +26,7 @@ import qualified Data.Set as Set
 import Firmiana.Mono.Class (Key(..))
 import Firmiana.Mono.Ir
 import Firmiana.Mono.Once (Loggers, floats, logsAtStart)
-import Firmiana.Mono.RowShape (nameOrder)
+import Firmiana.Mono.FieldOrder (nameOrder)
 
 
 -- | the references of a clone in Elm's order; Nothing: the order cannot be seen

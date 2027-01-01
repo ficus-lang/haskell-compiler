@@ -500,6 +500,7 @@ executable fmn
         Firmiana.Timings
         Firmiana.Mono.Print
         Firmiana.Mono.Modules
+        Firmiana.Mono.FieldOrder
         Firmiana.Mono.RowShape
         Firmiana.Mono.Sized
         Firmiana.Mono.VecStore
@@ -566,6 +567,7 @@ executable fmn
         Firmiana.Mono.MtSched
         Firmiana.Mono.MtSites
         Firmiana.Mono.CGen
+        Firmiana.Mono.CGen.CName
         Firmiana.Mono.CGen.Base
         Firmiana.Mono.CGen.CText
         Firmiana.Mono.CGen.ColdStore
