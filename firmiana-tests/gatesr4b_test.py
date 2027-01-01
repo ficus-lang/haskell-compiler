@@ -62,8 +62,8 @@ def main():
             ("verdict goldens", "goldens", "goldens: 85 cases, 78 equal to Elm, 6 listed differing lines, 5 Elm cannot run, 0 unlisted, 0 stale", "pass"),
             ("verdict goldens: unlisted", "goldens", "DIFF x/p\nFAIL x\ngoldens: 85 cases, 77 equal to Elm, 6 listed differing lines, 5 Elm cannot run, 1 unlisted, 0 stale", "fail"),
             ("verdict goldens: cases gone", "goldens", "goldens: 3 cases, 3 equal to Elm, 0 listed differing lines, 0 Elm cannot run, 0 unlisted, 0 stale", "fail"),
-            ("verdict eco-js", "eco-js", "eco-js: 1448 pass, 99 listed failures, 0 skipped, 0 unexpected, 0 stale", "pass"),
-            ("verdict eco-js: stale", "eco-js", "eco-js: 1448 pass, 99 listed failures, 0 skipped, 0 unexpected, 1 stale", "fail"),
+            ("verdict eco-js", "eco-js", "eco-js: 1450 pass, 97 listed failures, 0 skipped, 0 unexpected, 0 stale", "pass"),
+            ("verdict eco-js: stale", "eco-js", "eco-js: 1450 pass, 97 listed failures, 0 skipped, 0 unexpected, 1 stale", "fail"),
             ("verdict eco-js: tests gone", "eco-js", "eco-js: 10 pass, 99 listed failures, 0 skipped, 0 unexpected, 0 stale", "fail"),
             ("verdict eco-native: no output", "eco-native", "", "fail"),
         ]:
