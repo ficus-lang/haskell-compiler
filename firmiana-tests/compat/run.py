@@ -46,11 +46,15 @@ CASES = {"parser100": ("worker", "src"), "dotsrc": ("worker", "."), "workerinit"
          # match; Html.Lazy with records and tuples; a decoder's constant of a recursive type with one field
          "widerecord": ("static", "src"), "widecon": ("static", "src"), "widespill": ("static", "src"), "biginit": ("static", "src"),
          "polymemory": ("browser", "src"), "rowkey": ("static", "src"), "viewarray": ("static", "src"), "lazyrecord": ("browser", "src", "Main", "gui"),
-         "jsonrecursive": ("static", "src")}
+         "jsonrecursive": ("static", "src"),
+         # INTEG-44: a polymorphic view in Html.Lazy whose argument is a record of another shape each time
+         "lazyshape": ("browser", "src")}
 
 # COMPAT-FIX2: these are built with FMN_STRICT_CHECKS=1 (an internal check that fails is an error, not a build without the pass), gcc
 # and the compiler have SECONDS each, and the C program runs again with FMN_DROP_ALL under the address sanitizer
-STRICT = {"widerecord", "widecon", "widespill", "biginit", "polymemory", "rowkey", "viewarray", "lazyrecord", "jsonrecursive"}
+STRICT = {"widerecord", "widecon", "widespill", "biginit", "polymemory", "rowkey", "viewarray", "lazyrecord", "jsonrecursive", "lazyshape"}
+# INTEG-44: a browser program also steps natively under the address sanitizer: (steps, the line that each draw logs)
+STEPPED = {"lazyshape": (12, "drawn: ()")}
 SECONDS = 90
 
 # programs that build to the WASM page and natively: (kind, project directory below programs/NAME, entry), or
@@ -172,6 +176,7 @@ def case(name, kind, tree, sub, entry, script, elm, home, work, native="exe"):
             got, want = out.strip(), re.sub(r" \[[^\n]*\]$", "", body).strip()
         if rc != 0 or got != want: bad.append("native: exit %d\n--- fmn\n%r\n--- elm\n%r" % (rc, got, want))
         if name in STRICT: bad += sanitized(df, env, want)
+    if rc == 0 and name in STEPPED: bad += stepped(df, env, *STEPPED[name])
     if name in DENY:
         p = os.path.join(df, entry + ".fmn")
         text = open(p).read()
@@ -187,6 +192,17 @@ def sanitized(df, env, want):
     if rc != 0: return ["sanitizer: gcc failed: " + (out + err)[-600:]]
     rc, out, err = sh(CAP + [os.path.join(df, "out", "san")], df, dict(env, ASAN_OPTIONS="detect_leaks=1"), timeout=120)
     if rc != 0 or out.strip() != want or " 0 bad, 0 live" not in err: return ["sanitizer: exit %d\n%r\n%s" % (rc, out[:600], err[-1200:])]
+    return []
+
+
+def stepped(df, env, steps, line):
+    """the browser program's own diff, without a page: the first draw and `steps` updates (message 1); every one of them draws"""
+    rc, out, err = sh(["gcc", "-std=c99", "-w", "-ffp-contract=off", "-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-DFMN_NO_POOL", "-DFMN_DROP_ALL",
+                       "-DFMN_STEP_TEST=%d" % steps, "-DFMN_STEP_TEST_MSG=1", "out/prog.c", "-o", "out/step", "-lm"], df, env, 300)
+    if rc != 0: return ["steps: gcc failed: " + (out + err)[-600:]]
+    rc, out, err = sh(CAP + [os.path.join(df, "out", "step")], df, dict(env, ASAN_OPTIONS="detect_leaks=1"), timeout=120)
+    drawn = (out + err).splitlines().count(line)
+    if rc != 0 or drawn != steps + 1 or " 0 bad, 0 live" not in err: return ["steps: exit %d, drawn %d times, not %d\n%s" % (rc, drawn, steps + 1, err[-1200:])]
     return []
 
 

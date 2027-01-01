@@ -1,0 +1,1 @@
+{"until": 500, "events": [[50, "click", "button", {"class": "MouseEvent"}], [100, "click", "button", {"class": "MouseEvent"}], [150, "click", "button", {"class": "MouseEvent"}], [200, "click", "button", {"class": "MouseEvent"}], [250, "click", "button", {"class": "MouseEvent"}], [300, "click", "button", {"class": "MouseEvent"}], [350, "click", "button", {"class": "MouseEvent"}]]}

@@ -286,7 +286,10 @@ static int fmn_vdb_thunk_same(fmn_ref x, fmn_ref y) {
     if (a->codes[i] == 'p' || a->codes[i] == 's') {
       fmn_ref p = a->refs[r], q = b->refs[r];
       r++;
-      if (a->codes[i] == 's') { const char *d = (const char *)(intptr_t)a->words[i].i + 1; if (!fmn_vdb_box_same(p, q, &d)) return 0; }
+      if (a->codes[i] == 's') {      /* one polymorphic view can get records of two shapes (INTEG-44): then the arguments differ */
+        const char *s = (const char *)(intptr_t)a->words[i].i, *t = (const char *)(intptr_t)b->words[i].i, *d = s + 1;
+        if ((s != t && strcmp(s, t) != 0) || !fmn_vdb_box_same(p, q, &d)) return 0;
+      }
       else if (!fmn_vdb_same(p, q)) return 0;
     } else if (memcmp(&a->words[i], &b->words[i], sizeof(fmn_word)) != 0) return 0;
   }

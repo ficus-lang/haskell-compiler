@@ -33,6 +33,7 @@ compat/emptyflags           *  COMPAT-3 setter guards
 compat/twomain              *  COMPAT-3 setter guards
 compat/polymemory           *  COMPAT-3 setter guards
 compat/lazyrecord           *  COMPAT-3 setter guards
+compat/lazyshape            *  COMPAT-3 setter guards
 compat/visualization-pie    *  COMPAT-3 setter guards
 compat/visualization-bar    *  COMPAT-3 setter guards
 webfile/FMeta               *  COMPAT-3 setter guards
