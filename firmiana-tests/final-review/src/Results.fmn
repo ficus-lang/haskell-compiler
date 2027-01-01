@@ -1,0 +1,236 @@
+module Results exposing (main)
+
+-- CLO-FIX1 (results over 16 bytes through fmn_out, tail calls as jumps), ConstLet and KNOWN-OWN: a closure gives a large record while its
+-- captured values, its arguments or the closure itself die in the call; lets that name a top level value, a literal or a parameter
+
+import Vector exposing (Vector)
+
+
+type alias Big =
+    { a : String, b : Vector Int, c : List Int, d : Int, e : Float }
+
+
+type alias Box =
+    { f : Int -> Big -> Big, g : Big, h : Vector (Big -> Big) }
+
+
+type Tree
+    = Node Big Tree Tree
+    | Tip
+
+
+table : Vector Int
+table =
+    Vector.fromList [ 10, 20, 30, 40 ]
+
+
+start : Big
+start =
+    { a = "start", b = table, c = [ 1, 2 ], d = 4, e = 0.5 }
+
+
+big : Int -> Big
+big k =
+    { a = "b" ++ String.fromInt k, b = Vector.fromList [ k, 2, 3 ], c = List.range 1 (modBy 4 k), d = k, e = toFloat k / 4 }
+
+
+-- the closure is consumed by its own call, the result replaces the argument
+chain : Int -> (Big -> Big) -> Big -> Big
+chain n f x =
+    if n <= 0 then
+        f x
+
+    else if modBy 3 n == 0 then
+        TAIL(chain (n - 1) (\y -> f { y | d = y.d + n }) (f x))
+
+    else
+        TAIL(chain (n - 1) f (f { x | c = n :: List.take 3 x.c }))
+
+
+jump : Int -> (Int -> Big -> Big) -> Big -> Big
+jump n f x =
+    case n of
+        0 ->
+            f 0 x
+
+        1 ->
+            f x.d { x | a = x.a ++ "!" }
+
+        _ ->
+            TAIL(jump (n - 1) f (f n x))
+
+
+keep : Box -> Int -> ( Big, Big )
+keep q k =
+    ( q.f k q.g, { start | b = Vector.push k q.g.b } )
+
+
+field : Box -> Int -> Big
+field q k =
+    let
+        old =
+            q.g
+    in
+    case Vector.get k q.h of
+        Just f ->
+            f { old | b = Vector.set 0 (Vector.length old.b) old.b }
+
+        Nothing ->
+            q.f k old
+
+
+lets : Int -> Big -> ( Big, Vector Int )
+lets k x =
+    let
+        t =
+            table
+
+        s =
+            start
+
+        u =
+            x
+
+        v =
+            Vector.set 1 k t
+
+        w =
+            { s | b = Vector.set 0 k s.b, c = k :: s.c }
+
+        z =
+            { u | b = Vector.push (Vector.length t) u.b, a = s.a ++ u.a }
+    in
+    if k > 2 then
+        ( w, Vector.set 2 (Vector.length v) v )
+
+    else if k > 1 then
+        ( z, t )
+
+    else
+        ( { s | d = z.d, a = x.a }, Vector.push 1 t )
+
+
+grow : Int -> Tree -> Tree
+grow k t =
+    case t of
+        Tip ->
+            Node (big k) Tip Tip
+
+        Node x l r ->
+            if k < x.d then
+                Node { x | a = x.a ++ "l", b = Vector.set 1 (Vector.length x.b) x.b } (grow k l) r
+
+            else if k > x.d then
+                Node x l (grow k r)
+
+            else
+                Node { x | e = x.e + 1 } r l
+
+
+mapT : (Big -> Big) -> Tree -> Tree
+mapT f t =
+    case t of
+        Tip ->
+            Tip
+
+        Node x l r ->
+            Node (f x) (mapT f l) (mapT f r)
+
+
+foldT : (Big -> b -> b) -> b -> Tree -> b
+foldT f z t =
+    case t of
+        Tip ->
+            z
+
+        Node x l r ->
+            foldT f (f x (foldT f z l)) r
+
+
+make : Int -> Big -> Int -> Big -> Big
+make n x =
+    if n > 2 then
+        \k y -> { x | b = y.b, d = k }
+
+    else if n > 1 then
+        \k y -> { y | c = x.c, a = x.a ++ String.fromInt k, d = Vector.length x.b }
+
+    else
+        \_ y -> y
+
+
+part : Int -> Int -> Big -> Big
+part k =
+    let
+        base =
+            big k
+    in
+    \n ->
+        let
+            more =
+                { base | d = n + k }
+        in
+        \y ->
+            if n > 1 then
+                more
+
+            else if n == 1 then
+                y
+
+            else
+                { base | b = y.b, a = more.a ++ y.a }
+
+
+log : String -> a -> a
+log =
+    Debug.log
+
+
+run : Int -> ()
+run one =
+    let
+        b1 =
+            big (one * 7)
+
+        q =
+            { f = \k x -> { x | b = Vector.push k b1.b, c = k :: x.c }, g = b1, h = Vector.fromList [ \x -> x, \x -> { x | a = b1.a ++ x.a }, \_ -> start ] }
+
+        _ =
+            log "chain" ( chain 9 (\x -> { x | a = String.right 5 (x.a ++ b1.a), b = Vector.push x.d x.b }) b1, chain one identity (big 2), chain 4 (\_ -> start) start )
+
+        _ =
+            log "jump" ( jump 5 (\k x -> { x | b = Vector.set 0 (k + x.d) x.b, e = x.e * 2 }) b1, jump one q.f start, jump 0 (\_ x -> x) b1 )
+
+        _ =
+            log "keep" ( keep q 3, keep { q | f = \_ x -> x } 4, keep { q | g = start } one )
+
+        _ =
+            log "field" ( List.map (field q) [ 0, 1, 2, 3 ], field { q | g = start } 0 )
+
+        _ =
+            log "lets" ( lets one b1, lets 2 b1, lets (one + 2) start )
+
+        t =
+            List.foldl grow Tip [ 5, 3, 8, one, 5, 9, 3, 7 ]
+
+        _ =
+            log "tree" ( mapT (\x -> { x | a = b1.a, c = x.c ++ x.c }) t == mapT (\x -> { x | a = b1.a, c = x.c ++ x.c }) t, foldT (\x s -> x.a ++ s) "" t, foldT (\x y -> { x | b = y.b, d = x.d + y.d }) start (mapT (\x -> { x | d = Vector.length x.b }) t) )
+
+        _ =
+            log "tree" ( foldT (::) [] t )
+
+        _ =
+            log "make" (List.map (\n -> make n b1 n start) [ 1, 2, 3 ] ++ List.map (\n -> make n (big n) n b1) [ 1, 2, 3 ])
+
+        _ =
+            log "part" ( List.map (\f -> f b1) (List.map (part one) [ 0, 1, 2 ]), List.map2 (\f x -> f x) (List.map (part 6) [ 2, 1, 0 ]) [ start, b1, big 3 ], part 3 0 start )
+
+        _ =
+            log "after" ( b1, start, table )
+    in
+    ()
+
+
+main : Program () () ()
+main =
+    Platform.worker { init = \_ -> ( run 1, Cmd.none ), update = \_ m -> ( m, Cmd.none ), subscriptions = \_ -> Sub.none }
