@@ -1,0 +1,168 @@
+module Captured exposing (main)
+
+-- FIX-PVSCOPE and question 1: captured variables of functions used as closures (and of their twins) whose uses move, go or are split
+
+import Vector exposing (Vector)
+
+
+type alias In =
+    { v : Vector Int, s : String }
+
+
+type alias R =
+    { a : In, b : Vector Int, n : Int, t : ( Vector Int, String ) }
+
+
+type T
+    = T R (Vector Int)
+    | U (Vector R) String
+
+
+mk : Int -> R
+mk k =
+    { a = { v = Vector.fromList [ k, k + 1 ], s = "s" ++ String.fromInt k }, b = Vector.fromList [ k ], n = k, t = ( Vector.fromList [ k, k ], "t" ) }
+
+
+run : Int -> (Int -> a) -> List a
+run k f =
+    if k <= 0 then
+        []
+
+    else
+        f k :: run (k - 1) f
+
+
+once : (Int -> a) -> a
+once f =
+    f 1
+
+
+-- every field: the last use of r goes; r2 only for its length
+all : R -> R -> Int -> R
+all r r2 =
+    \k -> { r | a = r2.a, b = Vector.push k r2.b, n = Vector.length r2.b + k, t = r2.t }
+
+
+inner : R -> Int -> R
+inner r =
+    \k -> { r | a = let a = r.a in { a | v = Vector.push (Vector.length a.v) a.v, s = a.s ++ String.fromInt k }, n = r.n + Vector.length r.a.v }
+
+
+deep : R -> Vector R -> Int -> Int -> ( R, Int )
+deep r rs =
+    \i ->
+        let
+            q =
+                case Vector.get i rs of
+                    Just x ->
+                        x
+
+                    Nothing ->
+                        r
+
+            rs2 =
+                Vector.set i { q | b = Vector.push i q.b, n = q.n + Vector.length q.b } rs
+        in
+        \j ->
+            case Vector.get j rs2 of
+                Just y ->
+                    ( { y | a = r.a, b = q.b, n = j, t = ( Tuple.first r.t, y.a.s ) }, Vector.length rs2 )
+
+                Nothing ->
+                    ( { r | a = q.a, b = r.b, n = i, t = q.t }, Vector.length rs )
+
+
+alias : R -> Int -> ( R, Vector Int )
+alias r =
+    \k ->
+        let
+            x =
+                r
+
+            y =
+                x.a
+
+            z =
+                y
+        in
+        if k > 1 then
+            ( { x | a = { z | v = x.b } }, y.v )
+
+        else
+            ( { r | a = { y | v = z.v, s = z.s }, b = x.b, n = 1, t = x.t }, Vector.push k x.b )
+
+
+branch : T -> Int -> T
+branch t =
+    case t of
+        T r v ->
+            \k ->
+                if k == 1 then
+                    t
+
+                else if k == 2 then
+                    T { r | b = v } (Vector.push k r.b)
+
+                else
+                    U (Vector.fromList [ r, { r | n = Vector.length v, a = { v = v, s = r.a.s ++ "b" }, b = v, t = ( v, "" ) } ]) r.a.s
+
+        U rs s ->
+            \k ->
+                case Vector.get 0 rs of
+                    Just r ->
+                        if k > 1 then U (Vector.set 0 { r | a = { v = r.b, s = s }, b = r.a.v, n = k, t = r.t } rs) (s ++ "u") else T r r.b
+
+                    Nothing ->
+                        t
+
+
+compose : R -> (R -> R) -> (R -> Int) -> Int -> ( R, Int )
+compose r f g =
+    let
+        h k =
+            f { r | a = r.a, b = Vector.push k r.b, n = g r, t = r.t }
+    in
+    \k -> ( h k, g (h (k + 1)) )
+
+
+show : a -> String
+show =
+    Debug.toString
+
+
+log : String -> Bool
+log s =
+    Debug.log s False
+
+
+main : Program () () ()
+main =
+    let
+        keep =
+            mk 5
+
+        rs =
+            Vector.fromList [ mk 1, mk 2 ]
+
+        _ =
+            log (show (run 3 (all keep (mk 2))) ++ show (once (all (mk 1) (mk 2))) ++ show (once (all keep keep)))
+
+        _ =
+            log (show (run 3 (inner keep)) ++ show (once (inner (mk 7))))
+
+        _ =
+            log (show (run 3 (\i -> run 3 (deep keep rs i))) ++ show (once (once (deep (mk 3) (Vector.fromList [ mk 8, mk 9 ])))) ++ show (once (deep keep (Vector.push keep rs) 2)))
+
+        _ =
+            log (show (run 3 (alias keep)) ++ show (once (alias (mk 4))))
+
+        _ =
+            log (show (run 3 (branch (T keep keep.b))) ++ show (once (branch (T (mk 1) (mk 2).b))) ++ show (run 3 (branch (U rs "x"))) ++ show (once (branch (U (Vector.fromList [ mk 1 ]) "y"))) ++ show (once (branch (U Vector.empty "z"))))
+
+        _ =
+            log (show (run 2 (compose keep (\r -> { r | n = 0 - r.n }) (\r -> Vector.length r.b))) ++ show (once (compose (mk 6) (\r -> { r | a = keep.a, b = r.b, n = r.n, t = keep.t }) .n)))
+
+        _ =
+            log (show keep ++ show rs)
+    in
+    Platform.worker { init = \_ -> ( (), Cmd.none ), update = \_ m -> ( m, Cmd.none ), subscriptions = \_ -> Sub.none }

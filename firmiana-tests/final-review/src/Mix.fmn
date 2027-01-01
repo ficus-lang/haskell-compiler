@@ -1,0 +1,226 @@
+module Mix exposing (main)
+
+-- question 4: a wide record (Firmiana.Mono.Spill) with growing strings, vectors and closures, sent to workers and updated in place there,
+-- with moved reads and takes in the same function. REFERENCE: OFF (Concurrent)
+
+import Concurrent exposing (Exit(..), Mailbox)
+import Task exposing (Task)
+import Vector exposing (Vector)
+
+
+type alias Row =
+    { name : String, cells : Vector Int, f : Int -> Int, n : Int }
+
+
+type alias Wide =
+    { s000 : String, s001 : String, s002 : String, s003 : String, s004 : String, s005 : String, s006 : String, s007 : String, s008 : String, s009 : String, s010 : String, s011 : String, s012 : String, s013 : String, s014 : String, s015 : String, s016 : String, s017 : String, s018 : String, s019 : String, s020 : String, s021 : String, s022 : String, s023 : String, s024 : String, s025 : String, s026 : String, s027 : String, s028 : String, s029 : String, s030 : String, s031 : String, s032 : String, s033 : String, s034 : String, s035 : String, s036 : String, s037 : String, s038 : String, s039 : String, s040 : String, s041 : String, s042 : String, s043 : String, s044 : String, s045 : String, s046 : String, s047 : String, s048 : String, s049 : String, s050 : String, s051 : String, s052 : String, s053 : String, s054 : String, s055 : String, s056 : String, s057 : String, s058 : String, s059 : String, s060 : String, s061 : String, s062 : String, s063 : String, s064 : String, s065 : String, s066 : String, s067 : String, s068 : String, s069 : String, s070 : String, s071 : String, s072 : String, s073 : String, s074 : String, s075 : String, s076 : String, s077 : String, s078 : String, s079 : String, s080 : String, s081 : String, s082 : String, s083 : String, s084 : String, s085 : String, s086 : String, s087 : String, s088 : String, s089 : String, s090 : String, s091 : String, s092 : String, s093 : String, s094 : String, s095 : String, s096 : String, s097 : String, s098 : String, s099 : String, s100 : String, s101 : String, s102 : String, s103 : String, s104 : String, s105 : String, s106 : String, s107 : String, s108 : String, s109 : String, s110 : String, s111 : String, s112 : String, s113 : String, s114 : String, s115 : String, s116 : String, s117 : String, s118 : String, s119 : String, s120 : String, s121 : String, s122 : String, s123 : String, s124 : String, s125 : String, s126 : String, s127 : String, s128 : String, s129 : String, s130 : String, s131 : String, s132 : String, s133 : String, s134 : String, s135 : String, s136 : String, s137 : String, s138 : String, s139 : String, s140 : String, s141 : String, s142 : String, s143 : String, s144 : String, s145 : String, s146 : String, s147 : String, s148 : String, s149 : String, s150 : String, s151 : String, s152 : String, s153 : String, s154 : String, s155 : String, s156 : String, s157 : String, s158 : String, s159 : String, s160 : String, s161 : String, s162 : String, s163 : String, s164 : String, s165 : String, s166 : String, s167 : String, s168 : String, s169 : String, s170 : String, s171 : String, s172 : String, s173 : String, s174 : String, s175 : String, s176 : String, s177 : String, s178 : String, s179 : String, s180 : String, s181 : String, s182 : String, s183 : String, s184 : String, s185 : String, s186 : String, s187 : String, s188 : String, s189 : String, s190 : String, s191 : String, s192 : String, s193 : String, s194 : String, s195 : String, s196 : String, s197 : String, s198 : String, s199 : String, s200 : String, s201 : String, s202 : String, s203 : String, s204 : String, s205 : String, s206 : String, s207 : String, s208 : String, s209 : String, s210 : String, s211 : String, s212 : String, s213 : String, s214 : String, s215 : String, s216 : String, s217 : String, s218 : String, s219 : String, s220 : String, s221 : String, s222 : String, s223 : String, s224 : String, s225 : String, s226 : String, s227 : String, s228 : String, s229 : String, s230 : String, s231 : String, s232 : String, s233 : String, s234 : String, s235 : String, s236 : String, s237 : String, s238 : String, s239 : String, s240 : String, s241 : String, s242 : String, s243 : String, s244 : String, s245 : String, s246 : String, s247 : String, s248 : String, s249 : String, s250 : String, s251 : String, s252 : String, s253 : String, s254 : String, s255 : String, s256 : String, s257 : String, s258 : String, s259 : String, s260 : String, s261 : String, s262 : String, s263 : String, s264 : String, s265 : String, s266 : String, s267 : String, s268 : String, s269 : String, text : String, rows : Vector Row, act : Int -> Row -> Row, turns : Int, half : Float, inner : Row }
+
+
+type Shape
+    = Shape Wide Row (Vector Wide) String
+    | Plain String Row
+
+
+each : (a -> Task Never b) -> List a -> List b -> Task Never (List b)
+each f xs acc =
+    case xs of
+        [] ->
+            Task.succeed (List.reverse acc)
+
+        x :: rest ->
+            f x |> Task.andThen (\y -> each f rest (y :: acc))
+
+
+row : Int -> Row
+row k =
+    { name = "r" ++ String.fromInt k, cells = Vector.fromList [ k, k + 1 ], f = \x -> modBy 1009 (x * k + 1), n = k }
+
+
+wide : Int -> Wide
+wide k =
+    { s000 = "a" ++ String.fromInt (k + 0), s001 = "b" ++ String.fromInt (k + 1), s002 = "c" ++ String.fromInt (k + 2), s003 = "d" ++ String.fromInt (k + 3), s004 = "e" ++ String.fromInt (k + 4), s005 = "f" ++ String.fromInt (k + 5), s006 = "g" ++ String.fromInt (k + 6), s007 = "a" ++ String.fromInt (k + 7), s008 = "b" ++ String.fromInt (k + 8), s009 = "c" ++ String.fromInt (k + 9), s010 = "d" ++ String.fromInt (k + 10), s011 = "e" ++ String.fromInt (k + 11), s012 = "f" ++ String.fromInt (k + 12), s013 = "g" ++ String.fromInt (k + 13), s014 = "a" ++ String.fromInt (k + 14), s015 = "b" ++ String.fromInt (k + 15), s016 = "c" ++ String.fromInt (k + 16), s017 = "d" ++ String.fromInt (k + 17), s018 = "e" ++ String.fromInt (k + 18), s019 = "f" ++ String.fromInt (k + 19), s020 = "g" ++ String.fromInt (k + 20), s021 = "a" ++ String.fromInt (k + 21), s022 = "b" ++ String.fromInt (k + 22), s023 = "c" ++ String.fromInt (k + 23), s024 = "d" ++ String.fromInt (k + 24), s025 = "e" ++ String.fromInt (k + 25), s026 = "f" ++ String.fromInt (k + 26), s027 = "g" ++ String.fromInt (k + 27), s028 = "a" ++ String.fromInt (k + 28), s029 = "b" ++ String.fromInt (k + 29), s030 = "c" ++ String.fromInt (k + 30), s031 = "d" ++ String.fromInt (k + 31), s032 = "e" ++ String.fromInt (k + 32), s033 = "f" ++ String.fromInt (k + 33), s034 = "g" ++ String.fromInt (k + 34), s035 = "a" ++ String.fromInt (k + 35), s036 = "b" ++ String.fromInt (k + 36), s037 = "c" ++ String.fromInt (k + 37), s038 = "d" ++ String.fromInt (k + 38), s039 = "e" ++ String.fromInt (k + 39), s040 = "f" ++ String.fromInt (k + 40), s041 = "g" ++ String.fromInt (k + 41), s042 = "a" ++ String.fromInt (k + 42), s043 = "b" ++ String.fromInt (k + 43), s044 = "c" ++ String.fromInt (k + 44), s045 = "d" ++ String.fromInt (k + 45), s046 = "e" ++ String.fromInt (k + 46), s047 = "f" ++ String.fromInt (k + 47), s048 = "g" ++ String.fromInt (k + 48), s049 = "a" ++ String.fromInt (k + 49), s050 = "b" ++ String.fromInt (k + 50), s051 = "c" ++ String.fromInt (k + 51), s052 = "d" ++ String.fromInt (k + 52), s053 = "e" ++ String.fromInt (k + 53), s054 = "f" ++ String.fromInt (k + 54), s055 = "g" ++ String.fromInt (k + 55), s056 = "a" ++ String.fromInt (k + 56), s057 = "b" ++ String.fromInt (k + 57), s058 = "c" ++ String.fromInt (k + 58), s059 = "d" ++ String.fromInt (k + 59), s060 = "e" ++ String.fromInt (k + 60), s061 = "f" ++ String.fromInt (k + 61), s062 = "g" ++ String.fromInt (k + 62), s063 = "a" ++ String.fromInt (k + 63), s064 = "b" ++ String.fromInt (k + 64), s065 = "c" ++ String.fromInt (k + 65), s066 = "d" ++ String.fromInt (k + 66), s067 = "e" ++ String.fromInt (k + 67), s068 = "f" ++ String.fromInt (k + 68), s069 = "g" ++ String.fromInt (k + 69), s070 = "a" ++ String.fromInt (k + 70), s071 = "b" ++ String.fromInt (k + 71), s072 = "c" ++ String.fromInt (k + 72), s073 = "d" ++ String.fromInt (k + 73), s074 = "e" ++ String.fromInt (k + 74), s075 = "f" ++ String.fromInt (k + 75), s076 = "g" ++ String.fromInt (k + 76), s077 = "a" ++ String.fromInt (k + 77), s078 = "b" ++ String.fromInt (k + 78), s079 = "c" ++ String.fromInt (k + 79), s080 = "d" ++ String.fromInt (k + 80), s081 = "e" ++ String.fromInt (k + 81), s082 = "f" ++ String.fromInt (k + 82), s083 = "g" ++ String.fromInt (k + 83), s084 = "a" ++ String.fromInt (k + 84), s085 = "b" ++ String.fromInt (k + 85), s086 = "c" ++ String.fromInt (k + 86), s087 = "d" ++ String.fromInt (k + 87), s088 = "e" ++ String.fromInt (k + 88), s089 = "f" ++ String.fromInt (k + 89), s090 = "g" ++ String.fromInt (k + 90), s091 = "a" ++ String.fromInt (k + 91), s092 = "b" ++ String.fromInt (k + 92), s093 = "c" ++ String.fromInt (k + 93), s094 = "d" ++ String.fromInt (k + 94), s095 = "e" ++ String.fromInt (k + 95), s096 = "f" ++ String.fromInt (k + 96), s097 = "g" ++ String.fromInt (k + 97), s098 = "a" ++ String.fromInt (k + 98), s099 = "b" ++ String.fromInt (k + 99), s100 = "c" ++ String.fromInt (k + 100), s101 = "d" ++ String.fromInt (k + 101), s102 = "e" ++ String.fromInt (k + 102), s103 = "f" ++ String.fromInt (k + 103), s104 = "g" ++ String.fromInt (k + 104), s105 = "a" ++ String.fromInt (k + 105), s106 = "b" ++ String.fromInt (k + 106), s107 = "c" ++ String.fromInt (k + 107), s108 = "d" ++ String.fromInt (k + 108), s109 = "e" ++ String.fromInt (k + 109), s110 = "f" ++ String.fromInt (k + 110), s111 = "g" ++ String.fromInt (k + 111), s112 = "a" ++ String.fromInt (k + 112), s113 = "b" ++ String.fromInt (k + 113), s114 = "c" ++ String.fromInt (k + 114), s115 = "d" ++ String.fromInt (k + 115), s116 = "e" ++ String.fromInt (k + 116), s117 = "f" ++ String.fromInt (k + 117), s118 = "g" ++ String.fromInt (k + 118), s119 = "a" ++ String.fromInt (k + 119), s120 = "b" ++ String.fromInt (k + 120), s121 = "c" ++ String.fromInt (k + 121), s122 = "d" ++ String.fromInt (k + 122), s123 = "e" ++ String.fromInt (k + 123), s124 = "f" ++ String.fromInt (k + 124), s125 = "g" ++ String.fromInt (k + 125), s126 = "a" ++ String.fromInt (k + 126), s127 = "b" ++ String.fromInt (k + 127), s128 = "c" ++ String.fromInt (k + 128), s129 = "d" ++ String.fromInt (k + 129), s130 = "e" ++ String.fromInt (k + 130), s131 = "f" ++ String.fromInt (k + 131), s132 = "g" ++ String.fromInt (k + 132), s133 = "a" ++ String.fromInt (k + 133), s134 = "b" ++ String.fromInt (k + 134), s135 = "c" ++ String.fromInt (k + 135), s136 = "d" ++ String.fromInt (k + 136), s137 = "e" ++ String.fromInt (k + 137), s138 = "f" ++ String.fromInt (k + 138), s139 = "g" ++ String.fromInt (k + 139), s140 = "a" ++ String.fromInt (k + 140), s141 = "b" ++ String.fromInt (k + 141), s142 = "c" ++ String.fromInt (k + 142), s143 = "d" ++ String.fromInt (k + 143), s144 = "e" ++ String.fromInt (k + 144), s145 = "f" ++ String.fromInt (k + 145), s146 = "g" ++ String.fromInt (k + 146), s147 = "a" ++ String.fromInt (k + 147), s148 = "b" ++ String.fromInt (k + 148), s149 = "c" ++ String.fromInt (k + 149), s150 = "d" ++ String.fromInt (k + 150), s151 = "e" ++ String.fromInt (k + 151), s152 = "f" ++ String.fromInt (k + 152), s153 = "g" ++ String.fromInt (k + 153), s154 = "a" ++ String.fromInt (k + 154), s155 = "b" ++ String.fromInt (k + 155), s156 = "c" ++ String.fromInt (k + 156), s157 = "d" ++ String.fromInt (k + 157), s158 = "e" ++ String.fromInt (k + 158), s159 = "f" ++ String.fromInt (k + 159), s160 = "g" ++ String.fromInt (k + 160), s161 = "a" ++ String.fromInt (k + 161), s162 = "b" ++ String.fromInt (k + 162), s163 = "c" ++ String.fromInt (k + 163), s164 = "d" ++ String.fromInt (k + 164), s165 = "e" ++ String.fromInt (k + 165), s166 = "f" ++ String.fromInt (k + 166), s167 = "g" ++ String.fromInt (k + 167), s168 = "a" ++ String.fromInt (k + 168), s169 = "b" ++ String.fromInt (k + 169), s170 = "c" ++ String.fromInt (k + 170), s171 = "d" ++ String.fromInt (k + 171), s172 = "e" ++ String.fromInt (k + 172), s173 = "f" ++ String.fromInt (k + 173), s174 = "g" ++ String.fromInt (k + 174), s175 = "a" ++ String.fromInt (k + 175), s176 = "b" ++ String.fromInt (k + 176), s177 = "c" ++ String.fromInt (k + 177), s178 = "d" ++ String.fromInt (k + 178), s179 = "e" ++ String.fromInt (k + 179), s180 = "f" ++ String.fromInt (k + 180), s181 = "g" ++ String.fromInt (k + 181), s182 = "a" ++ String.fromInt (k + 182), s183 = "b" ++ String.fromInt (k + 183), s184 = "c" ++ String.fromInt (k + 184), s185 = "d" ++ String.fromInt (k + 185), s186 = "e" ++ String.fromInt (k + 186), s187 = "f" ++ String.fromInt (k + 187), s188 = "g" ++ String.fromInt (k + 188), s189 = "a" ++ String.fromInt (k + 189), s190 = "b" ++ String.fromInt (k + 190), s191 = "c" ++ String.fromInt (k + 191), s192 = "d" ++ String.fromInt (k + 192), s193 = "e" ++ String.fromInt (k + 193), s194 = "f" ++ String.fromInt (k + 194), s195 = "g" ++ String.fromInt (k + 195), s196 = "a" ++ String.fromInt (k + 196), s197 = "b" ++ String.fromInt (k + 197), s198 = "c" ++ String.fromInt (k + 198), s199 = "d" ++ String.fromInt (k + 199), s200 = "e" ++ String.fromInt (k + 200), s201 = "f" ++ String.fromInt (k + 201), s202 = "g" ++ String.fromInt (k + 202), s203 = "a" ++ String.fromInt (k + 203), s204 = "b" ++ String.fromInt (k + 204), s205 = "c" ++ String.fromInt (k + 205), s206 = "d" ++ String.fromInt (k + 206), s207 = "e" ++ String.fromInt (k + 207), s208 = "f" ++ String.fromInt (k + 208), s209 = "g" ++ String.fromInt (k + 209), s210 = "a" ++ String.fromInt (k + 210), s211 = "b" ++ String.fromInt (k + 211), s212 = "c" ++ String.fromInt (k + 212), s213 = "d" ++ String.fromInt (k + 213), s214 = "e" ++ String.fromInt (k + 214), s215 = "f" ++ String.fromInt (k + 215), s216 = "g" ++ String.fromInt (k + 216), s217 = "a" ++ String.fromInt (k + 217), s218 = "b" ++ String.fromInt (k + 218), s219 = "c" ++ String.fromInt (k + 219), s220 = "d" ++ String.fromInt (k + 220), s221 = "e" ++ String.fromInt (k + 221), s222 = "f" ++ String.fromInt (k + 222), s223 = "g" ++ String.fromInt (k + 223), s224 = "a" ++ String.fromInt (k + 224), s225 = "b" ++ String.fromInt (k + 225), s226 = "c" ++ String.fromInt (k + 226), s227 = "d" ++ String.fromInt (k + 227), s228 = "e" ++ String.fromInt (k + 228), s229 = "f" ++ String.fromInt (k + 229), s230 = "g" ++ String.fromInt (k + 230), s231 = "a" ++ String.fromInt (k + 231), s232 = "b" ++ String.fromInt (k + 232), s233 = "c" ++ String.fromInt (k + 233), s234 = "d" ++ String.fromInt (k + 234), s235 = "e" ++ String.fromInt (k + 235), s236 = "f" ++ String.fromInt (k + 236), s237 = "g" ++ String.fromInt (k + 237), s238 = "a" ++ String.fromInt (k + 238), s239 = "b" ++ String.fromInt (k + 239), s240 = "c" ++ String.fromInt (k + 240), s241 = "d" ++ String.fromInt (k + 241), s242 = "e" ++ String.fromInt (k + 242), s243 = "f" ++ String.fromInt (k + 243), s244 = "g" ++ String.fromInt (k + 244), s245 = "a" ++ String.fromInt (k + 245), s246 = "b" ++ String.fromInt (k + 246), s247 = "c" ++ String.fromInt (k + 247), s248 = "d" ++ String.fromInt (k + 248), s249 = "e" ++ String.fromInt (k + 249), s250 = "f" ++ String.fromInt (k + 250), s251 = "g" ++ String.fromInt (k + 251), s252 = "a" ++ String.fromInt (k + 252), s253 = "b" ++ String.fromInt (k + 253), s254 = "c" ++ String.fromInt (k + 254), s255 = "d" ++ String.fromInt (k + 255), s256 = "e" ++ String.fromInt (k + 256), s257 = "f" ++ String.fromInt (k + 257), s258 = "g" ++ String.fromInt (k + 258), s259 = "a" ++ String.fromInt (k + 259), s260 = "b" ++ String.fromInt (k + 260), s261 = "c" ++ String.fromInt (k + 261), s262 = "d" ++ String.fromInt (k + 262), s263 = "e" ++ String.fromInt (k + 263), s264 = "f" ++ String.fromInt (k + 264), s265 = "g" ++ String.fromInt (k + 265), s266 = "a" ++ String.fromInt (k + 266), s267 = "b" ++ String.fromInt (k + 267), s268 = "c" ++ String.fromInt (k + 268), s269 = "d" ++ String.fromInt (k + 269), text = "t" ++ String.fromInt k, rows = Vector.fromList [ row k, row (k + 1), row (k + 2) ], act = \i r -> { r | n = r.n + i * k, name = r.name ++ "." }, turns = k, half = 0.5, inner = row (k + 5) }
+
+
+-- the element is taken out, its text grows, the length of what is consumed is read beside it
+rowStep : Int -> Wide -> Wide
+rowStep k w =
+    let
+        i =
+            modBy 3 k
+    in
+    case Vector.get i w.rows of
+        Just r ->
+            { w
+                | rows = Vector.set i { r | name = short (r.name ++ String.fromInt k), cells = push k r.cells, n = r.n + Vector.length r.cells } w.rows
+                , turns = modBy 10007 (w.turns + String.length w.text + Vector.length w.rows)
+                , text = short (w.text ++ r.name)
+            }
+
+        Nothing ->
+            { w | rows = Vector.push w.inner w.rows }
+
+
+short : String -> String
+short s =
+    if String.length s > 60 then
+        String.right 7 s
+
+    else
+        s
+
+
+push : Int -> Vector Int -> Vector Int
+push k v =
+    if Vector.length v > 9 then
+        Vector.set (modBy 9 k) k (Vector.slice 0 9 v)
+
+    else
+        Vector.push k v
+
+
+spills : Int -> Wide -> Wide
+spills k w =
+    { w | s000 = short (w.s269 ++ "a"), s252 = short (w.s000 ++ w.s252), s253 = w.s252, s254 = short (w.s254 ++ String.fromInt k), s269 = w.s253, inner = w.act k w.inner, half = w.half + 0.25 }
+
+
+grow : Int -> Wide -> Wide
+grow k w =
+    let
+        g =
+            w.inner.f
+
+        r =
+            w.inner
+    in
+    { w | inner = { r | f = if modBy 5 k == 0 then \x -> x + String.length w.text else \x -> modBy 1009 (g x + k), cells = push (g k) r.cells }, text = w.text ++ String.fromInt (g k) }
+
+
+step : Int -> Wide -> Wide
+step k w =
+    case modBy 4 k of
+        0 ->
+            rowStep k w
+
+        1 ->
+            spills k w
+
+        2 ->
+            if modBy 50 k == 2 then { w | inner = row k, text = short w.text, act = \i r -> { r | n = i + k } } else grow k w
+
+        _ ->
+            rowStep k (rowStep (k + 1) w)
+
+
+shapeStep : Int -> Shape -> Shape
+shapeStep k s =
+    case s of
+        Shape w r ws t ->
+            if modBy 7 k == 0 then
+                Plain (short (t ++ w.text)) { r | cells = push k r.cells }
+
+            else
+                case Vector.get 0 ws of
+                    Just x ->
+                        Shape (step k w) { r | name = short (r.name ++ t) } (Vector.set 0 (spills k x) ws) (short (t ++ r.name))
+
+                    Nothing ->
+                        Shape w r (Vector.push w ws) (t ++ "!")
+
+        Plain t r ->
+            Shape (wide (String.length t)) { r | n = r.n + k } Vector.empty (short (t ++ r.name))
+
+
+sumR : Row -> Int
+sumR r =
+    modBy 1000003 (r.n + r.f 3 + String.length r.name * 7 + Vector.foldl (\x a -> modBy 1000003 (a * 3 + x)) 0 r.cells)
+
+
+hash : String -> Int
+hash s =
+    String.foldl (\c a -> modBy 1000003 (a * 31 + Char.toCode c)) 7 s
+
+
+sum : Wide -> Int
+sum w =
+    modBy 1000003 (Vector.foldl (\r a -> modBy 1000003 (a * 5 + sumR r)) (w.turns + hash w.text + truncate (w.half * 4)) w.rows + sumR (w.act 2 w.inner) + hash (w.s000 ++ w.s001 ++ w.s002 ++ w.s003 ++ w.s004 ++ w.s005 ++ w.s006 ++ w.s007 ++ w.s008 ++ w.s009 ++ w.s010 ++ w.s011 ++ w.s012 ++ w.s013 ++ w.s014 ++ w.s015 ++ w.s016 ++ w.s017 ++ w.s018 ++ w.s019 ++ w.s020 ++ w.s021 ++ w.s022 ++ w.s023 ++ w.s024 ++ w.s025 ++ w.s026 ++ w.s027 ++ w.s028 ++ w.s029 ++ w.s030 ++ w.s031 ++ w.s032 ++ w.s033 ++ w.s034 ++ w.s035 ++ w.s036 ++ w.s037 ++ w.s038 ++ w.s039 ++ w.s040 ++ w.s041 ++ w.s042 ++ w.s043 ++ w.s044 ++ w.s045 ++ w.s046 ++ w.s047 ++ w.s048 ++ w.s049 ++ w.s050 ++ w.s051 ++ w.s052 ++ w.s053 ++ w.s054 ++ w.s055 ++ w.s056 ++ w.s057 ++ w.s058 ++ w.s059 ++ w.s060 ++ w.s061 ++ w.s062 ++ w.s063 ++ w.s064 ++ w.s065 ++ w.s066 ++ w.s067 ++ w.s068 ++ w.s069 ++ w.s070 ++ w.s071 ++ w.s072 ++ w.s073 ++ w.s074 ++ w.s075 ++ w.s076 ++ w.s077 ++ w.s078 ++ w.s079 ++ w.s080 ++ w.s081 ++ w.s082 ++ w.s083 ++ w.s084 ++ w.s085 ++ w.s086 ++ w.s087 ++ w.s088 ++ w.s089 ++ w.s090 ++ w.s091 ++ w.s092 ++ w.s093 ++ w.s094 ++ w.s095 ++ w.s096 ++ w.s097 ++ w.s098 ++ w.s099 ++ w.s100 ++ w.s101 ++ w.s102 ++ w.s103 ++ w.s104 ++ w.s105 ++ w.s106 ++ w.s107 ++ w.s108 ++ w.s109 ++ w.s110 ++ w.s111 ++ w.s112 ++ w.s113 ++ w.s114 ++ w.s115 ++ w.s116 ++ w.s117 ++ w.s118 ++ w.s119 ++ w.s120 ++ w.s121 ++ w.s122 ++ w.s123 ++ w.s124 ++ w.s125 ++ w.s126 ++ w.s127 ++ w.s128 ++ w.s129 ++ w.s130 ++ w.s131 ++ w.s132 ++ w.s133 ++ w.s134 ++ w.s135 ++ w.s136 ++ w.s137 ++ w.s138 ++ w.s139 ++ w.s140 ++ w.s141 ++ w.s142 ++ w.s143 ++ w.s144 ++ w.s145 ++ w.s146 ++ w.s147 ++ w.s148 ++ w.s149 ++ w.s150 ++ w.s151 ++ w.s152 ++ w.s153 ++ w.s154 ++ w.s155 ++ w.s156 ++ w.s157 ++ w.s158 ++ w.s159 ++ w.s160 ++ w.s161 ++ w.s162 ++ w.s163 ++ w.s164 ++ w.s165 ++ w.s166 ++ w.s167 ++ w.s168 ++ w.s169 ++ w.s170 ++ w.s171 ++ w.s172 ++ w.s173 ++ w.s174 ++ w.s175 ++ w.s176 ++ w.s177 ++ w.s178 ++ w.s179 ++ w.s180 ++ w.s181 ++ w.s182 ++ w.s183 ++ w.s184 ++ w.s185 ++ w.s186 ++ w.s187 ++ w.s188 ++ w.s189 ++ w.s190 ++ w.s191 ++ w.s192 ++ w.s193 ++ w.s194 ++ w.s195 ++ w.s196 ++ w.s197 ++ w.s198 ++ w.s199 ++ w.s200 ++ w.s201 ++ w.s202 ++ w.s203 ++ w.s204 ++ w.s205 ++ w.s206 ++ w.s207 ++ w.s208 ++ w.s209 ++ w.s210 ++ w.s211 ++ w.s212 ++ w.s213 ++ w.s214 ++ w.s215 ++ w.s216 ++ w.s217 ++ w.s218 ++ w.s219 ++ w.s220 ++ w.s221 ++ w.s222 ++ w.s223 ++ w.s224 ++ w.s225 ++ w.s226 ++ w.s227 ++ w.s228 ++ w.s229 ++ w.s230 ++ w.s231 ++ w.s232 ++ w.s233 ++ w.s234 ++ w.s235 ++ w.s236 ++ w.s237 ++ w.s238 ++ w.s239 ++ w.s240 ++ w.s241 ++ w.s242 ++ w.s243 ++ w.s244 ++ w.s245 ++ w.s246 ++ w.s247 ++ w.s248 ++ w.s249 ++ w.s250 ++ w.s251 ++ w.s252 ++ w.s253 ++ w.s254 ++ w.s255 ++ w.s256 ++ w.s257 ++ w.s258 ++ w.s259 ++ w.s260 ++ w.s261 ++ w.s262 ++ w.s263 ++ w.s264 ++ w.s265 ++ w.s266 ++ w.s267 ++ w.s268 ++ w.s269))
+
+
+sumS : Shape -> Int
+sumS s =
+    case s of
+        Shape w r ws t ->
+            modBy 1000003 (sum w + sumR r + Vector.foldl (\x a -> modBy 1000003 (a + sum x)) 0 ws + hash t)
+
+        Plain t r ->
+            hash t + sumR r
+
+
+spin : Int -> Wide -> Shape -> Int -> Int
+spin k w s acc =
+    if k <= 0 then
+        modBy 1000003 (acc + sum w + sumS s)
+
+    else
+        spin (k - 1) (step k w) (shapeStep k s) (if modBy 10 k == 0 then modBy 1000003 (acc * 3 + sum w + sumS s) else acc)
+
+
+server : Mailbox Wide -> Int -> List Wide -> Task Never ( Int, Wide )
+server box n got =
+    if n == 0 then
+        Task.succeed ( List.sum (List.map (\w -> spin 20 w (Plain w.text w.inner) 0) got), List.foldl (\w a -> { a | rows = Vector.push w.inner a.rows, text = short (a.text ++ w.text) }) (wide 1) got )
+
+    else
+        Concurrent.receive box |> Task.andThen (\w -> server box (n - 1) (step n w :: got))
+
+
+worker : Wide -> Int -> Task Never Int
+worker w k =
+    Task.succeed () |> Task.map (\_ -> spin (60 + k) w (Plain "p" (row k)) k + sum (step k w))
+
+
+value : Exit Never ( Int, Wide ) -> Int
+value e =
+    case e of
+        Done ( n, w ) ->
+            n + sum (step 3 w)
+
+        _ ->
+            -1
+
+
+one : Exit Never Int -> Int
+one e =
+    case e of
+        Done n ->
+            n
+
+        _ ->
+            -1
+
+
+all : Task Never ( List Int, List Int, Int )
+all =
+    let
+        o =
+            step 2 (wide 3)
+    in
+    each (\k -> Concurrent.spawn (worker o k)) (List.range 1 10) []
+        |> Task.andThen
+            (\ps ->
+                each (\_ -> Concurrent.spawnWith (\box -> server box 5 [])) (List.range 1 5) []
+                    |> Task.andThen
+                        (\ss ->
+                            each (\i -> each (\p -> Concurrent.send (Concurrent.address p) (if modBy 2 i == 0 then o else step i o)) ss []) (List.range 1 5) []
+                                |> Task.andThen (\_ -> each Concurrent.await ps [])
+                                |> Task.andThen (\x -> each Concurrent.await ss [] |> Task.map (\y -> ( List.map one x, List.map value y, sum o )))
+                        )
+            )
+
+
+main : Program () Int ( List Int, List Int, Int )
+main =
+    Platform.worker
+        { init = \_ -> ( 0, Task.perform identity all )
+        , update = \m n -> let _ = Debug.log "got" m in ( n + 1, Cmd.none )
+        , subscriptions = \_ -> Sub.none
+        }
