@@ -46,7 +46,8 @@ of 20 MB to 1 GB with 0 to 16 workers and wide objects: 56 runs, each the right 
 into Firmiana; `fmn_stop` in the runtime's own event callbacks: only read. Without `-fno-strict-aliasing`: gcc -O3 and -flto, clang -O3 and -flto right in all runs (Wide without clang -flto); this is no proof.
 
 **4. Together.** `Mix.fmn` (a record of 270 strings with vectors and closures, shared with 10 processes and sent to 5, updated, taken from and read in the
-same functions): 6 builds, 0 to 16 workers, TSan, right. `mixfuzz.py`: @@FUZZ@@
+same functions): 6 builds, 0 to 16 workers, TSan, right. `mixfuzz.py`: 421 random programs of these shapes (a third with a record of 250 to 300 strings, half with
+workers and TSan), 4427 runs: one failed, seed 318, which is finding 3. The generator then kept below 4000 parts.
 
 ## Runs
 
