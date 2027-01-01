@@ -111,12 +111,18 @@ The smallest `Int` has no literal: write `-9223372036854775807 - 1`. Only C buil
 
 In Elm, numbers are doubles (floating point numbers, exact for whole numbers only up to 2^53), and `truncate` gives a
 32 bit result. A program that relied on Elm's rounding above 2^53 (hashes computed in doubles, for instance) prints
-different numbers. `String.toInt "9007199254740993"` is `Just 9007199254740993` (Elm: `...992`, L14). An overflow is not
-reported.
+different numbers. So does a package with its own copy of the generator of `elm/random`, such as
+`NoRedInk/elm-random-pcg-extended`, and the UUID packages built on it (`elm-uuid`): the generator multiplies above 2^53,
+where Elm rounds and our `Int` is exact. In C and WebAssembly programs the same seed then gives other numbers than in Elm.
+`elm/random` itself gives the same numbers as Elm (L31). `String.toInt "9007199254740993"` is `Just 9007199254740993`
+(Elm: `...992`, L14). An overflow is not reported.
 
 `Float` is the C `double`; printing equals JavaScript's `Number.toString` (the runtime has its own shortest round-trip
 printer: it prints the shortest text that reads back as the same number). `sin`, `cos`, `pow` and the other math
-functions are ports of the ones in node (V8's fdlibm), so the digits equal Elm on node (L18).
+functions are ports of the ones in node (V8's fdlibm), so the digits equal Elm on node (L18). One exception: `pow`, and
+so `^` on `Float`, gives the digits of node 20 and 22. Newer JavaScript engines (seen in node 26.9.0, V8 14.6) compute it
+in another way, and the last digit of some results differs there: `7.7 ^ 7.7` is 6698515.765072519 here and on node 20,
+and 6698515.765072518 on node 26. Elm's own output differs in the same way between the two engines.
 
 ## 4.3 Division, powers and rounding are total (L1, L2, L4, L5)
 
@@ -480,7 +486,7 @@ surrogate** is half of such a character on its own.
 | L12 | string comparison | by code point (4.4) |
 | L14 | `toInt`, `toFloat` | Elm's grammar, 64 bit exact |
 | L15 | sorting | stable |
-| L18 | `sin`, `cos`, `pow`, ... | V8's fdlibm ported: same digits as Elm on node |
+| L18 | `sin`, `cos`, `pow`, ... | V8's fdlibm ported: same digits as Elm on node; `pow` as node 20 and 22, newer engines can differ in the last digit (4.2) |
 | L19 | shift counts | low 5 bits (`Bitwise`), 6 bits (`Bitwise64`) |
 | L20 | `Json.Encode` of NaN, infinity | `null`, as Elm |
 | L21 | `Decode.int`, `Decode.float` | integers exact to 2^63-1 and `Nothing` beyond; `float` rounds (4.7) |
@@ -629,8 +635,11 @@ Firmiana: a regular expression exceeded its step budget
 - **Stack.** The **stack** is the memory that holds the calls not yet finished. `main` runs on a thread with a 1 GB stack
   (address space only, not memory in use: `-DFMN_STACK_MB=n` changes it; `-DFMN_NO_BIG_STACK` runs on the process stack).
   Deep recursion (a function that calls itself and still has work to do afterwards) that would overflow in Elm's
-  JavaScript works; beyond the stack the program is killed. A function that calls itself as its very last step becomes a
-  loop.
+  JavaScript works. Beyond the stack the program writes `This program ran out of stack, most likely because a function
+  calls itself too deeply (recursion that is not a tail call).` to stderr and ends with exit code 1. A WebAssembly program
+  has the stack that its host gives it, which is much smaller: under `wasmtime` with its default settings a recursion about
+  16,000 calls deep stopped with `wasm trap: call stack exhausted` and exit code 134. A function that calls itself as its
+  very last step becomes a loop.
 - **JSON nesting** 1,000,000 levels (L41), **Regex** see above, **`Int`** 64 bit.
 - **Equality of functions** crashes at run time, as in Elm: "Trying to use `(==)` on functions.".
 - **Memory** is reference counted: the program counts how many places hold a value, and frees it when the last one goes

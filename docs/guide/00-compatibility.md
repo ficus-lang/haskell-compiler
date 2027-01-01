@@ -61,8 +61,8 @@ compile; a browser program runs in a page (WebAssembly). The limits, on C and We
 - Two silent differences from Elm (4.8): `==` on a record or custom type value holding `NaN` is `False` even for the same
   value; and a polymorphic value used at two types is made once for each, which changes `==` on a list with `NaN` in it, and
   `==` on a function inside it stops the program.
-- A regex search has a step budget, JSON nesting is limited to 1,000,000 levels, and recursion beyond the 1 GB stack kills
-  the program (4.8).
+- A regex search has a step budget, JSON nesting is limited to 1,000,000 levels, and recursion beyond the 1 GB stack ends
+  the program with a message and exit code 1. As WebAssembly the stack is that of the host, and much smaller (4.8).
 - Polymorphic recursion through `comparable` or `==` is refused: a function that calls itself at an ever
   larger type, such as `grow x = if x < x then 0 else grow2 ( x, x )` with `grow2 = grow`, stops with "cannot specialize
   `...`: the exact type of its `comparable` or `==` argument grows without end" or "more than 64 instances of it are
