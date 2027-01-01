@@ -2,4 +2,4 @@
 # identity_expect.py for the format). One line per difference: PROGRAM MODE REASON. Empty after a merge.
 #
 #
-# INTEG-42 (integ/dec42 on 83f1238c4): none.
+# INTEG-43 (integ/jan43 on f72284c7e): none.

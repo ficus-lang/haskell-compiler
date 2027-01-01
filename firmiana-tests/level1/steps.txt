@@ -24,7 +24,7 @@ step pools;  # (expected: pools: >=1685 cases, 0 failed)
 step longnames;  # (expected: longnames: >=43 checks, 0 failed; 37 without WASI_SDK_PATH)  without wasi-sdk: longnames: >=35 checks, 0 failed
 step attach-wasm;  needs: wasm
 step wasm;  # (expected: wasm: >=16 programs, >=16 same, 0 known, all same or known)  needs: wasm
-step webhtml;  # (expected: webhtml: >=38 cases, 0 failed)  needs: wasm
+step webhtml;  # (expected: webhtml: >=45 cases, 0 failed)  needs: wasm
 step wasmsize;  needs: wasm
 step guiapp;  # (expected: guiapp: >=78 checks (GUI-R3c: "allow" and the wrappers' elm/json rule), 0 failed; 48 with SKIP without that host; run.py --run adds 2: the app under headless weston)  needs: wasm
 step webhttp;  # (expected: webhttp: >=19 cases, 0 failed; FIX-dist: HCmd, a WASM command with Http exits 1 with "Http needs the browser host; run the generated index.html" under wasmtime and node:wasi)  needs: wasm
