@@ -55,7 +55,8 @@ class Mix(F.Gen):
     def records(self):
         super().records()
         if self.seed % 3 == 0:
-            k = self.r.randrange(len(self.recs)); own = self.recs[k]; refs = self.r.choice([250, 254, 255, 256, 257, 258, 300])
+            refs = self.r.choice([250, 254, 255, 256, 257, 258, 300]); n = len(self.recs); full = lambda k: max(self.parts(("R", j), k, refs) for j in range(n))
+            k = self.r.choice([k for k in range(n) if full(k) < 3500] or [n - 1]); own = self.recs[k]      # 4000 parts: findings/BigType.elm
             self.wide = k; self.fill = ["f%03d" % i for i in range(refs)]; self.own = own
             ty = ["%s : %s" % (n, self.ty(t)) for n, t in own] + [f + " : String" for f in self.fill]; self.r.shuffle(ty)
             i = next(i for i, s in enumerate(self.out) if s.startswith("type alias R%d =" % k))
@@ -64,6 +65,10 @@ class Mix(F.Gen):
                 ", ".join(["%s = z%s" % (n, n) for n, _ in own] + ['%s = "%s"' % (f, "abcdefg"[j % 7]) for j, f in enumerate(self.fill)])))
             self.out.append("hash%d : R%d -> String\nhash%d x =\n    String.fromInt (String.foldl (\\c a -> modBy 1000003 (a * 31 + Char.toCode c)) 7 (String.concat [ %s ]))\n" % (k, k, k, ", ".join("x." + f for f in self.fill)))
             self.recs[k] = own + [(self.fill[j], S) for j in (0, 100, refs - 1)]   # what expressions name
+
+    def parts(self, t, k, refs):
+        if t[0] == "R": return 1 + refs * (t[1] == k) + sum(self.parts(u, k, refs) for _, u in self.recs[t[1]])
+        return 1 + sum(self.parts(u, k, refs) for u in t[1:])
 
     def new(self, t, e): return "(new%d %s)" % (t[1], " ".join(e(u) for _, u in self.own))
 
