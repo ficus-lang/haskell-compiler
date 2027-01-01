@@ -2,7 +2,7 @@
 first run was read by hand, and each cause has one entry here.
 
 Categories: a compiler or runtime bug; b harness fault (fixed in compare.py and measure.py, so it has no entry); c variation on
-Elm's side (none left once a worker's clock is virtual); d documented difference; e limitation that is not documented.
+Elm's side (the host that runs Elm's build); d documented difference; e limitation that is not documented.
 `when` says which results a cause explains: a pattern on the build message, or program names for a fault seen at run time.
 FINDINGS is results/compat-measure2/findings, or December's results/compat-measure/findings.
 COMPAT-measure2 (2026-12-31): the entries of December's bugs that COMPAT-FIX1 and COMPAT-FIX2 repaired are gone (none of their
@@ -13,10 +13,16 @@ runs only a compiler that has their repair (marker.py)."""
 import re
 
 A = [  # (key, category, phase, size, case, one line, pattern on the message, program names)
-    ("nanidentity", "e", "value model: an unboxed value has no identity", "M", "NanIdentity.elm",
-     "`x == x` is False when x holds a NaN, where Elm's same object is True (harrysarson/elm-hacky-unique relies on it)",
+    ("tablecount", "a", "C back end, reference counts", None, None,
+     "the reference-count check refuses a table view (`_pv5300`), so the C and WebAssembly builds fail under FMN_STRICT_CHECKS=1 "
+     "(titan/elm-naive-ui)", None, ["elm-naive-ui/examples/"]),
+    ("floatpow", "c", "the node that runs Elm's build", None, None,
+     "last digits of floats: `Math.pow` of node 26 (V8 14.6) rounds differently from node 20 and 22 and from our runtime "
+     "(the same under node 22.16.0)", None, ["elm-contour/examples/Plot", "elm-animator/examples/src/Basic"]),
+    ("nanidentity", "d", "guide 4.8", None, None,
+     "`==` on a value holding NaN is False even for the same value, where Elm says True (harrysarson/elm-hacky-unique relies on it)",
      None, ["elm-page/examples/Emitter", "elm-page/examples/Page/src/01_minimal"]),
-    ("wrappercase", "e", "monomorphisation, the wrapper around main", "M", "CaseMain.elm",
+    ("wrappercase", "d", "guide 4.8", None, None,
      "a `case` that chooses between Browser programs on the way to main is refused (elm-examples-helper)",
      r"no `if` or `case`", []),
     ("int64", "d", "guide 4.2", None, None,

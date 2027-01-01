@@ -8,11 +8,15 @@ import collections, glob, json, os, re, sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from causes import CAUSES, cause      # noqa: E402
+import since      # noqa: E402
 
 SETS = [("pkgs", "package examples (corpus/pkgs)"), ("apps", "applications (corpus/apps)"),
         ("elmlang", "elm-lang.org examples"), ("guide", "Elm guide programs")]
 TARGETS = [("js", "JavaScript"), ("page", "WebAssembly page"), ("native", "native")]
 NEEDS_HOST = "built, Elm's page does not run in jsdom"
+REFUSED = ("wrappercase", "surrogate", "markup")      # documented causes that stop the build; the others build and behave otherwise
+NO_RESOLVE = ("CORRUPT PACKAGE DATA", "PROBLEM DOWNLOADING PACKAGE", "INCOMPATIBLE DEPENDENCIES", "ERROR IN DEPENDENCIES",
+              "CORRUPT CACHE", "MISSING DEPENDENCY", "PROBLEM WITH VERSION")
 
 
 def table(rows, header):
@@ -62,6 +66,8 @@ def main(out):
     md = ["# COMPAT-measure2: real Elm programs built by Firmiana and by Elm 0.19.3", "",
           "Firmiana: commit %s, sha256 %s. Elm: bin/elm0193 (0.19.3). %d of %d programs have a result, %d of them with an "
           "error of the harness itself (not counted)." % (fmn["commit"], fmn["sha256"], len(all_), len(programs), len(errors)),
+          "", "node %s ran Elm's build and ours. FMN_STRICT_CHECKS=%s." % (fmn.get("node", "not recorded"),
+                                                                           fmn.get("strict") or "unset"),
           "", "## Found", ""]
     rows = []
     for s, label in SETS:
@@ -84,19 +90,39 @@ def main(out):
     md += ["", "## Sorted counts, per target", "", "Of the %d programs Elm builds." % len(built), ""]
     keys = [("same as Elm", lambda t: count(t, "same")), ("differs only by intended changes (JS)", lambda t: count(t, "intended")),
             ("built as a desktop app, not run", lambda t: count(t, "gui")),
-            ("(a) Firmiana bug", lambda t: cat(t, "a")), ("(d) documented difference", lambda t: cat(t, "d")),
+            ("(a) Firmiana bug", lambda t: cat(t, "a")), ("(c) variation on Elm's side", lambda t: cat(t, "c")), ("(d) documented difference", lambda t: cat(t, "d")),
             ("(e) limitation not documented", lambda t: cat(t, "e")), ("not explained", lambda t: count(t, "unexplained")),
             ("not applicable (JS ports, elm/http, third-party JavaScript)", lambda t: count(t, "na")),
             ("not compared: Elm's own page needs JavaScript from its host", lambda t: count(t, "host"))]
     rows = [[name] + [f(t) for t, _ in TARGETS] for name, f in keys]
     rows.append(["total"] + [len(v[t]) for t, _ in TARGETS])
     md += table(rows, ["verdict"] + [n for _, n in TARGETS])
-    md += ["", "(b) harness faults and (c) variation on Elm's side are not in the table: the harness was fixed and those "
-           "programs run again, and each then came out as one of the rows above.",
-           "", "Harness faults fixed (b): stack-trace lines of console messages were compared (`elm-knobs`, a download "
+    md += ["", "(b) harness faults are not in the table: the harness was repaired and those programs run again.",
+           "", "Harness faults repaired in December: stack-trace lines of console messages were compared (`elm-knobs`, a download "
            "example); jsdom lacked `URL.createObjectURL`; the native print of a static view was compared with a DOM whose "
            "styles jsdom had rewritten; a kernel file without a final newline hid a definition from the JavaScript identity "
-           "check (`elm-mapbox`); workers with timers ran on two different clocks (now `FMN_TIME`, `elm-retry`)."]
+           "check (`elm-mapbox`); workers with timers ran on two different clocks. Repaired before this run: pages were never "
+           "given flags; a `Browser.application` had no URL and did not start; the mark for the lazy repair was the wrong way "
+           "round."]
+
+    # against December
+    old = os.path.join(os.path.dirname(os.path.abspath(out)), "compat-measure")
+    worse, better = since.compare(old, built, TARGETS)
+    then = since.counts(os.path.join(old, "summary.md"))
+    md += ["", "## Against December (17 Dec, 6d123fc9)", ""]
+    md += table([[name] + [x for i, (t, _) in enumerate(TARGETS) for x in (then.get(name, [0, 0, 0])[i], f(t))]
+                 for name, f in keys + [("total", lambda t: len(v[t]))]],
+                ["verdict"] + ["%s %s" % (n, w) for _, n in TARGETS for w in ("then", "now")])
+    md += ["", "`case` around main and NaN identity (12 programs) were (e) in December; the guide documents them now (4.8). "
+           "None of December's (a) causes remains; the (a) now is another fault."]
+    md += ["", "Became the same: " + "; ".join("%s %d (%d were different or did not build, %d were not compared)" %
+           (n, len(better[t]), sum(w == since.BAD for _, w in better[t]), sum(w != since.BAD for _, w in better[t]))
+           for t, n in TARGETS) + "."]
+    bad = sorted(set(i for ids in worse.values() for i in ids))
+    md += ["", "Became worse (%d programs, %d results):" % (len(bad), sum(map(len, worse.values()))), ""]
+    md += table([["`%s`" % i, ", ".join(n for t, n in TARGETS if i in worse[t]),
+                  ", ".join(sorted(set(CAUSES[v[t][i]]["cat"] if v[t][i] in CAUSES else v[t][i]
+                                       for t, _ in TARGETS if i in worse[t])))] for i in bad], ["program", "targets", "cause"])
 
     js = [r for r in built if r.get("js") == "listed"]
     md += ["", "## JavaScript", "",
@@ -105,8 +131,8 @@ def main(out):
            (count("js", "same"), len(js), sum(r.get("jstrace") == "same" for r in js)),
            "", "Intended changes, by program: " + ", ".join("%s %d" % (k, n) for k, n in collections.Counter(
                k for r in js for k in r.get("js_kinds", [])).most_common()) +
-           ". The setter guards (`Firmiana.JsDomPatch`) are **not in the guide's table 4.11**, which says that everything else is "
-           "byte for byte Elm's."]
+           ". All of these are listed in the guide, 4.11: the table (the setter guards are its row for Elm issues #2032, #2060, "
+           "#2144, #2245) and, for keyed and lazy nodes, the two points after it."]
 
     # flags
     given = [r for r in built if "flags" in r]
@@ -132,8 +158,9 @@ def main(out):
 
     header = ["", "what", "reduced case", "where", "size", "programs", "targets"]
     md += ["", "## Bugs (a) and undocumented limitations (e)", ""] + table(cause_rows("ae"), header)
-    md += ["", "A `.gui` app of a program with a fault that shows only at run time (the property crash; `flags of type {}` "
-           "given through an alias) builds, and was not run."]
+    md += ["", "## Variation on Elm's side (c)", ""]
+    md += table([[c["text"], len(programs_of(k))] for k, c in CAUSES.items() if c["cat"] == "c" and k in by_cause],
+                ["what", "programs"])
     md += ["", "## Documented differences (d)", ""]
     md += table([[c["text"], c["phase"], len(programs_of(k))] for k, c in CAUSES.items() if c["cat"] == "d" and k in by_cause],
                 ["what", "where it is documented", "programs"])
@@ -144,38 +171,53 @@ def main(out):
     # quotable
     same_js, intended = count("js", "same"), count("js", "intended")
     js_bad = len(built) - same_js - intended
-    page_run = count("page", "same") + cat("page", "a") + cat("page", "d") + cat("page", "e") + count("page", "unexplained")
+    page_run = count("page", "same") + sum(cat("page", c) for c in "acde") + count("page", "unexplained")
     host = count("page", "host")
     nat_same, gui = count("native", "same"), count("native", "gui")
     nat_bad = len(built) - nat_same - gui - count("native", "na") - count("native", "host")
-    bug_programs = set(i for k, c in CAUSES.items() if c["cat"] in "ae" and k in by_cause for i in programs_of(k))
+    having = lambda pred: len(set(i for k, c in CAUSES.items() if k in by_cause and pred(k, c) for i in programs_of(k)))
     moved = sum(1 for r in built if r.get("page") == "same" and r.get("snaps", 0) > 1)
+    stopped = [r.get("elm_msg") for r in all_ if r.get("elm") in ("project", "other")]
+    unresolved = sum(t in NO_RESOLVE for t in stopped)
+    na = count("page", "na")
     md += ["", "## Lines the website could quote", "", "```text",
            "We tried %d real Elm programs from published packages, apps, elm-lang.org and the Elm guide; Elm 0.19.3 builds %d." %
            (len(programs), len(built)),
-           "\"Same\" means: the same file, or the same page at every step as Elm's under one short script of clicks and keys.",
+           "%d were left out because Elm 0.19.3 itself cannot set up their projects: for %d their packages no longer resolve "
+           "(%d of them: a hash that no longer fits), for %d the project's folders, file names or elm.json are wrong. Elm reports a compile "
+           "error in the other %d." % (len(stopped), unresolved, stopped.count("CORRUPT PACKAGE DATA"), len(stopped) - unresolved,
+                                       sum(r.get("elm") == "compile" for r in all_)),
+           "\"Same\" means: the same file, or the same page at every step as Elm's under one short script of clicks and keys, "
+           "under jsdom, not a real browser.",
            "JavaScript: Firmiana builds %d of the %d; %d files are byte for byte what Elm writes." %
            (same_js + intended, len(built), same_js),
-           "The other %d differ only by deliberate fixes of Elm crashes and kernel bugs." % intended,
-           "WebAssembly: %d programs run with no JavaScript of their own (no ports, third-party code or elm/http); those with flags "
-           "were given one sample value." % page_run,
-           "%d of those %d draw the same pages as Elm's build; %d of them changed the page after its first drawing." %
-           (count("page", "same"), page_run, moved),
+           "The other %d differ only by deliberate fixes of Elm crashes and kernel bugs; we also ran the pages of %d of them, with "
+           "the same result as Elm's." % (intended, sum(r.get("jstrace") == "same" for r in js)),
+           "%d of the %d use ports, elm/http or third-party JavaScript; we did not compare them on WebAssembly or native." %
+           (na, len(built)),
+           "WebAssembly: %d of the %d programs compared draw the same pages as Elm's build; %d of those changed the page after "
+           "its first drawing (%d more needs JavaScript from its host)." % (count("page", "same"), page_run, moved, host),
            "Native: %d console and static programs print exactly what Elm's build shows; %d do not build or differ." %
            (nat_same, nat_bad),
-           "%d interactive programs build as native desktop apps; we have not run those." % gui,
-           "The differences we found are listed with their causes: %d programs hit a Firmiana bug or missing feature." %
-           len(bug_programs),
+           "%d interactive programs build as native desktop apps; they are built and not run." % gui,
+           "Why programs differ or do not build, counted once each:",
+           "  %d: a Firmiana bug" % having(lambda k, c: c["cat"] == "a"),
+           "  %d: a documented limitation stops the build (%d of them: a `case` that chooses the program before `main`)" %
+           (having(lambda k, c: c["cat"] == "d" and k in REFUSED), len(programs_of("wrappercase"))),
+           "  %d: a documented difference in behaviour" % having(lambda k, c: c["cat"] == "d" and k not in REFUSED),
+           "  %d: the last digits of floats, which differ between versions of the JavaScript host that runs Elm's own build" %
+           having(lambda k, c: c["cat"] == "c"),
            "A test with one short script is evidence, not a proof that two programs behave the same.",
            "```", "",
            "## Not checked", "",
-           "- Native `.gui` apps are built, not run.",
+           "- Native `.gui` apps are built, not run; their flags are not checked.",
            "- One generic input script; a program that needs other input is only compared as far as it gets.",
-           "- `--optimize`, `--debug`, Windows and macOS.",
-           "- Pages that use elm/http are not run (no network), though the WASM page supports it.",
-           "- The %d programs whose Elm page needs JavaScript from its host were built and not compared." % host,
-           "- Flags: one sample value per program, the same for Elm and Firmiana; `.gui` apps are not run, so theirs are not "
-           "checked."]
+           "- `--optimize`, `--debug`, Windows and macOS, and real browsers.",
+           "- Programs with ports, elm/http or third-party JavaScript on WebAssembly and native.",
+           "- Programs whose Elm page needs JavaScript from its host (%d) were built and not compared." % host,
+           "- Flags: one sample value per program, the same for Elm and Firmiana.",
+           "- The run used one node version; only the two float cases were run again under another.",
+           "- Without FMN_STRICT_CHECKS a refused check does not stop the build: what titan/elm-naive-ui does then is not checked."]
     with open(os.path.join(out, "summary.md"), "w") as f: f.write("\n".join(md) + "\n")
     print("summary.md:", len(all_), "of", len(programs), "unexplained:", len(programs_of("unexplained")),
           "js not same/intended:", js_bad)

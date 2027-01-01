@@ -21,7 +21,8 @@ cp "$BUILT" "$P/bin/fmn"
 cp -r "$WS/gui-host/build/gui-native" "$P/share/firmiana/"
 FMN_SHA=$(sha256sum "$P/bin/fmn" | cut -c1-64)
 FMN_COMMIT=$("$P/bin/fmn" version | sed -n 's/.*(\([0-9a-f]\{7,40\}\), .*/\1/p')
-echo "compatmeasure2: compiler commit $FMN_COMMIT sha256 $FMN_SHA"
+NODE=$(node -e 'process.stdout.write(process.version + " (V8 " + process.versions.v8 + ")")')
+echo "compatmeasure2: compiler commit $FMN_COMMIT sha256 $FMN_SHA, node $NODE"
 if [ ! -d "$S/home/0.19.3" ]; then
   mkdir -p "$S/home"; cp -r --reflink=auto "$WS/elm-home-difftest/0.19.3" "$S/home/"
 fi
@@ -40,7 +41,7 @@ fi
 
 # results of another compiler or another tool are not resumed
 stamp=$(cd "$WT" && sha256sum "$P/bin/fmn" firmiana-tools/compat-measure/measure.py firmiana-tools/compat-measure/compare.py \
-  firmiana-tools/compat-measure/flags.py firmiana-tools/compat-measure/flagsample.mjs firmiana-tools/compat-measure/normalize.mjs firmiana-tools/dom/drive.mjs firmiana-tests/jsid_diff.py | cut -c1-64 | sha256sum | cut -c1-64)
+  firmiana-tools/compat-measure/flags.py firmiana-tools/compat-measure/flagsample.mjs firmiana-tools/compat-measure/normalize.mjs firmiana-tools/dom/drive.mjs firmiana-tests/jsid_diff.py | cut -c1-64 | { cat; echo "$NODE"; } | sha256sum | cut -c1-64)
 if [ "$(cat "$OUT/stamp" 2>/dev/null || true)" != "$stamp" ]; then
   if ls "$OUT"/results.jsonl "$OUT"/shard-*.jsonl >/dev/null 2>&1; then
     old=$OUT/old-$(date +%Y%m%d-%H%M%S); mkdir "$old"
@@ -48,7 +49,8 @@ if [ "$(cat "$OUT/stamp" 2>/dev/null || true)" != "$stamp" ]; then
   fi
   echo "$stamp" > "$OUT/stamp"
 fi
-printf '{"commit": "%s", "sha256": "%s"}\n' "$FMN_COMMIT" "$FMN_SHA" > "$OUT/compiler.json"
+printf '{"commit": "%s", "sha256": "%s", "node": "%s", "strict": "%s"}\n' "$FMN_COMMIT" "$FMN_SHA" "$NODE" \
+  "${FMN_STRICT_CHECKS:-}" > "$OUT/compiler.json"
 
 # the compiler must hold the repair of the lost flags, and the harness must be able to fail
 cap 900 python3 -B "$T/marker.py" --ws "$WS" --elm "$WS/bin/elm0193" --fmn "$P/bin/fmn" --state "$S" || {
