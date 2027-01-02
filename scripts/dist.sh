@@ -105,8 +105,8 @@ else
   echo "dist.sh: note: no $GUI/dist/gui-host: the tarball has no GUI host, and fmn --output=NAME.gui will not work from it" >&2
 fi
 [ -n "$MAC" ] || "$R/scripts/dist-gui-win.sh" "$GUI" "$STAGE/$NAME"
-# FFI-GUIDE: the GUI host's example projects, when they are there
-if [ -d "$GUI/examples" ]; then
+# FFI-GUIDE: the GUI host's example projects, when they are there (desktop apps: not on macOS)
+if [ -z "$MAC" ] && [ -d "$GUI/examples" ]; then
   scripts/dist-examples.sh "$GUI/examples" "$STAGE/$NAME/docs/examples"
 fi
 mkdir -p "$OUT"
