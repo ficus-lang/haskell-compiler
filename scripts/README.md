@@ -113,7 +113,7 @@ WebAssembly or JavaScript), the smallest program that shows the problem, the com
 ## Remove it
 
 Delete the unpacked folder and `~/.firmiana`, and take the `export` line out of your shell's start file. Projects keep their
-build files in `elm-stuff/`, which you can delete.
+build files in `elm-stuff/`, which you can delete. What you wrote in `fmn playground` is in `~/firmiana-playground`.
 
 ## Licences
 
