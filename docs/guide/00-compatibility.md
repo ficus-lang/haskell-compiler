@@ -1,80 +1,91 @@
 # 0. How compatible is Firmiana with Elm?
 
-State: 28 Nov 2026, `elmficR1`. Draft (COMPAT-1). *Unverified* marks claims with no test result behind them.
+Firmiana compiles programs written for Elm 0.19.3. Its JavaScript output is Elm's own, apart from fixes of Elm bugs
+([4.11](04-differences-from-elm.md#411-elm-bugs-fixed-in-javascript-output-and-in-the-build)). Native
+programs and WebAssembly give Elm's results, apart from the differences in 0.2 and 0.3.
 
-Short answer: on every corpus run so far, Firmiana accepted and rejected exactly what Elm 0.19.3 did (one typed corpus program is an exception, *unverified* which), and its JavaScript output is Elm's own, apart from the Elm bugs it fixes there (chapter 4, 4.11: a program that sets DOM properties or attributes gets setter guards). The C
-backend gives Elm's results for pure and library code, apart from the deviations below. Browser and HTTP programs build
-as WebAssembly pages, not as native programs, and `elm/file` works only in a page (0.3).
+**If your `elm.json` says 0.19.1**, both Firmiana and Elm 0.19.3 refuse the project ("ELM VERSION MISMATCH"). Change this
+one line of an application's `elm.json` by hand:
+
+```json
+"elm-version": "0.19.3",
+```
+
+A package gives a range there (`"0.19.0 <= v < 0.20.0"`) and needs no change.
 
 ## 0.1 Four measures
 
-| | Measure | Result | Source |
-|---|---|---|---|
-| A | Accept or reject verdict (and output) equal to Elm 0.19.3, package and application corpus | full corpus: 3,971 comparisons, all SAME; sample corpus: 1,175 SAME, 0 different | `results/m1-full/summary.md` (5 Nov); gates log, `elmficA4bf` (27 Nov) |
-| A | Same, current binary, full corpus | **[PLACEHOLDER: elmdiff rerun, `results/compat/elmficR1/totals.txt`]** | night queue job `compat-elmdiff` |
-| A | Typed programs corpus (581 programs) | 568 same, 12 rejected by both with the same error, 1 verdict differs (*unverified* which) | gates log (27 Nov) |
-| B | JS output byte identical on Elm only programs (apart from the fixes of 4.11) | JS identity suite 28 of 28; audit: 6 of 7 `.elm` programs byte identical (the seventh not stated) | gate log (27 Nov); `docs/PLAYABILITY-AUDIT.md` (branch `audit/play`, 28 Nov) |
-| C | Behaviour equal to Elm on the C backend, pure and library code | 16 of 16 acceptance programs print Elm's bytes; library suite 167 cases, reported as 108 PASS and 59 FIXED, give the expected value, Elm's value except for decided deviations (38 of the first 160 cases) | gate log (27 Nov); `docs/lib-issues/REPORT.md` (8 Nov) |
-| D | Share of corpus packages whose kernels exist on the C path | **[PLACEHOLDER: not measured]** | - |
+Measured on 2 January 2027, on Linux. In published packages, applications, elm-lang.org and the Elm guide we found 1545
+programs. Elm 0.19.3 builds 1028 of them: 372 projects cannot be set up, mostly because their packages no longer resolve,
+and 145 programs have a compile error. We compared Firmiana's build of the 1028 with Elm's:
 
-For D, what is known: `elm/core`, `json`, `bytes`, `parser`, `random` and `regex` are built in (L42); `elm/time` worked in
-the audit; `browser`, `html`, `virtual-dom` and `http` have no C kernels.
+| Output | Compared | Result |
+|---|---|---|
+| JavaScript | 1028 | 1026 build. 44 files are byte for byte Elm's. 982 differ only by the fixes listed in 4.11; we also ran 661 of these, with the same result as Elm's |
+| WebAssembly pages | 674 | 649 draw the same pages as Elm's |
+| Native | 675 | 121 console and static programs print what Elm's build shows. 535 desktop apps build; we did not run them. 19 differ or do not build |
+| Accept or reject | 1175 | 1173 are the same, 2 are different |
+
+**Left out** on WebAssembly and native: 353 programs that use ports, `elm/http` or a package with JavaScript of its own,
+such as WebGL. On WebAssembly one more, whose page needs JavaScript from its host.
+
+**Why the rest differ**, each program counted once:
+
+- 16 do not build. In 10, a `case` chooses the program for `main` (0.3); 4 use a package with half a character in a literal
+  (0.2); 2 need `mdgriffith/elm-markup` 3.0.1, and these are the 2 that do not build to JavaScript either.
+- 9 behave differently in a way that 0.2 or 0.3 lists.
+- 2 differ in the last digit of a `Float`, as versions of the JavaScript engine do too (4.2).
+
+**Accept or reject** is a separate test: 580 packages, each compiled and documented, and 5 applications in 3 modes. 11 of
+the 1173 are JavaScript files that differ only by the fixes of 4.11. The 2 are one package, `the-sett/salix-aws-spec`,
+which needs `elm-markup` 3.0.1.
+
+**Not tested:** real browsers (the pages ran in jsdom, a simulated browser, with one short script of clicks and keys),
+other input, Windows and macOS. Where an `elm.json` asked for an older 0.19, we changed it to 0.19.3 for both compilers.
+The scripts are in [firmiana-tools/compat-measure](https://github.com/firmiana-lang/haskell-compiler/tree/firmiana/firmiana-tools/compat-measure).
 
 ## 0.2 Decided deviations (C backend only)
 
-None applies to the JavaScript output, which keeps Elm's semantics; building for JavaScript is always a work around.
-Numbers are those of the decisions file; examples are in chapter 4. A few Elm bugs are fixed in the JavaScript output and
-in the build too (chapter 4, 4.11).
+The C backend makes native programs and WebAssembly. JavaScript output keeps Elm's behaviour in all of these. These
+matter most; 4.6 has the full list, L0 to L48.
 
-| What | Why | Work around |
-|---|---|---|
-| `Int` is 64 bit and wraps; literal above 2^63-1 is an error | one fast integer type on every target | code relying on doubles above 2^53 (hashes) must use `Float` or `Bitwise` |
-| L1: `modBy 0` and `remainderBy 0` give 0 | library functions are total (Elm crashes or gives NaN) | none needed |
-| L2: `round`, `floor`, `truncate`, `ceiling` of NaN give 0, of infinity the `Int` limits | an `Int` cannot hold NaN | test with `isNaN` / `isInfinite` first |
-| L4: `Int ^ negative` is the truncated integer (`2 ^ -1` is 0) | Elm puts 0.5 in an `Int` | use `Float` `^` |
-| L8, L9: full Unicode `toUpper` (`ß` to `SS`); invalid `Char.fromCode` gives U+FFFD | Elm's results are wrong | none |
-| L11: half of a character above U+FFFF (emoji) is U+FFFD, so joining the two halves does not give it back (lengths and positions are Elm's) | strings are UTF-8 | do not cut inside a character (4.4) |
-| L12: strings compare by code point | strings are UTF-8 | order differs only between U+E000 to U+FFFF and characters above |
-| L14, L21: `String.toInt`, `Decode.int` exact to 2^63-1 | Elm rounds above 2^53 | none |
-| L23, L39, L40: invalid UTF-8, negative widths, lone JSON surrogates fail or give U+FFFD | Elm returns wrong strings | none |
-| L32: `Random.float hi lo` swaps the bounds | Elm returns values outside the range | none |
-| L37: `==` on decoders holding a constant list, tuple, record or `Maybe` is `False` | no package depends on it | do not compare decoders |
-| L44, L46, L47: Regex named groups, astral case folding, `split` on empty text | Elm gives wrong results or a RangeError | none |
-| L48: Regex step budget, then a message and exit code 1 | no runaway backtracking | rewrite nested quantifiers (`(a*)*b` as `a*b`) |
-| Type issue 2097: `number`, `comparable`, `appendable` as type parameter or alias names are rejected | Elm 0.19.3 crashes on them | rename the variable |
+| What | What to do |
+|---|---|
+| `Int` has 64 bits and wraps; a literal above 2^63-1 is an error | hashes that need Elm's rounding above 2^53: use `Float` or `Bitwise` |
+| `modBy 0` and `remainderBy 0` give 0; so does rounding NaN; `2 ^ -1` is 0 (L1, L2, L4) | test for 0 and `isNaN` first; use `Float` for `^` |
+| Half an emoji is U+FFFD: joining the halves does not restore it; in a literal it is an error (L9, L11) | do not cut inside a character |
+| `logBase 10 1000` is 3, `String.toInt` is exact, strings compare by code point (L5, L14, L12) | nothing |
+| `==` on decoders that hold a list, tuple, record or `Maybe` is `False` (L37) | do not compare decoders |
+| A regular expression stops the program after a fixed number of steps (L48) | write `a*b`, not `(a*)*b` |
 
-Elm quirks that packages depend on are kept: NaN ordering (L3), 32 bit `Bitwise` (L6), Parser edge cases (L25), the `elm/random` stream (L31), JSON key order (L35).
+Kept, because packages rely on it: the order of NaN, 32 bit `Bitwise`, the numbers of `elm/random`, the order of JSON keys.
 
 ## 0.3 Known limits of the C backend
 
-`fmn make` builds native programs, WASM and `.c` files (chapter 4, 4.1; chapter 5), and command line programs read stdin,
-files and set an exit code (chapter 6). `Platform.worker`, ports, `Task`, `Process`, `Time`, `Html` and `Browser` programs
-compile; a browser program runs in a page (WebAssembly). The limits, on C and WebAssembly:
+`fmn make` writes native programs, desktop apps (`x.gui`), Windows programs, WebAssembly and C. The limits (details in 4.8):
 
-- A program that reaches something the C output does not have stops with a message that says what it is (4.1).
-- Native executables refuse `elm/http` and `elm/file`; read and write files there with `FileSystem`. Both work in WASM pages,
-  and a WASM command needs the browser host for them (4.8, 4.9).
-- `elm-explorations/markdown` is JavaScript only (4.9).
-- Reading stdin is refused on WASM (chapter 6).
-- A `case` or `if` that chooses the program on the way to `main` is refused (4.8).
-- A WebAssembly page must give flags of type `Json.Value` (4.8).
-- Two silent differences from Elm (4.8): `==` on a record or custom type value holding `NaN` is `False` even for the same
-  value; and a polymorphic value used at two types is made once for each, which changes `==` on a list with `NaN` in it, and
-  `==` on a function inside it stops the program.
-- A regex search has a step budget, JSON nesting is limited to 1,000,000 levels, and recursion beyond the 1 GB stack ends
-  the program with a message and exit code 1. As WebAssembly the stack is that of the host, and much smaller (4.8).
-- Polymorphic recursion through `comparable` or `==` is refused: a function that calls itself at an ever
-  larger type, such as `grow x = if x < x then 0 else grow2 ( x, x )` with `grow2 = grow`, stops with "cannot specialize
-  `...`: the exact type of its `comparable` or `==` argument grows without end" or "more than 64 instances of it are
-  needed that each come from an instance at a smaller type". Elm accepts these programs. Give the function a fixed
-  type or hide the growth in a custom type (tests `grow1`, `grow2`, `grow4`).
+- Native programs refuse `elm/http` and `elm/file`. Build a WebAssembly page or a desktop app instead.
+- `elm-explorations/markdown` and WebGL work only in JavaScript.
+- WebAssembly programs cannot read stdin, and their stack is much smaller than the 1 GB of a native program.
+- `main` cannot choose between browser programs with `case` or `if`.
+- A WebAssembly page must be given flags of type `Json.Value`.
+- A function that calls itself at an ever larger type is refused if it uses `comparable` or `==`.
+
+Some differences give no message:
+
+- `==` on a record or custom type that holds NaN is `False`, even for the same value; `x == 0` is `False` for NaN.
+- `Debug.log` in the arguments of a record alias constructor prints in the order of the fields.
+- A polymorphic value used at two types is made once for each: `==` on a list with NaN in it changes, and `==` on a
+  function in it stops the program.
+
+On every output, `mdgriffith/elm-markup` 3.0.1 is refused: Elm accepts its type error because of a bug.
 
 ## 0.4 What Firmiana adds
 
-All optional.
+All optional, mostly for `.fmn` files; the numbers are chapters:
 
-- `.fmn` files beside `.elm`; native programs through C99, reference counted, no garbage collector.
-- 64 bit `Int`, sized integers `Int8` to `Word64` and `Float32`, `Bitwise64`, and `Vector` (chapter 3).
-- Attached functions and `derive` for `compare`, `hash`, `toString` and enumeration (chapter 2).
-- `Concurrent` (lightweight processes: C, WebAssembly and JavaScript; chapter 8).
-- Syntax: `1_000_000`, `-1 ->` patterns, `[a]` for `List a`.
+- native programs without a garbage collector, command line programs (6), calls to C (7);
+- attached functions and `derive` (2), `Vector` (3), sized integers, `Bitwise64`, bit operators, `Utf8` (4);
+- ranges, `Iter`, `Stream`, `LList`, `Lazy`, and `fmn test` with tests in comments (5);
+- `Concurrent`: processes, on several threads in native programs (8);
+- `1_000_000`, `-1 ->` patterns, `[a]` for `List a`.

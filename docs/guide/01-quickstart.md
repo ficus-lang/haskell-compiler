@@ -41,6 +41,9 @@ Answer `y`. You get three files:
 
 `fmn init --package` starts a package (a library for others to use) instead.
 
+An Elm application that you already have works too, if its `elm.json` says `"elm-version": "0.19.3"`. If it says `0.19.1`,
+change that line by hand: `fmn`, like Elm 0.19.3, refuses another version.
+
 ## Make a web page
 
 ```
@@ -48,8 +51,11 @@ fmn make src/Main.fmn
 ```
 
 Open `index.html` in a browser. For a `.fmn` program it holds WebAssembly when wasi-sdk is found, else JavaScript, and
-`fmn` says so in a notice. `fmn make src/Main.fmn --output=main.html` always gives JavaScript; for a plain Elm program
-it is the same as Elm 0.19.3's.
+`fmn` says so in a notice. `fmn make src/Main.fmn --output=main.html` gives JavaScript; for a plain Elm program
+it is the same as Elm 0.19.3's, apart from fixes of Elm bugs (4.11).
+
+With `--target=wasm` as well, `main.html` loads two more files, `main.mjs` and `main.wasm`, and a browser refuses that for
+a page opened from disk: run `python3 -m http.server` in the folder and open `http://localhost:8000/main.html`.
 
 ## What `make` writes
 
