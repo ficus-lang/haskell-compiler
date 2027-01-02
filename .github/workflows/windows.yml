@@ -24,7 +24,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: The kits from the draft release, SHA-256 checked
@@ -33,7 +33,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: python .github/win/wintest.py fetch .github/win/kits.sha256 kits
       # a cache, not an artifact: an artifact of a public repository can be downloaded by anyone who is signed in
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         with:
           path: kits
           key: kits-${{ hashFiles('.github/win/kits.sha256') }}
@@ -45,10 +45,10 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with:
           path: kits
           key: kits-${{ hashFiles('.github/win/kits.sha256') }}
@@ -79,7 +79,7 @@ jobs:
           python --version; node --version; git --version
       - name: The steps of the README, then WIN-KIT2
         run: python .github/win/wintest.py run .github/win/kits.sha256 kits "${{ runner.temp }}\kit test" logs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: logs

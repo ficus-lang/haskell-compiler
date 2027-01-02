@@ -16,8 +16,8 @@ jobs:
       MACOSX_DEPLOYMENT_TARGET: '14.0'     # the tarball's binary starts on macOS 14 and later
     timeout-minutes: 180
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - uses: haskell-actions/setup@v2
@@ -32,7 +32,7 @@ jobs:
           { sw_vers; uname -m; ghc --version; cabal --version; clang --version; node --version; python3 --version; } | tee logs/versions.txt
       - name: Cache the cabal store
         id: cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ steps.hs.outputs.cabal-store }}
           key: mac-arm64-14.0-ghc9.10.3-${{ hashFiles('cabal.project.freeze', 'elm.cabal') }}
@@ -46,7 +46,7 @@ jobs:
           echo "dependencies: $(( $(date +%s) - start )) s" | tee -a logs/build-time.txt
       - name: Save the cabal store
         if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ${{ steps.hs.outputs.cabal-store }}
           key: ${{ steps.cache.outputs.cache-primary-key }}
@@ -128,13 +128,13 @@ jobs:
           hdiutil attach -quiet "$RUNNER_TEMP/cs.dmg"
           TMPDIR=/Volumes/firmianacs CC=clang IO_NO_ELM0193=1 IO_NO_WASM=1 FIRMIANA_SAFE="$PWD/.github/mac/safe" \
             python3 firmiana-tests/io/run.py --elm "$TESTED" -j 3 2>&1 | tee logs/io.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: logs
           path: logs/
           retention-days: 7
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && env.TESTED != '' }}
         with:
           name: macos-kit
