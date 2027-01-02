@@ -18,6 +18,6 @@ mkdir -p "$S/share/firmiana/gui-native-win64"
 for f in $FILES; do install -m644 "$GUI/dist/$f" "$S/share/firmiana/$f"; done
 chmod 755 "$S/share/firmiana/gui-host.exe"
 if [ -f "$S/THIRD-PARTY-NOTICES" ]; then
-  sed -i 's/^\( 8\. marked and the Source fonts.*\)$/\1\n 9. Files for Windows apps in share\/fmn\/ (not in the binary)/' "$S/THIRD-PARTY-NOTICES"
+  sed -i 's/^\( 9\. CodeMirror and its helper packages.*\)$/\1\n10. Files for Windows apps in share\/firmiana\/ (not in the binary)/' "$S/THIRD-PARTY-NOTICES"
   cat "$(dirname "$0")/THIRD-PARTY-NOTICES-WINDOWS" >> "$S/THIRD-PARTY-NOTICES"
 fi

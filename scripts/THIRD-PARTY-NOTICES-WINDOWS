@@ -1,6 +1,6 @@
 
 ====================================================================================================
-9. Files for Windows apps in share/firmiana/ (not in the binary)
+10. Files for Windows apps in share/firmiana/ (not in the binary)
 ====================================================================================================
 
 share/firmiana/gui-host.exe and share/firmiana/gui-native-win64/ are the Windows host of Firmiana GUI apps. A Windows .gui app that

@@ -1,5 +1,5 @@
 #!/bin/bash
-# DIST-1: builds firmiana-<version>-linux-x86_64.tar.gz (bin/fmn, docs/guide, LICENSE, README-TESTERS.md).
+# DIST-1: builds firmiana-<version>-linux-x86_64.tar.gz (bin/fmn, docs/guide, LICENSE, README.md).
 # FFI-GUIDE: also share/firmiana/include/fmn_ffi.h, and docs/examples/ from GUI_HOST_DIR/examples (dist-examples.sh).
 # GUI-R1: and, for `make --output=NAME.gui` and `fmn gui` (G1), share/firmiana/gui-host and docs/TESTERS-GUI.md, from the
 # release build of gui-host (`make release` there). GUI_HOST_DIR names that folder (default ../gui-host; when it is named,
@@ -9,10 +9,10 @@
 # For a native .gui (the default; --target=wasm gives the WASM app) also share/firmiana/gui-native/ (fmn_host.h, libfmngui.a, link.txt) from the host's dist/gui-native/,
 # left out in the same way when one of the three is missing.
 # The host's Windows files (gui-host.exe, gui-native-win64/, the two WebView2 texts) go the same way: scripts/dist-gui-win.sh.
-# MAC-1: on macOS it builds firmiana-<version>-macos-arm64.tar.gz: README-TESTERS-MACOS.md replaces the requirements, the notices
+# MAC-1: on macOS it builds firmiana-<version>-macos-arm64.tar.gz: README-MACOS.md replaces two sections of README.md (requirements, unpacking), the notices
 # get a macOS head and need no relink kit (they point to the public source), and --static does not apply.
 # usage: scripts/dist.sh [--static] [OUT_DIR]      (default: ./dist-out)
-# --static builds the static binary first (scripts/dist-static.sh, into OUT_DIR/static); that is what testers get.
+# --static builds the static binary first (scripts/dist-static.sh, into OUT_DIR/static); that is what is released.
 # A static binary (also one named by FIRMIANA_BIN) is packed with THIRD-PARTY-NOTICES, and the relink kit beside it is copied to
 # OUT_DIR/firmiana-<version>-relink.tar.gz: keep that for as long as the offer in the notices runs, do not put it in the tarball.
 # FIRMIANA_BIN=path uses that binary instead of building one; the commit and date in `fmn version` are those the binary was built with
@@ -44,28 +44,28 @@ STAGE=$(mktemp -d "${CLAUDE_CODE_TMPDIR:-${TMPDIR:-/tmp}}/dist.XXXXXX"); trap 'r
 mkdir -p "$STAGE/$NAME/bin" "$STAGE/$NAME/docs"
 install -m755 "$BIN" "$STAGE/$NAME/bin/fmn"
 strip "$STAGE/$NAME/bin/fmn" 2>/dev/null || true
-# the guide chapters that ship (00-compatibility.md is a stale draft); the test markers of the examples are left out
+# the guide chapters that ship; the test markers of the examples are left out
 mkdir "$STAGE/$NAME/docs/guide"
-for f in docs/guide/0[1-8]-*.md; do sed '/^<!-- guide/d' "$f" > "$STAGE/$NAME/docs/guide/$(basename "$f")"; done
+for f in docs/guide/0[0-8]-*.md; do sed '/^<!-- guide/d' "$f" > "$STAGE/$NAME/docs/guide/$(basename "$f")"; done
 cp LICENSE "$STAGE/$NAME/LICENSE"
 # FFI-GUIDE, FFI-inc: the header of a C shim; fmn passes this folder to the C compiler (terminal/src/FfiInclude.hs)
 mkdir -p "$STAGE/$NAME/share/firmiana/include"
 install -m644 runtime/fmn_ffi.h "$STAGE/$NAME/share/firmiana/include/"
 if [ -n "$MAC" ]; then
-  # the "## Requirements" section (up to "## Quickstart") is the macOS one
-  awk -v mac=scripts/README-TESTERS-MACOS.md '/^## Requirements/ { while ((getline l < mac) > 0) print l; skip = 1; next }
-    /^## Quickstart/ { skip = 0 } !skip' scripts/README-TESTERS.md | sed "s/@VERSION@/$VERSION/g" > "$STAGE/$NAME/README-TESTERS.md"
+  # from "## Requirements" up to "## A first program" the text is the macOS one
+  awk -v mac=scripts/README-MACOS.md '/^## Requirements/ { while ((getline l < mac) > 0) print l; skip = 1; next }
+    /^## A first program/ { skip = 0 } !skip' scripts/README.md | sed "s/@VERSION@/$VERSION/g" > "$STAGE/$NAME/README.md"
 else
-sed "s/@VERSION@/$VERSION/g" scripts/README-TESTERS.md > "$STAGE/$NAME/README-TESTERS.md"
+  sed "s/@VERSION@/$VERSION/g" scripts/README.md > "$STAGE/$NAME/README.md"
 fi
 # the notices list what is linked into the static build (scripts/dist-static.sh); regenerate them when its libraries change
 KIT=
 if [ -n "$MAC" ]; then
-  perl scripts/mac-notices.pl < scripts/THIRD-PARTY-NOTICES > "$STAGE/$NAME/THIRD-PARTY-NOTICES"
+  perl scripts/mac-notices.pl < scripts/THIRD-PARTY-NOTICES | sed "s/@VERSION@/$VERSION/g" > "$STAGE/$NAME/THIRD-PARTY-NOTICES"
 elif readelf -l "$BIN" | grep -q INTERP; then
-  echo "dist.sh: note: $BIN is dynamically linked: README-TESTERS.md describes the static build, and no THIRD-PARTY-NOTICES is packed" >&2
+  echo "dist.sh: note: $BIN is dynamically linked: README.md describes the static build, and no THIRD-PARTY-NOTICES is packed" >&2
 else
-  cp scripts/THIRD-PARTY-NOTICES "$STAGE/$NAME/THIRD-PARTY-NOTICES"
+  sed "s/@VERSION@/$VERSION/g" scripts/THIRD-PARTY-NOTICES > "$STAGE/$NAME/THIRD-PARTY-NOTICES"
   KIT=$(dirname "$BIN")/firmiana-relink.tar.gz
   [ -f "$KIT" ] || { echo "dist.sh: no relink kit at $KIT (needed for the GMP offer)" >&2; exit 1; }
 fi
@@ -77,7 +77,7 @@ elif [ -x "$GUI/dist/gui-host" ] && [ -f "$GUI/docs/TESTERS-GUI.md" ]; then
   readelf -h "$GUI/dist/gui-host" | grep -q 'X86-64' || { echo "dist.sh: $GUI/dist/gui-host is not an x86-64 binary" >&2; exit 1; }
   mkdir -p "$STAGE/$NAME/share/firmiana"
   install -m755 "$GUI/dist/gui-host" "$STAGE/$NAME/share/firmiana/gui-host"
-  cp "$GUI/docs/TESTERS-GUI.md" "$STAGE/$NAME/docs/TESTERS-GUI.md"
+  sed 's/README-TESTERS\.md/README.md/g' "$GUI/docs/TESTERS-GUI.md" > "$STAGE/$NAME/docs/TESTERS-GUI.md"
   SERVICES=$GUI/dist/gui-host-services.txt; [ -f "$SERVICES" ] || SERVICES=$GUI/build/gui-host-services.txt
   if [ -f "$SERVICES" ]; then
     install -m644 "$SERVICES" "$STAGE/$NAME/share/firmiana/gui-host-services.txt"

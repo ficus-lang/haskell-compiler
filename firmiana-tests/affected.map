@@ -63,7 +63,7 @@ firmiana-tools/pg/page/test/pg_pkg_test.mjs : playground
 terminal/src/Commands.hs terminal/src/Main.hs : * -eco-native -fixedpoint -pgwasm -pgpkgs -site -winself -playground
 firmiana-tests/playground/** : playground
 firmiana-tools/t5/** firmiana-tests/t5/** : t5 t5serve fixedpoint winself     # GATES-R4c: fixedpoint is in no other rule's `*`: a small change to the compiler leaves it to the post job
-# packing the testers' build: no harness reads these
+# packing the kit: no harness reads these
 scripts/dist*.sh scripts/Containerfile.static : -
 
 # WEB-http: elm/http's core package, binding and shim side (also the C steps that read every program's runtime, and the reactor's)

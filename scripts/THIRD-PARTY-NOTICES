@@ -11,6 +11,7 @@ The binary also contains the software listed below. Each part stays under its ow
  6. Code in the runtime that fmn embeds (and copies into the programs it builds)
  7. Elm packages embedded in fmn
  8. marked and the Source fonts (used by `fmn reactor`)
+ 9. CodeMirror and its helper packages, and Elm packages, in the page that `fmn playground` serves
 
 ====================================================================================================
 1. GMP 6.3.0 (GNU Multiple Precision Arithmetic Library): LGPL-3.0-or-later
@@ -21,11 +22,12 @@ Lesser General Public License version 3 (or later); both that licence and the GN
 builds on, follow. GMP source: https://gmplib.org/ (the build uses Alpine Linux 3.20's package of GMP 6.3.0, unmodified).
 
 WRITTEN OFFER. The object files of fmn, the compiled libraries it is linked from, and the build and link scripts needed to
-link it again with a modified version of GMP are available on request from the person who sent you this tarball. The offer is
-valid for at least three years from the date you received the tarball, at no more than the cost of providing the copy.
+link it again with a modified version of GMP are in the file firmiana-@VERSION@-relink.tar.gz, published beside this kit at
+https://github.com/firmiana-lang/haskell-compiler/releases . The offer is valid for at least three years from the date you
+received the tarball, at no more than the cost of providing the copy.
 
 You may modify the GMP portion of this program, and reverse engineer the program to debug such modifications. Nothing in
-README-TESTERS.md restricts the rights these licences give you.
+README.md restricts the rights these licences give you.
 
 ---- GNU LESSER GENERAL PUBLIC LICENSE, version 3 ----
 
@@ -5771,3 +5773,53 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 Source Sans Pro is under the same licence: Copyright 2010-2019 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
+
+====================================================================================================
+9. CodeMirror and its helper packages, and Elm packages, in the page that `fmn playground` serves
+====================================================================================================
+
+The editor of the page (vendor/codemirror.js) is CodeMirror 6 (codemirror.net) and these packages, all MIT licensed:
+
+  @codemirror/commands 6.11.2 MIT
+  @codemirror/language 6.13.1 MIT
+  @codemirror/legacy-modes 6.5.5 MIT
+  @codemirror/search 6.7.3 MIT
+  @codemirror/state 6.7.6 MIT
+  @codemirror/streamparser 6.0.0 MIT
+  @codemirror/view 6.44.3 MIT
+  @lezer/common 1.5.7 MIT
+  @lezer/highlight 1.2.5 MIT
+  @lezer/lr 1.4.14 MIT
+  @marijn/find-cluster-break 1.0.4 MIT
+  crelt 1.0.7 MIT
+  style-mod 4.1.5 MIT
+  w3c-keyname 2.2.8 MIT
+
+CodeMirror 6 (codemirror.net), the packages listed in VERSIONS.txt; the same MIT licence text for each, as shipped in
+@codemirror/view (copied below); the @lezer packages, style-mod, crelt, w3c-keyname and @marijn/find-cluster-break are
+MIT licensed by the same author (Marijn Haverbeke) with the same text.
+
+MIT License
+
+Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+The front end of the page (page.js) is compiled Elm. It contains code of elm/browser, elm/core, elm/html, elm/json,
+elm/time, elm/url and elm/virtual-dom (BSD-3-Clause, Copyright Evan Czaplicki): their licence texts are in section 7.
