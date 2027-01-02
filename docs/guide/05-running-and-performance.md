@@ -416,7 +416,8 @@ hold its head.
 fmn make src/Main.fmn --output=main.html --target=wasm --small
 ```
 
-This builds a small web page. Open it through a web server, not from disk (chapter 1). A page (`--output=NAME.mjs`, a WebAssembly `NAME.html`, a `.gui` with `--target=wasm`) is
+This builds a small web page. Open it through a web server, not from disk: `fmn reactor` in the folder, then
+`http://localhost:8000/main.html` (chapter 1). A page (`--output=NAME.mjs`, a WebAssembly `NAME.html`, a `.gui` with `--target=wasm`) is
 built for both size and speed. Two things make it smaller:
 
 - **`--small`** gives the smallest page: clang `-Oz` (optimise for size), and every allocation is a function call. Use it when

@@ -11,6 +11,9 @@ These are the problems we know of in the beta, with what to do about each. If yo
 - **`mdgriffith/elm-markup` 3.0.1 does not build**, nor does a project that uses it. It has a type error that Elm misses
   ([its issue 51](https://github.com/mdgriffith/elm-markup/issues/51)). Use a corrected copy of the package.
 - **There is no formatter for `.fmn` files.** elm-format and elm-review have not been tried on them.
+- **A constructor with more than 255 arguments, in a module that another module imports**, makes a later build print
+  "Corrupt File". A native or WebAssembly build still succeeds. A JavaScript build stops with "CORRUPT CACHE": delete
+  `elm-stuff/` and build again. Elm 0.19.3 does the same.
 
 ## Native programs
 
@@ -24,8 +27,8 @@ These are the problems we know of in the beta, with what to do about each. If yo
 ## WebAssembly
 
 - **A page made with `--output=main.html --target=wasm` stays empty when opened from disk**: the browser refuses to load
-  `main.mjs`. Run `python3 -m http.server` in the folder and open `http://localhost:8000/main.html`, or leave out `--output`:
-  then `index.html` is one file that opens from disk. `fmn reactor` cannot serve such a page either.
+  `main.mjs`. Run `fmn reactor` in the folder and open `http://localhost:8000/main.html` (`python3 -m http.server` there
+  serves it too), or leave out `--output`: then `index.html` is one file that opens from disk.
 - **Programs cannot read stdin**; the build stops with a message. Build a native program or JavaScript for node.
 - **Deep recursion stops earlier.** Under wasmtime, a function that is not tail recursive stopped between 5,000 and 10,000
   calls ("call stack exhausted"); the same native program managed 100,000. Use a tail call, or give wasmtime more stack:
