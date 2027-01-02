@@ -52,32 +52,30 @@ def bench_programs():
     bench = os.path.join(REPO, "bench")
     res = {}
 
-    def add(name, suite, project, main, flags, env={}):
-        # the tree copied is the suite's folder: projects name sources beside them (../common/src)
-        tree = os.path.join(bench, suite)
-        res.setdefault(name, Program("bench", name, tree, os.path.relpath(project, tree), main, flags, flags, flags, env))
+    def add(name, project, main, flags, env={}):
+        # the tree copied is all of bench/ (small): projects name sources in other suites (../../morphic/common/src)
+        res.setdefault(name, Program("bench", name, bench, os.path.relpath(project, bench), main, flags, flags, flags, env))
 
     optimize = ["--optimize"]
     for suite, case in gate.timed_cases():
         prog = gate.program_of(case)
         if suite == "tasks":
             if case["name"].endswith("-firmiana"):
-                add("tasks-" + prog, "tasks", os.path.join(bench, "tasks", prog), "src/Main.fmn", optimize)
+                add("tasks-" + prog, os.path.join(bench, "tasks", prog), "src/Main.fmn", optimize)
         elif not gate.is_firmiana(suite, case):
             continue
         elif suite == "gourdon":     # gate.build: no --optimize
             where, src = {"countprimes": ("gourdon", "CountPrimes"), "countsplit": ("gourdon", "CountSplit"),
                           "countplan": ("gourdon", "CountPlan"), "pagesieve": ("pagesieve", "PageSieve")}[prog]
-            add("gourdon-" + prog, where, os.path.join(bench, where), "src/%s.fmn" % src, [])
+            add("gourdon-" + prog, os.path.join(bench, where), "src/%s.fmn" % src, [])
         elif suite == "clbg":
-            add("clbg-" + prog, "clbg", os.path.join(bench, "clbg", prog), "src/Main.fmn", optimize)
+            add("clbg-" + prog, os.path.join(bench, "clbg", prog), "src/Main.fmn", optimize)
         else:
             name = prog[:-len("-firmiana")]
-            where = roc.firmiana_dir(name)
-            add("morphic-" + name, os.path.relpath(where, bench).split(os.sep)[0], where, "src/Main.fmn", optimize)
+            add("morphic-" + name, roc.firmiana_dir(name), "src/Main.fmn", optimize)
     for row, (base, env) in variant.ROWS.items():
         name = base[len("morphic-"):-len("-firmiana")]
-        add(row, "morphic", os.path.join(bench, "morphic", name), "src/Main.fmn", optimize, env)
+        add(row, os.path.join(bench, "morphic", name), "src/Main.fmn", optimize, env)
     return list(res.values())
 
 
@@ -256,7 +254,7 @@ def one_output(p, binary, mode, tree, home, slot):
 def compile_all(p, binary, who, slot):
     tree = os.path.join(slot, "tree")
     shutil.rmtree(tree, ignore_errors=True)
-    shutil.copytree(p.tree, tree, ignore=shutil.ignore_patterns("elm-stuff", "node_modules", "__pycache__"), symlinks=True)
+    shutil.copytree(p.tree, tree, ignore=shutil.ignore_patterns("elm-stuff", "node_modules", "__pycache__", "results"), symlinks=True)
     home = home_for(p, who, slot)
     return {mode: one_output(p, binary, mode, tree, home, slot) for mode in ("c", "js", "wasm")}
 
