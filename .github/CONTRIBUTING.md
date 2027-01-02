@@ -1,6 +1,10 @@
 # Contributing to Firmiana
 
-Firmiana is not released yet. Please open an issue before starting a large change.
+Firmiana is in public beta.
+
+- Found a bug? Look in the [known issues](../docs/KNOWN-ISSUES.md), then open an [issue](https://github.com/firmiana-lang/haskell-compiler/issues) with the smallest program that shows it and the output of `fmn version`.
+- Have a question? Ask in the [discussions](https://github.com/orgs/firmiana-lang/discussions). The [guide](../docs/guide/01-quickstart.md) and the [install page](https://firmiana-lang.org/install) may already answer it.
+- Planning a large change? Please open an issue before you start. Released versions are on the [releases page](https://github.com/firmiana-lang/haskell-compiler/releases).
 
 ## Build
 
@@ -25,7 +29,7 @@ This needs Linux on x86-64, gcc, clang with its sanitizer runtime (the package `
 
 The first run downloads Elm 0.19.3 and the packages the tests use into `~/.cache/firmiana/level1`, and npm packages for the browser tests. Where there is a systemd user manager, test programs run under a memory limit; elsewhere they run without one.
 
-On GitHub the workflow `.github/workflows/linux.yml` builds the compiler and runs these tests on a pull request.
+The workflow `.github/workflows/linux.yml` is set up to build the compiler and run these tests on GitHub for a pull request. Run them on your own machine first.
 
 Some tests crash programs on purpose, so `gates.sh` turns core dumps off for every step; `KEEP_CORES=1` keeps them.
 

@@ -1,14 +1,16 @@
 # 5. Building, running, memory and speed
 
 ```sh
-fmn make src/Main.fmn --optimize --output=main
-./main
+fmn make src/Hello.fmn --optimize --output=hello
+./hello
 ```
 
-These two lines build a fast native program and run it. This chapter says what you can change about that, how the
+These two lines build a fast native program and run it, with the `src/Hello.fmn` of chapter 1. The `src/Main.fmn` that
+`fmn init` writes is a browser program: built this way it prints nothing, so open its `index.html` instead (chapter 1). In
+the rest of this chapter, `src/Main.fmn` stands for a program of your own. This chapter says what you can change about that, how the
 program uses memory, and what is fast and what is slow.
 
-The timings of 5.5 were measured on 14 to 17 November 2026 with an earlier build, on an AMD Ryzen 7 7840HS, gcc 16.2.1, a
+The timings of 5.4 and 5.5 were measured on 14 to 17 November 2026 with an earlier build, on an AMD Ryzen 7 7840HS, gcc 16.2.1, a
 quiet machine, median of 5 runs, each timing the whole program from start to end.
 
 ## 5.1 Build and run
@@ -317,7 +319,7 @@ stream's **head** (its first cell): a stream defined at top level is kept for th
 instead of 2 MB on C); build it inside a function. On JavaScript, a stream passed into a loop is kept; create it inside the
 loop.
 
-Measured on an AMD Ryzen 7 7840HS, gcc -O2, WASM under wasmtime 29, JavaScript under node 21.5 (dev build, without
+Measured in December 2026 with an earlier build, on an AMD Ryzen 7 7840HS, gcc -O2, WASM under wasmtime 29, JavaScript under node 21.5 (dev build, without
 `--optimize`). Each figure is the median of 5 whole-process runs, with process start; memory is peak resident size (the most
 memory the process had in use). The JavaScript figures were measured before tail-call loops of programs with `Lazy` were
 changed to free the cells they have passed.
@@ -414,7 +416,7 @@ hold its head.
 fmn make src/Main.fmn --output=main.html --target=wasm --small
 ```
 
-This builds a small web page. A page (`--output=NAME.mjs`, a WebAssembly `NAME.html`, a `.gui` with `--target=wasm`) is
+This builds a small web page. Open it through a web server, not from disk (chapter 1). A page (`--output=NAME.mjs`, a WebAssembly `NAME.html`, a `.gui` with `--target=wasm`) is
 built for both size and speed. Two things make it smaller:
 
 - **`--small`** gives the smallest page: clang `-Oz` (optimise for size), and every allocation is a function call. Use it when
@@ -423,7 +425,7 @@ built for both size and speed. Two things make it smaller:
 - **`wasm-opt`** of [binaryen](https://github.com/WebAssembly/binaryen) (a tool that shrinks WebAssembly) is optional. When
   `FIRMIANA_WASM_OPT` names one, or one is on `PATH`, fmn runs it on the page and prints which; it costs no speed.
 
-Gzipped (compressed for download) `.wasm` of the Firmiana website, a large page with a Markdown parser and a syntax
+Gzipped (compressed for download) `.wasm` of the Firmiana website in December 2026, a large page with a Markdown parser and a syntax
 highlighter:
 
 | | without `wasm-opt` | with `wasm-opt` |

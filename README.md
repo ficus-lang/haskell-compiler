@@ -2,9 +2,14 @@
 
 Firmiana is a pure functional programming language with Elm's syntax. It compiles to C, WebAssembly and JavaScript. This repository holds its compiler, written in Haskell and forked from Elm 0.19.3.
 
-Firmiana is not released yet, and anything may still change.
+Firmiana is in public beta. Anything may still change.
 
-Website: [firmiana-lang.org](https://firmiana-lang.org)
+- Website: [firmiana-lang.org](https://firmiana-lang.org)
+- Install: [firmiana-lang.org/install](https://firmiana-lang.org/install), or the [releases page](https://github.com/firmiana-lang/haskell-compiler/releases)
+- Guide: start with the [quickstart](docs/guide/01-quickstart.md); if you know Elm, read [how compatible Firmiana is](docs/guide/00-compatibility.md)
+- [Known issues](docs/KNOWN-ISSUES.md)
+- Bugs: [Issues](https://github.com/firmiana-lang/haskell-compiler/issues)
+- Questions: [Discussions](https://github.com/orgs/firmiana-lang/discussions)
 
 ## Build
 

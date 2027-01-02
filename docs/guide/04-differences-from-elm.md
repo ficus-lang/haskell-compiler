@@ -27,11 +27,11 @@ the JavaScript, and by comparing runs over a large set of published packages).
 ## 4.1 What compiles to C and WebAssembly
 
 ```sh
-fmn make src/Main.fmn --output=main
+fmn make src/Hello.fmn --output=hello
 ```
 
-This builds a native program. `--output=main.wasm` builds a WASI command (a WebAssembly program that runs outside a
-browser), and `--output=main.c` writes C source. `.elm` files build too. Programs that use `Platform.worker`, ports,
+This builds a native program from the `src/Hello.fmn` of chapter 1. `--output=hello.wasm` builds a WASI command (a
+WebAssembly program that runs outside a browser), and `--output=hello.c` writes C source. `.elm` files build too. Programs that use `Platform.worker`, ports,
 `Task`, `Process`, `Time`, `Html` and `Browser` compile; a browser program runs in a page (WebAssembly). Command line
 programs are in chapter 6. A program that reaches something the C output does not have stops with a message that says
 what it is.
