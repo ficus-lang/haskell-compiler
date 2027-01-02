@@ -1385,7 +1385,7 @@ toDetailsReport details =
 
     DetailsBadElmInAppOutline version ->
       Help.report "ELM VERSION MISMATCH" (Just "elm.json")
-        "Your elm.json says this application needs a different version of Elm."
+        "Your elm.json says this application needs a different version of Elm." $
         [ D.fillSep
             [ "It", "requires"
             , D.green (D.fromVersion version) <> ","
@@ -1394,6 +1394,16 @@ toDetailsReport details =
             , "right", "now."
             ]
         ]
+        -- RELEASE-1: most Elm projects say 0.19.1; say what to do with an elm.json of an earlier 0.19
+        ++
+        if elem version [ V.toVersion 0 19 0, V.toVersion 0 19 1, V.toVersion 0 19 2 ]
+          then
+            [ D.reflow $
+                "To use this application here, change \"elm-version\" in elm.json to \"0.19.3\". The\
+                \ packages can stay as they are."
+            ]
+          else
+            []
 
     DetailsHandEditedDependencies ->
       Help.report "ERROR IN DEPENDENCIES" (Just "elm.json")

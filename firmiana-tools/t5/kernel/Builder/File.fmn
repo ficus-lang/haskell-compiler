@@ -168,7 +168,7 @@ readBytes decoder path =
                                  , "| Corrupt File: " ++ path
                                  , "| Error when expecting: " ++ t
                                  , "|"
-                                 , "| Please report this as README-TESTERS.md says."
+                                 , "| Please report this at https://github.com/firmiana-lang/haskell-compiler/issues."
                                  , "| Trying to continue anyway."
                                  , "+-------------------------------------------------------------------------------"
                                  ]

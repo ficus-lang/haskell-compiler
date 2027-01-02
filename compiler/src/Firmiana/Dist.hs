@@ -20,7 +20,7 @@ import qualified Firmiana.BuildInfo as B
 
 
 firmianaVersion :: String
-firmianaVersion = "0.1.0-dev"
+firmianaVersion = "0.1.0-beta"
 
 
 -- | `fmn --version`: exactly what Elm 0.19.3 prints, whatever the binary is called (tools parse it)

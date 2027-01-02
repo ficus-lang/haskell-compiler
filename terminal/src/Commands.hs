@@ -75,7 +75,7 @@ intro =
 outro :: P.Doc
 outro =
   P.fillSep $ map P.text $ words $
-    "This is a private pre-release: report problems " ++ reportWhere ++ ". Firmiana is\
+    "This is a beta: please report problems " ++ reportWhere ++ ". Firmiana is\
     \ based on Elm 0.19.3, so the Elm guide and the Elm community are good places to learn."
 
 
