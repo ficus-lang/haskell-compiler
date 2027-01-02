@@ -403,6 +403,13 @@ def mixed(t):
     t.targets(d, "Low,High\nHigh\nless\n", js=False)
 
 
+def by_module(v):
+    """a result with the module reports of its output sorted. Elm orders them by the files' modification times (Reporting.Error.toDoc),
+    and each compiler unpacks its own copy of the package, so the two times of two modules can be equal or not (RELEASE-1)."""
+    parts = re.split(r"\n +\S+  \u2191\n=+o=+o=+\n +\u2193  \S+\n|\n(?=-- |This is a problem)", v[2])
+    return (v[0], v[1], sorted(p.strip() for p in parts))
+
+
 def errors(t):
     for i, (name, (modules, exposed, has)) in enumerate(ERRORS.items()):
         t.remote.publish("alice/lib", package("alice/lib", modules, exposed=exposed), "1.0.0")
@@ -575,8 +582,9 @@ def main():
             if r.name == n.name and (r.k, n.k) == ("ref", "new"):
                 for x, y in zip(*[[v for v in p.results if v[0] not in r.lacks | n.lacks] for p in (r, n)]):
                     x, y = [(v[0], v[1], pkgcmds.known(v[2])) for v in (x, y)]
-                    count += 1; bad += x != y
-                    print("%s %s: both compilers equal: %s" % ("ok  " if x == y else "FAIL", r.name, x[0]) + ("" if x == y else "\n%s\n---\n%s" % (x, y)))
+                    same = x == y or (x[0] == "errors in two modules" and by_module(x) == by_module(y))
+                    count += 1; bad += not same
+                    print("%s %s: both compilers equal: %s" % ("ok  " if same else "FAIL", r.name, x[0]) + ("" if same else "\n%s\n---\n%s" % (x, y)))
     print("fmnpkgcmds: %d checks, %d failed (%d s)" % (count, bad, time.time() - start))
     return 1 if bad else 0
 
