@@ -119,6 +119,9 @@ FILES = [
     ("notes.txt", b"0123456789abcdefghijklmnopqrstuvwxyz\n"),
     ("archive.tar.gz", b"\x1f\x8b\x08\x00not really\n"),
     ("unknown.xyz", b"<b>shown as code</b> & more\n"),
+    # RELEASE-1: what a page of `make --target=wasm` loads
+    ("mod.mjs", b"export const one = 1;\n"),
+    ("mod.wasm", b"\x00asm\x01\x00\x00\x00"),
     ("Makefile", b"all:\n\techo hi\n"),
     ("empty.txt", b""),
     ("big.mp4", bytes((i * 7) % 251 for i in range(100000))),
@@ -169,6 +172,8 @@ CASES = [
     ("text with a query", "/notes.txt?a=b", [], "GET", 200, {}),
     ("tar.gz (two types)", "/archive.tar.gz", [], "GET", 200, {"content-type": "application/x-tgzapplication/x-gzip"}),
     ("unknown type: code", "/unknown.xyz", [], "GET", 200, {"content-type": "text/html"}),
+    ("module (.mjs)", "/mod.mjs", [], "GET", 200, {"content-type": "text/javascript"}),
+    ("WebAssembly", "/mod.wasm", [], "GET", 200, {"content-type": "application/wasm"}),
     ("no extension: code", "/Makefile", [], "GET", 200, {}),
     ("empty file", "/empty.txt", [], "GET", 200, {"content-length": "0"}),
     ("hidden file", "/.hidden", [], "GET", 200, {}),
@@ -251,6 +256,8 @@ CASES = [
 DECIDED = {
     "folder without /, query": "the query is not kept in Location (Kernel.Serve has none)",
     "page B.fmn": ".fmn files are programs",
+    "module (.mjs)": "served as a script (Elm shows it as code)",
+    "WebAssembly": "served as application/wasm (Elm shows it as code)",
     "range end cut": "RFC 9110: an end past the file is cut (Snap: 416)",
     "range reversed": "RFC 9110: an invalid range is ignored (Snap: 416)",
     "POST": "405 for methods other than GET and HEAD (as t5_serve.c; Elm compiles or serves)",

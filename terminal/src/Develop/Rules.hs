@@ -362,7 +362,8 @@ splitOn sep string =
 
 
 -- | Elm's: every extension of the name (.tar.gz, then .gz) that the table has, their types one after the other (an Elm quirk:
--- application/x-tgzapplication/x-gzip); Nothing: shown as code.
+-- application/x-tgzapplication/x-gzip); Nothing: shown as code. RELEASE-1: .mjs and .wasm are ours, for the pages of
+-- `make --target=wasm`, which a browser loads only with these types.
 mimeType :: FilePath -> Maybe String
 mimeType path =
   case concatMap (\ext -> maybe [] (\t -> [t]) (lookup ext mimeTypes)) (subExtensions (FP.takeExtensions path)) of
@@ -398,6 +399,7 @@ mimeTypes =
     , (".js"      , "text/javascript")
     , (".json"    , "application/json")
     , (".m3u"     , "audio/x-mpegurl")
+    , (".mjs"     , "text/javascript")
     , (".mov"     , "video/quicktime")
     , (".mp3"     , "audio/mpeg")
     , (".mp4"     , "video/mp4")
@@ -422,6 +424,7 @@ mimeTypes =
     , (".tgz"     , "application/x-tgz")
     , (".ttf"     , "font/ttf")
     , (".txt"     , "text/plain")
+    , (".wasm"    , "application/wasm")
     , (".wav"     , "audio/x-wav")
     , (".wax"     , "audio/x-ms-wax")
     , (".webm"    , "video/webm")
