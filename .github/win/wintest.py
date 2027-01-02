@@ -113,6 +113,8 @@ def readme_steps(kit_zip, work, logs):
     with zipfile.ZipFile(kit_zip) as z: readme = os.path.join(work, "README.md"); open(readme, "wb").write(z.read(name + "/README.md"))
     env = dict(os.environ)
     for v in ("CC", "FIRMIANA_CC", "FIRMIANA_HOME"): env.pop(v, None)
+    # `tar` is Windows' own, as on a user's machine: a runner may have Git's GNU tar before it, which cannot open a zip
+    env["PATH"] = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32") + os.pathsep + env["PATH"]
     rc, out = steps.run(readme, SECTIONS, work, "cmd", env=env, limit=900)
     open(os.path.join(logs, "readme.txt"), "w", encoding="utf-8").write(out)
     if rc: raise Failed("the steps of the README: exit code %d\n%s" % (rc, out[-3000:]))
