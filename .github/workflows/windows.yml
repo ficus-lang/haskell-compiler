@@ -1,0 +1,87 @@
+# RELEASE-2: tests the finished Windows kit on GitHub's Windows machine, before anything is public. Started by hand or by a push
+# to a branch ci/win*. The kits are files of a DRAFT release; .github/win/kits.sha256 names that release and their SHA-256
+# (python3 .github/win/wintest.py pins --release TAG ZIP..). No pull_request trigger: nothing from outside runs here.
+name: windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['ci/win*']
+
+permissions: {}
+
+env:
+  # what GitHub's release pages give for the files (llvm-mingw's is also in the kit's README.md: scripts/dist-win.sh reads it here)
+  LLVM_MINGW_SHA256: 89853ceeae5863c9e69b13576d0da910b586aff5b250a3a4c2951cd71b497158
+  WASI_SDK_SHA256: cccb5c323a9b34f0349a9b09e8804a0a7632c68c3310f4b5f437ed57d7e71d8f
+  WASMTIME_SHA256: 3d4c7b4145fb4426c4ece54302f598c33998f9d2cc8894059d7103b83d3dddff
+
+jobs:
+  # GitHub lists draft releases only to users with push access, so this job's token may write; it runs nothing from the kit
+  fetch:
+    runs-on: windows-2025
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: The kits from the draft release, SHA-256 checked
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python .github/win/wintest.py fetch .github/win/kits.sha256 kits
+      # a cache, not an artifact: an artifact of a public repository can be downloaded by anyone who is signed in
+      - uses: actions/cache/save@v4
+        with:
+          path: kits
+          key: kits-${{ hashFiles('.github/win/kits.sha256') }}
+
+  test:
+    needs: fetch
+    runs-on: windows-2025
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@v4
+        with:
+          path: kits
+          key: kits-${{ hashFiles('.github/win/kits.sha256') }}
+          fail-on-cache-miss: true
+      - name: llvm-mingw, wasi-sdk and wasmtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -sSfL -O https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/llvm-mingw-20261202-ucrt-x86_64.zip
+          curl -sSfL -O https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/wasi-sdk-34.0-x86_64-windows.tar.gz
+          curl -sSfL -O https://github.com/bytecodealliance/wasmtime/releases/download/v29.0.1/wasmtime-v29.0.1-x86_64-windows.zip
+          sha256sum -c <<SUMS
+          $LLVM_MINGW_SHA256  llvm-mingw-20261202-ucrt-x86_64.zip
+          $WASI_SDK_SHA256  wasi-sdk-34.0-x86_64-windows.tar.gz
+          $WASMTIME_SHA256  wasmtime-v29.0.1-x86_64-windows.zip
+          SUMS
+          tar -xzf wasi-sdk-34.0-x86_64-windows.tar.gz
+          unzip -q wasmtime-v29.0.1-x86_64-windows.zip
+          temp=$(cygpath -w "$RUNNER_TEMP")
+          echo "LLVM_MINGW_ZIP=$temp\\llvm-mingw-20261202-ucrt-x86_64.zip" >> "$GITHUB_ENV"
+          echo "WASI_SDK_PATH=$temp\\wasi-sdk-34.0-x86_64-windows" >> "$GITHUB_ENV"
+          echo "WASMTIME=$temp\\wasmtime-v29.0.1-x86_64-windows\\wasmtime.exe" >> "$GITHUB_ENV"
+      - name: Versions
+        run: |
+          mkdir logs
+          cmd /c ver | Tee-Object logs\versions.txt
+          python --version; node --version; git --version
+      - name: The steps of the README, then WIN-KIT2
+        run: python .github/win/wintest.py run .github/win/kits.sha256 kits "${{ runner.temp }}\kit test" logs
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: logs
+          path: logs/
+          retention-days: 7

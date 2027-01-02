@@ -18,13 +18,13 @@ In the folder that holds the download:
 
 ```
 tar -xzf firmiana-@VERSION@-macos-arm64.tar.gz
-xattr -d com.apple.quarantine firmiana-@VERSION@-macos-arm64/bin/fmn
+xattr -c firmiana-@VERSION@-macos-arm64/bin/fmn
 export PATH="$PWD/firmiana-@VERSION@-macos-arm64/bin:$PATH"
 fmn version
 ```
 
 The program is not signed or notarized: a browser download is quarantined and macOS refuses to start it, and the `xattr` line
-lifts that (if it says `No such xattr`, there was nothing to lift). The last line prints the version (with its commit and date),
+lifts that. The last line prints the version (with its commit and date),
 then `based on Elm 0.19.3`. To keep the setting, add the `export` line, with the full path of the folder, to your shell's start
 file. Keep the folder's layout: `fmn` finds its files in `share/`, beside `bin/`.
 

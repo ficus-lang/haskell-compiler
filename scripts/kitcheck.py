@@ -16,7 +16,8 @@ def local_paths():
     """what marks a path of the computer that built the kit: its home folder and the workspace of the checkout"""
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     marks = {"claude-tmp", "FiccusDevel"}
-    for d in (os.path.expanduser("~"), os.path.dirname(root)):
+    # the home folder of a GitHub runner is nobody's: a Haskell binary built there names it, and it is listed, not a finding
+    for d in () if os.environ.get("GITHUB_ACTIONS") else (os.path.expanduser("~"), os.path.dirname(root)):
         if len(d) > 5 and d.count(os.sep) >= 2: marks.add(d)
     return [m.encode() for m in sorted(marks)]
 

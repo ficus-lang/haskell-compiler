@@ -1,4 +1,5 @@
-# MAC-1: builds and tests a native macOS arm64 fmn and packs its tarball. Runs only on a push to a branch ci/mac*.
+# MAC-1: builds and tests a native macOS arm64 fmn and packs its kit, firmiana-<version>-macos-arm64.tar.gz (the artifact
+# `macos-kit`). RELEASE-2: the steps of the kit's README.md are run as printed. Runs only on a push to a branch ci/mac*.
 name: mac
 
 on:
@@ -62,6 +63,9 @@ jobs:
           { "$FIRMIANA" --version; "$FIRMIANA" version; file "$FIRMIANA"; } 2>&1 | tee logs/version.txt
           otool -L "$FIRMIANA" | tee logs/otool.txt
           otool -l "$FIRMIANA" | grep -A4 LC_BUILD_VERSION | tee logs/minos.txt
+          # the macOS version that README.md names is the one the binary says it needs
+          named=$(sed -n 's/.*is built for macOS \([0-9]*\) or later.*/\1/p' scripts/README-MACOS.md)
+          test "$(awk '/minos/ { print $2 }' logs/minos.txt)" = "$named.0"
           # only libraries of the system
           if tail -n +2 logs/otool.txt | grep -vE '^[[:space:]]+(/usr/lib/|/System/Library/)'; then
             echo "fmn links a library that macOS does not have"; exit 1
@@ -82,6 +86,30 @@ jobs:
         run: |
           set -o pipefail
           .github/mac/quickstart.sh "$TESTED" 2>&1 | tee logs/quickstart.txt
+      # wasi-sdk and wasmtime, for the WebAssembly step of the README
+      - name: The steps of the README, as printed
+        if: ${{ !cancelled() && env.TESTED != '' }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/tools" && cd "$RUNNER_TEMP/tools"
+          curl -sSfL -O https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/wasi-sdk-34.0-arm64-macos.tar.gz
+          curl -sSfL -O https://github.com/bytecodealliance/wasmtime/releases/download/v29.0.1/wasmtime-v29.0.1-aarch64-macos.tar.xz
+          shasum -a 256 -c <<'SUMS'
+          9c59398106b417f8f14913380fdf0097a8cc0ff4af9eb3ce0065a859e88d49e9  wasi-sdk-34.0-arm64-macos.tar.gz
+          56fb3c04c230eabcce92717081c51d3dc87d3416c3b059a2783e5496a29cf384  wasmtime-v29.0.1-aarch64-macos.tar.xz
+          SUMS
+          tar -xzf wasi-sdk-34.0-arm64-macos.tar.gz
+          tar -xf wasmtime-v29.0.1-aarch64-macos.tar.xz
+          export WASI_SDK_PATH="$PWD/wasi-sdk-34.0-arm64-macos"
+          # a folder whose name has a space
+          work="$RUNNER_TEMP/read me"; mkdir -p "$work"
+          cp "$GITHUB_WORKSPACE"/dist-out/*.tar.gz "$work/"
+          tar -xzOf "$work"/*.tar.gz '*/README.md' > "$work/README.md"
+          env -u FIRMIANA_HOME python3 "$GITHUB_WORKSPACE/.github/kit/steps.py" "$work/README.md" "$work" \
+            "Unpack and set the PATH" "A first program" "WebAssembly" \
+            --expect "Hello from Firmiana!" --expect "based on Elm 0.19.3" 2>&1 | tee "$GITHUB_WORKSPACE/logs/readme.txt"
+          test "$("$PWD/wasmtime-v29.0.1-aarch64-macos/wasmtime" "$work/hello/hello.wasm")" = "Hello from Firmiana!"
+          echo "wasmtime hello.wasm: ok" | tee -a "$GITHUB_WORKSPACE/logs/readme.txt"
       - name: The 16 targets (clang)
         if: ${{ !cancelled() && env.TESTED != '' }}
         run: |
@@ -109,6 +137,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && env.TESTED != '' }}
         with:
-          name: tarball
+          name: macos-kit
           path: dist-out/*.tar.gz
           retention-days: 7
