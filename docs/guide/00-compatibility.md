@@ -33,7 +33,7 @@ such as WebGL. On WebAssembly one more, whose page needs JavaScript from its hos
 
 - 16 do not build. In 10, a `case` chooses the program for `main` (0.3); 4 use a package with half a character in a literal
   (0.2); 2 need `mdgriffith/elm-markup` 3.0.1, and these are the 2 that do not build to JavaScript either.
-- 9 behave differently in a way that 0.2 or 0.3 lists.
+- 9 behave differently in a way that chapter 4 lists.
 - 2 differ in the last digit of a `Float`, as versions of the JavaScript engine do too (4.2).
 
 **Accept or reject** is a separate test: 580 packages, each compiled and documented, and 5 applications in 3 modes. 11 of
