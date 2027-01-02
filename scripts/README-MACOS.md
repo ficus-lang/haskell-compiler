@@ -1,10 +1,11 @@
 ## Requirements
 
-- macOS 14 or later on Apple silicon (arm64). The kit is built and tested on macOS 15; `bin/fmn` links only system libraries.
+- macOS on Apple silicon (arm64). `bin/fmn` is built for macOS 14 or later and links only system libraries; it is tested on
+  macOS 15, not on macOS 14.
 - The Xcode command line tools, for the C compiler (`cc` is clang): `xcode-select --install`.
 - Network access to https://package.elm-lang.org and https://github.com when a project first needs a package. Packages are kept
   in `~/.firmiana` (`FIRMIANA_HOME` moves it). Elm's `~/.elm` is never touched.
-- Optional, for WebAssembly (not tested on macOS): wasi-sdk 34. Download `wasi-sdk-34.0-arm64-macos.tar.gz` from
+- Optional, for WebAssembly: wasi-sdk 34. Download `wasi-sdk-34.0-arm64-macos.tar.gz` from
   https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-34, unpack it, remove its quarantine
   (`xattr -dr com.apple.quarantine FOLDER`), and set `WASI_SDK_PATH` to the unpacked folder (or put it at `/opt/wasi-sdk`).
 - Optional: node, only for `fmn repl` and to run JavaScript output yourself.

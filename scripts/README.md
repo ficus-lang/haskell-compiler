@@ -95,14 +95,15 @@ In `.fmn` files: 64-bit `Int`, sized integers, `Vector`, functions attached to a
 standard input, calls into C, and lightweight processes (`Concurrent`), which native programs run on several threads (guide 8.6).
 `fmn test` runs the tests of a project, and `fmn playground` opens an editor in your browser.
 
-## Desktop and Windows apps (Linux kit)
+## Desktop and Windows apps
 
 `--output=NAME.gui` builds a desktop app, and `--target=win64` builds for 64-bit Windows from Linux; both need more software.
-`fmn` says where to get what is missing. See `docs/TESTERS-GUI.md` (desktop apps) and guide chapter 6 (Windows programs).
+`fmn` says where to get what is missing. See `docs/DESKTOP-APPS.md` (desktop apps) and guide chapter 6 (Windows programs).
 
 ## The guide
 
 `docs/guide/`, in this folder: start with `01-quickstart.md`; chapter 4 lists what differs from Elm and what is not done yet.
+`docs/KNOWN-ISSUES.md` lists the problems we know of, and what to do about each.
 `fmn COMMAND --help` describes each command.
 
 ## Report a bug

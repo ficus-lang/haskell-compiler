@@ -1,7 +1,8 @@
 #!/bin/bash
-# DIST-1: builds firmiana-<version>-linux-x86_64.tar.gz (bin/fmn, docs/guide, LICENSE, README.md).
+# DIST-1: builds firmiana-<version>-linux-x86_64.tar.gz (bin/fmn, docs/guide, docs/KNOWN-ISSUES.md, LICENSE, README.md).
+# RELEASE-2: the packed kit is then looked at by scripts/kitcheck.py (links, names, paths); the Windows kit is scripts/dist-win.sh.
 # FFI-GUIDE: also share/firmiana/include/fmn_ffi.h, and docs/examples/ from GUI_HOST_DIR/examples (dist-examples.sh).
-# GUI-R1: and, for `make --output=NAME.gui` and `fmn gui` (G1), share/firmiana/gui-host and docs/TESTERS-GUI.md, from the
+# GUI-R1: and, for `make --output=NAME.gui` and `fmn gui` (G1), share/firmiana/gui-host and docs/DESKTOP-APPS.md, from the
 # release build of gui-host (`make release` there). GUI_HOST_DIR names that folder (default ../gui-host; when it is named,
 # a missing file is an error, else the tarball is built without the GUI host, with a note).
 # With the host goes its service list, share/firmiana/gui-host-services.txt (the compiler checks gui.json against it), from the
@@ -47,14 +48,17 @@ strip "$STAGE/$NAME/bin/fmn" 2>/dev/null || true
 # the guide chapters that ship; the test markers of the examples are left out
 mkdir "$STAGE/$NAME/docs/guide"
 for f in docs/guide/0[0-8]-*.md; do sed '/^<!-- guide/d' "$f" > "$STAGE/$NAME/docs/guide/$(basename "$f")"; done
+cp docs/KNOWN-ISSUES.md "$STAGE/$NAME/docs/"
 cp LICENSE "$STAGE/$NAME/LICENSE"
 # FFI-GUIDE, FFI-inc: the header of a C shim; fmn passes this folder to the C compiler (terminal/src/FfiInclude.hs)
 mkdir -p "$STAGE/$NAME/share/firmiana/include"
 install -m644 runtime/fmn_ffi.h "$STAGE/$NAME/share/firmiana/include/"
 if [ -n "$MAC" ]; then
   # from "## Requirements" up to "## A first program" the text is the macOS one
+  # and the section on desktop and Windows apps is left out (there are none on macOS)
   awk -v mac=scripts/README-MACOS.md '/^## Requirements/ { while ((getline l < mac) > 0) print l; skip = 1; next }
-    /^## A first program/ { skip = 0 } !skip' scripts/README.md | sed "s/@VERSION@/$VERSION/g" > "$STAGE/$NAME/README.md"
+    /^## Desktop and Windows apps/ { skip = 1; next }
+    /^## (A first program|The guide)/ { skip = 0 } !skip' scripts/README.md | sed "s/@VERSION@/$VERSION/g" > "$STAGE/$NAME/README.md"
 else
   sed "s/@VERSION@/$VERSION/g" scripts/README.md > "$STAGE/$NAME/README.md"
 fi
@@ -73,11 +77,11 @@ fi
 GUI=${GUI_HOST_DIR:-$R/../gui-host}
 if [ -n "$MAC" ]; then
   :
-elif [ -x "$GUI/dist/gui-host" ] && [ -f "$GUI/docs/TESTERS-GUI.md" ]; then
+elif [ -x "$GUI/dist/gui-host" ] && [ -f "$GUI/docs/DESKTOP-APPS.md" ]; then
   readelf -h "$GUI/dist/gui-host" | grep -q 'X86-64' || { echo "dist.sh: $GUI/dist/gui-host is not an x86-64 binary" >&2; exit 1; }
   mkdir -p "$STAGE/$NAME/share/firmiana"
   install -m755 "$GUI/dist/gui-host" "$STAGE/$NAME/share/firmiana/gui-host"
-  sed 's/README-TESTERS\.md/README.md/g' "$GUI/docs/TESTERS-GUI.md" > "$STAGE/$NAME/docs/TESTERS-GUI.md"
+  cp "$GUI/docs/DESKTOP-APPS.md" "$STAGE/$NAME/docs/DESKTOP-APPS.md"
   SERVICES=$GUI/dist/gui-host-services.txt; [ -f "$SERVICES" ] || SERVICES=$GUI/build/gui-host-services.txt
   if [ -f "$SERVICES" ]; then
     install -m644 "$SERVICES" "$STAGE/$NAME/share/firmiana/gui-host-services.txt"
@@ -96,7 +100,7 @@ elif [ -x "$GUI/dist/gui-host" ] && [ -f "$GUI/docs/TESTERS-GUI.md" ]; then
     echo "dist.sh: note: no complete $NATIVE: the tarball has no gui-native, and fmn --output=NAME.gui works from it only with --target=wasm" >&2
   fi
 elif [ -n "${GUI_HOST_DIR:-}" ]; then
-  echo "dist.sh: no dist/gui-host or docs/TESTERS-GUI.md in $GUI_HOST_DIR" >&2; exit 1
+  echo "dist.sh: no dist/gui-host or docs/DESKTOP-APPS.md in $GUI_HOST_DIR" >&2; exit 1
 else
   echo "dist.sh: note: no $GUI/dist/gui-host: the tarball has no GUI host, and fmn --output=NAME.gui will not work from it" >&2
 fi
@@ -112,4 +116,5 @@ if [ -n "$MAC" ]; then
 else
 tar --owner=0 --group=0 --numeric-owner --sort=name -C "$STAGE" -czf "$OUT/$NAME.tar.gz" "$NAME"
 fi
+python3 scripts/kitcheck.py "$OUT/$NAME.tar.gz" >&2
 echo "$OUT/$NAME.tar.gz"
