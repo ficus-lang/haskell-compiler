@@ -337,3 +337,5 @@ firmiana-tests/unres/** firmiana-tests/upd/** firmiana-tests/vec/** firmiana-tes
 
 # review and benchmark directories that no gate step reads
 firmiana-tests/a3br/** firmiana-tests/a4br/** firmiana-tests/e3ar/** firmiana-tests/e3cr/** firmiana-tests/t1ar/** firmiana-tools/*.py firmiana-tools/*.sh : -
+# RELEASE-1: the one-off proof that the release binary writes the frozen compiler's code; run by hand, no gate step reads it
+firmiana-tests/release/** : -
