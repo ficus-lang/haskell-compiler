@@ -67,7 +67,7 @@ jobs:
           $WASMTIME_SHA256  wasmtime-v29.0.1-x86_64-windows.zip
           SUMS
           tar -xzf wasi-sdk-34.0-x86_64-windows.tar.gz
-          unzip -q wasmtime-v29.0.1-x86_64-windows.zip
+          python -m zipfile -e wasmtime-v29.0.1-x86_64-windows.zip .    # Git's bash on the runner has no unzip
           temp=$(cygpath -w "$RUNNER_TEMP")
           echo "LLVM_MINGW_ZIP=$temp\\llvm-mingw-20261202-ucrt-x86_64.zip" >> "$GITHUB_ENV"
           echo "WASI_SDK_PATH=$temp\\wasi-sdk-34.0-x86_64-windows" >> "$GITHUB_ENV"

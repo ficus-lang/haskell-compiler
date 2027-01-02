@@ -214,6 +214,8 @@ def selftest():
 
 
 def main():
+    # Windows Python writes redirected output as cp1252: a character of results.txt outside it must not end the script
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     a = sys.argv[1:]
     try:
         if a[:1] == ["selftest"]: selftest()
