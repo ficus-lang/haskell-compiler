@@ -161,13 +161,18 @@ def jsid_programs():
 def target_programs():
     with open(os.path.join(REPO, "firmiana-tests", "runall", "suite.json")) as f:
         tests = json.load(f)["tests"]
-    tree = os.path.join(WORK, "targets", "elm")
     res = []
-    for t in tests:
-        # suite.json names "../dir/src/X.fmn" from targets/
-        parts = os.path.normpath(os.path.join("elm", "x", t["fmn"])).split(os.sep)
-        res.append(Program("targets", "target-" + t["name"], tree, parts[-3], os.path.join(*parts[-2:])))
+    for t in tests:     # "../dir/src/X.fmn": the Firmiana sources of the targets are the projects firmiana-tests/dir
+        src = os.path.normpath(os.path.join(REPO, "firmiana-tests", "runall", t["fmn"]))
+        project = os.path.dirname(os.path.dirname(src))
+        res.append(Program("targets", "target-" + t["name"], project, ".", os.path.relpath(src, project)))
     return res
+
+
+def reason(message):
+    """the title and the first heading of a refusal, for the list at the end"""
+    heads = [l.strip("- ").strip() for l in message.split("\n") if l.startswith("-- ")]
+    return " / ".join(heads[:2]) or " ".join(message.split())[-120:]
 
 
 # ---- compiling ----------------------------------------------------------------------------------------------------------
@@ -279,7 +284,7 @@ def same(a, b, stamp_a, stamp_b):
     return True, stamped, None
 
 
-def compare(p, old, new, stamp_a, stamp_b):
+def compare(p, old, new, stamp_a, stamp_b, refusals):
     """(counts, [differences]) of one program"""
     counts, diffs = {}, []
     for mode in ("c", "js", "wasm"):
@@ -292,6 +297,7 @@ def compare(p, old, new, stamp_a, stamp_b):
                 diffs.append("%s %s: %s, messages differ or a crash: %s" % (p.name, mode, sa, first or ma[-600:]))
             else:
                 counts[mode + " refused by both"] = 1
+                refusals.setdefault((mode, reason(ma)), []).append(p.name)
         elif sorted(fa) != sorted(fb) or not fa:
             diffs.append("%s %s: files %s and %s" % (p.name, mode, sorted(fa), sorted(fb)))
         else:
@@ -328,7 +334,7 @@ def main():
     for i in range(a.jobs):
         os.makedirs(os.path.join(work, "slot%d" % i), exist_ok=True)
         slots.put(os.path.join(work, "slot%d" % i))
-    planted = []
+    planted, refusals = [], {}
 
     def run(p):
         slot = slots.get()
@@ -341,7 +347,7 @@ def main():
                 lines[len(lines) // 2] += b" /* planted */"
                 rb["c"][1][name] = b"\n".join(lines)
                 planted.append(p.name)
-            counts, diffs = compare(p, ra, rb, stamp_a, stamp_b)
+            counts, diffs = compare(p, ra, rb, stamp_a, stamp_b, refusals)
         except Exception as e:
             counts, diffs = {}, ["%s: %s: %s" % (p.name, type(e).__name__, str(e)[-800:])]
         finally:
@@ -366,6 +372,8 @@ def main():
         print("%s: %d programs; %s" % (group, len(mine), ", ".join("%s %d" % kv for kv in sorted(sums.items()) if kv[0] != "bytes")))
     for d in all_diffs:
         print("DIFFERENCE " + d)
+    for (mode, why), names in sorted(refusals.items()):
+        print("refused by both, %s, %s: %s" % (mode, why, " ".join(sorted(names))))
     if a.plant:
         print("planted in %s" % (planted[0] if planted else "NOTHING: no C file"))
     print("samecode: %d programs, %d bytes compared, %d differences; %s"
