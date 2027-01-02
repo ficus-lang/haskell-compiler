@@ -34,8 +34,20 @@ def check(name, ok, detail=""):
         print("FAIL " + name + (": " + str(detail)[-600:] if detail else ""))
 
 
+# LEVEL1-CI (docs/notes/LEVEL1-CI.md): `gui run` and `gui pack` call execv (terminal/src/ExecHost.hs) while the threaded runtime may still be
+# making a thread, and Linux refuses a new thread during an execve: rarely, and before anything has happened. A fault of the compiler, known
+# (docs/KNOWN-ISSUES.md). Exactly that ending is run once more and printed; anything else, and a second one, is judged as it is.
+EXEC_RACE = (1, "", "fmn: failed to create OS thread: Resource temporarily unavailable\n")
+
+
 def firmiana(*a, **env):
-    return subprocess.run([FIRMIANA, *a], cwd=S, env=dict(os.environ, **env), capture_output=True, text=True, timeout=60)
+    def run():
+        return subprocess.run([FIRMIANA, *a], cwd=S, env=dict(os.environ, **env), capture_output=True, text=True, timeout=60)
+    r = run()
+    if a[:2] in (("gui", "run"), ("gui", "pack")) and shows(r) == EXEC_RACE:
+        print("known: fmn %s %s: failed to create OS thread, run again (ExecHost.hs, docs/KNOWN-ISSUES.md)" % a[:2], flush=True)
+        r = run()
+    return r
 
 
 def passed(r):

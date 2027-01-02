@@ -4,6 +4,11 @@ name: linux
 
 on:
   workflow_dispatch:
+    inputs:
+      steps:
+        description: 'Steps of firmiana-tests/level1/steps.txt to run, space separated (empty: all)'
+        type: string
+        default: ''
   pull_request:
 
 permissions:
@@ -15,8 +20,8 @@ jobs:
     # Level 1 takes about an hour on 16 threads; these runners have 4
     timeout-minutes: 350
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '26'
       - uses: haskell-actions/setup@v2
@@ -50,10 +55,17 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/logs"
           { uname -rm; nproc; free -h; gcc --version; clang --version; tcc -v; python3 --version; node --version;
-            ghc --version; cabal --version; wasmtime --version; "$WASI_SDK_PATH/bin/clang" --version; } 2>&1 | tee "$RUNNER_TEMP/logs/versions.txt"
+            ghc --version; cabal --version; wasmtime --version; "$WASI_SDK_PATH/bin/clang" --version
+            echo "--- transparent huge pages"; grep . /sys/kernel/mm/transparent_hugepage/enabled /sys/kernel/mm/transparent_hugepage/defrag || true
+            echo "--- ulimit -a"; ulimit -a
+            echo "--- threads-max, pid_max, then pids.max of this process's cgroup and those above it"
+            cat /proc/sys/kernel/threads-max /proc/sys/kernel/pid_max
+            d=/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)
+            while [[ $d == /sys/fs/cgroup/?* ]]; do echo "$d: $(cat "$d/pids.max" 2>/dev/null || echo -)"; d=$(dirname "$d"); done
+          } 2>&1 | tee "$RUNNER_TEMP/logs/versions.txt"
       - name: Cache the cabal store
         id: cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ steps.hs.outputs.cabal-store }}
           key: linux-x64-ghc9.10.3-${{ hashFiles('cabal.project.freeze', 'elm.cabal') }}
@@ -65,7 +77,7 @@ jobs:
           cabal build -j2 --only-dependencies exe:fmn 2>&1 | tee "$RUNNER_TEMP/logs/build-deps.txt"
       - name: Save the cabal store
         if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ${{ steps.hs.outputs.cabal-store }}
           key: ${{ steps.cache.outputs.cache-primary-key }}
@@ -75,13 +87,17 @@ jobs:
           cabal build -j2 exe:fmn 2>&1 | tee "$RUNNER_TEMP/logs/build-firmiana.txt"
           echo "FMN=$(cabal list-bin exe:fmn)" >> "$GITHUB_ENV"
       - name: Cache the package home of the tests
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/firmiana/level1
           key: level1-home-${{ hashFiles('firmiana-tests/level1/packages.txt', 'firmiana-tests/level1/home.py') }}
       - name: Level 1
-        run: LEVEL1_LOG="$RUNNER_TEMP/logs/level1.log" bash firmiana-tests/gates.sh --level1 "$FMN"
-      - uses: actions/upload-artifact@v4
+        env:
+          STEPS: ${{ inputs.steps }}
+          DEVBUILD_MAP: '1'      # devbuild/run.py prints where the stack pages of three of its programs are
+        # GATE_LOGS: every step's whole output, into the artifact "logs" (the log itself has only a few lines of each)
+        run: LEVEL1_LOG="$RUNNER_TEMP/logs/level1.log" GATE_LOGS="$RUNNER_TEMP/logs/steps" bash firmiana-tests/gates.sh --level1 "$FMN"
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: logs

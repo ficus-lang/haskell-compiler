@@ -23,6 +23,8 @@ These are the problems we know of in the beta, with what to do about each. If yo
   files in a native program, use `FileSystem`.
 - **gcc is slow on very large records** with `--optimize`: two programs with a record of about 300 strings took 13 and 27
   seconds, with clang about half. Use `--cc=clang`, or a development build.
+- **`fmn gui run` and `fmn gui pack` can stop on Linux with "failed to create OS thread"**, rarely, before anything has
+  happened. Run the command again. `fmn make --output=NAME.gui` does not have this problem.
 
 ## WebAssembly
 

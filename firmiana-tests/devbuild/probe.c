@@ -4,8 +4,10 @@
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/mman.h>
 #include <unistd.h>
+#include "probe_map.h"
 static int done;
 static void report(void) {
   pthread_attr_t a; void *lo; size_t n; static unsigned char v[1 << 19];
@@ -17,6 +19,7 @@ static void report(void) {
     if (mincore((char *)lo + at * 4096, k * 4096, v) == 0) for (size_t i = 0; i < k; i++) t += v[i] & 1;
   }
   fprintf(stderr, "STACK_KB %zu\n", t * 4);
+  if (getenv("PROBE_MAP")) probe_map(lo, pages);
 }
 struct st { void *(*f)(void *); void *x; };
 static void *go(void *p) { struct st s = *(struct st *)p; free(p); void *r = s.f(s.x); report(); return r; }

@@ -1491,9 +1491,11 @@ def growth(elm, safe, home, only, work):
     d = os.path.join(work, "known")
     shutil.rmtree(d, ignore_errors=True); shutil.copytree(os.path.join(HERE, "fbip", "known"), d)
     exes = []
+    # LEVEL1-CI: the `stack` bounds count the C compiler's frames. Ubuntu's gcc turns -fstack-protector-strong on by itself, and `ping` of
+    # the mode `mutual` takes the address of a local: 32 instead of 24 bytes a step, over the limit at 4n. Off here, as it is in other gccs.
     for name, env in (("x", {}), ("ref", {"FIRMIANA_NO_KNOWN": "1"})):
         rc, so, se = sh([safe, elm, "make", "src/Main.fmn", "--output=%s.c" % name, "--rc"], cwd=d, env=dict(os.environ, ELM_HOME=home, **env))
-        if rc == 0: rc, so, se = sh(["gcc", "-std=c99", "-O2", "-ffp-contract=off", "-w", "-DFMN_STATS", "-I", os.path.join(HERE, "..", "targets", "c"), name + ".c", "-o", name, "-lm", "-lpthread"], cwd=d)
+        if rc == 0: rc, so, se = sh(["gcc", "-std=c99", "-O2", "-fno-stack-protector", "-ffp-contract=off", "-w", "-DFMN_STATS", "-I", os.path.join(HERE, "..", "targets", "c"), name + ".c", "-o", name, "-lm", "-lpthread"], cwd=d)
         if rc != 0: print("FAIL known (%s): build: %s" % (name, (so + se)[-400:])); return 1
         exes.append("./" + name)
     rc, so, se = sh(["gcc", "-shared", "-fPIC", "-O1", os.path.join(HERE, "fbip", "stackprobe.c"), "-o", "probe.so", "-ldl"], cwd=d)

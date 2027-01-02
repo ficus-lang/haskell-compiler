@@ -6,6 +6,9 @@
 #include "fmn_pool.h"
 #include <signal.h>
 #include <unistd.h>
+#ifndef _WIN32
+#include <sys/mman.h>
+#endif
 
 static const char *mode;
 static int is(const char *s) { return strcmp(mode, s) == 0; }
@@ -30,7 +33,8 @@ static int body(void) {
   else if (is("wild")) { pthread_attr_t a; void *p; size_t n; pthread_getattr_np(pthread_self(), &a); pthread_attr_getstack(&a, &p, &n); low = (char *)p; wild(); }
   else if (is("kill")) kill(getpid(), SIGSEGV);
   else if (is("shim-null") || is("shim-deep")) { pthread_t t; pthread_create(&t, NULL, plain, NULL); pthread_join(t, NULL); }
-  else if (is("prot")) { static const char ro[] = "x"; *(volatile char *)(uintptr_t)ro = 1; }
+  /* a write to a page that is read-only wherever it is: tcc 0.9.27 puts a `static const char[]` into .data, which is writable */
+  else if (is("prot")) { void *ro = mmap(NULL, 4096, PROT_READ, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0); if (ro != MAP_FAILED) *(volatile char *)ro = 1; }
 #endif
   return 0;
 }

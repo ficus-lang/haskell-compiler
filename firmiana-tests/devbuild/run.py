@@ -235,6 +235,15 @@ def growth(a, t, tmp):
         jobs = [(m, ns, [ex.submit(one, m, n) for n in ns]) for m in modes for ns in [[SMALL[m]] if m in SMALL else [N, 2 * N, 4 * N]]]
         for m, ns, fs in jobs: t.check("growth %s" % m, judge(m, ns, [f.result() for f in fs]))
 
+    # LEVEL1-CI: where the stack pages are (probe_map.h), each program twice; set by the GitHub workflow
+    if not os.environ.get("DEVBUILD_MAP"): return
+    for m in [m for m in ("bump", "dinsert", "ploop") if m in modes]:
+        for n in (2 * N, 4 * N):
+            for k in (1, 2):
+                q = limited([os.path.join(dev, "s"), m, str(n)], dict(a.env, LD_PRELOAD=probe, PROBE_MAP="1"))
+                for line in q.stderr.splitlines():
+                    if line.startswith(("MAP ", "STACK_KB ")): print("note: map %s %d run %d: %s" % (m, n, k, line), flush=True)
+
 
 # SUITE, PROGRAMS
 

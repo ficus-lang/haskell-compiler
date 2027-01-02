@@ -17,11 +17,14 @@ class Certs:
         run("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "ca.key", "-out", "ca.pem", "-subj", "/CN=winnet test root", "-days", "2",
             "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign,cRLSign")
         run("x509", "-in", "ca.pem", "-outform", "DER", "-out", "ca.der")
-        for name, san, days in (("good", NAMES, ["-days", "1"]), ("wrong", "DNS:example.org", ["-days", "1"]),
-                                ("expired", NAMES, ["-not_before", "20240101000000Z", "-not_after", "20240201000000Z"])):
+        # the expired one is signed by `openssl ca`: `x509 -not_before` needs OpenSSL 3.4, and Ubuntu 24.04 has 3.0
+        open(os.path.join(d, "ca.cnf"), "w").write("[ca]\ndefault_ca=d\n[d]\ndatabase=index.txt\nserial=ca.srl\nnew_certs_dir=.\ndefault_md=sha256\npolicy=p\n[p]\ncommonName=supplied\n")
+        open(os.path.join(d, "index.txt"), "w").close()
+        for name, san in (("good", NAMES), ("wrong", "DNS:example.org"), ("expired", NAMES)):
             open(os.path.join(d, name + ".ext"), "w").write("subjectAltName=%s\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n" % san)
             run("req", "-newkey", "rsa:2048", "-nodes", "-keyout", name + ".key", "-out", name + ".csr", "-subj", "/CN=" + name)
-            run("x509", "-req", "-in", name + ".csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial", "-out", name + ".pem", "-extfile", name + ".ext", *days)
+            if name != "expired": run("x509", "-req", "-in", name + ".csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial", "-out", name + ".pem", "-extfile", name + ".ext", "-days", "1")
+            else: run("ca", "-batch", "-config", "ca.cnf", "-create_serial", "-notext", "-cert", "ca.pem", "-keyfile", "ca.key", "-in", name + ".csr", "-out", name + ".pem", "-extfile", name + ".ext", "-startdate", "20240101000000Z", "-enddate", "20240201000000Z")
         run("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "self.key", "-out", "self.pem", "-subj", "/CN=localhost", "-days", "1", "-addext", "subjectAltName=" + NAMES)
 
     def context(self, name):
